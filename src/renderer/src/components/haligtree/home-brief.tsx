@@ -7,7 +7,8 @@ import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
-import { onToday } from '@/lib/tasks'
+import { onToday, todayInOrder } from '@/lib/tasks'
+import { frogOn } from '@/lib/day-plan'
 import { dayKey, num } from '../../../../main/dates'
 import { BookOpen, ListTodo } from '@/components/ui/icons'
 import { CalendarDays as Calendar } from 'lucide-react'
@@ -58,6 +59,8 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
   useReading(unloaded(tasks) || due === null)
   const open = tasks.filter(onToday)
+  // The one named first is first on Today: Tasks › Today's own order (lib/tasks.ts todayInOrder), not the order read in.
+  const first = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }).tasks.find((task) => task.status === 'open')
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
@@ -67,7 +70,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
         ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. Sort them in about ten minutes, then get on with the day.`, go: 'Sort them now', run: () => openInboxSort() }
         : { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox. Keep, file or let each one go.`, go: 'Open the Inbox', run: () => onView('inbox') }
       : open.length
-        ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${open[0].title ? `“${open[0].title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
+        ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${first?.title ? `“${first.title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
         : { title: 'Write today’s page', text: 'Nothing is waiting on you. A line or two on today is the best way to remember it.', go: 'Open today’s page', run: () => onView('day') }
   // Hidden for today with its ×, or for good from its menu or Settings (the owner, 27 Nov: "what if a person wants to remove + maybe option for never show again").
   // A digest out shows even where Start here was put away: it is advertised on Home until it is opened.

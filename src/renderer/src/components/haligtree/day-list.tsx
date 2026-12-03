@@ -1,54 +1,29 @@
-import { type Task } from '@/lib/haligtree'
-import { yourOrder, placed } from '@/lib/tasks'
-import { dayKey, startOfDay } from '../../../../main/dates'
+import { useEffect, useState } from 'react'
+import { TODAY_HEARD, TODAY_VIEW, holdsTodayOrder } from '@/lib/tasks'
 import { Tip } from './ui'
 
 /** What Today shares with the other places it shows: the day's three. */
 
+// The day's three and Today's order live with the rest of the task rules (lib/tasks.ts), one for every place Today is listed.
+export { saveThree } from '@/lib/tasks'
+
 /**
- * Today's three, kept for the day: the first three in Today's order the first time the day is looked at, and the same
- * three after. One ticked off stays one of them (its number with it); nothing moves up to take its place, so the three
- * can be finished (the user, 24 Nov: "they are just replaced by new top three, which makes the list endless"). One moved
- * off today (to tomorrow, on hold) or dragged out leaves its slot empty; dragging a task onto a slot fills it, or swaps
- * it in for the one there (`saveThree`).
+ * Drawn again when Today's order changes anywhere: its sort picked on Tasks › Today, or its three chosen, in this window
+ * or another (the desk's Today sticky is a window of its own). Every place that lists Today by lib/tasks.ts
+ * todayInOrder listens, so none of them keeps an order the page has left.
  */
-export const dayThree = (tasks: Task[]): string[] =>
-  keptThree(tasks.filter((task) => task.status === 'open' && !task.waitingOn && !task.heldAt && (placed(task) ?? Infinity) < startOfDay(1)).sort(dayOrder).map((task) => task.id), tasks)
-
-const threeKey = (): string => `three:${dayKey()}`
-/** The day's three, from the open tasks for today in order (`open`) and every task (to know which were ticked today). */
-export function keptThree(open: string[], tasks: Task[]): string[] {
-  let saved: string[] = []
-  let chosen = false
-  try {
-    const kept = localStorage.getItem(threeKey())
-    chosen = kept !== null
-    saved = JSON.parse(kept ?? '[]')
-  } catch {
-    // Unreadable: picked afresh.
-  }
-  const byId = new Map(tasks.map((task) => [task.id, task]))
-  const kept = saved.filter((id) => {
-    const task = byId.get(id)
-    if (!task) return false
-    if (task.status === 'done') return !!task.completedAt && dayKey(task.completedAt) === dayKey()
-    return open.includes(id)
-  })
-  // Picked for you once a day; after that the three are slots you fill: one taken out leaves its slot empty until a
-  // task is put in it (the user, 26 Nov: "a designated area that only supports 3"), never filled behind your back.
-  if (!chosen) for (const id of open) if (kept.length < 3 && !kept.includes(id)) kept.push(id)
-  // Written once, when the day's three are first picked: written on every look, two windows that see the list a little
-  // differently (Tasks' search, quick capture's Today) wrote over each other back and forth until one stopped with
-  // "Maximum update depth exceeded" (the user, 24 Nov). Later looks only read it.
-  if (!saved.length && kept.length) try { localStorage.setItem(threeKey(), JSON.stringify(kept)) } catch { /* kept for this look only */ }
-  return kept
+export function useTodayHeard(): void {
+  const [, heard] = useState(0)
+  useEffect(() => {
+    const again = (): void => heard((n) => n + 1)
+    const stored = (event: StorageEvent): void => void (holdsTodayOrder(event.key) && again())
+    const viewed = (event: Event): void => void ((event as CustomEvent<{ key: string }>).detail?.key === TODAY_VIEW && again())
+    window.addEventListener('storage', stored)
+    window.addEventListener('haligtree:view', viewed)
+    window.addEventListener(TODAY_HEARD, again)
+    return () => (window.removeEventListener('storage', stored), window.removeEventListener('haligtree:view', viewed), window.removeEventListener(TODAY_HEARD, again))
+  }, [])
 }
-/** The day's three chosen by hand: dragged onto them, or reordered among them. */
-export const saveThree = (ids: string[]): void => { try { localStorage.setItem(threeKey(), JSON.stringify(ids)) } catch { /* kept for this look only */ } }
-
-/** Today's order, as Today's page lists it: what is late first, then the rest, each in your own order. */
-export const dayOrder = (a: Task, b: Task): number => Number(!late(a)) - Number(!late(b)) || yourOrder(a, b)
-const late = (task: Task): boolean => { const day = placed(task); return day !== null && day < startOfDay() }
 
 /** A task's number among the day's three, quiet in the margin; green once it is done. */
 export function ThreeMark({ n, done = false, className = '' }: { n: number; done?: boolean; className?: string }): React.JSX.Element {

@@ -16,13 +16,14 @@ import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { NextMark } from './milestones'
-import { doneOnToday, onToday, todaySaid } from '@/lib/tasks'
-import { dayOrder, dayThree } from './day-list'
+import { doneOnToday, onToday, todayInOrder, todaySaid } from '@/lib/tasks'
+import { useTodayHeard } from './day-list'
+import { Branches } from './branches'
 import { RowMenu } from './row-menu'
 import { TaskLine, taskMenu, useTaskNow, type TaskNow } from './tasks-view'
 import { useTaskTime, type TaskTime } from './task-time'
 import { TomorrowBox } from './tomorrow-lines'
-import { frogFirst, frogOn } from '@/lib/day-plan'
+import { frogOn } from '@/lib/day-plan'
 import { useMacEvents } from '@/lib/mac-calendar'
 import { EventNotes } from './offers-about'
 import { DayTimeline } from './day-timeline'
@@ -97,6 +98,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   const coversRead = useCoversRead()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const tasks = useLive(haligtree.tasks, [] as Task[])
+  // Drawn again when Today's sort or its three change on Tasks, so its order never stays behind the page's.
+  useTodayHeard()
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
   const due = useLive(haligtree.dueCount, null as number | null)
   const reviews = due ?? 0
@@ -144,20 +147,22 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   // count reads "2 / 4" and a tick stays where it was made. A routine ticked
   // here moves on to its next day, so it is kept from the tick itself.
   const doneToday = tasks.filter((task) => doneOnToday(task))
-  const byId = new Map([...doneToday, ...open].map((task) => [task.id, task]))
+  const byId = new Map(doneToday.map((task) => [task.id, task]))
   for (const [id, one] of Object.entries(ticked)) if (!byId.has(id)) byId.set(id, one.task)
-  // The frog, picked last night to do first, leads; the rest in Today's own order (late first, then your order), so a
-  // task stands in the same place here as on Today's page, and today's three are the same three (the user, 23 Nov).
+  // In Tasks › Today's own order (lib/tasks.ts todayInOrder), the one the Today sticky lists by too: the frog, today's
+  // three in their numbered order, what is late, then today's in the page's sort, each subtask under its task (the
+  // owner, 3 Dec, the sticky beside Tasks: "why does the 2 list disagree").
   const frog = frogOn(settings, today)
-  const three = dayThree(tasks)
-  // Today's three first, in their numbered order (1, 2, 3, as Tasks shows them), then the rest in Today's order: sorted
-  // by date alone, the numbers came 1, 3, 2 with done ones between them (the owner, 24 Nov).
-  const rank = (task: Task): number => (three.includes(task.id) ? three.indexOf(task.id) : 3)
-  const todos = frogFirst([...byId.values()].sort((a, b) => rank(a) - rank(b) || dayOrder(a, b)), frog)
+  const order = todayInOrder(tasks, { frog, notify: settings?.notify, kept: [...byId.values()] })
+  const three = order.three
+  const todos = order.tasks
   const struck = (task: Task): boolean => !!ticked[task.id] || task.status === 'done'
   // With events on the calendar today, the tasks with a time go in one line with them, by the hour.
   const inLine = lined ? todos.filter((task) => task.dueAt && !task.allDay && dayKey(task.dueAt) === today) : []
-  const shown = todos.filter((task) => !inLine.includes(task)).slice(0, 5)
+  // Five, and a subtask still with its task: cut after a task, never between it and its subtasks.
+  const rest = todos.filter((task) => !inLine.includes(task) && !(order.nested.has(task.id) && inLine.some((one) => one.id === task.stepOf)))
+  const cut = rest.findIndex((task, at) => at >= 5 && !order.nested.has(task.id))
+  const shown = cut < 0 ? rest : rest.slice(0, cut)
   const finished = todos.filter(struck).length
   const listed = [...inLine, ...shown].map((task) => task.id).join(' ')
   useEffect(() => onListed?.(listed ? listed.split(' ') : []), [listed, onListed])
@@ -363,16 +368,17 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                 )}
               </div>
             </div>
-            {!tasksFolded && <ul className="min-w-0 divide-y divide-border/50">
+            {!tasksFolded && <Branches kids><ul className="min-w-0 divide-y divide-border/50">
               {shown.map((task) => (
-                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined} />
+                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined}
+                  twig={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined} trunk={order.parents.has(task.id)} />
               ))}
-              {todos.length - inLine.length > shown.length && (
+              {rest.length > shown.length && (
                 <li>
                   <button type="button" onClick={() => (chime('open'), window.api.openInHome('view', 'today'))}
                     className="flex w-full items-center gap-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground">
                     <span aria-hidden className="w-[1.125rem] shrink-0" />
-                    {num(todos.length - inLine.length - shown.length)} more in Today <ArrowRight className="size-3.5" />
+                    {num(rest.length - shown.length)} more in Today <ArrowRight className="size-3.5" />
                   </button>
                 </li>
               )}
@@ -388,7 +394,7 @@ export function DayBrief({ day, onOpen, onListed, between }: {
                   {row.extra && <div className="mt-2 pl-[1.875rem]">{row.extra}</div>}
                 </li>
               ))}
-            </ul>}
+            </ul></Branches>}
           </div>
         </section>
       )}
@@ -403,12 +409,13 @@ export function DayBrief({ day, onOpen, onListed, between }: {
  * line with its date chip, priority, project and tags. A second look here (bold, "Today, any time", no numbers) read
  * as another kind of thing (the user, 23 Nov).
  */
-function TaskRow({ task, first, done, onTick, now, time, rank }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; /** Its place among today's three, if one of them. */ rank?: number }): React.JSX.Element {
+function TaskRow({ task, first, done, onTick, now, time, rank, twig, trunk }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; /** Its place among today's three, if one of them. */ rank?: number
+  /** Drawn under its task, on the tree line: that task's id. */ twig?: string; /** Its subtasks hang under it now. */ trunk?: boolean }): React.JSX.Element {
   // The menu every task has: a focus session, done, when (tasks-view.tsx).
   const open = (): void => (chime('open'), window.api.openInHome('task', task.id))
   return (
     <RowMenu items={() => taskMenu(task, { open, complete: onTick, now })}>
-      <li data-task-row data-id={task.id} className="group relative flex items-start gap-3 rounded-md py-2">
+      <li data-task-row data-id={task.id} data-twig-id={trunk ? task.id : undefined} data-twig-of={twig} className={`group relative flex items-start gap-3 rounded-md py-2 ${twig ? 'ml-7' : ''}`}>
         <TaskLine task={task} rank={rank ?? 0} going={done && task.status !== 'done'} frog={first} time={time} onTick={onTick} onRow={open} />
       </li>
     </RowMenu>

@@ -34,10 +34,6 @@ export function budgetSaid(planned: number, left: number): string {
 export const frogOn = (settings: Pick<Settings, 'frog'> | null | undefined, day = dayKey()): string | null =>
   settings?.frog && settings.frog.day === day ? settings.frog.id : null
 
-/** The frog first, the rest as they were. */
-export const frogFirst = <T extends { id: string }>(list: T[], frog: string | null): T[] =>
-  frog && list.some((one) => one.id === frog) ? [list.find((one) => one.id === frog)!, ...list.filter((one) => one.id !== frog)] : list
-
 /** Eat the frog: this task leads Today (and the day brief) for the rest of today, or no task does. */
 export async function markFrog(id: string | null, was: string | null): Promise<void> {
   await haligtree.setSettings({ frog: id ? { id, day: dayKey() } : null })

@@ -630,3 +630,142 @@ export const toNoteItem = (ids: string[], then?: () => void): { label: string; h
 
 /** Your order, the one the list and the written-out day share: where you put it, then the order it was made in. */
 export const yourOrder = (a: Pick<Task, 'sortOrder' | 'number'>, b: Pick<Task, 'sortOrder' | 'number'>): number => (a.sortOrder ?? 1e6 + a.number) - (b.sortOrder ?? 1e6 + b.number)
+
+/** Tasks' orders by the id Sort and View saves: the one table Tasks' lists, and Today wherever it is listed, sort by. */
+export const TASK_ORDERS: Record<string, (a: Task, b: Task) => number> = {
+  name: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }),
+  priority: (a, b) => (a.priority || 5) - (b.priority || 5) || dayOn(a) - dayOn(b) || yourOrder(a, b),
+  due: (a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'),
+  deadline: (a, b) => (a.deadline ?? '9').localeCompare(b.deadline ?? '9'),
+  // The most pressing first, and among the same priority, the soonest day; no day last.
+  prioritydue: (a, b) => (a.priority || 5) - (b.priority || 5) || dayOn(a) - dayOn(b) || yourOrder(a, b),
+  // Your order alone, the one Today keeps: priority never reorders it behind your back.
+  manual: yourOrder,
+  added: (a, b) => b.createdAt.localeCompare(a.createdAt)
+}
+
+/** Waiting on another task still open: it stands at the foot of the day lists, under "Waiting on another task". */
+export const waitsOnTask = (task: Pick<Task, 'status' | 'blockedBy' | 'blockedByStatus'>): boolean => task.status === 'open' && !!task.blockedBy && task.blockedByStatus === 'open'
+
+const threeKey = (): string => `three:${dayKey()}`
+/**
+ * Today's three, kept for the day: the first three in Today's order the first time the day is looked at, and the same
+ * three after. One ticked off stays one of them (its number with it); nothing moves up to take its place, so the three
+ * can be finished (the user, 24 Nov: "they are just replaced by new top three, which makes the list endless"). One moved
+ * off today (to tomorrow, on hold) or dragged out leaves its slot empty; dragging a task onto a slot fills it, or swaps
+ * it in for the one there (`saveThree`). From the open tasks for today in order (`open`) and every task (to know which
+ * were ticked today).
+ */
+export function keptThree(open: string[], tasks: Task[]): string[] {
+  let saved: string[] = []
+  let chosen = false
+  try {
+    const kept = localStorage.getItem(threeKey())
+    chosen = kept !== null
+    saved = JSON.parse(kept ?? '[]')
+  } catch {
+    // Unreadable: picked afresh.
+  }
+  const byId = new Map(tasks.map((task) => [task.id, task]))
+  const kept = saved.filter((id) => {
+    const task = byId.get(id)
+    if (!task) return false
+    if (task.status === 'done') return !!task.completedAt && dayKey(task.completedAt) === dayKey()
+    return open.includes(id)
+  })
+  // Picked for you once a day; after that the three are slots you fill: one taken out leaves its slot empty until a
+  // task is put in it (the user, 26 Nov: "a designated area that only supports 3"), never filled behind your back.
+  if (!chosen) for (const id of open) if (kept.length < 3 && !kept.includes(id)) kept.push(id)
+  // Written once, when the day's three are first picked: written on every look, two windows that see the list a little
+  // differently (Tasks' search, quick capture's Today) wrote over each other back and forth until one stopped with
+  // "Maximum update depth exceeded" (the user, 24 Nov). Later looks only read it.
+  if (!saved.length && kept.length) try { localStorage.setItem(threeKey(), JSON.stringify(kept)) } catch { /* kept for this look only */ }
+  return kept
+}
+/** The day's three chosen by hand: dragged onto them, or reordered among them. Other windows hear it (`storage`). */
+export const saveThree = (ids: string[]): void => {
+  try { localStorage.setItem(threeKey(), JSON.stringify(ids)) } catch { /* kept for this look only */ }
+  // This window's other lists of Today (the Journal day beside Tasks) hear it as other windows do.
+  window.dispatchEvent(new CustomEvent(TODAY_HEARD))
+}
+/** Said in this window when Today's three or its sort change; other windows hear the same as a `storage` event. */
+export const TODAY_HEARD = 'haligtree:today-order'
+/** Whether a stored key is one Today's order is read from: its sort, or the day's three. */
+export const holdsTodayOrder = (key: string | null): boolean => key === TODAY_VIEW || !!key?.startsWith('three:')
+
+/**
+ * The day's three, from today's tasks (`base`, late ones too) in Today's order: picked from the late ones, then today's,
+ * never the frog, one waiting on someone, one held, or a subtask of a task still open (it stands under its task).
+ */
+export function threeOf(base: Task[], every: Task[], frog: string | null): string[] {
+  const open = new Set(every.filter((one) => one.status === 'open').map((one) => one.id))
+  const late = base.filter((task) => dayOn(task) < startOfDay())
+  const today = base.filter((task) => dayOn(task) >= startOfDay() || running(task))
+  return keptThree([...late, ...today].filter((task) => task.status === 'open' && task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && open.has(task.stepOf))).map((task) => task.id), every)
+}
+
+/** Pull, the gentlest way to be told: a task whose time has come rises to the top of Today instead of making a noise. */
+export const pulled = (task: Task, notify: string | null | undefined): boolean =>
+  (task.notify ?? notify) === 'pull' &&
+  ((!!task.dueAt && !task.allDay && Date.parse(task.dueAt) <= Date.now()) || (!!task.deadline && !!task.deadlineTimed && Date.parse(task.deadline) <= Date.now()))
+
+/** Today's parts, in the order Tasks › Today draws them: the frog, the day's three, what is late, then today's. */
+export type TodayParts = { frog: Task[]; three: Task[]; late: Task[]; today: Task[]; /** Waiting on another task: at the foot. */ blocked: Task[] }
+
+/**
+ * Today cut into its parts, the one cut Tasks › Today, the Journal day's "Today's tasks", the Today sticky and quick
+ * capture's Today all list by (the owner, 3 Dec, the sticky beside Tasks › Today: "why does the 2 list disagree").
+ * `base`: today's tasks (late ones too), already in the page's sort; `three`: the day's three (`threeOf`), drawn even
+ * when ticked today; `every`: every task read, to find them.
+ */
+export function todayParts(base: Task[], every: Task[], { frog, three, notify }: { frog: string | null; three: string[]; notify?: string | null }): TodayParts {
+  const apart = new Set([...(frog ? [frog] : []), ...three])
+  const rest = base.filter((task) => !apart.has(task.id))
+  const today = rest.filter((task) => dayOn(task) >= startOfDay() || running(task))
+  const parts: TodayParts = {
+    frog: base.filter((task) => task.id === frog),
+    three: three.map((id) => every.find((task) => task.id === id && (task.status === 'open' || (!!task.completedAt && dayKey(task.completedAt) === dayKey())))).filter((task): task is Task => !!task),
+    late: rest.filter((task) => dayOn(task) < startOfDay() && !running(task)),
+    // A task whose time has come (Pull) first, then the rest.
+    today: [...today.filter((task) => pulled(task, notify)), ...today.filter((task) => !pulled(task, notify))],
+    blocked: []
+  }
+  // Waiting on another task: out of its part, at the foot, so blocking one never makes it seem gone.
+  for (const key of ['frog', 'three', 'late', 'today'] as const) {
+    parts.blocked.push(...parts[key].filter(waitsOnTask))
+    parts[key] = parts[key].filter((task) => !waitsOnTask(task))
+  }
+  return parts
+}
+
+/** Today's page's own sort, as its Sort and View keeps it: every other place Today is listed follows it. */
+export const TODAY_VIEW = 'view:tasks:today'
+export const todaySort = (): string => {
+  try {
+    return (JSON.parse(localStorage.getItem(TODAY_VIEW) ?? '{}') as { sort?: string }).sort ?? 'manual'
+  } catch {
+    return 'manual'
+  }
+}
+
+/** Left alone, a task's full subtasks hang open under it and its light ones stay tucked under its count, as on Tasks. */
+export const kidsOpen = (task: Task, kids: Task[]): boolean => kids.some((one) => !one.light) || gettingReady(task)
+
+/**
+ * Today's tasks in Tasks › Today's order, for every other place that lists them: the frog, the day's three, then what
+ * is late and today's in the page's own sort, then those waiting on another task; each subtask right under its task
+ * (`nested`), none under a task done or dropped. On it: today's open tasks not waiting on someone, and `kept` (those
+ * ticked here today, which keep their place struck).
+ */
+export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = todaySort(), open = kidsOpen }: { frog: string | null; notify?: string | null; kept?: Task[]; sort?: string
+  /** Whether a task's subtasks show under it: folded by hand, or as Tasks leaves them (`kidsOpen`). */ open?: (task: Task, kids: Task[]) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
+  const stands = standsIn(every)
+  const keep = new Set(kept.map((task) => task.id))
+  const all = [...every.filter((task) => !keep.has(task.id)), ...kept]
+  const base = all.filter((task) => keep.has(task.id) || (task.status === 'open' && stands(task) && !task.waitingOn && onTab('today', task) && dayOn(task) < startOfDay(1)))
+    .sort(TASK_ORDERS[sort] ?? yourOrder)
+  const three = threeOf(base, every, frog)
+  const parts = todayParts(base, all, { frog, three, notify })
+  const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], every, open)
+  return { tasks: laid.parts.flat(), three, nested: laid.nested, parents: laid.parents }
+}

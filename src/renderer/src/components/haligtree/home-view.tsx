@@ -14,8 +14,10 @@ import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
-import { backSaid, placed, standsIn, taskName } from '@/lib/tasks'
-import { dayKey, num, plural, startOfDay } from '../../../../main/dates'
+import { backSaid, placed, standsIn, taskName, todayInOrder } from '@/lib/tasks'
+import { frogOn } from '@/lib/day-plan'
+import { useTodayHeard } from './day-list'
+import { dayKey, dayjs, num, plural, startOfDay } from '../../../../main/dates'
 import { OLDER_CAPTURES } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { splitTags, unloaded, unread, useInboxDays, useLive, haligtree, whenInLine, type Pin as Pinned, type Settings, type Task } from '@/lib/haligtree'
@@ -806,6 +808,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const fullMenu = useFullMenu()
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const settings = useLive(haligtree.settings, null as Settings | null)
+  // Next up follows Today's sort and three as they change on Tasks.
+  useTodayHeard()
   const taskNow = useTaskNow()
   const taskTime = useTaskTime()
   const captures = useCaptures()
@@ -881,12 +885,20 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const tiles = [...pinCards, ...data.opened, ...data.edited, ...(chip === 'questions' ? data.questions : [])]
     .filter((card) => keep(card.type) && (!binned.has(card.id) || (pinned.has(card.id) && captures.find((one) => one.id === card.id)?.status !== 'discarded' && tasks.find((task) => task.id === card.id)?.status !== 'dropped')) && !tileSeen.has(card.id) && (tileSeen.add(card.id), true))
 
-  // Most pressing first, as the Tasks page has it, then by day.
+  // Today's first, in Tasks › Today's own order (lib/tasks.ts todayInOrder: its three, then its sort), as the Journal
+  // and the Today sticky list them; by priority they came in an order of their own (the owner, 3 Dec: "why does the 2
+  // list disagree"). A subtask stands with its task there, not here, where a row is a task. Then the rest (days to come,
+  // and today's ones waiting on someone), the most pressing first, then by day.
   // Each task's day worked out once, not once per comparison: thousands of open tasks sorted on every draw.
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
   const stands = standsIn(tasks)
-  const nextUp = keep('task') ? tasks.filter((task) => task.status === 'open' && stands(task)).map((task) => ({ task, at: placed(task) ?? Infinity }))
-    .sort((a, b) => byPriority(a.task, b.task) || a.at - b.at).slice(0, chip === 'tasks' ? 12 : 5).map((one) => one.task) : []
+  const todayFirst = keep('task') ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }) : null
+  const todayIds = new Set(todayFirst?.tasks.map((task) => task.id))
+  const nextUp = keep('task') ? [
+    ...todayFirst!.tasks.filter((task) => task.status === 'open' && !todayFirst!.nested.has(task.id)),
+    ...tasks.filter((task) => task.status === 'open' && stands(task) && !todayIds.has(task.id)).map((task) => ({ task, at: placed(task) ?? Infinity }))
+      .sort((a, b) => byPriority(a.task, b.task) || a.at - b.at).map((one) => one.task)
+  ].slice(0, chip === 'tasks' ? 12 : 5) : []
   // Show all goes where the list's tasks are: Today when any is due by today, else Upcoming (later days and no date).
 
   // A letter to future you ("@1y") back today leads, set large, saying when you wrote it.

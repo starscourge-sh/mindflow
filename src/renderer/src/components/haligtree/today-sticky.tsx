@@ -18,13 +18,16 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { doneOnToday, onToday, taskName, todaySaid } from '@/lib/tasks'
-import { byPriority, tickRing, tickSaid } from './task-input'
+import { doneOnToday, kidsOpen, onToday, taskName, todayInOrder, todaySaid } from '@/lib/tasks'
+import { tickRing, tickSaid } from './task-input'
+import { frogOn } from '@/lib/day-plan'
+import { ThreeMark, useTodayHeard } from './day-list'
+import { Branches } from './branches'
 import { stickyMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
-import { Check } from '@/components/ui/icons'
+import { Check, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { liftCard } from '@/lib/card-pointer'
 import { usePillWords } from './desk-pill'
@@ -45,6 +48,12 @@ type Ticked = { task: Task; was?: Finished; pen?: boolean }
 export function TodaySticky(): React.JSX.Element {
   useAppearance()
   const tasks = useLive(haligtree.tasks, undefined as Task[] | undefined)
+  // The frog and how a task's time coming is told: Today's order reads both, as Tasks › Today does.
+  const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
+  // Drawn again when Today's sort or its three change in the main window.
+  useTodayHeard()
+  // Subtasks folded open or shut here with their task's fold; left alone, as Tasks leaves them.
+  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
   // A session running and the frog, for each task's right-click menu.
   const taskNow = useTaskNow()
   // The time on these tasks and the session running on one (task-time.tsx).
@@ -89,13 +98,24 @@ export function TodaySticky(): React.JSX.Element {
   const all = tasks ?? []
   // Only what is for today: late ones are not mixed in, but counted on one quiet line under the list that opens them.
   const isLate = (task: Task): boolean => (dueDay(task) ?? today) < today
-  const lateOnes = all.filter(onToday).filter(isLate)
-  const open = all.filter(onToday).filter((task) => !isLate(task))
   const doneToday = all.filter((task) => doneOnToday(task))
-  const byId = new Map([...doneToday, ...open].map((task) => [task.id, task]))
+  const byId = new Map(doneToday.map((task) => [task.id, task]))
   // A tick made today, that is: one from yesterday fades with the rest.
   for (const [id, one] of Object.entries(ticked)) if (!byId.has(id) && dayKey(one.was?.doneAt ?? now) === today) byId.set(id, one.task)
-  const todos = [...byId.values()].sort((a, b) => byPriority(a, b) || (a.dueAt ?? a.deadline ?? '').localeCompare(b.dueAt ?? b.deadline ?? '') || a.number - b.number)
+  // In Tasks › Today's order (lib/tasks.ts todayInOrder): its three first, then its own sort, each subtask under its task
+  // (the owner, 3 Dec: "why does the 2 list disagree"; this list ran by priority, a subtask loose, the three nowhere).
+  const frog = frogOn(settings, today)
+  const order = todayInOrder(all, { frog, notify: settings?.notify, kept: [...byId.values()], open: (task, kids) => kidFolds.get(task.id) ?? kidsOpen(task, kids) })
+  // Late ones stay counted on their own line (above). One of the day's three, or the frog, stays though late: it is one of the day's own. A subtask goes with its task.
+  const mine = (task: Task): boolean => !isLate(task) || order.three.includes(task.id) || task.id === frog
+  const shownTop = new Set(order.tasks.filter((task) => !order.nested.has(task.id) && mine(task)).map((task) => task.id))
+  const rows = order.tasks.filter((task) => (order.nested.has(task.id) ? shownTop.has(task.stepOf ?? '') : shownTop.has(task.id)))
+  const lateOnes = all.filter(onToday).filter((task) => isLate(task) && !rows.some((one) => one.id === task.id))
+  // Counted as Tasks counts: a light subtask is a step of its task, never a task of its own.
+  const todos = rows.filter((task) => !task.light)
+  // Every task here with subtasks, for the fold beside its name, and its count.
+  const kidsOf = (id: string): Task[] => all.filter((one) => one.stepOf === id && one.status !== 'dropped')
+  const fold = (id: string): void => (chime(order.parents.has(id) ? 'fold' : 'slide'), setKidFolds((was) => new Map(was).set(id, !order.parents.has(id))))
   const struck = (task: Task): boolean => !!ticked[task.id] || task.status === 'done'
   const finished = todos.filter(struck).length
 
@@ -154,19 +174,27 @@ export function TodaySticky(): React.JSX.Element {
         <div style={STILL} onScroll={(event) => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
           className="sticky-text min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]">
           {loaded && !todos.length && <p className="my-1 text-muted-foreground">Nothing due today. A task you give today's date shows up here.</p>}
+          {/* A task's subtasks hang off its tick on the tree line, as on Tasks (Branches). */}
+          <Branches kids>
           <ul>
             <AnimatePresence initial={false}>
-              {todos.map((task) => {
+              {rows.map((task) => {
                 const done = struck(task)
                 const late = (dueDay(task) ?? '') < today
                 const pen = !!ticked[task.id]?.pen
+                const rank = order.three.indexOf(task.id) + 1
+                const kids = order.nested.has(task.id) ? [] : kidsOf(task.id)
+                const kidsDone = kids.filter((one) => one.status === 'done').length
                 return (
-                  <motion.li key={task.id} layout="position" className="relative flex items-start gap-2 py-1"
+                  <motion.li key={task.id} layout="position" data-sticky-row={task.id} data-twig-id={order.parents.has(task.id) ? task.id : undefined} data-twig-of={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined}
+                    className={`relative flex items-start gap-2 py-1 ${order.nested.has(task.id) ? 'ml-5' : ''}`}
                     initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE } }}>
                     {/* A focus session running on it: the dot in the middle of the paper's side room, level with the tick. */}
                     <SessionDot id={task.id} time={time} className="absolute top-1 right-full mr-[0.2rem] flex h-[calc(0.4em+0.875rem)] w-1.5 items-center" />
+                    {/* One of the day's three wears its number under its circle, as on Tasks and the Journal (TaskLine). */}
+                    <span className="flex shrink-0 flex-col items-center">
                     <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
-                    <button type="button" data-task-tick data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => tick(task)}
+                    <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => tick(task)}
                       className="relative after:absolute after:-inset-[5px] after:rounded-full mt-[0.2em] grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                       style={{
                         borderColor: 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
@@ -177,6 +205,8 @@ export function TodaySticky(): React.JSX.Element {
                       {done && <Tick seed={task.id} draw={pen} className="size-2.5 text-white" />}
                     </button>
                     </Tip>
+                    {rank > 0 && <ThreeMark n={rank} done={done} className="mt-0.5 text-[0.6875rem] leading-none" />}
+                    </span>
                     {/* Done, on one line: a pen line is drawn across one line of words. */}
                     {/* Its words open it in Haligtree, its day, notes and steps all there. */}
                     {done ? (
@@ -197,6 +227,16 @@ export function TodaySticky(): React.JSX.Element {
                       </SpentTip>
                       {/* The tag right after the words, as every list has it. */}
                       <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags} alone /></span>
+                      {/* Its subtasks' count is their fold, the chevron turning, as on Tasks: as small as the paper needs. */}
+                      {kids.length > 0 && (
+                        <Tip label={`${num(kidsDone)} of ${num(kids.length)} subtasks done. ${order.parents.has(task.id) ? 'Fold them' : 'Show them'}`}>
+                          <button type="button" data-kids-fold={task.id} aria-expanded={order.parents.has(task.id)} aria-label={order.parents.has(task.id) ? 'Fold its subtasks' : 'Show its subtasks'} onClick={() => fold(task.id)}
+                            className="flex shrink-0 cursor-pointer items-center gap-0.5 rounded px-0.5 pt-px text-xs text-muted-foreground tabular-nums hover:text-foreground">
+                            {num(kidsDone)}/{num(kids.length)}
+                            <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${order.parents.has(task.id) ? 'rotate-90' : ''}`} />
+                          </button>
+                        </Tip>
+                      )}
                       </span>
                     )}
                     {!done && (late || (task.dueAt && !task.allDay)) && (
@@ -209,6 +249,7 @@ export function TodaySticky(): React.JSX.Element {
               })}
             </AnimatePresence>
           </ul>
+          </Branches>
           {loaded && lateOnes.length > 0 && (
             <Tip label={`Open Today in ${APP_NAME}, where the late ones are`}>
               <button type="button" data-sticky-late onClick={(event) => (chime('open'), window.api.openSticky('view', 'today', 'Today', event.altKey))}

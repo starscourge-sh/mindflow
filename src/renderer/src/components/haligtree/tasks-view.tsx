@@ -31,7 +31,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem, yourOrder } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
@@ -43,7 +43,7 @@ import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
-import { ThreeMark, keptThree, saveThree } from './day-list'
+import { ThreeMark, saveThree } from './day-list'
 import { DayLine, type LineHandle } from './day-line'
 import { type AtLink } from './at-notes'
 import { MatrixView } from './matrix-view'
@@ -1023,17 +1023,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const matrixed = mode === 'today' && view.group === 'matrix'
   const facets = taskFacets(tasks)
   // Filtered and ordered first; the view's own groups are cut from what is left.
-  const [[, chosenTasks]] = arrange(tasks, view, facets, {
-    name: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }),
-    priority: (a, b) => (a.priority || 5) - (b.priority || 5) || dayOf(a) - dayOf(b) || yourOrder(a, b),
-    due: (a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'),
-    deadline: (a, b) => (a.deadline ?? '9').localeCompare(b.deadline ?? '9'),
-    // The most pressing first, and among the same priority, the soonest day; no day last.
-    prioritydue: (a, b) => (a.priority || 5) - (b.priority || 5) || dayOf(a) - dayOf(b) || yourOrder(a, b),
-    // Your order alone, the one Today keeps: priority never reorders it behind your back.
-    manual: yourOrder,
-    added: (a, b) => b.createdAt.localeCompare(a.createdAt)
-  })
+  // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.
+  const [[, chosenTasks]] = arrange(tasks, view, facets, TASK_ORDERS)
   // Routines live in a view of their own, or they flood Today; what was put
   // off to a later list waits there, out of the lists with days, except on the
   // day it comes back from hiding: then it is on Today too, saying "Back today",
@@ -1079,23 +1070,20 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const every = setInterval(() => minute((n) => n + 1), 60_000)
     return () => clearInterval(every)
   }, [])
-  const come = (task: Task): boolean =>
-    (task.notify ?? notify) === 'pull' &&
-    ((!!task.dueAt && !task.allDay && Date.parse(task.dueAt) <= Date.now()) || (!!task.deadline && !!task.deadlineTimed && Date.parse(task.deadline) <= Date.now()))
   // A task that runs over days is today's every day it runs (item 307), never late until its last day has gone.
   const today = base.filter((task) => dayOf(task) >= startOfDay() || running(task))
-  // Today's three, kept for the day (day-list.tsx keptThree): chosen from the late ones, then today's, in your order.
+  // Today's three, kept for the day (lib/tasks.ts threeOf): chosen from the late ones, then today's, in the page's order.
   const [threeTick, setThreeTick] = useState(0)
   void threeTick
-  const threeIds = mode === 'today' && view.group === 'when' && !example && !typed.trim()
-    ? keptThree([...base.filter((task) => dayOf(task) < startOfDay()), ...today].filter((task) => task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && real.some((one) => one.id === task.stepOf && one.status === 'open'))).map((task) => task.id), tasks)
-    : []
+  const threeIds = mode === 'today' && view.group === 'when' && !example && !typed.trim() ? threeOf(base, real, frog) : []
   const setThree = (ids: string[]): void => (saveThree(ids), setThreeTick((n) => n + 1))
   // Today's three is a place of three slots of its own, not a part of the list that grows and shrinks (the user, 26 Nov:
   // "a designated area that only supports 3"): an empty slot says so, its rows never slide while a task is carried, and
   // a task is put in, swapped or taken out by dropping it on a slot or off the three.
   const threeOn = mode === 'today' && view.group === 'when' && !example && !typed.trim()
-  const threeTasks = threeIds.map((id) => tasks.find((task) => task.id === id && (task.status === 'open' || (!!task.completedAt && dayKey(task.completedAt) === dayKey())))).filter((task): task is Task => !!task)
+  // Today in its parts (lib/tasks.ts todayParts): the one cut the Journal day, the Today sticky and quick capture's Today list by.
+  const parts = todayParts(base, tasks, { frog, three: threeIds, notify })
+  const threeTasks = parts.three
   // Folded at the foot on every tab until opened, the same list in the same place (the user, 23 Nov: open at the top on
   // a tab with nothing else, folded at the foot on the others, it read as a different list on each). With nothing else
   // on the tab its heading says so.
@@ -1122,7 +1110,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
   const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
-  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? keptThree(live.filter((task) => task.status === 'open' && dayOf(task) < startOfDay(1) && !task.waitingOn && !task.heldAt).map((task) => task.id), tasks) : []
+  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings)) : []
   const groups: [string, Task[], string?][] = [...(
     view.group === 'none'
       ? [['', [...base, ...waiting]]]
@@ -1159,12 +1147,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       : mode === 'today'
       ? [
           // The frog, picked last night, above everything, late or not.
-          ['One big thing', base.filter((task) => task.id === frog)],
+          ['One big thing', parts.frog],
           // Today's three in a part of their own at the top, under their own name: split across "Overdue" and "Today"
           // they read as two bands and no one knew what they were (the user, 24 Nov). One ticked stays there, struck.
           [THREE, threeTasks],
-          ['Overdue', base.filter((task) => dayOf(task) < startOfDay() && !running(task) && task.id !== frog && !threeIds.includes(task.id))],
-          ['Today', [...today.filter(come), ...today.filter((task) => !come(task))].filter((task) => task.id !== frog && !threeIds.includes(task.id))],
+          ['Overdue', parts.late],
+          // A task whose time has come (Pull) first, then the rest.
+          ['Today', parts.today],
           ['Waiting on someone', waiting]
         ]
       : [
@@ -1178,7 +1167,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A task waiting on another task gets a place of its own at the foot of the
   // day lists, so blocking one never makes it seem gone: the notice names it.
   if (view.group === 'when' && (mode === 'today' || mode === 'tomorrow' || mode === 'upcoming')) {
-    const blocked = groups.flatMap(([, list]) => list.filter(waitsOnTask))
+    const blocked = [...(mode === 'today' && view.group === 'when' ? parts.blocked : []), ...groups.flatMap(([, list]) => list.filter(waitsOnTask))]
     if (blocked.length) {
       for (const group of groups) group[1] = group[1].filter((task) => !waitsOnTask(task))
       groups.push([WAITS_ON_TASK, blocked, 'blocked'])
@@ -3006,7 +2995,7 @@ export function shiftTo(days: number, from?: string | null): string {
 /** Whether a task's blocker is one of your tasks that is done now: it is free to go. */
 export const freed = (task: Pick<Task, 'blockedBy' | 'blockedByStatus'>): boolean => !!task.blockedBy && task.blockedByStatus === 'done'
 /** Open and held up by another task that is not done yet: it waits under “Waiting on another task”. */
-export const waitsOnTask = (task: Pick<Task, 'status' | 'blockedBy' | 'blockedByStatus'>): boolean => task.status === 'open' && !!task.blockedBy && task.blockedByStatus === 'open'
+export { waitsOnTask } from '@/lib/tasks'
 export const WAITS_ON_TASK = 'Waiting on another task'
 
 /**

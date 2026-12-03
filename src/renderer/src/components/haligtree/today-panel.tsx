@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, placed, standsIn, taskName } from '@/lib/tasks'
+import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Orb } from './orb'
@@ -21,7 +21,7 @@ import { RowMenu } from './row-menu'
 import { Tip } from '@/components/haligtree/ui'
 import { Rest } from './scenery'
 import { GlossButton, GlossLine } from './gloss-line'
-import { num, startOfDay } from '../../../../main/dates'
+import { num } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { readAhead } from '@/lib/early-read'
 import { PICKED_ROW, useTaskPick } from './task-pick'
@@ -29,11 +29,7 @@ import { Check, ListTodo as ListChecks } from '@/components/ui/icons'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Branches } from './branches'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ThreeMark, dayThree } from './day-list'
-
-const startOfToday = (): number => startOfDay()
-/** Placed on a day already gone. */
-const isLate = (task: Task): boolean => (placed(task) ?? Infinity) < startOfToday()
+import { ThreeMark, useTodayHeard } from './day-list'
 
 /** The task lists' sorts: by when each was made, either way; your own order is the list's as it stands. */
 const TASK_SORTS: Record<string, (a: Task, b: Task) => number> = {
@@ -127,9 +123,18 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
   const stands = useMemo(() => standsIn(real), [real])
   const listed = narrowed.filter((task) => task.status === 'open' && (example || stands(task)) && SCOPES[scope].test(task))
-  // New is newest first always: the one just taken on top, as in the Inbox. The glance puts what is late on top, then
-  // today's, each in the list's own order: at a glance, what is late is what to see first.
-  const ordered = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : glance ? [...listed.filter(isLate), ...listed.filter((task) => !isLate(task))] : listed
+  // Today's frog and how a task's time coming is told, for Today's order.
+  const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
+  const frog = frogOn(settings)
+  // Drawn again when Today's sort or its three change on Tasks.
+  useTodayHeard()
+  // Today, here and in the glance, in Tasks › Today's own order (lib/tasks.ts todayInOrder): the frog, the day's three,
+  // what is late, then today's in the page's sort; those waiting on someone at the foot, as Tasks has them. One order
+  // for Today everywhere (the owner, 3 Dec: "why does the 2 list disagree").
+  const todayOrder = scope === 'today' && !example ? todayInOrder(real, { frog, notify: settings?.notify }) : null
+  const place = new Map(todayOrder?.tasks.map((task, at) => [task.id, at]))
+  // New is newest first always: the one just taken on top, as in the Inbox.
+  const ordered = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : todayOrder ? [...listed].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)) : listed
   // Subtasks under their task on the tree line, folding at its count, as on Tasks (lib/tasks.ts nestSubtasks): left
   // alone, full ones hang open and light ones stay tucked under the count.
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -149,9 +154,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const [cursor] = useListKeys(example ? 0 : due.length, { onOpen: (index) => onOpen(due[index].id), opened: due.findIndex((task) => task.id === open), onExtend: (from, to) => several.extend(due[from]?.id, due[to].id) })
   // The main window's wording, time kept and undo and all.
   const move = moveTo
-  // Today's first task, so the menu can offer it or take it back.
-  const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
-  const frog = frogOn(settings)
+  // Today's first task (`frog`, above), so the menu can offer it or take it back.
   const now = useTaskNow()
   // The time on these tasks and the session running on one: one read for the list (task-time.tsx).
   const time = useTaskTime()
@@ -188,7 +191,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const act = useRef<RowActs>(null as unknown as RowActs)
   act.current = { onOpen, tick, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null), foldKids }
   // Today's three, numbered as on Today's page: a column for the numbers only when one of them is here.
-  const three = scope === 'today' && !example ? dayThree(real) : []
+  const three = todayOrder?.three ?? []
   const ranked = due.some((task) => three.includes(task.id))
 
   // How many open tasks a list holds, counted from yours only, as the Display narrows them: an example never adds to a number.
