@@ -973,7 +973,7 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
       {top && <p data-series-word-count className="m-0 mt-[0.9em] tabular-nums" style={caps('0.7em', { color: 'var(--wp-red)' })}><RollText text={`${num(top.n)} times`} at={at} /></p>}
       <ol className="m-0 mt-[1.2em] list-none space-y-[0.55em] border-t p-0 pt-[0.7em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)' }}>
         {rest.map((one, i) => (
-          <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: 'minmax(5em, auto) minmax(0, 1fr) auto' }}>
+          <li key={one.word} className="grid items-center gap-x-[0.8em]" style={{ gridTemplateColumns: `${Math.min(9, Math.max(5, ...rest.map((w) => w.word.length * 0.55)))}em minmax(0, 1fr) 2.4em` }}>
             <span className="truncate text-[1.05em]" style={{ fontFamily: TYPE.serif }}>{one.word}</span>
             <span className="relative h-[0.5em]">
               <motion.span className="absolute inset-y-0 left-0 block" {...grow(at === undefined ? undefined : at + 0.3, i, 'x')}
