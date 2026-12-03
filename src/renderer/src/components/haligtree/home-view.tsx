@@ -286,11 +286,12 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
               <span className="relative aspect-square w-full overflow-hidden rounded-lg shadow-[0_8px_24px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)]">
                 {real ? <Picture src={src!} onBroken={() => setBroken(true)} /> : grain && (
                   <>
-                    <GrainFill cover={grain} tint={tintOf(card)} shade={wordsOf(card.excerpt) ? 'foot' : 'none'} />
-                    {/* Its kind, and its first words where a picture would be: white on the dark of the cover. */}
+                    <GrainFill cover={grain} tint={tintOf(card)} shade="none" />
+                    {/* Its kind alone on the painting, its name under it. Its first words set over the painting ran four lines
+                        of white over busy paint, cut mid-sentence, and on a card said the answer under its question
+                        ("In Review, what does S do?" over "It stars the card", 3 Dec pass). */}
                     <span className={`absolute inset-0 flex flex-col justify-between p-3 ${grain.paper ? '' : 'text-white'}`}>
                       <KindIcon card={card} paper={grain.paper} className="size-4 text-white/80 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />
-                      {wordsOf(card.excerpt) && <span className={`private-text line-clamp-4 text-xs leading-snug hyphens-auto [overflow-wrap:break-word] ${grain.paper ? '' : 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]'}`} style={grain.paper ? { color: PAPER_INK } : undefined}>{wordsOf(card.excerpt)}</span>}
                     </span>
                   </>
                 )}
@@ -632,7 +633,7 @@ function Cover({ card, className = '' }: { card: Card; className?: string }): Re
   return (
     <span className={`${className.includes('absolute') ? '' : 'relative'} overflow-hidden ${className}`}>
       {real ? <Picture src={src} onBroken={() => setBroken(true)} /> : (
-        <WordCover seed={card.id} tint={coverTint(card)} words={wordsOf(card.excerpt)} icon={<KindIcon card={card} paper className="size-4 text-white/80 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />} />
+        <WordCover seed={card.id} tint={coverTint(card)} words="" icon={<KindIcon card={card} paper className="size-4 text-white/80 drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]" />} />
       )}
     </span>
   )
