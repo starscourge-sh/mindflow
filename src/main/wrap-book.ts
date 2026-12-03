@@ -102,14 +102,28 @@ const runOf = (days: string[]): { n: number; from: string; to: string } => {
   }
   return best
 }
+/**
+ * The words of the app itself and of keeping notes in it, never what the person thinks about (the 3 Dec critique:
+ * "book", "read", "list", "open", "look" and "tasks" came top, the app's own vocabulary).
+ */
+const TOOLING = new Set(`book books read reads reading list lists open opened look looks looking task tasks todo todos review reviews card cards gem gems inbox capture captures captured journal digest haligtree app apps link links click clicked button page want wants need needs used using add added adding make makes made file files folder folders save saved tag tags item items write wrote written writing thing stuff idea ideas also`.split(/\s+/))
+/** One key for the forms of a word ("reading", "reads" and "read"; "books" and "book"), so they are counted together. */
+const stemOf = (word: string): string => word.replace(/(?:ings?|ed|es|s)$/, '') || word
 const counted = (words: string[]): { word: string; n: number }[] => {
   const counts = new Map<string, number>()
+  // Each stem's forms and how often each came, so the word shown is the form you wrote most.
+  const forms = new Map<string, Map<string, number>>()
   for (const raw of words) {
     const word = raw.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/['’]s$/, '')
-    if (word.length < 4 || STOP.has(word) || !/^\p{L}+$/u.test(word)) continue
-    counts.set(word, (counts.get(word) ?? 0) + 1)
+    if (word.length < 4 || STOP.has(word) || TOOLING.has(word) || !/^\p{L}+$/u.test(word)) continue
+    const stem = word.length > 5 ? stemOf(word) : word
+    counts.set(stem, (counts.get(stem) ?? 0) + 1)
+    const seen = forms.get(stem) ?? new Map<string, number>()
+    seen.set(word, (seen.get(word) ?? 0) + 1)
+    forms.set(stem, seen)
   }
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([word, n]) => ({ word, n }))
+  const said = (stem: string): string => [...(forms.get(stem) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? stem
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stem, n]) => ({ word: said(stem), n }))
 }
 /** "Meditations, Book 4, tr. George Long (1862)" read as the work "Meditations". */
 const workOf = (medium: string | null): string | null => medium?.split(/,|\(| tr\. /)[0].trim() || null

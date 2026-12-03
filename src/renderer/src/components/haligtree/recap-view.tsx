@@ -12,7 +12,7 @@ import { PictureRow } from './picture-row'
  * (The year's recap that lived here is now Wrapped's pages, wrap-story.tsx.)
  */
 
-type Picture = { src: string; title: string; type: string; id: string; stored?: string; /** When its note was kept. */ at?: string }
+type Picture = { src: string; title: string; type: string; id: string; stored?: string; /** When its note was kept. */ at?: string; /** The capture's kind: a link's picture is its website's preview. */ kind?: string }
 
 /** Fewer than this, and a strip of them would only look empty. */
 export const FEW_PICTURES = 5
@@ -44,7 +44,7 @@ export function usePicturesFrom(since: string | null, until: string | null): Pic
       // Made small by the main process. Only a picture it could read is kept:
       // the strip draws with WebGL, which takes a picture's pixels only from here.
       const made = await Promise.all(kept.map((one) => smallPicture(thumbs[one.id], true).catch(() => '')))
-      if (live) setPictures(kept.flatMap((one, at) => made[at].startsWith('data:image/') ? [{ src: made[at], title: splitTags(one.title).text, type: one.type, id: one.id, stored: thumbs[one.id], at: one.at }] : []))
+      if (live) setPictures(kept.flatMap((one, at) => made[at].startsWith('data:image/') ? [{ src: made[at], title: splitTags(one.title).text, type: one.type, id: one.id, stored: thumbs[one.id], at: one.at, kind: one.kind }] : []))
     })()
     return () => void (live = false)
   }, [since, until])

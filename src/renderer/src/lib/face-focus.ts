@@ -28,7 +28,9 @@ function framedOf(src: string): Promise<Framed | null> {
   if (was) return was
   const one = Promise.all([window.api.haligtree<Scene['frame'] | null>('picture:frame', src).catch(() => null), sizeOf(src)]).then(([frame, size]) => {
     if (!frame || !size) return null
-    const people = frame.faces.filter((face) => face.w * face.h >= 0.004)
+    // Small faces count too: a painting's figures are often a fortieth of its width (the 3 Dec run cropped a
+    // Renaissance detail through its faces, which the old floor of 0.004 of the picture had passed over).
+    const people = frame.faces.filter((face) => face.w * face.h >= 0.0006)
     const x = Math.min(...people.map((face) => face.x))
     const y = Math.min(...people.map((face) => face.y))
     const faces = people.length ? { x, y, w: Math.max(...people.map((face) => face.x + face.w)) - x, h: Math.max(...people.map((face) => face.y + face.h)) - y } : null

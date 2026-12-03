@@ -84,7 +84,9 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     from sessions where ended_at is not null and abandoned_at is null and started_at >= ? and started_at <= ?`).get(from, to) as { n: number; minutes: number }
   // People and sources: in the span, and before it, so new and returning can be told apart. Private ones never named.
   const rows = (column: 'attribution' | 'medium', when: string): { name: string | null; at: string }[] =>
-    all<{ name: string | null; at: string }>(`select ${column} as name, captured_at as at from captures where private = 0 and status != 'discarded' and archived_at is null and ${when}`, from, ...(when.includes('<=') ? [to] : []))
+    // A link's medium is the website it came from, never a work you read or a person you met (the 3 Dec run on the
+    // owner's book: Kino, Wikipedia and Layoffsandhires listed as "who you met").
+    all<{ name: string | null; at: string }>(`select ${column} as name, captured_at as at from captures where private = 0 and status != 'discarded' and archived_at is null${column === 'medium' ? " and kind != 'link'" : ''} and ${when}`, from, ...(when.includes('<=') ? [to] : []))
   const met = (column: 'attribution' | 'medium'): Counts['people'] => {
     const shape = column === 'medium' ? workOf : (name: string): string => name
     const span = rows(column, 'captured_at >= ? and captured_at <= ?')

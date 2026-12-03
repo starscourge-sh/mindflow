@@ -4529,8 +4529,10 @@ export function registerHaligtree(): void {
     // the clock (as the sandbox lays its cards down) would otherwise come and go between two reads.
     const newCards = (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != '' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at < ?").get(since, start.add(1, 'month').toISOString()) as { n: number }).n
     const book = db.prepare('select r.src, coalesce(t.title, r.src) as title from pdf_reading r left join pdf_titles t on t.src = r.src where r.read_at >= ? and r.read_at < ? order by r.page desc limit 1').get(since, until) as { src: string; title: string } | undefined
-    // One line you wrote that month, the longest plain sentence of a note of your own (no quote, nothing private).
-    const lines = (db.prepare("select body from captures where kind != 'quote' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
+    // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
+    // painting's caption as the person's own words).
+    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,

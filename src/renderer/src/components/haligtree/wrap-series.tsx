@@ -283,10 +283,12 @@ export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1,
   // close, from its middle, so a figure too small to be found is not sliced either.
   const faces = useFaceDetail(src)
   const focus = faces ? faces.focus : faces === null ? '50% 45%' : asked
-  const zoom = faces ? faces.zoom : faces === null ? Math.min(near, 1.35) : near
+  // With no face found the picture is shown whole, never leaned in on: a face too small for the Mac to find would
+  // otherwise be cut by the crop (the owner, 2 Dec: "there are faces in that image").
+  const zoom = faces ? faces.zoom : faces === null ? 1 : near
   return (
     <div data-series-detail data-faces={faces ? 'framed' : faces === null ? 'none' : undefined} className={`relative overflow-hidden ${className}`}>
-      <img src={src} alt={title} draggable={false} decoding="async" className="block size-full object-cover transition-opacity duration-300" style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus, opacity: faces === undefined ? 0 : 1 }} />
+      <img src={src} alt={title} draggable={false} decoding="async" className={`block size-full transition-opacity duration-300 ${faces === null ? 'object-contain' : 'object-cover'}`} style={{ transform: `scale(${zoom})`, transformOrigin: focus, objectPosition: focus, opacity: faces === undefined ? 0 : 1 }} />
       {brackets && <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-between px-[6%]" style={{ color: brackets, fontFamily: TYPE.display, fontSize: '3.2em', lineHeight: 1, opacity: 0.9 }}><span>(</span><span>)</span></span>}
     </div>
   )
