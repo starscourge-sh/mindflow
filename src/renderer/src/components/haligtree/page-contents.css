@@ -10,7 +10,9 @@
   top: 1rem;
   right: auto;
   transform: none;
-  max-height: calc(100% - 2rem);
+  /* Ends above the page's floating "Top" and "New" (bottom right, about 6rem tall with their gaps): ran to the foot,
+     the list's last rows sat under them ("Tilt pictures in no⬆Top" in Settings). The rest scrolls, the lit row kept in view. */
+  max-height: calc(100% - 8rem);
   width: auto;
   pointer-events: auto;
 

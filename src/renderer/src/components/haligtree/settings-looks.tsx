@@ -112,15 +112,18 @@ export function CoverChoice({ settings, set }: { settings: Settings; set: (patch
 }
 
 /** A strip of a few of a folder's pictures, from Haligtree's small copies, each in its first frame (FolderStrips comes in whole). */
-function Strip({ scenes }: { scenes: Scene[] }): React.JSX.Element {
+function Strip({ scenes, scanning }: { scenes: Scene[]; scanning: boolean }): React.JSX.Element {
+  // None yet: said in words, never a row of grey tiles, which read as a list that failed to load (one loader: the
+  // orb beside "Add a folder…" says a scan is running).
+  if (!scenes.length) return <span data-scene-strip="" className="text-meta text-muted-foreground">{scanning ? 'Its pictures are being read.' : 'No pictures in it yet: pictures added to the folder show here.'}</span>
   return (
     <span data-scene-strip="" className="flex gap-1">
+      {/* Each a sixth of the row, however many there are: a folder of two shows two, not two grey gaps after them. */}
       {scenes.slice(0, 6).map((scene) => (
-        <span key={scene.id} className="relative h-11 flex-1 overflow-hidden rounded-[5px]" style={{ background: scene.color }}>
+        <span key={scene.id} className="relative h-11 w-[calc((100%-1.25rem)/6)] shrink-0 overflow-hidden rounded-[5px]" style={{ background: scene.color }}>
           {scene.small && <Decoded src={scene.small} className="absolute inset-0 size-full object-cover" />}
         </span>
       ))}
-      {Array.from({ length: Math.max(0, 6 - scenes.length) }, (_, n) => <span key={`gap${n}`} className="h-11 flex-1 rounded-[5px] bg-foreground/[0.05]" />)}
     </span>
   )
 }
@@ -169,7 +172,7 @@ export function FolderStrips({ folders, scenes: read, scanning, onSave }: { fold
                 <X className="size-3" />
               </button>
             </span>
-            <Strip scenes={own} />
+            <Strip scenes={own} scanning={scanning} />
           </div>
         )
       })}

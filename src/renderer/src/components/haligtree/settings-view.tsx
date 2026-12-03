@@ -1336,8 +1336,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<ReviewCost newPerDay={settings.newPerDay} retention={settings.retention} compare />}>
             <ScrubField label="How much to remember" min={80} max={97} value={Math.round(settings.retention * 100)} onChange={(percent) => set({ retention: percent / 100 })} className={SCRUB} />%
           </Setting>
-          <Setting title="New cards a day" note="Fewer new cards is how to make a day lighter." more="Your own cards come before an imported deck's, so a big deck never holds back what you wrote today. Cards for a tag with an exam date are paced by the date instead. Drag the number, or click it and type (a sum works too: +5, 20*2)." keywords="daily limits new cards a day"
-            below={<ReviewCost newPerDay={settings.newPerDay} retention={settings.retention} />}>
+          {/* The cost is said once, under the setting above, and moves with this one too: two of the same line, one over
+              the other, read as a mistake. */}
+          <Setting title="New cards a day" note="Fewer new cards is how to make a day lighter; the minutes a day above move as you change it." more="Your own cards come before an imported deck's, so a big deck never holds back what you wrote today. Cards for a tag with an exam date are paced by the date instead. Drag the number, or click it and type (a sum works too: +5, 20*2)." keywords="daily limits new cards a day">
             <ScrubField label="New cards a day" min={0} max={999} value={settings.newPerDay} onChange={(newPerDay) => set({ newPerDay })} className={SCRUB} /> new
           </Setting>
           <Setting title="Limit reviews a day" note="Off: every card due today comes today." more="A capped review waits past its day and fades, so the next one is harder. Lower new cards instead." keywords="daily limits reviews a day cap maximum"
