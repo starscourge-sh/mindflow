@@ -1639,7 +1639,7 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
                   // Events hidden in a week: the Calendar's own Day view, where they all have room. Already one day, or only
                   // to-dos hidden: the day's own page with its whole list.
                   onClick={() => (chime('open'), days.length > 1 && all.slice(shown.length).some((item) => 'one' in item) ? onHead(dayjs(key)) : onOpen?.('day', key))}
-                  className="pointer-events-auto min-w-0 truncate rounded-[5px] px-1.5 text-left text-control leading-6 font-medium whitespace-nowrap text-foreground hover:bg-accent" style={{ gridColumn: at + 1 }}>
+                  className="pointer-events-auto min-w-0 cursor-pointer truncate rounded-[5px] px-1.5 text-left text-xs leading-6 whitespace-nowrap text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground" style={{ gridColumn: at + 1 }}>
                   +{num(more)} more
                 </button>
               ] : []),

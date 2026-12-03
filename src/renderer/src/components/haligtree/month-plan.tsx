@@ -1003,8 +1003,11 @@ function More({ day, lines, hidden, gone, onDay, onLine }: { day: Dayjs; lines: 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <button type="button" data-plan-more {...hover} onClick={() => (chime('open'), window.clearTimeout(timer.current), setOpen(true))} className="mf-hit relative h-5 shrink-0 rounded-sm px-1 text-left text-control font-medium text-foreground hover:bg-accent">
-          +{hidden} more
+        <button type="button" data-plan-more {...hover} onClick={() => (chime('open'), window.clearTimeout(timer.current), setOpen(true))} aria-label={`${hidden} more on ${day.format('dddd D MMMM')}`}
+          // Quiet, as a count of what is under the fold: "+26 more" in full ink on today was the loudest thing in the
+          // month, beside days that held one line each (3 Dec pass).
+          className="mf-hit relative h-5 shrink-0 cursor-pointer rounded-sm px-1 text-left text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground">
+          +{hidden}
         </button>
       </PopoverAnchor>
       {/* The islanded popover's frame (the marked-day popover, milestones.tsx): the day as its heading, which opens the
