@@ -893,23 +893,18 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
 const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }] as const
 
-const WHEN_TABS: string[] = ['today', 'upcoming', 'later', 'routines', 'alltasks']
-
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
 export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>
   /** On a page inside a tab (a project's): its lit tab pressed goes back to that tab's own list. */
   again?: boolean }): React.JSX.Element {
   const go = (id: string): void => void (again && chime('tap'), onOpen?.('view', id))
-  // When you do it (Today, Upcoming, Later) floats at the pane's foot, one press from anywhere down a long list, as Dia's
-  // switch does (the owner, 1 Dec); the rest stay in the row at the top. Each tab has one home.
-  const when = TASK_TABS.filter((one) => WHEN_TABS.includes(one.id))
-  const rest = TASK_TABS.filter((one) => !WHEN_TABS.includes(one.id))
+  // Every tab floats at the pane's foot, one press from anywhere down a long list, as Dia's switch does (the owner, 1 Dec).
+  // Projects too: alone in the bar's top-left while the rest floated at the foot, it made two navigations for one page (3 Dec).
   return (
     // Their pill on the list's box edge and their words on its ink edge, as every row of tabs (qa/list-edges.mjs).
     <div data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
-      <TabChips name="tasks" tabs={rest.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} quiet={again} onChange={go} drops={drops} />
       <FloatingSwitch>
-        <TabChips name="tasks-when" float tabs={when.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} quiet={again} onChange={go} drops={drops} />
+        <TabChips name="tasks-when" float tabs={TASK_TABS.map((one) => ({ value: one.id as string, label: one.label }))} value={mode} quiet={again} onChange={go} drops={drops} />
       </FloatingSwitch>
     </div>
   )

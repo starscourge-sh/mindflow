@@ -313,9 +313,23 @@ function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; c
 
 /** A project's own mark, wherever it shows (the sidebar, the Projects tab, its page's head, its sub-project rows): the
  * icon you gave it, else a cabinet of two drawers in its colour (the owner's example, 26 Nov); never a folder's drawing. */
-export function ProjectMark({ project, className = 'size-3.5' }: { project: { icon: string | null; color: string | null }; className?: string }): React.JSX.Element {
+export function ProjectMark({ project, className = 'size-3.5' }: { project: { icon: string | null; color: string | null; id?: string }; className?: string }): React.JSX.Element {
   if (project.icon) return <span data-project-own="" className="contents"><GroupIcon icon={project.icon} color={project.color} className={className} /></span>
-  return <Cabinet aria-hidden className={cn(className, 'shrink-0', !tintOf(project.color) && 'text-muted-foreground')} style={{ color: tintOf(project.color) }} />
+  const color = projectColor(project)
+  return <Cabinet aria-hidden className={cn(className, 'shrink-0', !tintOf(color) && 'text-muted-foreground')} style={{ color: tintOf(color) }} />
+}
+
+/** The colours a project is given when none was picked: every one but gray, which is the one nothing is told apart by. */
+const AUTO_COLORS = GROUP_COLORS.filter((one) => one !== 'gray')
+/**
+ * A project's colour: the one you picked, else one of the app's own, kept for it by its id, so ten projects with no icon
+ * are ten colours and not ten grey cabinets (3 Dec). A mark with no id (an empty page's art) stays grey.
+ */
+export function projectColor(project: { color: string | null; id?: string }): string | null {
+  if (project.color || !project.id) return project.color
+  let hash = 0
+  for (const char of project.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return AUTO_COLORS[hash % AUTO_COLORS.length]
 }
 
 /**
@@ -324,11 +338,12 @@ export function ProjectMark({ project, className = 'size-3.5' }: { project: { ic
  * Tasks' green tick).
  */
 const marks = new Map<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>>()
-export function projectIcon(project: { icon: string | null; color: string | null }): React.ComponentType<{ className?: string; style?: React.CSSProperties }> {
-  const key = `${project.icon ?? ''}|${project.color ?? ''}`
+export function projectIcon(project: { icon: string | null; color: string | null; id?: string }): React.ComponentType<{ className?: string; style?: React.CSSProperties }> {
+  const color = project.icon ? project.color : projectColor(project)
+  const key = `${project.icon ?? ''}|${color ?? ''}`
   let mark = marks.get(key)
   if (!mark) {
-    const look = { icon: project.icon, color: project.color }
+    const look = { icon: project.icon, color }
     mark = ({ className }) => <ProjectMark project={look} className={className} />
     marks.set(key, mark)
   }
@@ -377,7 +392,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
+        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -423,7 +438,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
             <>
               {/* Finder's list view: the fold's chevron hangs in the margin left of the drawing (below), so every folder's
                   drawing stands on the page's one left edge, as a page's thumbnail does. */}
-              {kind?.tile ?? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(folder.color))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />)}
+              {kind?.tile ?? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />)}
               {/* A page's two lines (note-list.tsx ListRow): its name, and under it the quiet line saying what it holds
                   ("3 pages · 1 folder", "Empty"), where a page says its age. The sidebar's numbers stay blank for none. */}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
