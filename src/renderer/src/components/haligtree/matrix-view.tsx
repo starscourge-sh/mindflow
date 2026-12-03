@@ -96,7 +96,9 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
   const ticks = useRef(slotTicker()).current
 
   // What you are waiting on is chased, not done: it stays out of the boxes.
-  const live = tasks.filter((task) => task.status === 'open' && !task.waitingOn && (!today || today.ids.includes(task.id)))
+  // The tasks Tasks' All counts "to go": not one waiting on someone, nor one in Maybe ("not counted"), nor a light subtask,
+  // which is never a row of its own. With those the Matrix said "37 tasks" beside All's "26 to go" (UI pass, 3 Dec).
+  const live = tasks.filter((task) => task.status === 'open' && !task.waitingOn && !task.heldAt && !task.light && (!today || today.ids.includes(task.id)))
     .sort(inBox)
   const boxOf = (task: Task): Quadrant => (landing?.id === task.id ? landing.q : pushing?.task.id === task.id ? pushing.to : quadrantOf(task))
   const boxes = QUADS.map((quad) => live.filter((task) => boxOf(task) === quad.id))
