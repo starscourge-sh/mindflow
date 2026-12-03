@@ -1618,6 +1618,10 @@ function Surface({
           const at = getPos() ?? Infinity
           img.loading = at < 3000 ? "eager" : "lazy"
           img.decoding = "async"
+          // Which way it leans on a scrapbook page or as a sticker (main.css, page-looks.css): read from its own file,
+          // so it keeps its lean wherever it moves. Asked as the even block (":nth-child(even)"), a line put in above
+          // had every block of the note restyled, and every picture under it swapped its lean.
+          if ([...String(node.attrs.src ?? "")].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2) img.setAttribute("data-lean", "")
           // One found gone before is its small box from the first frame, never first the size its file once had.
           const shown = node.attrs.cutoutOn && node.attrs.cutout ? String(node.attrs.cutout) : node.attrs.paintedOn && node.attrs.painted ? String(node.attrs.painted) : node.attrs.src
           // A cut-out set to one side lets the words flow round its own shape, as the list steps round the statue's wing.

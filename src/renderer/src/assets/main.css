@@ -2412,7 +2412,7 @@ input[type='number']::-webkit-outer-spin-button {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 12px 26px -12px rgb(0 0 0 / 0.4);
   rotate: -1.2deg;
 }
-[data-scrapbook] .tiptap.ProseMirror > :nth-child(even) img:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
+[data-scrapbook] .tiptap.ProseMirror img[data-lean]:not([data-type='emoji'] img, .ProseMirror-widget img, .ProseMirror-separator, .tiptap-bookmark img) {
   rotate: 1deg;
 }
 [data-scrapbook] .tiptap.ProseMirror :has(> img:not([data-type='emoji'] img, .ProseMirror-separator))::before {

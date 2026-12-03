@@ -205,7 +205,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='left'] { float: left; margin: 0.25rem 1.25rem 0.5rem 0; }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='center'] { float: none; display: block; margin-inline: auto; }
-.tiptap.ProseMirror.haligtree-editor > :nth-child(even) img[data-sticker] { rotate: 1.5deg; }
+.tiptap.ProseMirror.haligtree-editor img[data-sticker][data-lean] { rotate: 1.5deg; }
 /* Picked, it glows on its own shape, never a square ring round it (no outlines on shaped things). */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker].ProseMirror-selectednode {
   outline: none !important;
