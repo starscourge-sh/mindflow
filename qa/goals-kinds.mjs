@@ -26,7 +26,7 @@ const make = async (title, target, from) => {
 }
 const openGoal = async (id) => { await send('goal', id); await h.waitForTimeout(1200) }
 const tab = async (name) => {
-  await h.evaluate((name) => [...document.querySelectorAll('[data-list-tabs] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith(name))?.click(), name)
+  await h.evaluate((name) => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].find((one) => (one.getAttribute('aria-label') ?? '').startsWith(name))?.click(), name)
   await h.waitForTimeout(700)
 }
 const rows = () => h.evaluate(() => [...document.querySelectorAll('[data-row][data-type="goal"]')].map((row) => ({
@@ -74,7 +74,7 @@ try {
   await h.waitForTimeout(900)
 
   // The tabs: in order, each with its count, fixed on the left.
-  const tabs = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].map((one) => ({ label: one.getAttribute('aria-label'), box: one.getBoundingClientRect().toJSON() })))
+  const tabs = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].map((one) => ({ label: one.getAttribute('aria-label'), box: one.getBoundingClientRect().toJSON() })))
   check('four tabs in order: Goals, Someday, On ice, Ended', tabs.map((one) => (one.label ?? '').replace(/\s*\d+$/, '')).join(',') === 'Goals,Someday,On ice,Ended', tabs.map((one) => one.label).join(' | '))
   check('each tab says its count: Goals 4, Someday 3, On ice 2, Ended 1', tabs.map((one) => one.label).join(',') === 'Goals 4,Someday 3,On ice 2,Ended 1', tabs.map((one) => one.label).join(' | '))
   let list = await rows()
@@ -92,7 +92,7 @@ try {
   check('a crossed-off someday is struck through and says so', !!cross?.struck && /Crossed off/.test(cross?.text ?? ''), cross?.text)
   await shot('kinds-someday')
   // Every tab's box stays put as you switch.
-  const after = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].map((one) => one.getBoundingClientRect().toJSON()))
+  const after = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].map((one) => one.getBoundingClientRect().toJSON()))
   check('no tab moves when you switch', tabs.every((one, i) => Math.abs(one.box.x - after[i].x) < 1 && Math.abs(one.box.width - after[i].width) < 1), JSON.stringify(after.map((one) => Math.round(one.x))))
 
   await tab('On ice')

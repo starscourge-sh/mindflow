@@ -83,7 +83,7 @@ try {
   const listText = await h.evaluate(() => document.querySelector('main')?.innerText ?? document.body.innerText)
   check('the list never says "of the way"', !/of the way/.test(listText))
   // Each tab says its own count; the page's count no longer repeats it.
-  const counts = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button')].map((one) => one.getAttribute('aria-label')))
+  const counts = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].map((one) => one.getAttribute('aria-label')))
   check('each tab carries its count', counts.length === 4 && counts.every((one) => /\d+$/.test(one ?? '')), counts.join(' | '))
   await shot('list')
   await size(390, 844)
