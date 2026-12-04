@@ -3,12 +3,12 @@ import { detent } from '@/lib/haptics'
 import { clock } from '@/lib/clock'
 import { useState, type ReactNode } from 'react'
 import { datesIn } from '../../../../main/task-words'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Clock } from 'lucide-react'
 
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { Island, IslandRow, Tip } from './ui'
+import { Island, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { Chips } from './display'
 import { TimeField } from './time-field'
@@ -67,6 +67,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   // Several days, as Apple Calendar and Fantastical do it: press on the first day and drag to the last (or ⇧-click the
   // last), the days between filling in. A plain click is one day. No mode to switch (the owner, 4 Dec: "still overcomplicated").
   const [picking, setPicking] = useState<Date | null>(null)
+  // shadcn's range calendar: the first click is the day (saved at once), a second click on a later day stretches it there.
+  const [anchor, setAnchor] = useState<Date | null>(null)
   const typed = said(words)
   const date = value ? new Date(value) : undefined
   const hhmm24 = date ? dayjs(date).format('HH:mm') : '09:00'
@@ -85,20 +87,22 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   // One day: the day picked, and a task that ran over days runs over one again.
   const pickOne = (day: Date): void => {
     chime('tap')
+    setAnchor(day)
     // One save, never two: the day's own save moved the old days along with it (9 to 11 Dec after a click on the 9th).
-    if (span?.last) return (span.onLast(null, key(day)), setOpen(false))
+    // Left open, for a second click to stretch it over days.
+    if (span?.last) return span.onLast(null, key(day))
     onChange(at(day))
-    if (!time) setOpen(false)
   }
   const pickDays = (from: Date, to: Date): void => {
     const [first, end] = from <= to ? [from, to] : [to, from]
     if (key(first) === key(end)) return pickOne(first)
     span?.onLast(key(end), key(first))
+    setAnchor(null)
     setOpen(false)
   }
-  const range = picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
+  const range = !picking && anchor && over && over > anchor ? { from: anchor, to: over } : picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
   return (
-    <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setAnchor(null), setOver(null), setOpen(next))}>
       {chip ? (
         <Tip label={open ? '' : tip ?? ''}>
           <PopoverTrigger asChild>
@@ -187,22 +191,34 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             {words.trim() && !typed && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">No day in that yet</p>}
           </Island>
         )}
-        <Island compact title={suggest ? undefined : 'Day'} className={suggest ? `!mt-0 [&>div]:flex [&>div]:justify-center ${pane === 'day' ? '' : 'invisible'}` : undefined}>
+        {/* The month straight in the popover, as shadcn's calendar is: no box in a box, no heading over it (the owner, 4 Dec:
+            "use the above"). */}
+        <div className={suggest ? `!mt-0 flex justify-center ${pane === 'day' ? '' : 'invisible'}` : 'px-1 pt-1'}>
         {span ? (
           // Pressed on a day and let go on another: those days. Let go on the same day: that day.
           <div data-span-calendar
             onPointerDown={(event) => { const day = dayAt(event.target); if (day && event.button === 0 && !event.shiftKey) (setPicking(day), setOver(day)) }}
-            onPointerOver={(event) => { if (!picking) return; const day = dayAt(event.target); if (day && key(day) !== (over && key(over))) (setOver(day), chime('tick'), detent()) }}
+            onPointerOver={(event) => {
+              if (!picking && !anchor) return
+              const day = dayAt(event.target)
+              if (!day || key(day) === (over && key(over))) return
+              setOver(day)
+              if (picking) (chime('tick'), detent())
+            }}
             onPointerUp={(event) => {
               const day = dayAt(event.target)
               if (event.shiftKey && day && date) return pickDays(date, day)
               const from = picking
               setPicking(null)
-              setOver(null)
-              if (from && day) pickDays(from, day)
+              if (!from || !day) return
+              // Dragged: those days. A click: a later day after a first click stretches to it; otherwise it is the day.
+              if (key(from) !== key(day)) return pickDays(from, day)
+              if (anchor && day > anchor) return pickDays(anchor, day)
+              pickOne(day)
             }}
-            onPointerLeave={() => picking && setOver(picking)}>
+            onPointerLeave={() => setOver(picking)}>
             <Calendar
+              className="p-0 [--cell-size:2.25rem]"
               mode="range"
               selected={range}
               defaultMonth={date}
@@ -210,13 +226,11 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
               // Keys: Enter on a day is that one day.
               onDayClick={(day, _modifiers, event) => { if (event.detail === 0) pickOne(day) }}
             />
-            {/* Centred under the month, short, with the month's own room round it: set left and full width it ran into the box's edge (the owner, 4 Dec). */}
-            <p data-span-hint className="pb-2.5 text-center text-xs text-muted-foreground">Drag for several days</p>
           </div>
         ) : (
         <Calendar
           // In the tabbed panel the month fills its pane, its padding a step tighter, so neither tab sits in empty room.
-          className={suggest ? 'p-1 [--cell-size:1.75rem]' : undefined}
+          className={suggest ? 'p-1 [--cell-size:1.75rem]' : 'p-0 [--cell-size:2.25rem]'}
           mode="single"
           selected={date}
           defaultMonth={date}
@@ -228,15 +242,19 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
           }}
         />
         )}
-        </Island>
+        </div>
         </div>
         {/* A task over several days runs whole days: no hour to set. */}
         {time && !last && (
-          <Island compact title="Time">
-            <IslandRow label="At" className="px-2.5 py-1">
-              <TimeField label="Time" className="h-7" value={allDay ? '' : hhmm24} onChange={(hhmm) => date && onChange(at(date, hhmm), true)} />
-            </IslandRow>
-          </Island>
+          // Under a hairline, its name over its field, a clock in the field: shadcn's date and time picker.
+          <div className="-mx-2 mt-3 border-t border-border px-3 pt-3">
+            <p className="mb-2 text-sm font-medium">Time</p>
+            {/* One field: the clock inside it, the time's own box let go (a box in a box, 4 Dec). */}
+            <label className="flex h-9 cursor-text items-center gap-2 rounded-md border border-border px-2.5 text-control transition-colors focus-within:border-ring">
+              <Clock className="size-4 shrink-0 text-muted-foreground" />
+              <TimeField label="Time" className="h-7 w-full flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" value={allDay ? '' : hhmm24} onChange={(hhmm) => date && onChange(at(date, hhmm), true)} />
+            </label>
+          </div>
         )}
         {/* With the quick moves on top, Today and No date are there already. */}
         {/* With words to say when, Today is not offered here (it sat under an empty half of the words' tab); Clear stays while there is a day to clear. */}
