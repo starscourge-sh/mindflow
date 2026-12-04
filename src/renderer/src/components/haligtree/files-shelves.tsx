@@ -257,8 +257,13 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
             className="cursor-pointer rounded-sm text-control text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">Show all</button>
         )}
       </div>
-      <div data-files-recent-grid className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: `${RECENT_GAP * 1.5}px ${RECENT_GAP}px` }}>
-        {files.map((one) => {
+      {/* A masonry (the owner, 4 Dec, pointing at React Bits' Masonry): each thing at its own shape, full width of its
+          column, the columns filled shortest first so they end near level and read left to right, row by row; each rises
+          in after the one before. */}
+      <div data-files-recent-grid className="flex items-start" style={{ gap: RECENT_GAP }}>
+        {masonry(files, across).map((column, c) => (
+        <div key={c} className="flex min-w-0 flex-1 flex-col" style={{ gap: RECENT_GAP * 1.25 }}>
+        {column.map(({ one, at }) => {
           const picture = one.kind === 'picture' || one.kind === 'gif'
           const note = one.uses[0]?.title || one.title
           // A picture goes by its own name if it came with one, else by its note, else by when; never "Picture" under
@@ -274,7 +279,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
             <RowMenu key={one.src} items={menuFor(one)}>
-              <button type="button" data-recent-file={one.kind} data-src={one.src} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0">
+              <button type="button" data-recent-file={one.kind} data-src={one.src} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
                 <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
                   {one.kind === 'pdf' ? (
                     <span className="pdf-book-cover files-recent-book" data-pdf-peek={!one.gone ? one.src : undefined} data-pdf-peek-name={one.name} data-pdf-peek-scrub={!one.gone ? '' : undefined}>
@@ -297,6 +302,8 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
             </RowMenu>
           )
         })}
+        </div>
+        ))}
       </div>
     </section>
   )
@@ -309,6 +316,21 @@ const hashText = (text: string): number => {
   return h
 }
 /** The shapes a print may take: its own, but never thinner than a portrait print or wider than a postcard. */
+/** How tall a thing stands for its width, before its picture is read: a guess good enough to fill columns evenly. */
+const tallness = (one: Media): number => {
+  if (one.kind === 'picture' || one.kind === 'gif') return 1 / Math.min(1.42, Math.max(0.72, shapes.get(one.src) ?? 1))
+  return one.kind === 'pdf' || one.kind === 'document' ? 1.33 : one.kind === 'audio' ? 0.64 : 0.8
+}
+/** Into `across` columns, each next one into the shortest so far, with its place in the order kept for its stagger. */
+function masonry(files: Media[], across: number): { one: Media; at: number }[][] {
+  const columns = Array.from({ length: Math.max(1, across) }, () => ({ height: 0, items: [] as { one: Media; at: number }[] }))
+  files.forEach((one, at) => {
+    const low = columns.reduce((best, column) => (column.height < best.height - 0.01 ? column : best), columns[0])
+    low.items.push({ one, at })
+    low.height += tallness(one) + 0.32
+  })
+  return columns.map((column) => column.items)
+}
 const PRINT_MIN = 0.72
 const PRINT_MAX = 1.42
 /** Proportions found so far, so a print scrolled away and back keeps its shape from its first frame. */
