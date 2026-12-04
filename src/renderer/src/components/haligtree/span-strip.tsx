@@ -166,7 +166,9 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                 <button type="button" data-span-name={task.id} onClick={() => (chime('open'), onPick(task.id))}
                   className={`absolute top-3 flex max-w-full min-w-0 cursor-pointer items-baseline gap-2 text-left text-[13px] leading-5 ${glide}`}
                   style={{ left: openStart ? '0%' : `calc(${middle(from)} - 3px)`, maxWidth: `calc(100% - ${openStart ? '0%' : middle(from)})` }}>
-                  <span className="private-text truncate text-foreground hover:underline hover:decoration-foreground/30 hover:underline-offset-2">{name}</span>
+                  {/* Under way, so its name shimmers as the app's own waits do (the owner, 4 Dec: "add the text shimmer/thinking
+                      animation to the labels of the tasks here"); still with Motion off or Reduce motion. */}
+                  <span data-text={name} className="private-text mf-shimmer truncate hover:underline hover:decoration-foreground/30 hover:underline-offset-2">{name}</span>
                   <span data-span-said className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {held ? `Runs ${dayjs(begin).format('ddd D')} to ${dayjs(end).format('ddd D')} · ${dayjs(end).diff(dayjs(begin), 'day') + 1} days`
                       : said ?? (span.first > today ? `from ${dayjs(span.first).format('ddd D')}` : `${span.days} days`)}
