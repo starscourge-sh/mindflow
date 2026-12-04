@@ -335,7 +335,7 @@ export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 
 /** A one-off with a day can run over days (item 307): every picker of its day offers where it ends (the owner, 4 Dec:
  *  the open task's "Scheduled" had no way to). */
 export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>): { last: string | null; onLast: (day: string | null, first?: string) => void } | undefined {
-  return task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day, first) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day, first) } : undefined
+  return !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day, first) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day, first) } : undefined
 }
 
 /**
@@ -1440,6 +1440,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * and the rows under them follow up; opening, they open out of the task. Popped in and out, every row under them
    * jumped by their height.
    */
+  const holding = useRef<(() => void) | null>(null)
+  useEffect(() => () => holding.current?.(), [mode])
   const foldKids = (ids: string[], open: boolean, anchor?: string): void => {
     const turning = ids.filter((id) => kidsShown.has(id) !== open)
     if (!turning.length) return
@@ -1460,12 +1462,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         const kept = content.offsetHeight
         content.style.minHeight = `${kept}px`
         const real = (): number => { content.style.minHeight = ''; const h = content.offsetHeight; content.style.minHeight = `${kept}px`; return h }
-        const let_go = (): void => {
-          if (scroller.scrollTop + scroller.clientHeight > real() + 1) return
+        const free = (): void => {
           content.style.minHeight = ''
           scroller.removeEventListener('scroll', let_go)
+          if (holding.current === free) holding.current = null
         }
+        const let_go = (): void => { if (scroller.scrollTop + scroller.clientHeight <= real() + 1) free() }
         scroller.addEventListener('scroll', let_go, { passive: true })
+        // Another tab, or the view gone: the room held for this list's foot goes with it.
+        holding.current = free
       }
       const above = turning.filter((id) => { const row = rowsBox.current?.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`); return !!row && row.getBoundingClientRect().top < top })
       const below = turning.filter((id) => !above.includes(id))
