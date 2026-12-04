@@ -32,10 +32,10 @@ const bar = () => h.evaluate(() => {
   const fromEdge = Object.fromEntries(Object.entries(parts).map(([name, el]) => [name, exact(el) === null || exact(parts.more) === null ? null : Math.round(exact(parts.more) - exact(el))]))
   const toggle = [...tool.querySelectorAll('[data-pane-toggle]')].map((one) => one.getAttribute('aria-label'))
   // The ⋯ whole inside the list's own pane, never cut off by its edge.
-  const pane = tool.closest('section')?.getBoundingClientRect()
+  const pane = (tool.closest('header') ?? tool.parentElement)?.getBoundingClientRect()
   const more = parts.more?.getBoundingClientRect()
   const moreInside = !!pane && !!more && more.width > 0 && more.right <= pane.right + 0.5
-  return { x, fromEdge, toggle, moreInside, note: !!document.querySelector('.note-pane[data-open], [data-reading-pane]') }
+  return { x, fromEdge, toggle, moreInside, edges: [pane?.right, more?.right, more?.width], note: !!document.querySelector('.note-pane[data-open], [data-reading-pane]') }
 })
 /** The ⋯ menu's rows, as read: the same rows in every state. */
 const rows = async () => {
@@ -77,7 +77,7 @@ try {
   check('a page opens beside the list', !!page && beside?.note, JSON.stringify({ page, beside }))
   check('beside a note: “Show the list wide” is offered', beside?.toggle.includes('Show the list wide'), JSON.stringify(beside?.toggle))
   // Beside a note the line is short: the count steps out and “New page” is its icon, so the note keeps its room.
-  check('beside a note: the count steps out, “New page” is its icon, and the ⋯ stays whole inside the list', beside?.x.count === null && beside?.x.main !== null && beside?.x.search !== null && beside?.moreInside, `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)}`)
+  check('beside a note: the count steps out, “New page” is its icon, and the ⋯ stays whole inside the list', beside?.x.count === null && beside?.x.main !== null && beside?.x.search !== null && beside?.moreInside, `${JSON.stringify(alone.fromEdge)} → ${JSON.stringify(beside?.fromEdge)} ${JSON.stringify(beside?.edges)} ${JSON.stringify(beside?.x)}`)
   check('beside a note: the ⋯ holds the same rows', JSON.stringify(names(await rows())) === JSON.stringify(names(menuAlone)))
   if (shots) await both(`${shots}/2-beside`)
 

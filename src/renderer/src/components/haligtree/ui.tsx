@@ -436,7 +436,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
       // A list's toolbar beside a note is drawn short (Page's `short` rule: no count, the main action its icon), so the list
       // keeps about the width it had before and the note its room: each control counted at an icon's width, never as it
       // is drawn now (measured while the line is still wide, it held the list wide, 3 Dec: a title took three lines).
-      if (group) return setLeadNeed(node.offsetWidth + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 28, 28) + 8, 0) + 16)
+      if (group) return setLeadNeed(node.offsetWidth + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 32, 40) + 10, 0) + 48)
       setLeadNeed(node.offsetWidth + (said ? said + 30 : 0) + more)
     }
     const watch = new ResizeObserver(measure)
