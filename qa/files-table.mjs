@@ -283,15 +283,16 @@ try {
     const grid = document.querySelector('[data-files-recent-grid]')
     const cards = [...(grid?.querySelectorAll('[data-recent-file]') ?? [])]
     const lines = new Set(cards.map((one) => Math.round(one.getBoundingClientRect().top)))
-    const across = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+    // A masonry (4 Dec): its columns are its direct children.
+    const across = grid?.children.length ?? 0
     return { cards: cards.length, lines: lines.size, across, all: !!document.querySelector('[data-files-recent-all]'), titles: cards.every((one) => one.querySelector('.pdf-book-title') && one.querySelector('.pdf-book-meta')), rowGone: !document.querySelector('.files-recent-row') }
   })
   check('All\'s Recent is a grid of shelf cards (cover, title, a quiet line), not one long row', recent.cards > 0 && recent.titles && recent.rowGone, JSON.stringify(recent))
-  check('Recent: as many across as fit, two lines at most, both full', recent.lines === 2 && recent.cards === recent.across * 2 && recent.across >= 6, JSON.stringify(recent))
+  check('Recent: a masonry, as many columns as fit, two to a column', recent.cards === recent.across * 2 && recent.across >= 6, JSON.stringify(recent))
   await shot('files-recent-1440')
   await size(560, 400)
-  const narrow = await h.evaluate(() => ({ across: getComputedStyle(document.querySelector('[data-files-recent-grid]')).gridTemplateColumns.split(' ').length, sideways: document.documentElement.scrollWidth > innerWidth, cards: document.querySelectorAll('[data-recent-file]').length }))
-  check('at 560 wide: fewer across, still two lines, nothing sideways', narrow.across >= 2 && narrow.cards === narrow.across * 2 && !narrow.sideways, JSON.stringify(narrow))
+  const narrow = await h.evaluate(() => ({ across: document.querySelector('[data-files-recent-grid]')?.children.length ?? 0, sideways: document.documentElement.scrollWidth > innerWidth, cards: document.querySelectorAll('[data-recent-file]').length }))
+  check('at 560 wide: fewer columns, still two to a column, nothing sideways', narrow.across >= 2 && narrow.cards === narrow.across * 2 && !narrow.sideways, JSON.stringify(narrow))
   await shot('files-recent-560')
   await size(1440, 900)
   await h.locator('[data-files-recent-all]').click()
@@ -351,7 +352,7 @@ try {
   check(`scrolling 2,000 rows is as smooth as Pictures' grid beside it, and no frame over 100ms (table p50 ${rolling.p50} p95 ${rolling.p95} max ${rolling.max}; grid p50 ${grid.p50} p95 ${grid.p95}; still p50 ${still.p50})`, rolling.p50 <= grid.p50 + 2 && rolling.p95 <= grid.p95 + 5 && rolling.max < 100, JSON.stringify({ still, rolling, grid }))
 
   // Books and Audio as tables at scale, each with its own length column.
-  await tab('Books')
+  await tab('Reading')
   await viewAs('Table')
   const bookHeads = await h.$$eval('[data-files-table] [data-table-head] > *', (all) => all.map((one) => one.textContent.trim()).filter(Boolean))
   /** Row elements in the page now, and at the foot of the list (the last file drawn, still only a screenful). */
