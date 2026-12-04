@@ -1843,7 +1843,7 @@ function CardTimer({ seconds, paused, onEnd }: { seconds: number; paused: boolea
     <span data-card-timer={left} role="timer" aria-label="Time left on this card" className="flex items-center gap-2 text-control tabular-nums">
       <span className="relative h-1 w-20 overflow-hidden rounded-[2px] bg-foreground/10" aria-hidden>
         {/* Shrinks by transform, a second at a time, linear as a clock runs; held still with motion off. */}
-        <span className={`absolute inset-0 origin-left rounded-[2px] transition-transform duration-1000 ease-linear motion-reduce:transition-none ${low ? 'bg-[var(--tt-color-text-orange)]' : 'bg-foreground/40'}`} style={{ transform: `scaleX(${left / seconds})` }} />
+        <span className={`absolute inset-0 origin-left rounded-[2px] transition-transform duration-1000 ease-in-out motion-reduce:transition-none ${low ? 'bg-[var(--tt-color-text-orange)]' : 'bg-foreground/40'}`} style={{ transform: `scaleX(${left / seconds})` }} />
       </span>
       <span className={`w-10 ${low ? 'text-[var(--tt-color-text-orange)]' : 'text-muted-foreground'}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
     </span>

@@ -29,12 +29,12 @@ const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
         animate(
           ".trash-lid-lower",
           { rotate: -25, y: -4 },
-          { duration: 0.25, ease: "easeOut" },
+          { duration: 0.25, ease: "easeInOut" },
         ),
         animate(
           ".trash-lid-upper",
           { rotate: -35, y: -6, x: -2 },
-          { duration: 0.25, ease: "easeOut" },
+          { duration: 0.25, ease: "easeInOut" },
         ),
       ]);
     }, [animate]);

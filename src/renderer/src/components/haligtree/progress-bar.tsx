@@ -102,7 +102,7 @@ function filled(bar: HTMLElement, kind: BarStyle, quiet: boolean): void {
   const calm = still()
   if (calm) return
   if (kind === 'dino') {
-    bar.querySelector('.pb-runner')?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.35, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }, { transform: 'translateY(0)', offset: 0.7 }, { transform: 'translateY(-2px)', offset: 0.85 }, { transform: 'translateY(0)' }], { duration: 520, easing: 'linear' })
+    bar.querySelector('.pb-runner')?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)', offset: 0.35, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }, { transform: 'translateY(0)', offset: 0.7 }, { transform: 'translateY(-2px)', offset: 0.85 }, { transform: 'translateY(0)' }], { duration: 520, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
     return
   }
   // The glow is drawn once on the bar's ::after (main.css); only its opacity moves, on the compositor.

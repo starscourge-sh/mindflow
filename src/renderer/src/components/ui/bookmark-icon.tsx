@@ -19,7 +19,7 @@ const BookmarkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.18,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     };

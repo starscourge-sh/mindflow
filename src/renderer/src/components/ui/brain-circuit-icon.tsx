@@ -24,7 +24,7 @@ const BrainCircuitIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".circuit-line",
         { pathLength: [0, 1], opacity: [0, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       // Synaptic terminals pulsing in sequence

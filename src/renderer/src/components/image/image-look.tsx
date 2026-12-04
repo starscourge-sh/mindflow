@@ -7,7 +7,7 @@ import { small } from "@/lib/small-picture"
 import { createRoot } from "react-dom/client"
 import { NodeSelection } from "@tiptap/pm/state"
 import type { Editor } from "@tiptap/react"
-import { animate, motion, useMotionTemplate, useMotionValue, useSpring } from "motion/react"
+import { animate, motion, useMotionTemplate, useMotionValue, useFollowValue } from "motion/react"
 import { useFollowLabel, useTilt } from "@/components/haligtree/tilt"
 import { Check, ScanText } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
@@ -656,8 +656,8 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
   // At rest the picture leans away from the pointer, the way a print tilts
   // when you press near one edge: a few degrees, on a soft spring. Not while
   // zoomed (panning has the pointer) and not with Motion off.
-  const leanX = useSpring(useMotionValue(0), { stiffness: 220, damping: 22 })
-  const leanY = useSpring(useMotionValue(0), { stiffness: 220, damping: 22 })
+  const leanX = useFollowValue(useMotionValue(0), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const leanY = useFollowValue(useMotionValue(0), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const lean = (event: React.PointerEvent): void => {
     // A picture with words stays flat, so they are picked where they are seen.
     if (still() || view.zoom > 1 || words) return

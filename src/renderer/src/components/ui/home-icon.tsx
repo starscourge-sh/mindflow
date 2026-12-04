@@ -14,14 +14,14 @@ const HomeIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".roof",
         { y: [-2, 0], opacity: [0.6, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
       await animate(
         ".house",
         { scale: [0.95, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
-      animate(".door", { scaleY: [0, 1] }, { duration: 0.3, ease: "easeOut" });
+      animate(".door", { scaleY: [0, 1] }, { duration: 0.3, ease: "easeInOut" });
     }, [animate]);
 
     const stop = useCallback(() => {

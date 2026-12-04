@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useMotionValue, useSpring, type MotionStyle, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useFollowValue, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click, nearing } from '@/lib/sound'
@@ -259,14 +259,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const y = useMotionValue(0)
   const cardX = useMotionValue(0)
   const cardY = useMotionValue(0)
-  const card = { x: useSpring(cardX, { stiffness: 520, damping: 38, mass: 0.6 }), y: useSpring(cardY, { stiffness: 520, damping: 38, mass: 0.6 }) }
+  const card = { x: useFollowValue(cardX, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }), y: useFollowValue(cardY, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }) }
   const shrink = useMotionValue(1)
-  const cardScale = useSpring(shrink, { stiffness: 420, damping: 34 })
+  const cardScale = useFollowValue(shrink, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // Each place's lean toward the pointer and its growth, sprung.
   const lean = { left: useMotionValue(0), right: useMotionValue(0) }
   const grow = { left: useMotionValue(1), right: useMotionValue(1) }
-  const leanS = { left: useSpring(lean.left, { stiffness: 300, damping: 24 }), right: useSpring(lean.right, { stiffness: 300, damping: 24 }) }
-  const growS = { left: useSpring(grow.left, { stiffness: 300, damping: 24 }), right: useSpring(grow.right, { stiffness: 300, damping: 24 }) }
+  const leanS = { left: useFollowValue(lean.left, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }), right: useFollowValue(lean.right, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }) }
+  const growS = { left: useFollowValue(grow.left, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }), right: useFollowValue(grow.right, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }) }
 
   useEffect(() => {
     if (!canSplit()) return

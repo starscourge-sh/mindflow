@@ -18,7 +18,7 @@ const TriangleAlertIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.25,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -29,7 +29,7 @@ const TriangleAlertIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -42,22 +42,22 @@ const TriangleAlertIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         {
           duration: 0.25,
           delay: 0.05,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate(".triangle", { y: 0 }, { duration: 0.2, ease: "easeOut" });
+      animate(".triangle", { y: 0 }, { duration: 0.2, ease: "easeInOut" });
       animate(
         ".exclamation-line",
         { scaleY: 1 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
       animate(
         ".exclamation-dot",
         { scale: 1, opacity: 1 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     }, [animate]);
 

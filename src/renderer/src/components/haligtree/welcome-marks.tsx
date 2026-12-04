@@ -93,7 +93,7 @@ export function WelcomeStamp({ still }: { still: boolean }): React.JSX.Element {
       {/* Ink sits in the paper: multiplied on light paper; on dark, plain and dimmer, never lightened into a glow. */}
       <motion.div className="absolute inset-0 mix-blend-multiply dark:mix-blend-normal dark:[&>svg]:opacity-60" initial={false}
         animate={pressed ? { opacity: [0, 0.9, 0.82], scale: [1.32, 0.97, 1], rotate: -9 } : { opacity: 0, scale: 1.32, rotate: -14 }}
-        transition={instant ? { duration: 0 } : { duration: PRESS.duration, times: [0, PRESS.contact, 1], ease: ['easeIn', 'easeOut'] }}>
+        transition={instant ? { duration: 0 } : { duration: PRESS.duration, times: [0, PRESS.contact, 1], ease: ['easeInOut', 'easeInOut'] }}>
         {seal}
       </motion.div>
     </div>

@@ -2578,7 +2578,7 @@ input[type='number']::-webkit-outer-spin-button {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  animation: mf-shimmer 2s linear infinite;
+  animation: mf-shimmer 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 @keyframes mf-shimmer {
   from { background-position: 100% 0; }
@@ -3117,7 +3117,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   border-radius: inherit;
   box-shadow: 0 0 5px 1.5px color-mix(in oklab, var(--blade) 70%, transparent);
   opacity: 0.5;
-  animation: pb-hum 3.2s linear infinite;
+  animation: pb-hum 3.2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 @keyframes pb-hum {
   0%, 100% { opacity: 0.5; }
@@ -4911,7 +4911,7 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
    of the cycle at each end (2s of it); the travel is linear so the words read at an even pace. */
 .mf-marquee {
   animation-name: mf-marquee;
-  animation-timing-function: linear;
+  animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1);
   animation-iteration-count: infinite;
   margin-inline: -0.75rem;
 }
@@ -5144,8 +5144,9 @@ aside[data-side-on='window'][data-book-tint] {
   [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]) {
   animation: paper-boil 0.72s steps(1, end) infinite;
 }
-.wrap-card :is([data-series-stamp], [data-series-spine], [data-wrap-line], [data-series-face]):nth-child(2n) { animation-duration: 0.84s; animation-delay: -0.31s; }
-.wrap-card :is([data-series-stamp], [data-series-spine], [data-wrap-line], [data-series-face]):nth-child(3n) { animation-duration: 0.66s; animation-delay: -0.47s; }
+/* Each kind on its own beat (never by place in a list: test/note-place.test.ts keeps place rules out of the page). */
+.wrap-card :is([data-series-stamp], [data-series-face]) { animation-duration: 0.84s; animation-delay: -0.31s; }
+.wrap-card :is([data-series-spine], [data-wrap-line]) { animation-duration: 0.66s; animation-delay: -0.47s; }
 .wrap-card :is([data-wrap-drawing], [data-wrap-lines-art], [data-wrap-brief]) { animation-duration: 0.9s; animation-delay: -0.2s; }
 .wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
 @media (prefers-reduced-motion: reduce) {
@@ -5162,3 +5163,11 @@ aside[data-side-on='window'][data-book-tint] {
 /* Today's three's numbers hang in the page's gutter (day-list.tsx ThreeMark); a pane too narrow to have one shows none,
    rather than a number cut off at its edge or pressed onto the three's band (the owner, 4 Dec). The band says "three". */
 @container page (max-width: 52rem) { [data-three] { display: none; } }
+
+/* Tailwind's own pulse and ping, on the app's one curve (the owner, 4 Dec: every animation eases in and out). */
+@theme {
+  --animate-pulse: pulse 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  --animate-ping: ping 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  --animate-spin: spin 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  --animate-bounce: bounce 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}

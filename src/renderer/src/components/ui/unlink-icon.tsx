@@ -19,7 +19,7 @@ const UnlinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -31,7 +31,7 @@ const UnlinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -55,7 +55,7 @@ const UnlinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -67,7 +67,7 @@ const UnlinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
@@ -76,17 +76,17 @@ const UnlinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".chain-left",
         { x: 0, y: 0 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
       animate(
         ".chain-right",
         { x: 0, y: 0 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
       animate(
         ".break-indicator",
         { scale: 1, opacity: 1 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     }, [animate]);
 

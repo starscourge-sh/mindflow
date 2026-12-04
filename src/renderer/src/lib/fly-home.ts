@@ -179,7 +179,7 @@ export function liftFrom(from: HTMLElement | null, home: Home, row = false, earl
   const begin = (): Animation => {
     document.body.append(card)
     // Under 300ms in all: the words fade as the card folds, then the square flies.
-    void picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, easing: 'linear', fill: 'forwards' })
+    void picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
     // As it folds, the square takes its place's colour: a plain card on a
     // dark page blended in, and the eye lost it on the way.
     const accent = colourOf(home)

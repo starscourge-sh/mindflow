@@ -17,7 +17,7 @@ const GearIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".gear-center",
         { scale: [1, 1.1, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       animate(

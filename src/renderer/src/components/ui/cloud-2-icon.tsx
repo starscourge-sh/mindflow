@@ -27,7 +27,7 @@ const Cloud2Icon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         {
           duration: 0.3,
           repeat: 0,
-          ease: "linear",
+          ease: "easeInOut",
           delay: (i: number) => i * 0.15,
         },
       );

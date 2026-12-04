@@ -20,13 +20,13 @@ const LibraryIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       );
 
       // Book 3 (Neighbor): Leans Left
-      animate(".book-3", { rotate: -12 }, { duration: 0.3, ease: "easeOut" });
+      animate(".book-3", { rotate: -12 }, { duration: 0.3, ease: "easeInOut" });
 
       // Book 4 (Outer): Subtle Lean Left
-      animate(".book-4", { rotate: -5 }, { duration: 0.3, ease: "easeOut" });
+      animate(".book-4", { rotate: -5 }, { duration: 0.3, ease: "easeInOut" });
 
       // Book 1 (Tilted Book): Leans further Right
-      animate(".book-1", { rotate: 12 }, { duration: 0.3, ease: "easeOut" });
+      animate(".book-1", { rotate: 12 }, { duration: 0.3, ease: "easeInOut" });
     }, [animate]);
 
     const stop = useCallback(() => {

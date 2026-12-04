@@ -268,10 +268,12 @@ export const TURN: Variants = {
  * step quicker, so going away reads as done rather than the arrival played
  * backwards. Take one of these rather than writing a duration.
  */
+// Kept under the name "spring" for the 75 places that take one, but each is now an ease-in-out tween: everything that
+// moves eases in and out on the one curve (the owner, 3 and 4 Dec: "everything that animates").
 export const spring = {
-  fast: { type: 'spring' as const, duration: 0.08, bounce: 0, exit: { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } },
-  moderate: { type: 'spring' as const, duration: 0.16, bounce: 0, exit: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } },
-  slow: { type: 'spring' as const, duration: 0.24, bounce: 0.12, exit: { duration: 0.16, ease: [0.42, 0, 0.58, 1] as const } }
+  fast: { type: 'tween' as const, duration: 0.12, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } },
+  moderate: { type: 'tween' as const, duration: 0.2, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } },
+  slow: { type: 'tween' as const, duration: 0.3, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } }
 } as const
 
 /**

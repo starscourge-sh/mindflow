@@ -13,25 +13,25 @@ const ExpandIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".arrows-tr",
         { x: 2, y: -2 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
       animate(
         ".arrows-tl",
         { x: -2, y: -2 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
       animate(
         ".arrows-br",
         { x: 2, y: 2 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
       animate(
         ".arrows-bl",
         { x: -2, y: 2 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
 
-      animate(".corners", { scale: 1.08 }, { duration: 0.25, ease: "easeOut" });
+      animate(".corners", { scale: 1.08 }, { duration: 0.25, ease: "easeInOut" });
     }, [animate]);
 
     const stop = useCallback(() => {

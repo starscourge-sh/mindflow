@@ -48,15 +48,7 @@ const AlarmClockPlusIcon = forwardRef<
             y: -1.5,
             x: [-1, 1, -1, 1, -1, 0],
           },
-          {
-            y: {
-              duration: durationY,
-              type: "spring",
-              stiffness: stiffness,
-              damping: damping,
-            },
-            x: { duration: durationX, repeat: 0, ease: ease },
-          },
+          { duration: durationY, ease: [0.42, 0, 0.58, 1] as const, repeat: 0 },
         ),
       );
 
@@ -67,22 +59,14 @@ const AlarmClockPlusIcon = forwardRef<
             y: -2.5,
             x: [-2, 2, -2, 2, -2, 0],
           },
-          {
-            y: {
-              duration: durationY,
-              type: "spring",
-              stiffness: stiffness,
-              damping: damping,
-            },
-            x: { duration: durationX, repeat: 0, ease: ease },
-          },
+          { duration: durationY, ease: [0.42, 0, 0.58, 1] as const, repeat: 0 },
         ),
       );
 
       await animate(
         ".plus",
         { scale: [1, 1.2, 1] },
-        { duration: durationY, ease: "easeOut" },
+        { duration: durationY, ease: "easeInOut" },
       );
     };
 

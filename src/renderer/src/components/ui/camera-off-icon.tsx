@@ -14,9 +14,9 @@ const CameraOffIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".slash",
         { scale: 1.1, rotate: 5 },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
-      animate(".camera", { opacity: 0.4 }, { duration: 0.3, ease: "easeOut" });
+      animate(".camera", { opacity: 0.4 }, { duration: 0.3, ease: "easeInOut" });
     };
 
     const stop = () => {

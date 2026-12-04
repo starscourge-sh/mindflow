@@ -27,7 +27,7 @@ const MagnifierIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".magnifier-group",
         { x: 0, y: 0, rotate: 0 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     };
 

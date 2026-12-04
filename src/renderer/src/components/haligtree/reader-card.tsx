@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Gem, Link2, Shuffle } from 'lucide-react'
 import { Coolshape, shapes } from 'coolshapes-react'
-import { animate, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
+import { animate, motion, useMotionValue, useFollowValue, useTransform } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import CopyIcon from '@/components/ui/copy-icon'
@@ -90,8 +90,6 @@ export function cardOf(seed: number): { title: string; hues: [string, string, st
 const BOOK: BookSize = { wide: 250, high: 375, thick: 30, board: 3, overhang: 3 }
 const { wide: WIDE_BOOK, thick: THICK } = BOOK
 // Turned the other way at rest: its fore-edge and old pages toward you, the spine round the far side.
-// The pose's springs: soft and a little bouncy, so the book sways into each pose and rocks once, never snaps.
-const POSE = { stiffness: 90, damping: 11 }
 // Turned enough that the pages show down the fore-edge beside the cover: what makes it a book, not a card (the user, 6 Nov).
 const REST_TURN = -30
 const REST_LEAN = 10
@@ -389,7 +387,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   const tilt = useTilt(7, 1.02)
   // A real book, as Stripe Press's: at rest it stands turned a little, its spine to you; pointed at, it turns to face
   // you and leans toward the pointer. Motion off, it faces you and stays.
-  const turn = useSpring(still() ? 0 : REST_TURN, POSE)
+  const turn = useFollowValue(still() ? 0 : REST_TURN, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // Arriving: 1 while it waits lying back, eased to 0 on a slow soft spring of its own as it stands up (the pointer's springs stay quick).
   const rise = useMotionValue(arrive && !still() ? 1 : 0)
   // Grabbed and dragged, it turns in the hand, any way round (its back, its spine, its pages); let go, it carries on
@@ -400,7 +398,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
   const grab = useRef<{ x: number; y: number; ry: number; rx: number } | null>(null)
   const turned = useTransform(() => turn.get() + tilt.y.get() + spinY.get() + rise.get() * (ARRIVE_TURN - REST_TURN))
   // And at rest it leans back a little too, as a book stood on a shelf is seen from just above (Stripe Press's pose).
-  const lean = useSpring(still() ? 0 : REST_LEAN, POSE)
+  const lean = useFollowValue(still() ? 0 : REST_LEAN, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // Arriving, it starts from lying back and turned away, comes up and a little further forward than its pose (about
   // 12°), then settles back into it on a spring with no bounce, once. A held book tipped toward you, then set right.
   useEffect(() => {

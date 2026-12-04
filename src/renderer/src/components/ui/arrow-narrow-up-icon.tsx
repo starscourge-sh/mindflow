@@ -19,7 +19,7 @@ const ArrowNarrowUpIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     };
 
     const stop = () => {
-      animate(".arrow-group", { y: 0 }, { duration: 0.2, ease: "easeOut" });
+      animate(".arrow-group", { y: 0 }, { duration: 0.2, ease: "easeInOut" });
     };
 
     useImperativeHandle(ref, () => {

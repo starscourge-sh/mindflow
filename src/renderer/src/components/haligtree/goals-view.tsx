@@ -1069,7 +1069,7 @@ function CrossedOff({ id, day }: { id: string; day: string }): React.JSX.Element
       style={{ borderColor: ink, color: ink, fontFamily: '"Fraunces Variable", Georgia, serif' }}
       initial={fresh ? { opacity: 0, scale: 1.32, rotate: -12 } : false}
       animate={fresh ? { opacity: [0, 0.95, 0.88], scale: [1.32, 0.97, 1], rotate: -6 } : { opacity: 0.88, scale: 1, rotate: -6 }}
-      transition={fresh ? { duration: 0.34, times: [0, 0.62, 1], ease: ['easeIn', 'easeOut'], delay: 0.25 } : { duration: 0 }}
+      transition={fresh ? { duration: 0.34, times: [0, 0.62, 1], ease: ['easeInOut', 'easeInOut'], delay: 0.25 } : { duration: 0 }}
       onAnimationComplete={() => fresh && stamp()}>
       <span className="text-[1.35rem] leading-none font-semibold tracking-[0.12em]">CROSSED OFF</span>
       <span className="mt-1 text-[0.8rem] tracking-[0.2em] tabular-nums">{dayMonth(day, 'always').toUpperCase()}</span>

@@ -26,7 +26,7 @@ const LikeIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".like-icon",
         { scale: 1, rotate: 0, y: 0 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     };
 

@@ -16,9 +16,9 @@ const UploadIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       isAnimatingRef.current = true;
 
       // Once per hover or press, never on a loop: run over and over it read as a flicker.
-      await animate(".arrow-group", { y: -12, opacity: 0 }, { duration: 0.3, ease: "easeOut" });
+      await animate(".arrow-group", { y: -12, opacity: 0 }, { duration: 0.3, ease: "easeInOut" });
       await animate(".arrow-group", { y: 12, opacity: 0 }, { duration: 0 });
-      await animate(".arrow-group", { y: 0, opacity: 1 }, { duration: 0.3, ease: "easeOut" });
+      await animate(".arrow-group", { y: 0, opacity: 1 }, { duration: 0.3, ease: "easeInOut" });
       isAnimatingRef.current = false;
     }, [animate]);
 
@@ -27,7 +27,7 @@ const UploadIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".arrow-group",
         { y: 0, opacity: 1 },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
     }, [animate]);
 

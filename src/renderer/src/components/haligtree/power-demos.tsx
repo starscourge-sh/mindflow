@@ -207,7 +207,7 @@ const TimerDemo: Demo = ({ live }) => {
             <motion.div {...rise} className="flex h-10 items-center gap-2.5 rounded-full border bg-popover pr-3.5 pl-2 shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
               <svg viewBox="0 0 24 24" className="size-6 -rotate-90">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="color-mix(in oklab, var(--foreground) 12%, transparent)" strokeWidth="2.5" />
-                <circle cx="12" cy="12" r="9" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={56.5} strokeDashoffset={56.5 * (1 - share)} style={{ transition: 'stroke-dashoffset 900ms linear' }} />
+                <circle cx="12" cy="12" r="9" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={56.5} strokeDashoffset={56.5 * (1 - share)} style={{ transition: 'stroke-dashoffset 900ms cubic-bezier(0.42, 0, 0.58, 1)' }} />
               </svg>
               <span className="text-control text-foreground">{set.goal}</span>
               <span className="text-control font-medium tabular-nums text-foreground">{clock(set.ms - gone)}</span>

@@ -22,13 +22,13 @@ const QuestionMark = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
           pathLength: [0, 1],
           y: [0, -3, 0],
         },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       animate(
         ".question-group",
         { scale: [1, 1.05, 1] },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     }, [animate]);
 

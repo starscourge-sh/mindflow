@@ -169,7 +169,7 @@ function Pointer({ aim, sels, pressed }: { aim: Aim; sels: Record<string, Sel>; 
 }
 
 /** A drag's pace: even, so the selection keeps up with the pointer. */
-const DRAG = [0.4, 0, 0.5, 1] as const
+const DRAG = [0.42, 0, 0.58, 1] as const
 
 /**
  * A phrase in the page picked out: selected as the pointer drags across it (the selection's own colour

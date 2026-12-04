@@ -888,8 +888,7 @@ function Fold({ open, children }: { open: boolean; children: React.ReactNode }):
         el.removeAttribute('data-fold-moving')
         if (open) height.set('auto')
         else setHere(false)
-      }
-    })
+      }, ease: [0.42, 0, 0.58, 1] as const })
     return () => going.stop()
   }, [open, here, height])
   if (!here) return null

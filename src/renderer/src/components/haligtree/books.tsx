@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSideEnds } from '@/lib/side-ends'
-import { animate, motion, useMotionValue, useSpring, useTransform, useVelocity, type MotionValue } from 'motion/react'
+import { animate, motion, useMotionValue, useFollowValue, useTransform, useVelocity, type MotionValue } from 'motion/react'
 import { still } from '@/lib/motion'
 import { onlyRealLeaves, realMove } from '@/lib/real-move'
 import { BookBox, clothOf } from './book-box'
@@ -352,9 +352,9 @@ function useSlid(carried: boolean, width: MotionValue<number>, at: number): { x:
     const [holding, fast] = [held.get(), speed.get()]
     return holding && !calm ? Math.max(-MOST_LEAN, Math.min(MOST_LEAN, fast * LEAN_BY_SPEED)) : 0
   })
-  const lean = useSpring(leaning, { stiffness: 400, damping: 30 })
+  const lean = useFollowValue(leaning, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const rise = useMotionValue(0)
-  const risen = useSpring(rise, { stiffness: 500, damping: 34 })
+  const risen = useFollowValue(rise, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const y = calm ? rise : risen
   const shade = useTransform(y, (by) => Math.min(1, Math.max(0, -by / LIFT)))
   const roomOf = (): HTMLElement | null => ref.current?.parentElement ?? null

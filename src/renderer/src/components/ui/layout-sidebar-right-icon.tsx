@@ -35,7 +35,7 @@ const LayoutSidebarRightIcon = forwardRef<
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
