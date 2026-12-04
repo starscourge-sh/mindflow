@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
 import { FloatingSwitch, TabChips } from './tab-chips'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
@@ -58,7 +59,7 @@ import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
-import { Tip } from '@/components/haligtree/ui'
+import { Tip, jumpTo } from '@/components/haligtree/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { LateMenu } from './late-tasks'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -1435,12 +1436,57 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * and the rows under them follow up; opening, they open out of the task. Popped in and out, every row under them
    * jumped by their height.
    */
-  const foldKids = (ids: string[], open: boolean): void => {
+  const foldKids = (ids: string[], open: boolean, anchor?: string): void => {
     const turning = ids.filter((id) => kidsShown.has(id) !== open)
     if (!turning.length) return
-    const set = (): void => setKidFolds((all) => new Map([...all, ...turning.map((id): [string, boolean] => [id, open])]))
-    if (open) return (opening.current = turning), set()
-    shutRows(kidRows(turning), set)
+    const setFor = (some: string[]) => (): void => setKidFolds((all) => new Map([...all, ...some.map((id): [string, boolean] => [id, open])]))
+    // Every task's subtasks at once from one task's count (⌥-click): that task stays under the pointer (the owner: "the
+    // fold jumps"). Rows above it change in one frame, the list scrolled by just what they gave or took, so nothing in
+    // sight moves; rows below glide shut or open as one fold does.
+    const held = anchor ? rowsBox.current?.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(anchor)}"]`) : null
+    let box: HTMLElement | null = held?.parentElement ?? null
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+    if (held && box) {
+      const top = held.getBoundingClientRect().top
+      // Folded near the list's foot, the list gets shorter than where it is scrolled to, and the box is pulled back,
+      // sliding every row down. Its length is held until the person scrolls back above the room it kept.
+      const content = box.firstElementChild as HTMLElement | null
+      if (content && !content.style.minHeight) {
+        const scroller = box
+        const kept = content.offsetHeight
+        content.style.minHeight = `${kept}px`
+        const real = (): number => { content.style.minHeight = ''; const h = content.offsetHeight; content.style.minHeight = `${kept}px`; return h }
+        const let_go = (): void => {
+          if (scroller.scrollTop + scroller.clientHeight > real() + 1) return
+          content.style.minHeight = ''
+          scroller.removeEventListener('scroll', let_go)
+        }
+        scroller.addEventListener('scroll', let_go, { passive: true })
+      }
+      const above = turning.filter((id) => { const row = rowsBox.current?.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`); return !!row && row.getBoundingClientRect().top < top })
+      const below = turning.filter((id) => !above.includes(id))
+      // The clicked task brought back under the pointer, at once (through the list's smooth scrolling, which otherwise
+      // takes a plain scrollTop back), and again over the frames the list takes to lay its rows out anew.
+      const scroller = box
+      const keep = (): void => {
+        const now = rowsBox.current?.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(anchor!)}"]`)
+        const moved = now ? now.getBoundingClientRect().top - top : 0
+        if (Math.abs(moved) > 0.5) jumpTo(scroller, scroller.scrollTop + moved)
+      }
+      const settle = (change: () => void) => (): void => {
+        flushSync(change)
+        keep()
+        let n = 0
+        const again = (): void => { keep(); if (++n < 4) requestAnimationFrame(again) }
+        requestAnimationFrame(again)
+      }
+      if (above.length) settle(setFor(above))()
+      if (!below.length) return
+      if (open) return (opening.current = below), settle(setFor(below))()
+      return shutRows(kidRows(below), settle(setFor(below)))
+    }
+    if (open) return (opening.current = turning), setFor(turning)()
+    shutRows(kidRows(turning), setFor(turning))
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -2340,7 +2386,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 // ⌥-click folds or unfolds every task's subtasks at once, as Finder's ⌥-click on a disclosure does.
                                 // Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded.
                                 <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" data-own-alt="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
-                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id)))}
+                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id), event.altKey ? task.id : undefined))}
                                   className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
                                   <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
                                   <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${kidsShown.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />

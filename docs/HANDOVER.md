@@ -24,8 +24,10 @@ Everything below is on main (no side branches held back except the list toolbar)
 - Brain dump reads prose: only things to do come out (test/fixtures/brain-dump-prose.txt is the owner's own text).
 - Home's three come from Tasks' own `todayInOrder`; rows' icons sit level with the top of their words; Files' Recent is
   a masonry; a goal a month or less away glints.
-- Still open: the list toolbar branch (worktree-agent-a6647c1f91965db2b) fails walk-editor and list-edges checks; the ⌥-click
-  fold jump in Tasks (a fix made it worse and was taken out).
+- Merged 4 Dec (later): the list toolbar (its ⋯ never cut off beside a note; list-toolbar-steady 21/0; its remaining
+  walk-editor and list-edges failures are the same ones main has); the ⌥-click fold holds the clicked task still
+  (qa/subtask-carry 24/0: rows above fold at once with the scroll matched, the list's length held while it shortens).
+- Files' pockets: things stand on the pocket's floor behind a lower pane; Recent is tighter; book highlights are square.
 - Decided (owner, 4 Dec): calendars are projects; numbers of Today's three hide in a pane narrower than 52rem; every
   animation eases in and out.
 
@@ -44,7 +46,6 @@ Everything below is on main (no side branches held back except the list toolbar)
   - Quick capture's foot blinking for a frame as it opens and as ⌘\ toggles the panel: not reproduced. Filmed at 50 ms with page.screenshot and logged every frame inside the page (the foot's place, its opacity and every faded part's), on the full box and the pill, first and later opens, after a send, and both ways of ⌘\: the foot never shows for a lone frame (on ⌘\ from the pill it fades in from 260 to 330 ms, as box-morph means it to). What page.screenshot cannot see is main's own drawing (the window shown, the frost put back), so the blink is likely there; it needs a capture of the window itself, which the test rules forbid on the owner's screen.
   - Done 3 Dec (helper): the Year page draws twelve month bars instead of 365 hairlines; Calendar's all-day rows are as tall as a chip at any text size; an empty quick capture wears the day at its head.
   - Digest references R149, R151, R153 and R155 are not built.
-  - ⌥-click "fold every task's subtasks" jumps (68 to 128px in one 50 ms step); also on main before today.
   - A ticked task leaving Today's three in the owner's book: not reproduced in the sandbox (qa/three-tick.mjs passes).
 - The repo's git settings point `core.hookspath` at Cursor's agent hooks, which add "Co-authored-by: Starscourge" to plain commits. Commit with `git commit-tree` (AGENTS.md) until that is unset. The owner said yes (3 Dec) to rewriting the 908 pushed commits that carry it; that needs a force push and is not done yet.
 

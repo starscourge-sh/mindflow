@@ -42,7 +42,7 @@ const sample = (ids) => h.evaluate((ids) => {
       cards: document.querySelectorAll('.mf-drag-picture [data-carried-card]').length,
       words: card?.querySelector('[data-drag-label]')?.textContent ?? '',
       marks: card?.querySelector('[data-card-marks]')?.textContent ?? '',
-      a: top(ids.a), b: top(ids.b), next: ids.next ? top(ids.next) : null,
+      a: top(ids.a), b: top(ids.b), next: ids.next ? top(ids.next) : null, p: top(ids.parent),
       // The scroller's place and height: a list near its foot is pulled down by the browser as it gets shorter.
       s: (() => { let sc = rowOf(ids.a)?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; return sc ? [Math.round(sc.scrollTop), sc.scrollHeight] : null })()
     }
@@ -50,6 +50,13 @@ const sample = (ids) => h.evaluate((ids) => {
   window.__sampler = setInterval(() => (window.__samples.push(read()), window.__samples.length >= 120 && clearInterval(window.__sampler)), 50)
 }, ids)
 const samples = () => h.evaluate(() => (clearInterval(window.__sampler), window.__samples))
+// The task whose count was ⌥-clicked stays under the pointer: in no 50 ms frame is its top more than 1px from where it
+// stood (the rows above it folding are made up for by the scroll, lib/row-folds.ts keepOnScreen).
+const stays = (list) => {
+  const at = list.filter((one) => one.p !== null)
+  const far = at.length ? Math.max(...at.map((one) => Math.abs(one.p - at[0].p))) : Infinity
+  return { ok: far <= 1, far, tops: at.slice(0, 12).map((one) => one.p) }
+}
 // A glide, not a jump: of the whole way a row went, no one step between samples at most 80 ms apart covers more than
 // three quarters. Samples further apart (the page's thread held up, as at load 22) prove nothing either way: counted
 // and said (`gaps`), so a run on a loaded Mac is read for what it is and run again.
@@ -104,6 +111,7 @@ try {
   let list = await samples()
   const shut = await h.evaluate(() => ({ open: [...document.querySelectorAll('[data-kids-fold]')].filter((one) => one.getAttribute('aria-expanded') === 'true').length, subtasks: document.querySelectorAll('[data-subtask-of]').length }))
   check('⌥-click folds every task\'s subtasks: none open, none drawn', shut.open === 0 && shut.subtasks === 0, JSON.stringify(shut))
+  check('folding, the clicked task stays put (its top within 1px in every 50 ms frame)', stays(list).ok, JSON.stringify(stays(list)))
   check('folding, the rows under them glide up (no 50 ms step covers most of the way)', glided(list, 'a').ok, `${JSON.stringify(glided(list, 'a'))} ${list.slice(0, 12).map((one) => `${one.t - list[0].t}:${one.a}/${one.kidsSeen}/${one.s}`).join(' ')}`)
 
   // 2 ⌥-click again unfolds them all, gliding open.
@@ -114,6 +122,7 @@ try {
   const opened = await order()
   check('⌥-click again unfolds them all: its 7 subtasks back under it', kidsUnder(opened, parent.id) && (await h.evaluate(() => [...document.querySelectorAll('[data-kids-fold]')].every((one) => one.getAttribute('aria-expanded') === 'true'))), JSON.stringify(opened.slice(0, 12)))
   check('unfolding, the rows under them glide down', glided(list, 'a').ok, JSON.stringify(glided(list, 'a')))
+  check('unfolding, the clicked task stays put (its top within 1px in every 50 ms frame)', stays(list).ok, JSON.stringify(stays(list)))
 
   // 3 Carried two rows down: its subtasks fold into it, the card is its folded row, the room one row tall.
   const lone = (await rect(a.id)).height
@@ -135,7 +144,8 @@ try {
   await h.mouse.up()
   for (let n = 0; n < 10; n++) await shot('carry')
   const landed = await samples()
-  const carrying = held.filter((one) => one.dragging).slice(4)
+  // Past the fold's 240 ms (lib/row-folds.ts), eased in and out: six 50 ms frames.
+  const carrying = held.filter((one) => one.dragging).slice(6)
   const rested = carrying.at(-1) ?? {}
   check('carried, its subtasks never show apart from it (every 50 ms, once the fold has glided shut)', carrying.length > 5 && carrying.every((one) => one.kidsSeen === 0), JSON.stringify(carrying.map((one) => one.kidsSeen)))
   check('one card in the hand, never two bands: one room or its own place at a time', held.filter((one) => one.dragging).every((one) => one.cards === 1 && one.rooms.length + one.own <= 1), JSON.stringify(held.filter((one) => one.dragging).map((one) => [one.cards, one.rooms, one.own])))
