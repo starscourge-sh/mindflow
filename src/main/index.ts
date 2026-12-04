@@ -1754,6 +1754,12 @@ const through = new WeakMap<BrowserWindow, boolean>()
  */
 const watched = new Set<BrowserWindow>()
 let lastPoint = ''
+/**
+ * The pointer at the last reading, and where it last leapt from and when: a pointer carried by another app (AeroSpace's
+ * move-mouse, which puts it in the middle of the screen a workspace switch lands on) arrives at once, as no hand does.
+ */
+let pointerSeen: { x: number; y: number } | null = null
+let leap = { from: { x: 0, y: 0 }, at: 0 }
 /** How long the pointer has lain exactly where it is, counted on the same readings. */
 let rested = 0
 setInterval(() => {
@@ -1767,6 +1773,8 @@ setInterval(() => {
   }
   lastPoint = key
   rested = 0
+  if (pointerSeen && Math.hypot(at.x - pointerSeen.x, at.y - pointerSeen.y) > 300) leap = { from: pointerSeen, at: Date.now() }
+  pointerSeen = at
   for (const win of watched) {
     if (win.isDestroyed()) { watched.delete(win); continue }
     if (!through.get(win) || !win.isVisible()) continue
@@ -4201,6 +4209,11 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
     // number switching AeroSpace workspaces, or ⌘-Tab. Nothing needs to get out of the way (the owner, 4 Dec: the
     // box moved itself to the corner on every workspace switch). Only its see-through rim lets a click through.
     if (at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height && !through.get(win)) return
+    // Nor when the pointer was carried there, not moved by a hand: away from it at the last reading (a tenth of a second
+    // ago), or there by a leap of 300 points in the last 300 ms. AeroSpace's move-mouse puts the pointer in the middle of
+    // the screen a workspace switch lands on, at the moment the focus leaves (the owner, 4 Dec: "i didnt click anything").
+    const close = (p: { x: number; y: number }): boolean => p.x >= b.x - near && p.x <= b.x + b.width + near && p.y >= b.y - near && p.y <= b.y + b.height + near
+    if ((pointerSeen && !close(pointerSeen)) || (Date.now() - leap.at < 300 && !close(leap.from))) return
     const area = screen.getDisplayMatching(b).workArea
     const ways = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => {
       const to = throwSpot(b, area, dx, dy)

@@ -235,8 +235,16 @@ try {
     await wait(900)
     const kept = await win(fresh.url())
     check('the focus taken by a key, the pointer resting on it, it stays where it is', kept.x === before.x && kept.y === before.y, JSON.stringify({ before, kept }))
-    // Clicked just past its edge, beside it: now it gets out of the way.
+    // The pointer carried beside it by another app as the focus leaves (AeroSpace's move-mouse on a workspace switch):
+    // from far away, in no time, with no hand on it. It stays.
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: before.x + before.width + 600, y: before.y + 400 }); await wait(400)
     await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x - 20, y: before.y + 30 })
+    await wait(900)
+    const carried = await win(fresh.url())
+    check('the pointer carried beside it by a workspace switch, it stays where it is', carried.x === before.x && carried.y === before.y, JSON.stringify({ before, carried }))
+    // A hand comes to rest just past its edge and clicks there: now it gets out of the way.
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: before.x - 20, y: before.y + 30 }); await wait(400)
+    await win(fresh.url(), 'w.isFocused = () => false; w.emit("blur")')
     await wait(900)
     const aside = await win(fresh.url(), 'const b = w.getBounds(); return { ...b, area: screen.getDisplayMatching(b).workArea }')
     check('clicked past close by, it steps aside to the far corner', aside.x !== before.x || aside.y !== before.y, JSON.stringify({ before, aside }))
