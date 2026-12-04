@@ -210,7 +210,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
               // Keys: Enter on a day is that one day.
               onDayClick={(day, _modifiers, event) => { if (event.detail === 0) pickOne(day) }}
             />
-            <p data-span-hint className="px-2 pb-1 text-xs text-muted-foreground">Drag across days to run it over several</p>
+            {/* Centred under the month, short, with the month's own room round it: set left and full width it ran into the box's edge (the owner, 4 Dec). */}
+            <p data-span-hint className="pb-2.5 text-center text-xs text-muted-foreground">Drag for several days</p>
           </div>
         ) : (
         <Calendar
