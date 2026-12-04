@@ -45,7 +45,7 @@ export function CollectPill(): React.JSX.Element | null {
         { transform: 'translateY(3px)', opacity: 0.4 },
         { transform: 'none', opacity: 1 }
       ],
-      { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      { duration: 220, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
     )
   }, [now?.count])
 
@@ -64,11 +64,11 @@ export function CollectPill(): React.JSX.Element | null {
       if (button?.width) {
         // Lifted with New over a note's bar, by the same amount and on the same curve (blur-edge.tsx liftOnto).
         const lift = fab?.style.getPropertyValue('--mf-new-lift') || '0px'
-        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms' })
+        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms' })
       }
       // No New (a note's own window): in the corner, lifted over the note's thought bar as New would be (blur-edge.tsx).
       const lift = newLiftNow()
-      setBeside(lift ? { translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms' } : null)
+      setBeside(lift ? { translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms' } : null)
     }
     place()
     const sizes = new ResizeObserver(place)

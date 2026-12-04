@@ -24,7 +24,7 @@ import { positionalKeys, usePresence, type MotionProps, type TargetAndTransition
  */
 
 /** The one curve the app moves on, the same as `--mf-ease` in CSS. */
-export const EASE = [0.16, 1, 0.3, 1] as const
+export const EASE = [0.42, 0, 0.58, 1] as const
 
 /** The same curve as a CSS easing string, for the Web Animations API and inline styles. */
 export const EASING = `cubic-bezier(${EASE.join(', ')})`
@@ -268,10 +268,12 @@ export const TURN: Variants = {
  * step quicker, so going away reads as done rather than the arrival played
  * backwards. Take one of these rather than writing a duration.
  */
+// Kept under the name "spring" for the 75 places that take one, but each is now an ease-in-out tween: everything that
+// moves eases in and out on the one curve (the owner, 3 and 4 Dec: "everything that animates").
 export const spring = {
-  fast: { type: 'spring' as const, duration: 0.08, bounce: 0, exit: { duration: 0.06 } },
-  moderate: { type: 'spring' as const, duration: 0.16, bounce: 0, exit: { duration: 0.12 } },
-  slow: { type: 'spring' as const, duration: 0.24, bounce: 0.12, exit: { duration: 0.16 } }
+  fast: { type: 'tween' as const, duration: 0.12, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } },
+  moderate: { type: 'tween' as const, duration: 0.2, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } },
+  slow: { type: 'tween' as const, duration: 0.3, ease: [0.42, 0, 0.58, 1] as const, bounce: 0, exit: { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } }
 } as const
 
 /**
@@ -321,7 +323,7 @@ export function usePop(): { 'data-state': 'open' | 'closed'; 'data-keyed'?: true
  * A sheet summoned over the page (⌘K, “I have 15 minutes”): opened by its key
  * it is simply there (rule 5); opened by a click the scrim fades in over 120ms
  * and the panel rises 6px from a hair smaller. Leaving after a key it is gone
- * at once; after a click it fades out quickly on the app's ease-out curve.
+ * at once; after a click it fades out quickly on the app's ease-in-out curve.
  * `keyed` is read once, as it opens; how it leaves is read as it leaves.
  */
 export function sheetMotion(keyed: boolean, rise = 0.12): { scrim: MotionProps; panel: MotionProps } {
@@ -338,7 +340,7 @@ export function sheetMotion(keyed: boolean, rise = 0.12): { scrim: MotionProps; 
     },
     panel: {
       initial: keyed ? false : { opacity: 0, transform: shift('translateY(6px) scale(0.98)') },
-      animate: { opacity: 1, transform: shift('translateY(0px) scale(1)'), transition: { type: 'spring', duration: rise, bounce: 0 } },
+      animate: { opacity: 1, transform: shift('translateY(0px) scale(1)'), transition: { duration: rise, ease: [0.42, 0, 0.58, 1] as const } },
       variants: { gone: away({ opacity: 0, transform: shift('translateY(3px) scale(0.99)') }) },
       exit: 'gone'
     }

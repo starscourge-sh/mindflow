@@ -26,7 +26,7 @@ export function useBeat<T extends Element = any>(by: number): ReturnType<typeof 
     (...args: unknown[]) => {
       // Written with no length, a move takes Motion's own 0.3s; that is scaled too.
       const options = (args[2] ?? {}) as Record<string, unknown>;
-      const timed = "duration" in options || "type" in options ? options : { duration: 0.3, ...options };
+      const timed = "duration" in options || "type" in options ? options : { duration: 0.3, ...options, ease: [0.42, 0, 0.58, 1] as const };
       return (animate as (...all: unknown[]) => unknown)(args[0], args[1], quicker(timed, by));
     },
     [animate, by],

@@ -312,9 +312,9 @@ const BELOW = 12
  * The island's spring: about 4% past where it is going, settled in about
  * 450ms (a damping ratio of 0.72 at 12.3 rad/s).
  */
-const SPRING = { type: 'spring', stiffness: 152, damping: 17.8, mass: 1 } as const
+const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** The drop from under the menu bar: quicker, with the same little give. */
-const DROP = { type: 'spring', stiffness: 420, damping: 30, mass: 1 } as const
+const DROP = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** How long the new session's card stays open before it settles into the pill. */
 const SHOWN = 1900
 /** The lift under the bubble (lib/float.ts): none in Paper, which prints everything flat. */
@@ -886,7 +886,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     const bounce = shell.current?.animate(
       // One swell and back, on the app's own curve: never past where it rests, never a second wobble.
       [{ transform: 'scale(1)' }, { transform: 'scale(1.035)', offset: 0.4 }, { transform: 'scale(1)' }],
-      { duration: 560, delay: 120, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+      { duration: 560, delay: 120, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
     return () => bounce?.cancel()
   }, [arrived]) // eslint-disable-line react-hooks/exhaustive-deps
   const again = (): void => void haligtree.againSession().then((id) => (id ? (chime('anew'), glowScreen('done')) : chime('nope')))
@@ -981,7 +981,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       </Tip>
       <Tip label={bare ? "Open today's page" : 'Open the task'}>
         <button type="button" data-session-open aria-label={bare ? "Open today's page" : 'Open the task'} onClick={openSession}
-          className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+          className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
           <ArrowUpRight className="size-3" />
         </button>
       </Tip>
@@ -1354,7 +1354,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
         initial={calm ? { opacity: 0 } : morph ? { opacity: 1, y: 0 } : tucked ? false : { y: -(CAPSULE.height + TOP + 4) }}
         animate={{ opacity: 1, y: 0 }}
-        transition={calm ? { opacity: { duration: 0.2 }, default: { duration: 0 } } : { y: DROP, opacity: { duration: 0.12 } }}
+        transition={calm ? { opacity: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }, default: { duration: 0 } } : { y: DROP, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
       >
       {/* The one place that moves the window: quick capture's grabber over its top edge, as on every floating card.
           Hung from the notch, it stays where it is. */}
@@ -1416,12 +1416,12 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         )}
 
         {/* The capsule it drops in as: black, the island's own colour, fading to the theme's as it opens. */}
-        {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08 }} />}
+        {!calm && !morph && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 1 }} animate={{ opacity: shown ? 1 : 0 }} transition={{ duration: 0.32, delay: shown ? 0 : 0.08, ease: [0.42, 0, 0.58, 1] as const }} />}
         {/* A break: its own opaque material, faded over the work one (and back) so the pill morphs rather than swaps. */}
         <AnimatePresence>
           {onBreak && !tucked && (
             <motion.span key="break" aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit' }}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.23, 1, 0.32, 1] }}>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.42, 0, 0.58, 1] as const }}>
               <BreakSurface light={light} style={style} moving={alive && !paused} />
               {over && <span className="absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} />}
             </motion.span>
@@ -1436,7 +1436,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           ref={setInner}
           className="absolute top-0 left-1/2 w-[322px] -translate-x-1/2"
           animate={{ opacity: shown ? 0 : 1 }}
-          transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1 }}
+          transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1, ease: [0.42, 0, 0.58, 1] as const }}
         >
           {/* Under the notch: the ring and rounds in the left wing, the time in the right, the notch clear between. */}
           {tucked && (
@@ -1566,7 +1566,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
         style={{ width: shape.box.w, height: shape.box.h, filter: lift() }}
         initial={calm ? { opacity: 0 } : { opacity: 1 }}
         animate={leaving ? (calm ? { opacity: 0 } : { y: tucked ? 0 : -(CAPSULE.height + TOP + 4), opacity: tucked ? 0 : 1 }) : { opacity: 1, y: 0 }}
-        transition={calm ? { duration: 0.18 } : leaving ? { y: DROP, opacity: { duration: 0.3, delay: 0.1 } } : { y: SPRING, opacity: { duration: 0.12 } }}
+        transition={calm ? { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } : leaving ? { y: DROP, opacity: { duration: 0.3, delay: 0.1, ease: [0.42, 0, 0.58, 1] as const } } : { y: SPRING, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
       >
       <motion.span aria-hidden className="pointer-events-none absolute -inset-px" style={{ clipPath: shape.edge, backgroundImage: `linear-gradient(var(--border), var(--border)), ${SOLID}`, backgroundColor: 'Canvas' }} />
       <motion.div
@@ -1576,9 +1576,9 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
         className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[13px] text-foreground`}
       >
         {/* Time's up was an accent wash: it fades off rather than snapping. */}
-        {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5 }} />}
+        {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5, ease: [0.42, 0, 0.58, 1] as const }} />}
         {/* Folding up, it goes back to the capsule's black, as it dropped in. */}
-        {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26 }} />}
+        {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26, ease: [0.42, 0, 0.58, 1] as const }} />}
         <AnimatePresence initial={!calm}>
           {!leaving && (
             <motion.div
@@ -1586,8 +1586,8 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
               className="absolute inset-x-0 flex items-center gap-2.5 pr-1.5 pl-2"
               style={{ top: tucked ? notch : 0, height: line }}
               initial={{ opacity: 0, y: calm ? 0 : 4 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.23, 1, 0.32, 1] } }}
-              exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14 } }}
+              animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.42, 0, 0.58, 1] as const } }}
+              exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
             >
               {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'over' ? <OverAsk id={id} ms={overMs} onDone={next} /> : stage === 'ask' ? <HowDidItGo id={id} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'pickup' ? <PickUp id={id} onDone={next} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
             </motion.div>
@@ -1888,7 +1888,7 @@ export function Wisps({ light }: { light: boolean }): React.JSX.Element {
 
 /** The smoke's strength eases rather than jumps when the pointer comes and goes. */
 export const SMOKE_EASE = `@property --beam-strength { syntax: '<number>'; inherits: true; initial-value: 1; }
-[data-beam="{id}"] { transition: --beam-strength 320ms cubic-bezier(0.16, 1, 0.3, 1); }`
+[data-beam="{id}"] { transition: --beam-strength 320ms cubic-bezier(0.42, 0, 0.58, 1); }`
 
 /**
  * Now and then, so a session left running is not forgotten: one beam of light once round the pill's edge, the
@@ -1904,8 +1904,8 @@ export function Gleam({ light, round = '22px', size, hung = false }: { light: bo
     if (!hung || still()) return
     // From wholly above (its whole length before the path's start) to wholly gone again (past its end).
     const runs = [
-      head.current?.animate([{ strokeDashoffset: 0.12 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.45, 0, 0.55, 1)', fill: 'forwards' }),
-      trail.current?.animate([{ strokeDashoffset: 0.3 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.45, 0, 0.55, 1)', fill: 'forwards' })
+      head.current?.animate([{ strokeDashoffset: 0.12 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' }),
+      trail.current?.animate([{ strokeDashoffset: 0.3 }, { strokeDashoffset: -1 }], { duration: 950, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
     ]
     return () => runs.forEach((run) => run?.cancel())
   }, [hung])
@@ -2009,7 +2009,7 @@ function BreakSurface({ light, style, moving }: { light: boolean; style: Style; 
       {moving && (style === 'soft' || brutal) && (
         <span className="absolute -inset-y-2 left-0 w-[40%]" style={{
           background: sweep, transform: 'translateX(-140%) skewX(-18deg)',
-          animation: `mf-break-shimmer 9s ${brutal ? 'steps(8, end)' : 'cubic-bezier(0.45, 0, 0.55, 1)'} 1.5s infinite`, willChange: 'transform'
+          animation: `mf-break-shimmer 9s ${brutal ? 'steps(8, end)' : 'cubic-bezier(0.42, 0, 0.58, 1)'} 1.5s infinite`, willChange: 'transform'
         }} />
       )}
     </span>
@@ -2028,7 +2028,7 @@ function BreakRing({ share, paused, moving, pop = false }: { share: number | nul
         <circle cx="11" cy="11" r={r} fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.75" strokeLinecap="round" transform="rotate(-90 11 11)"
           strokeDasharray={around} strokeDashoffset={around * (1 - share)} opacity={paused ? 0.45 : 1} />
       )}
-      <g style={pop ? { animation: 'mf-cup-pop 480ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both', transformBox: 'fill-box', transformOrigin: '50% 80%' } : undefined}>
+      <g style={pop ? { animation: 'mf-cup-pop 480ms cubic-bezier(0.42, 0, 0.58, 1) 160ms both', transformBox: 'fill-box', transformOrigin: '50% 80%' } : undefined}>
       <g fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.1" strokeLinecap="round">
         <path d="M9 9.1c-.6-.65.6-1.15 0-1.8" style={steam(0)} />
         <path d="M11.7 9.1c-.6-.65.6-1.15 0-1.8" style={steam(1.3)} />
@@ -2089,7 +2089,7 @@ export function Sparks({ x, y }: { x: number; y: number }): React.JSX.Element | 
             clipPath: star ? 'polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%)' : undefined,
             ['--dx' as string]: `${Math.cos(angle) * reach * 1.25}px`, ['--dy' as string]: `${Math.sin(angle) * reach}px`, ['--turn' as string]: `${star ? 120 : 0}deg`,
             boxShadow: star ? undefined : '0 0 6px 1px color-mix(in oklab, currentColor 40%, transparent)', color: SPARK_INKS[index % SPARK_INKS.length],
-            animation: `mf-spark ${900 + (index % 3) * 120}ms cubic-bezier(0.16, 1, 0.3, 1) ${(index % 4) * 30}ms both`
+            animation: `mf-spark ${900 + (index % 3) * 120}ms cubic-bezier(0.42, 0, 0.58, 1) ${(index % 4) * 30}ms both`
           } as CSSProperties} />
         )
       })}

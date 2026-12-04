@@ -20,7 +20,7 @@ const HistoryCircleIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -32,7 +32,7 @@ const HistoryCircleIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.25,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);

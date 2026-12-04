@@ -39,7 +39,7 @@ const writing = (): boolean => {
 /** Off to the right, where the panel slides in from and back out to: past its own width and the gap it keeps from the edge. */
 const OFF = { transform: 'translateX(112%)' }
 /** In on a spring that settles without bouncing back; out faster, on the app's curve, so it starts going at once. */
-const IN = { type: 'spring', duration: 0.24, bounce: 0 } as const
+const IN = { duration: 0.24, ease: [0.42, 0, 0.58, 1] as const } as const
 const OUT = { duration: 0.16, ease: EASE } as const
 /**
  * How it goes, read as it goes (AnimatePresence's `custom`), not when it last drew: with Reduce motion or Motion off,

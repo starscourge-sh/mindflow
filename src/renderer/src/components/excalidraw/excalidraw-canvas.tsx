@@ -60,8 +60,8 @@ function moving(Icon: LucideIcon, move: DOMKeyframesDefinition): Drawing {
     const [scope, animate] = useAnimate()
     useImperativeHandle(ref, () => ({
       // One beat on the app's curve: tools are pointed at tens of times a day.
-      startAnimation: () => void animate(scope.current, move, { duration: 0.25, ease: [0.16, 1, 0.3, 1] }),
-      stopAnimation: () => void animate(scope.current, { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1 }, { duration: 0.15 })
+      startAnimation: () => void animate(scope.current, move, { duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }),
+      stopAnimation: () => void animate(scope.current, { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1 }, { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const })
     }))
     return (
       <motion.span ref={scope} className="inline-flex">

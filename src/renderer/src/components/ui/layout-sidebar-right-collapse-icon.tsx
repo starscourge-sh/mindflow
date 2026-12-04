@@ -17,14 +17,14 @@ const LayoutSidebarRightCollapseIcon = forwardRef<
       animate(
         ".chevron",
         { x: [0, 2, 0], opacity: [1, 0.7, 1] },
-        { duration: 0.3 },
+        { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const },
       );
-      animate(".sidebar", { x: [0, 2, 0] }, { duration: 0.3 });
+      animate(".sidebar", { x: [0, 2, 0] }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     const stop = () => {
-      animate(".chevron", { x: 0, opacity: 1 }, { duration: 0.2 });
-      animate(".sidebar", { x: 0 }, { duration: 0.2 });
+      animate(".chevron", { x: 0, opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".sidebar", { x: 0 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => {

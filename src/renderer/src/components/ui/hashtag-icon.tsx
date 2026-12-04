@@ -20,7 +20,7 @@ const HashtagIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -34,7 +34,7 @@ const HashtagIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         {
           duration: 0.3,
           delay: 0.1,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);

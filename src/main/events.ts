@@ -8,6 +8,7 @@ import { dayjs } from './dates'
 import { remindSaid } from './event-said'
 import { occurrences, readRepeat, repeatSaid, splitAt, type Repeat } from './event-repeat'
 import { fileThings } from './folders'
+import { listProjects, makeProject } from './projects'
 
 /**
  * Calendar events, beside tasks, the way Google Calendar, Notion Calendar and
@@ -27,7 +28,7 @@ import { fileThings } from './folders'
  * else"): `folder`, a folder its events' notes are kept in, whose page shows its events; `tag`, a tag whose colour it
  * wears, so a calendar and its tag read as one.
  */
-export type Calendar = { id: string; name: string; color: string; hidden: boolean; folder: string | null; tag: string | null; /** A goal whose focus sessions it shows, read only: its own calendar. */ goal: string | null }
+export type Calendar = { id: string; name: string; color: string; hidden: boolean; folder: string | null; tag: string | null; /** Its events, out of the Bin: the Calendar lists a project once it has one. */ events?: number; /** A goal whose focus sessions it shows, read only: its own calendar. */ goal: string | null }
 
 /** One time an event happens: a one-off, one time of a series, or a time of a series changed on its own. */
 export type Occurrence = {
@@ -90,7 +91,6 @@ type Row = {
 
 /** Calendar colours: the theme's own named inks, so each reads in light and dark. */
 const CAL_COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'red', 'yellow', 'brown', 'gray']
-const STARTERS: [string, string][] = [['Personal', 'blue'], ['Work', 'orange'], ['Uni', 'purple']]
 
 /** Tidied and kept to `most` letters, cut at the last whole word when it must be cut, never mid-word. */
 const clean = (text: unknown, most: number): string => {
@@ -142,15 +142,54 @@ function tables(): void {
   const have = new Set((db.prepare('pragma table_info(events)').all() as { name: string }[]).map((one) => one.name))
   if (!have.has('ink')) db.exec('alter table events add column ink text')
   if (!have.has('cancelled')) db.exec('alter table events add column cancelled integer')
-  // Personal, Work and Uni, once: renamed, recoloured or removed as you like after.
-  if (!db.prepare('select 1 from calendars limit 1').get()) {
-    const add = db.prepare('insert into calendars (id, name, color, sort, created_at) values (?, ?, ?, ?, ?)')
-    STARTERS.forEach(([name, color], at) => add.run(name.toLowerCase(), name, color, at, now()))
-  }
+  calendarsToProjects()
 }
 
+/**
+ * Your calendars are your projects (the owner, 4 Dec: calendars felt like "a feature that exists on the calendar because
+ * it usually exists on the calendar but not necessarily out of necessity"): an event is filed under a project, wears
+ * that project's colour, and is shown or hidden with it, so "Work" is the same thing in Tasks, the Journal and here.
+ * Once per book: each old calendar that holds events becomes the project of its name (made, in its colour, when there is
+ * none), its events moved onto it; the old calendars go (a goal's own calendar stays: it is not a filing place). An event
+ * in no project is simply yours, drawn in the page's ink.
+ */
+function calendarsToProjects(): void {
+  if (setting<boolean>('calendarsAreProjects', false)) return
+  atomically(() => {
+    const old = db.prepare('select id, name, color from calendars where goal_id is null').all() as { id: string; name: string; color: string }[]
+    const known = listProjects()
+    for (const cal of old) {
+      const held = db.prepare("select count(*) as n from events where coalesce(calendar_id, 'personal') = ?").get(cal.id) as { n: number }
+      if (held.n) {
+        const project = known.find((one) => one.name.trim().toLowerCase() === cal.name.trim().toLowerCase())?.id
+          ?? (() => { const id = makeProject(cal.name); db.prepare('update note_groups set color = ? where id = ?').run(cal.color, id); return id })()
+        db.prepare("update events set calendar_id = ? where coalesce(calendar_id, 'personal') = ?").run(project, cal.id)
+      }
+      db.prepare('delete from calendars where id = ?').run(cal.id)
+    }
+    db.prepare("insert or replace into settings (key, value) values ('calendarsAreProjects', 'true')").run()
+  })
+}
+/** A project with no colour of its own wears one picked from its id, as the sidebar draws it (side-folder-section.tsx). */
+const AUTO = ['orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red']
+const autoColor = (id: string): string => {
+  let hash = 0
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return AUTO[hash % AUTO.length]
+}
+const hiddenProjects = (): string[] => setting<string[]>('calendarHidden', [])
+const keepHidden = (ids: string[]): void => void db.prepare("insert or replace into settings (key, value) values ('calendarHidden', ?)").run(JSON.stringify([...new Set(ids)]))
+
 export function calendars(): Calendar[] {
-  return (db.prepare('select id, name, color, hidden, folder_id as folder, tag, goal_id as goal from calendars where binned_at is null order by sort, created_at').all() as (Omit<Calendar, 'hidden'> & { hidden: number })[])
+  const hidden = new Set(hiddenProjects())
+  const held = new Map((db.prepare('select calendar_id as id, count(*) as n from events where binned_at is null and series_id is null and calendar_id is not null group by 1').all() as { id: string; n: number }[]).map((one) => [one.id, one.n]))
+  const projects: Calendar[] = listProjects().filter((one) => !one.archived)
+    .map((one) => ({ id: one.id, name: one.name, color: one.color ?? autoColor(one.id), hidden: hidden.has(one.id), folder: one.folder, tag: null, goal: null, events: held.get(one.id) ?? 0 }))
+  return [...projects, ...goalCalendars()]
+}
+/** A goal's own calendar of its focus sessions, read only: kept as a calendar, since it files nothing. */
+function goalCalendars(): Calendar[] {
+  return (db.prepare('select id, name, color, hidden, folder_id as folder, tag, goal_id as goal from calendars where binned_at is null and goal_id is not null order by sort, created_at').all() as (Omit<Calendar, 'hidden'> & { hidden: number })[])
     .map((row) => ({ ...row, hidden: !!row.hidden }))
 }
 
@@ -177,7 +216,7 @@ function shape(row: Row, key: string, start: string, end: string, noted: Map<str
   const rule = readRepeat((master ?? row).repeat)
   return {
     key, id: row.id, series: master?.id ?? (rule ? row.id : null), start, end, allDay: !!row.all_day, title: row.title,
-    place: row.place, people: list(row.people), video: row.video, notes: row.notes ?? '', calendarId: row.calendar_id ?? 'personal',
+    place: row.place, people: list(row.people), video: row.video, notes: row.notes ?? '', calendarId: row.calendar_id ?? '',
     remind: row.remind, repeat: rule, repeatSaid: rule ? repeatSaid(rule, (master ?? row).start_at) : null, noted: noted.get(key) ?? 0,
     ink: row.ink ?? null, cancelled: !!row.cancelled
   }
@@ -271,7 +310,8 @@ function columns(patch: EventPatch): Partial<Row> {
   if (patch.people !== undefined) out.people = JSON.stringify([...new Set((patch.people ?? []).map((one) => clean(one, 80)).filter(Boolean))])
   if (patch.video !== undefined) out.video = /^https?:\/\/\S+$/i.test(clean(patch.video, 1000)) ? clean(patch.video, 1000) : null
   if (patch.notes !== undefined) out.notes = String(patch.notes ?? '').slice(0, 20000)
-  if (patch.calendarId !== undefined && calendars().some((one) => one.id === patch.calendarId)) out.calendar_id = patch.calendarId
+  // A project (or a goal's calendar), or none: an event in no project is simply yours.
+  if (patch.calendarId !== undefined) out.calendar_id = patch.calendarId && calendars().some((one) => one.id === patch.calendarId) ? patch.calendarId : null
   if (patch.remind !== undefined) out.remind = patch.remind === null || !Number.isFinite(Number(patch.remind)) ? null : Math.max(0, Math.min(40320, Math.round(Number(patch.remind))))
   if (patch.ink !== undefined) out.ink = patch.ink && CAL_COLORS.includes(patch.ink) ? patch.ink : null
   if (patch.cancelled !== undefined) out.cancelled = patch.cancelled ? 1 : 0
@@ -294,7 +334,7 @@ function addEvent(patch: EventPatch): { key: string; undo: string } {
   const start = iso(patch.start) ?? dayjs().add(1, 'hour').startOf('hour').toISOString()
   const row = fit({
     id: randomUUID(), title: 'New event', start_at: start, end_at: iso(patch.end) ?? dayjs(start).add(1, 'hour').toISOString(), all_day: 0,
-    place: null, people: '[]', video: null, notes: '', calendar_id: calendars()[0]?.id ?? 'personal', remind: setting<number | null>('eventRemind', 10),
+    place: null, people: '[]', video: null, notes: '', calendar_id: null, remind: setting<number | null>('eventRemind', 10),
     repeat: null, exdates: null, series_id: null, original_start: null, binned_at: null, created_at: at, updated_at: at,
     ...columns(patch)
   } as Row)
@@ -549,6 +589,20 @@ export function registerEvents(open: (type: string, id: string) => void): void {
   })
   // Made or changed: name, colour, shown or hidden. Gives back what it was, for an undo.
   handle('calendar:set', (patch: Partial<Calendar> & { binned?: boolean }) => {
+    // A project: its name and colour are the project's own, shown or hidden is the Calendar's; a new one is a new project.
+    // A project is never deleted from here (it holds tasks and notes): its events stay on it.
+    const project = patch.id ? listProjects().find((one) => one.id === patch.id) : undefined
+    if (project || !patch.id) {
+      if (patch.binned) return null
+      const id = project?.id ?? makeProject(clean(patch.name, 40) || 'New project')
+      const was = project ? { id, name: project.name, color: project.color ?? autoColor(id), hidden: hiddenProjects().includes(id), binned: false, folder: project.folder, tag: null } : null
+      if (patch.name !== undefined && project) db.prepare('update note_groups set name = ? where id = ?').run(clean(patch.name, 40) || project.name, id)
+      if (patch.color && CAL_COLORS.includes(patch.color)) db.prepare('update note_groups set color = ? where id = ?').run(patch.color, id)
+      if (patch.hidden !== undefined) keepHidden(patch.hidden ? [...hiddenProjects(), id] : hiddenProjects().filter((one) => one !== id))
+      if (patch.folder !== undefined) db.prepare('update note_groups set linked_folder = ? where id = ?').run(patch.folder ? String(patch.folder) : null, id)
+      changed()
+      return { id, was }
+    }
     const was = patch.id ? (db.prepare('select id, name, color, hidden, binned_at, folder_id as folder, tag from calendars where id = ?').get(patch.id) as (Calendar & { binned_at: string | null }) | undefined) : undefined
     const id = was?.id ?? randomUUID()
     const name = patch.name !== undefined ? clean(patch.name, 40) || was?.name || 'Calendar' : was?.name ?? 'New calendar'
@@ -591,8 +645,9 @@ export function registerEvents(open: (type: string, id: string) => void): void {
   handle('event:note:link', (key: string, capture: string) => {
     db.prepare('insert or ignore into event_notes (event_key, capture_id, created_at) values (?, ?, ?)').run(String(key), String(capture), now())
     // Its calendar keeps its notes in a folder: the note goes there, out of the Inbox, as "Keep in folder" puts it.
-    const folder = (db.prepare(`select c.folder_id as folder from events e join calendars c on c.id = coalesce(e.calendar_id, 'personal')
-      where e.id = ? and c.binned_at is null`).get(String(key).split('@')[0]) as { folder: string | null } | undefined)?.folder
+    // Its project keeps its notes in a working folder: the note goes there, out of the Inbox, as "Keep in folder" puts it.
+    const folder = (db.prepare(`select g.linked_folder as folder from events e join note_groups g on g.id = e.calendar_id and g.list = 'projects'
+      where e.id = ?`).get(String(key).split('@')[0]) as { folder: string | null } | undefined)?.folder
     if (folder && db.prepare("select 1 from note_groups where id = ? and list = 'folders'").get(folder)) fileThings([{ type: 'capture', id: String(capture) }], folder)
     changed()
     return true

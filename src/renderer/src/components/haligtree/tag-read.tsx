@@ -527,7 +527,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
                 title={`#${other}: ${plural(both, 'note carries', 'notes carry')} both`}
                 onClick={() => (chime('open'), onTag(other))}
                 onPointerEnter={() => prefetchTag(other)}
-                className="flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control text-foreground transition-[background-color,scale] duration-150 ease-out hover:bg-foreground/[0.06] active:scale-[0.97]"
+                className="flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control text-foreground transition-[background-color,scale] duration-150 ease-in-out hover:bg-foreground/[0.06] active:scale-[0.97]"
               >
                 <TagIcon tag={other} color={tags.find((one) => one.tag === other)?.color} className="size-3.5" />
                 <span className="min-w-0 truncate font-medium">{other}</span>
@@ -634,7 +634,7 @@ function TagBand({ wash, children }: { wash: string | null; children: React.Reac
   const shown = wash && broken !== wash ? wash : null
   return (
     <div ref={band} data-tag-band data-washed={shown ? '' : undefined}
-      className="group/wash sticky z-20 bg-background transition-shadow duration-200 ease-out data-stuck:shadow-[0_1px_0_var(--border),0_8px_16px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
+      className="group/wash sticky z-20 bg-background transition-shadow duration-200 ease-in-out data-stuck:shadow-[0_1px_0_var(--border),0_8px_16px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
       {shown && (
         <div aria-hidden data-backdrop className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(180deg,transparent_0%,black_18%,black_55%,transparent_100%)]">
           <img src={small(shown, 640)} alt="" draggable={false} onError={() => setBroken(shown)} className="size-full scale-110 object-cover opacity-90 blur-md" />
@@ -654,7 +654,7 @@ function TagBand({ wash, children }: { wash: string | null; children: React.Reac
  */
 function Waiting({ tag, color }: { tag: string; color: string | null }): React.JSX.Element {
   return (
-    <motion.div aria-busy className="flex w-full flex-col pb-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12, duration: 0.25 }}>
+    <motion.div aria-busy className="flex w-full flex-col pb-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12, duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }}>
       <TagHead tag={tag} color={color}meta={' '} actions={<span className="h-8" />} />
       <div className="list-words">
         {/* The app's one way to say "a real wait": the orb and its shimmering words, never grey bars. */}

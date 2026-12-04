@@ -208,7 +208,7 @@ export function makeLight(): Light {
     el.style.opacity = String(to)
     // Motion off: simply there, simply gone. Reduce motion keeps the fade and loses the travel.
     if (from === to || document.hidden || motionOff()) return
-    fade = el.animate({ opacity: [from, to] }, { duration: FADE_MS * Math.abs(to - from), easing: 'linear' })
+    fade = el.animate({ opacity: [from, to] }, { duration: FADE_MS * Math.abs(to - from), easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
   }
   return {
     mount(node) {
@@ -239,7 +239,7 @@ export function makeLight(): Light {
         fade?.cancel()
         fade = null
         el.style.opacity = '1'
-        if (was < 1 && !document.hidden && !motionOff()) fade = el.animate({ opacity: [from, 1] }, { duration: FADE_MS * (1 - was), easing: 'linear' })
+        if (was < 1 && !document.hidden && !motionOff()) fade = el.animate({ opacity: [from, 1] }, { duration: FADE_MS * (1 - was), easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
         return
       }
       if (same(at, spot)) return
@@ -559,7 +559,7 @@ function Chosen({ spot, snap, travel = spring.fast, className }: { spot: Spot | 
           initial={{ opacity: 0, ...at(spot) }}
           animate={{ opacity: 1, ...at(spot) }}
           exit={{ opacity: 0, transition: spring.fast.exit }}
-          transition={{ ...(now || resizing || far ? { duration: 0 } : travel), opacity: { duration: spring.fast.duration } }}
+          transition={{ ...(now || resizing || far ? { duration: 0 } : travel), opacity: { duration: spring.fast.duration, ease: [0.42, 0, 0.58, 1] as const } }}
           onAnimationComplete={rest}
         />
       )}

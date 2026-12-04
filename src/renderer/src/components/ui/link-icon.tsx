@@ -13,19 +13,19 @@ const LinkIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".link-top",
         { x: 1.5, y: -1.5 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
 
       animate(
         ".link-bottom",
         { x: -1.5, y: 1.5 },
-        { duration: 0.25, ease: "easeOut" },
+        { duration: 0.25, ease: "easeInOut" },
       );
 
       animate(
         ".link-middle",
         { opacity: [0.6, 1], scale: [0.95, 1] },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     }, [animate]);
 

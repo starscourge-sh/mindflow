@@ -11,16 +11,16 @@ const ChartBarIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useBeat(0.5);
 
     const start = useCallback(() => {
-      animate(".bar-1", { scaleY: [0, 1] }, { duration: 0.3, ease: "easeOut" });
+      animate(".bar-1", { scaleY: [0, 1] }, { duration: 0.3, ease: "easeInOut" });
       animate(
         ".bar-2",
         { scaleY: [0, 1] },
-        { duration: 0.3, ease: "easeOut", delay: 0.1 },
+        { duration: 0.3, ease: "easeInOut", delay: 0.1 },
       );
       animate(
         ".bar-3",
         { scaleY: [0, 1] },
-        { duration: 0.3, ease: "easeOut", delay: 0.2 },
+        { duration: 0.3, ease: "easeInOut", delay: 0.2 },
       );
       animate(
         ".base-line",

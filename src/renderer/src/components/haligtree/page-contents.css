@@ -48,7 +48,7 @@
 /* Where a jump landed: the setting glows for a moment, then is itself again. */
 [data-setting][data-landed],
 section[data-group] :is(h2, h3)[data-landed] {
-  animation: mf-setting-landed 1.6s ease-out;
+  animation: mf-setting-landed 1.6s ease-in-out;
 }
 @keyframes mf-setting-landed {
   0%,

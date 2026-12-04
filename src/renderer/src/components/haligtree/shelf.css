@@ -155,7 +155,7 @@
 .mf-shelf [data-reader-shape] > svg:not(.size-0) { width: 168px; height: 168px; }
 .mf-shelf [data-shelf-card] { white-space: normal; }
 /* A card read from its file after the shelf opened fades in where it lies, at the edge of its spine, never pops. */
-.mf-shelf [data-shelf-card] { animation: mf-shelf-card-in 180ms ease-out both; }
+.mf-shelf [data-shelf-card] { animation: mf-shelf-card-in 180ms ease-in-out both; }
 @keyframes mf-shelf-card-in { from { opacity: 0; } }
 /* The turned book named under the shelf: one line for its name, one for when you were in it, the same height whichever
    book. Its room is kept whole (6 + 18 + 1 + 16 + 8): never squeezed, and each line tall enough for its letters. */

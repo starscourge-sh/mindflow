@@ -46,9 +46,9 @@ import { line as path, area as fill, curveMonotoneX } from 'd3-shape'
 import { Chips } from './display'
 import { useSeen } from '@/lib/reads-in'
 
-const EASE = [0.16, 1, 0.3, 1] as const
+const EASE = [0.42, 0, 0.58, 1] as const
 /** recharts' "ease" (CSS ease), the curve its bars and lines grow and morph on. */
-const RECHARTS_EASE = [0.25, 0.1, 0.25, 1] as const
+const RECHARTS_EASE = [0.42, 0, 0.58, 1] as const
 const DRAW = 0.28
 const useStillness = (): boolean => !!useReducedMotion() || !!MotionGlobalConfig.skipAnimations
 /**
@@ -186,7 +186,7 @@ export function PillBars({ values, keys, say, onHover, className = 'h-20', unit 
             className={`flex h-full flex-1 items-end justify-center rounded-[2px] ${on === at ? 'bg-foreground/[0.06]' : ''}`}>
             {n > 0 && (
               <motion.span initial={still ? false : { scaleY: 0 }} animate={{ scaleY: arrived ? 1 : 0, opacity: on === null || on === at ? 1 : 0.35 }}
-                transition={{ scaleY: { duration: still ? 0 : DRAW, ease: RECHARTS_EASE, delay: still ? 0 : Math.min(0.3, at * 0.012) }, opacity: { duration: 0.12 } }}
+                transition={{ scaleY: { duration: still ? 0 : DRAW, ease: RECHARTS_EASE, delay: still ? 0 : Math.min(0.3, at * 0.012) }, opacity: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
                 className="block w-1.5 origin-bottom rounded-full" style={{ height: `max(6px, ${(n / most) * 100}%)`, background: INK }} />
             )}
           </span>
@@ -276,7 +276,7 @@ export function ToneBar({ parts }: { parts: { name: string; n: number }[] }): Re
       <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {parts.filter((one) => one.n).map((one, at) => (
           <motion.span key={one.name} aria-label={`${one.name}: ${one.n.toLocaleString()}`} className="h-full origin-left" style={{ flex: `${one.n} 1 0`, minWidth: 12, background: INK, opacity: TONES[parts.indexOf(one)] ?? INK_FLOOR }}
-            initial={still ? false : { scaleX: 0.85, opacity: 0 }} animate={arrived ? { scaleX: 1, opacity: TONES[parts.indexOf(one)] ?? INK_FLOOR } : { scaleX: 0.85, opacity: 0 }} transition={{ delay: still ? 0 : at * 0.05, duration: 0.25 }} />
+            initial={still ? false : { scaleX: 0.85, opacity: 0 }} animate={arrived ? { scaleX: 1, opacity: TONES[parts.indexOf(one)] ?? INK_FLOOR } : { scaleX: 0.85, opacity: 0 }} transition={{ delay: still ? 0 : at * 0.05, duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }} />
         ))}
         {!total && <span className="h-full flex-1" style={{ background: INK, opacity: 0.1 }} />}
       </div>
@@ -302,7 +302,7 @@ export function Funnel({ rows, say, onHover }: { rows: { name: string; n: number
           <span className="truncate text-muted-foreground">{one.name}</span>
           <span className="h-2">
             <motion.span className="block h-full origin-left rounded-full" style={{ width: `${Math.max(4, (one.n / most) * 100)}%`, background: INK }}
-              initial={still ? false : { scaleX: 0.85, opacity: 0 }} animate={arrived ? { scaleX: 1, opacity: 1 } : { scaleX: 0.85, opacity: 0 }} transition={{ delay: still ? 0 : at * 0.05, duration: 0.25 }} />
+              initial={still ? false : { scaleX: 0.85, opacity: 0 }} animate={arrived ? { scaleX: 1, opacity: 1 } : { scaleX: 0.85, opacity: 0 }} transition={{ delay: still ? 0 : at * 0.05, duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }} />
           </span>
           <strong className="font-semibold text-foreground tabular-nums">{one.n.toLocaleString()}</strong>
         </div>

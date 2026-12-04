@@ -463,7 +463,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
           // In the row's own margin left of the drawing (the list's 12px edge and the row's 8px in), never past the
           // column's edge, where it was cut to a tick ("✓ Renaissance", 25 Nov).
           className="absolute top-1/2 -left-3 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground">
-          <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none', open && 'rotate-90')} />
+          <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
         <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
           {onFold && (!page || inner) && <button type="button" {...(page ? { 'data-folder-page-fold': folder.id } : { 'data-folder-fold': folder.id })} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}

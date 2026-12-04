@@ -326,9 +326,9 @@ export function useStickyMotion(card: RefObject<HTMLElement | null>, tilt: numbe
       }
       if (still()) return
       if (what === 'arrive' && lean)
-        el.animate([{ transform: `rotate(${-lean * 1.5}deg)` }, { transform: `rotate(${lean}deg)`, offset: 0.55 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', composite: 'add' })
+        el.animate([{ transform: `rotate(${-lean * 1.5}deg)` }, { transform: `rotate(${lean}deg)`, offset: 0.55 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', composite: 'add' })
       if (what === 'peel')
-        // Out on the strong ease-out, as the window under it lifts (peelSticky in main).
+        // Out on the strong ease-in-out, as the window under it lifts (peelSticky in main).
         el.animate([{ transform: 'none' }, { transform: `translateY(-10px) rotate(${lean * 3}deg)` }], { duration: 160, easing: EASING, fill: 'forwards', composite: 'add' })
     })
   }, [card, tilt])
@@ -351,7 +351,7 @@ export function StickyHead({ title, count, controls, open = false, slot = '', ti
       {/* The practice copy's stamp steps aside while the controls are out, so the title is never cut to "To…". */}
       <span className={`flex min-h-6 shrink-0 items-center group-hover:hidden group-focus-within/head:hidden ${open ? 'hidden' : ''}`}><SandboxStamp inline /></span>
       <span className={`grid min-h-6 min-w-4 grid-cols-[100%] items-center justify-items-end [grid-template-areas:'slot'] ${open ? 'shrink-0' : `shrink-[1000] group-hover:shrink-0 group-hover:basis-auto group-focus-within/head:shrink-0 group-focus-within/head:basis-auto ${slot}`}`} style={STILL}>
-        {count && <span className={`flex min-w-0 justify-end justify-self-stretch pl-1 transition-opacity duration-200 ease-out [grid-area:slot] group-hover:opacity-0 group-focus-within/head:opacity-0 ${open ? 'opacity-0' : ''}`}>{count}</span>}
+        {count && <span className={`flex min-w-0 justify-end justify-self-stretch pl-1 transition-opacity duration-200 ease-in-out [grid-area:slot] group-hover:opacity-0 group-focus-within/head:opacity-0 ${open ? 'opacity-0' : ''}`}>{count}</span>}
         <span className={`grid [grid-area:slot] group-hover:grid-cols-[1fr] group-focus-within/head:grid-cols-[1fr] motion-reduce:transition-none ${open ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]'}`}>
           {/* Its clip reaches 8 points past the buttons up and right (taken back by the margins), so the last
               button's target can run into the card's corner (CardControls). */}
@@ -400,7 +400,7 @@ function StickyFoot({ onComplete, onBin }: { onComplete: () => void; onBin: () =
   }, [])
   const word = 'cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-foreground/8'
   return (
-    <div data-sticky-foot className="absolute inset-x-0 bottom-0 z-[5] flex items-center gap-1 pr-5 pl-3 pb-2 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none" style={STILL}>
+    <div data-sticky-foot className="absolute inset-x-0 bottom-0 z-[5] flex items-center gap-1 pr-5 pl-3 pb-2 opacity-0 transition-opacity duration-200 ease-in-out group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none" style={STILL}>
       <div role="radiogroup" aria-label="Paper colour" className="flex items-center gap-1">
         {FOOT_TINTS.map(([id, label, color]) => (
           <Tip key={id} label={label}>
@@ -803,7 +803,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
         </div>
         {/* Its note gone to the Bin (or for good): the card greys, says so with the way back, then peels off. */}
         <div aria-live="polite" data-peel {...peel}
-          className={`absolute inset-0 z-10 flex flex-col items-start justify-end gap-1.5 rounded-[inherit] px-3 pb-3 transition-opacity duration-300 ease-out motion-reduce:transition-none ${gone ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          className={`absolute inset-0 z-10 flex flex-col items-start justify-end gap-1.5 rounded-[inherit] px-3 pb-3 transition-opacity duration-300 ease-in-out motion-reduce:transition-none ${gone ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
           // The paper itself, washed grey over its words: the same material, faded, not a panel laid over it.
           style={{ ...STILL, backgroundImage: 'linear-gradient(color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent), color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent))' }}>
           {gone && <>

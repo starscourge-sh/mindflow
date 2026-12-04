@@ -388,7 +388,7 @@ function lean(el: HTMLElement | null, by: number, now = false): void {
     was.move.onfinish = () => was.move.cancel()
   }
   if (!el || still()) return
-  leaning = { el, move: el.animate([{ translate: '0 0' }, { translate: `${by}px 0` }], { duration: 220, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'forwards' }) }
+  leaning = { el, move: el.animate([{ translate: '0 0' }, { translate: `${by}px 0` }], { duration: 220, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' }) }
 }
 /** Reads the aim afresh, makes way for it, ticks a new place and draws the card; `again`, the note scrolled under it: the room and its line are placed again too. */
 function point(one: Held, again = false): void {

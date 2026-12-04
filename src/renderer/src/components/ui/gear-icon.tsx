@@ -12,12 +12,12 @@ const GearIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useBeat(0.83);
 
     const start = () => {
-      animate(".gear-body", { scale: [1, 1.02, 1] }, { duration: 0.3 });
+      animate(".gear-body", { scale: [1, 1.02, 1] }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
 
       animate(
         ".gear-center",
         { scale: [1, 1.1, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       animate(
@@ -28,9 +28,9 @@ const GearIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     };
 
     const stop = () => {
-      animate(".gear-rotator", { rotate: 0 }, { duration: 0.2 });
-      animate(".gear-center", { scale: 1 }, { duration: 0.2 });
-      animate(".gear-body", { scale: 1 }, { duration: 0.2 });
+      animate(".gear-rotator", { rotate: 0 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".gear-center", { scale: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".gear-body", { scale: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => ({

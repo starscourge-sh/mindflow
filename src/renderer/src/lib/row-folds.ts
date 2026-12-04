@@ -13,7 +13,7 @@ export const FOLD_MS = 240
  * 448px in one step at 160 ms). On this one no 50 ms step covers more than half the way. main.css `.mf-held-glide`
  * and the list's kept room (sortable.tsx KeptHeight) glide on it too, so the list's height stays the same throughout.
  */
-export const FOLD_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
+export const FOLD_EASING = 'cubic-bezier(0.42, 0, 0.58, 1)'
 
 /** The box that holds a row's place: a long list's own box round it (ui.tsx VirtualList), its sliver of room under it too. */
 export const placeOf = (row: HTMLElement): HTMLElement => (row.parentElement?.hasAttribute('data-index') ? row.parentElement : row)

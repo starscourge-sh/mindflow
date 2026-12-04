@@ -18,7 +18,7 @@ const EyeIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.15,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -30,7 +30,7 @@ const EyeIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.15,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);

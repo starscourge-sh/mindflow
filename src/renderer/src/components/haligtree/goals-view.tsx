@@ -378,7 +378,7 @@ export function GoalAsker(): React.JSX.Element | null {
           {missing && !ready && <p role="alert" className="px-1 text-control font-medium text-[var(--tt-color-text-orange)]">{missing.text}</p>}
           <span className="flex-1" />
           <Button variant="ghost" size="sm" className="text-(--mf-muted-strong) hover:text-foreground" onClick={() => done(null)}>Cancel<AskKey label="Escape">Esc</AskKey></Button>
-          <motion.span key={missing?.n ?? 0} animate={missing ? { x: [0, -6, 6, -4, 4, 0] } : undefined} transition={{ duration: 0.32, ease: 'easeOut' }}>
+          <motion.span key={missing?.n ?? 0} animate={missing ? { x: [0, -6, 6, -4, 4, 0] } : undefined} transition={{ duration: 0.32, ease: 'easeInOut' }}>
             <Button size="sm" onClick={keep} aria-disabled={!ready} className={cn('hover:bg-primary hover:brightness-110', !ready && 'opacity-60')}>Set the goal<AskKey label="Return">↵</AskKey></Button>
           </motion.span>
         </div>
@@ -527,7 +527,10 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
           </span>
         ) : (
           <span className="flex items-baseline gap-2">
-            <span data-need-days data-important={leftLoud(left)} className="font-heading text-[2.25rem] leading-none font-semibold tabular-nums" style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
+            <span data-need-days data-important={leftLoud(left)} data-text={left === 0 ? 'Today' : num(left)}
+              // A month or less to go: the count glints, a band of light passing over it as the app's own waits shimmer,
+              // so a goal coming due reads as alive (the owner, 4 Dec); still with Motion off or Reduce motion.
+              className={`font-heading text-[2.25rem] leading-none font-semibold tabular-nums ${left <= 30 ? 'mf-glint' : ''}`} style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
             {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
           </span>
         )}
@@ -1069,7 +1072,7 @@ function CrossedOff({ id, day }: { id: string; day: string }): React.JSX.Element
       style={{ borderColor: ink, color: ink, fontFamily: '"Fraunces Variable", Georgia, serif' }}
       initial={fresh ? { opacity: 0, scale: 1.32, rotate: -12 } : false}
       animate={fresh ? { opacity: [0, 0.95, 0.88], scale: [1.32, 0.97, 1], rotate: -6 } : { opacity: 0.88, scale: 1, rotate: -6 }}
-      transition={fresh ? { duration: 0.34, times: [0, 0.62, 1], ease: ['easeIn', 'easeOut'], delay: 0.25 } : { duration: 0 }}
+      transition={fresh ? { duration: 0.34, times: [0, 0.62, 1], ease: ['easeInOut', 'easeInOut'], delay: 0.25 } : { duration: 0 }}
       onAnimationComplete={() => fresh && stamp()}>
       <span className="text-[1.35rem] leading-none font-semibold tracking-[0.12em]">CROSSED OFF</span>
       <span className="mt-1 text-[0.8rem] tracking-[0.2em] tabular-nums">{dayMonth(day, 'always').toUpperCase()}</span>
@@ -1604,7 +1607,7 @@ function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; o
                     layout="position"
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
                     transition={{ duration: 0.18, ease: EASE }}
                     data-line-id={log.id}
                     data-picked={lines.picked(log.id) || undefined}

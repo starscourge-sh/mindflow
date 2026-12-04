@@ -8,7 +8,7 @@ import { APP_NAME } from '../../../../main/name'
 /** When the seal comes down on the last page: once its headline has risen and the choices are in. */
 const PRESS_MS = 1500
 /** How long the press takes, and how far into it the stamp meets the paper (the thud). */
-const PRESS = { duration: 0.34, contact: 0.62 }
+const PRESS = { duration: 0.34, contact: 0.62, ease: [0.42, 0, 0.58, 1] as const }
 
 /** A year as a book's title page sets it: MMXXVI. */
 function roman(year: number): string {
@@ -93,7 +93,7 @@ export function WelcomeStamp({ still }: { still: boolean }): React.JSX.Element {
       {/* Ink sits in the paper: multiplied on light paper; on dark, plain and dimmer, never lightened into a glow. */}
       <motion.div className="absolute inset-0 mix-blend-multiply dark:mix-blend-normal dark:[&>svg]:opacity-60" initial={false}
         animate={pressed ? { opacity: [0, 0.9, 0.82], scale: [1.32, 0.97, 1], rotate: -9 } : { opacity: 0, scale: 1.32, rotate: -14 }}
-        transition={instant ? { duration: 0 } : { duration: PRESS.duration, times: [0, PRESS.contact, 1], ease: ['easeIn', 'easeOut'] }}>
+        transition={instant ? { duration: 0 } : { duration: PRESS.duration, times: [0, PRESS.contact, 1], ease: ['easeInOut', 'easeInOut'] }}>
         {seal}
       </motion.div>
     </div>

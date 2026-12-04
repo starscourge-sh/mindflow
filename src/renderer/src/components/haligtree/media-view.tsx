@@ -311,6 +311,10 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     setShowing(null)
     takeMediaFile()
     setCursor(shown.indexOf(one))
+    if (playWhenShown === one.src) {
+      playWhenShown = null
+      requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-media][data-src="${CSS.escape(one.src)}"] [data-sound-play]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }))))
+    }
   }, [showing, all, shown, kind, setCursor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Put in a note…": the picker over the page, for one file or everything picked. While it is up, the page's keys are its own.
@@ -535,12 +539,21 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
 /** Where each book was left (its last-read page), kept by the page from the shelf's own record. */
 const lastPage = new Map<string, number>()
 
+/** A recording asked to play from where it has no row: played once Audio shows it. */
+let playWhenShown: string | null = null
 function openFile(one: Media, aside = false, page?: number): void {
   if (one.gone) return refuse(`${one.name || 'That file'} is gone from the book's files. Add it again to bring it back`)
   chime('open')
   if (one.kind === 'pdf') return void openPdf(one.src, one.name, page ?? lastPage.get(one.src), undefined, aside)
   const tile = document.querySelector(`[data-media][data-src="${CSS.escape(one.src)}"]`)
-  if (one.kind === 'audio') return void tile?.querySelector<HTMLElement>('[data-sound-play]')?.click()
+  // A recording plays on its own row, where its player and its stop are. From All (Recent, a pile), where it has no row,
+  // the page goes to Audio on it and it plays there (the owner, 4 Dec: "clicking on voice notes does nothing").
+  const play = tile?.querySelector<HTMLElement>('[data-sound-play]')
+  if (one.kind === 'audio') {
+    if (play) return void play.click()
+    playWhenShown = one.src
+    return void window.dispatchEvent(new CustomEvent('haligtree:media-file', { detail: one.src }))
+  }
   if (one.kind === 'video' || one.kind === 'document') return void openFileLook(one, tile?.querySelector('img') ?? tile)
   void openLook(one.src, tile?.querySelector('img') ?? tile, bare(one.name))
 }

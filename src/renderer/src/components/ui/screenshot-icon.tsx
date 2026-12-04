@@ -8,7 +8,7 @@ const ScreenshotIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useAnimate();
 
     const start = async () => {
-      animate(".corners", { scale: 0.86 }, { duration: 0.25, ease: "easeOut" });
+      animate(".corners", { scale: 0.86 }, { duration: 0.25, ease: "easeInOut" });
     };
     const stop = () => {
       animate(".corners", { scale: 1 }, { duration: 0.2, ease: "easeInOut" });

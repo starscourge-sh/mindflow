@@ -14,8 +14,11 @@ export const ROW_SHAPE = 'group/row relative flex w-full items-center gap-2.5 ro
  * page's two-line row. A group's heading is a slimmer bar (kept-groups.tsx).
  */
 export const ROW_PAD = 'py-1.5 min-h-[calc(1.25rem+0.125rem+1rem+0.75rem)]'
-/** The square an icon or picture sits in at a row's start. */
-export const ROW_TILE = 'relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md'
+/**
+ * The square an icon or picture sits in at a row's start: level with the top of the row's words, never centred on a row
+ * of two or three lines (the owner, 4 Dec: "always justify start ... icon/image needs to align with start of its content").
+ */
+export const ROW_TILE = 'relative flex size-9 shrink-0 self-start items-center justify-center overflow-hidden rounded-md'
 export const tileTint = (tint?: string | null): CSSProperties => ({
   background: tint ? `color-mix(in srgb, ${tint} 9%, var(--accent))` : 'var(--accent)',
   // A fine edge of its own, so it keeps its shape on a row lit in the same fill (the owner, 24 Nov: on a picked row the

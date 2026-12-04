@@ -2307,16 +2307,19 @@ From ${link(bookId['Frankenstein'], 'Frankenstein')}.
   gems++
 
   // --- the calendar: a lecture, a museum and a book club behind, more of each ahead --------
+  // Filed in projects, as every event is now (main/events.ts calendarsToProjects): the book club's evenings in Book club,
+  // the reading group in Reading, the lectures in a project of their own; a museum visit belongs to none.
+  const lectures = await project('Lectures', '🎓', 'green')
   const event = async (n: number, from: string, to: string, title: string, place: string, calendarId: string, notes = ''): Promise<string> =>
     (await call<{ key: string }>('event:add', { title, start: at(n, from), end: at(n, to), place, calendarId, notes })).key
-  await event(-10, '18:30', '20:00', 'Lecture: why the Bronze Age ended', 'Senate House, room 104', 'uni', 'Bring the Bronze Age question.')
-  await event(-6, '11:00', '13:00', 'Museum: Renaissance drawings', 'The British Museum, room 90', 'personal', 'Red chalk studies. Look for the Michelangelo.')
-  await event(-3, '19:00', '21:30', 'Book club: The Picture of Dorian Gray', "Sam's flat", 'personal')
-  const club = await event(4, '19:00', '21:00', 'Book club: Frankenstein', 'The Lamb, upstairs room', 'personal', 'My turn to start. Three questions, ten minutes.')
-  await event(6, '18:30', '19:30', 'Public lecture: why the night sky is dark', 'The Royal Institution', 'uni')
-  await event(9, '10:30', '13:00', 'National Gallery: Botticelli and the Medici', 'Trafalgar Square, Sainsbury Wing', 'personal', 'Before lunch, while it is quiet.')
-  await event(11, '19:30', '21:00', 'Odyssey reading group: Book 10, Circe', 'The library, first floor', 'personal')
-  await event(13, '14:00', '15:30', 'Seminar: Masaccio and the Brancacci Chapel', 'History of Art, room 2.14', 'uni')
+  await event(-10, '18:30', '20:00', 'Lecture: why the Bronze Age ended', 'Senate House, room 104', lectures, 'Bring the Bronze Age question.')
+  await event(-6, '11:00', '13:00', 'Museum: Renaissance drawings', 'The British Museum, room 90', '', 'Red chalk studies. Look for the Michelangelo.')
+  await event(-3, '19:00', '21:30', 'Book club: The Picture of Dorian Gray', "Sam's flat", clubProject)
+  const club = await event(4, '19:00', '21:00', 'Book club: Frankenstein', 'The Lamb, upstairs room', clubProject, 'My turn to start. Three questions, ten minutes.')
+  await event(6, '18:30', '19:30', 'Public lecture: why the night sky is dark', 'The Royal Institution', lectures)
+  await event(9, '10:30', '13:00', 'National Gallery: Botticelli and the Medici', 'Trafalgar Square, Sainsbury Wing', '', 'Before lunch, while it is quiet.')
+  await event(11, '19:30', '21:00', 'Odyssey reading group: Book 10, Circe', 'The library, first floor', readingProject)
+  await event(13, '14:00', '15:30', 'Seminar: Masaccio and the Brancacci Chapel', 'History of Art, room 2.14', lectures)
   // The book club's own note, linked to the evening both ways.
   const clubNote = await capture({}, at(-2, '21:20'))
   await write(clubNote, `
@@ -2334,7 +2337,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
   const soon = new Date(Math.ceil((Date.now() + 60 * 60_000) / 1_800_000) * 1_800_000)
   if (soon.getDate() === new Date().getDate() && soon.getHours() < 23) {
     const ends = new Date(soon.getTime() + 45 * 60_000)
-    await call('event:add', { title: 'Call Mum about Sunday lunch', start: soon.toISOString(), end: ends.toISOString(), place: '', calendarId: 'personal', notes: 'Ask for the lentil soup, cumin first.' })
+    await call('event:add', { title: 'Call Mum about Sunday lunch', start: soon.toISOString(), end: ends.toISOString(), place: '', calendarId: '', notes: 'Ask for the lentil soup, cumin first.' })
   }
   await event(1, '09:30', '10:30', 'Coffee with Sam: swap books', 'The bakery on the corner', 'personal', 'Bring Dorian Gray back. Ask for Middlemarch.')
   await event(1, '18:30', '19:30', 'Library talk: reading the Rosetta Stone', 'The library, ground floor', 'uni')

@@ -19,7 +19,7 @@ const UnorderedListIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.25,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -30,7 +30,7 @@ const UnorderedListIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.25,
-          ease: "easeOut",
+          ease: "easeInOut",
           delay: 0.1,
         },
       );
@@ -42,7 +42,7 @@ const UnorderedListIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.25,
-          ease: "easeOut",
+          ease: "easeInOut",
           delay: 0.2,
         },
       );

@@ -18,7 +18,7 @@ const FileDescriptionIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -29,7 +29,7 @@ const FileDescriptionIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
@@ -41,8 +41,7 @@ const FileDescriptionIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
           pathLength: 1,
         },
         {
-          duration: 0.2,
-        },
+          duration: 0.2, ease: [0.42, 0, 0.58, 1] as const },
       );
     }, [animate]);
 

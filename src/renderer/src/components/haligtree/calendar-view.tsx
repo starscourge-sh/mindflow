@@ -1407,7 +1407,7 @@ function TimeWent({ events, week, name }: { events: Shown[]; week: Dayjs; name: 
                 </span>
                 {/* Its share of the week's hours, as long as the share: the longest reaches furthest. */}
                 <span aria-hidden className="ml-4 h-1 rounded-full bg-muted">
-                  <span className="block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${share(one.minutes)}%`, background: one.color }} />
+                  <span className="block h-full rounded-full transition-[width] duration-300 ease-in-out motion-reduce:transition-none" style={{ width: `${share(one.minutes)}%`, background: one.color }} />
                 </span>
               </li>
             ))}
@@ -1866,7 +1866,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
           if (event.key === 'Enter') (event.preventDefault(), onPick(task.id, event.currentTarget))
           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
         }}
-        className={`group/block @container absolute z-[1] flex cursor-grab touch-none overflow-hidden rounded-[6px] text-left text-control leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring ${finished ? 'text-muted-foreground' : 'text-foreground'} transition-[translate,box-shadow] duration-150 ease-out motion-reduce:transition-none ${lifted || busy ? 'z-30 translate-x-1.5 -translate-y-1 cursor-grabbing shadow-(--mf-shadow-lift)' : 'hover:shadow-sm'}`}
+        className={`group/block @container absolute z-[1] flex cursor-grab touch-none overflow-hidden rounded-[6px] text-left text-control leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring ${finished ? 'text-muted-foreground' : 'text-foreground'} transition-[translate,box-shadow] duration-150 ease-in-out motion-reduce:transition-none ${lifted || busy ? 'z-30 translate-x-1.5 -translate-y-1 cursor-grabbing shadow-(--mf-shadow-lift)' : 'hover:shadow-sm'}`}
         style={{
           top: (at / 60) * HOUR + 1, height: Math.max(20, (length / 60) * HOUR - 2), ...laneBox(lane),
           background: 'var(--background)', border: `1.5px ${finished ? 'dashed' : 'solid'} color-mix(in oklab, ${color} ${finished ? 45 : 75}%, transparent)`

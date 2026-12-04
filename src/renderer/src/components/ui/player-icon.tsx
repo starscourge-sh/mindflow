@@ -18,7 +18,7 @@ const PlayerIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
@@ -31,7 +31,7 @@ const PlayerIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);

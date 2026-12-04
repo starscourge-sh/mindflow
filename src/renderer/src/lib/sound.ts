@@ -453,30 +453,30 @@ function play(notes: Note[]): void {
 // than heard, like a key's travel rather than a bell.
 const CLICKS = {
   // Hovering a row: sensory-ui's "subtle", the gentlest of the three.
-  soft: { duration: 0.006, frequency: 2200, q: 2, volume: 0.1, decay: 16 },
+  soft: { duration: 0.006, frequency: 2200, q: 2, volume: 0.1, decay: 16, ease: [0.42, 0, 0.58, 1] as const },
   // Scrolling: its "tap", the "tock" in its button demo.
-  tock: { duration: 0.006, frequency: 2000, q: 2, volume: 0.09, decay: 18 },
+  tock: { duration: 0.006, frequency: 2000, q: 2, volume: 0.09, decay: 18, ease: [0.42, 0, 0.58, 1] as const },
   // Hovering a rot card, something asking for you: lower and rounder, a knock.
   // Kept below the press's tick, like every hover sound: passing over
   // something must never sound as if it had been clicked.
-  knock: { duration: 0.012, frequency: 1100, q: 2, volume: 0.1, decay: 45 },
+  knock: { duration: 0.012, frequency: 1100, q: 2, volume: 0.1, decay: 45, ease: [0.42, 0, 0.58, 1] as const },
   // Something carried crossing a group's or folder's edge: lower and fuller than the tick between rows.
-  edge: { duration: 0.014, frequency: 1250, q: 2.2, volume: 0.17, decay: 38 },
+  edge: { duration: 0.014, frequency: 1250, q: 2.2, volume: 0.17, decay: 38, ease: [0.42, 0, 0.58, 1] as const },
   // Opening a note: its "confirm", a little brighter than the hover.
-  tick: { duration: 0.008, frequency: 2800, q: 3, volume: 0.14, decay: 24 },
+  tick: { duration: 0.008, frequency: 2800, q: 3, volume: 0.14, decay: 24, ease: [0.42, 0, 0.58, 1] as const },
   // Brutal chosen in Settings: a low, heavy block dropped. Pressed only:
   // pointing at it is silent, or hovering would sound like choosing.
-  slam: { duration: 0.04, frequency: 300, q: 1.2, volume: 0.34, decay: 110 },
+  slam: { duration: 0.04, frequency: 300, q: 1.2, volume: 0.34, decay: 110, ease: [0.42, 0, 0.58, 1] as const },
   // Paper chosen: a page turned, a soft dry brush of noise.
-  leaf: { duration: 0.09, frequency: 1800, q: 0.6, volume: 0.12, decay: 1400 },
+  leaf: { duration: 0.09, frequency: 1800, q: 0.6, volume: 0.12, decay: 1400, ease: [0.42, 0, 0.58, 1] as const },
   // A pen put to a drawing: a dry, bright scratch, once a stroke.
-  scratch: { duration: 0.07, frequency: 4200, q: 0.9, volume: 0.07, decay: 900 },
+  scratch: { duration: 0.07, frequency: 4200, q: 0.9, volume: 0.07, decay: 900, ease: [0.42, 0, 0.58, 1] as const },
   // A sticky set down: a short, soft slap of a card pressed flat with the palm, low and over at once.
-  slap: { duration: 0.018, frequency: 650, q: 0.7, volume: 0.24, decay: 70 },
+  slap: { duration: 0.018, frequency: 650, q: 0.7, volume: 0.24, decay: 70, ease: [0.42, 0, 0.58, 1] as const },
   // The welcome's seal pressed on its last page: a low, soft thud of a stamp on paper, felt more than heard.
-  thud: { duration: 0.035, frequency: 170, q: 0.8, volume: 0.32, decay: 90 },
+  thud: { duration: 0.035, frequency: 170, q: 0.8, volume: 0.32, decay: 90, ease: [0.42, 0, 0.58, 1] as const },
   // The eraser: lower and duller, rubber on paper.
-  rub: { duration: 0.11, frequency: 1300, q: 0.7, volume: 0.09, decay: 1600 }
+  rub: { duration: 0.11, frequency: 1300, q: 0.7, volume: 0.09, decay: 1600, ease: [0.42, 0, 0.58, 1] as const }
 }
 /**
  * sensory-ui's nine packs, from its published table: the waveform under each

@@ -266,7 +266,7 @@ function RelatedRow({ cards, onOpen }: { cards: Related; onOpen?: (type: string,
         type="button"
         tabIndex={-1}
         onClick={() => page(way)}
-        className={`absolute top-12 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-popover text-foreground shadow-sm transition-[opacity,scale] duration-150 ease-out hover:bg-accent active:scale-95 ${way > 0 ? '-right-3' : '-left-3'} ${hidden ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+        className={`absolute top-12 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-popover text-foreground shadow-sm transition-[opacity,scale] duration-150 ease-in-out hover:bg-accent active:scale-95 ${way > 0 ? '-right-3' : '-left-3'} ${hidden ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       >
         {way > 0 ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
       </button>
@@ -310,12 +310,12 @@ function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: 
   ]
   return (
     <RowMenu items={items}>
-    <div data-related-card data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
+    <div data-related-card data-private={card.private ? '' : undefined} className="group/card mf-over-host relative w-40 shrink-0 snap-start transition-transform duration-200 ease-in-out motion-safe:hover:-translate-y-0.5 motion-safe:focus-within:-translate-y-0.5">
       <button
         type="button"
         data-row
         onClick={(event) => (event.metaKey && !canSplit() ? openApart(card.type, card.id) : onOpen?.(card.type, card.id))}
-        className="block w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] transition-transform duration-150 ease-out"
+        className="block w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] transition-transform duration-150 ease-in-out"
       >
         <Frame className="block h-24 overflow-hidden rounded-lg border bg-muted/50 transition-colors group-hover/card:border-foreground/20">
           {picture ? (

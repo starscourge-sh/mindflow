@@ -129,7 +129,7 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
       return
     }
     chime('goal')
-    if (!still()) glow.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2200, easing: 'ease-out' })
+    if (!still()) glow.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2200, easing: 'ease-in-out' })
   }, [full, id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Its pill in the desk's stack says what the card does: the goal, its ring of time gone and its days, warm in its last week.
   usePillWords(preview || !goal?.goalAt ? null : {

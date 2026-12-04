@@ -11,43 +11,43 @@ const BulbSvg = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
 
     const start = async () => {
       await Promise.all([
-        animate(".ray-left", { opacity: 0 }, { duration: 0.1 }),
-        animate(".ray-top", { opacity: 0 }, { duration: 0.1 }),
-        animate(".ray-right", { opacity: 0 }, { duration: 0.1 }),
-        animate(".ray-top-left", { opacity: 0 }, { duration: 0.1 }),
-        animate(".ray-top-right", { opacity: 0 }, { duration: 0.1 }),
+        animate(".ray-left", { opacity: 0 }, { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const }),
+        animate(".ray-top", { opacity: 0 }, { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const }),
+        animate(".ray-right", { opacity: 0 }, { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const }),
+        animate(".ray-top-left", { opacity: 0 }, { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const }),
+        animate(".ray-top-right", { opacity: 0 }, { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const }),
       ]);
       await Promise.all([
         animate(
           ".ray-left",
           { opacity: 1 },
-          { duration: 0.3, ease: "easeOut" },
+          { duration: 0.3, ease: "easeInOut" },
         ),
-        animate(".ray-top", { opacity: 1 }, { duration: 0.3, ease: "easeOut" }),
+        animate(".ray-top", { opacity: 1 }, { duration: 0.3, ease: "easeInOut" }),
         animate(
           ".ray-right",
           { opacity: 1 },
-          { duration: 0.3, ease: "easeOut" },
+          { duration: 0.3, ease: "easeInOut" },
         ),
         animate(
           ".ray-top-left",
           { opacity: 1 },
-          { duration: 0.3, ease: "easeOut" },
+          { duration: 0.3, ease: "easeInOut" },
         ),
         animate(
           ".ray-top-right",
           { opacity: 1 },
-          { duration: 0.3, ease: "easeOut" },
+          { duration: 0.3, ease: "easeInOut" },
         ),
       ]);
     };
 
     const stop = () => {
-      animate(".ray-left", { opacity: 1 }, { duration: 0.2 });
-      animate(".ray-top", { opacity: 1 }, { duration: 0.2 });
-      animate(".ray-right", { opacity: 1 }, { duration: 0.2 });
-      animate(".ray-top-left", { opacity: 1 }, { duration: 0.2 });
-      animate(".ray-top-right", { opacity: 1 }, { duration: 0.2 });
+      animate(".ray-left", { opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".ray-top", { opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".ray-right", { opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".ray-top-left", { opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".ray-top-right", { opacity: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     };
 
     useImperativeHandle(ref, () => {

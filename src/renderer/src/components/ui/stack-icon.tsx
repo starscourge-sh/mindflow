@@ -14,13 +14,13 @@ const StackIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".layer-top",
         { y: -2, scale: 1.05 },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       animate(
         ".layer-bottom",
         { y: 1, opacity: 0.7 },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
     }, [animate]);
 

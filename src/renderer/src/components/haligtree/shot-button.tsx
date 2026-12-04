@@ -108,10 +108,10 @@ export function RoundPair({ label, icon, choices, onPick, button }: {
     transform: open || calm ? `translate(${where[index].x}px, ${where[index].y}px)` : 'translate(0px, 0px) scale(0.6)',
     opacity: open ? 1 : 0,
     transition: calm
-      ? 'opacity 150ms ease-out'
+      ? 'opacity 150ms ease-in-out'
       : open
-        ? `transform 280ms cubic-bezier(.3,1.35,.6,1) ${index * 40}ms, opacity 160ms ease-out ${index * 40}ms, scale 150ms ease-out, border-color 150ms ease`
-        : 'transform 150ms var(--mf-ease), opacity 120ms ease-out, scale 150ms ease-out, border-color 150ms ease'
+        ? `transform 280ms cubic-bezier(0.42, 0, 0.58, 1) ${index * 40}ms, opacity 160ms ease-in-out ${index * 40}ms, scale 150ms ease-in-out, border-color 150ms ease`
+        : 'transform 150ms var(--mf-ease), opacity 120ms ease-in-out, scale 150ms ease-in-out, border-color 150ms ease'
   })
   return (
     <span ref={root} data-shot-button data-open={open || undefined} className="relative inline-flex shrink-0" style={{ width: SIZE, height: SIZE }} onKeyDownCapture={keys}>
@@ -119,14 +119,14 @@ export function RoundPair({ label, icon, choices, onPick, button }: {
         <filter id={goo}><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" /></filter>
       </svg>
       {/* The goo: one disc under the camera and one per choice, run together as they part. Only seen while open. */}
-      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ filter: calm ? undefined : `url(#${goo}) drop-shadow(0 2px 6px rgb(0 0 0 / 0.18))`, opacity: open ? 1 : 0, transition: 'opacity 120ms ease-out' }}>
+      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ filter: calm ? undefined : `url(#${goo}) drop-shadow(0 2px 6px rgb(0 0 0 / 0.18))`, opacity: open ? 1 : 0, transition: 'opacity 120ms ease-in-out' }}>
         <span className={DISC} style={{ width: SIZE, height: SIZE }} />
         {choices.map((one, index) => <span key={one.label} className={DISC} style={{ width: SIZE, height: SIZE, ...place(index) }} />)}
       </span>
       {/* The camera, a footer control like the kind chip beside it, turning into × while open. */}
       <Tip label={open ? 'Close  Esc' : label}>
         <button type="button" aria-label={label} aria-expanded={open} onClick={() => toggle(!open)} {...button}
-          className={cn('relative flex cursor-pointer items-center justify-center rounded-full border border-border text-foreground outline-none transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-input/50 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30', open && 'border-transparent bg-transparent hover:bg-transparent dark:bg-transparent')}
+          className={cn('relative flex cursor-pointer items-center justify-center rounded-full border border-border text-foreground outline-none transition-[color,background-color,border-color,scale] duration-150 ease-in-out hover:bg-input/50 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30', open && 'border-transparent bg-transparent hover:bg-transparent dark:bg-transparent')}
           style={{ width: SIZE, height: SIZE }}>
           <span className="absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-200" style={{ opacity: open ? 0 : 1, transform: open && !calm ? 'rotate(-45deg) scale(0.6)' : 'none' }}>{icon}</span>
           <span className="absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-200" style={{ opacity: open ? 1 : 0, transform: open || calm ? 'none' : 'rotate(45deg) scale(0.6)' }}><X className="size-4" /></span>

@@ -794,7 +794,7 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
 function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Element {
   // Every row leads with its picture or its kind's square: a word without one stood out of the title column, on the
   // list's own edge, in a list where every other row had its square (3 Dec pass, Inbox).
-  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead || entry.blank ? <span aria-hidden className="size-9 shrink-0" /> : <Lead entry={entry} />
+  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead || entry.blank ? <span aria-hidden className="size-9 shrink-0 self-start" /> : <Lead entry={entry} />
   if (wordRow(entry))
     return (
       <>
@@ -1162,8 +1162,8 @@ export function ListSearch({
     // field's right end, so it never slides out from under the pointer as the field opens to its left.
     <label ref={box} data-list-search={fold === 'always' ? 'icon' : fold ? 'fold' : ''} data-typed={value ? '' : undefined}
       className={fold === 'always'
-        ? 'flex h-7 w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
-        : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
+        ? 'flex h-7 w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-in-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
+        : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-in-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       <input
         aria-label={placeholder}

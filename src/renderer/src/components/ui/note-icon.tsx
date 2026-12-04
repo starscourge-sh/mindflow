@@ -14,13 +14,13 @@ const NoteIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useBeat(0.38);
 
     const start = useCallback(async () => {
-      animate(".note-slip", { y: [0, -1.5, 0], rotate: [0, -4, 0] }, { duration: 0.35, ease: "easeOut" });
-      await animate(".note-fold", { pathLength: [0, 1] }, { duration: 0.3, ease: "easeOut" });
+      animate(".note-slip", { y: [0, -1.5, 0], rotate: [0, -4, 0] }, { duration: 0.35, ease: "easeInOut" });
+      await animate(".note-fold", { pathLength: [0, 1] }, { duration: 0.3, ease: "easeInOut" });
     }, [animate]);
 
     const stop = useCallback(async () => {
-      animate(".note-fold", { pathLength: 1 }, { duration: 0.2 });
-      animate(".note-slip", { y: 0, rotate: 0 }, { duration: 0.2 });
+      animate(".note-fold", { pathLength: 1 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".note-slip", { y: 0, rotate: 0 }, { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

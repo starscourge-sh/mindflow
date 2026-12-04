@@ -22,7 +22,7 @@ const CopyIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".front-copy",
         { x: 0, y: 0 },
-        { duration: 0.2, ease: "easeOut" },
+        { duration: 0.2, ease: "easeInOut" },
       );
     };
 

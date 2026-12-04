@@ -137,12 +137,12 @@ try {
   await run('Your month’s digest: Escape closes it', async () => { await go('stats'); await blur() }, {
     open: async () => { await press('Meta+k'); await h.keyboard.type("month's digest", { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
     // The month's digest is the story of cards (wrap-story.tsx), "Your November digest".
-    before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => is(() => !document.querySelector('[role="dialog"][data-wrap-story]'))
+    before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => h.waitForFunction(() => !document.querySelector('[role="dialog"][data-wrap-story]'), null, { timeout: 4000 }).then(() => true, () => false)
   })
   // The year's digest is the same story of cards, "Your 2026 digest" (it was once Stats' "Recap", whose label is gone).
   await run('Your year’s digest: Escape closes it', async () => { await go('stats'); await blur() }, { loose: true,
     open: async () => { await press('Meta+k'); await h.keyboard.type("year's digest", { delay: 40 }); await wait(900); await h.keyboard.press('Enter'); await wait(1500) },
-    before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => is(() => !document.querySelector('[role="dialog"][data-wrap-story]'))
+    before: () => is(() => !!document.querySelector('[role="dialog"][data-wrap-story]')), check: () => h.waitForFunction(() => !document.querySelector('[role="dialog"][data-wrap-story]'), null, { timeout: 4000 }).then(() => true, () => false)
   })
 
   // --- The box: Escape puts the window away, and never goes back to the note ----------------

@@ -24,6 +24,8 @@
 }
 /* The tray's shade on the page under it. */
 .files-stack-floor {
+  /* Drawn under nothing inside the pocket, it read as the things floating over their own shadow (the owner, 4 Dec). */
+  display: none;
   position: absolute;
   left: 10%;
   right: 10%;
@@ -61,7 +63,9 @@
   inset: auto 0 0;
   z-index: 10;
   display: block;
-  height: 36%;
+  /* Things stand on the pocket's floor, their feet behind the glass (the owner, 4 Dec: "why are the contents seemingly
+     floating"): a lower pane, so more of each shows above it. */
+  height: 32%;
   overflow: hidden;
   border-radius: 7px 7px 11px 11px;
   box-shadow:
@@ -85,7 +89,7 @@
   position: absolute;
   inset: auto 0 0;
   display: block;
-  height: calc(100% * 100 / 36);
+  height: calc(100% * 100 / 32);
   filter: blur(5px) saturate(0.95);
   pointer-events: none;
 }
@@ -118,7 +122,7 @@
 /* Pictures: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
 .files-print {
   position: absolute;
-  bottom: 22%;
+  bottom: 3%;
   left: calc(50% + var(--x));
   display: block;
   padding: 2.4%;
@@ -126,7 +130,7 @@
   background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
   box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
   transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   transition: transform 260ms var(--mf-ease);
 }
 .files-print [data-cover] {
@@ -156,7 +160,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-print {
-    transform: translateX(-50%) translateY(calc(var(--y) - 4%)) rotate(calc(var(--r) * 1.4));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 4%)) rotate(calc(var(--r) * 1.4));
   }
 }
 
@@ -165,12 +169,12 @@
 .files-pile-cover {
   left: calc(50% + var(--x));
   transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   transition: transform 260ms var(--mf-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 7%)) rotate(calc(var(--r) * 1.35));
   }
 }
 
@@ -179,7 +183,7 @@
 .files-sheaf {
   position: absolute;
   left: 50%;
-  bottom: 22%;
+  bottom: 3%;
   width: 42%;
   aspect-ratio: 3 / 4;
   transform: translateX(-50%);
@@ -279,7 +283,7 @@
     transform: none;
   }
   .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   }
 }
 
@@ -335,20 +339,33 @@
 .files-recent-stage {
   position: relative;
   display: block;
-  aspect-ratio: 1 / 1.06;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
 }
-/* Each stands on the stage's foot, centred: placed, not laid out, so its own shape never changes the line's height. */
+/* Tight, as a masonry wall is (the owner, 4 Dec: "tighten up the spacing"): its name close under it, its date close
+   under its name. */
+.pdf-book.files-recent { gap: 0.0625rem; }
+.files-recent .pdf-book-title { line-height: 1.2; }
+/* In a masonry column each thing is the column's width at its own shape (files-shelves.tsx masonry). */
 .files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face, .files-recent-record) {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  translate: -50% 0;
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out, opacity 180ms ease-out;
+  position: relative;
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-width: none;
+  max-height: none;
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms ease-in-out, opacity 180ms ease-in-out;
 }
 .pdf-book.files-recent:hover .files-recent-stage > * {
   transform: translateY(-2px);
 }
+/* Each rises in, a beat after the one before it (its delay set inline). */
+.pdf-book.files-recent { display: block; animation: files-masonry-in 520ms cubic-bezier(0.42, 0, 0.58, 1) both; }
+@keyframes files-masonry-in {
+  from { opacity: 0; translate: 0 14px; filter: blur(6px); }
+  to { opacity: 1; translate: 0 0; filter: blur(0); }
+}
+:root[data-motion='off'] .pdf-book.files-recent { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pdf-book.files-recent { animation: none; } }
 /* Its name in the book serif, set small and not heavy, as a label pencilled under a print; a long unbroken name wraps. */
 .files-recent .pdf-book-title {
   font-size: 0.875rem;
@@ -356,10 +373,9 @@
   overflow-wrap: anywhere;
 }
 .files-recent-book.pdf-book-cover {
-  width: auto;
-  height: calc(var(--s) * 100%);
+  aspect-ratio: 3 / 4;
   margin-bottom: 0;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .files-recent-print,
 .files-recent-face {
@@ -372,14 +388,12 @@
 }
 /* A print: its picture inside a margin of paper, at its own shape (set inline), shown once that shape is known. */
 .files-recent-print {
-  max-width: calc(var(--s) * 100%);
-  max-height: calc(var(--s) * 100%);
   padding: 5px;
   opacity: 0;
 }
 .files-recent-print[data-shaped] {
   opacity: 1;
-  transition: opacity 180ms ease-out, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 180ms ease-in-out, transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 .files-recent-print img {
   border-radius: 1px;
@@ -387,15 +401,12 @@
 /* A recording: its tape, lying centred on the stage. */
 .files-recent-record {
   display: block;
-  width: calc(var(--s) * 100%);
 }
 .files-recent-face[data-recent-face='video'] {
-  width: calc(var(--s) * 100%);
   aspect-ratio: 4 / 3;
   padding: 5px 5px 14px;
 }
 .files-recent-face[data-recent-face='document'] {
-  height: calc(var(--s) * 100%);
   aspect-ratio: 3 / 4;
   padding: 8%;
 }

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, type MotionValue } from 'motion/react'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useFollowValue, type MotionValue } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { still } from '@/lib/motion'
@@ -16,7 +16,6 @@ addEventListener('wheel', () => {
   tilted.forEach((flat) => flat())
 }, { capture: true, passive: true })
 
-const spring = { stiffness: 260, damping: 24 }
 // How far in from an edge, as a share of the picture, the lean starts to ease off.
 const EDGE = 0.18
 
@@ -33,12 +32,12 @@ export function useTilt(by: number, lift = 1.03): {
   x: MotionValue<number>; y: MotionValue<number>; grow: MotionValue<number>; glow: MotionValue<number>; sheen: MotionValue<string>
   lean: (event: Pointing, area: Element | DOMRect) => boolean; flat: () => void; onFlat: (then: () => void) => void
 } {
-  const x = useSpring(0, spring)
-  const y = useSpring(0, spring)
-  const glow = useSpring(0, spring)
+  const x = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const y = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const glow = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // A touch larger while it tips, so a picture set flush in a card shows no
   // sliver of the card at its far edge.
-  const grow = useSpring(1, spring)
+  const grow = useFollowValue(1, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const across = useMotionValue(50)
   const down = useMotionValue(50)
   const sheen = useMotionTemplate`radial-gradient(circle at ${across}% ${down}%, rgb(255 255 255 / 0.3), transparent 60%)`
@@ -99,8 +98,8 @@ export function useFollowLabel({ wrap = false, most = 12 }: { wrap?: boolean; /*
   measure: (text: string) => { width: number; height: number; whole: boolean }
 } {
   const [showing, setShowing] = useState(false)
-  const at = { x: useSpring(0, { stiffness: 500, damping: 40 }), y: useSpring(0, { stiffness: 500, damping: 40 }) }
-  const swing = useSpring(0, { stiffness: 350, damping: 30 })
+  const at = { x: useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }), y: useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }) }
+  const swing = useFollowValue(0, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const lastX = useRef<number | null>(null)
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const size = useRef({ width: 0, height: 0 })
@@ -163,8 +162,8 @@ export function useFollowLabel({ wrap = false, most = 12 }: { wrap?: boolean; /*
               <motion.span aria-hidden key="caption"
                 className={className}
                 style={{ x: at.x, y: at.y, rotate: swing }}
-                initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}>
+                initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }}
+                transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}>
                 {wrap ? <span className={CLAMP}>{text}</span> : text}
               </motion.span>
             )}

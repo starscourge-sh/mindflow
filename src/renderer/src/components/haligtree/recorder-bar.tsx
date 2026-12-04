@@ -10,7 +10,7 @@ const BAR = 2
 const STEP = 4
 /** A new bar this often: the level moves in from the right at about 57 bars a second's worth of room. */
 const EVERY = 70
-const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
+const EASE = 'cubic-bezier(0.42, 0, 0.58, 1)'
 /** Kept: how long the tick shows before the bar goes back, and how long going back takes. */
 export const BACK_AFTER = 120
 export const BACK = 160

@@ -142,7 +142,7 @@ function TaskChips({ read, value, onKeep }: { read: ReadTask | null; value: stri
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.14 }}
+            transition={{ duration: 0.14, ease: [0.42, 0, 0.58, 1] as const }}
             data-guess={chip.guess ? 'true' : undefined}
             title={chip.guess ? `A guess: ${chip.guess.replace(/^Read/, 'read')}` : undefined}
             className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap"

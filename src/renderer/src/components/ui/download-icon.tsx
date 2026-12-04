@@ -26,7 +26,7 @@ const DownloadIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         { y: [0, 8, 8, -8, 0], opacity: [1, 0, 0, 0, 1] },
         { duration: 0.3, times: [0, 0.3, 0.4, 0.5, 1], ease: "easeInOut" },
       );
-      if (isAnimatingRef.current) await animate(".tray", { y: [0, 2, 0], scale: [1, 1.05, 1] }, { duration: 0.3, ease: "easeOut" });
+      if (isAnimatingRef.current) await animate(".tray", { y: [0, 2, 0], scale: [1, 1.05, 1] }, { duration: 0.3, ease: "easeInOut" });
       isAnimatingRef.current = false;
     }, [animate]);
 
@@ -35,7 +35,7 @@ const DownloadIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".arrow-head, .arrow-stem, .tray",
         { y: 0, opacity: 1, scale: 1 },
-        { duration: 0.3 },
+        { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const },
       );
     }, [animate]);
 

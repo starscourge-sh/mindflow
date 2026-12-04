@@ -52,7 +52,7 @@ function Nod({ on, children }: { on: boolean; children: React.ReactNode }): Reac
     const now = on && !was.current
     was.current = on
     if (!now || !scope.current) return
-    void animate(scope.current, { transform: [shift('translateY(0px)'), shift('translateY(-2px)'), shift('translateY(0px)')] }, { duration: 0.36, ease: [0.16, 1, 0.3, 1], delay: 0.2 })
+    void animate(scope.current, { transform: [shift('translateY(0px)'), shift('translateY(-2px)'), shift('translateY(0px)')] }, { duration: 0.36, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 })
   }, [on]) // eslint-disable-line react-hooks/exhaustive-deps
   return <span ref={scope} data-nod={on || undefined} className="inline-block">{children}</span>
 }
@@ -77,7 +77,7 @@ export function PinnedQuestions({ onPick, className = '', only, nod }: { onPick:
       <AnimatePresence initial={false}>
         {pinned.map((question, index) => (
           <motion.span key={question.id} layout="position" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ duration: 0.18, delay: index * 0.025, ease: [0.16, 1, 0.3, 1] }}>
+            transition={{ duration: 0.18, delay: index * 0.025, ease: [0.42, 0, 0.58, 1] as const }}>
             <Nod on={!!nod?.(shownName(question.title))}>
             <Tip label={`Add this to ${quoted(short(shownName(question.title), 60), 80)} as a clue, a piece of the answer. It has ${question.clues === 1 ? '1 clue' : `${num(question.clues)} clues`} so far`}>
               <button type="button" onClick={() => onPick(question)}

@@ -2,7 +2,7 @@ import { Fragment, createContext, memo, useCallback, useContext, useEffect, useL
 import { createPortal } from 'react-dom'
 import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
-import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, useFollowValue, useTransform, type MotionValue } from 'motion/react'
 import { GripVertical } from 'lucide-react'
 
 import { EASING, spring as springs, still } from '@/lib/motion'
@@ -33,11 +33,11 @@ export const OUTDENT = 40
 
 /** How long what was carried takes to glide from where it was let go into its new place. */
 export const LAND_MS = 180
-/** Emil's ease-out, the curve everything here settles on. */
+/** Emil's ease-in-out, the curve everything here settles on. */
 export const OUT = EASING
 export const INDENT = 0
 /** The rows' slide, for a panel to keep pace with them. */
-const SLIDE = { duration: 0.22, ease: [0.2, 0.9, 0.3, 1] as [number, number, number, number] }
+const SLIDE = { duration: 0.22, ease: [0.42, 0, 0.58, 1] as const as [number, number, number, number] }
 
 /**
  * What letting go now would do, and the words for it: read off the layout the
@@ -159,12 +159,12 @@ const settle = (): void => {
       sliding?.stop()
       for (const one of gliders) one.from = one.at
       slide.jump(0)
-      sliding = animate(slide, 1, { duration: SLIDE.duration, ease: 'linear' })
+      sliding = animate(slide, 1, { duration: SLIDE.duration, ease: 'easeInOut' })
     }
     if (dueGive) {
       gave?.stop()
       giving.jump(0)
-      gave = animate(giving, 1, { duration: GIVE_RUN, ease: 'linear' })
+      gave = animate(giving, 1, { duration: GIVE_RUN, ease: 'easeInOut' })
     }
     dueSlide = dueGive = false
   })
@@ -393,7 +393,7 @@ const CLEAR = 6
  */
 function useClear(base?: () => number): { ref: (node: HTMLElement | null) => void; y: MotionValue<number> } {
   const to = useMotionValue(0)
-  const y = useSpring(to, { stiffness: 520, damping: 38, mass: 0.6 })
+  const y = useFollowValue(to, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const card = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     let side: 'under' | 'over' | null = null
@@ -674,7 +674,7 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
             style={{ height: `calc(100% + ${Math.max(height, span) + 6}px)` }}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1 } }}
+            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={still() ? { duration: 0 } : springs.moderate}
           >
             {/* Where the carried row would land: a quiet dashed place under the row it joins. */}
@@ -1159,7 +1159,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
             {words && (
               <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} // A refusal says why and what would do it instead: a sentence, which takes a second line inside the card before it runs out of it.
                 className={cn('col-start-1 row-start-1 flex max-w-full min-w-0 gap-1.5', refused ? 'items-start text-foreground' : 'items-center whitespace-nowrap')}
-                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3, transition: { duration: 0.08 } }} transition={still() ? { duration: 0 } : springs.fast}>
+                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
                 <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
                 <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
               </motion.span>
@@ -1208,9 +1208,9 @@ export function Hand({ grab, from, rest, at, children }: { grab: number; from: n
     return () => window.removeEventListener('pointermove', follow, true)
   }, [from, dragX])
   const calm = still()
-  const sideways = useSpring(dragX, { stiffness: 700, damping: 42, mass: 0.5 })
+  const sideways = useFollowValue(dragX, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const x = useTransform(() => (calm ? dragX.get() : sideways.get()))
-  const lean = useSpring(useTransform(() => (calm ? 0 : Math.max(-3, Math.min(3, (dragX.get() - sideways.get()) * 0.12)))), { stiffness: 400, damping: 30 })
+  const lean = useFollowValue(useTransform(() => (calm ? 0 : Math.max(-3, Math.min(3, (dragX.get() - sideways.get()) * 0.12)))), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // Up or down it rests where a list says (useCardPlace), and always clear of the line.
   const clear = useClear(() => rest?.get() ?? 0)
   const y = useTransform(() => (rest?.get() ?? 0) + clear.y.get())
@@ -1233,7 +1233,7 @@ export function Hand({ grab, from, rest, at, children }: { grab: number; from: n
  */
 export function useCardPlace(aim: Aim | null, takes: (aim: Aim) => boolean): { rest: MotionValue<number>; follow: (by: number) => void; lift: () => void } {
   const y = useMotionValue(0)
-  const rest = useSpring(y, { stiffness: 520, damping: 38, mass: 0.6 })
+  const rest = useFollowValue(y, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const by = useRef(0)
   const place = useRef<number | null>(null)
   const go = (): void => {

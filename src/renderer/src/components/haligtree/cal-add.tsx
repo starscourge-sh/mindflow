@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { animate, createGeneratorEasing, generateLinearEasing, motion, spring as springCurve, useMotionValue, useTransform, type MotionValue } from 'motion/react'
+import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { CalendarPlus, SquareCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PopoverAnchor, PopoverArrow, PopoverContent } from '@/components/ui/popover'
@@ -94,10 +94,7 @@ const useSaid = (): string => useSyncExternalStore((run) => (heard.add(run), () 
 
 const TASK_INK = 'var(--tt-brand-color-400)'
 /** The app's slow spring (lib/motion.ts `spring.slow`) as the browser's own easing, for a move the browser plays itself. */
-const SLOW: KeyframeAnimationOptions = (() => {
-  const { ease, duration } = createGeneratorEasing({ duration: spring.slow.duration * 1000, bounce: spring.slow.bounce }, 100, springCurve)
-  return { duration: duration * 1000, easing: generateLinearEasing(ease, duration * 1000) }
-})()
+const SLOW: KeyframeAnimationOptions = { duration: spring.slow.duration * 1000, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
 
 /**
  * The thing being made, drawn where it will be before it is: an event a soft
@@ -303,7 +300,7 @@ function Sized({ face, children }: {
         leaving.append(was)
         box.append(leaving)
       }
-      going = animate(height as MotionValue<number>, to, { ...spring.slow, onComplete: gone })
+      going = animate(height as MotionValue<number>, to, { ...spring.slow, onComplete: gone, ease: [0.42, 0, 0.58, 1] as const })
     }
     fit()
     const watch = new ResizeObserver(fit)

@@ -17,7 +17,7 @@ function Pick<T extends string>({ value, options, onPick, name }: { value: T; op
         <button key={one.id} type="button" role="radio" aria-checked={value === one.id} data-apkg-option={one.id}
           onClick={() => void (value !== one.id && (chime('tap'), onPick(one.id)))}
           className={`relative h-8 flex-1 cursor-pointer rounded-md px-3 transition-colors ${value === one.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-          {value === one.id && <motion.span layoutId={`apkg-${name}`} className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-background shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+          {value === one.id && <motion.span layoutId={`apkg-${name}`} className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-background shadow-sm" transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
           {one.label}
         </button>
       ))}
@@ -62,7 +62,7 @@ export function ApkgAskSheet(): React.JSX.Element {
   return (
     <AnimatePresence>
       <motion.div key="apkg-ask" data-apkg-ask="" className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 pt-[16vh]"
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.16 }}>
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}>
         <motion.div ref={card} role="dialog" aria-modal="true" aria-label={`Before ${name} comes in`}
           initial={{ opacity: 0, transform: shift('translateY(8px) scale(0.98)') }}
           animate={{ opacity: 1, transform: shift('translateY(0px) scale(1)') }}

@@ -155,7 +155,7 @@ function Pointer({ aim, sels, pressed }: { aim: Aim; sels: Record<string, Sel>; 
   // A drag runs even, with the selection; a move leads with one axis so the path bows.
   const move = aim.to === 'end'
     ? { x: { duration: ms, ease: DRAG }, y: { duration: ms, ease: DRAG } }
-    : { x: { duration: ms, ease: [0.45, 0, 0.25, 1] as const }, y: { duration: ms, ease: EASE } }
+    : { x: { duration: ms, ease: [0.42, 0, 0.58, 1] as const }, y: { duration: ms, ease: EASE } }
   return (
     <motion.div data-cursor={aim.to} aria-hidden className="pointer-events-none absolute top-0 left-0 z-30"
       initial={{ opacity: 0, x: x + 36, y: y + 64 }} animate={{ opacity: 1, x, y }} exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE } }}
@@ -169,7 +169,7 @@ function Pointer({ aim, sels, pressed }: { aim: Aim; sels: Record<string, Sel>; 
 }
 
 /** A drag's pace: even, so the selection keeps up with the pointer. */
-const DRAG = [0.4, 0, 0.5, 1] as const
+const DRAG = [0.42, 0, 0.58, 1] as const
 
 /**
  * A phrase in the page picked out: selected as the pointer drags across it (the selection's own colour

@@ -2415,7 +2415,7 @@ export default function App(): React.JSX.Element {
         // A note, an event or the Calendar opens in the main window; a task here, in quick capture, as from the side panel.
         onOpen={(type, id) => (type === 'task' ? openAny(type, id) : (type === 'capture' && chime('open'), window.api.openInHome(type, id)))} />}
       {oneLine && !reading && glance === 'write' && (
-        <div data-pill-ends aria-hidden={!pill} className={cn('pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[var(--mf-pill-h)] items-center justify-between', !pill && 'transition-opacity duration-150 ease-out motion-reduce:transition-none')} style={{ opacity: pill ? 1 : 0 }}>
+        <div data-pill-ends aria-hidden={!pill} className={cn('pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[var(--mf-pill-h)] items-center justify-between', !pill && 'transition-opacity duration-150 ease-in-out motion-reduce:transition-none')} style={{ opacity: pill ? 1 : 0 }}>
           {/* Back as the pill (by a key: Esc, ⌫, ⌘↵), the ends are simply there; growing, they fade as the row under the writing arrives. */}
           {(() => {
             const Icon = (CAPTURE_TYPES.find((one) => one.id === kind) ?? CAPTURE_TYPES[0]).icon
@@ -2427,7 +2427,7 @@ export default function App(): React.JSX.Element {
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => (chime('slide'), setOpened(true))}
                     style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
-                    className={cn('flex size-8 cursor-pointer items-center justify-center text-muted-foreground transition-[color,scale] duration-150 ease-out hover:text-foreground active:scale-[0.97] [&_svg]:size-5', pill && 'pointer-events-auto')}>
+                    className={cn('flex size-8 cursor-pointer items-center justify-center text-muted-foreground transition-[color,scale] duration-150 ease-in-out hover:text-foreground active:scale-[0.97] [&_svg]:size-5', pill && 'pointer-events-auto')}>
                     <Icon />
                   </button>
                 </Tip>
@@ -3756,7 +3756,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
           // The old tab gets out of the way fast, so the two barely overlap.
           gone: (by: number) => byKeys()
             ? { opacity: 0, pointerEvents: 'none', transition: { duration: 0 } }
-            : { opacity: 0, transform: shift(`translateX(${-12 * by}px)`), pointerEvents: 'none', transition: { opacity: { duration: 0.07 }, transform: { duration: 0.14, ease: EASE } } }
+            : { opacity: 0, transform: shift(`translateX(${-12 * by}px)`), pointerEvents: 'none', transition: { opacity: { duration: 0.07, ease: [0.42, 0, 0.58, 1] as const }, transform: { duration: 0.14, ease: EASE } } }
         }}
         initial={byKeys() ? false : 'from'}
         animate="here"

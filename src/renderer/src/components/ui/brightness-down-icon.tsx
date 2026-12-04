@@ -24,8 +24,8 @@ const BrightnessDownIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     };
 
     const stop = () => {
-      animate(".sun-center", { scale: 1 }, { duration: 0.2, ease: "easeOut" });
-      animate(".sun-rays", { opacity: 1 }, { duration: 0.2, ease: "easeOut" });
+      animate(".sun-center", { scale: 1 }, { duration: 0.2, ease: "easeInOut" });
+      animate(".sun-rays", { opacity: 1 }, { duration: 0.2, ease: "easeInOut" });
     };
 
     useImperativeHandle(ref, () => {

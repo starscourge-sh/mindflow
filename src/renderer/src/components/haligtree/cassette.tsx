@@ -43,7 +43,7 @@ export function Cassette({ title, line, fill = 0.5, turning = false, delay = 0, 
       {tape > 9 && [0.55, 0.78].map((k) => <circle key={k} cx={cx} cy={cy} r={6.4 + (tape - 6.4) * k} fill="none" stroke="#fff" strokeOpacity="0.07" strokeWidth="0.35" />)}
       <circle cx={cx} cy={cy} r={tape} fill={`url(#${id}-wound)`} />
       <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false}
-        animate={turning && !still() ? { rotate: [0, 360] } : { rotate: 0 }} transition={turning && !still() ? { duration: 9, ease: 'linear', repeat: Infinity, delay } : { duration: 0 }}>
+        animate={turning && !still() ? { rotate: [0, 360] } : { rotate: 0 }} transition={turning && !still() ? { duration: 9, ease: 'easeInOut', repeat: Infinity, delay } : { duration: 0 }}>
         {/* The hub: a pale moulded ring, its six teeth pointing into the dark hole the drive goes into. */}
         <circle cx={cx} cy={cy} r="6.4" style={paint('hub')} />
         <circle cx={cx} cy={cy} r="6.4" fill={`url(#${id}-hub)`} />

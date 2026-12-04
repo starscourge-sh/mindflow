@@ -195,13 +195,13 @@ export function TodaySticky(): React.JSX.Element {
                     <span className="flex shrink-0 flex-col items-center">
                     <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
                     <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => tick(task)}
-                      className="relative after:absolute after:-inset-[5px] after:rounded-full mt-[0.2em] grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
+                      className="relative after:absolute after:-inset-[5px] after:rounded-full mt-[0.2em] grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-in-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                       style={{
                         borderColor: 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
                         ...tickRing(task.priority),
                         ...(done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {})
                       }}>
-                      <Check className={`mf-unmarked size-2 text-white transition-[opacity,scale] duration-150 ease-out ${done ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
+                      <Check className={`mf-unmarked size-2 text-white transition-[opacity,scale] duration-150 ease-in-out ${done ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
                       {done && <Tick seed={task.id} draw={pen} className="size-2.5 text-white" />}
                     </button>
                     </Tip>

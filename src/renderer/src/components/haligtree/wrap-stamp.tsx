@@ -217,7 +217,7 @@ export function WrapTicket({ id, title, figure, width }: { id: string; title: st
     return () => void (live = false)
   }, [face])
   return (
-    <div data-wrap-ticket={id} className={`transition-opacity duration-200 ease-out ${drawn ? 'opacity-100' : 'opacity-0'} ${still() ? '' : 'mf-ticket-float'}`} style={{ width, aspectRatio: '600 / 372' }}>
+    <div data-wrap-ticket={id} className={`transition-opacity duration-200 ease-in-out ${drawn ? 'opacity-100' : 'opacity-0'} ${still() ? '' : 'mf-ticket-float'}`} style={{ width, aspectRatio: '600 / 372' }}>
       <HoloCard image={face} alt={`${title}: ${figure}`} width={width} style={{ '--hc-ratio': 600 / 372 } as CSSProperties} radius={0} frame={0} preset={FOILS[seed % FOILS.length]} intensity={0.22} edgeSparkle={0.35} glare={0.3} tiltMax={12} hoverScale={1.03} />
     </div>
   )

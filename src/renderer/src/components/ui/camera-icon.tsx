@@ -11,8 +11,8 @@ const CameraIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useBeat(0.83);
 
     const start = async () => {
-      animate(".lens", { scale: 1.2 }, { duration: 0.3, ease: "easeOut" });
-      animate(".body", { scale: 0.95 }, { duration: 0.3, ease: "easeOut" });
+      animate(".lens", { scale: 1.2 }, { duration: 0.3, ease: "easeInOut" });
+      animate(".body", { scale: 0.95 }, { duration: 0.3, ease: "easeInOut" });
     };
 
     const stop = () => {

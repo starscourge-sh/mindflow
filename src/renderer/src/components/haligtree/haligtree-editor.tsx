@@ -2655,7 +2655,7 @@ function Surface({
                 className="grid w-full justify-items-center"
                 style={{ gridTemplateRows: searchOpen ? '1fr' : '0fr' }}
               >
-                <div className={`pointer-events-auto overflow-hidden ${searchOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 motion-reduce:translate-y-0'} ${searchOpen && !byKeys() ? 'transition-[opacity,translate] duration-150 ease-out' : ''}`}>
+                <div className={`pointer-events-auto overflow-hidden ${searchOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0 motion-reduce:translate-y-0'} ${searchOpen && !byKeys() ? 'transition-[opacity,translate] duration-150 ease-in-out' : ''}`}>
                   <SearchBar
                     editor={editor}
                     open={searchOpen}

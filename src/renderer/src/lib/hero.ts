@@ -29,7 +29,7 @@ import { byKeys, still } from './motion'
 /** The flight's length out and back, and its curve: strong out, so it answers at once and settles softly. */
 const OPEN_MS = 260
 const CLOSE_MS = 220
-const CURVE = 'cubic-bezier(0.32, 0.72, 0, 1)'
+const CURVE = 'cubic-bezier(0.42, 0, 0.58, 1)'
 /** The longest the window's picture is held while the new page reads in: past it, the page simply opens. */
 const WAIT = 450
 /** The flight's name in the view transition (main.css). */

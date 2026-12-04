@@ -13,7 +13,7 @@ const CabinetIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     const [scope, animate] = useBeat(0.83);
 
     const start = useCallback(() => {
-      animate(".drawer-top", { y: -1.5 }, { duration: 0.25, ease: "easeOut" });
+      animate(".drawer-top", { y: -1.5 }, { duration: 0.25, ease: "easeInOut" });
     }, [animate]);
 
     const stop = useCallback(() => {

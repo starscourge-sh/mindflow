@@ -24,7 +24,7 @@ function usePlay(on: boolean): { playing: boolean; enter: () => void; done: () =
 /** One part's values while it plays: from where it is, to the setting off, then on, held, then back to the state it is in. */
 const play = <T,>(playing: boolean, rest: T, off: T, on: T): T | (T | null)[] => (playing ? [null, off, off, on, on, rest] : rest)
 const PLAY: Transition = { duration: 2.6, times: [0, 0.12, 0.3, 0.5, 0.86, 1], ease: 'easeInOut' }
-const REST: Transition = { duration: 0.25, ease: 'easeOut' }
+const REST: Transition = { duration: 0.25, ease: 'easeInOut' }
 
 /** The frame every picture sits in: a bit of desktop, so the box reads as a window on it. */
 function Desk({ children, enter, label }: { children: ReactNode; enter: () => void; label: string }): React.JSX.Element {
@@ -80,7 +80,7 @@ export function BoxDimPreview({ on, blur }: { on: boolean; blur: boolean }): Rea
         <Box few className="top-[30px] left-[50px] h-[44px] w-[98px]" />
       </motion.span>
       {/* The pointer clicking into the other window, as it plays. */}
-      {playing && <motion.span className="absolute" initial={{ x: 120, y: 60, opacity: 0 }} animate={{ x: [120, 120, 30, 30, 30], y: [60, 60, 34, 34, 34], opacity: [0, 1, 1, 1, 0] }} transition={{ duration: 2.6, times: [0, 0.12, 0.3, 0.86, 1] }}><MousePointer2 className="size-[10px] fill-foreground text-background" /></motion.span>}
+      {playing && <motion.span className="absolute" initial={{ x: 120, y: 60, opacity: 0 }} animate={{ x: [120, 120, 30, 30, 30], y: [60, 60, 34, 34, 34], opacity: [0, 1, 1, 1, 0] }} transition={{ duration: 2.6, times: [0, 0.12, 0.3, 0.86, 1], ease: [0.42, 0, 0.58, 1] as const }}><MousePointer2 className="size-[10px] fill-foreground text-background" /></motion.span>}
     </Desk>
   )
 }

@@ -23,7 +23,7 @@ const MessageCircleIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".message-path",
         { scale: [1, 1.05, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
     };
 
@@ -31,7 +31,7 @@ const MessageCircleIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".message-path",
         { pathLength: 1, opacity: 1, scale: 1 },
-        { duration: 0.2 },
+        { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const },
       );
     };
 

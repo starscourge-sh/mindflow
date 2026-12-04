@@ -29,14 +29,14 @@ export function usePillWords(words: PillWords | null): void {
 }
 
 /** A tab's slide in from the edge, and out of its strip and back. */
-const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const
+const SPRING = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /**
  * A tab's card sliding out: the session pill's island spring in feel (a little give past the end, focus-pill.tsx),
  * about 480ms, so a card's whole width travels as one glide rather than one burst.
  */
-const OPEN = { type: 'spring', visualDuration: 0.48, bounce: 0.18 } as const
+const OPEN = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 /** Sliding back: quicker and plain, no give, still spread enough that it never jumps. */
-const CLOSE = { type: 'spring', visualDuration: 0.38, bounce: 0 } as const
+const CLOSE = { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } as const
 type Box = { x: number; y: number; width: number; height: number }
 /** The card a tab opens, in its own room's points, measured once per opening. */
 type Shape = { paper: Box; edge: 'left' | 'right'; room: { width: number; height: number } }
@@ -136,7 +136,7 @@ export function DeskPill(): React.JSX.Element | null {
     // Reduce motion or the app's Motion off: the card fades in or out where it stands, nothing moves.
     const fade = (into: boolean, then: () => void): void => {
       fading?.cancel()
-      const me = root.animate([{ opacity: into ? 0 : 1 }, { opacity: into ? 1 : 0 }], { duration: into ? 160 : 120, easing: 'ease-out', fill: 'forwards' })
+      const me = root.animate([{ opacity: into ? 0 : 1 }, { opacity: into ? 1 : 0 }], { duration: into ? 160 : 120, easing: 'ease-in-out', fill: 'forwards' })
       fading = me
       void me.finished.then(() => fading === me && then(), () => undefined)
     }
@@ -256,7 +256,7 @@ export function DeskPill(): React.JSX.Element | null {
         <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `color-mix(in oklab, ${tone} 42%, transparent)`, boxShadow: `inset ${right ? 1 : -1}px 0 0 color-mix(in oklab, var(--foreground) 28%, transparent)` }} />
         {/* Its name, set sideways, there only while the tab is out: at rest the strip is its colour alone. Its days or count
             are its ring's and its card's (and in its label): set across a tab this narrow they wrapped past its edge. */}
-        <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
+        <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-in-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
           {!more && <PillMark words={words} />}
           <span data-pill-words className="min-h-0 flex-1 truncate text-[10.5px] leading-none font-semibold tracking-[0.04em] uppercase [writing-mode:vertical-rl]">{name}</span>
         </span>

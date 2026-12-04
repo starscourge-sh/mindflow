@@ -14,7 +14,7 @@ const LockIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       await animate(
         ".lock-upper-body",
         { rotate: 40, y: -1.7, x: 3 },
-        { duration: 0.28, ease: "easeOut" },
+        { duration: 0.28, ease: "easeInOut" },
       );
     };
 

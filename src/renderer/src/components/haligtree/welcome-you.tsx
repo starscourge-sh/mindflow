@@ -245,7 +245,7 @@ export function Payoff({ setup, onChange, onBack, still }: { setup: Setup; onCha
           </div>
         </motion.div>
       ))}
-      <motion.p className="text-[clamp(1rem,min(1.8vw,2.6vh),1.1875rem)] text-(--mf-wl-body)" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: still ? 0 : 0.2 + (rows.length + tips.length) * 0.22 }}>
+      <motion.p className="text-[clamp(1rem,min(1.8vw,2.6vh),1.1875rem)] text-(--mf-wl-body)" initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: still ? 0 : 0.2 + (rows.length + tips.length) * 0.22, ease: [0.42, 0, 0.58, 1] as const }}>
         You can change all of it later in “Settings”.{' '}
         <button type="button" onClick={onBack} className="rounded-sm underline decoration-current/30 underline-offset-4 transition-colors hover:text-foreground hover:decoration-current/60">Change my answers</button>
       </motion.p>
@@ -449,7 +449,7 @@ function Chips({ children }: { children: ReactNode }): React.JSX.Element {
 function Slip({ head, said, caption, example, still }: { head: string; said: ReactNode; caption: string; example: boolean; still: boolean }): React.JSX.Element {
   return (
     <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-start gap-4"
-      initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { type: 'spring', duration: 0.7, bounce: 0.15, delay: 0.35 }}>
+      initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const, delay: 0.35 }}>
       <Float hold={false}>
         <div className="w-full -rotate-1 rounded-[8px] bg-popover px-5 py-4 shadow-(--mf-panel-shadow) transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
           <p className="text-[0.8125rem] font-semibold text-(--mf-wl-body)">{head}</p>
@@ -514,7 +514,7 @@ function GoalOnDesk({ title, by, still, example = false }: { title: string; by: 
         {title && (
           <motion.figure key="goal" data-goal-desk className="flex w-[15rem] flex-col items-start gap-4"
             initial={still ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: still ? 0 : 8, transition: { duration: 0.18, ease: EASE } }}
-            transition={still ? { duration: 0.2 } : { type: 'spring', duration: 0.7, bounce: 0.15 }}>
+            transition={still ? { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const }}>
             <Float hold={false}>
               {/* The real card is drawn at its desktop size, then set down at three quarters. */}
               {/* Leaning a little, as it is taped to the desk; the words under it stay level. */}

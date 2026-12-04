@@ -2493,7 +2493,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
           a hanging numeral in the page's gutter, clear of the three's band: under the circle it sat on the small line and read
-          as part of the date (UI pass, 3 Dec). Out of the flow, so it never moves into the title or the row (23 Nov). */}
+          as part of the date (UI pass, 3 Dec). In a narrow pane there is no gutter to hang it in, so it is not shown there
+          (main.css; the owner, 4 Dec: "maybe we should just hide the numbers at these widths"). Out of the flow, so it never
+          moves into the title or the row (23 Nov). */}
       <span className="relative flex shrink-0 flex-col items-center gap-1">
         {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none" />}
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
@@ -3421,7 +3423,7 @@ function MakeItATask({ read, run }: { read: ReadTask | null; run: () => void }):
   const said = dueSaid(read)
   if (!said) return null
   return (
-    <motion.button type="button" data-subtask-offer initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
+    <motion.button type="button" data-subtask-offer initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: [0.42, 0, 0.58, 1] as const }}
       // The words keep the caret: a click here is not a click away from them.
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}

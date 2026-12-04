@@ -7,7 +7,7 @@ import { small } from "@/lib/small-picture"
 import { createRoot } from "react-dom/client"
 import { NodeSelection } from "@tiptap/pm/state"
 import type { Editor } from "@tiptap/react"
-import { animate, motion, useMotionTemplate, useMotionValue, useSpring } from "motion/react"
+import { animate, motion, useMotionTemplate, useMotionValue, useFollowValue } from "motion/react"
 import { useFollowLabel, useTilt } from "@/components/haligtree/tilt"
 import { Check, ScanText } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
@@ -95,7 +95,7 @@ export function lookAtPicture(img: HTMLImageElement | null | undefined): void {
 }
 
 /** What a picture that opens the viewer wears: the hand, as every pressable thing shows (zoom-in is kept for the viewer itself, where a click zooms), and a small press as it is clicked. */
-export const LOOKABLE = "cursor-pointer! transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none"
+export const LOOKABLE = "cursor-pointer! transition-transform duration-150 ease-in-out active:scale-[0.98] motion-reduce:transition-none"
 
 /** A note's pictures in reading order: image blocks only, never an emoji or a card's thumbnail. */
 function picturesOf(editor: Editor): HTMLImageElement[] {
@@ -510,7 +510,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
     await Promise.all([
       home ? animate(frame.current, from(home, fit), { duration: 0.24 * pace, ease: EASE }) : animate(frame.current, { transform: "translate(0px, 0px) scale(0.96)", opacity: 0 }, { duration: 0.18 * pace, ease: EASE }),
       backdrop.current && animate(backdrop.current, { opacity: 0 }, { duration: 0.18 * pace, ease: EASE }),
-      foot.current && animate(foot.current, { opacity: 0 }, { duration: 0.12 * pace }),
+      foot.current && animate(foot.current, { opacity: 0 }, { duration: 0.12 * pace, ease: [0.42, 0, 0.58, 1] as const }),
     ])
     onClose()
   }, [fit, img, onClose, picture.rect])
@@ -656,8 +656,8 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
   // At rest the picture leans away from the pointer, the way a print tilts
   // when you press near one edge: a few degrees, on a soft spring. Not while
   // zoomed (panning has the pointer) and not with Motion off.
-  const leanX = useSpring(useMotionValue(0), { stiffness: 220, damping: 22 })
-  const leanY = useSpring(useMotionValue(0), { stiffness: 220, damping: 22 })
+  const leanX = useFollowValue(useMotionValue(0), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const leanY = useFollowValue(useMotionValue(0), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const lean = (event: React.PointerEvent): void => {
     // A picture with words stays flat, so they are picked where they are seen.
     if (still() || view.zoom > 1 || words) return
@@ -670,7 +670,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
   const unlean = (): void => (leanX.set(0), leanY.set(0))
   useEffect(() => void (view.zoom > 1 && unlean()), [view.zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const moves = view.smooth && !still() ? "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)" : "none"
+  const moves = view.smooth && !still() ? "transform 0.24s cubic-bezier(0.42, 0, 0.58, 1)" : "none"
   // Right-click on the picture: the picked words' own lines first, then the picture's.
   const menuOf = (): RowItem[] => {
     const picked = pickedText(layer.current)
@@ -712,7 +712,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
         // The lift out of the note is played below, on the frame itself; Motion carries only the steps.
         initial={lifting ? false : initial}
         animate={{ transform: "translate(0px, 0px) scale(1)", opacity: 1 }}
-        // The lift on the app's strong ease-out (a spring cannot carry a transform written as words: it
+        // The lift on the app's strong ease-in-out (a spring cannot carry a transform written as words: it
         // jumped to the end), quicker by a key; a step is the plain quick slide.
         transition={{ duration: lifting ? (keyed ? 0.24 : 0.3) : 0.18, ease: EASE }}
       >

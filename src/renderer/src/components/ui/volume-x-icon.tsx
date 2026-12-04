@@ -29,14 +29,14 @@ const VolumeXIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.3,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate(".speaker", { x: 0 }, { duration: 0.2, ease: "easeOut" });
-      animate(".x-mark", { scale: 1 }, { duration: 0.2, ease: "easeOut" });
+      animate(".speaker", { x: 0 }, { duration: 0.2, ease: "easeInOut" });
+      animate(".x-mark", { scale: 1 }, { duration: 0.2, ease: "easeInOut" });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

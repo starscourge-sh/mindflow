@@ -19,7 +19,7 @@ const XIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.2,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
 
@@ -31,7 +31,7 @@ const XIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         },
         {
           duration: 0.2,
-          ease: "easeOut",
+          ease: "easeInOut",
         },
       );
     }, [animate]);

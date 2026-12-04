@@ -64,14 +64,14 @@ const SlidersHorizontalIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stop = useCallback(() => {
-      animate(".slider-1, .slider-2, .slider-3", { x: 0 }, { duration: 0.3 });
+      animate(".slider-1, .slider-2, .slider-3", { x: 0 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
       // Reset paths manually to their original coordinates
-      animate(".path-1-left", { x2: 10 }, { duration: 0.3 });
-      animate(".path-1-right", { x1: 14 }, { duration: 0.3 });
-      animate(".path-2-left", { x2: 8 }, { duration: 0.3 });
-      animate(".path-2-right", { x1: 12 }, { duration: 0.3 });
-      animate(".path-3-left", { x2: 12 }, { duration: 0.3 });
-      animate(".path-3-right", { x1: 16 }, { duration: 0.3 });
+      animate(".path-1-left", { x2: 10 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".path-1-right", { x1: 14 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".path-2-left", { x2: 8 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".path-2-right", { x1: 12 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".path-3-left", { x2: 12 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
+      animate(".path-3-right", { x1: 16 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

@@ -108,15 +108,15 @@ export function NudgeCards(): React.JSX.Element {
               // From just beside where it lands (8px), never from far off.
               initial={calm ? { opacity: 0 } : { opacity: 0, x: 8, scale: 0.98 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={calm ? { opacity: 0, transition: { duration: 0.15 } } : { opacity: 0, x: 8, transition: { duration: 0.2 } }}
-              transition={calm ? { duration: 0.18 } : { type: 'spring', stiffness: 380, damping: 30 }}
+              exit={calm ? { opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } } : { opacity: 0, x: 8, transition: { duration: 0.2, ease: [0.42, 0, 0.58, 1] as const } }}
+              transition={calm ? { duration: 0.18, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
             >
               <Card nudge={nudge} onDone={() => drop(nudge)} />
             </motion.div>
           ))}
           {cards.length > SHOWN && (
             <motion.button key="more" type="button" data-nudge-more layout={calm ? false : 'position'}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}
               onClick={() => (chime('open'), window.api.openInHome('view', 'today'))}
               className={`${SHEET} ml-auto flex h-7 cursor-pointer items-center px-3 text-control font-medium text-(--mf-muted-strong) transition-colors hover:text-foreground`}>
               +{cards.length - SHOWN} more
@@ -250,7 +250,7 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
             className="group/tick relative mt-px flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
             style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : tickRing(task?.priority)}>
             {ticked
-              ? <motion.span initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 24 }} className="flex text-white"><Check className="size-3" strokeWidth={3} /></motion.span>
+              ? <motion.span initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="flex text-white"><Check className="size-3" strokeWidth={3} /></motion.span>
               : <Check className="size-3 opacity-0 transition-opacity group-hover/tick:opacity-60" />}
           </button>
         </Tip>
@@ -283,7 +283,7 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
         {later && (
           <motion.div key="later" data-nudge-later-menu role="menu" onClick={(event) => event.stopPropagation()}
             initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={calm ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 42 }} className="cursor-default overflow-hidden pl-[30px]">
+            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="cursor-default overflow-hidden pl-[30px]">
             <div className={`${ISLAND} mt-2.5 rounded-lg`}>
               {laterChoices(new Date()).map((choice) => (
                 <button key={choice.label} type="button" role="menuitem" data-later={choice.label} onClick={() => act(() => haligtree.alertLater(nudge.id, choice.at.getTime() - Date.now()), 'fold')}

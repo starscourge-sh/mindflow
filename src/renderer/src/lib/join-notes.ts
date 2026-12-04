@@ -82,7 +82,7 @@ const land = (divider: HTMLElement): void => {
   const mark = CSS.escape(divider.dataset.joinedAt ?? '')
   const rule = document.createElement('style')
   rule.dataset.joinedLit = mark
-  const paint = (on: boolean): void => void (rule.textContent = `.tiptap.ProseMirror [data-joined-at="${mark}"] ~ * { background-color: ${on ? 'color-mix(in oklab, var(--tt-color-highlight-yellow, #fde68a) 55%, transparent)' : 'transparent'}; border-radius: 4px; transition: background-color ${still() ? 0 : 900}ms var(--mf-ease, ease-out); }`)
+  const paint = (on: boolean): void => void (rule.textContent = `.tiptap.ProseMirror [data-joined-at="${mark}"] ~ * { background-color: ${on ? 'color-mix(in oklab, var(--tt-color-highlight-yellow, #fde68a) 55%, transparent)' : 'transparent'}; border-radius: 4px; transition: background-color ${still() ? 0 : 900}ms var(--mf-ease, ease-in-out); }`)
   paint(true)
   document.head.append(rule)
   setTimeout(() => paint(false), 1400)

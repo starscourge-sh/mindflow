@@ -180,7 +180,7 @@ export function Frost({ tint, lift = false }: { tint?: string; lift?: boolean })
         <div
           key="glass"
           ref={glass}
-          className={`absolute rotate-[calc(var(--tilt,0deg)*-1)] transition-[rotate,scale] duration-500 ease-[cubic-bezier(0.34,1.36,0.64,1)] motion-reduce:transition-none ${lift ? 'group-hover:rotate-0 group-hover:scale-[0.98039]' : ''}`}
+          className={`absolute rotate-[calc(var(--tilt,0deg)*-1)] transition-[rotate,scale] duration-500 ease-[cubic-bezier(0.42, 0, 0.58, 1)] motion-reduce:transition-none ${lift ? 'group-hover:rotate-0 group-hover:scale-[0.98039]' : ''}`}
           style={{
             inset: -BLEED,
             backgroundImage: `url(${frost.image})`,

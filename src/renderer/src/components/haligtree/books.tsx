@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSideEnds } from '@/lib/side-ends'
-import { animate, motion, useMotionValue, useSpring, useTransform, useVelocity, type MotionValue } from 'motion/react'
+import { animate, motion, useMotionValue, useFollowValue, useTransform, useVelocity, type MotionValue } from 'motion/react'
 import { still } from '@/lib/motion'
 import { onlyRealLeaves, realMove } from '@/lib/real-move'
 import { BookBox, clothOf } from './book-box'
@@ -303,8 +303,6 @@ const SPINE_ROOM = 32
 const TURNED = 18
 /** How far the eye is from the shelf, in pixels: the books' perspective. */
 const EYE = 700
-/** Pulled out and turned, and back: one spring for all, so the one turning out takes just what the one turning back gives up. */
-const PULL = { stiffness: 260, damping: 26 }
 /**
  * The books not pulled out stand a little back in the shelf's shade (the user, 22 Nov: "slightly dim non-active
  * books"): a black veil this strong over each (85% as bright), lifted as a book turns out, on its turn's own spring.
@@ -354,9 +352,9 @@ function useSlid(carried: boolean, width: MotionValue<number>, at: number): { x:
     const [holding, fast] = [held.get(), speed.get()]
     return holding && !calm ? Math.max(-MOST_LEAN, Math.min(MOST_LEAN, fast * LEAN_BY_SPEED)) : 0
   })
-  const lean = useSpring(leaning, { stiffness: 400, damping: 30 })
+  const lean = useFollowValue(leaning, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const rise = useMotionValue(0)
-  const risen = useSpring(rise, { stiffness: 500, damping: 34 })
+  const risen = useFollowValue(rise, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   const y = calm ? rise : risen
   const shade = useTransform(y, (by) => Math.min(1, Math.max(0, -by / LIFT)))
   const roomOf = (): HTMLElement | null => ref.current?.parentElement ?? null
@@ -390,7 +388,7 @@ function useSlid(carried: boolean, width: MotionValue<number>, at: number): { x:
     back.set(from)
     if (calm) return void back.set(0)
     settling.current = true
-    const glide = animate(back, 0, { type: 'spring', stiffness: 420, damping: 36, onComplete: () => void (settling.current = false) })
+    const glide = animate(back, 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
     return () => glide.stop()
   }, [carried, at]) // eslint-disable-line react-hooks/exhaustive-deps
   return { x, y, rotate: lean, shade, held, ref }
@@ -442,7 +440,7 @@ function ShelfBook({ book, said, up: pointedAt, ownSeed, at, keyed, lit, onPick,
   }
   useEffect(() => {
     if (!(flat || byKeys.current)) {
-      const swing = animate(out, up ? 1 : 0, { type: 'spring', ...PULL, restDelta: 0.001 })
+      const swing = animate(out, up ? 1 : 0, { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const })
       return () => swing.stop()
     }
     out.stop()

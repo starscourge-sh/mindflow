@@ -231,7 +231,7 @@ export function LoopBar({ style }: { style: BarStyle }): React.JSX.Element {
     return () => clearTimeout(timer)
   }, [moving, round])
   return (
-    <motion.span key={round} data-loop-bar={style} className="block w-full" initial={moving && round ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+    <motion.span key={round} data-loop-bar={style} className="block w-full" initial={moving && round ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }}>
       <ProgressBar as={style} silent value={at} label={`${style} sample`} thick={3} fill="var(--primary)" blade="var(--tt-color-text-green)" />
     </motion.span>
   )
@@ -1023,7 +1023,7 @@ export function StepAsideSample({ on }: { on: boolean }): React.JSX.Element {
   return (
     <span data-step-aside-sample={on ? 'aside' : 'stays'} aria-hidden className="relative block h-12 w-[5.5rem] shrink-0">
       <Screen>
-        <span className={`absolute top-[9px] left-1/2 flex h-2.5 w-9 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20 ${still() ? '' : 'transition-transform duration-[420ms] ease-out'}`}
+        <span className={`absolute top-[9px] left-1/2 flex h-2.5 w-9 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20 ${still() ? '' : 'transition-transform duration-[420ms] ease-in-out'}`}
           style={{ transform: on ? 'translateX(calc(-50% - 17px))' : 'translateX(-50%)' }}>
           <span className="size-1.5 shrink-0 rounded-full border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" />
         </span>
@@ -1147,7 +1147,7 @@ export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
         </div>
         {stage === 'listening' && <Orb state="listening" label="Listening…" />}
         {stage === 'words' && SAID.map((line, i) => (
-          <motion.p key={line.at} initial={still() ? false : { opacity: 0, y: 4, filter: 'blur(3px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ delay: i * 0.35, duration: 0.35 }}
+          <motion.p key={line.at} initial={still() ? false : { opacity: 0, y: 4, filter: 'blur(3px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ delay: i * 0.35, duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
             className="text-control text-muted-foreground">
             <span className="mr-1 text-[var(--tt-brand-color-500)] underline decoration-current/35 underline-offset-2 tabular-nums">[{line.at}]</span>{line.words}
           </motion.p>
@@ -1169,7 +1169,7 @@ export function TidySample({ on }: { on: boolean }): React.JSX.Element {
       <p className="text-xs text-muted-foreground">As said</p>
       <p className="text-muted-foreground">{SAID_LINE}</p>
       <p className="mt-1 text-xs text-muted-foreground">Kept in the note</p>
-      <motion.p key={String(on)} data-tidy-kept initial={still() ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+      <motion.p key={String(on)} data-tidy-kept initial={still() ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }}>
         {on ? tidySpeech(SAID_LINE) : SAID_LINE}
       </motion.p>
     </div>

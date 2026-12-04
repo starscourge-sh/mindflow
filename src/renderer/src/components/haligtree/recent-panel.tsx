@@ -148,7 +148,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
                   layout="position"
                   initial={{ opacity: 0, transform: shift('translateY(-3px)') }}
                   animate={{ opacity: 1, transform: shift('translateY(0px)') }}
-                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
                   transition={{ duration: 0.16, ease: EASE }}
                   type="button"
                   data-recent-row

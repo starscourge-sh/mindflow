@@ -25,7 +25,7 @@ const PenIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       await animate(
         ".pen-slash",
         { pathLength: [0, 1], opacity: [0, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       await animate(

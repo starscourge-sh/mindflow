@@ -248,7 +248,7 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
                               event.stopPropagation()
                               cycle(row, event.key === 'ArrowDown' ? 1 : -1)
                             }}
-                            className={`${PANEL_FIELD} w-[5.5rem] shrink-0 cursor-pointer font-semibold transition-colors hover:bg-accent/50 data-[state=open]:border-ring`} style={{ color: TINT[row.kind] }}>
+                            className={`${PANEL_FIELD.replace("w-full ", "")} w-[5.5rem] shrink-0 cursor-pointer font-semibold transition-colors hover:bg-accent/50 data-[state=open]:border-ring`} style={{ color: TINT[row.kind] }}>
                             {KINDS.find((kind) => kind.id === row.kind)!.label}
                             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                           </button>
@@ -441,7 +441,7 @@ function InboxSort({ onClose }: { onClose: () => void }): React.JSX.Element {
           </span>
           {/* The clock as a thin line that empties, never a red alarm. */}
           <span aria-hidden className="relative mt-1.5 block h-1 basis-full overflow-hidden rounded-[2px] bg-foreground/10">
-            <span className="absolute inset-0 origin-left rounded-[2px] bg-[var(--tt-color-text-green)] transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${left / (SORT_MINUTES * 60_000)})` }} />
+            <span className="absolute inset-0 origin-left rounded-[2px] bg-[var(--tt-color-text-green)] transition-transform duration-1000 ease-in-out" style={{ transform: `scaleX(${left / (SORT_MINUTES * 60_000)})` }} />
           </span>
           <p data-sort-note className="basis-full text-body text-foreground">
             {rows === null ? '' : !list.length ? 'Your Inbox is empty. Nothing to sort this morning.'

@@ -144,7 +144,7 @@ const PAGE = {
   // The page in front fades out first (its words gone in 0.22s, while it keeps turning away) and the next comes in only
   // then: overlapping, the two pages' words showed through each other for a moment, going back most of all.
   rest: { opacity: 1, transform: 'perspective(1800px) translateX(0%) rotateY(0deg)', transition: { duration: 0.45, ease: ENTER, delay: 0.22 } },
-  leave: (way: number) => ({ opacity: 0, transform: `perspective(1800px) translateX(${way * -4}%) rotateY(${way * -16}deg)`, transition: { duration: 0.5, ease: MOVE, opacity: { duration: 0.22, ease: 'easeOut' } } }),
+  leave: (way: number) => ({ opacity: 0, transform: `perspective(1800px) translateX(${way * -4}%) rotateY(${way * -16}deg)`, transition: { duration: 0.5, ease: MOVE, opacity: { duration: 0.22, ease: 'easeInOut' } } }),
   gone: { opacity: 0, transition: { duration: 0 } }
 }
 
@@ -691,7 +691,7 @@ export function Welcome(): React.JSX.Element | null {
       onPointerDown={() => void (closing && closed())}
       // Leaving: the words go first (the page's parts below); the ground stays while the window grows (main:
       // growAfterWelcome), then goes too, the app there under it at its own size.
-      initial={false} animate={{ opacity: closing && (bare || quiet) ? 0 : 1 }} transition={closing ? (quiet ? { duration: 0.4, ease: 'easeOut' } : { duration: 0.55, ease: MOVE }) : { duration: 0 }}
+      initial={false} animate={{ opacity: closing && (bare || quiet) ? 0 : 1 }} transition={closing ? (quiet ? { duration: 0.4, ease: 'easeInOut' } : { duration: 0.55, ease: MOVE }) : { duration: 0 }}
       className="mf-welcome fixed inset-0 z-[70] flex outline-none flex-col overflow-clip bg-background text-foreground [container-type:inline-size]">
       {/* The window's own page, the gold gradient behind every chapter on every path (20 Nov, the user: "missing its
           previous background … the gold gradient"), covering the whole window. Even across the width (Backdrop's even veil), never
@@ -879,7 +879,7 @@ function Progress({ at, sub, seen, onBack, onGo }: { at: number; /** How far alo
       <button type="button" data-back onClick={onBack} tabIndex={at > WHY ? 0 : -1} aria-hidden={at > WHY ? undefined : true} aria-label="Back"
         // Come to the second page, it blobs into being where it was kept: from 90%, soft and clear, to its size, a touch past and back, in 260ms.
         className={`flex size-[clamp(2rem,4.2vmin,2.5rem)] shrink-0 items-center justify-center rounded-full border border-foreground/12 bg-popover text-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_10%,transparent)] hover:bg-[color-mix(in_oklab,var(--foreground)_5%,var(--popover))] active:scale-[0.94] motion-reduce:transition-none ${at > WHY ? '' : 'invisible scale-[0.9] opacity-0 blur-[2px]'}`}
-        style={{ transition: still() ? 'none' : 'visibility 260ms linear, opacity 200ms var(--mf-ease), scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 200ms var(--mf-ease), background-color 150ms ease, color 150ms ease' }}>
+        style={{ transition: still() ? 'none' : 'visibility 260ms linear, opacity 200ms var(--mf-ease), scale 260ms cubic-bezier(0.42, 0, 0.58, 1), filter 200ms var(--mf-ease), background-color 150ms ease-in-out, color 150ms ease' }}>
         <ArrowLeft className="size-4" strokeWidth={2} />
       </button>
       {/* Narrower still (the smallest window), the marks make room too, so the skip link is never under the way on. */}
@@ -941,7 +941,7 @@ function Words({ title, still, done, wide = false, tag, children }: { title: str
         // fades in, in the headline's family (ENTER), so it is seen arriving rather than showing with the paper.
         // Reduce Motion: the same moment, a plain fade (no rise). Going back to a page already seen: there at once.
         <motion.div data-words-line className={`${BODY} ${wide ? 'max-w-[64ch]' : 'max-w-[46ch]'}`} initial={still && !calm() ? false : calm() ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-          transition={calm() ? { duration: 0.4, ease: 'easeOut', delay: 0.3 } : { duration: 0.45, ease: ENTER, delay: 0.5 }}>
+          transition={calm() ? { duration: 0.4, ease: 'easeInOut', delay: 0.3 } : { duration: 0.45, ease: ENTER, delay: 0.5 }}>
           {children}
         </motion.div>
       )}
@@ -1101,7 +1101,7 @@ function ThesisChapter({ play, report }: { play: boolean; report: (now: Reel) =>
                 <span ref={(el) => void (phrases.current[i] = el)} className="relative inline-grid">
                   {/* The selection, growing with the drag (WelcomePointer sets its width), gone once the hand moves on. */}
                   <span ref={(el) => void (marks.current[i] = el)} aria-hidden data-selected={chosen ? '' : undefined}
-                    className={`pointer-events-none absolute inset-y-[0.06em] -right-[0.08em] -left-[0.08em] origin-left rounded-[3px] bg-[color-mix(in_oklab,Highlight_80%,transparent)] ${chosen ? 'opacity-100' : 'opacity-0 transition-opacity duration-300 ease-out'}`} />
+                    className={`pointer-events-none absolute inset-y-[0.06em] -right-[0.08em] -left-[0.08em] origin-left rounded-[3px] bg-[color-mix(in_oklab,Highlight_80%,transparent)] ${chosen ? 'opacity-100' : 'opacity-0 transition-opacity duration-300 ease-in-out'}`} />
                   {/* Upright, then leaning over into Fraunces' true italic: the two cross, each at the other's slant, so the words seem to tilt rather than swap. */}
                   <motion.span aria-hidden={slanted || undefined} className="relative origin-[0_80%] [grid-area:1/1]" initial={false}
                     animate={slanted
@@ -1259,7 +1259,7 @@ function MarginNote({ on, quick }: { on: boolean; quick: boolean }): React.JSX.E
             {/* Each word written on left to right as a pen goes, the next begun once this one is down. */}
             <motion.span className="inline-block" initial={false}
               animate={{ clipPath: shown ? 'inset(-40% -10% -40% -10%)' : 'inset(-40% 110% -40% -10%)', opacity: shown ? 1 : 0 }}
-              transition={{ clipPath: { duration: quick || !shown ? 0 : pace.lengths[i], delay: now(pace.starts[i]), ease: 'linear' }, opacity: { duration: quick || !shown ? 0 : 0.05, delay: now(pace.starts[i]) } }}>{word}</motion.span>{i < words.length - 1 && ' '}
+              transition={{ clipPath: { duration: quick || !shown ? 0 : pace.lengths[i], delay: now(pace.starts[i]), ease: 'easeInOut' }, opacity: { duration: quick || !shown ? 0 : 0.05, delay: now(pace.starts[i]), ease: [0.42, 0, 0.58, 1] as const } }}>{word}</motion.span>{i < words.length - 1 && ' '}
           </Fragment>
         ))}
       </span>
@@ -1267,7 +1267,7 @@ function MarginNote({ on, quick }: { on: boolean; quick: boolean }): React.JSX.E
       <svg viewBox="0 0 40 16" className="pointer-events-none absolute top-1/2 left-[calc(100%+0.6rem)] h-4 w-[2.6rem] -translate-y-1/2 overflow-visible">
         {['M7.5 4.8 L 3 9 L 8.6 10.8', 'M3 9 C 14 2, 28 1, 38 5'].map((d, i) => (
           <path key={i} d={d} pathLength={1} fill="none" stroke="var(--primary)" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 1"
-            style={{ strokeDashoffset: shown ? 0 : 1, opacity: shown ? 0.85 : 0, transition: quick || !shown ? 'none' : `stroke-dashoffset ${i ? 0.5 : 0.18}s cubic-bezier(0.65,0,0.35,1) ${pace.arrowAt + (i ? 0.18 : 0)}s, opacity 0.1s linear ${pace.arrowAt + (i ? 0.18 : 0)}s` }} />
+            style={{ strokeDashoffset: shown ? 0 : 1, opacity: shown ? 0.85 : 0, transition: quick || !shown ? 'none' : `stroke-dashoffset ${i ? 0.5 : 0.18}s cubic-bezier(0.42, 0, 0.58, 1) ${pace.arrowAt + (i ? 0.18 : 0)}s, opacity 0.1s linear ${pace.arrowAt + (i ? 0.18 : 0)}s` }} />
         ))}
       </svg>
     </span>
@@ -1390,7 +1390,7 @@ function KindList({ still }: { still: boolean }): React.JSX.Element {
               const i = c * half + j
               return (
                 <motion.li key={type.id} data-kind-row={type.id} className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1"
-                  initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: still ? 0 : 0.15 + i * 0.06 }}>
+                  initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: still ? 0 : 0.15 + i * 0.06, ease: [0.42, 0, 0.58, 1] as const }}>
                   <Icon className="mt-0.5 size-3.5 shrink-0" style={{ color: type.tint }} />
                   <span className="min-w-0 leading-tight">
                     <span className="block text-[0.9375rem] font-medium text-foreground">{type.label}</span>
@@ -1925,10 +1925,10 @@ function Keycap({ label, down, size = 64 }: { label: string; down: boolean; size
         boxShadow: down
           ? `inset 0 1px 0 color-mix(in oklab, white 6%, transparent), 0 0 0 0 transparent`
           : `inset 0 1px 0 color-mix(in oklab, white 10%, transparent), 0 ${lip}px 0 color-mix(in oklab, var(--foreground) 16%, var(--background)), 0 ${lip + 6}px 16px -8px color-mix(in oklab, var(--mf-shadow-ink) 55%, transparent)`,
-        transition: down ? 'box-shadow 60ms ease-out' : 'box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1)'
+        transition: down ? 'box-shadow 60ms ease-in-out' : 'box-shadow 140ms cubic-bezier(0.42, 0, 0.58, 1)'
       }}
       animate={{ transform: `translateY(${down ? lip : 0}px)` }}
-      transition={down ? { duration: 0.06, ease: 'easeOut' } : { type: 'spring', duration: 0.22, bounce: 0.35 }}
+      transition={down ? { duration: 0.06, ease: 'easeInOut' } : { duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }}
     >
       {label}
     </motion.span>
@@ -2160,7 +2160,7 @@ function IntroSpark({ onDone, inMist = false }: { onDone?: () => void; inMist?: 
   const done = useRef(onDone)
   done.current = onDone
   useLayoutEffect(() => {
-    const timing: KeyframeAnimationOptions = { delay: INTRO_DELAY * 1000, duration: INTRO_SECONDS * 1000, fill: 'both' }
+    const timing: KeyframeAnimationOptions = { delay: INTRO_DELAY * 1000, duration: INTRO_SECONDS * 1000, fill: 'both', easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
     const glow = halo.current?.animate(HALO, timing)
     const point = core.current?.animate(CORE, timing)
     void glow?.finished.then(() => done.current?.(), () => undefined)
@@ -2309,7 +2309,7 @@ function KeyPicker({ taken, onState }: { taken: boolean; onState: (now: Onboardi
       }), 250)
   }
   return (
-    <motion.div className="flex flex-col items-start gap-3" initial={false} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+    <motion.div className="flex flex-col items-start gap-3" initial={false} exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
       <p className={`${BODY} max-w-[34ch]`}>
         {taken ? <><InlineKeys keys={keyFor('⌘.') || '⌘.'} /> is already taken by another app on this Mac. Press the keys you would like instead.</> : <>Press the keys you would like for quick capture instead.</>}
       </p>

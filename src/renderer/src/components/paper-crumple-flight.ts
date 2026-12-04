@@ -79,7 +79,7 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
   const crumple = (to: () => Landing | null): void => {
     sheet.crumple()
     // It crumples where it was for a moment, then flies, still crumpling, to its place.
-    void sheet.canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: crumpleMs }).finished.then(() => fly(to()), () => (sheet.clear(), then?.()))
+    void sheet.canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: crumpleMs, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }).finished.then(() => fly(to()), () => (sheet.clear(), then?.()))
   }
   const sheet = stageSheet(image, box.width, tall, box.left + box.width / 2, box.top + box.height / 2, paperBack(), () => {
     drawn = true
@@ -89,7 +89,7 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
   })
   const fly = (to: Landing | null): void => {
     if (!to) {
-      void sheet.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(() => (sheet.clear(), then?.()), () => (sheet.clear(), then?.()))
+      void sheet.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => (sheet.clear(), then?.()), () => (sheet.clear(), then?.()))
       return
     }
     const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2]

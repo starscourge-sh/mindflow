@@ -125,7 +125,8 @@ export function useLayers(from: Date, to: Date): {
     tasks: !hidden.has('tasks'),
     study: !hidden.has('study'),
     toggle,
-    colorOf: (id) => calendarInk(calendars.find((one) => one.id === id), tags),
+    // An event in no project is yours alone: the page's own quiet ink, not a borrowed colour.
+    colorOf: (id) => { const one = calendars.find((cal) => cal.id === id); return one ? calendarInk(one, tags) : 'var(--mf-muted-strong)' },
     ready: !unloaded(calendars) && !!settings && !unloaded(read)
   }
 }

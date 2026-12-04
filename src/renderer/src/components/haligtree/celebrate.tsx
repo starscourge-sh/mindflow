@@ -549,7 +549,7 @@ function Sprite({ moment, media, size, from, onDone }: {
   const hop: Variants = moving || calm ? {} : {
     in: { transform: HOPS, transition: { duration: ENTER, ease: HOP_EASE } },
     rest: { transform: ['translateY(0px)', 'translateY(-3px)', 'translateY(0px)'], transition: { duration: 2.4, ease: 'easeInOut', repeat: Infinity } },
-    out: { transform: HOPS, transition: byHand.current ? { duration: 0.25 } : { duration: LEAVE, delay: 0.12, ease: HOP_EASE } }
+    out: { transform: HOPS, transition: byHand.current ? { duration: 0.25, ease: [0.42, 0, 0.58, 1] as const } : { duration: LEAVE, delay: 0.12, ease: HOP_EASE } }
   }
   const hold = {
     // Never takes focus from where you were typing.
@@ -564,8 +564,8 @@ function Sprite({ moment, media, size, from, onDone }: {
       aria-live="polite"
       initial={calm ? { opacity: 0 } : { transform: slide(away) }}
       animate={calm ? { opacity: 1 } : { transform: from === 'bottom' ? 'translateY(0px)' : 'translateX(0px)' }}
-      exit={calm ? { opacity: 0, transition: { duration: off ? 0 : 0.15 } } : { transform: slide(away), transition: leave }}
-      transition={calm ? { duration: off ? 0 : 0.2 } : { duration: ENTER, ease: EASE }}
+      exit={calm ? { opacity: 0, transition: { duration: off ? 0 : 0.15, ease: [0.42, 0, 0.58, 1] as const } } : { transform: slide(away), transition: leave }}
+      transition={calm ? { duration: off ? 0 : 0.2, ease: [0.42, 0, 0.58, 1] as const } : { duration: ENTER, ease: EASE }}
       className={`absolute flex flex-col ${from === 'right' ? 'right-5 bottom-5 items-end' : from === 'bottom' ? 'inset-x-0 bottom-1 items-center' : 'inset-x-0 bottom-0 items-center'}`}
     >
       <AnimatePresence>
@@ -574,7 +574,7 @@ function Sprite({ moment, media, size, from, onDone }: {
             {...hold}
             initial={{ opacity: 0, transform: shift('scale(0.92)') }}
             animate={{ opacity: 1, transform: 'scale(1)' }}
-            exit={{ opacity: 0, transition: { duration: off ? 0 : 0.1 } }}
+            exit={{ opacity: 0, transition: { duration: off ? 0 : 0.1, ease: [0.42, 0, 0.58, 1] as const } }}
             transition={{ duration: off ? 0 : 0.18, ease: EASE }}
             style={{ transformOrigin: from === 'right' ? `calc(100% - ${size.width / 2}px) 100%` : '50% 100%' }}
             className="pointer-events-auto relative mb-2.5 w-max max-w-[min(14rem,calc(100vw-4rem))] cursor-default rounded-xl border bg-popover px-3 py-2 text-popover-foreground shadow-(--mf-panel-shadow) select-none"

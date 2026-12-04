@@ -24,7 +24,7 @@ const BrainCircuitIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
       animate(
         ".circuit-line",
         { pathLength: [0, 1], opacity: [0, 1] },
-        { duration: 0.3, ease: "easeOut" },
+        { duration: 0.3, ease: "easeInOut" },
       );
 
       // Synaptic terminals pulsing in sequence
@@ -50,13 +50,13 @@ const BrainCircuitIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     }, [animate]);
 
     const stopAnimation = useCallback(() => {
-      animate(".brain-outline", { opacity: 1 }, { duration: 0.3 });
+      animate(".brain-outline", { opacity: 1 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
       animate(
         ".circuit-line",
         { pathLength: 1, opacity: 1 },
-        { duration: 0.3 },
+        { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const },
       );
-      animate(".terminal", { scale: 1, opacity: 1 }, { duration: 0.3 });
+      animate(".terminal", { scale: 1, opacity: 1 }, { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const });
     }, [animate]);
 
     useImperativeHandle(ref, () => ({

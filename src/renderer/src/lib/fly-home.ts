@@ -17,8 +17,8 @@ import { EASING } from '@/lib/motion'
 import { warmLater } from './warm'
 
 /** The app's curves (STANDARDS): out for what arrives or leaves, in-out for what travels on screen. */
-const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
-const IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)'
+const OUT = 'cubic-bezier(0.42, 0, 0.58, 1)'
+const IN_OUT = 'cubic-bezier(0.42, 0, 0.58, 1)'
 
 export type Box = { left: number; top: number; width: number; height: number }
 
@@ -179,7 +179,7 @@ export function liftFrom(from: HTMLElement | null, home: Home, row = false, earl
   const begin = (): Animation => {
     document.body.append(card)
     // Under 300ms in all: the words fade as the card folds, then the square flies.
-    void picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, easing: 'linear', fill: 'forwards' })
+    void picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', fill: 'forwards' })
     // As it folds, the square takes its place's colour: a plain card on a
     // dark page blended in, and the eye lost it on the way.
     const accent = colourOf(home)
@@ -290,10 +290,10 @@ export function binFlightFrom(from: HTMLElement | null, to: () => Landing | null
   cover.append(shot.picture)
   document.body.append(cover)
   // Held out of sight until the paper has landed (`land`'s end) or the move is dropped, however long the crumple runs.
-  const hidden = from.animate({ visibility: ['hidden', 'hidden'] }, { duration: 60000 })
+  const hidden = from.animate({ visibility: ['hidden', 'hidden'] }, { duration: 60000, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
   // Gone at once once the paper is drawn; faded where it was when the paper is busy with another row.
   const lay = (fade = false): void =>
-    void (fade ? cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(() => cover.remove(), () => cover.remove()) : cover.remove())
+    void (fade ? cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => cover.remove(), () => cover.remove()) : cover.remove())
   // Its picture: taken now, or once the frame without its menu is on screen (the window gives back what it last
   // showed: taken sooner, or as the menu opened, the paper wore the menu's words). Three.js and the fold paths were
   // made ready while the app was idle (`warmBin`).

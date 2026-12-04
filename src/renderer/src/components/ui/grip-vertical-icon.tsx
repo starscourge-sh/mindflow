@@ -17,7 +17,7 @@ const GripVerticalIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     // Each row lifts in turn, top to bottom, as if the grip were drawn in.
     const start = useCallback(async () => {
       ROWS.forEach((_, row) =>
-        animate(`.grip-row-${row}`, { scale: [1, 1.3, 1] }, { duration: 0.3, delay: row * 0.08, ease: "easeOut" }),
+        animate(`.grip-row-${row}`, { scale: [1, 1.3, 1] }, { duration: 0.3, delay: row * 0.08, ease: "easeInOut" }),
       );
     }, [animate]);
 

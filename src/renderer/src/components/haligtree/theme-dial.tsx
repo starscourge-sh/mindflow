@@ -79,7 +79,7 @@ export function ThemeDial({ size: asked = 200, big = false, calm = false, wear =
     edge()
     if (heard === 'tick') {
       click('tick')
-      if (!still()) animate(bump, [1.45, 1], { type: 'spring', bounce: 0.3, duration: 0.3 })
+      if (!still()) animate(bump, [1.45, 1], { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
     } else step(i)
     wear(themes[i])
     setAt(i)
@@ -95,12 +95,12 @@ export function ThemeDial({ size: asked = 200, big = false, calm = false, wear =
   }
 
   /** To detent `raw` (unwrapped), by key (at once) or by pointer (a spring, carrying `velocity`). */
-  const go = (raw: number, how: 'key' | 'pointer', velocity = 0): void => {
+  const go = (raw: number, how: 'key' | 'pointer', _velocity = 0): void => {
     const target = -raw * per
     setTouched(true)
     if (how === 'key' || still()) turn.jump(target)
     else {
-      const run = animate(turn, target, { type: 'spring', bounce: 0.25, duration: 0.45, velocity })
+      const run = animate(turn, target, { duration: 0.45, ease: [0.42, 0, 0.58, 1] as const })
       // A flick carries the ring past stops on its way: each one it passes ticks, the last one rings as it lands.
       let passing = here()
       const off = turn.on('change', (deg) => {
@@ -137,7 +137,7 @@ export function ThemeDial({ size: asked = 200, big = false, calm = false, wear =
     const to = (raw: number, by: 1 | -1): void => {
       if (yours.current) return
       land(raw, by, 'tick')
-      run = animate(turn, -raw * per, { type: 'spring', bounce: 0.25, duration: 0.5 })
+      run = animate(turn, -raw * per, { duration: 0.5, ease: [0.42, 0, 0.58, 1] as const })
     }
     const steps = [setTimeout(() => to(home + 1, 1), 2200), setTimeout(() => to(home + 2, 1), 3900), setTimeout(() => to(home, -1), 5800)]
     return () => (steps.forEach(clearTimeout), run?.stop())
@@ -288,7 +288,7 @@ export function ThemeDial({ size: asked = 200, big = false, calm = false, wear =
           // Large, the name passes whole, a soft crossfade: letters rolling at speed read as a flicker.
           <span className="relative grid h-[1.4em] max-w-[20rem] place-items-center text-[0.9375rem] leading-[1.4] font-medium text-foreground">
             <AnimatePresence initial={false}>
-              <motion.span key={say ?? themes[at]} className="col-start-1 row-start-1 truncate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+              <motion.span key={say ?? themes[at]} className="col-start-1 row-start-1 truncate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}>
                 {say ?? themeName(themes[at])}
               </motion.span>
             </AnimatePresence>

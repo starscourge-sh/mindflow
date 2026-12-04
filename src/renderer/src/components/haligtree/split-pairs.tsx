@@ -123,7 +123,7 @@ export function PinnedSplit({ names, narrow, onOpen, onUnpin }: { names: PaneNam
                 {index === names.length - 1 && (
                   <button type="button" data-pair-x-all aria-label={`Remove this split from Favorites, ${both}`} onClick={onUnpin}
                     onPointerEnter={() => setUnpinHot(true)} onPointerLeave={() => setUnpinHot(false)}
-                    className="absolute top-1/2 right-0.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[5px] text-muted-foreground opacity-0 transition-[opacity,scale] duration-[120ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/pair:opacity-100 group-focus-within/pair:opacity-100 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97]">
+                    className="absolute top-1/2 right-0.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[5px] text-muted-foreground opacity-0 transition-[opacity,scale] duration-[120ms] ease-[cubic-bezier(0.42, 0, 0.58, 1)] group-hover/pair:opacity-100 group-focus-within/pair:opacity-100 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97]">
                     <X aria-hidden className="size-3.5" />
                   </button>
                 )}

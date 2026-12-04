@@ -154,7 +154,7 @@ function Level({ value, label, who, big = false }: { value: number; label: strin
   return (
     <span role="img" aria-label={`${label}: ${value > 0.05 ? 'heard' : 'quiet'}`} className={cn('flex items-center', big ? 'h-8 gap-[3px]' : 'h-3 gap-[2px]')} style={{ color: who === 'you' ? 'var(--tt-brand-color-500)' : 'var(--tt-color-text-blue)' }}>
       {[0.55, 1, 0.75, 0.4].slice(0, big ? 4 : 3).map((share, at) => (
-        <span key={at} className={cn('origin-center rounded-full bg-current transition-transform duration-100 ease-out', big ? 'h-8 w-[3px]' : 'h-3 w-[2px]')} style={{ transform: `scaleY(${Math.max(0.12, Math.min(1, value * 1.4) * share)})` }} />
+        <span key={at} className={cn('origin-center rounded-full bg-current transition-transform duration-100 ease-in-out', big ? 'h-8 w-[3px]' : 'h-3 w-[2px]')} style={{ transform: `scaleY(${Math.max(0.12, Math.min(1, value * 1.4) * share)})` }} />
       ))}
     </span>
   )

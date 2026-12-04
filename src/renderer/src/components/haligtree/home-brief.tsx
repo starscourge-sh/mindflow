@@ -60,8 +60,12 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
   useReading(unloaded(tasks) || due === null || fresh === null)
   const open = tasks.filter(onToday)
+  // The same three Tasks › Today keeps for the day (lib/tasks.ts threeOf: your picks, else the late ones then today's),
+  // never the first three read in (the owner, 3 Dec: "why do task lists disagree").
+  const ordered = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify })
+  const three = ordered.three.map((id) => tasks.find((task) => task.id === id)).filter((task): task is Task => !!task)
   // The one named first is first on Today: Tasks › Today's own order (lib/tasks.ts todayInOrder), not the order read in.
-  const first = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }).tasks.find((task) => task.status === 'open')
+  const first = ordered.tasks.find((task) => task.status === 'open')
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
@@ -120,11 +124,11 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             {call.go !== 'Open Today' && open.length > 0 && (
               <div data-brief-today className="min-w-0">
                 <button type="button" onClick={() => (chime('open'), onView('today'))} className="mb-1 flex w-full cursor-pointer items-baseline gap-2 text-left text-control outline-none">
-                  <span className="font-heading text-[0.9375rem] text-foreground italic">Top of Today</span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{open.length > 3 ? `3 of ${num(open.length)}` : num(open.length)}</span>
+                  <span className="font-heading text-[0.9375rem] text-foreground italic">Today’s three</span>
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{`${num(three.length)} of ${num(open.length)}`}</span>
                 </button>
                 <ul className="flex flex-col">
-                  {open.slice(0, 3).map((task) => (
+                  {three.map((task) => (
                     <li key={task.id}>
                       <button type="button" data-brief-task={task.id} onClick={() => (chime('open'), onView('today', task.id))}
                         className="-mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-control text-foreground transition-colors hover:bg-foreground/[0.05]">
@@ -138,7 +142,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             )}
           </div>
         )}
-        {!digest && <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>}
+        {!digest && <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>}
         {(more || digest) && (
           <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">
             {/* The day's own thing, while the digest has the card: one line, still one click. */}

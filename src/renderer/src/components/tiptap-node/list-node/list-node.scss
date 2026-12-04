@@ -170,8 +170,8 @@
           cursor: pointer;
           background-color: var(--tt-checklist-bg-color);
           transition:
-            background-color 80ms ease-out,
-            border-color 80ms ease-out;
+            background-color 80ms ease-in-out,
+            border-color 80ms ease-in-out;
 
           &::before {
             content: "";

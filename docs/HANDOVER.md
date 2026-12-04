@@ -9,6 +9,26 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 4 Dec 2026 (morning)
+
+Everything below is on main (no side branches held back except the list toolbar).
+- Calendars are projects (main/events.ts `calendarsToProjects`, run once per book): an event is filed under a project and
+  wears its colour; the Calendar's "Projects" island lists projects with events; "New project" makes one; an event may be
+  in none. Old calendars with events became projects of their names. A goal's own calendar of sessions stays a calendar.
+  Google calendars come in through the Mac's Calendar app (said under "Mac calendars").
+- One ease-in-out curve (`cubic-bezier(0.42, 0, 0.58, 1)`) on every timed animation, followers and the shared
+  "spring" presets included. Left on purpose: stepped (paper boil, caret blinks), scroll-linked, and hand-run physics.
+- Digest: opens full window every time on a cover (issue top left, the month very large, "kept by" written on, dates
+  bottom right), a build-up of figures, then pages each led in by its name written on; pages hold 4 to 9 s by reading
+  speed; Vox-style paper boil on its pieces; music is a 14-track playlist (6 tracks have no known licence for sale).
+- Brain dump reads prose: only things to do come out (test/fixtures/brain-dump-prose.txt is the owner's own text).
+- Home's three come from Tasks' own `todayInOrder`; rows' icons sit level with the top of their words; Files' Recent is
+  a masonry; a goal a month or less away glints.
+- Still open: the list toolbar branch (worktree-agent-a6647c1f91965db2b) fails walk-editor and list-edges checks; the ⌥-click
+  fold jump in Tasks (a fix made it worse and was taken out).
+- Decided (owner, 4 Dec): calendars are projects; numbers of Today's three hide in a pane narrower than 52rem; every
+  animation eases in and out.
+
 ## State on 3 Dec 2026 (afternoon)
 
 - On main, not built into a .dmg yet:

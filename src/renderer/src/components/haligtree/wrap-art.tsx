@@ -37,7 +37,7 @@ export function Roll({ n, play, at: when = 0.3, takes }: { n: number; play: bool
   const shown = useTransform(value, (v) => num(Math.round(v)))
   useEffect(() => {
     if (!play) return void value.set(n)
-    const run = animate(value, n, { duration: takes ?? Math.min(1.4, 0.5 + Math.log10(n + 1) * 0.3) * Math.max(pace, 0.5), delay: at, ease: [0.16, 1, 0.3, 1] })
+    const run = animate(value, n, { duration: takes ?? Math.min(1.4, 0.5 + Math.log10(n + 1) * 0.3) * Math.max(pace, 0.5), delay: at, ease: [0.42, 0, 0.58, 1] as const })
     return () => run.stop()
   }, [n, play, at, pace, value, takes])
   return <motion.span aria-label={num(n)} className="tabular-nums">{shown}</motion.span>
@@ -61,7 +61,7 @@ export function RollText({ text, at, takes = 0.9 }: { text: string; at?: number;
   }).join(''))
   useEffect(() => {
     if (at === undefined || still()) return void value.set(1)
-    const run = animate(value, 1, { duration: takes, delay: at, ease: [0.16, 1, 0.3, 1] })
+    const run = animate(value, 1, { duration: takes, delay: at, ease: [0.42, 0, 0.58, 1] as const })
     return () => run.stop()
   }, [at, takes, value])
   return <motion.span aria-label={text} className="tabular-nums">{shown}</motion.span>
@@ -161,14 +161,14 @@ function Strokes({ art, id, wash, ink, play, at, pace, only }: { art: Art; id: s
       {/* The wash first, under the ink: a body of colour and its darker, pooled edge. */}
       {wash && washes.length > 0 && <motion.g filter={`url(#wash${id})`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as 'multiply' }}
         initial={play ? { opacity: 0, scale: 0.9 } : false} animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.9 * pace, delay: at + 0.75 * pace, ease: [0.16, 1, 0.3, 1] }}>
+        transition={{ duration: 0.9 * pace, delay: at + 0.75 * pace, ease: [0.42, 0, 0.58, 1] as const }}>
         {washes.map(([d, i]) => <path key={i} d={d} fill={wash} fillOpacity={0.5} stroke={wash} strokeOpacity={0.55} strokeWidth={1.4} />)}
       </motion.g>}
       {inks.length > 0 && <g filter={`url(#pen${id})`} fill="none" style={{ stroke: ink }} strokeLinecap="round" strokeLinejoin="round">
         {inks.map(([d, i]) => (
           <motion.path key={i} d={d} strokeWidth={i < art.heavy ? 1.35 : 0.85}
             initial={play ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ pathLength: { duration: 0.55 * Math.max(pace, 0.5), delay: at + Math.min(0.7, i * 0.05) * pace, ease: [0.45, 0, 0.25, 1] }, opacity: { duration: 0.05, delay: at + Math.min(0.7, i * 0.05) * pace } }} />
+            transition={{ pathLength: { duration: 0.55 * Math.max(pace, 0.5), delay: at + Math.min(0.7, i * 0.05) * pace, ease: [0.42, 0, 0.58, 1] as const }, opacity: { duration: 0.05, delay: at + Math.min(0.7, i * 0.05) * pace, ease: [0.42, 0, 0.58, 1] as const } }} />
         ))}
       </g>}
     </>
@@ -336,7 +336,7 @@ function Living({ kind, wash, play, at, pace, className, ink, id }: { kind: Draw
       const ring = document.createElement('span')
       ring.style.cssText = `position:absolute;left:${event.clientX - box.left}px;top:${event.clientY - box.top}px;width:24%;aspect-ratio:5/1;border:1px solid currentColor;border-radius:50%;pointer-events:none;opacity:0`
       room.current.append(ring)
-      ring.animate([{ transform: 'translate(-50%, -50%) scale(0.12)', opacity: strength }, { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }], { duration: 1600, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }).onfinish = () => ring.remove()
+      ring.animate([{ transform: 'translate(-50%, -50%) scale(0.12)', opacity: strength }, { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }], { duration: 1600, delay, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }).onfinish = () => ring.remove()
     }
   }
 
@@ -753,7 +753,7 @@ export function DateStamp({ label, color, className = '', thump }: { label: stri
     <motion.span aria-hidden data-wrap-date className={`inline-block pt-[0.3em] text-[0.72em] font-semibold tracking-[0.16em] uppercase tabular-nums ${className}`}
       style={{ color: `color-mix(in srgb, ${color} 70%, var(--wp-quiet))`, fontFamily: TYPE.label, ...PRESS }}
       initial={thump === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, ease: 'easeOut', delay: thump ?? 0 }}>{label}</motion.span>
+      transition={{ duration: 0.5, ease: 'easeInOut', delay: thump ?? 0 }}>{label}</motion.span>
   )
 }
 

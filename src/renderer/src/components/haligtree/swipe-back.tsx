@@ -363,7 +363,7 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
             transform: calm ? undefined : `translateX(${shown.way === -1 ? slid : -slid}px) scale(${shown.armed ? 1.06 : 1})`,
             opacity: calm ? Math.min(1, shown.pull / LINE) : 1,
             // Springing back from nowhere to go: a little past where it rests, then home, as Safari's arrow does.
-            transition: shown.back ? `transform ${BACK_MS}ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity ${BACK_MS}ms` : `transform 120ms cubic-bezier(${EASE.join(',')})`
+            transition: shown.back ? `transform ${BACK_MS}ms cubic-bezier(0.42, 0, 0.58, 1), opacity ${BACK_MS}ms` : `transform 120ms cubic-bezier(${EASE.join(',')})`
           }}>
           {/* With nowhere to go the arrow is quieter: there is no page that way. */}
           <Arrow className={`size-6 ${shown.stuck ? 'text-muted-foreground' : ''}`} strokeWidth={shown.armed ? 2.6 : 2} />
@@ -374,8 +374,8 @@ export function SwipeBack({ front, trailOf, nameOf, go }: Props): React.JSX.Elem
           <motion.div key="swipe-list" ref={fitList} data-swipe-list role="listbox" aria-label={list.way === -1 ? 'Back to' : 'Forward to'}
             initial={calm ? { opacity: 0 } : { opacity: 0, scale: 0.4 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}
-            transition={calm ? { duration: 0.15 } : { type: 'spring', duration: 0.32, bounce: 0.18 }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }}
+            transition={calm ? { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.32, ease: [0.42, 0, 0.58, 1] as const }}
             className="fixed z-50 flex w-64 flex-col gap-0.5 rounded-float border bg-popover p-1.5 text-popover-foreground shadow-(--mf-panel-shadow)"
             // Where the swipe was: grown out of the round arrow at the pane's edge, on the side it came from, at the
             // pane's middle, always inside the window; a long list rises to fit. Not from the arrows up in the tab

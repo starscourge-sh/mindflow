@@ -116,7 +116,7 @@ export function Receipt({ title, when, rows, total, totalSaid, foot, at }: { tit
     transition: { duration: 0.28, ease: EASE, delay: (at ?? 0) + 0.12 * Math.pow(i, 0.85) }
   })
   return (
-    <div data-series-receipt className="relative mx-auto w-full max-w-[22em] rotate-[1.2deg]" style={{ color: PRINT.ink, filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.2)) drop-shadow(0 12px 18px rgb(30 20 10 / 0.18))' }}>
+    <div data-series-receipt className="relative mx-auto w-full max-w-[22em] [transform:rotate(1.2deg)]" style={{ color: PRINT.ink, filter: 'drop-shadow(0 1px 1px rgb(30 20 10 / 0.2)) drop-shadow(0 12px 18px rgb(30 20 10 / 0.18))' }}>
       <div className="h-[6px]" style={{ background: '#fbf8f1', clipPath: zig(true) }} />
       <div className="px-[1.6em] pt-[1em] pb-[1.2em]" style={{ background: 'linear-gradient(180deg, #fbf8f1, #f6f1e6 70%, #f1ead9)', fontFamily: mono }}>
         <p className="m-0 text-center" style={caps('0.78em', { letterSpacing: '0.32em' })}>{title}</p>
@@ -186,7 +186,7 @@ export function Postmark({ at, className = '', style, label, waves = null, ink =
   return (
     <motion.svg aria-hidden data-series-postmark viewBox="0 0 120 60" className={`pointer-events-none absolute overflow-visible ${className}`} style={{ mixBlendMode: 'var(--wp-blend, multiply)' as CSSProperties['mixBlendMode'], ...style }}
       initial={at === undefined || still() ? false : { opacity: 0, scale: 1.25 }} animate={{ opacity: ink === PRINT.ink ? 0.78 : 0.92, scale: 1 }}
-      transition={{ duration: 0.12, ease: 'easeOut', delay: at ?? 0 }}>
+      transition={{ duration: 0.12, ease: 'easeInOut', delay: at ?? 0 }}>
       <CancelMark cx={30} cy={30} r={24} place="HALIGTREE" date={label} waves={waves} ink={ink} seed={seed} tilt={tilt} />
     </motion.svg>
   )
@@ -418,7 +418,7 @@ export function SeriesCassette({ from, at, className = '' }: { from: string; at?
       <circle cx={cx} cy={cy} r={7.2 + wound * 9} fill={`url(#${id}tape)`} />
       {/* The hub turns: once as the cassette is set down, then slowly on, as a tape plays (Motion off: still). */}
       <motion.g style={{ originX: `${cx}px`, originY: `${cy}px`, transformBox: 'view-box' } as CSSProperties} initial={false}
-        animate={still() ? { rotate: 0 } : { rotate: [0, 360] }} transition={still() ? { duration: 0 } : { duration: 9, ease: 'linear', repeat: Infinity, delay: (at ?? 0) + 0.35 }}>
+        animate={still() ? { rotate: 0 } : { rotate: [0, 360] }} transition={still() ? { duration: 0 } : { duration: 9, ease: 'easeInOut', repeat: Infinity, delay: (at ?? 0) + 0.35 }}>
         <circle cx={cx} cy={cy} r="6.4" fill="#ece8df" />
         <circle cx={cx} cy={cy} r="6.4" fill={`url(#${id}hubShade)`} />
         <circle cx={cx} cy={cy} r="3.3" fill="#17130f" />
@@ -637,12 +637,12 @@ export function Timeline({ rows, at }: { rows: { name: string; first?: string; n
   const draw = 0.4
   return (
     <div data-series-timeline className="relative my-auto pl-[0.2em]">
-      <motion.span aria-hidden className="absolute top-[0.9em] bottom-[0.9em] left-[1.7em] w-px origin-top" style={{ background: 'var(--wp-ink)', opacity: 0.45 }}
-        initial={at === undefined ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: draw, ease: 'linear', delay: at ?? 0 }} />
+      <motion.span aria-hidden className="absolute top-[1.7em] bottom-[1.7em] left-[calc(1.9em-0.5px)] w-px origin-top" style={{ background: 'var(--wp-ink)', opacity: 0.45 }}
+        initial={at === undefined ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: draw, ease: 'easeInOut', delay: at ?? 0 }} />
       <ol className="relative m-0 list-none space-y-[0.95em] p-0">
         {rows.map((one, i) => (
           <motion.li key={one.name} data-series-met={one.name} className="flex items-center gap-[0.9em]"
-            initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0) }}>
+            initial={at === undefined ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: (at ?? 0) + draw * (rows.length > 1 ? i / (rows.length - 1) : 0), ease: [0.42, 0, 0.58, 1] as const }}>
             <span className="grid size-[3.4em] shrink-0 place-items-center overflow-hidden rounded-full" style={{ background: 'var(--wp-page)' }}>
               {one.face ? <Avatar name={one.name} size={52} /> : <span aria-hidden className="size-[0.7em] rounded-full" style={{ background: 'var(--wp-ink)' }} />}
             </span>
@@ -838,9 +838,11 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
           return (
             <motion.span key={day} data-day={day} data-written={on ? '' : undefined} data-day-n={n || undefined} className="relative block aspect-[1/0.86] overflow-hidden" style={{ ...edge, opacity: day > today ? 0.4 : 1 }}
               initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: day > today ? 0.4 : 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
-              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: 'calc(100% - 1.85em)' }} />}
+              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: n > 0 ? 'calc(100% - 2.85em)' : 'calc(100% - 1.85em)' }} />}
               <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
-              {on && !picture && n > 0 && <span className="absolute right-[0.45em] bottom-[0.3em] italic tabular-nums" style={{ fontFamily: TYPE.serif, fontSize: '0.74em', color: 'var(--wp-quiet)' }}>{n}</span>}
+              {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
+                  things kept that day, on every day written, a picture's day too. */}
+              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.5em', { color: 'var(--wp-quiet)', letterSpacing: '0.06em' }) }}>{n} kept</span>}
             </motion.span>
           )
         })}
@@ -1054,8 +1056,8 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             <div className="absolute inset-[7%_5%_9%_6%] flex">
               <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
                 <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
-                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}><Typed text={one.label} at={t === undefined ? undefined : t + 0.35} /></span>
-                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}><Typed text={one.note} at={t === undefined ? undefined : t + 0.35 + one.label.length / 34} /></span>}
+                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
+                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
               </div>
               {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
               <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
@@ -1085,7 +1087,7 @@ export function Struck({ lead, struck, then, at }: { lead: ReactNode; struck: st
       <span className="block">{lead}<span className="relative inline-block whitespace-nowrap">
         <motion.span aria-hidden className="absolute -inset-x-[0.12em] top-[0.2em] bottom-[0.02em] origin-left rounded-[0.18em_0.4em_0.22em_0.35em]"
           style={{ background: 'color-mix(in srgb, var(--wp-red) 62%, transparent)', mixBlendMode: 'var(--wp-blend)' as 'multiply', rotate: '-1.2deg' }}
-          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: (at ?? 0) + 0.35 }} />
+          initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: [0.42, 0, 0.58, 1] as const, delay: (at ?? 0) + 0.35 }} />
         <span className="relative">{struck}</span>
         <motion.span aria-hidden className="absolute inset-x-[-0.06em] top-[56%] h-[0.07em] origin-left rounded-full" style={{ background: 'var(--wp-ink)' }}
           initial={calm ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.8 }} />
@@ -1106,7 +1108,7 @@ export function Typed({ text, at, perSecond = 34 }: { text: string; at?: number;
   const rest = useTransform(k, (v) => text.slice(Math.round(v)))
   useEffect(() => {
     if (at === undefined || still()) return void k.set(text.length)
-    const run = animate(k, text.length, { duration: text.length / perSecond, delay: at, ease: 'linear' })
+    const run = animate(k, text.length, { duration: text.length / perSecond, delay: at, ease: 'easeInOut' })
     return () => run.stop()
   }, [at, text, perSecond, k])
   return <span aria-label={text}><motion.span aria-hidden>{shown}</motion.span><motion.span aria-hidden style={{ visibility: 'hidden' }}>{rest}</motion.span></span>
