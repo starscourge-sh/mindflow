@@ -2220,7 +2220,8 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.375rem;
-  border-radius: 0.625rem;
+  /* Square, as the covers it holds are (the owner, 4 Dec: "no rounded corners on the highlight"). */
+  border-radius: 0;
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms ease-in-out;
