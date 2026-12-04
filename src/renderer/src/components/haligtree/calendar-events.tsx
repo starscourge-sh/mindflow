@@ -642,11 +642,13 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
           {also('study', 'Study', 'Cards due, books to finish', STUDY_INK)}
         </ul>
       </IslandBox>
-      {layers.mac.length > 0 && (
-        <IslandBox name="Mac calendars" island={macIsland} shown={layers.mac.length} icon={<Laptop aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
-          <ul className="flex flex-col">{layers.mac.map((one) => row(one.id, one.name, inkOf(one.color ?? 'gray')))}</ul>
-        </IslandBox>
-      )}
+      {/* Google, iCloud and work calendars come in through the Mac's own Calendar app: said once, where people look for them. */}
+      <IslandBox name="Mac calendars" island={macIsland} shown={layers.mac.length} icon={<Laptop aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
+        <ul className="flex flex-col">
+          {layers.mac.map((one) => row(one.id, one.name, inkOf(one.color ?? 'gray')))}
+          <li data-cal-google className="px-2 py-1.5 text-meta leading-snug text-pretty text-muted-foreground">Your Google calendar shows here once it is added to the Mac's Calendar app, in its Settings › Accounts.</li>
+        </ul>
+      </IslandBox>
     </div>
   )
 }
