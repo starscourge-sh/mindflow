@@ -7,7 +7,7 @@ import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
-import { onToday, threeOf, todayInOrder } from '@/lib/tasks'
+import { onToday, todayInOrder } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayKey, num } from '../../../../main/dates'
 
@@ -62,9 +62,10 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const open = tasks.filter(onToday)
   // The same three Tasks › Today keeps for the day (lib/tasks.ts threeOf: your picks, else the late ones then today's),
   // never the first three read in (the owner, 3 Dec: "why do task lists disagree").
-  const three = threeOf(open, tasks, frogOn(settings)).map((id) => tasks.find((task) => task.id === id)).filter((task): task is Task => !!task)
+  const ordered = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify })
+  const three = ordered.three.map((id) => tasks.find((task) => task.id === id)).filter((task): task is Task => !!task)
   // The one named first is first on Today: Tasks › Today's own order (lib/tasks.ts todayInOrder), not the order read in.
-  const first = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }).tasks.find((task) => task.status === 'open')
+  const first = ordered.tasks.find((task) => task.status === 'open')
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
   const call: Call = reviews
