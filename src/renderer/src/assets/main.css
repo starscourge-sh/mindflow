@@ -5158,3 +5158,7 @@ aside[data-side-on='window'][data-book-tint] {
   [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],
   [data-series-receipt], [data-series-face], [data-wrap-tag-tile], [data-series-postmark], [data-series-calendar], [data-wrap-line]),
 :root[data-motion='off'] .wrap-card [data-wrap-grain-layer] { animation: none; }
+
+/* Today's three's numbers hang in the page's gutter (day-list.tsx ThreeMark); a pane too narrow to have one shows none,
+   rather than a number cut off at its edge or pressed onto the three's band (the owner, 4 Dec). The band says "three". */
+@container page (max-width: 52rem) { [data-three] { display: none; } }
