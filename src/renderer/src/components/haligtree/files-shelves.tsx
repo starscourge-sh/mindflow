@@ -260,9 +260,9 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
       {/* A masonry (the owner, 4 Dec, pointing at React Bits' Masonry): each thing at its own shape, full width of its
           column, the columns filled shortest first so they end near level and read left to right, row by row; each rises
           in after the one before. */}
-      <div data-files-recent-grid className="flex items-start" style={{ gap: RECENT_GAP }}>
+      <div data-files-recent-grid className="flex items-start" style={{ gap: RECENT_GAP * 0.75 }}>
         {masonry(files, across).map((column, c) => (
-        <div key={c} className="flex min-w-0 flex-1 flex-col" style={{ gap: RECENT_GAP * 1.25 }}>
+        <div key={c} className="flex min-w-0 flex-1 flex-col" style={{ gap: RECENT_GAP * 0.5 }}>
         {column.map(({ one, at }) => {
           const picture = one.kind === 'picture' || one.kind === 'gif'
           const note = one.uses[0]?.title || one.title

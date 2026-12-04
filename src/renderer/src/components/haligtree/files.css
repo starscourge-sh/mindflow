@@ -339,8 +339,12 @@
 .files-recent-stage {
   position: relative;
   display: block;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.25rem;
 }
+/* Tight, as a masonry wall is (the owner, 4 Dec: "tighten up the spacing"): its name close under it, its date close
+   under its name. */
+.pdf-book.files-recent { gap: 0.0625rem; }
+.files-recent .pdf-book-title { line-height: 1.2; }
 /* In a masonry column each thing is the column's width at its own shape (files-shelves.tsx masonry). */
 .files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face, .files-recent-record) {
   position: relative;
