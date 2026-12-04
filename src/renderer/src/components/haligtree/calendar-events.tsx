@@ -22,7 +22,7 @@ import { readTask } from '../../../../main/task-words'
 import { isLast, nthOf, repeatSaid } from '../../../../main/event-repeat'
 import { remindSaid } from '../../../../main/event-said'
 import { lengthSaid } from '../../../../main/day-load'
-import { dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { dayjs, dayKey, plural } from '../../../../main/dates'
 import { DatePicker } from './date-picker'
 import { TimeField } from './time-field'
 import { RowMenu, copyLink, copyLinkItem, type RowItem } from './row-menu'
@@ -559,24 +559,19 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
   }
   // One press, one calendar: a second click while the first is saving, or on a "New calendar" not yet named, opens that one instead of making another.
   const making = useRef(false)
+  const listed = layers.calendars.filter((one) => one.goal || (one.events ?? 0) > 0 || one.id === editing)
   const add = async (): Promise<void> => {
-    const unnamed = layers.calendars.find((one) => one.name === 'New calendar')
+    const unnamed = layers.calendars.find((one) => one.name === 'New project' && one.id === editing)
     if (unnamed) return void (chime('open'), setEditing(unnamed.id))
     if (making.current) return
     making.current = true
-    const made = await events.setCalendar({ name: 'New calendar' }).finally(() => (making.current = false))
+    const made = await events.setCalendar({ name: 'New project' }).finally(() => (making.current = false))
     if (!made) return
     chime('noted')
     setEditing(made.id)
-    toast('A new calendar', () => void events.setCalendar({ id: made.id, binned: true }))
+    toast('A new project: name it here, and it is in Tasks too')
   }
-  const deleteCalendar = async (one: { id: string; name: string }, to: { id: string; name: string }): Promise<void> => {
-    const moved = await events.moveEvents(one.id, to.id)
-    const done = await events.setCalendar({ id: one.id, binned: true })
-    if (!done) return void (await events.moveEvents(to.id, one.id, moved), toast('The last calendar stays: an event needs one', undefined, 'info'))
-    chime('away')
-    toast(`${one.name} deleted${moved.length ? `. Its ${moved.length === 1 ? 'event moved' : `${num(moved.length)} events moved`} to ${to.name}` : ''}`, () => void events.setCalendar({ id: one.id, binned: false }).then(() => void (moved.length && events.moveEvents(to.id, one.id, moved))))
-  }
+
   const island = useFold('calendar.calendars', { total: layers.calendars.length })
   const alsoIsland = useFold('calendar.also', { total: 2 })
   const macIsland = useFold('calendar.mac', { total: layers.mac.length })
@@ -617,29 +612,25 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
   }
   return (
     <div data-cal-layers className="flex flex-col">
-      {/* The Inbox's island: ticked, a calendar's events show; its own menu (right-click) renames, recolours or deletes it. */}
-      <IslandBox name="My calendars" island={island} shown={layers.calendars.length} icon={<CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
+      {/* Your projects are your calendars (main/events.ts calendarsToProjects): one with events is listed, ticked to show
+          them, in the project's own colour, the same as in Tasks and the sidebar. Its menu renames or recolours the project
+          itself; a project is never deleted from here. A goal's own calendar of focus sessions sits among them. */}
+      <IslandBox name="Projects" island={island} shown={listed.length} icon={<CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
       <ul className="flex flex-col">
-        {layers.calendars.map((one) => editing === one.id
+        {listed.map((one) => editing === one.id
           ? <CalendarEdit key={one.id} one={one} onDone={() => setEditing(null)} />
           : row(one.id, one.name, calendarInk(one, tagList), [
               { label: 'Rename', run: () => setEditing(one.id) },
               { heading: 'Colour' },
-              // A colour picked here is its own again: one taken from a tag lets go of the tag.
-              { swatches: COLORS.map((color) => ({ color: inkOf(color), label: color, on: !one.tag && one.color === color, run: () => void events.setCalendar({ id: one.id, color, tag: null }).then(() => chime('tap')) })) },
+              { swatches: COLORS.map((color) => ({ color: inkOf(color), label: color, on: one.color === color, run: () => void events.setCalendar({ id: one.id, color }).then(() => chime('tap')) })) },
               'separator',
-              ...tiesOf(one),
-              'separator',
-              ...(() => {
-                // Its events are kept: they move to the first other calendar, said in the row and in the toast.
-                const to = layers.calendars.find((other) => other.id !== one.id)
-                return to ? [{ label: `Delete, its events go to ${to.name}`, danger: true, run: () => void deleteCalendar(one, to) }] : [{ heading: 'The last calendar stays: an event needs one' }]
-              })()
+              ...tiesOf(one).slice(0, 1)
             ]))}
+        {!listed.length && <li className="px-2 py-1.5 text-meta leading-snug text-pretty text-muted-foreground">An event in a project shows here, in the project's colour.</li>}
         <li>
           <button type="button" data-cal-layer-add onClick={() => void add()}
-            className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-body text-(--mf-muted-strong) outline-none transition-[background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none">
-            <Plus aria-hidden className="size-4 shrink-0" />New calendar
+            className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-body text-(--mf-muted-strong) outline-none transition-[background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground focus-visible:bg-accent/60">
+            <Plus aria-hidden className="size-4 shrink-0" />New project
           </button>
         </li>
       </ul>
@@ -776,7 +767,8 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
   const drawnAt: Place = allDay ? { day: dayKey(start), minute: null, length: 0, ...(lastDay > dayKey(start) && { until: lastDay }) }
     : { day: dayKey(start), minute: dayjs(start).hour() * 60 + dayjs(start).minute(), length: Math.max(SNAP, dayjs(fixedEnd).diff(dayjs(start), 'minute')) }
   useLayoutEffect(() => void (!one && onPlace?.(drawnAt)), [drawnAt.day, drawnAt.minute, drawnAt.length, drawnAt.until]) // eslint-disable-line react-hooks/exhaustive-deps
-  const on = one?.calendarId ?? calendar ?? calendars.find((cal) => !cal.hidden)?.id ?? calendars[0]?.id ?? 'personal'
+  // In no project unless one is picked: an event is simply yours until it belongs somewhere.
+  const on = one?.calendarId ?? calendar ?? ''
   const place = one ? (set!.patch.place ?? one.place) : read.place
   const people = one ? (set!.patch.people ?? one.people) : read.people
   const busy = useRef(false)
@@ -827,7 +819,7 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
         {/* Which calendar a new one will be on, in an island as Display's rows are; one that exists has it as a row of its own (EventRows). */}
         {!one && (
           <Island compact title="Details" className="mt-0.5">
-            <PanelRow label="Calendar"><CalendarPick calendars={calendars} on={on} onPick={(cal) => (chime('tap'), setCalendar(cal.id))} /></PanelRow>
+            <PanelRow label="Project"><CalendarPick calendars={calendars} on={on} onPick={(cal) => (chime('tap'), setCalendar(cal.id))} /></PanelRow>
           </Island>
         )}
       </div>
@@ -838,11 +830,12 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
 /** The calendars, each a chip with its colour, the one it is on lit: for a new event's line, and an open event's Calendar row. */
 function CalendarPick({ calendars, on, onPick }: { calendars: ReturnType<typeof useCalendars>; on: string; onPick: (cal: { id: string; name: string }) => void }): React.JSX.Element {
   return (
-    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="On which calendar">
-      {calendars.map((cal) => (
+    // None first, then the projects that already have events, then the rest: the ones you plan with come first.
+    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="In which project">
+      {[{ id: '', name: 'None', color: '', events: 0 } as (typeof calendars)[number], ...[...calendars].sort((a, b) => Number((b.events ?? 0) > 0) - Number((a.events ?? 0) > 0))].map((cal) => (
         <button key={cal.id} type="button" role="radio" aria-checked={on === cal.id} data-new-event-calendar={cal.id} onClick={() => onPick(cal)}
           className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-control text-foreground transition-colors hover:bg-accent aria-checked:bg-accent aria-checked:font-medium motion-reduce:transition-none">
-          <span aria-hidden className="size-2 rounded-full shrink-0" style={{ background: calendarInk(cal) }} />{cal.name}
+          {cal.id && <span aria-hidden className="size-2 rounded-full shrink-0" style={{ background: calendarInk(cal) }} />}{cal.name}
         </button>
       ))}
     </div>
@@ -944,9 +937,9 @@ export function EventRows({ one, onKey }: { one: Shown; onKey: (key: string) => 
     // Display's anatomy (display.tsx): a small heading over each group, the group's rows in an island of their own.
     <div data-event-rows className="flex flex-col px-3 pb-3">
       <Island compact title="Where and who">
-        <QuietRow row="calendar" name="Calendar" open={open.has('calendar')} onOpen={turn('calendar')}
-          said={<span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: inkOf(on?.color) }} />{on?.name ?? 'Calendar'}</span>}>
-          <CalendarPick calendars={calendars} on={one.calendarId} onPick={(cal) => cal.id !== one.calendarId && void save({ calendarId: cal.id }, `On ${cal.name} now`)} />
+        <QuietRow row="calendar" name="Project" open={open.has('calendar')} onOpen={turn('calendar')}
+          said={on ? <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: inkOf(on.color) }} />{on.name}</span> : <span className="text-muted-foreground">None</span>}>
+          <CalendarPick calendars={calendars} on={one.calendarId} onPick={(cal) => cal.id !== one.calendarId && void save({ calendarId: cal.id }, cal.id ? `In ${cal.name} now` : 'In no project now')} />
         </QuietRow>
         {/* Written in where it is, in the field the row's choices show theirs in; ↵ or leaving keeps it. */}
         <PanelRow label="Place">
