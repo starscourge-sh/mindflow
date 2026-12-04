@@ -329,9 +329,13 @@ export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
  * top; the change is said with an Undo (⌘Z), as a move by key is.
  */
 export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>; tip: string; children: React.ReactNode; className?: string }): React.JSX.Element {
-  // A one-off with a day can run over days (item 307): its picker offers where it ends.
-  const span = task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day: string | null) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day) } : undefined
-  return <DatePicker chip quick time={!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={span} tip={`${tip}. Click to change the date`} className={className}>{children}</DatePicker>
+  return <DatePicker chip quick time={!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} tip={`${tip}. Click to change the date`} className={className}>{children}</DatePicker>
+}
+
+/** A one-off with a day can run over days (item 307): every picker of its day offers where it ends (the owner, 4 Dec:
+ *  the open task's "Scheduled" had no way to). */
+export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>): { last: string | null; onLast: (day: string | null) => void } | undefined {
+  return task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day) } : undefined
 }
 
 /**
@@ -2618,7 +2622,7 @@ export function TaskRows({ task }: { task: Task }): React.JSX.Element {
     <div data-task-rows className="flex flex-col px-3 pb-3">
       <Island compact title="Details">
         <PanelRow label="When">
-          <DatePicker time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} placeholder="Not scheduled"
+          <DatePicker time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled"
             className={cn(PANEL_FIELD, 'justify-start py-1 hover:bg-accent/50 data-[state=open]:border-ring')} />
         </PanelRow>
         {/* Its tags in a field shaped as an event's people are, the tags it offers listed under the field; a press anywhere
@@ -2777,7 +2781,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
               </Button>
             ))}
           </div>
-          <DatePicker key={dating} startOpen={dating > 0} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} placeholder="Not scheduled" />
+          <DatePicker key={dating} startOpen={dating > 0} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled" />
           {/* Or no day yet: one of the later lists, two by two. */}
           <div className="grid grid-cols-2 gap-1 p-1">
             {(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => (
