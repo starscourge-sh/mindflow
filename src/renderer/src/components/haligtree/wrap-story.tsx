@@ -743,34 +743,37 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             rising out of the light a word at a time as the card draws in; on later openings a short one (SHORT). The
             page then comes up over the words. Never with Reduce motion. */}
         {facts && rise && prelude > 0 && openingNow && !skipped && (
-          <motion.div aria-hidden data-wrap-prelude className="pointer-events-none absolute inset-0 grid place-items-center text-center text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.45)]"
+          // A cover, not a centred stack (the owner, 4 Dec: "something amateur/first draft feeling about how you've done
+          // typography and layout for this screen"): set as a magazine's, to its corners, each thing said once. The
+          // issue small at the top left; the span's own word very large at the foot, the book's hand writing whose it is
+          // under it; the dates small at the bottom right, on the word's baseline. No rule, no "Your … digest" twice.
+          <motion.div aria-hidden data-wrap-prelude className="pointer-events-none absolute inset-0 text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.35)]"
             initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.titleOut[1] - tl.titleOut[0], ease: MOVE, delay: gap + tl.titleOut[0] }}>
-            <div>
-              {tl.hand && (
-                // Written on left to right, as the welcome's "A commonplace book kept by …" is.
-                <motion.p className="m-0 mb-5" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.9)' }}
-                  initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-                  transition={{ delay: gap + tl.hand[0], duration: tl.hand[1] - tl.hand[0], ease: [0.42, 0, 0.58, 1] as const }}>
-                  A digest kept by {shelf?.name ?? APP_NAME}
-                </motion.p>
-              )}
-              <motion.p className="m-0" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.78)', fontSize: '12px' }}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: MOVE, delay: gap + tl.mark[0] }}>
-                {facts.period === 'year' ? `${facts.name} in full` : `No. ${issueOf(facts.period, facts.from)}`}
+            <div className="absolute inset-0 flex flex-col justify-between p-[5.5%]">
+              <motion.p className="m-0" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }}>
+                {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? 'The year in full' : `Digest No. ${issueOf(facts.period, facts.from)}`}
               </motion.p>
-              <h2 className="m-0 mt-3" style={{ fontFamily: TYPE.display, fontWeight: 400, fontSize: 'clamp(40px, 6.4vw, 76px)', lineHeight: 1 }}>
-                {titleOf(facts).split(' ').map((one, i, all) => (
-                  // Each word rises out of the light from a soft blur, the steps shortening as the line goes (a wave, not a queue).
-                  <motion.span key={i} className="relative isolate inline-block" style={{ marginRight: i < all.length - 1 ? '0.24em' : 0 }}
-                    initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    transition={{ duration: 0.7, ease: ENTER, delay: gap + tl.name[0] + 0.16 * Math.pow(i, 0.85) }}>
-                    {one}
-                  </motion.span>
-                ))}
-              </h2>
-              <motion.span className="mx-auto mt-4 block h-px w-40 origin-center bg-white/60" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.9, ease: ENTER, delay: gap + tl.name[1] - 0.2 }} />
-              <motion.p className="m-0 mt-3" style={{ fontFamily: TYPE.serif, fontSize: '17px', color: 'rgb(255 255 255 / 0.86)' }}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: MOVE, delay: gap + tl.name[1] }}>{spanSaid(facts)}</motion.p>
+              <div className="flex items-end justify-between gap-8">
+                <div className="min-w-0">
+                  <h2 className="m-0" style={{ fontFamily: TYPE.display, fontWeight: 400, fontSize: 'clamp(76px, 11.5vw, 156px)', lineHeight: 0.86, letterSpacing: '-0.025em' }}>
+                    <motion.span className="inline-block" initial={{ opacity: 0, y: 18, filter: 'blur(10px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                      transition={{ duration: 1.1, ease: ENTER, delay: gap + tl.name[0] }}>
+                      {facts.period === 'month' ? dayjs(facts.from).format('MMMM') : facts.period === 'year' ? facts.name : `Week ${issueOf('week', facts.from)}`}
+                    </motion.span>
+                  </h2>
+                  {/* Written on left to right, as the welcome's "A commonplace book kept by …" is. */}
+                  <motion.p className="m-0 mt-[0.35em] pl-[0.12em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(24px, 2.8vw, 38px)', color: 'rgb(255 255 255 / 0.92)' }}
+                    initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                    transition={{ delay: gap + (tl.hand ? tl.hand[0] : tl.name[1]), duration: tl.hand ? tl.hand[1] - tl.hand[0] : 1.4, ease: [0.42, 0, 0.58, 1] as const }}>
+                    kept by {shelf?.name ?? APP_NAME}
+                  </motion.p>
+                </div>
+                <motion.p className="m-0 shrink-0 pb-[0.6em] text-right" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: MOVE, delay: gap + tl.name[1] }}>
+                  {dayjs(facts.from).format('D MMM')} to {dayjs(facts.to).format('D MMM YYYY')}
+                </motion.p>
+              </div>
             </div>
           </motion.div>
         )}
@@ -837,7 +840,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 {inter > 0 && <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
                   initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: inter - 0.5 }}>
                   <motion.p className="m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
-                    initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.7, ease: ENTER, delay: 0.2 }}>
+                    // Written on, left to right, as the cover's hand is (the owner, 4 Dec: "write animation on lead ins").
+                    initial={{ clipPath: 'inset(-20% 100% -20% 0%)' }} animate={{ clipPath: 'inset(-20% 0% -20% 0%)' }} transition={{ duration: 1.1, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 }}>
                     {LABEL[kind]}
                   </motion.p>
                 </motion.div>}
