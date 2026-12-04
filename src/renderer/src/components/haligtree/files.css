@@ -24,6 +24,8 @@
 }
 /* The tray's shade on the page under it. */
 .files-stack-floor {
+  /* Drawn under nothing inside the pocket, it read as the things floating over their own shadow (the owner, 4 Dec). */
+  display: none;
   position: absolute;
   left: 10%;
   right: 10%;
@@ -61,7 +63,9 @@
   inset: auto 0 0;
   z-index: 10;
   display: block;
-  height: 36%;
+  /* Things stand on the pocket's floor, their feet behind the glass (the owner, 4 Dec: "why are the contents seemingly
+     floating"): a lower pane, so more of each shows above it. */
+  height: 32%;
   overflow: hidden;
   border-radius: 7px 7px 11px 11px;
   box-shadow:
@@ -85,7 +89,7 @@
   position: absolute;
   inset: auto 0 0;
   display: block;
-  height: calc(100% * 100 / 36);
+  height: calc(100% * 100 / 32);
   filter: blur(5px) saturate(0.95);
   pointer-events: none;
 }
@@ -118,7 +122,7 @@
 /* Pictures: a loose pile of mounted prints, each in a margin of paper, lying its own way; pointed at, they spread. */
 .files-print {
   position: absolute;
-  bottom: 22%;
+  bottom: 3%;
   left: calc(50% + var(--x));
   display: block;
   padding: 2.4%;
@@ -126,7 +130,7 @@
   background: var(--mf-wrap-fiber) 0 0 / 160px 160px, var(--stack-paper);
   box-shadow: 0 0 0 0.5px var(--stack-edge), var(--stack-shadow);
   transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   transition: transform 260ms var(--mf-ease);
 }
 .files-print [data-cover] {
@@ -156,7 +160,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-print {
-    transform: translateX(-50%) translateY(calc(var(--y) - 4%)) rotate(calc(var(--r) * 1.4));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 4%)) rotate(calc(var(--r) * 1.4));
   }
 }
 
@@ -165,12 +169,12 @@
 .files-pile-cover {
   left: calc(50% + var(--x));
   transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   transition: transform 260ms var(--mf-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(calc(var(--y) - 7%)) rotate(calc(var(--r) * 1.35));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 7%)) rotate(calc(var(--r) * 1.35));
   }
 }
 
@@ -179,7 +183,7 @@
 .files-sheaf {
   position: absolute;
   left: 50%;
-  bottom: 22%;
+  bottom: 3%;
   width: 42%;
   aspect-ratio: 3 / 4;
   transform: translateX(-50%);
@@ -279,7 +283,7 @@
     transform: none;
   }
   .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(var(--y)) rotate(var(--r));
+    transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   }
 }
 

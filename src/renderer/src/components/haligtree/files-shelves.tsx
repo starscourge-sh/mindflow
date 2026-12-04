@@ -167,7 +167,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   const things = shelf.id === 'audio' ? (
     top.map((one, at) => (
       <Tape key={one.src} one={one} className="files-crate-sleeve" front={at === top.length - 1}
-        style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '20%', zIndex: at } as React.CSSProperties} />
+        style={{ '--crate-y': `${-(top.length - 1 - at) * 7}%`, '--crate-x': `${[0, -3, 4, -2][(top.length - 1 - at) % 4]}%`, '--crate-r': `${[0, -1.5, 2, -2.5][(top.length - 1 - at) % 4]}deg`, bottom: '3%', zIndex: at } as React.CSSProperties} />
     ))
   ) : shelf.id === 'picture' ? (
     top.map((one, at) => {
@@ -185,7 +185,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
     top.map((one, at) => {
       const fan = FANS[top.length][at]
       return (
-        <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[24%] left-1/2 block w-[42%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
+        <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[3%] left-1/2 block w-[46%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
           style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%`, zIndex: at } as React.CSSProperties}>
           <Cover one={one} className="aspect-[3/4]" />
         </span>
