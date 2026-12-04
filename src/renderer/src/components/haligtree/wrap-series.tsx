@@ -838,9 +838,11 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
           return (
             <motion.span key={day} data-day={day} data-written={on ? '' : undefined} data-day-n={n || undefined} className="relative block aspect-[1/0.86] overflow-hidden" style={{ ...edge, opacity: day > today ? 0.4 : 1 }}
               initial={at === undefined || still() || !on ? false : { opacity: 0 }} animate={{ opacity: day > today ? 0.4 : 1 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + (i % 7) * 0.03 }}>
-              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: 'calc(100% - 1.85em)' }} />}
+              {picture && <img src={picture} alt="" draggable={false} decoding="async" className="absolute inset-[0.3em] top-[1.55em] block h-auto w-auto object-cover" style={{ width: 'calc(100% - 0.6em)', height: n > 0 ? 'calc(100% - 2.85em)' : 'calc(100% - 1.85em)' }} />}
               <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
-              {on && !picture && n > 0 && <span className="absolute right-[0.45em] bottom-[0.3em] italic tabular-nums" style={{ fontFamily: TYPE.serif, fontSize: '0.74em', color: 'var(--wp-quiet)' }}>{n}</span>}
+              {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
+                  things kept that day, on every day written, a picture's day too. */}
+              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.5em', { color: 'var(--wp-quiet)', letterSpacing: '0.06em' }) }}>{n} kept</span>}
             </motion.span>
           )
         })}
