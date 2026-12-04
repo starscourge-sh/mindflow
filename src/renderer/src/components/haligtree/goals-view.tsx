@@ -527,7 +527,10 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
           </span>
         ) : (
           <span className="flex items-baseline gap-2">
-            <span data-need-days data-important={leftLoud(left)} className="font-heading text-[2.25rem] leading-none font-semibold tabular-nums" style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
+            <span data-need-days data-important={leftLoud(left)} data-text={left === 0 ? 'Today' : num(left)}
+              // A month or less to go: the count glints, a band of light passing over it as the app's own waits shimmer,
+              // so a goal coming due reads as alive (the owner, 4 Dec); still with Motion off or Reduce motion.
+              className={`font-heading text-[2.25rem] leading-none font-semibold tabular-nums ${left <= 30 ? 'mf-glint' : ''}`} style={{ color: left > 30 ? 'var(--foreground)' : `color-mix(in oklab, ${warmth(left)} 80%, var(--foreground))` }}>{left === 0 ? 'Today' : num(left)}</span>
             {left > 0 && <span className="text-control text-muted-foreground">{left === 1 ? 'day left' : 'days left'}</span>}
           </span>
         )}

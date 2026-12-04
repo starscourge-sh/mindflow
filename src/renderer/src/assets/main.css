@@ -2585,6 +2585,24 @@ input[type='number']::-webkit-outer-spin-button {
   to { background-position: 0% 0; }
 }
 :root[data-motion='off'] .mf-shimmer::before { animation: none; }
+/* The shimmer kept in the words' own colour: a band of light passes over them (a goal's days left, a month or less). */
+.mf-glint { position: relative; display: inline-block; }
+.mf-glint::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, color-mix(in oklab, currentColor 35%, var(--background)) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: mf-shimmer 2.4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+:root[data-motion='off'] .mf-glint::before { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) { .mf-glint::before { animation: none; display: none; } }
 @media (prefers-reduced-motion: reduce) { .mf-shimmer::before { animation: none; } }
 
 /* A goal's today, on its road: a slow breath, so the eye finds where you are.
