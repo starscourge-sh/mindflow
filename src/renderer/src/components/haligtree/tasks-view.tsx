@@ -334,8 +334,8 @@ export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 
 
 /** A one-off with a day can run over days (item 307): every picker of its day offers where it ends (the owner, 4 Dec:
  *  the open task's "Scheduled" had no way to). */
-export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>): { last: string | null; onLast: (day: string | null) => void } | undefined {
-  return task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day) } : undefined
+export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>): { last: string | null; onLast: (day: string | null, first?: string) => void } | undefined {
+  return task.dueAt && !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day, first) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day, first) } : undefined
 }
 
 /**

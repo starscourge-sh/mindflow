@@ -55,13 +55,17 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   quick?: boolean
   /** Said on hover, over the date. */
   tip?: ReactNode
-  /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), its ends offered one press each. */
-  span?: { last: string | null; onLast: (day: string | null) => void }
+  /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), picked on the calendar itself:
+   *  "Several days", then the first day and the last (the owner, 4 Dec: "this should not be this complicated"). */
+  span?: { last: string | null; onLast: (day: string | null, first?: string) => void }
 }): React.JSX.Element {
   const [open, setOpen] = useState(startOpen)
   const [words, setWords] = useState('')
   // With words to say when, they and the month are two tabs of one small panel: side by side they took twice the room.
   const [pane, setPane] = useState<'say' | 'day'>('say')
+  // Several days: the next click on the calendar is the first day, the one after it the last, as every calendar app does.
+  const [several, setSeveral] = useState(!!span?.last)
+  const [picking, setPicking] = useState<Date | null>(null)
   const typed = said(words)
   const date = value ? new Date(value) : undefined
   const hhmm24 = date ? dayjs(date).format('HH:mm') : '09:00'
@@ -69,7 +73,22 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     const [hours, minutes] = hhmm.split(':').map(Number)
     return dayjs(day).startOf('day').hour(time ? hours : 12).minute(time ? minutes : 0).toISOString()
   }
-  const shown = date ? `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}` : placeholder
+  const last = span?.last ? dayjs(span.last).toDate() : undefined
+  const shown = date ? (last ? `${dayMonth(date)} to ${dayMonth(last)}` : `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}`) : placeholder
+  const key = (day: Date): string => dayjs(day).format('YYYY-MM-DD')
+  // One click starts the days, the next ends them (either way round); the days between fill in under the pointer.
+  const [over, setOver] = useState<Date | null>(null)
+  const pickDays = (day: Date): void => {
+    if (!span) return
+    if (!picking) return (chime('tap'), setPicking(day))
+    const [from, to] = picking <= day ? [picking, day] : [day, picking]
+    setPicking(null)
+    setOver(null)
+    if (key(from) === key(to)) return (chime('tap'), span.onLast(null, key(from)), onChange(at(from)), setOpen(false))
+    span.onLast(key(to), key(from))
+    setOpen(false)
+  }
+  const range = picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
   return (
     <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setOpen(next))}>
       {chip ? (
@@ -128,34 +147,6 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             )}
           </Island>
         )}
-        {span && date && (() => {
-          // From its day to …: the usual ends, each with the day it lands on.
-          const first = dayjs(date).startOf('day')
-          const friday = first.add((5 - first.day() + 7) % 7 || 7, 'day')
-          const sunday = first.add((7 - first.day()) % 7 || 7, 'day')
-          const ends = ([['For 3 days', first.add(2, 'day')], ['To Friday', friday], ['To Sunday', sunday], ['For a week', first.add(6, 'day')]] as const)
-            .filter(([, day], n, all) => all.findIndex(([, other]) => other.isSame(day, 'day')) === n)
-          return (
-            <Island compact title={`From ${first.format('ddd D MMM')} to …`} className="mt-2">
-              {ends.map(([label, day]) => {
-                const key = day.format('YYYY-MM-DD')
-                return (
-                  <button key={label} type="button" data-span-pick={key} aria-pressed={span.last === key} onClick={() => { span.onLast(key); setOpen(false) }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent aria-pressed:font-medium">
-                    <span>{label}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{day.format('ddd D MMM')}</span>
-                  </button>
-                )
-              })}
-              {span.last && (
-                <button type="button" data-span-pick="one" onClick={() => { span.onLast(null); setOpen(false) }}
-                  className="flex w-full cursor-pointer items-center rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
-                  Just the one day
-                </button>
-              )}
-            </Island>
-          )
-        })()}
         {suggest && <Chips className="mb-2" options={[{ id: 'say', label: 'Say when' }, { id: 'day', label: 'Pick a day' }]} on={(id) => id === pane} pick={(id) => (chime('tap'), setPane(id as 'say' | 'day'))} />}
         {/* Both drawn in one cell, the other one hidden: the panel keeps the taller one's height, so the tabs never move under the pointer. */}
         <div data-when-panes className={suggest ? 'grid w-56 [&>*]:col-start-1 [&>*]:row-start-1' : 'contents'}>
@@ -188,7 +179,29 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             {words.trim() && !typed && <p className="px-2.5 py-1.5 text-xs text-muted-foreground">No day in that yet</p>}
           </Island>
         )}
-        <Island compact title={suggest ? undefined : 'Day'} className={suggest ? `!mt-0 [&>div]:flex [&>div]:justify-center ${pane === 'day' ? '' : 'invisible'}` : undefined}>
+        <Island compact title={suggest ? undefined : span ? undefined : 'Day'} className={suggest ? `!mt-0 [&>div]:flex [&>div]:justify-center ${pane === 'day' ? '' : 'invisible'}` : undefined}>
+        {span && (
+          <div className="px-1 pt-1">
+            <Chips options={[{ id: 'one', label: 'One day' }, { id: 'several', label: 'Several days' }]} on={(id) => (id === 'several') === several}
+              pick={(id) => {
+                chime('tap')
+                setPicking(null)
+                setSeveral(id === 'several')
+                if (id === 'one' && span.last) span.onLast(null)
+              }} />
+            {several && <p data-span-hint className="px-1.5 pt-2 text-xs text-muted-foreground">{picking ? `From ${dayjs(picking).format('ddd D MMM')}: now click the last day` : 'Click the first day, then the last'}</p>}
+          </div>
+        )}
+        {span && several ? (
+          <Calendar
+            mode="range"
+            selected={range}
+            defaultMonth={date}
+            onSelect={() => {}}
+            onDayClick={(day) => pickDays(day)}
+            onDayMouseEnter={(day) => picking && setOver(day)}
+          />
+        ) : (
         <Calendar
           // In the tabbed panel the month fills its pane, its padding a step tighter, so neither tab sits in empty room.
           className={suggest ? 'p-1 [--cell-size:1.75rem]' : undefined}
@@ -202,9 +215,11 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             if (!time) setOpen(false)
           }}
         />
+        )}
         </Island>
         </div>
-        {time && (
+        {/* A task over several days runs whole days: no hour to set. */}
+        {time && !(span && several) && (
           <Island compact title="Time">
             <IslandRow label="At" className="px-2.5 py-1">
               <TimeField label="Time" className="h-7" value={allDay ? '' : hhmm24} onChange={(hhmm) => date && onChange(at(date, hhmm), true)} />

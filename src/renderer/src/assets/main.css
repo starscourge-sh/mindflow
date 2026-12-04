@@ -5184,7 +5184,8 @@ aside[data-side-on='window'][data-book-tint] {
 /* Tasks' list beside an open task fills its own scroll box, with no margin left of its rows for the numbers, which the
    box then cut in half (the owner, 4 Dec). Measured on the list's own box, not the pane: alone the list stops at
    56rem and leaves its margin once the box is wider than that and the numbers' room (58.5rem). */
-.lenis:has(> * [data-task-list]), [data-lenis-prevent]:has(> * [data-task-list]) { container: task-list / inline-size; }
+/* The box that scrolls it, smooth scrolling on or off (with it off there is no .lenis). */
+.overflow-y-auto:has([data-task-list]):not(:has(.overflow-y-auto [data-task-list])) { container: task-list / inline-size; }
 @container task-list (max-width: 58.5rem) { [data-three] { display: none; } }
 
 /* Tailwind's own pulse and ping, on the app's one curve (the owner, 4 Dec: every animation eases in and out). */
