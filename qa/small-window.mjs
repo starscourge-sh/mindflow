@@ -229,7 +229,14 @@ try {
     check('“Auto-size” gives growing back at once', (await win(fresh.url())).height > 300 && (await pill.count()) === 0, (await win(fresh.url())).height)
     // 8. Steps aside when clicked past close by; stays put with its switch off.
     const before = await win(fresh.url())
+    // A power user on keys: the pointer resting on it while ⌥ and a number switch AeroSpace workspaces (or ⌘-Tab) takes
+    // the focus away. No click went past it, so it stays (the owner, 4 Dec: it kept moving itself to the corner).
     await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x + 30, y: before.y + 30 })
+    await wait(900)
+    const kept = await win(fresh.url())
+    check('the focus taken by a key, the pointer resting on it, it stays where it is', kept.x === before.x && kept.y === before.y, JSON.stringify({ before, kept }))
+    // Clicked just past its edge, beside it: now it gets out of the way.
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x - 20, y: before.y + 30 })
     await wait(900)
     const aside = await win(fresh.url(), 'const b = w.getBounds(); return { ...b, area: screen.getDisplayMatching(b).workArea }')
     check('clicked past close by, it steps aside to the far corner', aside.x !== before.x || aside.y !== before.y, JSON.stringify({ before, aside }))

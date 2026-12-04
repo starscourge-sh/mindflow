@@ -4197,6 +4197,10 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
     const b = win.getBounds()
     const near = 48
     if (at.x < b.x - near || at.x > b.x + b.width + near || at.y < b.y - near || at.y > b.y + b.height + near) return
+    // Over a solid part of it, a click would have landed on the window itself, so the focus left by a key: ⌥ and a
+    // number switching AeroSpace workspaces, or ⌘-Tab. Nothing needs to get out of the way (the owner, 4 Dec: the
+    // box moved itself to the corner on every workspace switch). Only its see-through rim lets a click through.
+    if (at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height && !through.get(win)) return
     const area = screen.getDisplayMatching(b).workArea
     const ways = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => {
       const to = throwSpot(b, area, dx, dy)
