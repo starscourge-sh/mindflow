@@ -5181,6 +5181,11 @@ aside[data-side-on='window'][data-book-tint] {
 /* Today's three's numbers hang in the page's gutter (day-list.tsx ThreeMark); a pane too narrow to have one shows none,
    rather than a number cut off at its edge or pressed onto the three's band (the owner, 4 Dec). The band says "three". */
 @container page (max-width: 52rem) { [data-three] { display: none; } }
+/* Tasks' list beside an open task fills its own scroll box, with no margin left of its rows for the numbers, which the
+   box then cut in half (the owner, 4 Dec). Measured on the list's own box, not the pane: alone the list stops at
+   56rem and leaves its margin once the box is wider than that and the numbers' room (58.5rem). */
+.lenis:has(> * [data-task-list]), [data-lenis-prevent]:has(> * [data-task-list]) { container: task-list / inline-size; }
+@container task-list (max-width: 58.5rem) { [data-three] { display: none; } }
 
 /* Tailwind's own pulse and ping, on the app's one curve (the owner, 4 Dec: every animation eases in and out). */
 @theme {
