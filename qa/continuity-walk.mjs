@@ -1,7 +1,7 @@
 // One look for one kind of thing (work list part 2 item 6, the user 23 Nov: "does it feel natural and continuous").
 // An everyday person goes Journal → Calendar → Tasks and back, and a power user steps the Calendar on keys:
 // the Journal's and the Calendar's Day/Week/Month are the same tab bar, which stands still from tab to tab; a task is
-// the same row in Tasks, the Journal's "Today's tasks" and the Calendar's Unscheduled list; and the Journal's month is
+// the same row in Tasks and the Calendar's Unscheduled list, and the Journal's day lists none; and the Journal's month is
 // the Calendar's lined grid with "Mon" and week numbers.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -57,11 +57,11 @@ try {
     return { tick: !!row.querySelector('[data-task-tick]'), meta: !!row.querySelector('[data-task-meta]'), weight: title && getComputedStyle(title).fontWeight, words: row.textContent }
   }, scope)
   await s.go('day')
-  const inJournal = await parts('[data-task-row]')
-  const journalRanks = await h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].map((row) => row.querySelector('[data-three-mark], [data-rank]')?.textContent ?? row.textContent.match(/^\s*(\d)/)?.[1] ?? '').filter(Boolean).length)
+  // Today's tasks are no longer listed on the Journal's day (the owner, 5 Dec: the same tasks on two pages).
+  const inJournal = await h.locator('[data-task-row]').count()
   await s.go('today')
   const inTasks = await parts('[data-task-row]')
-  check('a task in the Journal is Tasks\' row: same tick and small line, not bold, never "Today, any time"', !!inJournal && !!inTasks && inJournal.tick && inJournal.meta && inJournal.weight === inTasks.weight && !/any time/.test(inJournal.words), JSON.stringify({ inJournal, inTasks, journalRanks }))
+  check('the Journal\'s day lists no task; Tasks does, with its tick and small line', inJournal === 0 && !!inTasks && inTasks.tick && inTasks.meta, JSON.stringify({ inJournal, inTasks }))
   await s.go('calendar')
   if (!(await h.locator('[data-cal-loose]').count())) await h.locator('[data-cal-left-toggle]').click().catch(() => {})
   await h.waitForTimeout(600)

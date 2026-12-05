@@ -505,9 +505,10 @@ await card('stickies', async () => {
   await stick.click()
   await wait(1500)
   expect((await windowUrls()).some((url) => /view=sticky&type=capture/.test(url)), 'no sticky window for the note')
-  await go('day')
-  const keep = await clickText('button', 'Stick on the desktop')
-  expect(keep, "today's page has no Stick on the desktop")
+  // Today's sticky from ⌘K (also in Tasks › Today's menu); the Journal's day no longer lists the tasks (5 Dec).
+  await go('today')
+  const keep = await palette('Stick Today on the desktop')
+  expect(keep, '⌘K has no “Stick Today on the desktop”')
   await wait(1500)
   expect((await windowUrls()).some((url) => /view=sticky&type=today/.test(url)), "no sticky for today's tasks")
   const over = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('view=sticky')).every((w) => w.isAlwaysOnTop()))

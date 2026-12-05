@@ -3,7 +3,7 @@
 // opening the address; the site and path while the title is coming, never the query. The link itself shows as the
 // add bar's chip (the page's icon and title, task-site.tsx TaskLink), never its raw address.
 // Words typed beside the link stay the name. The same on Tasks, Today in quick capture, the Calendar, the desk sticky,
-// the Journal's "Today's tasks" and ⌘K. Main's link lookup is stood in for (task-details.mjs's way): nothing is
+// and ⌘K (the Journal's day lists no tasks since 5 Dec). Main's link lookup is stood in for (task-details.mjs's way): nothing is
 // asked of the web, and the Mac's clipboard is never touched (pastes are synthetic events).
 //   QA_ARGS=--sandbox QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=/abs/dir] node qa/task-bookmarks.mjs
 import { checks } from './harness.mjs'
@@ -118,14 +118,6 @@ try {
   await wait(1200)
   check('7 Calendar: the task shows with its icon', (await h.locator(`[data-cal-untimed] [data-task-site="${YT}"], [data-cal-loose] [data-task-site="${YT}"], [data-cal-loose] [data-task-link="${YT}"], [data-cal-block] [data-task-site="${YT}"]`).count()) >= 1 && await noAddress(h))
   if (process.env.SHOTS) await both(`${process.env.SHOTS}/bm3-calendar`)
-  // The Journal lists the day's first five in Today's order (today's three, then the rest; day-brief.tsx): this one moved
-  // to the top of your own order, so it is among them, as a person dragging it up on Today puts it.
-  await sql('update tasks set sort_order = -1 where link = ?', YT)
-  await go('day')
-  await wait(1500)
-  await h.locator(`[data-task-site="${YT}"]`).first().scrollIntoViewIfNeeded().catch(() => {})
-  check('7 Journal\'s "Today\'s tasks": the task shows with its icon', (await h.locator(`[data-task-site="${YT}"], [data-task-row] [data-task-link="${YT}"]`).count()) >= 1 && await noAddress(h))
-  if (process.env.SHOTS) await both(`${process.env.SHOTS}/bm4-journal`)
   await h.keyboard.press('Meta+k'); await wait(500)
   await h.keyboard.type('Rick talk', { delay: 20 }); await wait(1200)
   check('7 ⌘K: the task found shows its icon before its name', (await h.locator(`[data-search-at] [data-task-site="${YT}"], [data-row] [data-task-site="${YT}"]`).count()) >= 1)

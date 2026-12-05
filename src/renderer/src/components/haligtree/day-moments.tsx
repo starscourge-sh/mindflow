@@ -4,12 +4,11 @@ import { NowSlot } from './now-slot'
 import { StillWondering } from './questions-view'
 import { GettingStarted } from './getting-started'
 import { PowersLine } from './powers-view'
-import { CloseDayOffer } from './close-day'
 
 /**
  * What Home held that still matters, at the foot of today's page, under the
- * tasks: the one card that fits the moment (now-slot.tsx), ranked by how much
- * it belongs to right now (the evening's close, Sunday's week, what is new,
+ * writing: the one card that fits the moment (now-slot.tsx), ranked by how much
+ * it belongs to right now (Sunday's week, what is new,
  * then the steady ones; the next marked day is on the brief above), and the
  * time gone when it is switched on in Settings. Home's shelves of things opened and
  * kept are gone: ⌘K's Recent and the pages themselves hold them.
@@ -27,7 +26,8 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
         <div data-now={4.5} className="pt-2 empty:hidden"><StillWondering onOpen={open} className="list-out" /></div>
         <div className="pt-4 empty:hidden"><GettingStarted onOpen={open} onView={view} /></div>
         <div data-now={6} className="pt-3 empty:hidden"><PowersLine onView={view} /></div>
-        <div data-now={1} className="pt-3 empty:hidden"><CloseDayOffer /></div>
+        {/* "It is evening. Close the day" is Home's, as are Tasks › Today's button, ⌘K and the menu (the owner, 5 Dec: the
+            day page made lean). */}
       </NowSlot>
       {settings?.homeTimeGone === true && <div className="mt-6"><TimeGone heading={<h2 className="text-body font-semibold">Time gone</h2>} /></div>}
     </div>

@@ -104,8 +104,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
   // after one is restored, with a new key so the editor opens on them.
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   const [restored, setRestored] = useState<{ day: string; body: unknown; rev: number } | null>(null)
-  // The tasks today's brief lists, done or not: the Done list below leaves them to it.
-  const [listed, setListed] = useState<string[]>([])
   // The day's writing, once its editor is made: the caret goes in it as the page shows (CaretIn).
   const [writer, setWriter] = useState<Editor | null>(null)
   // The caption for the hour the page opened in: it never changes under your words.
@@ -163,7 +161,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const sections: [string, typeof Inbox, DayEntry[]][] = held
     // One caught and settled the same day stands once, under "Resolved": it stood under both, struck through in one (UI pass, 3 Dec).
     ? [['Captured', Inbox, held.captured.filter((entry) => !held.resolved.some((one) => one.id === entry.id && one.type === entry.type))], ['Resolved', CheckCircle2, held.resolved], ['Studied', Brain, held.studied],
-      ['Done', ListTodo, day === today ? held.done.filter((entry) => !(entry.type === 'task' && listed.includes(entry.id))) : held.done]]
+      ['Done', ListTodo, held.done]]
     : []
   // A day's long lists open at their first 50 rows, "Show more" bringing the next lot: a day of 5,000 notes drew every
   // row (each with its menu worked out) before the page showed, and its tasks took 40 seconds to appear (qa/day-scale.mjs).
@@ -283,8 +281,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           centred column, so they read as one sheet; the margins either side
           hold the brief's date and time. Other days keep their strip. */}
       <div className={day === today ? 'page-sheet mx-auto w-full px-5' : undefined}>
-      {/* Today: the day's name, then its writing, then its tasks (the brief), then what Home kept for the moment. */}
-      {day === today && <DayBrief day={day} onOpen={onOpen} onListed={setListed} between={
+      {/* Today: the day's name, then its writing, then what came back, then what Home kept for the moment. */}
+      {day === today && <DayBrief day={day} onOpen={onOpen} between={
         <div className="pt-6">
           <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
           <DayMarks key={`marks-${day}`} day={day} />

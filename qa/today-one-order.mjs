@@ -1,10 +1,10 @@
-// An everyday user's Today, read in its three places (the owner, 3 Dec, Tasks' Today beside the desk's Today sticky:
+// An everyday user's Today, read in its two places (the owner, 3 Dec, Tasks' Today beside the desk's Today sticky:
 // "why does the 2 list disagree"). Their day: today's three set (a plain task first, a task with a subtask, another),
 // a subtask under its task, and mixed priorities (an urgent one and a high one that are not in the three). They open
-// Tasks › Today, then the Journal's day, press its “Stick on the desktop”, and read the sticky.
-// The names stand in one order in all three: the three first, numbered, the subtask right under its task (never a
+// Tasks › Today, then ⌘K's “Stick Today on the desktop”, and read the sticky.
+// The names stand in one order in both: the three first, numbered, the subtask right under its task (never a
 // loose row), priority never pulling a task ahead of Today's own order. Each surface keeps its own cut, and says so on
-// screen: the Journal shows five and "N more in Today", the sticky counts late ones on its own line.
+// screen: the sticky counts late ones on its own line.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/today-one-order.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -53,18 +53,10 @@ try {
   check('Tasks › Today: the three first, the subtask right under its task', JSON.stringify(tasks.slice(0, 4)) === JSON.stringify([banner.id, catalog.id, extract.id, matus.id]), said(tasks.slice(0, 8)))
   check('Tasks › Today: the urgent and high ones after the three, in your order', tasks.indexOf(riaan.id) > tasks.indexOf(matus.id) && tasks.indexOf(llm.id) > tasks.indexOf(riaan.id), said(tasks))
 
-  // 2 The Journal's day.
-  await go('day'); await h.waitForTimeout(1500)
-  const journal = await ids(h, '[data-task-row][data-id]')
-  check('the Journal day: the three first, the subtask right under its task', JSON.stringify(journal.slice(0, 4)) === JSON.stringify([banner.id, catalog.id, extract.id, matus.id]), said(journal))
-  check('the Journal day: the same names in the same order as Tasks › Today', JSON.stringify(journal) === JSON.stringify(shared(tasks, journal)), `${said(journal)}  vs  ${said(shared(tasks, journal))}`)
-  const nested = await h.evaluate((id) => document.querySelector(`[data-task-row][data-id="${CSS.escape(id)}"]`)?.getAttribute('data-twig-of'), extract.id)
-  check('the Journal day: the subtask hangs under its task on the tree line', nested === catalog.id, String(nested))
-  const marks = await h.evaluate(() => [...document.querySelectorAll('[data-task-row] [data-three]')].map((one) => one.closest('[data-task-row]').dataset.id))
-  check('the Journal day numbers the same three', JSON.stringify(marks) === JSON.stringify([banner.id, catalog.id, matus.id]), said(marks))
-
-  // 3 Its “Stick on the desktop”, and the sticky.
-  await h.getByRole('button', { name: 'Stick on the desktop' }).first().click()
+  // 2 ⌘K's “Stick Today on the desktop”, and the sticky. (The Journal's day lists no tasks since 5 Dec: one place for them.)
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type('Stick Today on the desktop', { delay: 20 }); await h.waitForTimeout(900)
+  await h.keyboard.press('Enter')
   let sticky = null
   for (let i = 0; i < 40 && !(sticky = electron.windows().find((w) => w.url().includes('type=today'))); i++) await h.waitForTimeout(200)
   check('a Today sticky opens', !!sticky)

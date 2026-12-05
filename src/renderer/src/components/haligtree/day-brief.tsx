@@ -2,28 +2,20 @@ import { FoldTitle, useFolded } from './fold-title'
 import { isMorning } from '../../../../main/day-parts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
-import { byKeys } from '@/lib/motion'
-
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
-import { unloaded, useLive, haligtree, type Finished, type Item, type Settings, type Task } from '@/lib/haligtree'
-import { Rolling, Tip, quietly, toast } from './ui'
+import { unloaded, useLive, haligtree, type Item, type Settings, type Task } from '@/lib/haligtree'
+import { Tip, toast } from './ui'
 import { Rule } from './marks'
-import { stickOnDesktop } from './sticky-note'
 import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { NextMark } from './milestones'
-import { doneOnToday, onToday, todayInOrder, todaySaid } from '@/lib/tasks'
-import { useTodayHeard } from './day-list'
+import { onToday } from '@/lib/tasks'
 import { Branches } from './branches'
-import { RowMenu } from './row-menu'
-import { TaskLine, taskMenu, useTaskNow, type TaskNow } from './tasks-view'
-import { useTaskTime, type TaskTime } from './task-time'
-import { TomorrowBox } from './tomorrow-lines'
-import { frogOn } from '@/lib/day-plan'
+import { useTaskTime } from './task-time'
 import { useMacEvents } from '@/lib/mac-calendar'
 import { EventNotes } from './offers-about'
 import { DayTimeline } from './day-timeline'
@@ -38,7 +30,7 @@ import { ArrowRight } from '@/components/ui/icons'
 /**
  * The top of today's page, read like a morning paper: the day's picture with
  * its name across it and the date and time standing in the margins, one short
- * line on what the day holds, then today's tasks, tickable where they are,
+ * line on what the day holds (what is due: the tasks themselves are in Tasks › Today),
  * and whatever else has come back. All from what is already here; nothing is
  * asked of anyone. It scrolls away with the page, so writing below is never covered.
  */
@@ -55,21 +47,16 @@ const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) :
 /** A row under the tasks: a decision or experiment back, the deciding pass, an idea that keeps coming back, a clue, the review. */
 type Row = { key: string; mark: ReactNode; title: string; text: string; run: () => void; extra?: ReactNode }
 
-/** A task ticked here: kept in its place, struck through, with what to put back if it is unticked. */
-type Ticked = { task: Task; was?: Finished; /** Ticked with the pointer: its pen line is written, not just there. */ pen?: boolean }
 
-export function DayBrief({ day, onOpen, onListed, between }: {
+export function DayBrief({ day, onOpen, between }: {
   day: string
-  /** The day's writing, between the day's name and its tasks: what you write comes before what you do. */
+  /** The day's writing, under the day's name. */
   between?: ReactNode
   onOpen?: (type: string, id: string) => void
-  /** The tasks the brief lists, so the page below does not list them again. */
-  onListed?: (ids: string[]) => void
 }): React.JSX.Element {
-  // Folded by whoever would rather not see today's tasks here, kept from day to day.
-  const [tasksFolded, foldTasks] = useFolded('journal-tasks')
+  // Folded by whoever would rather not see what comes back here, kept from day to day.
+  const [backFolded, foldBack] = useFolded('journal-tasks')
   const now = useMinute()
-  const taskNow = useTaskNow()
   const taskTime = useTaskTime()
   // Today's weather, from the same source each capture's comes from; asked
   // again every half hour, and simply left out when off or offline.
@@ -98,8 +85,6 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   const coversRead = useCoversRead()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const tasks = useLive(haligtree.tasks, [] as Task[])
-  // Drawn again when Today's sort or its three change on Tasks, so its order never stays behind the page's.
-  useTodayHeard()
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
   const due = useLive(haligtree.dueCount, null as number | null)
   const reviews = due ?? 0
@@ -112,7 +97,6 @@ export function DayBrief({ day, onOpen, onListed, between }: {
     const ids = (await haligtree.recent(14)).filter((one) => one.type === 'capture' && !one.private).map((one) => one.id).slice(0, 80)
     return ids.length ? issues.repeats(ids) : {}
   }, {} as Record<string, Repeat>, [], ['capture', 'item'])
-  const [ticked, setTicked] = useState<Record<string, Ticked>>({})
   // The next marked day, said in the line when it is close.
   const marks = useMilestones(dayKey(now), dayjs(now).add(14, 'day').format('YYYY-MM-DD'))
   const coming = nextOf(marks, dayKey(now))
@@ -141,60 +125,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
   const clue = questions.filter((one) => !one.closedAt && !one.archivedAt && !one.private && one.clues > 0 && (one.updatedAt ?? '') >= week)
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0]
 
-  // Today's tasks: what is due or late, and those of them done today, so the
-  // count reads "2 / 4" and a tick stays where it was made. A routine ticked
-  // here moves on to its next day, so it is kept from the tick itself.
-  const doneToday = tasks.filter((task) => doneOnToday(task))
-  const byId = new Map(doneToday.map((task) => [task.id, task]))
-  for (const [id, one] of Object.entries(ticked)) if (!byId.has(id)) byId.set(id, one.task)
-  // In Tasks › Today's own order (lib/tasks.ts todayInOrder), the one the Today sticky lists by too: the frog, today's
-  // three in their numbered order, what is late, then today's in the page's sort, each subtask under its task (the
-  // owner, 3 Dec, the sticky beside Tasks: "why does the 2 list disagree").
-  const frog = frogOn(settings, today)
-  const order = todayInOrder(tasks, { frog, notify: settings?.notify, kept: [...byId.values()] })
-  const three = order.three
-  const todos = order.tasks
-  const struck = (task: Task): boolean => !!ticked[task.id] || task.status === 'done'
-  // With events on the calendar today, the tasks with a time go in one line with them, by the hour.
-  const inLine = lined ? todos.filter((task) => task.dueAt && !task.allDay && dayKey(task.dueAt) === today) : []
-  // Five, and a subtask still with its task: cut after a task, never between it and its subtasks.
-  const rest = todos.filter((task) => !inLine.includes(task) && !(order.nested.has(task.id) && inLine.some((one) => one.id === task.stepOf)))
-  const cut = rest.findIndex((task, at) => at >= 5 && !order.nested.has(task.id))
-  const shown = cut < 0 ? rest : rest.slice(0, cut)
-  const finished = todos.filter(struck).length
-  const listed = [...inLine, ...shown].map((task) => task.id).join(' ')
-  useEffect(() => onListed?.(listed ? listed.split(' ') : []), [listed, onListed])
-
-  const forget = (id: string): void => setTicked(({ [id]: _, ...rest }) => rest)
-  const tick = (task: Task): void => {
-    // Ticked here, what the tick gave back; done elsewhere, the same read off
-    // the task: its date and deadline as they were (a one-off keeps them),
-    // done at its completed time, and counted as told about, so opening it
-    // again does not set off an alert for something you are looking at.
-    const was = ticked[task.id]?.was ?? (task.status === 'done' && task.completedAt
-      ? { dueAt: task.dueAt, doneAt: task.completedAt, notifiedAt: new Date().toISOString(), deadlineAt: task.deadline }
-      : undefined)
-    if (was) {
-      chime('off')
-      forget(task.id)
-      void haligtree.undoneTask(task.id, was)
-      return
-    }
-    chime('done')
-    const pen = !byKeys()
-    setTicked((all) => ({ ...all, [task.id]: { task, pen } }))
-    void haligtree.doneTask(task.id).then((was) => {
-      setTicked((all) => ({ ...all, [task.id]: { task, was, pen } }))
-      const back = (): void => {
-        chime('undo')
-        forget(task.id)
-        void haligtree.undoneTask(task.id, was)
-      }
-      // The tick is in front of you; only the last one of the day is worth words.
-      if (finished + 1 === todos.length) toast('Done. That is everything for today', back)
-      else quietly(back)
-    })
-  }
+  // Today's tasks are not listed here (the owner, 5 Dec: "tasks feel like they are repeated on 2 different pages"): they
+  // live in Tasks › Today, and Home's "Next up" leads with them. The page says only, in its one line, what is due.
 
   // Below the tasks, what else has come back today, each a row of the same list.
   const prompt: Row | null = deciding ? {
@@ -330,9 +262,9 @@ export function DayBrief({ day, onOpen, onListed, between }: {
       </div>
       {/* The next marked day, counted down: a click changes it. */}
       <NextMark className="mt-3 -mx-1 px-1 py-1 hover:bg-foreground/[0.035]" />
-      {/* The day's events from your Mac's calendar, read only, in one line with the tasks that have a time. */}
+      {/* The day's events from your Mac's calendar, read only, and the day's focus sessions, by the hour. */}
       {lined && (
-        <DayTimeline events={mac.events} tasks={inLine} sessions={sessions} now={now} done={struck} pen={(task) => !!ticked[task.id]?.pen} onTick={tick} time={taskTime} />
+        <DayTimeline events={mac.events} tasks={[]} sessions={sessions} now={now} done={() => false} pen={() => false} onTick={() => undefined} time={taskTime} />
       )}
       {/* The next event's notes from your book, a line before it. */}
       {day === dayjs(now).format('YYYY-MM-DD') && <EventNotes events={mac.events} now={now} onOpen={(type, id) => onOpen?.(type, id)} />}
@@ -340,43 +272,13 @@ export function DayBrief({ day, onOpen, onListed, between }: {
       {between}
       {/* The day's own events, each a tap from a note about it. */}
       <DayEvents day={day} onOpen={onOpen} className="mt-8" />
-      {(shown.length > 0 || rows.length > 0) && (
+      {rows.length > 0 && (
         <section className="@container mf-hand-ruled relative mt-8 border-t border-border/70 pt-6">
           <Rule seed={day} />
-          {/* One column, on the page's own left edge as the words above and "For tomorrow" below: its heading over its
-              list, never a label column pushing the list off to the right. */}
+          {/* One column, on the page's own left edge as the words above: its heading over its list. */}
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <FoldTitle folded={tasksFolded} onToggle={foldTasks}><span className="text-lg leading-tight font-semibold text-foreground">{todos.length ? 'Today’s tasks' : 'Coming back to you'}</span></FoldTitle>
-                {todos.length > 0 && settings?.dayHints === true && (
-                  <p data-day-count className="text-sm tabular-nums" style={{ color: finished === todos.length ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }}>
-                    <Rolling text={todaySaid(todos.length - finished, finished)} by="word" />
-                  </p>
-                )}
-                {/* The same list as a sticky, ticked off on the desktop through the day. */}
-                {todos.length > 0 && (
-                  <button type="button" onClick={() => stickOnDesktop('today', 'today')}
-                    className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-                    Stick on the desktop
-                  </button>
-                )}
-              </div>
-            </div>
-            {!tasksFolded && <Branches kids><ul className="min-w-0 divide-y divide-border/50">
-              {shown.map((task) => (
-                <TaskRow key={task.id} task={task} first={task.id === frog} done={struck(task)} onTick={() => tick(task)} now={taskNow} time={taskTime} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : undefined}
-                  twig={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined} trunk={order.parents.has(task.id)} />
-              ))}
-              {rest.length > shown.length && (
-                <li>
-                  <button type="button" onClick={() => (chime('open'), window.api.openInHome('view', 'today'))}
-                    className="flex w-full items-center gap-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground">
-                    <span aria-hidden className="w-[1.125rem] shrink-0" />
-                    {num(rest.length - shown.length)} more in Today <ArrowRight className="size-3.5" />
-                  </button>
-                </li>
-              )}
+            <FoldTitle folded={backFolded} onToggle={foldBack}><span className="text-lg leading-tight font-semibold text-foreground">Coming back to you</span></FoldTitle>
+            {!backFolded && <Branches kids><ul className="min-w-0 divide-y divide-border/50">
               {rows.map((row) => (
                 <li key={row.key} className="py-3">
                   <button type="button" onClick={() => (chime('open'), row.run())} className="group/row flex w-full items-start gap-3 text-left">
@@ -393,26 +295,8 @@ export function DayBrief({ day, onOpen, onListed, between }: {
           </div>
         </section>
       )}
-      {/* In the evening: tomorrow written down before bed, a task a line (tomorrow-lines.tsx). */}
-      <TomorrowBox className="mt-8" />
+      {/* "For tomorrow" is written in Tasks › Today and in Close the day, never here as well (the owner, 5 Dec). */}
     </div>
   )
 }
 
-/**
- * A task as Tasks draws it (tasks-view.tsx TaskLine): the same tick, today's three numbered under it, the same small
- * line with its date chip, priority, project and tags. A second look here (bold, "Today, any time", no numbers) read
- * as another kind of thing (the user, 23 Nov).
- */
-function TaskRow({ task, first, done, onTick, now, time, rank, twig, trunk }: { task: Task; first?: boolean; done: boolean; onTick: () => void; now: TaskNow; time: TaskTime; /** Its place among today's three, if one of them. */ rank?: number
-  /** Drawn under its task, on the tree line: that task's id. */ twig?: string; /** Its subtasks hang under it now. */ trunk?: boolean }): React.JSX.Element {
-  // The menu every task has: a focus session, done, when (tasks-view.tsx).
-  const open = (): void => (chime('open'), window.api.openInHome('task', task.id))
-  return (
-    <RowMenu items={() => taskMenu(task, { open, complete: onTick, now })}>
-      <li data-task-row data-id={task.id} data-twig-id={trunk ? task.id : undefined} data-twig-of={twig} className={`group relative flex items-start gap-3 rounded-md py-2 ${twig ? 'ml-7' : ''}`}>
-        <TaskLine task={task} rank={rank ?? 0} going={done && task.status !== 'done'} frog={first} time={time} onTick={onTick} onRow={open} />
-      </li>
-    </RowMenu>
-  )
-}

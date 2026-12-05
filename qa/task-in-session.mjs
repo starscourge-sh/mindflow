@@ -710,28 +710,9 @@ try {
   // nothing of the row moved as it came, and the time last in the row's small line, or in its name's tip where it has none.
 
   if (PART.includes('journal')) await part('the Journal’s day, whole', async () => {
-    // Today by the hour: a task with a time today is drawn in the day's line, not in the list of the day's tasks.
+    // The day no longer lists tasks, by the hour or in a list (the owner, 5 Dec): Tasks and Home do. What is done stays in its record.
     await go('day')
     await wait(1500)
-    const line = `li[data-line-task="${T}"]`
-    const lineParts = { name: '[data-task-title]', lead: '[data-task-tick]' }
-    const lineBefore = await rowIn(h, line, lineParts)
-    let said = await inSession(T)
-    const inLine = await rowIn(h, line, lineParts)
-    check('1 the Journal’s day, “Today by the hour”: a task with a time has the dot in the page’s margin, level with its tick, nothing moved, and its time last in its small line', !!inLine?.dot && inLine.dot.w === 6 && inLine.seen && inLine.dot.x >= 2 && inLine.dot.r <= inLine.lead.x - 2 && Math.abs(inLine.dot.cy - inLine.lead.cy) < 3 && inLine.still === lineBefore?.still && inLine.spent === `${said} so far` && inLine.spentLast, JSON.stringify({ inLine, before: lineBefore?.still, said }))
-    await snap('the day, by the hour', h, line)
-    await over()
-    // “Today’s tasks”: a task with no time stays in the list under the line; whichever open one it shows first.
-    const todaysName = await h.evaluate(() => { const li = [...document.querySelectorAll('li:not([data-line-task])')].find((one) => one.querySelector('[data-task-meta]') && one.querySelector('[data-task-tick]')?.getAttribute('aria-checked') === 'false'); li?.setAttribute('data-t1', 'todays'); return li?.querySelector('[data-task-title]')?.textContent ?? null })
-    const K = todaysName && (await v('tasks')).find((one) => one.status === 'open' && one.title.includes(todaysName))
-    const todays = 'li[data-t1="todays"]'
-    const todaysBefore = await rowIn(h, todays, lineParts)
-    said = K ? await inSession(K.id) : ''
-    const inTodays = await rowIn(h, todays, lineParts)
-    // The row is Tasks' own row now (tasks-view.tsx TaskLine, 25 Nov): the dot stands under the tick, where the day's numbers stand, as in Tasks.
-    check('1 the Journal’s day, “Today’s tasks”: Tasks’ row, the dot under its tick where the day’s numbers stand, nothing moved, and its time last in its small line', !!K && !!inTodays?.dot && inTodays.seen && Math.abs(inTodays.dot.x + inTodays.dot.w / 2 - (inTodays.lead.x + inTodays.lead.w / 2)) < 1.5 && inTodays.dot.y >= inTodays.lead.b - 1 && inTodays.still === todaysBefore?.still && (inTodays.spent === `${said} so far` || inTodays.spent?.startsWith(`${said} of `)) && inTodays.spentLast, JSON.stringify({ name: todaysName, inTodays, before: todaysBefore?.still, said }))
-    await snap('the day, its tasks', h, todays)
-    await over()
     // What was done: its line in the day's log, and its row in “Done” (or struck in the day's tasks), say its final time.
     await v('task:done', E)
     await wait(900)
@@ -751,7 +732,7 @@ try {
     const ahead = `[data-day-ahead] [data-pick="task:${D}"]`
     const aheadParts = { name: '.truncate', lead: 'svg' }
     const aheadBefore = await rowIn(h, ahead, aheadParts)
-    said = await inSession(D)
+    let said = await inSession(D)
     const onAhead = await rowIn(h, ahead, aheadParts)
     check('1 the Journal, a day ahead, “Planned”: the dot stands before the row’s mark in the room its own edge gives, level with it, nothing moved, and the time is last in the row', !!onAhead?.dot && onAhead.dot.w === 6 && onAhead.seen && onAhead.dot.x >= onAhead.row.x + 2 && onAhead.dot.r <= onAhead.lead.x - 2 && Math.abs(onAhead.dot.cy - onAhead.lead.cy) < 3 && onAhead.still === aheadBefore?.still && onAhead.spent === `${said} so far` && onAhead.lastInRow, JSON.stringify({ onAhead, before: aheadBefore?.still, said }))
     await snap('a day ahead', h, ahead)
