@@ -14,6 +14,8 @@ import { useReading } from './reads-in'
 export const decoded = new Set<string>()
 /** Each picture's shape (width over height), known once it is decoded. */
 const shapes = new Map<string, number>()
+/** Each picture's own width in pixels, so a small one (a logo) is never blown up past it. */
+const widths = new Map<string, number>()
 /** Each picture's decode, started once, as soon as a place picks it. */
 const warming = new Map<string, Promise<boolean>>()
 /**
@@ -34,7 +36,7 @@ export function warm(url: string): Promise<boolean> {
     done = image.decode().then(
       () => {
         decoded.add(url)
-        if (image.naturalHeight) shapes.set(url, image.naturalWidth / image.naturalHeight)
+        if (image.naturalHeight) (shapes.set(url, image.naturalWidth / image.naturalHeight), widths.set(url, image.naturalWidth))
         if (image.naturalWidth * image.naturalHeight <= HELD_PIXELS) held.set(url, image)
         const oldest = held.size > HELD ? held.keys().next().value : undefined
         if (oldest !== undefined) (held.delete(oldest), decoded.delete(oldest), warming.delete(oldest))
@@ -87,7 +89,7 @@ export function useMade(key: string | null | undefined, make: () => Promise<stri
  * `WAIT` (and while `waiting`, for what says which picture it is), and
  * `late` once that is spent, the only time a stand-in should show.
  */
-export function useDecoded(url: string | null | undefined, waiting = false): { ready: boolean; late: boolean; shape: number | null } {
+export function useDecoded(url: string | null | undefined, waiting = false): { ready: boolean; late: boolean; shape: number | null; width: number | null } {
   const [, redraw] = useState(0)
   const [late, setLate] = useState<string | null>(null)
   if (url) void warm(url)
@@ -100,5 +102,5 @@ export function useDecoded(url: string | null | undefined, waiting = false): { r
     void warm(url).then(() => !gone && (clearTimeout(budget), redraw((n) => n + 1)))
     return () => void ((gone = true), clearTimeout(budget))
   }, [url])
-  return { ready, late: !!url && late === url, shape: url ? (shapes.get(url) ?? null) : null }
+  return { ready, late: !!url && late === url, shape: url ? (shapes.get(url) ?? null) : null, width: url ? (widths.get(url) ?? null) : null }
 }

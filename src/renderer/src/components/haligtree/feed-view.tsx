@@ -172,8 +172,22 @@ const CursorRing = ({ on }: { on: boolean }): React.JSX.Element | null =>
 /** What ⌘Z takes back in the Feed: the last quiz card graded, as Review's ⌘Z takes back its last grade. */
 const quizUndo: { current: (() => void) | null } = { current: null }
 
-/** Each post's picture's width over its height, once seen. */
+/** Each post's picture's width over its height, and its own width in pixels, once seen. */
 const SHAPES = new Map<string, number>()
+const WIDTHS = new Map<string, number>()
+
+/**
+ * How a post's picture sits, as a reader app sets one: only a wide photo of some size spans the post (cropped at
+ * 18rem tall, from its top). Anything else is shown whole at its own shape, at most 18rem tall and never wider than
+ * its own pixels: a logo stays logo-sized, a tall app screenshot stands as a narrow page at the left instead of a
+ * full-width strip of its top (the owner, 25 Nov: "brand logos as huge heroes, tall app screenshots").
+ */
+function pictureFit(shape: number | null, width: number | null): { hero: boolean; style: CSSProperties | undefined } {
+  if (!shape) return { hero: true, style: undefined }
+  if (shape >= 1.2 && (width === null || width >= 480)) return { hero: true, style: { aspectRatio: String(shape) } }
+  const most = [`100%`, `${(18 * shape).toFixed(3)}rem`, ...(width ? [`${width}px`] : [])]
+  return { hero: false, style: { aspectRatio: String(shape), width: `min(${most.join(', ')})` } }
+}
 
 const REACTIONS: { value: Reaction; label: string; tip: string; icon: typeof Heart; cue: Cue; said: string }[] = [
   { value: 'like', label: 'Like', tip: 'Like: more of this, it comes back sooner', icon: Heart, cue: 'promote', said: 'You liked it today' },
@@ -658,10 +672,12 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   // Its width over its height, once loaded: it fills the post's width unless that would make it taller than 720px.
   // Kept per picture, so a post drawn again (back from a thread) has its height at once and nothing below it moves.
   const [kept, setShapeNow] = useState<number | null>(() => SHAPES.get(post.id) ?? null)
-  const setShape = (value: number | null): void => (value && SHAPES.set(post.id, value), setShapeNow(value))
+  const [keptWidth, setWidth] = useState<number | null>(() => WIDTHS.get(post.id) ?? null)
+  const setShape = (value: number | null, width: number): void => (value && (SHAPES.set(post.id, value), WIDTHS.set(post.id, width)), setShapeNow(value), setWidth(width || null))
   // Decoded before the Feed is first drawn, a moment at most: its shape known, so it is there at its size in the first frame.
   const decoded = useDecoded(picture, !thumbsRead())
   const shape = kept ?? decoded.shape
+  const fit = pictureFit(shape, keptWidth ?? decoded.width)
   // What you chose shows at once; the Feed's next read says the same.
   const [chosen, setChosen] = useState<Reaction | null>(post.react)
   useEffect(() => setChosen(post.react), [post.react])
@@ -847,16 +863,16 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           {post.restack && <Quoted note={post.restack} onOpen={() => onOpenOther(post.restack!.type, post.restack!.id)} />}
           {card && <LinkCard card={card} />}
           {/* Its picture still on its way, drawn before: its room kept, so the posts below never move. */}
-          {!picture && shape && !broken && first !== card?.image && <div aria-hidden data-feed-picture-room className="mt-1 max-h-72 w-full rounded-xl border bg-accent/40" style={{ aspectRatio: String(shape) }} />}
+          {!picture && shape && !broken && first !== card?.image && <div aria-hidden data-feed-picture-room className={cn('mt-1 max-h-72 rounded-xl border bg-accent/40', fit.hero && 'w-full')} style={fit.style} />}
           {picture && !broken && (
-            // The full width of the post at the picture's own shape, but never taller than 18rem: a screenshot of a
-            // whole window took most of the screen (the owner, 25 Nov). A taller one shows its top, cropped at the
-            // sides as little as it can; clicked, the whole picture opens in the viewer as one in a note does.
-            <button type="button" data-feed-picture aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))}
-              className={cn('mt-1 block max-h-72 w-full overflow-hidden rounded-xl border bg-accent/40', LOOKABLE)} style={shape ? { aspectRatio: String(shape) } : undefined}>
+            // A wide photo: the full width of the post, never taller than 18rem (a screenshot of a whole window took
+            // most of the screen, the owner, 25 Nov), its top kept when cropped. Anything else whole at its own shape
+            // and size (pictureFit). Clicked, the whole picture opens in the viewer as one in a note does.
+            <button type="button" data-feed-picture data-feed-picture-fit={fit.hero ? 'wide' : 'whole'} aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))}
+              className={cn('mt-1 block max-h-72 overflow-hidden rounded-xl border bg-accent/40', fit.hero && 'w-full', LOOKABLE)} style={fit.style}>
               <img data-look src={picture} alt="" decoding="async" draggable={false} onError={() => setBroken(true)}
-                onLoad={(event) => setShape(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight || null)}
-                className={cn('block w-full object-cover object-top', shape ? 'h-full' : 'h-auto')} />
+                onLoad={(event) => setShape(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight || null, event.currentTarget.naturalWidth)}
+                className={cn('block w-full object-top', fit.hero ? 'object-cover' : 'object-contain', shape ? 'h-full' : 'h-auto')} />
             </button>
           )}
         </div>

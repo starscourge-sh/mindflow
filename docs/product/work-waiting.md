@@ -269,7 +269,7 @@ The owner's screenshots for it were copied to the session scratchpad (`shots25/`
 - **In progress:** 32 the drop's landing (frames show one frame of old offsets and a card that vanishes; fixing in sortable/carry).
 - **Not fixed:** 28 sticky guide lines that move while aligning (needs a real window drag); 33 "Maximum update depth" while typing in the box (not reproduced; windows now log where they broke to main-errors.log).
 - **Answered only:** 20 Desmos-style graphs (have: several formulas, implicit curves, sliders; missing: points, tables, inequalities, polar; "Explain this graph" would be one Writing help row, about a day); 31 shadcn code block (don't adopt; add a file name row and line numbers to ours).
-- **Leftovers:** Feed brand logos as huge heroes, tall app screenshots, tasks shown as notes; "Another picture" does nothing on a page with its own cover; Goals rows not yet one island like Month's.
+- **Leftovers:** "Another picture" does nothing on a page with its own cover. **[done 5 Dec]** Feed brand logos as huge heroes and tall app screenshots: only a wide photo spans a post now; a logo shows at its own size and a tall screenshot whole as a narrow page at the left (feed-view.tsx pictureFit). Tasks shown as notes: done 27 Nov (b2b9a52df). Goals rows as one island like Month's: done 27 Nov (item 99, checked 5 Dec on the owner's book).
 
 ## 1. Approved today: go
 
