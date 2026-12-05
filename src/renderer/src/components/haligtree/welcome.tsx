@@ -93,6 +93,7 @@ const capsOf = (keys: string): string[] => keys.match(/[⌃⌥⇧⌘]|[^⌃⌥�
  * since the words stay up and are read on while the demo plays. Never under
  * 1.2s, and never so long the page looks stuck.
  */
+// `words`: everything over the stage that is read first, the small tag over the title included.
 const glance = (words: string): number => Math.max(1200, leadMs(words) - 300)
 /** The window's size, kept fresh: the keycaps and the dial are sized to it. */
 function useWindowSize(): { width: number; height: number } {
@@ -1328,7 +1329,7 @@ function catchBeats(): Beat<CatchState>[] {
     const run = typed<CatchState>(whole, t + 200, (sofar) => ({ box: { ...EMPTY_BOX, item, typing: true, ...at(sofar) } }), random, 0.85, cap)
     beats.push({ at: t, to: { box: { ...EMPTY_BOX, item, typing: true } } }, ...run.beats)
     const then = { ...EMPTY_BOX, item, ...at(whole), ...sorted }
-    // The first is looked at a breath longer: the keys' line (KEYS_SAID, fifteen words) goes with it, and was gone a few
+    // The first is looked at a breath longer: the keys' line (KEYS_SAID, thirteen words) goes with it, and was gone a few
     // tenths of a second before a reader had read it to its end (qa/welcome-read.mjs).
     const read = run.end + (item === CAUGHT[0] ? 850 : 450)
     let sent = read + 150
@@ -1367,7 +1368,7 @@ const AHA: Partial<Record<Kind, [string, string]>> = {
   quote: ['Kept with its source.', `${APP_NAME} read who said it, and where.`],
   todo: ['And if it is a plan…', `Dated for ${STORY_DAY}, at ${clock(dayjs().hour(20).minute(0).toDate())}, on your list.`]
 }
-const KEYS_SAID: [string, string] = ['Just watch first.', 'See how it reads what you write. Then it is your turn.']
+const KEYS_SAID: [string, string] = ['Watch first.', 'See how it reads what you write, then it is your turn.']
 /** Catch's line: what the box is and what it does that others do not. No keys in it: they are on the stage, to watch. */
 const CATCH_BOX = 'Quick capture opens over any app and'
 const CATCH_SHINE = 'reads what you wrote'
@@ -1440,7 +1441,7 @@ function CatchChapter({ play, report, state, onState, setup, turn, mine }: { pla
   useKeyChanges()
   const [beats] = useState(catchBeats)
   // The keys press once the words over them are glanced at: nothing moves on the stage while they are.
-  const show = useScript<CatchState>({ keys: true, down: [], box: null, filled: [], said: [], kinds: false, aha: 'keys' }, beats, play, 1, glance(`Catch it before it goes. ${CATCH_BOX} ${CATCH_SHINE}${CATCH_TAIL} ${forYou(setup, 'catch')}`))
+  const show = useScript<CatchState>({ keys: true, down: [], box: null, filled: [], said: [], kinds: false, aha: 'keys' }, beats, play, 1, glance(`Quick capture Catch it before it goes. ${CATCH_BOX} ${CATCH_SHINE}${CATCH_TAIL} ${forYou(setup, 'catch')}`))
   useReport(report, show.done, show.settle, show.part)
   const s = show.state
   const [choosing, setChoosing] = useState(false)
@@ -1608,7 +1609,7 @@ function writeBeats(): Beat<FlowShot>[] {
 
 function WriteChapter({ play, report, setup }: { play: boolean; report: (now: Reel) => void; setup?: Setup }): React.JSX.Element {
   const [beats] = useState(writeBeats)
-  const show = useScript<FlowShot>(FLOW_START, beats, play, 1, glance(`${WRITE_TITLE} ${WRITE_LINE.split('. ')[0]}.`))
+  const show = useScript<FlowShot>(FLOW_START, beats, play, 1, glance(`Writing ${WRITE_TITLE} ${WRITE_LINE.split('. ')[0]}.`))
   useReport(report, show.done, show.settle, show.part)
   return (
     <>
@@ -1645,7 +1646,7 @@ const BACK_BEATS: Beat<BackShot>[] = [
 ]
 
 function RememberChapter({ play, report, setup }: { play: boolean; report: (now: Reel) => void; setup?: Setup }): React.JSX.Element {
-  const show = useScript<BackShot>(BACK_START, BACK_BEATS, play, 1, glance(`${BACK_TITLE} ${BACK_LINE} ${forYou(setup, 'remember')}`))
+  const show = useScript<BackShot>(BACK_START, BACK_BEATS, play, 1, glance(`Coming back ${BACK_TITLE} ${BACK_LINE} ${forYou(setup, 'remember')}`))
   useReport(report, show.done, show.settle, show.part)
   return (
     <>
@@ -1687,7 +1688,7 @@ const TOUR_LINE = 'Each plays in turn. Click one to watch it again.'
 function TourChapter({ play, report }: { play: boolean; report: (now: Reel) => void }): React.JSX.Element {
   // Nothing here to wait for: the tiles play on their own, and Continue is ready from the start.
   useReport(report, true, () => undefined)
-  return <Split words={<Words tag="Out of the box" title={TOUR_TITLE} still={!play} done>{TOUR_LINE}</Words>}><Tiles still={still()} wait={play ? glance(`${TOUR_TITLE} ${TOUR_LINE}`) : 0} /></Split>
+  return <Split words={<Words tag="Out of the box" title={TOUR_TITLE} still={!play} done>{TOUR_LINE}</Words>}><Tiles still={still()} wait={play ? glance(`Out of the box ${TOUR_TITLE} ${TOUR_LINE}`) : 0} /></Split>
 }
 
 const GRANTS_LINE = 'Grant any now, or later in “Settings”.'
@@ -1779,7 +1780,7 @@ const DIAL_NOTE = 'Rain on the train window, and everyone quiet.'
 
 function DialChapter({ play, report, onPick, mine, tag }: { play: boolean; report: (now: Reel) => void; onPick: (theme: Theme) => void; mine: CaptureMeta | null; tag: string }): React.JSX.Element {
   const [say, setSay] = useState<string | undefined>()
-  const show = useScript<DialState>({ ticks: 0 }, DIAL_BEATS, play, 1, glance(`Make it yours. ${DIAL_LINE}`))
+  const show = useScript<DialState>({ ticks: 0 }, DIAL_BEATS, play, 1, glance(`${tag} Make it yours. ${DIAL_LINE}`))
   // Turned by you: the call to do it stops.
   const [turned, setTurned] = useState(false)
   // The theme you came with. The demo's ticks only show it off: leave before you
@@ -1938,7 +1939,7 @@ function NameChapter({ play, report, onNext, save }: { play: boolean; report: (n
   const [drawn] = useState(() => drawBookName())
   // The book comes once the page's words have been glanced at (as Catch's keys press, Write's demo starts).
   const [bookBeats] = useState(() => [{ at: 0, to: { up: false } }, { at: 1, to: { up: true } }])
-  const booked = useScript<{ up: boolean }>({ up: !play }, bookBeats, play, 1, glance(`Name your book. ${NAME_LINE}`))
+  const booked = useScript<{ up: boolean }>({ up: !play }, bookBeats, play, 1, glance(`Your book Name your book. ${NAME_LINE}`))
   const [rise, setRise] = useState<'wait' | 'go' | undefined>(play ? 'wait' : undefined)
   const [typed, setTyped] = useState<string | null>(null)
   // A drawn name tried on: in the field, never saved unless you go on with it.

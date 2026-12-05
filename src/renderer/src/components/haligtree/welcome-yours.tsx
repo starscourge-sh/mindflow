@@ -60,6 +60,10 @@ export function ColourChoices(): React.JSX.Element | null {
 }
 
 /** The sidebar: Settings' own three choices (settings-show.tsx), its look, its side and its style. */
+// The bars' samples run on their own (the dinosaur's ground slides by): an idle loop, as a floating card is, not a
+// demo playing while the page's words are read ([data-float], qa/welcome-read.mjs).
+const idleBars = barChoices.map((one) => ({ ...one, show: <span data-float className="contents">{one.show}</span> }))
+
 export function SidebarChoices(): React.JSX.Element | null {
   const settings = useSettings()
   if (!settings) return null
@@ -90,7 +94,7 @@ export function CoverChoices(): React.JSX.Element | null {
         <Switch aria-label="Torn edges" checked={settings.coverTorn !== false} onCheckedChange={(coverTorn) => set({ coverTorn })} />
       </label>
       <Group name="Progress bars" line="How every bar that fills is drawn, from goals to Getting started.">
-        <Choices label="Progress bars" min="5.75rem" options={barChoices} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />
+        <Choices label="Progress bars" min="5.75rem" options={idleBars} on={(id) => id === (settings.progressBars ?? 'line')} pick={(progressBars) => set({ progressBars: progressBars as Settings['progressBars'] })} />
       </Group>
     </div>
   )
@@ -190,7 +194,8 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
           <span className="flex items-center gap-[0.5em]">
             <span className="flex size-[1.2em] items-center justify-center rounded-full" style={{ background: 'var(--primary)' }}><Check className="size-[0.85em] text-primary-foreground" strokeWidth={3} /></span>
             <span className="text-muted-foreground line-through">Finish chapter three</span>
-            <span className="ml-auto font-medium" style={{ color: 'var(--primary)' }}>3 to review</span>
+            {/* The app's own lit count, drawn as Home draws it: the accent the page above is about. */}
+            <span data-accent-ok className="ml-auto font-medium" style={{ color: 'var(--primary)' }}>3 to review</span>
           </span>
           <span className="grid grid-cols-[1.4fr_1fr] gap-[0.8em]">
             <span className="flex flex-col gap-[0.3em] rounded-[0.5em] bg-accent/60 px-[0.9em] py-[0.7em]">

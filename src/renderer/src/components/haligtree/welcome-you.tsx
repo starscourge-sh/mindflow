@@ -114,7 +114,7 @@ const USE_SAID: Record<Use, string> = { study: 'studying', work: 'work', writing
 /** For someone coming from each tool: one habit that carries over. Advice, not something set up, so it is shown apart from the ticks. */
 const FROM_SAID: Record<string, string> = {
   Anki: 'Cards still wait longer each time you remember them, and each one keeps the note it came from.',
-  Obsidian: 'Type [[ or @ to link notes, and “Map” draws how they connect.',
+  Obsidian: 'Type [[ or @ to link notes, and “Map” draws every note and its links.',
   Notion: 'Type / for headings, tables and more, as you are used to.',
   Todoist: 'Type a task with its day, like “call Sam friday 3pm”, and it lands on that day.',
   // Quick capture is opened, sent and put away the way Raycast is (App.tsx: ⌘↵ sends, the box is put away and the app you came from has the focus again). No import from Raycast is claimed: there is none.
@@ -449,7 +449,7 @@ function Chips({ children }: { children: ReactNode }): React.JSX.Element {
 function Slip({ head, said, caption, example, still }: { head: string; said: ReactNode; caption: string; example: boolean; still: boolean }): React.JSX.Element {
   return (
     <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-start gap-4"
-      initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { duration: 0.7, ease: [0.42, 0, 0.58, 1] as const, delay: 0.35 }}>
+      initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { duration: 0.5, ease: [0.42, 0, 0.58, 1] as const, delay: 0.1 }}>
       <Float hold={false}>
         <div className="w-full -rotate-1 rounded-[8px] bg-popover px-5 py-4 shadow-(--mf-panel-shadow) transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>
           <p className="text-[0.8125rem] font-semibold text-(--mf-wl-body)">{head}</p>

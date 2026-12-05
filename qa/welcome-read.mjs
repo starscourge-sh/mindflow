@@ -334,8 +334,10 @@ try {
       const keysOk = keys.join(',') === '1'
       if (!keysOk) failed++
       console.log(`${keysOk ? 'PASS' : 'FAIL'} Ready's one choice is keyed 1  (${keys.join(', ')})`)
-      await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
-      const opened = await h.evaluate(() => !document.querySelector('.mf-welcome'))
+      // The book opens at once; the welcome's own ending (its paper fading as the window grows, up to 3.2s in
+      // welcome.tsx, leave) plays on over it, so it is given that long to go, never judged mid-fade.
+      await h.keyboard.press('Enter')
+      const opened = await h.waitForFunction(() => !document.querySelector('.mf-welcome'), null, { timeout: 5000 }).then(() => true, () => false)
       if (!opened) failed++
       console.log(`${opened ? 'PASS' : 'FAIL'} on Ready, ↵ opens the book  (welcome ${opened ? 'gone' : 'still up'})`)
       break
