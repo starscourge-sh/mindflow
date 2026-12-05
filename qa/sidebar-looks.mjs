@@ -86,6 +86,11 @@ try {
   await h.waitForTimeout(500)
   check('the Library tab shows Library\'s pages as rows', (await h.$$('[data-side-tab-panel="library"] [data-side-row]')).length > 0)
   check('the Library tab is the one picked', (await h.getAttribute('[data-top-tab="library"]', 'aria-selected')) === 'true')
+  // Tags has a page of its own: its tab opens that page and leaves the sidebar as it was, never a few tags in the
+  // sidebar (the owner, 5 Dec: "files, recent and tags should just take me to the page").
+  await h.click('[data-top-tab="tags"]')
+  await h.waitForTimeout(600)
+  check('the Tags tab opens the Tags page, the sidebar still on Library', (await h.getAttribute('[data-top-tab="tags"]', 'aria-selected')) === 'true' && (await h.$$('[data-side-tab-panel="tags"]')).length === 0 && (await h.$$('[data-side-tab-panel="library"]')).length === 1)
   // One home each: a page under the Library tab is no icon in the ribbon as well.
   const underLibrary = await h.$$eval('[data-side-tab-panel="library"] [data-side-row]', (all) => all.map((one) => one.getAttribute('aria-label')))
   const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))

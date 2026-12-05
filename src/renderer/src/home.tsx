@@ -654,6 +654,9 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
   )
 })
 
+/** Top tabs that open their own page instead of showing rows in the sidebar: Files and Tags. */
+const PAGE_TABS = ['media', 'tags']
+
 export function Home(): React.JSX.Element {
   // Escape in a note lets go of the note, and never goes back: ⌘[ does.
   useEscapeLeavesEditor()
@@ -1586,7 +1589,10 @@ export function Home(): React.JSX.Element {
   const tops = narrow || quiet ? [] : placesIn(settings, 'top')
   // The top's tab picked, kept across launches; the first while the one kept is not at the top.
   const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })
-  const sideTab = tops.some((one) => one.id === tabKept) ? tabKept : tops[0]?.id
+  // A top tab with a page of its own (Files, Tags) opens that page, never a few rows of it in the sidebar (the owner,
+  // 5 Dec: "files, recent and tags should just take me to the page, not show one or a few items in the sidebar").
+  const panels = tops.filter((one) => !PAGE_TABS.includes(one.id))
+  const sideTab = panels.some((one) => one.id === tabKept) ? tabKept : panels[0]?.id
   const pickTab = (id: string): void => { chime('tap'); keepTab(id); try { localStorage.setItem('sidebar:tab', id) } catch { /* this run only */ } }
   // A place carried from its home: the others take it when let go on them (place-homes.tsx homePlaces), and an empty
   // ribbon or top opens while it is carried, so there is somewhere to put it.
@@ -2382,13 +2388,14 @@ export function Home(): React.JSX.Element {
       {tops.length === 0 && <span data-home-slot="top" aria-hidden className="h-6 w-7 rounded-md border border-dashed border-foreground/25" />}
       <SortableList axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', homedIds, nameOfHomed)} places={homeDrops}>
         {(items) => items.map((one) => {
-          const on = one.id === sideTab
+          const page = PAGE_TABS.includes(one.id)
+          const on = page ? view.id === one.id : one.id === sideTab
           return (
             <SortableRow key={one.id} id={one.id} grip={false}>
               <RowMenu items={() => moveItems(settings, one)}>
                 <span className="flex">
                   <Tip label={one.label}>
-                    <button type="button" role="tab" aria-selected={on} aria-label={one.label} data-top-tab={one.id} onClick={() => !on && pickTab(one.id)}
+                    <button type="button" role="tab" aria-selected={on} aria-label={one.label} data-top-tab={one.id} data-top-tab-page={page ? '' : undefined} onClick={() => page ? (chime('tap'), open('view', one.id)) : !on && pickTab(one.id)}
                       className="relative flex h-6 w-7 cursor-pointer items-center justify-center rounded-md transition-[scale] duration-100 active:scale-[0.94]">
                       {on && <motion.span layoutId="top-tab-lit" transition={spring.moderate} className={`absolute inset-0 ${SEG_LIT}`} />}
                       <span className="relative flex"><PlaceIcon place={one} full={on} /></span>
