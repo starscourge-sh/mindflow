@@ -142,8 +142,8 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
       className={`relative isolate aspect-[16/10] w-full overflow-hidden [container-type:inline-size] rounded-[14px] border border-foreground/10 bg-accent shadow-(--mf-panel-shadow) ${big ? 'max-w-[52rem]' : 'max-w-[40rem]'}`}>
       <div className={`absolute inset-0 flex gap-[clamp(4px,1%,8px)] p-[clamp(4px,1%,8px)] text-[clamp(0.5625rem,1.15cqi,0.75rem)] ${right ? 'flex-row-reverse' : ''}`}>
         {notes && (
-          <motion.div {...glide} data-on-frame="" className="flex w-[5%] shrink-0 flex-col items-center gap-[0.9em] pt-[2.6em] text-muted-foreground">
-            {ROWS.slice(0, 6).map((row) => <row.icon key={row.id} className="size-[1.15em]" strokeWidth={1.8} />)}
+          <motion.div {...glide} data-on-frame="" className="flex w-[6.5%] shrink-0 flex-col items-center gap-[1.1em] pt-[2.6em] text-muted-foreground">
+            {ROWS.slice(0, 6).map((row) => <row.icon key={row.id} className="size-[1.6em]" strokeWidth={1.8} />)}
           </motion.div>
         )}
         <motion.aside {...glide} data-on-frame={island ? undefined : ''}

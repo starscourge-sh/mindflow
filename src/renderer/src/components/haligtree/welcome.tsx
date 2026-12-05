@@ -1665,14 +1665,14 @@ const shining = (said: string): ReactNode => parts(said).map((part, i) => (part.
  * A step in two parts, as one: its words in a column on the left (the tag, the title, one line), and on the
  * right what it is about, shown rather than told (welcome-steps.tsx). One column on a narrow window.
  */
-function Split({ words, children, fit = false }: { words: ReactNode; children: ReactNode; /** The right side is one object at its own size (Name it's card): the words take the rest. */ fit?: boolean }): React.JSX.Element {
+function Split({ words, children, fit = false, middle = false }: { words: ReactNode; children: ReactNode; /** The right side is one object at its own size (Name it's card): the words take the rest. */ fit?: boolean; /** The right side centred on the words' height (Make it yours' little book), never hanging at the top. */ middle?: boolean }): React.JSX.Element {
   return (
     // One block in the middle of the page's height, its two columns sharing one top edge (the tag's top is the
     // panel's top), as macOS Setup Assistant sets its title beside its list. Taller than the room: the right side scrolls.
     <div className="flex min-h-0 flex-1 flex-col justify-center-safe pb-[clamp(0.5rem,2vh,1.5rem)]">
       <div data-split className={`grid max-h-full min-h-0 ${fit ? 'grid-cols-[minmax(15rem,1fr)_auto]' : 'grid-cols-[minmax(15rem,0.72fr)_minmax(0,1.6fr)]'} grid-rows-[minmax(0,1fr)] items-start gap-x-[clamp(1.5rem,4vw,4rem)] gap-y-4 [@container(max-width:900px)]:grid-cols-1 [@container(max-width:900px)]:grid-rows-[auto_minmax(0,1fr)]`}>
         <div className="min-w-0">{words}</div>
-        <div data-split-side className="relative flex max-h-full min-h-0 min-w-0">{children}</div>
+        <div data-split-side className={`relative flex max-h-full min-h-0 min-w-0 ${middle ? "self-center" : ""}`}>{children}</div>
       </div>
     </div>
   )
@@ -1884,13 +1884,13 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
   }
   const choices = at === 1 ? <ColourChoices /> : at === 2 ? <SidebarChoices /> : <CoverChoices />
   return (
-    <Split key={at} fit words={<>
+    <Split key={at} fit middle words={<>
       <Words tag={tag} title={page.title} still={!play} done>{page.line}</Words>
       <motion.div data-yours-step={at} className="mt-[clamp(0.5rem,2vh,1.25rem)]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
         {choices}
       </motion.div>
     </>}>
-      <motion.div className="flex w-[min(38rem,46vw)] items-start justify-center" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: ENTER, delay: 0.2 }}>
+      <motion.div className="flex w-[min(42rem,48vw)] items-start justify-center" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: ENTER, delay: 0.2 }}>
         <BookOnGround />
       </motion.div>
     </Split>
