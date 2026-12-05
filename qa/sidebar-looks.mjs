@@ -44,7 +44,7 @@ try {
   // Settings › Sidebar look › “Notes first”, by its drawn tile.
   await c.go('settings')
   // Settings opens on one section: “Sidebar look” is under Appearance.
-  await h.getByText('Appearance', { exact: true }).first().click()
+  await h.getByRole('button', { name: 'Appearance' }).first().click()
   await h.waitForTimeout(600)
   const tile = h.locator('[data-choices="Sidebar look"] [data-choice="notes"]')
   await tile.scrollIntoViewIfNeeded()
@@ -77,7 +77,7 @@ try {
   // Calendar to the sidebar, from its right-click menu in the ribbon.
   await h.click('[data-ribbon-place="calendar"]', { button: 'right' })
   await menuLine(h, 'Move to sidebar').waitFor({ timeout: 3000 }).catch(() => undefined)
-  check('Calendar\'s menu offers the sidebar and the top, not the ribbon it is in', await menuLine(h, 'Move to sidebar').isVisible() && await menuLine(h, 'Move to top').isVisible() && !(await menuLine(h, 'Move to ribbon').count()))
+  check('Calendar\'s menu offers the sidebar and the top (greyed while the top is full), not the ribbon it is in', await menuLine(h, 'Move to sidebar').isVisible() && await h.getByRole('menuitem', { name: /^Move to top/ }).isVisible() && !(await h.getByRole('menuitem', { name: /^Move to ribbon/ }).count()))
   await menuLine(h, 'Move to sidebar').click()
   await h.waitForTimeout(900)
   check('Calendar is a row in the sidebar now', (await h.$$(SIDE_ROW('Calendar'))).length === 1)
@@ -136,7 +136,7 @@ try {
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.
   await c.go('settings')
   // Settings opens on one section: “Sidebar look” is under Appearance.
-  await h.getByText('Appearance', { exact: true }).first().click()
+  await h.getByRole('button', { name: 'Appearance' }).first().click()
   await h.waitForTimeout(600)
   const back = h.locator('[data-choices="Sidebar look"] [data-choice="haligtree"]')
   await back.scrollIntoViewIfNeeded()
