@@ -191,9 +191,14 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       db.prepare("insert into note_groups (id, list, name, parent_id, folder, starred, created_at, archived_at) values (?, 'projects', 'From before', null, 1, 0, ?, ?)").run(project, at, at)
       place('projects', project)
     }
+    // Each task's light subtasks go with it, read before any task moves, while they still match their task's project:
+    // left in the old project they stood there as open tasks of their own (as projects.ts moves them on a move).
+    const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and tasks.project_id is not null and ${LIGHT}`)
+    const lights = new Map(open.map((one) => [one.id, (lightsOf.all(one.id) as { id: string }[]).map((kid) => kid.id)]))
     for (const one of open) {
       record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
       db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
+      for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
       away++
     }
     // Deleted for good: what PDFs made, and every stat.
@@ -233,8 +238,12 @@ export function broughtBack(table: 'nuggets' | 'captures' | 'tasks', id: string)
   // project of their own keeps it. Brought back from Maybe, a task filed in "haligtree" a week after Start fresh was put
   // back in no project and vanished from the page it was carried on (the owner, 30 Nov, task 245).
   if (table === 'tasks') {
-    db.prepare(`update tasks set project_id = ?, task_group = ? where id = ?
-      and project_id in (select id from note_groups where list = 'projects' and archived_at is not null)`).run(was.project ?? null, was.group ?? null, id)
+    // Its light subtasks still in "From before" with it come back with it, read before it moves.
+    const kids = (db.prepare(`select id from tasks where step_of = ? and project_id = (select project_id from tasks where id = ?)
+      and project_id in (select id from note_groups where list = 'projects' and archived_at is not null) and ${LIGHT}`).all(id, id) as { id: string }[]).map((one) => one.id)
+    const moved = db.prepare(`update tasks set project_id = ?, task_group = ? where id = ?
+      and project_id in (select id from note_groups where list = 'projects' and archived_at is not null)`).run(was.project ?? null, was.group ?? null, id).changes
+    if (moved) for (const kid of kids) db.prepare('update tasks set project_id = ? where id = ?').run(was.project ?? null, kid)
   }
   db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(now(), kind, id)
 }

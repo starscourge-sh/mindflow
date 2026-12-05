@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { LIGHT } from '../src/main/light-subtask.ts'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check: told, done } = checks()
@@ -33,7 +34,8 @@ try {
     folders: n("select count(*) from note_groups where list = 'folders' and archived_at is null"),
     gems: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier in ('nugget', 'question')"),
     pages: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier = 'article'"),
-    tasks: n("select count(*) from tasks where status = 'open'"),
+    // A light subtask is no task of its own (it is counted nowhere): only under its task, and it goes with it.
+    tasks: n(`select count(*) from tasks where status = 'open' and not ${LIGHT}`),
     highlights: n('select count(*) from pdf_highlights'),
     inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null")
   }
@@ -79,7 +81,11 @@ try {
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
   await check('⌘K remembers no picks from before', n('select count(*) from picks') === 0, String(n('select count(*) from picks')))
-  await check('Tasks shows none of the old open tasks', (await v('tasks')).filter((one) => one.status === 'open').length === 0)
+  // Every open task is on hold in "From before", and each light subtask went with its task, never left standing in
+  // its old project as a task of its own.
+  const standing = n(`select count(*) from tasks where status = 'open' and held_at is null and not ${LIGHT}`)
+  const leftBehind = n(`select count(*) from tasks k join tasks p on p.id = k.step_of where k.status = 'open' and p.held_at is not null and k.project_id is not p.project_id`)
+  await check('Tasks shows none of the old open tasks, their light subtasks gone with them', standing === 0 && leftBehind === 0, JSON.stringify({ standing, leftBehind }))
   await check('highlights, ribbons, reading progress and review history at zero', n('select count(*) from pdf_highlights') + n('select count(*) from ribbons') + n('select count(*) from pdf_reading') + n('select count(*) from review_log') === 0)
   // Put away, by id (a deck is listed by its name, so its cards are checked by their own ids): none in the Feed or Home.
   const away = new Set([
