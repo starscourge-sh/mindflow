@@ -39,6 +39,15 @@ try {
     return last ? { x: last.x, y: last.y, w: last.width, h: last.height, right: last.right, bottom: last.bottom } : null
   })
   check('The last row of Writing scrolls clear of New', !!end && !meets(end, await rect('[data-new-float] [data-new]')), JSON.stringify(end))
+  // "Top" comes only a trip down (ui.tsx BackToTop: past one and a half screens), and the example book's Writing is
+  // shorter than that now: Gems, a hundred long, is scrolled to its end for it, a few steps as a wheel does.
+  await go('nuggets'); await wait(900)
+  await h.evaluate(async () => {
+    const boxes = [...document.querySelectorAll('[role="main"] *')].filter((one) => one.scrollHeight > one.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(one).overflowY))
+    const box = boxes.sort((a, b) => b.clientHeight - a.clientHeight)[0]
+    for (let at = 1; box && at <= 6; at++) { box.scrollTop = (box.scrollHeight * at) / 6; box.dispatchEvent(new Event('scroll')); await new Promise((go) => setTimeout(go, 150)) }
+  })
+  await wait(700)
   const top = await rect('[data-back-to-top] button')
   check('"Top" shows beside New without overlapping it', !!top && !meets(top, await rect('[data-new-float] [data-new]')), JSON.stringify(top))
   // 3. The "Got it" hint bar, when up, is never under New.
