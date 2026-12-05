@@ -2340,6 +2340,9 @@ export function Home(): React.JSX.Element {
     const face = (<>
       {lit && <motion.span layoutId="ribbon-lit" transition={spring.moderate} className="absolute inset-0 rounded-lg bg-accent" />}
       <span className="relative flex"><PlaceIcon place={place} full={lit} /></span>
+      {/* The same dot the Home row wears when a digest is ready: in the ribbon it was missing (the owner, 6 Dec: "got a
+          new digest but home button has no pulse thingy on it all of a sudden?"). */}
+      {place.id === 'home' && wrapReady && <span data-side-dot="wrap" aria-label={`${wrapReady.title}, ready on Home`} className="absolute top-1 right-1 size-2 rounded-full bg-primary" />}
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (
