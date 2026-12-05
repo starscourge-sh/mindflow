@@ -453,10 +453,9 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
    to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
    the spine, a lit ridge, the groove, then the board; a soft light falling across the board; and the block of pages
    showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat").
-   Every book tile wears it (.pdf-book-cover: Reading's shelf, Files' Recent and grid), never a flat print of its cover
-   beside a bound one (the owner, 5 Dec: "why are books represented so inconsistently: keep the version under
-   'continue reading'"). */
-:is([data-book-face], .pdf-book-cover) {
+   Only here: Reading's shelf and Files' tiles are plain covers (.pdf-book-cover, below), the bound book kept for the
+   one row of books you are part way through (the owner, 5 Dec: "keep the book look only on continue reading"). */
+[data-book-face] {
   --mf-leaf: var(--pdf-paper, #f4ecdb);
   --mf-leaf-dark: color-mix(in srgb, var(--mf-leaf) 72%, #4a3a24);
   --mf-leaf-mid: color-mix(in srgb, var(--mf-leaf) 86%, #4a3a24);
@@ -476,7 +475,7 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
     4px 14px 20px -10px rgb(0 0 0 / 0.55),
     10px 8px 22px -12px rgb(0 0 0 / 0.35);
 }
-:is([data-book-face], .pdf-book-cover)::after {
+[data-book-face]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -2266,11 +2265,14 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   margin-bottom: 0.25rem;
   overflow: hidden;
   background-color: #fff;
-  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
+  /* A plain cover, flat, with the app's quiet shadow; the bound book is Continue reading's alone ([data-book-face]). */
+  box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-book:hover .pdf-book-cover {
   transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--tt-border-color), 0 8px 20px rgb(0 0 0 / 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {
