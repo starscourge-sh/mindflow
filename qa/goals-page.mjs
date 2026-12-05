@@ -152,6 +152,7 @@ try {
   check('the row menu ends a goal too: Made it, Missed, Give it up, Put on ice', ['made it', 'missed', 'give up', 'ice'].every((action) => row.some((one) => actionOf(one.name) === action)), row.map((one) => one.name).join(', '))
 
   // Nothing half-shown when the list is narrow or folds away: a tab is whole or not there ("Goa" behind the stepper).
+  // A tab on the switch floating at the page's foot (since 3 Dec) sits in no header: it is measured against its own pill.
   await h.evaluate(() => localStorage.setItem('list-width', '280'))
   await h.reload()
   await h.waitForTimeout(2500)
@@ -160,7 +161,7 @@ try {
     await size(width, 800)
     await openGoal(g421)
     const seen = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button')].map((b) => {
-      const r = b.getBoundingClientRect(); const head = b.closest('header').getBoundingClientRect()
+      const r = b.getBoundingClientRect(); const head = (b.closest('header') ?? b.closest('[data-float-switch]')).getBoundingClientRect()
       return r.width && (r.right > head.right + 0.5 || r.left < head.left - 0.5) ? b.innerText.replace(/\s+/g, ' ') : null
     }).filter(Boolean))
     if (seen.length) cut.push(`${width}: ${seen.join(', ')}`)
@@ -174,7 +175,7 @@ try {
     await send('task', task.id)
     await h.waitForTimeout(1500)
     const cutTasks = await h.evaluate(() => [...document.querySelectorAll('[data-list-tabs] button, [data-float-switch] button, [data-list-count]')].map((b) => {
-      const r = b.getBoundingClientRect(); const head = b.closest('header').getBoundingClientRect()
+      const r = b.getBoundingClientRect(); const head = (b.closest('header') ?? b.closest('[data-float-switch]')).getBoundingClientRect()
       return r.width && (r.right > head.right + 0.5 || b.scrollWidth > b.clientWidth + 1) ? b.innerText.replace(/\s+/g, ' ') : null
     }).filter(Boolean))
     check('Tasks beside a task, its list kept narrow: no tab or count cut ("5 oper")', !cutTasks.length, cutTasks.join(', '))
