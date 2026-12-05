@@ -140,7 +140,10 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
       <PopoverContent align="start" onOpenAutoFocus={(event) => { if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         {quick && (
           // The usual moves first, one press each, the way Todoist puts them over its calendar.
-          <Island compact title="Move to">
+          // Plain rows over the month and a hairline under them, as the Time below it: one look in one popover, never a boxed
+          // island over a bare month (the UI pass, 5 Dec).
+          <div data-quick-moves className="-mx-2 mb-2 border-b border-border px-1 pb-2">
+            <p className="px-2.5 pt-1 pb-1.5 text-sm font-medium">Move to</p>
             {([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => {
               const day = dayjs().add(days, 'day').toDate()
               return (
@@ -157,7 +160,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
                 No date
               </button>
             )}
-          </Island>
+          </div>
         )}
         {suggest && <Chips className="mb-2" options={[{ id: 'say', label: 'Say when' }, { id: 'day', label: 'Pick a day' }]} on={(id) => id === pane} pick={(id) => (chime('tap'), setPane(id as 'say' | 'day'))} />}
         {/* Both drawn in one cell, the other one hidden: the panel keeps the taller one's height, so the tabs never move under the pointer. */}
@@ -247,7 +250,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         {/* A task over several days runs whole days: no hour to set. */}
         {time && !last && (
           // Under a hairline, its name over its field, a clock in the field: shadcn's date and time picker.
-          <div className="-mx-2 mt-3 border-t border-border px-3 pt-3">
+          <div className="-mx-2 mt-3 border-t border-border px-3.5 pt-3">
             <p className="mb-2 text-sm font-medium">Time</p>
             {/* One field: the clock inside it, the time's own box let go (a box in a box, 4 Dec). */}
             <label className="flex h-9 cursor-text items-center gap-2 rounded-md border border-border px-2.5 text-control transition-colors focus-within:border-ring">

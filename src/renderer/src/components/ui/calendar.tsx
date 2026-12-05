@@ -147,7 +147,10 @@ function Calendar({
           defaultClassNames.week_number
         ),
         day: cn(
+          // A range of one day (its start and its end): the chip alone, never the band's two end pieces sticking out of it.
+          // The "_" escaped: unescaped, Tailwind reads it as a space and the rule matched nothing.
           "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius)",
+          String.raw`[&.rdp-range\_start.rdp-range\_end]:bg-transparent [&.rdp-range\_start.rdp-range\_end]:after:hidden`,
           props.showWeekNumber
             ? "[&:nth-child(2)[data-selected=true]_button]:rounded-l-(--cell-radius)"
             : "[&:first-child[data-selected=true]_button]:rounded-l-(--cell-radius)",
