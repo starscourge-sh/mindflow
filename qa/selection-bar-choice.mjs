@@ -5,9 +5,9 @@
 //      drawn off screen): no picture frame ever shows inside the window.
 //   3. Writing help (⌃⌘W's menu) opens from its button, on the side away from the picked words, never over them; its
 //      keys are keycaps.
-//   4. A right-click on the bar opens its checkmark menu ("Show on the bar"); unticking "Sync" takes it out of the bar
+//   4. A right-click on the bar opens its checkmark menu ("Show on the bar"); unticking "Move out" takes it out of the bar
 //      at once, the bar's "…" still offers it, and Settings keeps it.
-//   5. Settings, Selection bar, where the bar is the control: Sync clicked there is hidden (faint, struck through) and
+//   5. Settings, Selection bar, where the bar is the control: Move out clicked there is hidden (faint, struck through) and
 //      gone from the real bar but in its "…"; Gem dragged to the front stands first on the real bar; "Icons and text"
 //      puts the words on the real bar's buttons; "Restore defaults" brings it all back.
 // Never touches the clipboard: "Copy" is not pressed, and "Copy as picture" lands on main's stand-in pasteboard under QA.
@@ -87,27 +87,27 @@ try {
   if (shots) await h.screenshot({ path: `${shots}/writing-help.png` })
   await h.keyboard.press('Escape'); await wait(300)
 
-  // 4. Right-click the bar, switch off "Sync".
+  // 4. Right-click the bar, switch off "Move out".
   await pick('Before the break', 'Before the break we looked'.length); await wait(700)
   await h.click('[data-selection-bar]', { button: 'right', position: { x: 6, y: 6 } }); await wait(400)
   check('a right-click on the bar opens its checkmark menu', await shown('[data-bar-customize] [role=menuitemcheckbox]'))
-  check('Sync is on the bar to start with, ticked', (await shown('[data-selection-bar] [data-pull-out]')) && (await h.getAttribute('[data-bar-choice="sync"]', 'aria-checked')) === 'true')
-  await h.click('[data-bar-customize] [data-bar-choice="sync"]'); await wait(250)
-  check('unticked, Sync leaves the bar at once, the bar still up', !(await shown('[data-selection-bar] [data-pull-out]')) && (await shown('[data-selection-bar]')))
+  check('Move out is on the bar to start with, ticked', (await shown('[data-selection-bar] [data-turn-into-page]')) && (await h.getAttribute('[data-bar-choice="move"]', 'aria-checked')) === 'true')
+  await h.click('[data-bar-customize] [data-bar-choice="move"]'); await wait(250)
+  check('unticked, Move out leaves the bar at once, the bar still up', !(await shown('[data-selection-bar] [data-turn-into-page]')) && (await shown('[data-selection-bar]')))
   if (shots) await h.screenshot({ path: `${shots}/customize.png` })
   await h.keyboard.press('Escape'); await wait(300)
-  check('Settings keeps it switched off', ((await v('settings')).selectionBarHidden ?? []).includes('sync'))
+  check('Settings keeps it switched off', ((await v('settings')).selectionBarHidden ?? []).includes('move'))
   await pick('Before the break', 'Before the break we looked'.length); await wait(700)
   await h.click('[data-selection-bar] button[aria-label="More on the bar"]'); await wait(300)
-  check('the bar\'s "…" still offers Sync', await shown('[data-bar-use="sync"]'))
+  check('the bar\'s "…" still offers Move out', await shown('[data-bar-use="move"]'))
   await h.keyboard.press('Escape'); await wait(300)
 
   // 5. Settings, Selection bar: the bar is the control.
   await v('settings:set', { selectionBarHidden: [], selectionBarOrder: [], barWords: false })
   await c.go('settings'); await h.click('[data-section="Appearance"]'); await wait(700)
   await h.locator('[data-bar-live]').scrollIntoViewIfNeeded(); await wait(300)
-  await h.click('[data-bar-live-button="sync"]'); await wait(300)
-  check('clicked in Settings, Sync is hidden: it stays in its place, faint', (await h.getAttribute('[data-bar-live-button="sync"]', 'aria-pressed')) === 'false' && ((await v('settings')).selectionBarHidden ?? []).includes('sync'))
+  await h.click('[data-bar-live-button="move"]'); await wait(300)
+  check('clicked in Settings, Move out is hidden: it stays in its place, faint', (await h.getAttribute('[data-bar-live-button="move"]', 'aria-pressed')) === 'false' && ((await v('settings')).selectionBarHidden ?? []).includes('move'))
   if (shots) await h.screenshot({ path: `${shots}/settings-bar.png` })
   // Gem carried to the front of the bar.
   const at = (id) => h.locator(`[data-bar-live-button="${id}"]`).boundingBox()
@@ -125,16 +125,16 @@ try {
     const shownOnes = [...document.querySelectorAll('[data-selection-bar] button')].filter((one) => one.getClientRects().length)
     const left = (one) => one.getBoundingClientRect().left
     const gem = shownOnes.find((one) => one.matches('[aria-label="Keep as"]')), bold = shownOnes.find((one) => one.matches('[aria-label="Bold"]'))
-    const sync = shownOnes.some((one) => one.matches('[data-pull-out]'))
+    const sync = shownOnes.some((one) => one.matches('[data-turn-into-page]'))
     const words = [...document.querySelectorAll('[data-selection-bar] .tiptap-button-text')].filter((one) => one.getClientRects().length).map((one) => one.textContent.trim())
     return { gemFirst: !!gem && !!bold && left(gem) < left(bold), sync, words }
   })
   check('the real bar: “Keep as…” stands first', bar.words[0] === 'Keep as…', JSON.stringify(bar))
-  check('the real bar: Sync is gone from it', !bar.sync)
+  check('the real bar: Move out is gone from it', !bar.sync)
   check('the real bar: its buttons carry their words ("Move out" among them)', bar.words.includes('Move out'), JSON.stringify(bar.words))
   if (shots) await h.screenshot({ path: `${shots}/real-bar-ordered.png` })
   await h.click('[data-selection-bar] button[aria-label="More on the bar"]'); await wait(300)
-  check('Sync is in the real bar\'s "…"', await shown('[data-bar-use="sync"]'))
+  check('Move out is in the real bar\'s "…"', await shown('[data-bar-use="move"]'))
   await h.keyboard.press('Escape'); await wait(300)
   await c.go('settings'); await h.click('[data-section="Appearance"]'); await wait(700)
   await h.locator('[data-bar-restore]').scrollIntoViewIfNeeded(); await h.click('[data-bar-restore]'); await wait(400)

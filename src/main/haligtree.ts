@@ -2087,6 +2087,34 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
+  // A note's synced lines: for each of its lines shown live in other notes ("Copy and sync", a `noteEmbed` with a
+  // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
+  handle('synced:in', (id: string) => {
+    const wanted = `%${id}"%`
+    const rows = [
+      ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, body from captures where status != 'discarded' and body like '%"noteEmbed"%' and body like ?`).all(wanted) as { type: string; id: string; title: string; body: string }[]),
+      ...(db.prepare(`select tier as type, id, title, body from nuggets where binned_at is null and body like '%"noteEmbed"%' and body like ?`).all(wanted) as { type: string; id: string; title: string; body: string }[])
+    ]
+    const out: Record<string, { type: string; id: string; title: string }[]> = {}
+    type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
+    for (const row of rows) {
+      if (row.id === id) continue
+      const blocks = new Set<string>()
+      const walk = (node: Node | undefined): void => {
+        if (!node || typeof node !== 'object') return
+        const to = String(node.attrs?.id ?? '')
+        if (node.type === 'noteEmbed' && node.attrs?.block && (to === id || to.endsWith(`:${id}`))) blocks.add(String(node.attrs.block))
+        node.content?.forEach(walk)
+      }
+      try {
+        walk(JSON.parse(row.body))
+      } catch {
+        continue
+      }
+      for (const block of blocks) (out[block] ??= []).push({ type: row.type, id: row.id, title: row.title || 'New note' })
+    }
+    return out
+  })
   // Where something came from, what it became, and what links to it: the
   // lineage both ways, and the backlinks an @ link leaves.
   handle('lineage', (id: string) => {

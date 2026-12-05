@@ -10,12 +10,8 @@ import { haligtree } from './haligtree'
  * where it went (the tracker: "something fishy about it"). Words inside one line make a page of that
  * line's words; several lines make a page of those lines. ⌘Z in the note
  * puts the words back; the new page stays, as a page made by hand would.
- *
- * `embed`, "Share with a new page": the words leave for their own page but are
- * still drawn where they were, live (extensions/note-embed.ts): editing them
- * here edits the page, and the page can be shown anywhere else too.
  */
-export async function turnIntoPage(editor: Editor, { embed = false }: { embed?: boolean } = {}): Promise<string | null> {
+export async function turnIntoPage(editor: Editor): Promise<string | null> {
   const { state } = editor
   const { from, to, empty, $from, $to } = state.selection
   if (empty) return null
@@ -44,9 +40,8 @@ export async function turnIntoPage(editor: Editor, { embed = false }: { embed?: 
     return id
   }
   const link = { type: 'noteLink', attrs: { id: `article:${id}`, label: title } }
-  const shown = embed && !!editor.schema.nodes.noteEmbed
-  editor.chain().focus().insertContentAt({ from, to }, shown ? { type: 'noteEmbed', attrs: { id: `article:${id}`, label: title } } : inLine ? link : { type: 'paragraph', content: [link] }).run()
+  editor.chain().focus().insertContentAt({ from, to }, inLine ? link : { type: 'paragraph', content: [link] }).run()
   chime('settled')
-  toast(shown ? 'Synced with a new page in Writing: edit it here or there, the same words' : 'Moved to a new page in Writing: the link takes you there', undefined, 'success', undefined, { type: 'article', id, title })
+  toast('Moved to a new page in Writing: the link takes you there', undefined, 'success', undefined, { type: 'article', id, title })
   return id
 }

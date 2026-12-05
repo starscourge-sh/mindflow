@@ -336,6 +336,7 @@ import { TagsOffName } from "@/extensions/tags-off-name"
 import { TagsTwice } from "@/extensions/tags-twice"
 import { LinkButtons, LinkEditor } from "./link-editor"
 import { NoteEmbed } from "@/extensions/note-embed"
+import { SyncedLines } from "@/extensions/synced-lines"
 import { embedRenderer, noteLinkRenderer, tagRenderer, wikiRenderer } from "@/components/note-link/note-link-menu"
 import { ImageMenu } from "@/components/image/image-menu"
 import { ImageLook } from "@/components/image/image-look"
@@ -1746,6 +1747,8 @@ function Surface({
       NoteEmbed,
       // A line's lasting name, given when a link is made to it.
       BlockIds,
+      // Its lines synced into other notes, set apart and naming those notes.
+      ...(shape === "line" ? [] : [SyncedLines.configure({ note: () => /^(?:capture|item)-(.+)$/.exec(String(documentId ?? ""))?.[1] ?? null })]),
       // A #tag typed into a note's name goes to its line of tags as the name is left (a capture: a page has a name of its own).
       TagsOffName.configure({ on: () => /^capture-/.test(String(documentId ?? "")) }),
       // A last line that is only #tags is not drawn again under Properties, which shows the same tags (old notes kept them there).

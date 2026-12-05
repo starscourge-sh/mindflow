@@ -4947,8 +4947,9 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
    a fresh line there. The title is the first block; four body blocks or more need none.
    Not on a gem's page (.mf-canvas, extensions/body-hint.ts): its hint line is where its words go, and the spacer left
    about 150px of empty page under a one-line quote, before "Why I kept this" (the owner, 2 Dec: "a gem page should
-   read as one card"). */
-.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+   read as one card"). Only the page's own editor: one inside it (a synced line, an embedded note) is the size of its
+   words, never five lines tall (5 Dec: a one-line synced block stood 180px tall). */
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(.note-embed-body *):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
   content: '';
   display: block;
   height: calc(1.75em * var(--mf-short-by, 0));
@@ -5196,4 +5197,27 @@ aside[data-side-on='window'][data-book-tint] {
   --animate-ping: ping 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
   --animate-spin: spin 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
   --animate-bounce: bounce 1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+/* A line of this note synced into others (extensions/synced-lines.ts): the quiet panel its copies wear
+   (note-embed-view.tsx), drawn with a shadow so the line keeps its place, and the notes it is in named after it. */
+.tiptap.ProseMirror.haligtree-editor .mf-synced {
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--foreground) 3%, transparent), 0 0 0 calc(0.375rem + 1px) var(--border);
+}
+.mf-synced-label {
+  margin-left: 0.5rem;
+  font-size: var(--text-control, 0.8125rem);
+  color: var(--muted-foreground);
+  user-select: none;
+  white-space: nowrap;
+}
+.mf-synced-label button {
+  cursor: pointer;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.mf-synced-label button:hover {
+  text-decoration: underline;
 }

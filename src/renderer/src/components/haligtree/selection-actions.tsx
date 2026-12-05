@@ -13,7 +13,7 @@ import { haligtree } from '@/lib/haligtree'
 import { host, keepAsIs, once, reword, type Origin } from './reword'
 import { markKept } from '@/extensions/kept'
 import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
-import { Copy, FileOutput, Quote, Repeat2, Sparkles } from 'lucide-react'
+import { Copy, FileOutput, Quote, Sparkles } from 'lucide-react'
 import { turnIntoPage } from '@/lib/turn-into-page'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { shareAsCard } from '@/lib/share-card'
@@ -61,8 +61,8 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           <TaskButton editor={editor} origin={origin} button={button} words={words} />
           {/* Dump mode: several lines picked, a capture each, kind and tags read from each line. */}
           <LinesButton editor={editor} origin={origin} button={button} />
-          {/* Two ways to give words a page, told apart at a glance: moved
-              there (a link stays here), or shared with it (still shown here, live). */}
+          {/* The words given a page of their own, a link left here. A line shown live in another note is its block
+              menu's "Copy and sync" (one way in, as Notion has it), never a page made behind your back. */}
           <Tooltip delay={200}>
             <TooltipTrigger asChild>
               <button type="button" className={button} aria-label="Move to a new page" data-turn-into-page
@@ -71,16 +71,6 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
               </button>
             </TooltipTrigger>
             <TooltipContent>Move to a new page<span className="block text-muted-foreground">The words go there; a link stays here</span></TooltipContent>
-          </Tooltip>
-          <Tooltip delay={200}>
-            <TooltipTrigger asChild>
-              {/* "Synced", not "Share": nothing leaves the book, the words just live in two places. */}
-              <button type="button" className={button} aria-label="Sync with a new page" data-pull-out
-                onClick={() => void turnIntoPage(editor, { embed: true })}>
-                <Repeat2 /> <span className="tiptap-button-text">Sync</span>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Sync with a new page<span className="block text-muted-foreground">The words stay here and live there too: edit either</span></TooltipContent>
           </Tooltip>
           </>}
           <CopyAsPicture editor={editor} />

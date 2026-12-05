@@ -18,8 +18,8 @@ declare module "@tiptap/core" {
  * holds only the note's id, and draws that note's own words, editable in
  * place and saved to it, so every place it is shown is the same note. Made
  * with "Embed a note" in the / menu; an Obsidian `![[Name]]` pasted or imported
- * becomes one, never a file: `![[cat.png]]` stays a picture. "Share with a
- * new page" leaves one where the words were.
+ * becomes one, never a file: `![[cat.png]]` stays a picture. With a `block`,
+ * one line of it, synced ("Copy and sync" on the line's block menu).
  */
 export const NoteEmbed = Node.create({
   name: "noteEmbed",
@@ -77,7 +77,7 @@ export const NoteEmbed = Node.create({
     }
   },
 
-  // A line copied with "Copy embed of block" (`![[@id#^line|Name]]`),
+  // A line copied with "Copy and sync" (`![[@id#^line|Name]]`),
   // pasted on its own: the line shown here, live, not the text.
   addProseMirrorPlugins() {
     const type = this.type

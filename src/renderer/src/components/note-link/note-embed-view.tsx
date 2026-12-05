@@ -8,10 +8,11 @@ import { useSameWords } from "@/lib/same-words"
 import { haligtree } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
 import { bringFromVault, chooseNote, noteNamed } from "@/extensions/note-link"
-import { ArrowUpRight, Link } from "@/components/ui/icons"
+import { ArrowUpRight, Link, Repeat, Trash2, Unlink } from "@/components/ui/icons"
 import { blockIn } from "../../../../main/blocks"
 import { notePowers } from "@/components/haligtree/note-powers"
 import { Orb } from "@/components/haligtree/orb"
+import { toast } from "@/components/haligtree/ui"
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -142,8 +143,18 @@ function withLine(body: unknown, block: string, content: JSONContent[] | undefin
  * are that note's, so editing them here edits them there, and every other
  * place the line is shown. A gem shown in an article stays one gem, still in
  * Review. Changed elsewhere, it changes here, unless you are typing in it.
+ * Notion calls it a synced block and Obsidian a block embed: made by "Copy and sync" on a line's block menu and a
+ * paste. Set apart as the app's own (a quiet panel, "Synced from" and the note), with "Unsync" to keep the words here
+ * as plain words of this note.
  */
-function EmbeddedLine({ link, block, label, onUnembed }: { link: string; block: string; label: string; onUnembed?: () => void }): React.JSX.Element {
+function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
+  link: string
+  block: string
+  label: string
+  /** This copy made plain words of this note's own, these words. */
+  onUnsync?: (content: JSONContent[] | undefined) => void
+  onRemove?: () => void
+}): React.JSX.Element {
   const { table, id } = partsOf(link)
   const [note, setNote] = useState<{ title: string; line: JSONContent | null } | null | undefined>(undefined)
   const editor = useRef<Editor | null>(null)
@@ -182,23 +193,29 @@ function EmbeddedLine({ link, block, label, onUnembed }: { link: string; block: 
     })
   }
   const name = note?.title || label || "New note"
+  const button = "flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
   return (
     <div data-embedded-line={`${link}#${block}`} className="my-1 rounded-lg bg-foreground/[0.03] ring-1 ring-border">
       <div contentEditable={false} className="flex items-center gap-1 px-3 pt-1.5 text-control text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">A line from <span className="font-medium text-foreground">{name}</span></span>
-        <button type="button" className="flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={() => (chime("open"), follow(link, (type, to) => window.api.openInHome(type, to), `^${block}`))}>
+        <Repeat className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">Synced from <span className="font-medium text-foreground">{name}</span></span>
+        <button type="button" data-synced-open className={button} onClick={() => (chime("open"), follow(link, (type, to) => window.api.openInHome(type, to), `^${block}`))}>
           <ArrowUpRight className="size-3.5" /> Open
         </button>
-        {onUnembed && (
-          <button type="button" data-unembed className="flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground" onClick={onUnembed}>
-            <Link className="size-3.5" /> Show as a link
+        {onUnsync && note?.line ? (
+          <button type="button" data-unsync className={button} onClick={() => onUnsync(editor.current && !editor.current.isDestroyed ? editor.current.getJSON().content?.[0]?.content : note.line?.content)}>
+            <Unlink className="size-3.5" /> Unsync
           </button>
-        )}
+        ) : onRemove && note !== undefined ? (
+          <button type="button" data-synced-remove className={button} onClick={onRemove}>
+            <Trash2 className="size-3.5" /> Remove
+          </button>
+        ) : null}
       </div>
       {note === undefined ? (
         <div className="px-3 py-2"><Orb label="Opening the note…" /></div>
       ) : !note?.line ? (
-        <div className="px-3 py-2 text-control text-foreground">{note ? "That line is not in the note any more." : "This note is not here any more: it may be in the Bin."}</div>
+        <div className="px-3 py-2 text-control text-foreground">{note ? `The line was deleted from ${quoted(name, 60)}, so there is nothing to show.` : `${quoted(name, 60)} is not here any more (it may be in the Bin): put it back and the line shows again.`}</div>
       ) : (
         <div className="note-embed-body px-3 pb-2 [--mf-padding:0.125rem_0]">
           <HaligtreeEditor
@@ -240,6 +257,20 @@ export function NoteEmbedView({ node, updateAttributes, editor, getPos }: NodeVi
     chime("fold")
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "paragraph", content: [{ type: "noteLink", attrs: { id, label, block: block || "" } }] }).run()
   }
+  // A synced line unsynced: its words now, as plain words of this note, in one undoable step; the line where it lives is untouched.
+  const unsync = (content: JSONContent[] | undefined): void => {
+    const pos = getPos()
+    if (typeof pos !== "number") return
+    chime("fold")
+    editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: "paragraph", content: content?.length ? content : undefined }).run()
+    toast(`Unsynced: the words here are this note's own now; ${quoted(label || "the other note", 40)} keeps its line`, () => void editor.commands.undo())
+  }
+  const remove = (): void => {
+    const pos = getPos()
+    if (typeof pos !== "number") return
+    chime("fold")
+    editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run()
+  }
   // In the Obsidian vault the book's notes came from: brought in as its import would, and said with Undo (two of
   // that name: asked which, at the button). Else made, empty, as before.
   const made = (found: { id: string; label: string } | null): void => (found ? (chime("settled"), updateAttributes({ id: found.id, label: found.label })) : chime("nope"))
@@ -253,7 +284,7 @@ export function NoteEmbedView({ node, updateAttributes, editor, getPos }: NodeVi
   }
   return (
     <NodeViewWrapper data-note-embed={id} className="note-embed">
-      {id && block ? <EmbeddedLine link={id} block={block} label={label} onUnembed={editor.isEditable ? unembed : undefined} />
+      {id && block ? <EmbeddedLine link={id} block={block} label={label} onUnsync={editor.isEditable ? unsync : undefined} onRemove={editor.isEditable ? remove : undefined} />
         : id ? <EmbeddedNote link={id} label={label} onUnembed={editor.isEditable ? unembed : undefined} />
         : missing ? (
           <div contentEditable={false} className="my-1 flex items-center gap-2 rounded-lg px-3 py-2 text-control ring-1 ring-border">

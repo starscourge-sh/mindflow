@@ -14,7 +14,6 @@ export const BAR_BUTTONS: Record<string, string> = {
   task: ':is(button[aria-label="Task"], [data-make-tasks])',
   lines: ':is([data-look-up], [data-make-captures])',
   move: '[data-turn-into-page]',
-  sync: '[data-pull-out]',
   picture: '[data-copy-image]',
   card: '[data-share-card-button]',
   help: 'button[aria-label="Writing help"]'

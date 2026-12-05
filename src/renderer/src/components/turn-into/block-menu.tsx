@@ -411,7 +411,7 @@ export function BlockMenu({
     if (!block || !note) return said("Could not copy it", false)
     const text = `${embed ? "!" : ""}[[@${note.link}#^${block}|${note.title.replace(/[[\]|\n]+/g, " ").trim().slice(0, 80)}]]`
     await navigator.clipboard.writeText(text).then(
-      () => said(embed ? "Copied: paste it in any note to show this block there, live" : "Link to block copied: paste it in any note"),
+      () => said(embed ? "Copied and synced: paste it into any note, and a change in either place shows in both" : "Link to block copied: paste it in any note"),
       () => said("Could not copy it", false),
     )
   }
@@ -938,11 +938,11 @@ export function BlockMenu({
           </DropdownMenuItem>
         ) : null}
 
-        {lineable && matches("Copy embed of block") ? (
+        {lineable && matches("Copy and sync") ? (
           <DropdownMenuItem asChild>
             <button type="button" data-copy-line-embed onClick={() => void copyLine(true)}>
-              <MenuGlyph label="Copy embed of block" />
-              <span className="tiptap-slash-menu-title">Copy embed of block</span>
+              <MenuGlyph label="Copy and sync" />
+              <span className="tiptap-slash-menu-title">Copy and sync</span>
             </button>
           </DropdownMenuItem>
         ) : null}

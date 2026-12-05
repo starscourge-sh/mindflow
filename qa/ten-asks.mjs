@@ -6,7 +6,7 @@
 //  5. the kind list keeps one order (Note, Task, Quote, Term, Link, Check back), each with its number, however much one is used
 //  6. a Word is a lookup: asked until answered, waiting in Lookups; "Look up" on a picked word saves it
 //  7. a change of kind keeps the old kind's fields out of sight and brings them back
-//  8. "Share with a new page" makes the words a page of their own, still shown in place and editable there
+//  8. (gone 5 Dec: the selection bar's "Sync" made a page behind your back; synced lines are qa/synced-blocks.mjs)
 //  9. "Embed a note" shows another note whole, live: changed elsewhere, it changes here
 // 10. Read, its links in place: a note, its embeds and the notes it links to, in one scroll
 // Link pages are answered by a stub in the main process and the dictionary is a local server: nothing reaches the internet.
@@ -195,27 +195,6 @@ try {
   const text = await h.evaluate((code) => eval(code)?.getText() ?? '', editorWith('Stub host note'))
   check('4. the words are not replaced by a bracket', !/\[Wrapped|\[\[/.test(text) && /Wrapped words/.test(await h.evaluate((code) => eval(code)?.view.dom.textContent ?? '', editorWith('Stub host note'))), text.slice(-80))
 
-  // --- 8. pull out, kept shown here -------------------------------------------
-  const pull = await make({ kind: 'note', body: doc('Pull host note', 'A passage worth its own page about tides.', 'The rest stays.') })
-  await open(pull)
-  await select('A passage worth its own page about tides.')
-  await wait(400)
-  const pullButton = h.locator('[data-pull-out]:visible')
-  check('8. the bar offers "Share with a new page"', (await pullButton.count()) > 0)
-  await pullButton.first().click(); await wait(2000)
-  const page8 = await byTitle('A passage worth its own page about tides.')
-  check('8. the passage is a page of its own', !!page8)
-  const shown = await h.evaluate(() => [...document.querySelectorAll('[data-embedded-note] .ProseMirror')].map((one) => one.textContent).join(' | '))
-  check('8. and still shown in place, inside the note', /tides/.test(shown), shown)
-  if (page8) {
-    await h.evaluate(() => { const e = document.querySelector('[data-embedded-note] .ProseMirror')?.editor; e?.chain().focus('end').insertContent(' Edited in place.').run() })
-    await wait(2500)
-    const body = JSON.stringify((await get(page8.id))?.body ?? '')
-    check('8/9. edited where it is shown, saved to the page itself', /Edited in place/.test(body))
-    const hostBody = JSON.stringify((await get(pull))?.body ?? '')
-    check('8. the note holds an embed, not a copy', /noteEmbed/.test(hostBody) && !/Edited in place/.test(hostBody))
-  }
-
   // --- 9. one note shown in another --------------------------------------------
   const source = await make({ kind: 'note', title: 'Probe source note', body: doc('Probe source note', 'Its words live here.') })
   const shower = await make({ kind: 'note', body: doc('Shower note', 'Above the embed.') })
@@ -248,7 +227,7 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   check('10. Esc closes it', !(await h.evaluate(() => !!document.querySelector('[role="dialog"][aria-label="Reading"]'))))
 
-  // --- 4, 6, 8 and 10 in a gem and in a piece of writing, not only a capture
+  // --- 4, 6 and 10 in a gem and in a piece of writing, not only a capture
   for (const tier of ['nugget', 'article']) {
     const item = (await v('items', tier)).find((one) => !one.private)
     if (!item) { check(`${tier}: one to try in`, false); continue }
@@ -260,13 +239,8 @@ try {
     check(`4. in a ${tier === 'nugget' ? 'gem' : 'piece of writing'}: [[name]] makes no page until opened`, !(await byTitle(`Probe ${tier} stub`)))
     await select('zephyr'); await wait(500)
     check(`6. in a ${tier}: "Look up" is offered`, (await h.locator('[data-look-up]:visible').count()) > 0)
-    await select('zephyr'); await wait(400)
-    await h.locator('[data-pull-out]:visible').first().click().catch(() => {}); await wait(2000)
-    check(`8. in a ${tier}: pulled out and still shown in place`, /zephyr/.test(await h.evaluate(() => [...document.querySelectorAll('[data-embedded-note] .ProseMirror')].map((one) => one.textContent).join(' '))))
-    await wait(1500)
-    check(`8. in a ${tier}: the embed is saved in it`, /noteEmbed/.test(JSON.stringify((await v('item', item.id))?.body ?? '')))
     await send('read', `${tier}:${item.id}`); await wait(2000)
-    check(`10. in a ${tier}: Read shows it and its embed`, /zephyr/.test(await h.evaluate(() => document.querySelector('[role="dialog"][aria-label="Reading"]')?.innerText ?? '')))
+    check(`10. in a ${tier}: Read shows it`, /zephyr/.test(await h.evaluate(() => document.querySelector('[role="dialog"][aria-label="Reading"]')?.innerText ?? '')))
     await h.keyboard.press('Escape'); await wait(400)
   }
 
