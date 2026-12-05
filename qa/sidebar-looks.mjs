@@ -98,6 +98,20 @@ try {
   check('and none of a row\'s lines: no “Open”, “Open in…”, “Move to ribbon” or “Move to sidebar”', rowLines.length === 0, rowLines.join(' | '))
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
+  // A little to the left, under the ribbon's last icon, is still the sidebar: the same plain menu (the owner, 6 Dec: "its
+  // a bit trippy that right clicking on the sidebar gives me options but right clicking slightly to the left does not");
+  // an icon keeps its own.
+  const under = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); const last = icons.at(-1); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 8, (last?.bottom ?? strip.top) + 40) } })
+  await h.mouse.click(under.x, under.y, { button: 'right' })
+  await line('New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
+  check('a right click under the ribbon\'s icons offers the same “New page”, “New folder”, “Customize the sidebar…”', await line('New folder').isVisible() && await line('New page').isVisible() && await line('Customize the sidebar').isVisible(), JSON.stringify(under))
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(300)
+  await h.locator('[data-ribbon] [data-ribbon-place]').first().click({ button: 'right' })
+  await h.waitForTimeout(400)
+  check('an icon in the ribbon keeps its own menu (“Move to…”), not the empty space\'s', (await h.$$eval('[role="menuitem"]', (all) => all.some((one) => /^Move to/.test(one.textContent.trim())))) && !(await line('New folder').isVisible().catch(() => false)))
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(300)
 
   // Library's icon opens a menu of its pages; picking one opens that page, Library's icon lit for it.
   await h.click('[data-ribbon-place="library"]')

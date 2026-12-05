@@ -2383,7 +2383,17 @@ export function Home(): React.JSX.Element {
   // Favorites' heading, a line shorter than an icon (pt-2.5), or Writing's first folder (pt-3).
   const rowsLead = sidebarParts(sections, ordered, shown.filter((id) => homeHere(id) === 'sidebar'), settings?.sidebarGroups).some((part) => part.key === 'Write' && part.list.length > 0)
   const favoritesLead = pinsOn && homeHere(SIDE_GROUPS[0].id) === 'sidebar' && (pins.length > 0 || layouts.length > 0 || settings?.powersPinned !== false)
+  // The sidebar's empty space and the ribbon's: one plain list, no islands (the owner, 6 Dec: "just make it a flat
+  // ungrouped list"), the same on both, since a right click a little to the left of the tree is still the sidebar
+  // ("its a bit trippy that right clicking on the sidebar gives me options but right clicking slightly to the left does not").
+  const spaceMenu = (): RowItem[] => [
+    { label: 'New page', run: () => addPage() },
+    { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
+    'separator',
+    { label: 'Customize the sidebar…', run: () => setCustomizing(true) }
+  ]
   const ribbonCol = !narrow && !quiet && (
+    <RowMenu list items={spaceMenu}>
     <div data-ribbon data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
       className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width,background-color] duration-200 ease-(--mf-ease) motion-reduce:transition-none data-[drop-hot]:bg-accent/60 ${ribbonOpen ? 'w-11' : 'w-0'}`}>
       <div className={`flex w-11 shrink-0 flex-col items-center pb-3 ${rowsLead ? 'pt-1' : favoritesLead ? 'pt-2.5' : 'pt-3'}`}>
@@ -2394,6 +2404,7 @@ export function Home(): React.JSX.Element {
         ) : ribbonOpen && <span data-home-slot="ribbon" aria-hidden className="size-8 rounded-lg border border-dashed border-foreground/25" />}
       </div>
     </div>
+    </RowMenu>
   )
   // The top: icon tabs beside the window's buttons, on the app's boxed track, the one picked on its raised tile. A tab
   // switches what the sidebar shows under it; it never opens a page.
@@ -2962,13 +2973,7 @@ export function Home(): React.JSX.Element {
               // this make sense"). A page or folder carried onto the space between or below the rows goes to Writing's
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
-                <RowMenu key={section.id} list items={[
-                  { island: 'New', rows: [
-                    { label: 'New page', run: () => addPage() },
-                    { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }
-                  ] },
-                  { island: 'Sidebar', rows: [{ label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }] }
-                ]}>
+                <RowMenu key={section.id} list items={spaceMenu}>
                   <div data-side-tab-tree={section.id} data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
                     {tree}
