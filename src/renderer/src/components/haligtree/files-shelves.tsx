@@ -42,6 +42,16 @@ export const countWords = (shelf: (typeof SHELVES)[number], files: Media[]): str
 
 /** What a file is, in a word: a document by its own ending ("DOCX", "ZIP"), as Finder's Kind column starts; a picture is an
  * "Image", as Files' own tab and filter call them. */
+/**
+ * What a file's tile carries to "Open on the left/right" (split-drop.tsx `data-drag-open`): what a click on it opens.
+ * A file in a note, its note; a book in none, the book in the reader (pdf-reader.tsx `pdfFocus`, written out so Files
+ * never loads the reader); anything else opens in a look of its own, never in a pane, so it carries nothing.
+ * Before, only Continue reading's books could be taken to the side (the owner, 5 Dec: "why can i drag 'continue
+ * reading' into a split but i cant do that with normals").
+ */
+export const dragOpenOf = (one: Pick<Media, 'kind' | 'name' | 'src' | 'gone' | 'uses' | 'type' | 'id'>): string | undefined =>
+  one.uses.length ? `${one.type}:${one.id}` : one.kind === 'pdf' && !one.gone ? `pdf:${one.src}|${one.name}` : undefined
+
 export const kindWord = (one: Pick<Media, 'kind' | 'name' | 'src'>): string => {
   if (one.kind !== 'document') return ({ picture: 'Image', gif: 'GIF', pdf: 'PDF', audio: 'Recording', video: 'Video' } as const)[one.kind]
   const end = /\.([a-z0-9]{1,8})$/i.exec(one.name)?.[1] ?? /\.([a-z0-9]+)$/.exec(one.src)?.[1]
@@ -279,7 +289,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
             <RowMenu key={one.src} items={menuFor(one)}>
-              <button type="button" data-recent-file={one.kind} data-src={one.src} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
+              <button type="button" data-recent-file={one.kind} data-src={one.src} data-drag-open={dragOpenOf(one)} data-drag-title={title} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
                 <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
                   {one.kind === 'pdf' ? (
                     <span className="pdf-book-cover files-recent-book" data-pdf-peek={!one.gone ? one.src : undefined} data-pdf-peek-name={one.name} data-pdf-peek-scrub={!one.gone ? '' : undefined}>
@@ -549,7 +559,7 @@ export const useTileWays = (menuFor: Ways['menuFor'], onClick: Ways['onClick'], 
 const Square = memo(function Square({ one, here, picked, ways, small = false }: { one: Media; here: boolean; picked: boolean; ways: TileWays; /** In a close mosaic: squarer corners, and no name rising on hover. */ small?: boolean }): React.JSX.Element {
   return (
     <RowMenu items={() => ways.current.menuFor(one)}>
-      <button type="button" data-media={one.kind} data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined}
+      <button type="button" data-media={one.kind} data-src={one.src} data-id={one.src} data-drag-open={dragOpenOf(one)} data-cursor={here || undefined} data-picked={picked || undefined}
         onClick={(event) => ways.current.onClick(one, event)}
         className={`files-square group/sq relative block aspect-square w-full cursor-pointer overflow-hidden ${small ? 'rounded-[2px]' : 'rounded-[6px]'} bg-accent text-left outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[6px] after:ring-inset ${picked ? 'after:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_22%,transparent)] after:ring-2 after:ring-[var(--tt-brand-color-400)]' : here ? 'after:ring-2 after:ring-ring' : 'after:ring-1 after:ring-foreground/10'}`}>
         <Cover one={one} className="size-full" />
@@ -637,7 +647,7 @@ const BookTile = memo(function BookTile({ one, here, picked, ways }: { one: Medi
   const cover = usePdfCover(one.gone ? null : one.src, one.name)
   return (
     <RowMenu items={() => ways.current.menuFor(one)}>
-      <button type="button" data-media="pdf" data-src={one.src} data-id={one.src} data-cursor={here || undefined} data-picked={picked || undefined} onClick={onClick}
+      <button type="button" data-media="pdf" data-src={one.src} data-id={one.src} data-drag-open={dragOpenOf(one)} data-drag-title={cover?.title || nameOf(one)} data-cursor={here || undefined} data-picked={picked || undefined} onClick={onClick}
         className={`pdf-book min-w-0${here ? ' is-picked' : ''}${picked ? ' is-chosen' : ''}`}>
         <span className="pdf-book-cover" data-pdf-peek={one.gone ? undefined : one.src} data-pdf-peek-name={one.name} data-pdf-peek-scrub={one.gone ? undefined : ''}>
           {cover?.image ? <img src={cover.image} alt="" draggable={false} /> : <span className="pdf-book-blank"><BookOpen className="size-6" /></span>}

@@ -195,7 +195,7 @@ function BookCard({ one, lit, picked, menu, onPick, onRest, onLeave }: { one: Bo
   const read = percent(one)
   return (
     <RowMenu items={menu}>
-    <button type="button" aria-pressed={lit} data-book={one.src} data-id={one.src} data-picked={picked || undefined} className={`pdf-book${lit ? " is-picked" : ""}${picked ? " is-chosen" : ""}`} onClick={onPick} onPointerEnter={(event) => event.pointerType === "mouse" && onRest()} onPointerLeave={onLeave}>
+    <button type="button" aria-pressed={lit} data-book={one.src} data-id={one.src} data-drag-open={`pdf:${one.src}|${one.name}`} data-drag-title={cover?.title || one.title || one.name} data-picked={picked || undefined} className={`pdf-book${lit ? " is-picked" : ""}${picked ? " is-chosen" : ""}`} onClick={onPick} onPointerEnter={(event) => event.pointerType === "mouse" && onRest()} onPointerLeave={onLeave}>
       <span className="pdf-book-cover" data-pdf-peek={one.src} data-pdf-peek-name={one.name} data-pdf-peek-scrub="">
         {cover?.image ? <img src={cover.image} alt="" draggable={false} /> : <span className="pdf-book-blank"><BookOpen className="size-6" /></span>}
         {read !== null && (
