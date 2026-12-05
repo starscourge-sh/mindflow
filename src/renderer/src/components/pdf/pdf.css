@@ -452,26 +452,44 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
 /* A book part way through (Home's Continue reading, picture-row.tsx): a bound book, not a flat print of its cover,
    to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
    the spine, a lit ridge, the groove, then the board; a soft light falling across the board; and the block of pages
-   showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat"). */
-[data-book-face] {
+   showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat").
+   Every book tile wears it (.pdf-book-cover: Reading's shelf, Files' Recent and grid), never a flat print of its cover
+   beside a bound one (the owner, 5 Dec: "why are books represented so inconsistently: keep the version under
+   'continue reading'"). */
+:is([data-book-face], .pdf-book-cover) {
   --mf-leaf: var(--pdf-paper, #f4ecdb);
+  --mf-leaf-dark: color-mix(in srgb, var(--mf-leaf) 72%, #4a3a24);
+  --mf-leaf-mid: color-mix(in srgb, var(--mf-leaf) 86%, #4a3a24);
+  /* The block of pages: leaf on leaf out past the fore-edge, set in from the board top and foot (a hardcover's boards
+     overhang its pages), darker the further from the light; then the book's foot on the table and its cast shadow
+     (the owner, 5 Dec: "more realistic"). Shadows, not a pseudo-element: the cover clips what is drawn inside it. */
   box-shadow:
-    1px 0 0 0 var(--mf-leaf),
-    2px 1px 0 0 color-mix(in srgb, var(--mf-leaf) 82%, #5a4a32),
-    3px 1px 0 0 var(--mf-leaf),
-    4px 2px 0 0 color-mix(in srgb, var(--mf-leaf) 70%, #5a4a32),
-    0 1px 0 0 color-mix(in srgb, var(--mf-leaf) 88%, #5a4a32),
-    0 12px 18px -8px rgb(0 0 0 / 0.38),
-    6px 4px 14px -6px rgb(0 0 0 / 0.22);
+    1px 0 0 -1px var(--mf-leaf-dark),
+    2px 0 0 -2px var(--mf-leaf),
+    3px 0 0 -2px var(--mf-leaf-mid),
+    4px 0 0 -2px var(--mf-leaf),
+    5px 0 0 -2px var(--mf-leaf-mid),
+    6px 0 0 -2px var(--mf-leaf),
+    7px 0 0 -2px var(--mf-leaf-dark),
+    0 1px 1px rgb(0 0 0 / 0.35),
+    2px 3px 4px -1px rgb(0 0 0 / 0.3),
+    4px 14px 20px -10px rgb(0 0 0 / 0.55),
+    10px 8px 22px -12px rgb(0 0 0 / 0.35);
 }
-[data-book-face]::after {
+:is([data-book-face], .pdf-book-cover)::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(to right, rgb(0 0 0 / 0.30) 0, rgb(0 0 0 / 0.06) 2.2%, rgb(255 255 255 / 0.22) 3.6%, rgb(0 0 0 / 0.16) 5%, rgb(0 0 0 / 0.04) 6.4%, transparent 9%),
-    linear-gradient(115deg, rgb(255 255 255 / 0.14) 0%, transparent 38%, transparent 70%, rgb(0 0 0 / 0.08) 100%);
+    /* The spine and its hinge: shadow at the spine, a lit ridge, the groove, then the board. */
+    linear-gradient(to right, rgb(0 0 0 / 0.34) 0, rgb(0 0 0 / 0.08) 2%, rgb(255 255 255 / 0.26) 3.4%, rgb(0 0 0 / 0.2) 4.8%, rgb(0 0 0 / 0.05) 6.4%, transparent 9%),
+    /* The board's own edge: lit along the head, darker down the fore-edge and the foot. */
+    linear-gradient(to bottom, rgb(255 255 255 / 0.28) 0, transparent 1.2%),
+    linear-gradient(to left, rgb(0 0 0 / 0.22) 0, transparent 1.6%),
+    linear-gradient(to top, rgb(0 0 0 / 0.2) 0, transparent 1.4%),
+    /* Light falling across the board from the top left, the far corner in shade. */
+    linear-gradient(118deg, rgb(255 255 255 / 0.16) 0%, transparent 34%, transparent 66%, rgb(0 0 0 / 0.1) 100%);
 }
 
 /* Fit width means a reading width, as a note's column: a wide pane never blows a page up past it. */
@@ -2247,15 +2265,12 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   aspect-ratio: 3 / 4;
   margin-bottom: 0.25rem;
   overflow: hidden;
-  border-radius: 3px;
   background-color: #fff;
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
-  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms ease-in-out;
+  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-book:hover .pdf-book-cover {
   transform: translateY(-2px);
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 8px 20px rgb(0 0 0 / 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2292,12 +2307,12 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  /* A book's own title in the serif, as its card in a note and the reader's Details show it. */
-  font-family: var(--font-heading, Fraunces, Georgia, serif);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.3;
+  -webkit-line-clamp: 1;
+  /* As Continue reading names a book (picture-row.tsx): the app's own type, one line, medium (the owner, 5 Dec). */
+  overflow-wrap: anywhere;
+  font-size: var(--text-control);
+  font-weight: 500;
+  line-height: var(--text-control--line-height);
 }
 
 .pdf-book-meta {
