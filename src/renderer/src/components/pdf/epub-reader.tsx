@@ -9,7 +9,7 @@ import { FitActions, Island, POP_ISLANDS, PanelRow } from "@/components/haligtre
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
 import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
-import { useStudyAi } from "@/lib/study-ai"
+import { named, useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
 import { touch } from "@/lib/open-today"
 import { chime, pageTurn } from "@/lib/sound"
@@ -359,7 +359,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const exact = href ? contents.findIndex((one) => one.href === href) : -1
     return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
   }, [here?.tocItem?.href, contents, page])
-  const chapter = here?.tocItem?.label?.trim() ?? ""
+  // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
+  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(here?.tocItem?.label?.trim() ?? "")
 
   // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
   const placeNow = useRef(onPlace)

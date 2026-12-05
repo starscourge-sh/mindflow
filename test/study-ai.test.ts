@@ -67,6 +67,8 @@ test('a reader on a long part\'s title page gets cards from its first chapter, a
   ]
   assert.deepEqual(chapterRange(book, 10, 1116, [10, 11]), { from: 11, to: 114, title: 'Julius Caesar', headings: [] })
   assert.equal(chapterRange(book, 200, 1116, [200, 201]).title, 'Augustus')
+  // A numbered mark listed in the contents on the chapter's own page is not the chapter.
+  assert.equal(chapterRange([...book, { title: '(71)', depth: 2, page: 115 }], 115, 1116, [115, 116]).title, 'Augustus')
   assert.deepEqual(chapterRange(book, 6, 1116, [6, 7]), { from: 5, to: 9, title: 'Preface', headings: [] })
 })
 

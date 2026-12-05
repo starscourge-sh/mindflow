@@ -67,6 +67,9 @@ export type OutlineRow = { title: string; depth: number; page: number }
 /** The most pages the cards read across whole: past it, the reading skips pages (chapter-cards.tsx reads 120 at most). */
 const READ_ACROSS = 120
 
+/** A title with a word in it, not only a number or a mark: "(71)", "12." and "*" are not chapters a person names. */
+export const named = (title: string): boolean => /\p{L}/u.test(title)
+
 /**
  * The part of a book to make cards from: the section being read, the outline's last heading at or before the page
  * (the deepest of those on that page), running to the next heading at its level or above; the headings inside it are
@@ -78,7 +81,9 @@ const READ_ACROSS = 120
  * "The Twelve Caesars" the cards came from pages 10 to 1116).
  */
 export function chapterRange(outline: OutlineRow[], page: number, pages: number, onScreen: [number, number]): { from: number; to: number; title: string | null; headings: OutlineRow[] } {
-  const rows = [...outline].sort((a, b) => a.page - b.page || a.depth - b.depth)
+  // Only entries a person would call a chapter: a title with words. Some books list each numbered note or section
+  // mark, "(71)", in their contents, and the cards came from "(71)" instead of "Augustus" (5 Dec).
+  const rows = outline.filter((row) => named(row.title)).sort((a, b) => a.page - b.page || a.depth - b.depth)
   const end = (at: number): number => {
     const next = rows.slice(at + 1).find((row) => row.page > rows[at].page && row.depth <= rows[at].depth)
     return Math.max(rows[at].page, Math.min(pages, (next?.page ?? pages + 1) - 1))
