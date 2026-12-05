@@ -6,6 +6,8 @@ import dunesUrl from '@/assets/welcome/dunes.webp'
 
 import tabletUrl from '@/assets/sandbox/cuneiform-tablet.webp'
 import plaqueUrl from '@/assets/sandbox/odysseus-plaque.webp'
+import tabletStickerUrl from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
+import plaqueStickerUrl from '@/assets/sandbox/odysseus-plaque-sticker.webp'
 import headUrl from '@/assets/sandbox/marble-head.webp'
 import champollionUrl from '@/assets/sandbox/champollion.webp'
 import dotUrl from '@/assets/sandbox/pale-blue-dot.webp'
@@ -160,6 +162,17 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     return id
   }
   const write = (id: string, markdown: string): Promise<unknown> => window.api.captures.save(id, { body: doc(markdown), fetched: true })
+  // A sticker stuck over the first paragraph that starts with `words` (extensions/stickers.tsx): a cut-out from the
+  // Met's open-access pictures, so a newcomer meets one already on the page.
+  const stuck = (body: JSONContent, words: string, sticker: { src: string; x: number; y: number; w: number; r: number }): JSONContent => {
+    let done = false
+    const content = (body.content ?? []).map((node) => {
+      if (done || node.type !== 'paragraph' || !node.content?.[0]?.text?.startsWith(words)) return node
+      done = true
+      return { ...node, attrs: { ...node.attrs, stickers: [{ id: `s-${words.slice(0, 4).toLowerCase().replace(/\W/g, '')}`, z: 1, ...sticker }] } }
+    })
+    return { ...body, content }
+  }
   const field = (id: string, key: string, value: unknown): Promise<unknown> => call('notes:fields:set', 'captures', id, key, value)
 
   // Practice tasks never send a notification, and nothing celebrates while
@@ -168,8 +181,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
   await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', goalsNearest: 2, bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
-  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera] = await Promise.all(
-    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl].map(picture))
+  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker] = await Promise.all(
+    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
@@ -730,13 +743,13 @@ Tagged #bit (a joke, a line for later), a note starts private: blurred in lists 
 **Try it:** press ⌥⌘S for safe mode, in any Haligtree window, and watch the stickies, favorites and hints leave the screen. Press it again to bring them all back.
 `)
 
-  await write(book, `
+  await window.api.captures.save(book, { body: stuck(doc(`
 The Odyssey #book
 
 Tagged #book, a note keeps where you are with a book and what you made of it. This one feeds ${link(homer, 'a goal to read all 24 of its books', 'goal')} and ${link(odyssey, 'a passage from Book 1')}.
 
 **Try it:** open its details and set it to “Finished”: a place for what you will keep from it appears.
-`)
+`), 'Tagged ', { src: plaqueSticker, x: 470, y: -34, w: 118, r: 4.5 }), fetched: true })
   await field(book, 'status', 'Reading')
   await field(book, 'rating', 5)
 
@@ -2118,7 +2131,7 @@ view: 0, 6, 0, 4
     return { ...body, content: (body.content ?? []).map((node) => (node.type === 'paragraph' && node.content?.[0]?.text === '(the drawing)' ? { type: 'excalidraw', attrs: { scene: { elements, files: {} }, height: 340 } } : node)) }
   }
   const euclid = await call<string>('article:new')
-  await call('item:save', euclid, { title: 'Euclid, drawn: why a² + b² = c²', body: drawn(`
+  await call('item:save', euclid, { title: 'Euclid, drawn: why a² + b² = c²', body: stuck(drawn(`
 Book I of Euclid's *Elements*, about 300 BC, ends on its 47th proposition: in a right-angled triangle, the square on the long side equals the two squares on the others. Every step before it builds toward this one. #maths #history
 
 (the drawing)
@@ -2150,7 +2163,7 @@ y = 3 + x {purple}
 view: 0, 10, 0, 14
 \`\`\`
 *Orange: the long side $c$ for a short side $b$ along the bottom. Purple: $a + b$. The gap between them is why a shortcut across a field saves you walking.*
-`, pythagoras) })
+`, pythagoras), 'For the 3', { src: tabletSticker, x: 486, y: -18, w: 104, r: -5.5 }) })
   gems++
   const euler = await essay('Euler: five numbers in one line', `
 Leonhard Euler (1707 to 1783) wrote more mathematics than anyone before him, much of it after he went blind. His most quoted line ties together the five numbers every course meets: #maths #history

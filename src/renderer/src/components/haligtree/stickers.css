@@ -1,0 +1,175 @@
+/* --- Stickers over a note (extensions/stickers.tsx): a picture with a die-cut paper edge round its own shape and a
+   soft contact shadow, as a commonplace book's cut-out skulls, bats and eyes of Horus sit over the writing. Paper, not
+   a UI card: no box, no ring; picked, it glows on its own outline. */
+
+.hg-has-stickers { position: relative; }
+.hg-sticker-host { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+
+.hg-sticker {
+  --hg-edge: #fffdf7;
+  --hg-ink: 0 0 0;
+  --hg-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  transition: opacity 180ms ease;
+}
+:root:not([data-light]) .hg-sticker { --hg-edge: #efe9dc; }
+.hg-sticker[data-carried] { cursor: grabbing; will-change: translate; }
+/* Sized or turned by a handle: it follows the pointer at once, no spring between. */
+.hg-sticker[data-turning] .hg-sticker-body { transition: none; }
+
+.hg-sticker-body {
+  --r: 0deg;
+  --lean: 0deg;
+  position: relative;
+  rotate: calc(var(--r) + var(--lean));
+  scale: 1;
+  /* The die-cut edge: the picture's own outline grown by a thin paper rim, then the shadow where it touches the page. */
+  --hg-cut: drop-shadow(1.25px 0 0 var(--hg-edge)) drop-shadow(-1.25px 0 0 var(--hg-edge)) drop-shadow(0 1.25px 0 var(--hg-edge)) drop-shadow(0 -1.25px 0 var(--hg-edge));
+  filter: var(--hg-cut) drop-shadow(0 0.5px 0.5px rgb(var(--hg-ink) / 0.3)) drop-shadow(0 2px 4px rgb(var(--hg-ink) / 0.14));
+  /* Let go, it settles with a little spring; carried, it rises quickly. */
+  transition: rotate 460ms var(--hg-spring), scale 460ms var(--hg-spring), filter 260ms ease-out, opacity 220ms ease-out;
+}
+:root:not([data-light]) .hg-sticker-body {
+  filter: var(--hg-cut) drop-shadow(0 0.5px 0.5px rgb(var(--hg-ink) / 0.55)) drop-shadow(0 3px 6px rgb(var(--hg-ink) / 0.4));
+}
+.hg-sticker-body img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* A photo kept whole has softly cut corners, as a punched sticker's are; a cut-out's corners are clear anyway. */
+  border-radius: 3px;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* Lifted off the page: a touch bigger, its shadow longer and softer, leaning with the drag. */
+.hg-sticker[data-carried] .hg-sticker-body,
+.hg-sticker[data-lifted='dropped'] .hg-sticker-body {
+  scale: 1.06;
+  filter: var(--hg-cut) drop-shadow(0 2px 2px rgb(var(--hg-ink) / 0.16)) drop-shadow(0 14px 18px rgb(var(--hg-ink) / 0.24));
+  transition: rotate 140ms ease-out, scale 160ms ease-out, filter 160ms ease-out;
+}
+/* Just stuck on: pressed down from a little above. */
+.hg-sticker[data-lifted='placed'] .hg-sticker-body {
+  scale: 1.16;
+  opacity: 0;
+  filter: var(--hg-cut) drop-shadow(0 18px 22px rgb(var(--hg-ink) / 0.2));
+  transition: none;
+}
+
+/* Light catching it as the pointer comes over: a sheen across the paper, on its own shape. */
+.hg-sticker-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 3px;
+  -webkit-mask: var(--src) center / 100% 100% no-repeat;
+  mask: var(--src) center / 100% 100% no-repeat;
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.55) 50%, transparent 62%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 120% 0;
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: background-position 0ms, opacity 200ms ease-out;
+}
+.hg-sticker:hover .hg-sticker-shine {
+  opacity: 1;
+  background-position: -20% 0;
+  transition: background-position 900ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease-out;
+}
+.hg-sticker[data-carried] .hg-sticker-shine { opacity: 0; }
+
+/* Picked: it glows on its own outline, never a square ring round it. */
+.hg-sticker[data-picked] .hg-sticker-body {
+  filter: var(--hg-cut) drop-shadow(0 0 0.75px color-mix(in oklab, var(--tt-brand-color-500) 90%, transparent)) drop-shadow(0 0 4px color-mix(in oklab, var(--tt-brand-color-500) 45%, transparent)) drop-shadow(0 2px 4px rgb(var(--hg-ink) / 0.14));
+}
+.hg-sticker[data-picked][data-carried] .hg-sticker-body {
+  filter: var(--hg-cut) drop-shadow(0 0 4px color-mix(in oklab, var(--tt-brand-color-500) 40%, transparent)) drop-shadow(0 14px 18px rgb(var(--hg-ink) / 0.24));
+}
+
+/* Its two handles, shown while picked: a corner to size it, a knob above to turn it (kept apart, so one never does the other). */
+.hg-sticker-size,
+.hg-sticker-turn {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25);
+  animation: hg-handle-in 160ms ease-out both;
+}
+.hg-sticker-size { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.hg-sticker-turn { left: calc(50% - 5.5px); top: -24px; cursor: grab; }
+.hg-sticker-turn::after {
+  content: '';
+  position: absolute;
+  left: 4.75px;
+  top: 11px;
+  width: 1.5px;
+  height: 13px;
+  background: color-mix(in oklab, var(--tt-brand-color-500) 70%, transparent);
+}
+@keyframes hg-handle-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+
+/* The caret under it: it fades to a ghost so the words being written show through. */
+.hg-sticker[data-ghost] { opacity: 0.14; pointer-events: none; }
+
+/* The right-click menu's ring for tall things is a rectangle: a sticker shows its menu on its own shape instead. */
+.hg-sticker[data-menu-tall] { outline: none !important; box-shadow: none !important; background: none !important; }
+
+[data-motion='off'] .hg-sticker-body,
+[data-motion='off'] .hg-sticker-shine { transition: opacity 160ms ease-out !important; }
+[data-motion='off'] .hg-sticker[data-lifted] .hg-sticker-body,
+[data-motion='off'] .hg-sticker[data-carried] .hg-sticker-body { scale: 1; }
+
+/* --- The shelf (“/sticker”) --- */
+.hg-shelf { animation: hg-shelf-in 150ms ease-out both; }
+@keyframes hg-shelf-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+.hg-shelf-over { box-shadow: 0 0 0 2px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent), var(--mf-panel-shadow); }
+.hg-shelf-item {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms ease-out;
+}
+.hg-shelf-item img {
+  max-width: 78%;
+  max-height: 78%;
+  border-radius: 2px;
+  rotate: var(--r);
+  filter: drop-shadow(1px 0 0 #fffdf7) drop-shadow(-1px 0 0 #fffdf7) drop-shadow(0 1px 0 #fffdf7) drop-shadow(0 -1px 0 #fffdf7) drop-shadow(0 1.5px 2px rgb(0 0 0 / 0.2));
+  transition: rotate 300ms cubic-bezier(0.34, 1.5, 0.64, 1), scale 300ms cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.hg-shelf-item:hover, .hg-shelf-item:focus-visible { background-color: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.hg-shelf-item:hover img, .hg-shelf-item:focus-visible img { rotate: 0deg; scale: 1.08; }
+.hg-shelf-add {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms ease-out;
+}
+.hg-shelf-add:hover, .hg-shelf-add:focus-visible { background-color: color-mix(in oklab, var(--foreground) 6%, transparent); }
+/* A blank sticker, its corner lifting: what "Add a picture" makes. */
+.hg-shelf-add-mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, var(--background) 0 70%, color-mix(in oklab, var(--foreground) 14%, var(--background)) 70% 100%);
+  box-shadow: 0 0 0 1.5px #fffdf7, 0 1px 3px rgb(0 0 0 / 0.22);
+  rotate: -5deg;
+}

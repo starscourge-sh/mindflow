@@ -1,4 +1,4 @@
-import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon } from 'lucide-react'
+import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon, Sticker as StickerIcon } from 'lucide-react'
 
 import type { Editor } from '@tiptap/core'
 import { isInTable } from '@tiptap/pm/tables'
@@ -388,11 +388,21 @@ const everyItem: SlashItem[] = [
     // the disk, and a menu that only takes a link cannot take one.
     run: (editor) => editor.commands.insertImagePlaceholder()
   },
+  // A picture stuck over the note like a sticker in a commonplace book, kept beside its line (extensions/stickers.tsx).
+  {
+    title: 'Sticker',
+    group: 'Pictures and media',
+    keywords: ['sticker', 'cut out', 'decoration', 'decorate', 'scrapbook', 'collage', 'png', 'svg', 'journal'],
+    hint: 'over the page',
+    icon: <StickerIcon />,
+    when: (editor) => !!editor.extensionManager.extensions.find((one) => one.name === 'stickers'),
+    run: (editor) => void editor.chain().focus().openStickerShelf().run()
+  },
   // A caption banner: the line in a bold display hand (extensions/banner.ts).
   {
     title: 'Caption banner',
     group: 'Layout',
-    keywords: ['banner', 'caption', 'display', 'hand', 'title', 'sticker'],
+    keywords: ['banner', 'caption', 'display', 'hand', 'title'],
     hint: 'in a bold hand',
     icon: <TextIcon />,
     when: (editor) => editor.isActive('paragraph'),

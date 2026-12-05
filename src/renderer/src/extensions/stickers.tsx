@@ -1,0 +1,698 @@
+import { Extension, type Editor } from "@tiptap/core"
+import type { Node as PMNode } from "@tiptap/pm/model"
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state"
+import { AttrStep } from "@tiptap/pm/transform"
+import { closeHistory } from "@tiptap/pm/history"
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { flushSync } from "react-dom"
+import { createRoot, type Root } from "react-dom/client"
+
+import { BLOCK_TYPES } from "@/extensions/block-ids"
+import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
+import { Island, refuse, toast } from "@/components/haligtree/ui"
+import { tipped } from "@/lib/lazy-root"
+import { FLOAT } from "@/lib/float"
+import { chime } from "@/lib/sound"
+import { host } from "@/lib/host"
+import { haligtree } from "@/lib/haligtree"
+import { motionOff } from "@/lib/motion"
+import "@/components/haligtree/stickers.css"
+
+/**
+ * Stickers: a picture stuck over a note, as a commonplace book's pages carry cut-out skulls, bats and eyes of Horus
+ * over the writing (the owner, 5 Dec). Never in the text's flow: each is kept on the line it was dropped over, as that
+ * line's `stickers` (where it sits from the line's top left, its width, its turn and its layer), so it scrolls with the
+ * line and stays beside it when words above it change. A line taken away hands its stickers to the nearest line left.
+ * Drawn with a die-cut white edge round the picture's own shape and a soft contact shadow (stickers.css). Brought in
+ * by "/sticker", from the book's sticker shelf or a new picture; a picture with a plain background is lifted from it
+ * on this Mac (Vision, main/labels.ts), never by a service. Only how the note is drawn: copying its words copies none,
+ * and Markdown leaves them out.
+ */
+
+export type Sticker = { id: string; src: string; x: number; y: number; w: number; r: number; z: number }
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    stickers: {
+      /** “/sticker”: the shelf beside the caret, to stick one on. */
+      openStickerShelf: () => ReturnType
+    }
+  }
+}
+
+const KEY = new PluginKey<DecorationSet>("stickers")
+const newId = (): string => `s${Math.random().toString(36).slice(2, 9)}`
+const listOf = (node: PMNode | null | undefined): Sticker[] => (Array.isArray(node?.attrs?.stickers) ? (node!.attrs.stickers as Sticker[]) : [])
+const isHost = (node: PMNode): boolean => BLOCK_TYPES.includes(node.type.name)
+
+/** Every sticker in the note with the line holding it. */
+function allStickers(doc: PMNode): { sticker: Sticker; pos: number }[] {
+  const found: { sticker: Sticker; pos: number }[] = []
+  doc.descendants((node, pos) => {
+    if (isHost(node)) for (const sticker of listOf(node)) found.push({ sticker, pos })
+    return !node.isTextblock
+  })
+  return found
+}
+
+/** The line nearest `pos` that can hold a sticker: the one round it, else the closest before, else after. */
+function hostNear(doc: PMNode, pos: number): number | null {
+  const at = Math.max(0, Math.min(pos, doc.content.size))
+  const $pos = doc.resolve(at)
+  for (let depth = $pos.depth; depth > 0; depth--) if (isHost($pos.node(depth))) return $pos.before(depth)
+  let before: number | null = null
+  let after: number | null = null
+  doc.descendants((node, p) => {
+    if (after != null) return false
+    if (isHost(node)) {
+      if (p <= at) before = p
+      else after = p
+    }
+    return !node.isTextblock
+  })
+  return before ?? after
+}
+
+/** A transaction that changes the stickers of lines: each line's new list, by where it is. */
+function setOn(tr: Transaction, pos: number, list: Sticker[]): Transaction {
+  return tr.step(new AttrStep(pos, "stickers", list.length ? list : null))
+}
+
+/** The stickers' drawing, a host span at each line's start, re-made only where a sticker was touched. */
+function draw(doc: PMNode): DecorationSet {
+  const decorations: Decoration[] = []
+  doc.descendants((node, pos) => {
+    if (!isHost(node)) return true
+    const list = listOf(node)
+    if (list.length) {
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "hg-has-stickers" }))
+      for (const sticker of list)
+        decorations.push(Decoration.widget(pos + 1, (view) => mount(view, sticker.id), { key: `sticker-${sticker.id}`, side: -1, ignoreSelection: true, stopEvent: () => true, destroy: unmount }))
+    }
+    return false
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
+/** Whether a transaction could have added, moved or taken a sticker, read from its steps alone (a keystroke touches none). */
+function touches(tr: Transaction): boolean {
+  return tr.steps.some((step, index) => {
+    if (step instanceof AttrStep) return (step as unknown as { attr: string }).attr === "stickers"
+    const json = step.toJSON() as { from?: number; to?: number }
+    const slice = (step as unknown as { slice?: { content: { descendants: (f: (n: PMNode) => boolean | void) => void } } }).slice
+    let found = false
+    slice?.content.descendants((node) => {
+      if (found) return false
+      if (listOf(node).length) found = true
+      return !node.isTextblock
+    })
+    if (found || json.from == null || json.to == null || json.from === json.to) return found
+    tr.docs[index].nodesBetween(json.from, json.to, (node) => {
+      if (found) return false
+      if (listOf(node).length) found = true
+      return !node.isTextblock
+    })
+    return found
+  })
+}
+
+// --- The live list each sticker's drawing reads, per editor --------------------------------------------------------
+
+type Live = { stickers: Map<string, { sticker: Sticker; pos: number }>; doc: PMNode | null; listeners: Set<() => void>; view: EditorView; editor: Editor }
+const lives = new WeakMap<EditorView, Live>()
+/** Stickers just stuck or moved to another line: they arrive lifted, then settle (their drawing is new there). */
+const arriving = new Map<string, "placed" | "dropped">()
+let picked: { view: EditorView; id: string } | null = null
+const pickListeners = new Set<() => void>()
+const setPicked = (next: typeof picked): void => {
+  picked = next
+  for (const listen of pickListeners) listen()
+}
+
+/** The note's stickers as its document stands now: read again only when the document changed (a sticker drawn as
+ *  ProseMirror draws the new state reads it before the plugins hear of it). */
+function liveOf(view: EditorView): Live | undefined {
+  const live = lives.get(view)
+  if (live && live.doc !== view.state.doc) ((live.doc = view.state.doc), (live.stickers = new Map(allStickers(live.doc).map((one) => [one.sticker.id, one]))))
+  return live
+}
+
+function refresh(live: Live): void {
+  liveOf(live.view)
+  for (const listen of live.listeners) listen()
+}
+
+const roots = new WeakMap<HTMLElement, Root>()
+function mount(view: EditorView, id: string): HTMLElement {
+  const box = document.createElement("span")
+  box.className = "hg-sticker-host"
+  box.contentEditable = "false"
+  box.dataset.stickerHost = id
+  const root = createRoot(box)
+  roots.set(box, root)
+  const draw = (): void => root.render(tipped(() => <StickerView view={view} id={id} />))
+  // One just stuck on or carried to another line is drawn at once, in the frame it is placed (from a press, never
+  // while React draws): it is never missing for a frame. One that was there as the note opened is drawn as usual.
+  if (arriving.has(id)) flushSync(draw)
+  else draw()
+  return box
+}
+function unmount(dom: Node): void {
+  const root = roots.get(dom as HTMLElement)
+  // Not inside ProseMirror's own update: React will not take a root down while it may be drawing.
+  if (root) queueMicrotask(() => root.unmount())
+}
+
+// --- Changing them ------------------------------------------------------------------------------------------------
+
+/** One sticker changed where it is kept (its line, or a new one), as one step to undo. */
+function change(view: EditorView, id: string, patch: Partial<Sticker>, to?: number): void {
+  const live = liveOf(view)
+  const at = live?.stickers.get(id)
+  if (!at) return
+  const { state } = view
+  const tr = closeHistory(state.tr)
+  const next = { ...at.sticker, ...patch }
+  const here = listOf(state.doc.nodeAt(at.pos))
+  if (to == null || to === at.pos) setOn(tr, at.pos, here.map((one) => (one.id === id ? next : one)))
+  else {
+    setOn(tr, at.pos, here.filter((one) => one.id !== id))
+    setOn(tr, to, [...listOf(state.doc.nodeAt(to)), next])
+  }
+  view.dispatch(tr.setMeta(KEY, "edit"))
+}
+
+function remove(view: EditorView, id: string): void {
+  const at = liveOf(view)?.stickers.get(id)
+  if (!at) return
+  const tr = closeHistory(view.state.tr)
+  setOn(tr, at.pos, listOf(view.state.doc.nodeAt(at.pos)).filter((one) => one.id !== id))
+  view.dispatch(tr.setMeta(KEY, "edit"))
+}
+
+const undoIn = (view: EditorView): void => {
+  const editor = liveOf(view)?.editor
+  if (editor) (editor.commands.undo(), chime("undo"))
+}
+
+/** Peeled off: it lifts from a corner and is gone, with Undo. */
+async function peel(view: EditorView, id: string, element: HTMLElement | null): Promise<void> {
+  chime("unstick")
+  const body = element?.querySelector<HTMLElement>(".hg-sticker-body")
+  if (body && !motionOff()) {
+    const turn = getComputedStyle(body).getPropertyValue("--r") || "0deg"
+    await body.animate(
+      [
+        { transform: `rotate(${turn})`, opacity: 1 },
+        { transform: `perspective(500px) rotate(${turn}) rotate3d(1, -1, 0, 38deg) translate3d(6px, -10px, 18px)`, opacity: 0.9, offset: 0.55 },
+        { transform: `perspective(500px) rotate(${turn}) rotate3d(1, -1, 0, 70deg) translate3d(14px, -26px, 40px)`, opacity: 0 }
+      ],
+      { duration: 320, easing: "cubic-bezier(0.4, 0, 0.7, 0.2)", fill: "forwards" }
+    ).finished.catch(() => undefined)
+  }
+  remove(view, id)
+  if (picked?.id === id) setPicked(null)
+  view.focus()
+  toast("Sticker peeled off", () => undoIn(view))
+}
+
+function duplicate(view: EditorView, id: string): void {
+  const live = liveOf(view)
+  const at = live?.stickers.get(id)
+  if (!live || !at) return
+  const top = Math.max(0, ...[...live.stickers.values()].map((one) => one.sticker.z))
+  const copy: Sticker = { ...at.sticker, id: newId(), x: at.sticker.x + 18, y: at.sticker.y + 18, r: tilt(), z: top + 1 }
+  const tr = closeHistory(view.state.tr)
+  setOn(tr, at.pos, [...listOf(view.state.doc.nodeAt(at.pos)), copy])
+  arriving.set(copy.id, "placed")
+  view.dispatch(tr.setMeta(KEY, "edit"))
+  chime("stick")
+  setPicked({ view, id: copy.id })
+}
+
+function layer(view: EditorView, id: string, up: boolean): void {
+  const live = liveOf(view)
+  if (!live) return
+  const zs = [...live.stickers.values()].map((one) => one.sticker.z)
+  change(view, id, { z: up ? Math.max(...zs) + 1 : Math.min(...zs) - 1 })
+  chime(up ? "shift" : "tuck")
+}
+
+async function shelve(src: string): Promise<void> {
+  const now = (await haligtree.settings()).stickerShelf ?? []
+  if (now.includes(src)) return void toast("Already on your sticker shelf")
+  await haligtree.setSettings({ stickerShelf: [src, ...now].slice(0, 60) })
+  chime("shelve")
+  toast("Kept on your sticker shelf", () => void haligtree.setSettings({ stickerShelf: now }))
+}
+
+/** A small turn, never quite straight, as a hand sticks one down. */
+const tilt = (): number => {
+  const turn = 1.5 + Math.random() * 4.5
+  return Math.round((Math.random() < 0.5 ? -turn : turn) * 10) / 10
+}
+
+/** Stuck on the line holding the caret, at its right, a little over the line's edge. */
+export function stickOn(editor: Editor, src: string, ratio = 1): void {
+  const view = editor.view
+  const { state } = view
+  const pos = hostNear(state.doc, state.selection.from)
+  if (pos == null) return refuse("There is no line here to stick it on")
+  const line = view.nodeDOM(pos) as HTMLElement | null
+  const width = line?.getBoundingClientRect().width ?? 600
+  const w = Math.round(ratio < 0.8 ? 112 : 140)
+  const live = liveOf(view)
+  const top = Math.max(0, ...[...(live?.stickers.values() ?? [])].map((one) => one.sticker.z))
+  const sticker: Sticker = { id: newId(), src, x: Math.round(Math.max(0, width - w * 0.72)), y: -12, w, r: tilt(), z: top + 1 }
+  const tr = closeHistory(state.tr)
+  setOn(tr, pos, [...listOf(state.doc.nodeAt(pos)), sticker])
+  arriving.set(sticker.id, "placed")
+  view.dispatch(tr.setMeta(KEY, "edit"))
+  chime("stick")
+}
+
+// --- The picture: kept, and lifted from a plain background ---------------------------------------------------------
+
+/** Whether a picture shows through anywhere round its edge: a cut-out PNG, an SVG. Read from a few points of its rim. */
+async function seeThrough(src: string): Promise<{ clear: boolean; ratio: number }> {
+  const image = new Image()
+  image.src = src
+  await image.decode().catch(() => undefined)
+  const ratio = image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1
+  if (!image.naturalWidth) return { clear: true, ratio }
+  const size = 48
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = size
+  const context = canvas.getContext("2d", { willReadFrequently: true })
+  if (!context) return { clear: true, ratio }
+  context.drawImage(image, 0, 0, size, size)
+  const { data } = context.getImageData(0, 0, size, size)
+  let clear = 0
+  for (let i = 0; i < size; i++)
+    for (const [x, y] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]]) if (data[(y * size + x) * 4 + 3] < 200) clear++
+  return { clear: clear > size * 0.4, ratio }
+}
+
+/** A picture file kept in the book, lifted from its background when it has one, then stuck on. */
+async function bring(editor: Editor, file: File): Promise<void> {
+  if (!/^image\/(png|svg\+xml|webp|jpeg|gif|heic)$/.test(file.type)) return refuse("A sticker is a picture: a PNG, SVG, WEBP or JPG")
+  const kept = await host().saveImage?.(file.type, new Uint8Array(await file.arrayBuffer())).catch(() => null)
+  if (!kept) return refuse("Could not keep the picture in your book", "error")
+  let src = kept
+  // Read from the file itself: a picture kept in the book comes from another origin, which a canvas may not read.
+  const local = URL.createObjectURL(file)
+  const look = await seeThrough(local).finally(() => URL.revokeObjectURL(local))
+  if (!look.clear && file.type !== "image/svg+xml") {
+    const made = await window.api.haligtree<{ bytes: Uint8Array } | { error: string }>("picture:cutout", kept).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+    if ("bytes" in made) src = (await host().saveImage?.("image/png", made.bytes).catch(() => null)) ?? kept
+    else toast(`Kept whole: ${made.error.replace(/\.$/, "")}`, undefined, "info")
+  }
+  if (editor.isDestroyed) return
+  stickOn(editor, src, look.ratio)
+  const now = (await haligtree.settings()).stickerShelf ?? []
+  if (!now.includes(src)) void haligtree.setSettings({ stickerShelf: [src, ...now].slice(0, 60) })
+}
+
+// --- The shelf: “/sticker” ---------------------------------------------------------------------------------------
+
+let shelfOpen: (() => void) | null = null
+
+function openShelf(editor: Editor): void {
+  shelfOpen?.()
+  const view = editor.view
+  const at = view.coordsAtPos(view.state.selection.from)
+  const box = document.createElement("div")
+  document.body.appendChild(box)
+  const root = createRoot(box)
+  const close = (back = true): void => {
+    if (shelfOpen !== closeIt) return
+    shelfOpen = null
+    queueMicrotask(() => (root.unmount(), box.remove()))
+    if (back && !editor.isDestroyed) editor.commands.focus()
+  }
+  const closeIt = (): void => close(false)
+  shelfOpen = closeIt
+  root.render(tipped(() => <Shelf editor={editor} at={{ left: at.left, top: at.bottom }} onClose={close} />))
+}
+
+function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; top: number }; onClose: (back?: boolean) => void }): React.JSX.Element {
+  const [shelf, setShelf] = useState<string[] | null>(null)
+  const [over, setOver] = useState(false)
+  const card = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => void haligtree.settings().then((now) => setShelf(now.stickerShelf ?? [])), [])
+  useEffect(() => {
+    const away = (event: PointerEvent): void => {
+      if (!card.current?.contains(event.target as Node) && !(event.target as Element).closest?.("[data-radix-popper-content-wrapper]")) onClose(false)
+    }
+    document.addEventListener("pointerdown", away, true)
+    return () => document.removeEventListener("pointerdown", away, true)
+  }, [onClose])
+  useEffect(() => card.current?.querySelector<HTMLElement>("button")?.focus(), [shelf])
+  const take = (file: File | null | undefined): void => {
+    if (!file) return
+    onClose()
+    void bring(editor, file)
+  }
+  const width = 296
+  const left = Math.max(12, Math.min(at.left - 18, window.innerWidth - width - 12))
+  const top = Math.min(at.top + 8, window.innerHeight - 340)
+  const keys = (event: React.KeyboardEvent): void => {
+    if (event.key === "Escape") return (event.preventDefault(), onClose())
+    const all = [...(card.current?.querySelectorAll<HTMLElement>("button") ?? [])]
+    const now = all.indexOf(document.activeElement as HTMLElement)
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" ? 4 : event.key === "ArrowUp" ? -4 : 0
+    if (!step || now < 0) return
+    event.preventDefault()
+    all[Math.max(0, Math.min(all.length - 1, now + step))]?.focus()
+  }
+  return (
+    <div ref={card} data-sticker-shelf role="dialog" aria-label="Stickers" onKeyDown={keys}
+      onDragOver={(event) => (event.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)}
+      onDrop={(event) => (event.preventDefault(), take([...event.dataTransfer.files].find((file) => file.type.startsWith("image/"))))}
+      onPaste={(event) => take([...event.clipboardData.files].find((file) => file.type.startsWith("image/")))}
+      className={`${FLOAT} hg-shelf fixed z-[60] flex flex-col gap-2 rounded-float p-2 ${over ? "hg-shelf-over" : ""}`} style={{ left, top, width }}>
+      {shelf && shelf.length > 0 && (
+        <Island title="Your stickers">
+          <div className="grid grid-cols-4 gap-1 p-1.5">
+            {shelf.map((src, n) => (
+              <RowMenu key={src} items={[{ label: "Take off the shelf", danger: true, run: () => {
+                const left = shelf.filter((one) => one !== src)
+                setShelf(left)
+                void haligtree.setSettings({ stickerShelf: left })
+                toast("Taken off your sticker shelf", () => (setShelf(shelf), void haligtree.setSettings({ stickerShelf: shelf })))
+              } } satisfies RowItem]}>
+                <button type="button" data-shelf-sticker={n} aria-label={`Sticker ${n + 1}`} className="hg-shelf-item" style={{ ["--r" as string]: `${((n * 37) % 9) - 4}deg` }}
+                  onClick={() => (onClose(), stickOn(editor, src))}>
+                  <img src={src} alt="" draggable={false} />
+                </button>
+              </RowMenu>
+            ))}
+          </div>
+        </Island>
+      )}
+      <Island title={shelf?.length ? undefined : "Stickers"}>
+        <button type="button" data-sticker-add className="hg-shelf-add" onClick={() => input.current?.click()}>
+          <span className="hg-shelf-add-mark" aria-hidden />
+          <span className="flex min-w-0 flex-col items-start">
+            <span>Add a picture…</span>
+            <span className="text-[0.6875rem] leading-[0.9375rem] text-muted-foreground">PNG, SVG, WEBP or JPG, or drop or paste one here. A plain background is lifted off on this Mac.</span>
+          </span>
+        </button>
+      </Island>
+      <input ref={input} type="file" hidden accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/heic" onChange={(event) => take(event.target.files?.[0])} />
+    </div>
+  )
+}
+
+// --- One sticker on the page ---------------------------------------------------------------------------------------
+
+const useLive = (view: EditorView, id: string): Sticker | null => {
+  const live = liveOf(view)
+  return useSyncExternalStore(
+    (listen) => (live?.listeners.add(listen), () => void live?.listeners.delete(listen)),
+    () => live?.stickers.get(id)?.sticker ?? null
+  )
+}
+const usePicked = (view: EditorView, id: string): boolean =>
+  useSyncExternalStore((listen) => (pickListeners.add(listen), () => void pickListeners.delete(listen)), () => picked?.view === view && picked.id === id)
+
+function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.Element | null {
+  const sticker = useLive(view, id)
+  const isPicked = usePicked(view, id)
+  const outer = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const [lifted, setLifted] = useState<"placed" | "dropped" | null>(() => arriving.get(id) ?? null)
+  // Arrived lifted (just stuck, or carried here from another line): it settles on the next frame, with the spring.
+  useEffect(() => {
+    if (!lifted) return
+    arriving.delete(id)
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setLifted(null)))
+    return () => cancelAnimationFrame(frame)
+  }, [lifted, id])
+  useEffect(() => {
+    if (isPicked) outer.current?.focus({ preventScroll: true })
+  }, [isPicked])
+  // Picked, a press anywhere else lets it go.
+  useEffect(() => {
+    if (!isPicked) return
+    const away = (event: PointerEvent): void => {
+      if (!outer.current?.contains(event.target as Node) && !(event.target as Element).closest?.("[data-radix-popper-content-wrapper]")) setPicked(null)
+    }
+    document.addEventListener("pointerdown", away, true)
+    return () => document.removeEventListener("pointerdown", away, true)
+  }, [isPicked])
+  if (!sticker) return null
+
+  const editable = view.editable
+
+  /** Carried by the pointer: lifts on the first few pixels, leans with the drag's speed, settles where it is let go. */
+  const grab = (event: React.PointerEvent): void => {
+    if (event.button !== 0 || !editable) return
+    event.preventDefault()
+    event.stopPropagation()
+    setPicked({ view, id })
+    const element = outer.current
+    const inner = body.current
+    if (!element || !inner) return
+    const start = { x: event.clientX, y: event.clientY }
+    let moved = false
+    let lean = 0
+    let last = { x: event.clientX, t: performance.now() }
+    const move = (now: PointerEvent): void => {
+      const dx = now.clientX - start.x
+      const dy = now.clientY - start.y
+      if (!moved && Math.hypot(dx, dy) < 3) return
+      if (!moved) ((moved = true), element.dataset.carried = "", chime("lift"))
+      const t = performance.now()
+      const speed = (now.clientX - last.x) / Math.max(8, t - last.t)
+      last = { x: now.clientX, t }
+      lean += (Math.max(-9, Math.min(9, speed * 7)) - lean) * 0.25
+      element.style.translate = `${dx}px ${dy}px`
+      inner.style.setProperty("--lean", `${lean.toFixed(2)}deg`)
+    }
+    const up = (now: PointerEvent): void => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      if (!moved) return
+      inner.style.setProperty("--lean", "0deg")
+      const box = element.getBoundingClientRect()
+      const centre = { left: box.left + box.width / 2, top: box.top + box.height / 2 }
+      // The line under its middle, or the nearest one; never lost off the page. Read past the sticker itself.
+      element.style.pointerEvents = "none"
+      const page = view.dom.getBoundingClientRect()
+      const found = view.posAtCoords(centre) ?? view.posAtCoords({ left: Math.min(Math.max(centre.left, page.left + 8), page.right - 8), top: centre.top })
+      element.style.pointerEvents = ""
+      const to = hostNear(view.state.doc, found?.pos ?? liveOf(view)?.stickers.get(id)?.pos ?? 0)
+      const line = to == null ? null : (view.nodeDOM(to) as HTMLElement | null)
+      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.carried)
+      const lineBox = line.getBoundingClientRect()
+      const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
+      const y = Math.round(box.top - lineBox.top)
+      const same = to === liveOf(view)?.stickers.get(id)?.pos
+      if (!same) arriving.set(id, "dropped")
+      // On its own line, where it now is is set first and its carry let go in the same frame: no jump between the
+      // two. Carried to another line, it is drawn there afresh, lifted, and settles.
+      if (same) {
+        element.style.left = `${x}px`
+        element.style.top = `${y}px`
+        element.style.translate = ""
+        delete element.dataset.carried
+      }
+      change(view, id, { x, y }, to)
+      chime("settled")
+      void now
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+  }
+
+  /** A corner pulls it bigger or smaller; the knob above turns it. Kept on letting go. */
+  const handle = (kind: "size" | "turn") => (event: React.PointerEvent): void => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const element = outer.current
+    const inner = body.current
+    if (!element || !inner) return
+    const box = element.getBoundingClientRect()
+    const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    let next = { w: sticker.w, r: sticker.r }
+    element.dataset.turning = ""
+    const move = (now: PointerEvent): void => {
+      if (kind === "size") {
+        const reach = Math.hypot(now.clientX - centre.x, now.clientY - centre.y)
+        const from = Math.hypot(event.clientX - centre.x, event.clientY - centre.y) || 1
+        next.w = Math.round(Math.max(48, Math.min(520, sticker.w * (reach / from))))
+        element.style.width = `${next.w}px`
+      } else {
+        let turn = (Math.atan2(now.clientY - centre.y, now.clientX - centre.x) * 180) / Math.PI + 90
+        if (turn > 180) turn -= 360
+        if (now.shiftKey) turn = Math.round(turn / 15) * 15
+        next.r = Math.round(turn * 10) / 10
+        inner.style.setProperty("--r", `${next.r}deg`)
+      }
+    }
+    const up = (): void => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      delete element.dataset.turning
+      if (next.w !== sticker.w || next.r !== sticker.r) change(view, id, next)
+      next = { w: sticker.w, r: sticker.r }
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+
+  const keys = (event: React.KeyboardEvent): void => {
+    const mod = event.metaKey || event.ctrlKey
+    const by = event.shiftKey ? 10 : 1
+    const nudge: Record<string, [number, number]> = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }
+    // Every key it answers is its own: the note and the app hear none of them.
+    if (nudge[event.key] || event.key === "Backspace" || event.key === "Delete" || event.key === "[" || event.key === "]" || event.key === "=" || event.key === "+" || event.key === "-" || event.key === "Escape" || event.key === "Enter" || (mod && /^[dz]$/i.test(event.key))) event.stopPropagation()
+    if (nudge[event.key] && !mod) return (event.preventDefault(), change(view, id, { x: sticker.x + nudge[event.key][0], y: sticker.y + nudge[event.key][1] }))
+    if (event.key === "Backspace" || event.key === "Delete") return (event.preventDefault(), void peel(view, id, outer.current))
+    if (mod && event.key.toLowerCase() === "d") return (event.preventDefault(), duplicate(view, id))
+    if (mod && event.key.toLowerCase() === "z") {
+      event.preventDefault()
+      const editor = liveOf(view)?.editor
+      if (editor) (event.shiftKey ? editor.commands.redo() : editor.commands.undo(), chime(event.shiftKey ? "redo" : "undo"))
+      return
+    }
+    if (event.key === "[" || event.key === "]") return (event.preventDefault(), change(view, id, { r: Math.round((sticker.r + (event.key === "]" ? 5 : -5)) * 10) / 10 }))
+    if (event.key === "=" || event.key === "+" || event.key === "-") return (event.preventDefault(), change(view, id, { w: Math.max(48, Math.min(520, sticker.w + (event.key === "-" ? -12 : 12))) }))
+    if (event.key === "Escape" || event.key === "Enter") {
+      event.preventDefault()
+      setPicked(null)
+      view.focus()
+    }
+  }
+
+  const items: RowItem[] = [
+    { label: "Bring forward", keys: undefined, run: () => layer(view, id, true) },
+    { label: "Send back", run: () => layer(view, id, false) },
+    { label: "Duplicate", keys: "⌘D", run: () => duplicate(view, id) },
+    { label: "Add to sticker shelf", run: () => void shelve(sticker.src) },
+    "separator",
+    { label: "Peel off", keys: "⌫", danger: true, run: () => void peel(view, id, outer.current) }
+  ]
+
+  return (
+    <RowMenu items={editable ? items : []}>
+      <div ref={outer} className="hg-sticker" data-sticker={id} data-picked={isPicked ? "" : undefined} data-lifted={lifted ?? undefined}
+        tabIndex={isPicked ? 0 : -1} onKeyDown={keys} onPointerDown={grab}
+        onContextMenu={() => editable && setPicked({ view, id })}
+        style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z }}>
+        <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
+          <img src={sticker.src} alt="" draggable={false} />
+          <span className="hg-sticker-shine" aria-hidden />
+          {isPicked && editable && (
+            <>
+              <span className="hg-sticker-size" aria-label="Resize" onPointerDown={handle("size")} />
+              <span className="hg-sticker-turn" aria-label="Turn" onPointerDown={handle("turn")} />
+            </>
+          )}
+        </div>
+      </div>
+    </RowMenu>
+  )
+}
+
+/** While the caret is under a sticker, the sticker fades to a ghost so the words being typed show. */
+function ghosts(view: EditorView): void {
+  if (!liveOf(view)?.stickers.size) return
+  const all = view.dom.querySelectorAll<HTMLElement>(".hg-sticker")
+  if (!all.length) return
+  const { selection } = view.state
+  const caret = view.hasFocus() && selection.empty ? view.coordsAtPos(selection.head) : null
+  for (const one of all) {
+    const box = one.getBoundingClientRect()
+    const under = !!caret && caret.left >= box.left - 4 && caret.left <= box.right + 4 && caret.bottom >= box.top && caret.top <= box.bottom
+    if (under !== one.hasAttribute("data-ghost")) one.toggleAttribute("data-ghost", under)
+  }
+}
+
+export const Stickers = Extension.create({
+  name: "stickers",
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: BLOCK_TYPES,
+        attributes: {
+          stickers: {
+            default: null,
+            // A line split in two leaves its stickers on the first half, where they were.
+            keepOnSplit: false,
+            // Never written into the page's HTML: copying the words copies no sticker, and Markdown has none.
+            parseHTML: () => null,
+            renderHTML: () => ({})
+          }
+        }
+      }
+    ]
+  },
+
+  addCommands() {
+    return {
+      openStickerShelf: () => ({ editor }) => (openShelf(editor), true)
+    }
+  },
+
+  addProseMirrorPlugins() {
+    const editor = this.editor
+    return [
+      new Plugin<DecorationSet>({
+        key: KEY,
+        state: {
+          init: (_, state) => draw(state.doc),
+          apply: (tr, set) => (tr.docChanged ? (touches(tr) ? draw(tr.doc) : set.map(tr.mapping, tr.doc)) : set)
+        },
+        props: { decorations: (state) => KEY.getState(state) },
+        // A line taken away (deleted, cut, joined into the one above) hands its stickers to the nearest line left: never lost.
+        appendTransaction: (trs: readonly Transaction[], before: EditorState, after: EditorState) => {
+          if (!trs.some((tr) => tr.docChanged) || trs.some((tr) => tr.getMeta(KEY) || tr.steps.some((step) => step instanceof AttrStep && (step as unknown as { attr: string }).attr === "stickers"))) return null
+          const had = viewOf(editor) && liveOf(viewOf(editor)!)?.stickers
+          if (!had?.size) return null
+          const now = new Set(allStickers(after.doc).map((one) => one.sticker.id))
+          const lost = [...had.values()].filter((one) => !now.has(one.sticker.id))
+          if (!lost.length) return null
+          const mapping = trs.map((tr) => tr.mapping).reduce((all, one) => (all.appendMapping(one), all))
+          const tr = after.tr
+          for (const { sticker, pos } of lost) {
+            const to = hostNear(tr.doc, mapping.map(Math.min(pos, before.doc.content.size), -1))
+            if (to == null) continue
+            setOn(tr, to, [...listOf(tr.doc.nodeAt(to)), { ...sticker, y: Math.max(-40, Math.min(sticker.y, 24)) }])
+          }
+          return tr.steps.length ? tr.setMeta(KEY, "kept").setMeta("addToHistory", true) : null
+        },
+        view: (view) => {
+          const live: Live = { stickers: new Map(), doc: null, listeners: new Set(), view, editor }
+          lives.set(view, live)
+          return {
+            update: (now, was) => {
+              if (now.state.doc !== was.doc) refresh(live)
+              if (now.state.selection !== was.selection || now.state.doc !== was.doc) ghosts(now)
+            },
+            destroy: () => {
+              lives.delete(view)
+              if (picked?.view === view) setPicked(null)
+            }
+          }
+        }
+      })
+    ]
+  }
+})
+
+/** The editor's view, once it has one. */
+const viewOf = (editor: Editor): EditorView | null => {
+  try {
+    return editor.isDestroyed ? null : editor.view
+  } catch {
+    return null
+  }
+}

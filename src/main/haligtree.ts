@@ -534,6 +534,9 @@ const DEFAULTS = {
   giphyKey: '',
   giphyWords: 'ed edd n eddy celebrate',
   giphyStars: [] as string[],
+  // The sticker shelf: pictures kept to stick on notes again (“/sticker”, extensions/stickers.tsx), newest first, each a
+  // picture kept in the book.
+  stickerShelf: [] as string[],
   // One GIF from Giphy pinned for a kind of moment, kept downloaded so it plays offline too (giphy.ts).
   giphyPins: {} as Pins,
   // Goals at the top of Home and of today's Journal page. Off until asked for (the user, 12 Nov: "showing goals on

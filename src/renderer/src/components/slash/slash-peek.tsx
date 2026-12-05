@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from 'react'
 import { ChevronDown, FileDown, Image as ImageIcon, Paperclip, Play } from 'lucide-react'
 import { BesidePeek, MCard, MCheck, MLines, PeekCard, tinted } from '@/components/haligtree/peek'
 import { Tree, treeOf } from '@/components/haligtree/branches'
+import tabletSticker from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
+import '@/components/haligtree/stickers.css'
 
 /** The headings the Table of contents peek shows, each with its depth. */
 const PEEK_HEADINGS: [string, number][] = [['Why Hamlet waits', 0], ['The ghost', 1], ['The play within the play', 1], ['Too late', 0]]
@@ -88,6 +90,14 @@ const PEEKS: Record<string, BlockPeek> = {
   'Inline math': { text: '**Put a formula inside a sentence.** It sits in the line like a word.', art: () => (<Para>Pythagoras knew that <span className="rounded bg-foreground/[0.06] px-1 italic">a<sup>2</sup> + b<sup>2</sup> = c<sup>2</sup></span> long before anyone wrote it that way.</Para>) },
   Divider: { text: '**Split the page with a line.** Type --- on its own.', art: () => (<><Para>Act One ends with the ghost.</Para><div className="my-2 h-px bg-foreground/25" /><Para>Act Two opens two months later.</Para></>) },
   Toggle: { text: "**Hide and show what's inside.** Click the arrow to open it.", art: () => (<><div className="flex items-center gap-1 font-semibold"><ChevronDown className="size-3" />Seven wonders of the ancient world</div><div className="ml-4">{['The Great Pyramid of Giza', 'The Hanging Gardens of Babylon', 'The Lighthouse of Alexandria'].map((one) => <div key={one} className={`${serif} flex gap-1.5`}><Dot />{one}</div>)}</div><div className="mt-1 flex items-center gap-1 font-semibold text-foreground/80"><ChevronDown className="size-3 -rotate-90" />The new seven</div></>) },
+  // The real thing, small: a cut-out stuck over a line of the page, its paper edge and its tilt, as the note draws it.
+  Sticker: { text: '**Stick a picture over the page, like a sticker in a commonplace book.** Drag it anywhere; it stays beside its line.', art: () => (
+    <div className="relative pr-10">
+      <Para>The tablet is a student’s homework, copied nearly four thousand years ago.</Para>
+      <Para>Each line is a sum the teacher set.</Para>
+      <span className="hg-sticker" style={{ position: 'absolute', right: -2, top: -6, width: 54 }}><span className="hg-sticker-body" style={{ display: 'block', ['--r' as string]: '6deg' }}><img src={tabletSticker} alt="" /></span></span>
+    </div>
+  ) },
   Callout: { text: '**Make writing stand out.** A note set apart, with an icon of its own.', art: () => (<div className="flex gap-2 rounded-md px-2 py-1.5" style={{ backgroundColor: 'color-mix(in oklab, var(--tt-color-text-yellow) 14%, transparent)' }}><span className="text-[13px] leading-none">💡</span><p className={serif}>Name a fear out loud, and it gets smaller.</p></div>) },
   'Two columns': { text: '**Put two blocks side by side.** Each column holds anything a note can. Or carry a block by its grip to another’s side.', art: () => (<div className="grid grid-cols-2 gap-2"><div><div className="mb-0.5 font-semibold">Book</div><Para>Paul's thoughts in italics, page after page.</Para></div><div><div className="mb-0.5 font-semibold">Film</div><Para>Whispers, and a face that says it all.</Para></div></div>) },
   'Three columns': { text: '**Put three blocks side by side.** Good for comparing. A block carried to the side of a row adds a column, up to four.', art: () => (<div className="grid grid-cols-3 gap-1.5">{[['Greek', 'Rulers'], ['Demotic', 'Daily life'], ['Hieroglyphs', 'Priests']].map(([name, who]) => <div key={name}><div className="mb-0.5 font-semibold">{name}</div><Para>{who}</Para></div>)}</div>) },

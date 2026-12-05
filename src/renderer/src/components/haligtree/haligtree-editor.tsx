@@ -331,6 +331,7 @@ import { SourceView } from "@/components/source/source-view"
 import { NoteLink, kindsAsked, onKindsAsked, showingDocument, takePendingHeading, type NoteLinkOptions } from "@/extensions/note-link"
 import { useFocusWhenShown, useReading } from "@/lib/reads-in"
 import { BlockIds } from "@/extensions/block-ids"
+import { Stickers } from "@/extensions/stickers"
 import { LinkTidy, looksLikeAddress } from "@/extensions/link-tidy"
 import { TagsOffName } from "@/extensions/tags-off-name"
 import { TagsTwice } from "@/extensions/tags-twice"
@@ -1749,6 +1750,8 @@ function Surface({
       BlockIds,
       // Its lines synced into other notes, set apart and naming those notes.
       ...(shape === "line" ? [] : [SyncedLines.configure({ note: () => /^(?:capture|item)-(.+)$/.exec(String(documentId ?? ""))?.[1] ?? null })]),
+      // Pictures stuck over the note, each kept on the line it was dropped on (“/sticker”).
+      ...(shape === "line" ? [] : [Stickers]),
       // A #tag typed into a note's name goes to its line of tags as the name is left (a capture: a page has a name of its own).
       TagsOffName.configure({ on: () => /^capture-/.test(String(documentId ?? "")) }),
       // A last line that is only #tags is not drawn again under Properties, which shows the same tags (old notes kept them there).

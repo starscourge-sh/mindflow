@@ -46,6 +46,9 @@ The Metropolitan Museum of Art, Open Access (CC0 1.0), downloaded 2026-10-07:
   odysseus-plaque.webp    Terracotta plaque with Odysseus. Greek, Melian, about 450 BC.
                           Accession 25.78.26, object 251812.
                           https://www.metmuseum.org/art/collection/search/251812
+  cuneiform-tablet-sticker.webp, odysseus-plaque-sticker.webp
+                          The same two pictures with their plain backgrounds keyed out (5 Dec 2026), for the example
+                          book's stickers (extensions/stickers.tsx). Still CC0.
   marble-head.webp        Marble head of a woman wearing diadem and veil. Greek, 425 to 400 BC.
                           Accession 2007.328, object 258079.
                           https://www.metmuseum.org/art/collection/search/258079
