@@ -7,6 +7,7 @@ import { Highlight, useChosen, useFluidHover, Weighted } from "@/components/hali
 import { spring } from "@/lib/motion"
 import { BackToTop } from "@/components/haligtree/ui"
 import { glideIntoView } from "@/lib/glide-into-view"
+import { chapterTitle } from "@/lib/clean-title"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 import { THUMB, drawInTurn, whenStill } from "./pdf-draw"
 import { usePageLabel } from "./pdf-labels"
@@ -16,6 +17,9 @@ export type RailTab = "pages" | "outline"
 
 /** The rail's width, as you last dragged it: between a narrow column of pages and a wide list. */
 export const NARROW = 152
+/** The least a book's contents is ever drawn at: room for a chapter's name in a line or two beside its page number,
+ *  where 152 left "D. Octavi…" and "Tiberius Nero…" (squeezed or dragged, the contents never goes narrower). */
+export const OUTLINE_ROOM = 240
 const WIDE = 360
 export const railWidth = (): number => Math.min(WIDE, Math.max(NARROW, Number(localStorage.getItem("pdf-rail-width")) || 200))
 
@@ -27,7 +31,8 @@ export const railWidth = (): number => Math.min(WIDE, Math.max(NARROW, Number(lo
 export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: RailTab; tabs: { id: RailTab; label: string }[]; onTab: (tab: RailTab) => void; narrow?: boolean; onDrag?: () => void; children: React.ReactNode }): React.JSX.Element {
   const [own, setWidth] = useState(railWidth)
   // A narrow pane squeezes it to its narrowest on its own (pdf-reader.tsx); a drag is a choice that wins.
-  const width = narrow ? NARROW : own
+  const least = tab === "outline" ? OUTLINE_ROOM : NARROW
+  const width = Math.max(least, narrow ? NARROW : own)
   const [list, setList] = useState<HTMLDivElement | null>(null)
   useEffect(() => (list ? handOn(list) : undefined), [list])
   // "Only this page in colour" (the reader's View menu): the other thumbnails greyed by one rule in pdf.css, nothing drawn again.
@@ -39,7 +44,7 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
     const handle = event.currentTarget
     handle.setPointerCapture(event.pointerId)
     let now = width
-    const move = (moved: PointerEvent): void => setWidth((now = Math.min(WIDE, Math.max(NARROW, moved.clientX - from))))
+    const move = (moved: PointerEvent): void => setWidth((now = Math.min(WIDE, Math.max(least, moved.clientX - from))))
     const up = (): void => {
       handle.removeEventListener("pointermove", move)
       localStorage.setItem("pdf-rail-width", String(Math.round(now)))
@@ -308,7 +313,7 @@ export function usePdfOutline(doc: PDFDocumentProxy | null): OutlineRow[] {
       const rows: OutlineRow[] = []
       for (const item of items) {
         const page = await pageOf(item.dest).catch(() => null)
-        if (page) rows.push({ title: item.title, depth, page })
+        if (page) rows.push({ title: chapterTitle(item.title), depth, page })
         rows.push(...(await flat(item.items ?? [], depth + 1)))
       }
       return rows
@@ -406,13 +411,12 @@ export const PdfOutline = memo(function PdfOutline({ outline, hereAt, markAt = -
     const here = at === hereAt
     return (
       <button key={at} type="button" data-outline-row data-outline-title={item.title} data-twig-top={rem * 0.875} aria-current={here ? "location" : undefined}
-        // The whole title as a tip only when the row cuts it short (a squeezed rail): never words already on show.
-        onPointerEnter={(event) => { const row = event.currentTarget; row.title = [row, ...row.querySelectorAll("*")].some((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 2) ? item.title : "" }}
         onClick={() => onGo(item.page)}
         // A step under the tabs over it (13px, 500): the outline in meta size, the page you are in only in ink and weight,
         // the others in the stronger quiet ink and their page numbers in the quiet one, each 4.5:1 or more.
         className={`relative flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-xs leading-4 ${here ? "text-foreground" : "text-(--mf-muted-strong)"}`}>
-        <Weighted on={here} className="min-w-0 *:line-clamp-2 *:whitespace-normal *:break-words">{item.title}</Weighted>
+        {/* The whole title, wrapped, never cut: in a squeezed rail "D. Octavi…" and "Tiberius Nero…" left a reader unable to tell one emperor from the next. */}
+        <Weighted on={here} className="min-w-0 flex-1 *:whitespace-normal *:break-words *:hyphens-auto">{item.title}</Weighted>
         {kids.length > 0 && (
           <span data-outline-fold role="button" aria-label={open ? "Fold" : "Unfold"} aria-expanded={open}
             className="-mx-0.5 grid h-4 shrink-0 cursor-pointer place-items-center rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"

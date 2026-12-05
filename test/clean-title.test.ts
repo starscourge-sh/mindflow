@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanTitle } from '../src/main/clean-title.ts'
+import { chapterTitle, cleanTitle } from '../src/main/clean-title.ts'
 
 test('download-site stamps come off a PDF title', () => {
   assert.equal(cleanTitle('Cosmos - PDFDrive.com'), 'Cosmos')
@@ -31,4 +31,15 @@ test('a Project Gutenberg stamp and an all lower or upper case name read as a bo
   assert.equal(cleanTitle('A COURSE OF PURE MATHEMATICS.pdf'), 'A Course of Pure Mathematics')
   assert.equal(cleanTitle('the crime book'), 'The Crime Book')
   assert.equal(cleanTitle('NASA'), 'NASA')
+})
+// A reader in a squeezed contents column: a book that sets its chapters in capitals ("D. OCTAVIUS CAESAR AUGUSTUS.")
+// reads them as a contents page would, so each emperor can be told apart; numbers, acronyms and mixed titles are kept.
+test('a chapter set all in capitals reads as a contents page sets it', () => {
+  assert.equal(chapterTitle('D. OCTAVIUS CAESAR AUGUSTUS.'), 'D. Octavius Caesar Augustus.')
+  assert.equal(chapterTitle('THE LIVES OF THE TWELVE CAESARS'), 'The Lives of the Twelve Caesars')
+  assert.equal(chapterTitle('BOOK IV. THE CIVIL WAR'), 'Book IV. The Civil War')
+  assert.equal(chapterTitle('PREFACE'), 'Preface')
+  assert.equal(chapterTitle('NASA'), 'NASA')
+  assert.equal(chapterTitle('(71)'), '(71)')
+  assert.equal(chapterTitle('To which are added,'), 'To which are added,')
 })

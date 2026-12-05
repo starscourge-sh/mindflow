@@ -55,8 +55,6 @@ const TIGHT = 420
 const DETAILS_ROOM = 600
 /** How wide a window has to be for a PDF on its own to start with both sides open. */
 const BOTH_SIDES = 1400
-/** A rail narrower than this cuts the outline's titles to a word: it opens on the pages instead. */
-const OUTLINE_ROOM = 180
 /** The pages' padding either side (pdf.css, .pdf-reader-scroll). */
 const PAD = 48
 
@@ -464,10 +462,11 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     return () => watch.disconnect()
   }, [])
   const squeeze: "full" | "narrow" | "folded" = byHand ? "full" : room - railWidth() - PAD < COMFY ? (room - NARROW - PAD < TIGHT ? "folded" : "narrow") : "full"
-  // Squeezed, the outline's titles cut to "The…": the rail opens on the pages
-  // instead, which read at any width. Outline picked by hand in this reader stays.
+  // The outline never goes under its least width (pdf-rail.tsx), so its titles read whole; in a
+  // squeezed pane that would take room from the pages, so the rail opens on the
+  // pages instead, which read at any width. Outline picked by hand stays, at its width.
   const [tabByHand, setTabByHand] = useState(false)
-  const cramped = (squeeze === "narrow" ? NARROW : railWidth()) < OUTLINE_ROOM
+  const cramped = squeeze === "narrow"
   const railShown = squeeze === "folded" ? null : rail === "outline" && cramped && !tabByHand ? "pages" : rail
   const toggleRail = (): void => (chime("tap"), setByHand(true), showRail(railShown ? null : rail ?? "pages"))
   const [lit, setLit] = useState<string | null>(null)

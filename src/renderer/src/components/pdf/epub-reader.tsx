@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FitActions, Island, POP_ISLANDS, PanelRow } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
+import { chapterTitle } from "@/lib/clean-title"
 import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
 import { named, useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
@@ -122,7 +123,7 @@ function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_C
 /** A book's contents, flat, in reading order: each entry's title, its depth, and where it goes. */
 type Entry = OutlineRow & { href: string; /** Its chapter's file, and its mark in it, once counted. */ section?: number; id?: string; /** Its page is where it is drawn, not a guess. */ counted?: boolean }
 const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] | undefined, depth = 0): Entry[] =>
-  (items ?? []).flatMap((one) => [{ title: one.label?.trim() || "Untitled", depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
+  (items ?? []).flatMap((one) => [{ title: chapterTitle(one.label?.trim() || "Untitled"), depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
 
 /** The book's title as its package names it: a plain title, or the first of its languages'. */
 const titleOf = (title: unknown): string => (typeof title === "string" ? title : title && typeof title === "object" ? String(Object.values(title)[0] ?? "") : "")
@@ -360,7 +361,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
   }, [here?.tocItem?.href, contents, page])
   // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
-  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(here?.tocItem?.label?.trim() ?? "")
+  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(here?.tocItem?.label?.trim() ?? ""))
 
   // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
   const placeNow = useRef(onPlace)
