@@ -100,8 +100,14 @@ function run(argv) {
 }
 
 /**
- * The screen `display` as it is, with every one of Haligtree's windows out of it:
- * each is made see-through for the moment the picture is taken, then back.
+ * The screen `display` as you see it, with Haligtree's floating windows (quick capture, stickies, cards, the session
+ * pill) kept out of the picture: each is hidden from the camera alone for the moment it is taken (content protection),
+ * and stays on screen for you all along. Its ordinary windows (the main window, a note's own window), which sit in
+ * your workspace like any app's, are in the picture as they are.
+ *
+ * They were made see-through instead, every one of them: the main window, tiled in the workspace you were on, went
+ * blank for the moment, and under AeroSpace that read as a jump to another workspace and back (the owner, 5 Dec: "it
+ * moved to another workspace then took the shot then returned").
  * Never wider than 2880 pixels, plenty to read and not a huge file.
  */
 export async function shootScreen(display: Display, protectedWin?: BrowserWindow | null): Promise<ScreenShot> {
@@ -110,13 +116,11 @@ export async function shootScreen(display: Display, protectedWin?: BrowserWindow
   const before = screenAllowed()
   if (before === 'denied' || before === 'restricted') return { denied: true, asked: false }
   const named = frontApp(display)
-  // A window in full screen is not made see-through: it is its own Space, and see-through it leaves that Space
-  // black, which is what the picture then caught (a session's shot taken with Haligtree in full screen).
-  const shown = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible() && win.getOpacity() > 0 && win !== protectedWin && !win.isFullScreen() && !win.isSimpleFullScreen())
-  const opacity = new Map(shown.map((win) => [win, win.getOpacity()]))
-  for (const win of shown) win.setOpacity(0)
+  const floating = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible() && win !== protectedWin && win.isAlwaysOnTop())
+  const kept = new Map(floating.map((win) => [win, win.isContentProtected()]))
+  for (const win of floating) win.setContentProtection(true)
   try {
-    // A frame or two for the screen to draw without them.
+    // A frame or two for the window server to take them out of what it shares.
     await new Promise((done) => setTimeout(done, 80))
     const scale = Math.min(1, 2880 / (display.size.width * display.scaleFactor))
     const size = { width: Math.round(display.size.width * display.scaleFactor * scale), height: Math.round(display.size.height * display.scaleFactor * scale) }
@@ -134,7 +138,7 @@ export async function shootScreen(display: Display, protectedWin?: BrowserWindow
   } catch {
     return { denied: true, asked: false }
   } finally {
-    for (const [win, was] of opacity) if (!win.isDestroyed()) win.setOpacity(was)
+    for (const [win, was] of kept) if (!win.isDestroyed()) win.setContentProtection(was)
   }
 }
 

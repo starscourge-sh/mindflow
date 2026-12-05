@@ -78,3 +78,28 @@ export function buttonDown(): boolean | null {
   }
   return pressed ? pressed() : null
 }
+
+/**
+ * Seconds since a mouse button was last pressed anywhere on the Mac (native/haptic.mm, the window server's own count);
+ * null off a Mac or should the module not load. A key (⌥ and a number for AeroSpace, ⌘-Tab) or a pointer carried by
+ * another app presses no button, so this tells a hand's click from them. In a test run the Mac's own clicks are never
+ * the ones meant: a probe says when its click was (globalThis.qaClickAt, a Date.now()), and with none it is null.
+ */
+let clicks: (() => number) | null | undefined
+export function sinceClick(): number | null {
+  if (process.platform !== 'darwin') return null
+  if (process.env.HALIGTREE_QA_AWAY) {
+    const at = (globalThis as { qaClickAt?: unknown }).qaClickAt
+    return typeof at === 'number' ? (Date.now() - at) / 1000 : null
+  }
+  if (clicks === undefined) {
+    try {
+      const module = { exports: {} as { sinceClick?: () => number } }
+      process.dlopen(module, hapticFile)
+      clicks = module.exports.sinceClick ?? null
+    } catch {
+      clicks = null
+    }
+  }
+  return clicks ? clicks() : null
+}

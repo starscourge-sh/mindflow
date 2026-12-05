@@ -227,27 +227,39 @@ try {
     if (await pill.count()) await pill.click()
     await wait(900)
     check('“Auto-size” gives growing back at once', (await win(fresh.url())).height > 300 && (await pill.count()) === 0, (await win(fresh.url())).height)
-    // 8. Steps aside when clicked past close by; stays put with its switch off.
+    // 8. Steps aside when clicked past close by; stays put with its switch off. Main tells a hand's click from a key by
+    // the Mac's count of time since a button went down (haptic.ts sinceClick); here the probe says when its click was.
     const before = await win(fresh.url())
+    const press = (ago) => electron.evaluate((_, ago) => { globalThis.qaClickAt = Date.now() - ago }, ago)
     // A power user on keys: the pointer resting on it while ⌥ and a number switch AeroSpace workspaces (or ⌘-Tab) takes
     // the focus away. No click went past it, so it stays (the owner, 4 Dec: it kept moving itself to the corner).
+    await press(60000)
     await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x + 30, y: before.y + 30 })
     await wait(900)
     const kept = await win(fresh.url())
     check('the focus taken by a key, the pointer resting on it, it stays where it is', kept.x === before.x && kept.y === before.y, JSON.stringify({ before, kept }))
     // The pointer carried beside it by another app as the focus leaves (AeroSpace's move-mouse on a workspace switch):
-    // from far away, in no time, with no hand on it. It stays.
+    // from far away, in no time, with no button pressed. It stays.
     await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: before.x + before.width + 600, y: before.y + 400 }); await wait(400)
     await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x - 20, y: before.y + 30 })
     await wait(900)
     const carried = await win(fresh.url())
     check('the pointer carried beside it by a workspace switch, it stays where it is', carried.x === before.x && carried.y === before.y, JSON.stringify({ before, carried }))
-    // A hand comes to rest just past its edge and clicks there: now it gets out of the way.
-    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: before.x - 20, y: before.y + 30 }); await wait(400)
-    await win(fresh.url(), 'w.isFocused = () => false; w.emit("blur")')
+    // An everyday hand: a quick move from far away and a click just past its edge, faster than the pointer is read (the
+    // owner, 5 Dec: "hit or miss"). The button went down, so it gets out of the way.
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: before.x + before.width + 600, y: before.y + 400 }); await wait(400)
+    await press(0)
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: before.x - 20, y: before.y + 30 })
     await wait(900)
     const aside = await win(fresh.url(), 'const b = w.getBounds(); return { ...b, area: screen.getDisplayMatching(b).workArea }')
-    check('clicked past close by, it steps aside to the far corner', aside.x !== before.x || aside.y !== before.y, JSON.stringify({ before, aside }))
+    check('a quick hand clicks past it close by: it steps aside to the far corner', aside.x !== before.x || aside.y !== before.y, JSON.stringify({ before, aside }))
+    // Not focused (it already stepped aside once) and clicked past again close by: no blur comes, the press is heard.
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg', { x: aside.x + aside.width + 20, y: aside.y + 30 })
+    await press(0)
+    await wait(900)
+    const again = await win(fresh.url())
+    check('clicked past again while not focused, it steps aside again', again.x !== aside.x || again.y !== aside.y, JSON.stringify({ aside, again }))
+    await press(60000)
     await fresh.getByRole('button', { name: 'Options' }).first().click({ force: true }); await wait(400)
     const stepLine = fresh.getByRole('menuitemcheckbox', { name: /Steps aside/ })
     check('its menu has “Steps aside”, on', (await stepLine.count()) === 1 && (await stepLine.getAttribute('aria-checked')) === 'true')
@@ -260,8 +272,10 @@ try {
     if (await stepLine.count()) await stepLine.click({ force: true })
     await fresh.keyboard.press('Escape'); await wait(400)
     const still = await win(fresh.url())
-    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: still.x + 30, y: still.y + 30 })
+    await press(0)
+    await win(fresh.url(), 'screen.getCursorScreenPoint = () => arg; w.isFocused = () => false; w.emit("blur")', { x: still.x - 20, y: still.y + 30 })
     await wait(900)
+    await press(60000)
     const stayed = await win(fresh.url())
     check('with “Steps aside” off it stays put', stayed.x === still.x && stayed.y === still.y, JSON.stringify({ still, stayed }))
     // 8b. Distilling a report: “Collect what I copy into this note” from its menu, a line copied in another app lands in

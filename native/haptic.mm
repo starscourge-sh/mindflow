@@ -5,7 +5,7 @@
 // else it does nothing, which is what is wanted.
 //
 // Plain N-API (node_api.h), so the one binary loads in any Electron.
-// Also `cursorInBackground()` and `buttonDown()` (below).
+// Also `cursorInBackground()`, `buttonDown()` and `sinceClick()` (below).
 // Built by native/build-haptic.sh into resources/haptic.node.
 #import <AppKit/AppKit.h>
 #include <node_api.h>
@@ -46,7 +46,22 @@ static napi_value ButtonDown(napi_env env, napi_callback_info info) {
   return result;
 }
 
+// Seconds since the last press of a mouse button (left or right) anywhere on the Mac, as the hardware sent it: what
+// quick capture asks when the focus leaves it, to know a hand clicked away (index.ts stepAside). A key that switches
+// AeroSpace workspaces, or ⌘-Tab, presses no button; a pointer carried by another app presses none either. The
+// window server keeps this count for every app, with no permission to ask.
+static napi_value SinceClick(napi_env env, napi_callback_info info) {
+  CGEventSourceStateID state = kCGEventSourceStateHIDSystemState;
+  double left = CGEventSourceSecondsSinceLastEventType(state, kCGEventLeftMouseDown);
+  double right = CGEventSourceSecondsSinceLastEventType(state, kCGEventRightMouseDown);
+  napi_value result;
+  napi_create_double(env, left < right ? left : right, &result);
+  return result;
+}
+
 NAPI_MODULE_INIT() {
+  napi_value click;
+  if (napi_create_function(env, "sinceClick", NAPI_AUTO_LENGTH, SinceClick, NULL, &click) == napi_ok) napi_set_named_property(env, exports, "sinceClick", click);
   napi_value button;
   if (napi_create_function(env, "buttonDown", NAPI_AUTO_LENGTH, ButtonDown, NULL, &button) == napi_ok) napi_set_named_property(env, exports, "buttonDown", button);
   napi_value cursor;

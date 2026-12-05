@@ -69,7 +69,7 @@ import { registerLongNames } from './long-names'
 import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
-import { cursorInBackground, cursorShown, tap, tapKinds, taps } from './haptic'
+import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
 import { registerNotes } from './notes'
 import { fitSmall, isSmall, registerSmallWindows } from './small-window'
@@ -1764,6 +1764,7 @@ let leap = { from: { x: 0, y: 0 }, at: 0 }
 let rested = 0
 setInterval(() => {
   if (!watched.size) return
+  if (keptAside.size) heardPress()
   const at = screen.getCursorScreenPoint()
   const key = `${at.x},${at.y}`
   if (key === lastPoint) {
@@ -4209,11 +4210,19 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
     // number switching AeroSpace workspaces, or ⌘-Tab. Nothing needs to get out of the way (the owner, 4 Dec: the
     // box moved itself to the corner on every workspace switch). Only its see-through rim lets a click through.
     if (at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height && !through.get(win)) return
-    // Nor when the pointer was carried there, not moved by a hand: away from it at the last reading (a tenth of a second
-    // ago), or there by a leap of 300 points in the last 300 ms. AeroSpace's move-mouse puts the pointer in the middle of
-    // the screen a workspace switch lands on, at the moment the focus leaves (the owner, 4 Dec: "i didnt click anything").
-    const close = (p: { x: number; y: number }): boolean => p.x >= b.x - near && p.x <= b.x + b.width + near && p.y >= b.y - near && p.y <= b.y + b.height + near
-    if ((pointerSeen && !close(pointerSeen)) || (Date.now() - leap.at < 300 && !close(leap.from))) return
+    // Only a hand's click moves it: the Mac's count of time since a mouse button went down (haptic.ts sinceClick). A
+    // key switching AeroSpace workspaces or ⌘-Tab presses none, and AeroSpace's move-mouse carries the pointer with no
+    // press (the owner, 4 Dec: "i didnt click anything"). Guessing it from how the pointer moved (the 4 Dec guard) also
+    // turned away real clicks made by a quick hand (the owner, 5 Dec: "hit or miss").
+    const clicked = sinceClick()
+    if (clicked !== null) {
+      if (clicked > CLICK_FRESH) return
+    } else {
+      // The Mac could not say: the pointer carried there, away from it at the last reading or there by a leap of 300
+      // points in the last 300 ms, is taken as no hand.
+      const close = (p: { x: number; y: number }): boolean => p.x >= b.x - near && p.x <= b.x + b.width + near && p.y >= b.y - near && p.y <= b.y + b.height + near
+      if ((pointerSeen && !close(pointerSeen)) || (Date.now() - leap.at < 300 && !close(leap.from))) return
+    }
     const area = screen.getDisplayMatching(b).workArea
     const ways = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => {
       const to = throwSpot(b, area, dx, dy)
@@ -4226,6 +4235,28 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
     const stop = glideTo(win, throwSpot(b, area, best.dx, best.dy), () => asides.delete(win))
     if (stop) asides.set(win, stop)
   })
+}
+/** A press this many seconds ago or less is the one that took the focus (a blur comes as the button goes down). */
+const CLICK_FRESH = 0.5
+/**
+ * Windows that step aside, each with its switch. Its focus leaving says a click went elsewhere; a click past it while it
+ * was not focused says nothing to it, so the pointer's watch (above) also hears each new press and asks them all.
+ */
+const keptAside = new Map<BrowserWindow, () => boolean>()
+function keepAside(win: BrowserWindow, may: () => boolean): void {
+  keptAside.set(win, may)
+  win.on('blur', () => stepAside(win, may))
+  win.once('closed', () => keptAside.delete(win))
+}
+let lastPress = 0
+/** A new press of a mouse button since the last reading: each window kept aside gets out of its way if it was close by. */
+function heardPress(): void {
+  const since = sinceClick()
+  if (since === null || since > CLICK_FRESH) return
+  const at = Date.now() - since * 1000
+  if (Math.abs(at - lastPress) < 50) return
+  lastPress = at
+  for (const [win, may] of keptAside) stepAside(win, may)
 }
 
 function summonedAt(win: BrowserWindow): { place: Electron.Rectangle; top: number } {
@@ -4382,9 +4413,9 @@ function createWindow(): void {
   app.on('browser-window-focus', toOtherWindow)
   mainWindow.on('blur', blurred)
   // Kept open (auto-hide off) and you click or switch to something under it or close by: it glides, whole, to the
-  // corner of its screen furthest from the pointer, so what you went to use is free (10 Nov). The Mac tells a window
-  // where the pointer is, not where another app's clicks or keys land, so this is the moment it can act on.
-  mainWindow.on('blur', () => stepAside(box, () => !boxAutoHide()))
+  // corner of its screen furthest from the pointer, so what you went to use is free (10 Nov). Only a hand's click moves it,
+  // never a key or a workspace switch (stepAside); a click past it while it was not focused is heard too (heardPress).
+  keepAside(box, () => !boxAutoHide())
   mainWindow.once('closed', () => {
     // Forgotten as it goes, so ⌘. makes a new box rather than reaching for one already destroyed ("Object has been destroyed", 20 Nov).
     if (prompt === mainWindow) (prompt = null), (promptPainted = false)
@@ -5887,7 +5918,7 @@ app.whenReady().then(() => {
   registerHome()
   registerSpelling()
   registerNotes({ load, guard, home: (type, id) => sendHome(type, id, undefined, 'window'), homeWindow: () => (home && !home.isDestroyed() ? home : null) })
-  smallWindows = registerSmallWindows({ load, guard, stepAside, passThrough, parked: parkedBy })
+  smallWindows = registerSmallWindows({ load, guard, keepAside, passThrough, parked: parkedBy })
   smallWindows.restore()
   registerGroups()
   registerSections()
@@ -6498,7 +6529,7 @@ app.whenReady().then(() => {
     return true
   })
   // A screenshot for the session's log: the screen the pill is on, without
-  // the pill or any other window of Haligtree's. It needs Screen Recording;
+  // the pill or Haligtree's other floating windows (shootScreen). It needs Screen Recording;
   // refused or never granted, the pill says so and offers paste or drop instead.
   ipcMain.handle('focus:shot', async (event) => {
     const shot = await shootScreen(displayOf(BrowserWindow.fromWebContents(event.sender)))
@@ -6525,7 +6556,7 @@ app.whenReady().then(() => {
   })
   /**
    * ⇧⌘. from anywhere: pick an area of the screen at once, then quick capture
-   * comes up with the picture in and the caret on the line under it. Esc in
+   * comes up with the picture in, under the first line, and the caret there. Esc in
    * the pick is nothing saved and no box. Refused Screen Recording, the box
    * comes up and says so.
    */

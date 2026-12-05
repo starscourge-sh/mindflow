@@ -21,8 +21,8 @@ type Windows = {
   guard: (win: BrowserWindow) => void
   /** Clicks through the clear room under the card to the app behind (index.ts, lib/clear-room.ts), as a sticky's. */
   passThrough: (win: BrowserWindow, on: boolean) => void
-  /** Quick capture's step aside (index.ts), for any window kept open: `may` says whether it is on. */
-  stepAside: (win: BrowserWindow, may: () => boolean) => void
+  /** Quick capture's step aside (index.ts), for any window kept open: `may` says whether it is on. Watched from here on. */
+  keepAside: (win: BrowserWindow, may: () => boolean) => void
   /** Moved by a window manager, not by hand: true when that hid it (AeroSpace, on another workspace), and it is brought to the one in view, as a sticky is (index.ts parkedBy). */
   parked: (win: BrowserWindow) => boolean
 }
@@ -149,7 +149,7 @@ export function fitSmall(win: BrowserWindow, height: number): boolean {
  */
 let pageColour = '#1c1c1c'
 
-export function registerSmallWindows({ load, guard, stepAside, passThrough, parked }: Windows): { open: (link: string | null, from?: Electron.Rectangle | null) => void; restore: () => void } {
+export function registerSmallWindows({ load, guard, keepAside, passThrough, parked }: Windows): { open: (link: string | null, from?: Electron.Rectangle | null) => void; restore: () => void } {
   app.on('before-quit', () => {
     quitting = true
     save()
@@ -218,7 +218,7 @@ export function registerSmallWindows({ load, guard, stepAside, passThrough, park
     })
     win.on('resized', save)
     // Kept open and clicked past close by: to the free corner furthest from the pointer, as quick capture does.
-    win.on('blur', () => stepAside(win, () => state.aside))
+    keepAside(win, () => state.aside)
     // Closed holding nothing, nothing is left behind: the empty note it was given goes too. Read once the page has
     // gone, after it handed over its last words (pagehide).
     win.on('closed', () => {

@@ -47,6 +47,25 @@ const showForImage: BubbleMenuProps["shouldShow"] = ({ state, editor, element })
   (editor.view.hasFocus() || element.contains(document.activeElement))
 
 /**
+ * Where the bar may sit: the pane the note scrolls in (the editor's nearest ancestor that scrolls, full or not), and in
+ * quick capture its drawn frame too, which is all of the window there is to see (as selection-menu.tsx's `scrollers`).
+ * The window's own edges when there is neither.
+ */
+const panes = new WeakMap<Editor, Element[]>()
+function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
+  if (!editor || editor.isDestroyed) return "clippingAncestors"
+  const dom = editor.view.dom
+  const kept = panes.get(editor)
+  if (kept?.every((one) => one.isConnected && one.contains(dom))) return kept
+  let pane = dom.parentElement
+  while (pane && pane !== document.body && !/(auto|scroll)/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement
+  const found = [pane && pane !== document.body ? pane : null, dom.closest(".app-container")].filter((one): one is HTMLElement => !!one)
+  if (!found.length) return "clippingAncestors"
+  panes.set(editor, found)
+  return found
+}
+
+/**
  * What you can do to the picture you just clicked.
  *
  * It only shows for a whole-node selection of an image, which is what clicking
@@ -99,8 +118,10 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
     let held: { pos: number; pic: number; top: string; left: string; above: boolean } | null = null
     return {
       placement: "top" as const,
-      flip: { fallbackPlacements: ["bottom" as const], padding: 12 },
-      shift: { padding: 12 },
+      // Kept inside the pane the note scrolls in, never over what stands above it: quick capture's day at its head,
+      // or cut off by the box's edge (the owner, 5 Dec). With no room above the picture there, it goes beneath it.
+      flip: () => ({ fallbackPlacements: ["bottom" as const], padding: 12, boundary: paneOf(editor) }),
+      shift: () => ({ padding: 12, boundary: paneOf(editor) }),
       offset: 14,
       onHide: () => void (held = null),
       onUpdate: () => {

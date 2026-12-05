@@ -1578,8 +1578,8 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-  // ⇧⌘2 (or “Attach a screenshot”): the screen behind the box, with none of
-  // Haligtree's windows in it, as a picture in the note where the caret is,
+  // ⇧⌘2 (or “Attach a screenshot”): the screen as you see it, with the box and
+  // Haligtree's other floating windows kept out, as a picture under the line the caret is on,
   // captioned with when and the app in front. Screen Recording refused, it
   // says so and opens the Privacy settings.
   const attachScreenshot = async (area = false, taken?: Awaited<ReturnType<typeof window.api.screenShot>>): Promise<void> => {
@@ -1597,8 +1597,14 @@ export default function App(): React.JSX.Element {
     const now = new Date()
     const caption = `${area ? 'Area' : 'Screen'}, ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clock(now)}${shot.app ? ` · ${shot.app}` : ''}`
     const picture = { type: 'image', attrs: { src: shot.url, caption } }
-    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [picture, { type: 'paragraph' }] }, { emitUpdate: true }).focus('end').run()
-    else editor.chain().focus().insertContent([picture, { type: 'paragraph' }]).run()
+    // The line you write on stays where it is, with the caret: the picture goes under it (under the block the caret is
+    // in). An empty box keeps its first line for your words, the note's title, with the picture beneath (the owner,
+    // 5 Dec: "image is on the first line").
+    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph' }, picture] }, { emitUpdate: true }).focus('start').run()
+    else {
+      const { $to, to } = editor.state.selection
+      editor.chain().insertContentAt($to.depth ? $to.after(1) : to, picture).focus().run()
+    }
     chime('shutter')
     // The picture is in the note in front of you: no toast to read, ⌘Z still takes it out.
     quietly(() => editor.commands.undo())
@@ -1679,7 +1685,7 @@ export default function App(): React.JSX.Element {
       cancelAnimationFrame(frame)
     }
   }, [])
-  // ⇧⌘. from anywhere: an area already picked, put in the note with the caret on the line under it.
+  // ⇧⌘. from anywhere: an area already picked, put in the note under the line you write on, the caret on that line.
   const attachRef = useRef(attachScreenshot)
   attachRef.current = attachScreenshot
   // Always a fresh note: an old capture open stays as it was, and words half
@@ -1690,22 +1696,22 @@ export default function App(): React.JSX.Element {
     if ('denied' in shot) return void attachRef.current(true, shot)
     const now = new Date()
     const caption = `Area, ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clock(now)}${shot.app ? ` · ${shot.app}` : ''}`
-    void window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'image', attrs: { src: shot.url, caption } }, { type: 'paragraph' }] } }).then((id) => {
+    void window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }, { type: 'image', attrs: { src: shot.url, caption } }] } }).then((id) => {
       if (!id) return refuse('The screenshot could not be saved. Try again')
       chime('shutter')
       openRef.current(id)
-      // Once the note is in the editor: the caret on the line under the picture.
+      // Once the note is in the editor: the caret on the first line, the picture under it (as a shot from the box lands).
       // Put there, and kept there for half a second while the opened note settles (its editor can be made again as it loads).
       const caret = (tries = 0, held = 0): void => {
         const editor = editorRef.current
         const ready = !!editor && !!domOf(editor)?.querySelector('img')
-        // Saved, a note loses its empty last line: the line to write on is put back under the picture.
-        if (ready && editor.state.doc.lastChild?.type.name !== 'paragraph') editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).run()
-        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.to >= editor.state.doc.content.size - 1)) editor.commands.focus('end')
+        // Saved, a note may lose its empty line: the line to write on is put back above the picture.
+        if (ready && editor.state.doc.firstChild?.type.name !== 'paragraph') editor.chain().insertContentAt(0, { type: 'paragraph' }).run()
+        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from <= 1)) editor.commands.focus('start')
         if (ready ? held < 30 : tries < 60) setTimeout(() => caret(tries + 1, ready ? held + 1 : 0), 50)
       }
       caret()
-      // The box often gets the keys only after the area pick hands them back: the caret goes under the picture then too.
+      // The box often gets the keys only after the area pick hands them back: the caret goes to the first line then too.
       window.addEventListener('focus', () => caret(0, 20), { once: true })
     })
   }), [])
@@ -2358,7 +2364,7 @@ export default function App(): React.JSX.Element {
       ...(editing ? [{ label: 'Details', hint: 'Kind, date and where it came from', on: details, keys: '⇧⌘D', set: setDetails }] : []),
       ...(offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : [])
     ] : []),
-    { label: 'Attach a screenshot', hint: `The screen behind this, without ${APP_NAME}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
+    { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
     // Reading a report and keeping what matters: everything copied on this Mac goes into a new note, until you stop.
     // A small window is a note's own window: there, into that note.
     SMALL && editing
@@ -2501,7 +2507,7 @@ export default function App(): React.JSX.Element {
             { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
             { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
             { label: 'Copy as Markdown', hint: 'This note', first: true, keys: '⇧⌘C', run: copyMarkdown },
-            ...(reading ? [] : [{ label: 'Attach a screenshot', hint: `The screen behind quick capture, without ${APP_NAME}`, first: true, keys: '⇧⌘2', cue: null, run: () => setTimeout(() => void attachScreenshot(), 200) }]),
+            ...(reading ? [] : [{ label: 'Attach a screenshot', hint: 'The screen as you see it, without quick capture', first: true, keys: '⇧⌘2', cue: null, run: () => setTimeout(() => void attachScreenshot(), 200) }]),
             ...(editing ? [{ label: 'Stick on the desktop', hint: 'This note', cue: null, run: () => stickOnDesktop('capture', editing.id) }] : []),
             { label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', cue: locked ? 'off' : 'on', run: () => (setLocked(!locked), toast(locked ? 'Note unlocked' : 'Note locked: read only', () => setLocked(locked))) },
             { label: secret ? 'Make it not private' : 'Make it private', hint: 'This note', cue: secret ? 'off' : 'on', run: () => {
