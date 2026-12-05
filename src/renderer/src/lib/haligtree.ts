@@ -463,7 +463,8 @@ export const haligtree = {
   dueCount: () => call<number>('review:counts'),
   /** How many of today's cards are new ones, counted from today's queue. */
   newToday: () => call<number>('review:new-today'),
-  grade: (id: string, grade: 1 | 2 | 3 | 4, ms: number, hints = 0) => call<string>('review:grade', id, grade, ms, hints),
+  /** `shown`: the date the pressed grade's button said, which the grade keeps (main `review:grade`). */
+  grade: (id: string, grade: 1 | 2 | 3 | 4, ms: number, hints = 0, shown?: string | null) => call<string>('review:grade', id, grade, ms, hints, shown ?? null),
   tasks: () => call<Task[]>('tasks'),
   /** A note hidden until a day ("2026-11-03"), or shown again (null). */
   snoozeCapture: (id: string, day: string | null) => call<boolean>('capture:snooze', id, day),

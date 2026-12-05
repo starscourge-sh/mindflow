@@ -44,6 +44,10 @@ try {
     await quiz.locator('[data-feed-grade="3"]').click()
     await h.waitForTimeout(600)
     check('graded as Review would, and the label says so', /graded here/.test(await quiz.locator('[data-feed-review-label]').innerText().catch(() => '')) && /Graded/.test(await quiz.locator('[data-feed-quiz-said]').innerText().catch(() => '')))
+    // The day “Good” promised is the day the grade set (it once said "in 4 days" and set 6).
+    const promised = (await quiz.locator('[data-feed-grade="3"] span').last().innerText().catch(() => '')).trim()
+    const set = /back (.+?)\./.exec(await quiz.locator('[data-feed-quiz-said]').innerText().catch(() => ''))?.[1]
+    check('the grade sets the day its button promised', !!promised && promised === set, `button "${promised}", graded "${set}"`)
     const notice = h.locator('[data-toast]', { hasText: 'Review card graded' }).last()
     check('the grade is said in the notice, with Undo', await notice.count() === 1 && await notice.locator('button', { hasText: 'Undo' }).count() === 1)
     await notice.locator('button', { hasText: 'Undo' }).click().catch(() => {})

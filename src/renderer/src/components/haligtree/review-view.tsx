@@ -346,7 +346,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     setMissed(null)
     // What you typed before turning it over is kept, as a dated thought on the card.
     if (said.trim()) void keepGloss(card.id, said)
-    void haligtree.grade(card.id, value, Date.now() - started.current, hintsTaken)
+    void haligtree.grade(card.id, value, Date.now() - started.current, hintsTaken, hintedTimes(card.intervals, Date.now(), hintsTaken)[value])
     typer.current = !!said.trim()
     // Easy the first time it is seen: maybe it was never worth a card. Asked, never decided for you.
     if (value === 4 && !card.reviewed && !round) {

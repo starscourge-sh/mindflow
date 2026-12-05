@@ -1363,7 +1363,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
     chime((['again', 'hard', 'good', 'easy'] as const)[value - 1])
     // What you wrote is kept as a dated thought on the card, as Review keeps it.
     if (said.trim()) void keepGloss(post.id, said)
-    void haligtree.grade(post.id, value, Date.now() - started.current).then((due) => {
+    void haligtree.grade(post.id, value, Date.now() - started.current, 0, intervals[value]).then((due) => {
       setGraded({ grade: value, due })
       void call('feed:quiz', post.id, value, due)
       quizUndo.current = undo

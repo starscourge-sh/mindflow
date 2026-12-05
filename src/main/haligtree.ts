@@ -15,7 +15,7 @@ import { constants, existsSync, readFileSync, watch, type FSWatcher } from 'fs'
 import { basename, dirname, join } from 'path'
 import { homedir } from 'os'
 import { reviewsADay } from './review-cost'
-import { createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
+import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, movedOn, owedNoMore, quietly, type Change } from './captures'
@@ -1110,16 +1110,47 @@ const cardOf = (state: string | null): Card => {
 // together spread over the days around their due date instead of landing at once.
 export const scheduler = (retention?: number | null): ReturnType<typeof fsrs> =>
   fsrs(generatorParameters({ request_retention: retention || settings().retention, learning_steps: ['10m', '1d'], enable_fuzz: true, w: weights() }))
+    // The day or two of spread (fuzz) is drawn from the card as it was before the grade, never from the clock: the
+    // days a grade button promises and the day the grade then sets are the same draw. Seeded by the moment, the
+    // buttons said "in 4 days" and the grade, pressed a little later, set 6 (5 Dec, a Feed review card).
+    .useStrategy(StrategyMode.SEED, function () {
+      const card = Reflect.get(this, 'last') as Card
+      return `${card.reps}_${card.difficulty * card.stability}_${card.last_review ? new Date(card.last_review).getTime() : 0}`
+    })
 /** The scheduler's parameters: its defaults, with how long a new card lasts fitted to you once Settings has done it. */
 const weights = (): number[] => {
   const first = settings().fsrsFirst
   return Array.isArray(first) && first.length === 4 ? [...first, ...default_w.slice(4)] : [...default_w]
 }
 
-/** When each of the four grades would bring an item back, for the buttons. */
-const preview = (state: string | null, cap: (due: Date) => Date = (due) => due, retention?: number | null): Record<number, string> => {
+/** How many cards are due on each day from today (0 today, 1 tomorrow), read in one pass, for `landed`. */
+type DayLoad = (day: number) => number
+const dueLoad = (): DayLoad => {
+  const from = startOfDay()
+  const counts = new Map<number, number>()
+  for (const { due_at } of database().prepare('select due_at from nuggets where due_at >= ? and suspended = 0 and archived_at is null').all(new Date(from).toISOString()) as { due_at: string }[]) {
+    const day = Math.round((startOfDay(0, new Date(due_at)) - from) / 86400000)
+    counts.set(day, (counts.get(day) ?? 0) + 1)
+  }
+  return (day) => counts.get(day) ?? 0
+}
+
+/** Heavy days spread out: a card coming back in 3 days or more lands on the lightest day near its own, and off a lighter weekday if one is set. */
+const landed = (due: Date, load: DayLoad): Date => {
+  const days = Math.round((startOfDay(0, due) - startOfDay()) / 86400000)
+  const { lighterDays } = settings()
+  const moved = balancedDay(days, load, (day) => lighterDays.includes(new Date(startOfDay(day)).getDay()))
+  return moved === days ? due : new Date(due.getTime() + (moved - days) * 86400000)
+}
+
+/**
+ * When each of the four grades would bring an item back, for the buttons: the scheduler's date, moved off a heavy day
+ * and brought inside an exam's date, exactly as `review:grade` then sets it, so a button never promises one day and
+ * the grade sets another. `load` is shared by a whole queue's cards, so the days are read once.
+ */
+const preview = (state: string | null, cap: (due: Date) => Date = (due) => due, retention?: number | null, load: DayLoad = dueLoad()): Record<number, string> => {
   const record = scheduler(retention).repeat(cardOf(state), new Date())
-  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(record[grade as Grade].card.due).toISOString()]))
+  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(landed(record[grade as Grade].card.due, load)).toISOString()]))
 }
 
 // --- tasks ----------------------------------------------------------------
@@ -3530,9 +3561,10 @@ export function registerHaligtree(): void {
   reviewOrder = () => dueInOrder().map(({ row }) => ({ id: String(row.id), first: !row.state }))
   reviewQueue = () => {
     const rate = retentionOf()
+    const load = dueLoad()
     // `first`: never studied, one of the day's new cards: how many today brings is counted from these, never by a second rule.
     return dueInOrder().map(({ row, exam }) => ({
-      ...body(row), state: undefined, first: !row.state, exam: exam?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam), rate(row))
+      ...body(row), state: undefined, first: !row.state, exam: exam?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam), rate(row), load)
     }))
   }
   // How many cards wait, worked out again only when it can have changed: a write to the book (a review, a card, a
@@ -3592,23 +3624,20 @@ export function registerHaligtree(): void {
   })
   // Only a graded review moves a schedule: not opening, not searching.
   // Hints taken before the answer (Review's "Give me a hint") bring it back sooner (study-ai.ts hintedTimes); the log keeps your own grade and the hints.
-  handle('review:grade', (id: string, grade: Grade, ms: number, hints = 0) => {
+  handle('review:grade', (id: string, grade: Grade, ms: number, hints = 0, shown?: string | null) => {
     const row = db.prepare(`select ${ITEM}, body, state from nuggets where id = ?`).get(id) as Record<string, unknown> & { state: string | null }
     const before = db.prepare('select state, due_at, edited_since_review from nuggets where id = ?').get(id) as { state: string | null; due_at: string | null; edited_since_review: number }
     const { card } = scheduler(retentionOf()(row)).next(cardOf(row.state), new Date(), grade)
-    // The same four times Review showed under the grades, shortened by the hints taken.
-    if (hints) card.due = new Date(hintedTimes(preview(row.state as string | null, (when) => capped(when, examOf()(row)), retentionOf()(row)), Date.now(), hints)[grade])
-    // Heavy days spread out: a card coming back in 3 days or more lands on
-    // the lightest day near its own, and off a lighter weekday if one is set.
-    const days = Math.round((card.due.getTime() - startOfDay()) / 86400000)
-    const dueOn = db.prepare('select count(*) n from nuggets where due_at >= ? and due_at < ? and suspended = 0 and archived_at is null')
-    const { lighterDays } = settings()
-    const moved = balancedDay(days, (day) => (dueOn.get(new Date(startOfDay(day)).toISOString(), new Date(startOfDay(day + 1)).toISOString()) as { n: number }).n,
-      (day) => lighterDays.includes(new Date(startOfDay(day)).getDay()))
-    if (moved !== days) card.due = new Date(card.due.getTime() + (moved - days) * 86400000)
-    // The card keeps its own schedule; only the day it is asked for is
-    // brought inside an exam's date.
-    const due = capped(card.due, examOf()(row))
+    // The day the grade's button promised (preview: the same draw, moved off a heavy day, inside an exam's date),
+    // shortened by the hints taken. The card keeps its own schedule; only the day it is asked for is set here.
+    const promised = preview(row.state as string | null, (when) => capped(when, examOf()(row)), retentionOf()(row))
+    let due = new Date(hints ? hintedTimes(promised, Date.now(), hints)[grade] : promised[grade])
+    // The day the pressed button showed, kept: its days were read when the card was put up, and the cards graded
+    // since may have filled that day, which would move this one a day off what it promised. Only a day or two, only
+    // ahead of today, so a card left on screen for a week is still set by today's schedule.
+    const off = shown ? Math.round((startOfDay(0, new Date(shown)) - startOfDay(0, due)) / 86400000) : 0
+    if (off && Math.abs(off) <= 2 && startOfDay(0, new Date(shown!)) > startOfDay()) due = new Date(due.getTime() + off * 86400000)
+    card.due = due
     db.prepare('update nuggets set state = ?, due_at = ?, edited_since_review = 0 where id = ?').run(JSON.stringify(card), due.toISOString(), id)
     // The example deck's cards are scheduled but never logged: no streak, heatmap or stats of yours counts them.
     const example = String(row.body ?? '').endsWith(`#${EXAMPLE_TAG}"`)
@@ -4120,6 +4149,7 @@ export function registerHaligtree(): void {
   const TAG_ROUND = 50
   handle('review:round', (bucket: Bucket | 'starred' | `#${string}`) => {
     const exam = examOf()
+    const load = dueLoad()
     // One tag and the tags under it (#biology brings #biology-cells, as an Anki deck's levels come in):
     // its cards due now first, soonest due first, then the least sure. Graded, they move as any card does.
     if (bucket.startsWith('#')) {
@@ -4132,14 +4162,14 @@ export function registerHaligtree(): void {
         .filter((one) => tagsIn(`${one.row.title ?? ''} ${one.row.prompt ?? ''} ${plain(JSON.parse((one.row.body as string) ?? 'null'))}`).some(under))
         .sort((a, b) => due(a) - due(b) || a.recall - b.recall), (one) => siblingsOf(one.row.origin as string | null), new Set())
         .slice(0, TAG_ROUND)
-        .map(({ row }) => ({ ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row)) }))
+        .map(({ row }) => ({ ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row), load) }))
     }
     if (bucket !== 'starred' && !ROUND_ORDER[bucket as Bucket]) return []
     const mine = bucket === 'starred'
       ? practice().filter((one) => one.row.starredAt).sort((a, b) => String(b.row.starredAt).localeCompare(String(a.row.starredAt)))
       : practice().filter((one) => one.bucket === bucket).sort(ROUND_ORDER[bucket as Bucket])
     return burySiblings(mine, (one) => siblingsOf(one.row.origin as string | null), new Set()).slice(0, ROUND).map(({ row }) => ({
-      ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row))
+      ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row), load)
     }))
   })
 
