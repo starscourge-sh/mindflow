@@ -120,7 +120,7 @@ step('write', async () => {
 // Every "/" block, typed by name and picked with Enter.
 const SLASH = [
   ['Text', 'paragraph'], ['Heading 1', 'heading'], ['Heading 2', 'heading'], ['Heading 3', 'heading'], ['Bulleted list', 'bulletList'], ['Numbered list', 'orderedList'],
-  ['Checklist', 'taskList'], ['Quote', 'blockquote'], ['Code', 'codeBlock'], ['Math', null], ['Inline math', null], ['Divider', 'horizontalRule'], ['Ribbon divider', 'horizontalRule'],
+  ['Checklist', 'taskList'], ['Quote', 'blockquote'], ['Code', 'codeBlock'], ['Math', null], ['Inline math', null], ['Divider', 'horizontalRule'],
   ['Toggle', 'details'], ['Callout', 'callout'], ['Two columns', null], ['Three columns', null], ['Table of contents', null], ['Table', 'table'], ['Image', null],
   ['Drawing', 'excalidraw'], ['Embed a note', 'noteEmbed', 'Start here'], ['Bookmark', null, 'https://example.com/an-article'], ['YouTube', 'youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']
 ]

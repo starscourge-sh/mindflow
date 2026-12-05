@@ -55,6 +55,9 @@ import { keyFor } from '@/lib/keys'
 import { Check, Link as Link2, ListTodo as ListChecks, Tag as Tags, Type, X } from '@/components/ui/icons'
 import { quoted } from '../../../../main/clip'
 import { makeQuestions } from './note-questions'
+import type { Editor } from '@tiptap/core'
+import { EXPORTS, exportDocument } from '@/lib/export'
+import { host } from '@/lib/host'
 
 // --- a note's first picture, small
 
@@ -713,6 +716,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const placed = new Set([...finds, ...deals, ...opens, ...lookLines, ...queue, ...keeps, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
   const [reading, setReading] = useState(false)
+  const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
   // A capture's or gem's kind is picked in its details: ⌃L with them put away brings them out, the list open.
@@ -779,6 +783,22 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     </>
   )
   const copyLine: Line | false = !!copyKey && { label: 'Copy link', hint: 'Paste it into any note to link here', run: () => copy(copyKey, 'Copied a link: paste it into any note') }
+  // The note saved as a file, from its own page: the nearest editor round this head (never a list row's preview).
+  // Here and not in "/" (the owner, 5 Dec: "thats not how notion or obsidian does it"). Only formats this host can write.
+  const pageEditor = (): Editor | null => {
+    for (let at = head.current?.parentElement; at; at = at.parentElement) {
+      const page = at.querySelector<HTMLElement & { editor?: Editor }>('.tiptap.ProseMirror.haligtree-editor:not(.is-line)')
+      if (page) return page.editor ?? null
+    }
+    return null
+  }
+  const files: Line[] = EXPORTS.filter(({ format }) => (format === 'pdf' ? host().exportPdf : format === 'docx' ? host().exportBytes : host().exportText)).map(({ format, label }) => ({
+    label: `Save as ${label}…`,
+    run: () => {
+      const editor = pageEditor()
+      if (editor) void exportDocument(editor, format, editor.state.doc.firstChild?.textContent?.trim() || 'New note')
+    }
+  }))
   return (
     <>
     <CameBy id={String(versions.id)} />
@@ -788,7 +808,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <Gutters />
     <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
     <Furniture on={looks.furniture} place={`${versions.table === 'nuggets' ? 'item' : 'capture'}-${versions.id}`} />
-    <div data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
+    <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {reading && <ReadThrough items={[{ type, id: versions.id }]} onClose={() => setReading(false)} />}
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
       {place ? <div data-head-left className="flex min-w-0 items-center gap-2">{place}{left}</div> : left ?? <span />}
@@ -854,7 +874,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 ])}
                 {/* Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin. */}
                 {island('Share', true, [
-                  ...(exported.length ? exported.map((one) => ('items' in one ? nest(one.label, [...(copyLine ? [copyLine] : []), ...shown(one.items)]) : entry(one))) : [copyLine && line(copyLine)]),
+                  ...(exported.length
+                    ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
+                    : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),
                   ...books.map((one) => entry(one))
                 ])}
                 {island('Bin', false, binned.map((one) => entry(one)))}

@@ -7,7 +7,7 @@
 //  4. Paper: Grid, a rule under the title, pictures on film.
 //  5. ⌘K “Gallery wall”: frames hung on the wall; Esc closes it.
 //  6. The week's page: “Give the week to one subject” lays seven columns.
-//  7. A power user on keys: “/crystal” and Return puts a sticker in; a picture's right-click “Across the margin”.
+//  7. A picture's right-click “Across the margin”.
 //
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_SHOTS=<dir> node qa/page-looks.mjs
@@ -154,23 +154,7 @@ try {
   await h.locator('[data-week-atlas]').first().scrollIntoViewIfNeeded()
   await shot('week-atlas')
 
-  // 7. On keys: a sticker by "/", then a picture across the margin by right-click.
-  await c.send('capture', quote.id)
-  await wait(1500)
-  await pane().locator('.tiptap.ProseMirror').first().click()
-  await h.keyboard.press('Meta+ArrowDown')
-  await h.keyboard.press('Enter')
-  await h.keyboard.type('/crystal')
-  await wait(600)
-  await h.keyboard.press('Enter')
-  await wait(800)
-  const sticker = pane().locator('img[data-sticker]').first()
-  check('“/crystal” puts a sticker in', (await sticker.count()) === 1)
-  // Small and to one side, the words beside it: never a picture across the page.
-  const small = await sticker.evaluate((img) => ({ width: Math.round(img.getBoundingClientRect().width), float: getComputedStyle(img).float }))
-  check('the sticker is small and set to one side', small.width <= 100 && small.float === 'right', JSON.stringify(small))
-  await shot('sticker')
-  // A note's own picture (not a sticker) run across the margin by its right-click menu; the margin's words stay whole.
+  // 7. A note's own picture (not a sticker) run across the margin by its right-click menu; the margin's words stay whole.
   // The list carries no words: each note is read until one holds a picture (at most the sandbox's 200).
   const pictured = await h.evaluate(async (skip) => {
     for (const one of (await window.api.captures.list()).slice(0, 200)) {

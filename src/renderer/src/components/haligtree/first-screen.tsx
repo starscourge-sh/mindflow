@@ -254,10 +254,8 @@ function block(node: JSONContent, key: number): ReactNode | null {
       return inside && <blockquote key={key}>{inside}</blockquote>
     }
     // A divider, as its node draws it (horizontal-rule-node-extension.ts): a box holding the rule.
-    case "horizontalRule": {
-      const ribbon = node.attrs?.variant === "ribbon"
-      return <div key={key} data-type="horizontalRule" contentEditable={false} {...(ribbon ? { "data-variant": "ribbon", className: "mf-ribbon" } : {})}><hr /></div>
-    }
+    case "horizontalRule":
+      return <div key={key} data-type="horizontalRule" contentEditable={false}><hr /></div>
     default:
       return null
   }

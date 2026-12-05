@@ -273,13 +273,6 @@ export function BlockMenu({
     one.isTextblock || ["listItem", "taskItem", "blockquote"].includes(one.type.name))
   const imageSrc: string | undefined =
     thing?.type.name === "image" ? thing.attrs.src : undefined
-  /** On a divider, the look it does not have yet. */
-  const rule =
-    thing?.type.name === "horizontalRule"
-      ? thing.attrs.variant === "ribbon"
-        ? { label: "Plain line", variant: null }
-        : { label: "Ribbon", variant: "ribbon" }
-      : null
   // A recording has no caption shown: its words, written under it, are what it offers instead.
   const recording = isAudio(thing)
   const captionable =!!thing && !recording && ["image", "youtube", "attachment", "graph", "excalidraw"].includes(thing.type.name)
@@ -658,16 +651,6 @@ export function BlockMenu({
 
         {term ? null : <div className="tiptap-slash-menu-group" data-kind-heading={title}>{title}</div>}
 
-
-        {/* A divider's two looks, each offered on the other. */}
-        {rule && matches(rule.label) ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => at(() => editor.commands.updateAttributes("horizontalRule", { variant: rule.variant }))}>
-              <MenuGlyph label={rule.label} />
-              <span className="tiptap-slash-menu-title">{rule.label}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
 
         {asImage && matches("Show as image") ? (
           <DropdownMenuItem asChild>

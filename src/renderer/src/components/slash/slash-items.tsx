@@ -1,6 +1,5 @@
 import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon } from 'lucide-react'
 
-import { ORNAMENTS } from '@/extensions/ornaments'
 import type { Editor } from '@tiptap/core'
 import { isInTable } from '@tiptap/pm/tables'
 import { Selection } from '@tiptap/pm/state'
@@ -11,7 +10,6 @@ import { MicIcon, recordInto } from '@/components/haligtree/voice-note'
 import { recordMeeting } from '@/lib/meeting'
 import { talkInto } from '@/components/haligtree/talk'
 import { FileText } from '@/components/ui/icons'
-import { EXPORTS, exportDocument } from '@/lib/export'
 import { host, said } from '@/lib/host'
 import { ask } from '@/components/haligtree/ui'
 import { fitToWidth } from '@/lib/table'
@@ -28,7 +26,7 @@ import { slashFilesOn } from '@/lib/slash-rank'
 import { HeadingOneIcon } from '@/components/tiptap-icons/heading-one-icon'
 import { HeadingTwoIcon } from '@/components/tiptap-icons/heading-two-icon'
 import { HeadingThreeIcon } from '@/components/tiptap-icons/heading-three-icon'
-import { Bookmark as BookmarkIcon, CalloutIcon, Download, Pencil as DrawingIcon, List as ListIcon, Type as TextIcon, ChevronRight as ToggleIcon } from '@/components/ui/icons'
+import { Bookmark as BookmarkIcon, CalloutIcon, Pencil as DrawingIcon, List as ListIcon, Type as TextIcon, ChevronRight as ToggleIcon } from '@/components/ui/icons'
 import { newLine } from '@/lib/graph-math'
 import { ListOrderedIcon } from '@/components/tiptap-icons/list-ordered-icon'
 import { ListTodoIcon } from '@/components/tiptap-icons/list-todo-icon'
@@ -39,13 +37,6 @@ import { AlignLeftIcon } from '@/components/tiptap-icons/align-left-icon'
 import { AlignCenterIcon } from '@/components/tiptap-icons/align-center-icon'
 import { AlignRightIcon } from '@/components/tiptap-icons/align-right-icon'
 import { AlignJustifyIcon } from '@/components/tiptap-icons/align-justify-icon'
-
-/** A rounded strip, the ribbon divider's own shape. */
-const RibbonIcon = (): React.JSX.Element => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <rect x="2" y="9.5" width="20" height="5" rx="2.5" />
-  </svg>
-)
 
 /**
  * A file picked and attached where the cursor is: a PDF shows its pages, any
@@ -293,14 +284,6 @@ const everyItem: SlashItem[] = [
     run: (editor) => editor.chain().focus().setHorizontalRule().run()
   },
   {
-    title: 'Ribbon divider',
-    group: 'Layout',
-    keywords: ['hr', 'rule', 'divider', 'separator', 'ribbon', 'strip', 'gradient', 'band'],
-    hint: '===',
-    icon: <RibbonIcon />,
-    run: (editor) => editor.chain().focus().setRibbonRule().run()
-  },
-  {
     title: 'Toggle',
     group: 'Lists',
     keywords: ['collapse', 'fold', 'details', 'expand'],
@@ -405,16 +388,7 @@ const everyItem: SlashItem[] = [
     // the disk, and a menu that only takes a link cannot take one.
     run: (editor) => editor.commands.insertImagePlaceholder()
   },
-  // Ornaments drawn for the app, each a sticker with a die-cut edge (extensions/ornaments.ts), and a caption banner.
-  ...ORNAMENTS.map((one) => ({
-    title: `Ornament: ${one.name}`,
-    group: 'Pictures and media',
-    keywords: ['ornament', 'sticker', 'decoration', one.name.toLowerCase()],
-    hint: 'a sticker',
-    icon: <img src={one.src} alt="" className="size-5" />,
-    when: (editor: Editor) => !!editor.schema.nodes.image,
-    run: (editor: Editor) => void editor.chain().focus().insertContent({ type: 'image', attrs: { src: one.src, alt: one.name, sticker: true, align: 'right' } }).run()
-  })),
+  // A caption banner: the line in a bold display hand (extensions/banner.ts).
   {
     title: 'Caption banner',
     group: 'Layout',
@@ -555,21 +529,9 @@ const everyItem: SlashItem[] = [
     // "Merge or split cells" only with cells picked to merge, or a merged cell to split: in one plain cell it did nothing.
     when: (editor: Editor) => isInTable(editor.state) && (title !== 'Merge or split cells' || editor.can().mergeOrSplit()),
     run
-  })),
-
-  ...EXPORTS.map(({ format, label }) => ({
-    title: `Export as ${label}`,
-    group: 'Export',
-    icon: <Download />,
-    // Offered only where the host can write the file.
-    when: () => Boolean(format === 'pdf' ? host().exportPdf : format === 'docx' ? host().exportBytes : host().exportText),
-    // The title is the app's, not the editor's, so the filename falls back to
-    // the first heading or line of the document itself.
-    run: (editor: Editor) => {
-      const first = editor.state.doc.firstChild?.textContent?.trim()
-      void exportDocument(editor, format, first || 'New note')
-    }
   }))
+  // Saving the note as a file is not a block, so it is not here: it is in the note's “…” under “Export” (the owner,
+  // 5 Dec: "does not need to be inside slash commands, thats not how notion or obsidian does it").
 ]
 
 /**
@@ -577,5 +539,5 @@ const everyItem: SlashItem[] = [
  * Table, Diagram, Graph and "Link to a note" beside Image, File and Voice note, and "Table of contents" sat in a "Basic
  * blocks" of twenty-six lines). A group's lines stay in the order they are written above.
  */
-const GROUPS = ['Text', 'Lists', 'Layout', 'Sources and maths', 'Tables and charts', 'Pictures and media', 'Voice', 'Other notes', 'Table', 'Export']
+const GROUPS = ['Text', 'Lists', 'Layout', 'Sources and maths', 'Tables and charts', 'Pictures and media', 'Voice', 'Other notes', 'Table']
 export const slashItems: SlashItem[] = [...everyItem].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))

@@ -23,7 +23,6 @@ const ITEMS = [
   ['Inline math', (b) => /math/i.test(JSON.stringify(b))],
   ['Footnote', (b) => /footnote/i.test(JSON.stringify(b))],
   ['Divider', (b, all) => all.some((one) => one.type === 'horizontalRule')],
-  ['Ribbon divider', (b, all) => all.some((one) => one.type === 'horizontalRule' && /ribbon/i.test(JSON.stringify(one)))],
   ['Toggle', (b) => /details|toggle/i.test(b.type)],
   ['Callout', (b) => b.type === 'callout'],
   ['Two columns', (b) => b.type === 'columns' && b.content?.length === 2],
@@ -46,7 +45,6 @@ const SHORTCUTS = [
   ['> ', (b) => b.type === 'blockquote'],
   ['```', (b) => b.type === 'codeBlock', 'Enter'],
   ['---', (b, all) => all.some((one) => one.type === 'horizontalRule')],
-  ['===', (b, all) => all.some((one) => one.type === 'horizontalRule' && /ribbon/i.test(JSON.stringify(one)))],
 ]
 
 const { check, done } = checks()
@@ -120,6 +118,25 @@ try {
     const got = await here()
     check(`typing "${keys}" makes what its peek promises`, ok(got.block ?? {}, got.all), `${got.block?.type} ${JSON.stringify(got.all.slice(-2)).slice(0, 160)}`)
   }
+  // "/" holds blocks only (the owner, 5 Dec): no "Export as …" (it lives in the note's ⋯ › Export), no ornaments, no ribbon.
+  await fresh()
+  for (const typed of ['export', 'ornament', 'ribbon']) {
+    await h.keyboard.type('/' + typed)
+    await wait(350)
+    const rows = await h.$$eval('.tiptap-slash-menu-title', (all) => all.map((one) => one.textContent))
+    check(`"/${typed}" offers none of the removed lines`, !rows.some((one) => /^Export as|^Ornament|Ribbon/.test(one ?? '')), rows)
+    await h.keyboard.press('Escape')
+    for (let i = 0; i <= typed.length; i++) await h.keyboard.press('Backspace')
+  }
+  // Saving the note as a file is where Notion and Obsidian keep it: the note's ⋯, under Export.
+  await h.locator('[data-open] [aria-label="More"]').last().click()
+  await wait(300)
+  await h.locator('[data-menu-line="Export"]').last().hover()
+  await wait(400)
+  const saves = await h.$$eval('[role="menuitem"]', (all) => all.map((one) => one.textContent?.trim()).filter((one) => /^Save as /.test(one ?? '')))
+  check('⋯ › Export offers the note as Markdown, PDF, Word, JSON and HTML', ['Markdown', 'PDF', 'Word', 'JSON', 'HTML'].every((one) => saves.includes(`Save as ${one}…`)), saves)
+  await h.keyboard.press('Escape')
+  await h.keyboard.press('Escape')
   check('no page error', !errors.some((one) => one.startsWith('PAGEERROR')), errors.find((one) => one.startsWith('PAGEERROR')))
 } catch (error) {
   check('the run finished', false, error.message.split('\n')[0])

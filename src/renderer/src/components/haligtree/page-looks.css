@@ -185,10 +185,10 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
   overflow-x: clip;
 }
 
-/* --- Stickers and ornaments (item 251, extensions/ornaments.ts): an ornament cut out with a thin white die-cut edge
+/* --- Stickers and banners (extensions/banner.ts): a picture cut out (picture-looks.ts) with a thin white die-cut edge
    and a soft shadow, as a sticker sits on the page; no box round it. A caption banner: a line in a bold display hand. */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker] {
-  /* A few lines tall, on one side, the words running beside it, as the reference's crystals and seal sit. */
+  /* A few lines tall, on one side, the words running beside it. */
   float: right;
   width: 5.5rem !important;
   max-width: 30% !important;

@@ -1,6 +1,6 @@
 "use client"
 
-import { Ornaments } from "@/extensions/ornaments"
+import { Banner } from "@/extensions/banner"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { afterPaint } from "@/lib/haligtree"
 import { createPortal } from "react-dom"
@@ -1709,7 +1709,7 @@ function Surface({
       Callout,
       TextColumns,
       Caption,
-      Ornaments,
+      Banner,
       Columns,
       Column,
       Attachment,
