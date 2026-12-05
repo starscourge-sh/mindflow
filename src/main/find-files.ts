@@ -27,8 +27,11 @@ const END_OF = /\.([a-z0-9]+)$/
 /** What a stored file is by its ending alone, as an added file is known: anything not a picture, PDF, recording or video is a document. */
 export const kindByEnd = (src: string): MediaKind => {
   const end = END_OF.exec(src)?.[1] ?? ''
-  return end === 'gif' ? 'gif' : end === 'pdf' ? 'pdf' : AUDIO_ENDS.includes(end) ? 'audio' : PICTURE_ENDS.includes(end) ? 'picture' : VIDEO_ENDS.includes(end) ? 'video' : 'document'
+  return end === 'gif' ? 'gif' : end === 'pdf' || end === 'epub' ? 'pdf' : AUDIO_ENDS.includes(end) ? 'audio' : PICTURE_ENDS.includes(end) ? 'picture' : VIDEO_ENDS.includes(end) ? 'video' : 'document'
 }
+
+/** A book the reader opens: a PDF, or an EPUB, which Files, Reading and search keep with the PDFs as one more book. */
+export const BOOK_END = /\.(pdf|epub)$/i
 
 /** The PDFs added with no note, as search and the shelf take them. */
 export const addedPdfs = (db: DatabaseSync): AddedRow[] => addedRows(db).filter((one) => kindByEnd(one.src) === 'pdf')
@@ -40,19 +43,19 @@ export const addedPdfs = (db: DatabaseSync): AddedRow[] => addedRows(db).filter(
  */
 export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
   const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
-  const rows = db.prepare(`select body, captured_at as at from captures where status != 'discarded' and body like '%"attachment"%' and body like '%.pdf%'
-    union all select body, created_at from nuggets where binned_at is null and tier not in ('card', 'deck') and body like '%"attachment"%' and body like '%.pdf%'`).all() as { body: string; at: string }[]
+  const rows = db.prepare(`select body, captured_at as at from captures where status != 'discarded' and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')
+    union all select body, created_at from nuggets where binned_at is null and tier not in ('card', 'deck') and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')`).all() as { body: string; at: string }[]
   const found = new Map<string, Found<'pdf'>>()
   type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
   const walk = (node: Node | null | undefined, at: string): void => {
     if (!node || typeof node !== 'object') return
     const src = String(node.attrs?.src ?? ''), name = String(node.attrs?.name ?? '')
-    const pdf = node.type === 'attachment' && /^(haligtree|mindflow):\/\/assets\//.test(src) && (/\.pdf$/i.test(name) || /\.pdf$/i.test(src))
+    const pdf = node.type === 'attachment' && /^(haligtree|mindflow):\/\/assets\//.test(src) && (BOOK_END.test(name) || BOOK_END.test(src))
     // One PDF kept under two names is found by either.
     const known = pdf ? found.get(src) : undefined
     if (known && name) known.text += ` ${name.toLowerCase()}`
     else if (pdf) {
-      const title = titles.get(src) ?? (cleanTitle(name.replace(/\.pdf$/i, '')) || name.replace(/\.pdf$/i, '') || 'PDF')
+      const title = titles.get(src) ?? (cleanTitle(name.replace(BOOK_END, '')) || name.replace(BOOK_END, '') || 'PDF')
       found.set(src, { type: 'pdf', id: `${src}|${name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label: title, capturedAt: at, text: `${title} ${name}`.toLowerCase() })
     }
     node.content?.forEach((one) => walk(one, at))
@@ -72,7 +75,7 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
       if (one.at > known.capturedAt) known.capturedAt = one.at
       continue
     }
-    const title = titles.get(one.src) ?? (cleanTitle(one.name.replace(/\.pdf$/i, '')) || one.name.replace(/\.pdf$/i, '') || 'PDF')
+    const title = titles.get(one.src) ?? (cleanTitle(one.name.replace(BOOK_END, '')) || one.name.replace(BOOK_END, '') || 'PDF')
     found.set(one.src, { type: 'pdf', id: `${one.src}|${one.name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label: title, capturedAt: one.at, text: `${title} ${one.name}`.toLowerCase() })
   }
   return [...found.values()]

@@ -33,6 +33,8 @@ export function sniff(head: Uint8Array, name: string): { end: string; kind: Medi
   if (has(head, 0, 'BM') && end === 'bmp') return { end: 'bmp', kind: 'picture' }
   // A PDF may start after a few stray bytes; pdf.js reads those too.
   if (Buffer.from(head.subarray(0, WANTS_PDF)).includes('%PDF-')) return { end: 'pdf', kind: 'pdf' }
+  // An EPUB (a zip that names itself one at its start): a book the reader opens, as a PDF is.
+  if (has(head, 0, 'PK') && end === 'epub' && Buffer.from(head).toString('latin1').includes('application/epub+zip')) return { end: 'epub', kind: 'pdf' }
   const box = has(head, 4, 'ftyp')
   if (box && end === 'avif') return { end: 'avif', kind: 'picture' }
   if (box && end === 'm4a') return { end: 'm4a', kind: 'audio' }

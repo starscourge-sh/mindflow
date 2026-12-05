@@ -53,6 +53,8 @@ export const dragOpenOf = (one: Pick<Media, 'kind' | 'name' | 'src' | 'gone' | '
   one.uses.length ? `${one.type}:${one.id}` : one.kind === 'pdf' && !one.gone ? `pdf:${one.src}|${one.name}` : undefined
 
 export const kindWord = (one: Pick<Media, 'kind' | 'name' | 'src'>): string => {
+  // An EPUB is a book the reader opens, kept with the PDFs: still called by its own name.
+  if (one.kind === 'pdf' && /\.epub$/i.test(one.src)) return 'EPUB'
   if (one.kind !== 'document') return ({ picture: 'Image', gif: 'GIF', pdf: 'PDF', audio: 'Recording', video: 'Video' } as const)[one.kind]
   const end = /\.([a-z0-9]{1,8})$/i.exec(one.name)?.[1] ?? /\.([a-z0-9]+)$/.exec(one.src)?.[1]
   return end && end !== 'bin' ? end.toUpperCase() : 'File'

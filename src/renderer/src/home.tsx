@@ -625,7 +625,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'media' ? (
         <MediaView onOpen={go} />
       ) : view.id === 'pdf' && view.focus ? (
-        <PdfReader key={view.focus} {...fromPdfFocus(view.focus)} page={Number(view.tab) || undefined} onPage={(page) => nav.keep({ tab: String(page) })} />
+        <PdfReader key={view.focus} {...fromPdfFocus(view.focus)} page={Number(view.tab) || undefined} at={view.tab} onPage={(page) => nav.keep({ tab: String(page) })} onPlace={(cfi) => nav.keep({ tab: cfi })} />
       ) : view.id === 'web' && view.focus ? (
         <WebReader key={view.focus} href={view.focus} />
       ) : view.id === 'rated' ? (
@@ -1147,8 +1147,9 @@ export function Home(): React.JSX.Element {
   // A PDF opened full size (a note's PDF block, a gem's link back): a step in the pane in front, or beside it on ⌥-click.
   useEffect(() => {
     const onPdf = (event: Event): void => {
-      const { src, name, page, aside } = (event as CustomEvent<{ src: string; name: string; page?: number; aside?: boolean }>).detail
-      const step: View = { id: 'pdf', focus: pdfFocus(src, name), tab: page ? String(page) : undefined }
+      const { src, name, page, aside, cfi } = (event as CustomEvent<{ src: string; name: string; page?: number; aside?: boolean; cfi?: string }>).detail
+      // An EPUB's place is its CFI; a PDF's its page.
+      const step: View = { id: 'pdf', focus: pdfFocus(src, name), tab: cfi ?? (page ? String(page) : undefined) }
       // "Open to the side" from a right-click asks for the side as ⌥-click does.
       const how = takeClick()
       chime('page')
@@ -2004,7 +2005,7 @@ export function Home(): React.JSX.Element {
     // Read for one note, its links in place, asked for in another window.
     else if (type === 'read') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: id }))
     // A PDF at a page, from a link followed in the box or a note's window: the reader, at that page.
-    else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined } }))
+    else if (type === 'pdf' && heading) window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { ...fromPdfFocus(id), page: Number(heading) || undefined, cfi: Number(heading) ? undefined : heading } }))
     // A capture's version history, asked for in the box: opened, then once
     // its page is up, its history.
     else if (type === 'versions') {

@@ -132,6 +132,8 @@ const PDF_LINK = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.pdf)(?:#(.*))?$/i
  */
 function pdfAt(element: Element | null): (Named & { target: HTMLElement }) | null {
   const tagged = element?.closest?.<HTMLElement>("[data-pdf-peek]")
+  // An EPUB has no drawn pages to peek at or scrub through: its cover is all a shelf shows of it.
+  if (tagged?.dataset.pdfPeek && /\.epub$/i.test(tagged.dataset.pdfPeek)) return null
   if (tagged?.dataset.pdfPeek) return { target: tagged, src: tagged.dataset.pdfPeek, name: tagged.dataset.pdfPeekName ?? "", first: Number(tagged.dataset.pdfPeekPage) || 1 }
   const link = element?.closest?.<HTMLAnchorElement>("a[href]")
   const found = link ? PDF_LINK.exec(link.getAttribute("href") ?? "") : null

@@ -84,7 +84,7 @@ export async function pdfAuthor(doc: PDFDocumentProxy): Promise<string> {
 }
 
 /** Words kept from a page: where on its text they start and end, and the words themselves. */
-export type PdfMark = { id: string; page: number; quote: string; start: number; end: number; prefix?: string; suffix?: string; gemId?: string | null; color?: string | null; note?: string | null }
+export type PdfMark = { id: string; page: number; quote: string; start: number; end: number; prefix?: string; suffix?: string; gemId?: string | null; color?: string | null; note?: string | null; /** An EPUB's mark: its place in the book's files (its `page` then the counted page, `start` where in its chapter). */ cfi?: string | null }
 
 /** Every run of words in a page's text layer, in reading order. */
 const textNodes = (layer: Element): Text[] => {

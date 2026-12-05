@@ -28,8 +28,8 @@ const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateStr
  * it moves as it draws; a book with no cover gets a plain one in the theme's
  * own tone, its title on it, never a broken picture.
  */
-export function BookHead({ cover, title, author, pages, bytes }: { cover: PdfCover | null | undefined; title: string; author?: string; pages?: number | null; bytes?: number | null }): React.JSX.Element {
-  const what = ["PDF", pages ? plural(pages, "page") : null, bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
+export function BookHead({ cover, title, author, pages, bytes, src }: { cover: PdfCover | null | undefined; title: string; author?: string; pages?: number | null; bytes?: number | null; /** Its file, to say what kind of book it is. */ src?: string }): React.JSX.Element {
+  const what = [src && /\.epub$/i.test(src) ? "EPUB" : "PDF", pages ? plural(pages, "page") : null, bytes ? sizeOf(bytes) : null].filter(Boolean).join(" · ")
   return (
     <div className="book-head" data-book-head>
       <span className="book-head-cover" style={{ aspectRatio: cover?.aspect ?? 3 / 4 }} data-cover={cover?.image ? "image" : cover === null ? "drawn" : "waiting"}>

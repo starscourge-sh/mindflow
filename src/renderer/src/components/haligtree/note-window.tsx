@@ -164,7 +164,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col">
                   {reading.type === 'pdf' ? (
-                    <PdfReader key={reading.id} {...fromPdfFocus(reading.id)} page={Number(reading.page) || undefined} />
+                    <PdfReader key={reading.id} {...fromPdfFocus(reading.id)} page={Number(reading.page) || undefined} at={reading.page} />
                   ) : (
                     <WebReader key={reading.id} href={reading.id} />
                   )}

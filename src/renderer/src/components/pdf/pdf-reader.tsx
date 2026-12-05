@@ -32,6 +32,7 @@ import { LookUpCard, type LookedUpIn } from "./look-up"
 import { usePdfCover } from "./pdf-cover"
 import { detailsOutHere, showDetails, useDetailsShown } from "@/lib/reading"
 import { ScanDetail, ScanLine } from "./pdf-scan"
+import { EpubReader } from "./epub-reader"
 import { PdfPages, forgetPdf, loadPdf, offsetsIn, pdfAuthor, pdfTitle, sheetAt, showPage, wordsIn, type PdfMark } from "./pdf-pages"
 import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
@@ -63,13 +64,20 @@ const PAD = 48
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 
 /** Where a PDF opens full size: `haligtree:pdf`, read by the main window, which opens it in a pane. */
-export const openPdf = (src: string, name: string, page?: number, mark?: string, aside = false): void => {
+export const openPdf = (src: string, name: string, page?: number, mark?: string, aside = false, cfi?: string): void => {
   markOpened(src)
-  // Only the main window has the reader: the box and a note's own window send it there, at the page.
-  if (!canSplit()) return openReader("pdf", pdfFocus(src, name), page ? String(page) : undefined)
+  // Only the main window has the reader: the box and a note's own window send it there, at the page (an EPUB's at its CFI).
+  if (!canSplit()) return openReader("pdf", pdfFocus(src, name), cfi ?? (page ? String(page) : undefined))
   flashNext = mark ?? null
-  window.dispatchEvent(new CustomEvent("haligtree:pdf", { detail: { src, name, page, aside } }))
+  window.dispatchEvent(new CustomEvent("haligtree:pdf", { detail: { src, name, page, aside, cfi } }))
 }
+
+/** An EPUB kept in the book: it opens in the same reader, set in type and paged (epub-reader.tsx). */
+export const isEpub = (src: string): boolean => /\.epub$/i.test(src)
+
+/** A link back into an EPUB, as a gem keeps it: its counted page (so a book's Details find it as a PDF's), its CFI and the mark. */
+export const epubLink = (src: string, name: string, page: number, cfi: string, mark: string): string =>
+  `${src}#page=${page}&cfi=${encodeURIComponent(cfi)}&mark=${mark}&name=${encodeURIComponent(name)}`
 /** The mark a gem's link came back to: flashed by the reader that opens next. */
 let flashNext: string | null = null
 
@@ -90,10 +98,10 @@ export function followPdfLink(href: string): boolean {
     if (page) openArticle(page, hash.get("mark") ?? undefined)
     return !!page
   }
-  const found = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.pdf)(?:#(.*))?$/i.exec(href)
+  const found = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.(?:pdf|epub))(?:#(.*))?$/i.exec(href)
   if (!found) return false
   const hash = new URLSearchParams(found[2] ?? "")
-  openPdf(found[1], hash.get("name") ?? "", Number(hash.get("page")) || undefined, hash.get("mark") ?? undefined)
+  openPdf(found[1], hash.get("name") ?? "", Number(hash.get("page")) || undefined, hash.get("mark") ?? undefined, false, hash.get("cfi") ?? undefined)
   return true
 }
 
@@ -141,7 +149,7 @@ export const takeArticleFlash = (): string | null => {
 export const articleLink = (href: string, mark: string): string => `haligtree://article?href=${encodeURIComponent(href)}&mark=${mark}`
 
 /** A link to a PDF anywhere: one kept in the book (with its page and mark) or one on the web. */
-export const isPdfHref = (href: string | null | undefined): boolean => (!!href && /^(?:haligtree|mindflow):\/\/assets\/[^#?]+\.pdf(?:[#?]|$)/i.test(href)) || isWebPdf(href)
+export const isPdfHref = (href: string | null | undefined): boolean => (!!href && /^(?:haligtree|mindflow):\/\/assets\/[^#?]+\.(?:pdf|epub)(?:[#?]|$)/i.test(href)) || isWebPdf(href)
 
 /** A link to a PDF on the web: its path ends in `.pdf`. */
 export const isWebPdf = (href: string | null | undefined): boolean => !!href && /^https?:\/\/[^?#]+\.pdf(?:[?#]|$)/i.test(href)
@@ -160,7 +168,7 @@ export async function openWebPdf(href: string, aside = false): Promise<void> {
 /** Titles read out of PDFs, by address: what the window's top bar and a pane's tab call it. */
 const titles = new Map<string, string>()
 /** A PDF's title once read, else the name it arrived under without `.pdf`. */
-export const pdfName = (src: string, name: string): string => titles.get(src) ?? (cleanTitle(name.replace(/\.pdf$/i, "")) || name.replace(/\.pdf$/i, "") || "PDF")
+export const pdfName = (src: string, name: string): string => titles.get(src) ?? (cleanTitle(name.replace(/\.(pdf|epub)$/i, "")) || name.replace(/\.(pdf|epub)$/i, "") || (isEpub(src) ? "Book" : "PDF"))
 export const learnTitle = (src: string, title: string): void => {
   if (titles.get(src) === title) return
   titles.set(src, title)
@@ -181,7 +189,12 @@ export const fromPdfFocus = (focus: string): { src: string; name: string } => {
  * (type one to go there), zoom from half to three times the pane's width, and
  * a dark page for reading at night.
  */
-export function PdfReader({ src, name, page: start, onPage }: { src: string; name: string; page?: number; onPage?: (page: number) => void }): React.JSX.Element {
+export function PdfReader({ at, onPlace, ...rest }: { src: string; name: string; page?: number; onPage?: (page: number) => void; /** An EPUB's place to open at (its CFI), as the pane keeps it. */ at?: string; onPlace?: (cfi: string) => void }): React.JSX.Element {
+  // One reader for every book: an EPUB is set in type and paged, a PDF drawn page by page.
+  return isEpub(rest.src) ? <EpubReader src={rest.src} name={rest.name} at={at} onPlace={onPlace} /> : <PdfFileReader {...rest} />
+}
+
+function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: string; page?: number; onPage?: (page: number) => void }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   /** The pages last moved by a hand (two fingers, a wheel, the scroll bar, a key), not by opening, a restore, a jump or a zoom. */
   const byHandScroll = useRef(false)

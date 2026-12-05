@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { call } from "@/lib/haligtree"
 import { cleanTitle } from "@/lib/clean-title"
 import { loadPdf, pdfAuthor, pdfTitle } from "./pdf-pages"
-import { learnTitle } from "./pdf-reader"
+import { isEpub, learnTitle } from "./pdf-reader"
 import { DARK_PAGE } from "./paper"
 
 /** A PDF's cover and its own title, as every card of it shows them. */
@@ -42,6 +42,8 @@ export function pdfCover(src: string, name = ""): Promise<PdfCover | null> {
       const kept = await call<{ image: string; title: string | null } | null>("pdf:cover", src, dark).catch(() => null)
       // A title kept before titles were cleaned ("The Project Gutenberg eBook #38769: …") is cleaned as it is read.
       if (kept) return { image: kept.image, title: (kept.title && cleanTitle(kept.title)) || fallback(name), aspect: await shapeOf(kept.image) }
+      // An EPUB's cover is its own picture, read out by main; one with none is drawn as a bound book with its title.
+      if (isEpub(src)) return null
       const doc = await loadPdf(src)
       const page = await doc.getPage(1)
       const flat = page.getViewport({ scale: 1 })
@@ -138,7 +140,7 @@ export function coverOnPaper(image: string): Promise<string> {
   return made
 }
 
-const fallback = (name: string): string => cleanTitle(name.replace(/\.pdf$/i, "")) || name.replace(/\.pdf$/i, "") || "PDF"
+const fallback = (name: string): string => cleanTitle(name.replace(/\.(pdf|epub)$/i, "")) || name.replace(/\.(pdf|epub)$/i, "") || "PDF"
 
 /** A PDF's cover for a card: null until it is ready, then the picture and the title. One already drawn is there in the first frame, a new book's too. */
 export function usePdfCover(src: string | null | undefined, name = ""): PdfCover | null | undefined {

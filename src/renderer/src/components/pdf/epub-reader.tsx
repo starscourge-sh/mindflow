@@ -1,0 +1,779 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Type, X } from "lucide-react"
+import type { Relocated, View } from "@/vendor/foliate/view.js"
+import { Button } from "@/components/tiptap-ui-primitive/button"
+import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { FitActions, Island, POP_ISLANDS, PanelRow } from "@/components/haligtree/ui"
+import { Orb } from "@/components/haligtree/orb"
+import { BLANK } from "@/lib/blanks"
+import { call } from "@/lib/haligtree"
+import { said } from "@/lib/host"
+import { touch } from "@/lib/open-today"
+import { chime, pageTurn } from "@/lib/sound"
+import { keysHere, usePane } from "@/lib/split"
+import { still } from "@/lib/motion"
+import { Roll } from "@/lib/roll"
+import { detailsOutHere, showDetails, useDetailsShown } from "@/lib/reading"
+import { MarkMenu, PickedMenu, WhyAfter, blankOf, cited, lastColor, markCss, readKey, rememberColor, type MarkColor, type Picked, type ReadActions } from "./read-bar"
+import { PdfOutline, PdfRail, type OutlineRow } from "./pdf-rail"
+import { PageLabel } from "./pdf-labels"
+import { ReadDetails } from "./pdf-details"
+import { LookUpCard, type LookedUpIn } from "./look-up"
+import { usePdfCover } from "./pdf-cover"
+import { offsetsIn, type PdfMark } from "./pdf-pages"
+import { LOOKS, PAGE_COLOURS, usePageLook } from "./paper"
+import { epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
+import { num, plural } from "../../../../main/dates"
+import "./pdf.css"
+
+/** How a book set in type reads: its face, its size, the room between its lines, and one page or two side by side. */
+type Reading = { font: "app" | "classic" | "plain" | "book"; size: number; spacing: "tight" | "normal" | "loose"; pages: 1 | 2 }
+const READING_KEY = "epub-reading"
+const FONTS: { id: Reading["font"]; label: string; family: string | null }[] = [
+  { id: "app", label: "Haligtree", family: null },
+  { id: "classic", label: "Classic", family: "'Iowan Old Style', 'Palatino', Georgia, serif" },
+  { id: "plain", label: "Plain", family: "-apple-system, system-ui, sans-serif" },
+  { id: "book", label: "The book's", family: null },
+]
+const SIZES = [0.85, 0.92, 1, 1.1, 1.2, 1.35, 1.5]
+const SPACINGS: { id: Reading["spacing"]; label: string; height: number }[] = [
+  { id: "tight", label: "Tight", height: 1.35 },
+  { id: "normal", label: "Even", height: 1.55 },
+  { id: "loose", label: "Loose", height: 1.8 },
+]
+const readingNow = (): Reading => {
+  const kept = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(READING_KEY) ?? "{}") as Partial<Reading>
+    } catch {
+      return {}
+    }
+  })()
+  return { font: kept.font ?? "app", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
+}
+
+/** The app's own face for the book's pages: its family as the app resolves it, and its @font-face rules, whose files the page inside the frame cannot see otherwise. */
+function appFace(): { family: string; faces: string } {
+  const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "Georgia, serif"
+  const names = family.split(",").map((one) => one.trim().replace(/^['"]|['"]$/g, ""))
+  const faces: string[] = []
+  for (const sheet of document.styleSheets) {
+    let rules: CSSRuleList
+    try {
+      rules = sheet.cssRules
+    } catch {
+      continue
+    }
+    for (const rule of rules)
+      if (rule instanceof CSSFontFaceRule && names.includes(rule.style.getPropertyValue("font-family").trim().replace(/^['"]|['"]$/g, "")))
+        faces.push(rule.cssText.replace(/url\((['"]?)([^'")]+)\1\)/g, (_, __, url: string) => `url("${new URL(url, sheet.href ?? location.href).href}")`))
+  }
+  return { family, faces: faces.join("\n") }
+}
+
+/** A colour as the page inside the frame can use it: the theme's own, read out to a plain value. */
+const plainColour = (css: string): string => {
+  const probe = document.createElement("span")
+  probe.style.color = css
+  document.body.append(probe)
+  const out = getComputedStyle(probe).color
+  probe.remove()
+  return out
+}
+
+/**
+ * The book's own styles tamed to the reader's: its paper and ink, the chosen face, size and line spacing, its links
+ * in the app's colour, and a picture that stands alone kept on a page of its own.
+ */
+function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
+  const { background, foreground } = PAGE_COLOURS[look]
+  const font = reading.font === "book" ? null : reading.font === "app" ? appFace() : { family: FONTS.find((one) => one.id === reading.font)!.family!, faces: "" }
+  const height = SPACINGS.find((one) => one.id === reading.spacing)!.height
+  return `${font?.faces ?? ""}
+@namespace epub "http://www.idpf.org/2007/ops";
+html { color-scheme: ${look === "dark" ? "dark" : "light"}; background: ${background} !important; color: ${foreground} !important; font-size: ${Math.round(reading.size * 100)}% !important; }
+body { background: transparent !important; color: inherit !important; }
+body *:not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: color-mix(in srgb, currentColor 25%, transparent) !important; }
+${font ? `body, body :is(p, div, span, li, blockquote, dd, dt, td, th, h1, h2, h3, h4, h5, h6, em, i, b, strong, cite, small, a) { font-family: ${font.family} !important; }` : ""}
+p, li, blockquote, dd { line-height: ${height} !important; hyphens: auto; }
+a, a:link, a:visited { color: ${plainColour("var(--tt-brand-color-500)")} !important; text-decoration-thickness: 1px; }
+pre { white-space: pre-wrap !important; }
+:is(div, p, figure):has(> :is(img, svg):only-child) { break-before: column; break-after: column; text-align: center; }
+aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rearnote"] { display: none; }
+::selection { background: color-mix(in srgb, ${plainColour("var(--tt-brand-color-500)")} 30%, transparent); }
+`
+}
+
+/** A book's contents, flat, in reading order: each entry's title, its depth, and where it goes. */
+type Entry = OutlineRow & { href: string }
+const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] | undefined, depth = 0): Entry[] =>
+  (items ?? []).flatMap((one) => [{ title: one.label?.trim() || "Untitled", depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
+
+/** The book's title as its package names it: a plain title, or the first of its languages'. */
+const titleOf = (title: unknown): string => (typeof title === "string" ? title : title && typeof title === "object" ? String(Object.values(title)[0] ?? "") : "")
+const nameOf = (one: unknown): string => (typeof one === "string" ? one : one && typeof one === "object" ? titleOf((one as { name?: unknown }).name) : "")
+
+/**
+ * An EPUB, read in the reader the PDFs have: the book set in type and laid out to the pane as a printed book is, one
+ * page or two side by side by the room there is, turned by the arrow keys, Space, a swipe or a click near the page's
+ * edge, gliding as it turns. Its pages are counted once for the whole book by how much text it holds (foliate-js's
+ * locations), so "p. 12 of 310" is the same at any window size; a book that carries its printed page numbers names
+ * those at the foot. Where you are is kept as you read, by the words on screen (a CFI), and found again on opening.
+ * Highlights, gems, cards, Look up, the contents, Find and Details are the PDF reader's own, kept by CFI.
+ *
+ * Rendered by foliate-js (MIT), vendored: it lays out reflowable EPUB in paged columns, counts locations by size,
+ * reads page lists, finds text and draws highlights by CFI. epub.js (BSD) was the other choice; it has not had a
+ * release since 2020 and counts its locations by laying out every chapter, which is slow on a long book.
+ */
+export function EpubReader({ src, name, at, onPlace }: { src: string; name: string; at?: string; onPlace?: (cfi: string) => void }): React.JSX.Element {
+  const pane = usePane()
+  const host = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLDivElement>(null)
+  const view = useRef<View | null>(null)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [title, setTitle] = useState(() => pdfName(src, name))
+  const [author, setAuthor] = useState("")
+  const [here, setHere] = useState<Relocated | null>(null)
+  const [contents, setContents] = useState<Entry[]>([])
+  const [marks, setMarks] = useState<PdfMark[]>([])
+  const marksNow = useRef(marks)
+  marksNow.current = marks
+  const [reading, setReadingState] = useState(readingNow)
+  const [look, setLook] = usePageLook()
+  const cover = usePdfCover(src, name)
+  const detailsOut = useDetailsShown()
+  const [rail, setRail] = useState(() => localStorage.getItem("epub-rail") === "1")
+  const [wide, setWide] = useState(0)
+  useLayoutEffect(() => {
+    const box = main.current?.parentElement
+    if (!box) return
+    setWide(box.getBoundingClientRect().width)
+    const watch = new ResizeObserver(([one]) => setWide(one.contentRect.width))
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [])
+  const detailsFit = wide >= 900
+  // A wide pane opens with Details beside the book, as a PDF's does.
+  useLayoutEffect(() => (pane && (main.current?.parentElement?.getBoundingClientRect().width ?? 0) >= 1200 ? detailsOutHere(pane) : undefined), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setReading = (to: Partial<Reading>): void =>
+    setReadingState((was) => {
+      const next = { ...was, ...to }
+      localStorage.setItem(READING_KEY, JSON.stringify(next))
+      return next
+    })
+  const pages = here?.location?.total ?? 0
+  const page = here?.location ? Math.min(pages, here.location.current + 1) : 0
+
+  // Opened: into Recent, as a PDF is.
+  useEffect(() => {
+    touch("pdf", pdfFocus(src, name))
+    void call("home:opened", "pdf", pdfFocus(src, name))
+  }, [src, name])
+
+  /** The counted page a place in a chapter falls on: its share of the book, by the chapters' sizes and its share of its chapter's words. */
+  const pageOf = useCallback((index: number, share: number): number => {
+    const v = view.current
+    const fractions = v?.getSectionFractions() ?? []
+    const total = v?.lastLocation?.location?.total ?? 0
+    if (!total || fractions.length < index + 2) return 1
+    const fraction = fractions[index] + (fractions[index + 1] - fractions[index]) * share
+    return Math.min(total, Math.floor(fraction * total) + 1)
+  }, [])
+
+  // The book, opened once: read from the store as a file, laid out, and put at the place asked for or the one kept.
+  useEffect(() => {
+    let live = true
+    const box = host.current
+    if (!box) return
+    let made: View | null = null
+    void (async () => {
+      try {
+        await import("@/vendor/foliate/view.js")
+        const blob = await (await fetch(src)).blob()
+        if (!live) return
+        made = document.createElement("foliate-view") as View
+        made.className = "epub-reader-view"
+        box.append(made)
+        await made.open(new File([blob], name || "book.epub", { type: "application/epub+zip" }))
+        if (!live) return
+        view.current = made
+        const book = made.book
+        const named = titleOf(book.metadata?.title)
+        if (named) (setTitle(named), learnTitle(src, named))
+        setAuthor([book.metadata?.author].flat().map(nameOf).filter(Boolean).join(", "))
+        setContents(flatten(book.toc))
+        made.addEventListener("relocate", (event) => setHere((event as CustomEvent<Relocated>).detail))
+        made.addEventListener("load", (event) => wire((event as CustomEvent<{ doc: Document; index: number }>).detail))
+        made.addEventListener("draw-annotation", (event) => draw((event as CustomEvent).detail))
+        made.addEventListener("create-overlay", (event) => {
+          const { index } = (event as CustomEvent<{ index: number }>).detail
+          for (const one of marksNow.current) if (one.cfi && sectionOf(one.cfi) === index) void made?.addAnnotation({ value: one.cfi, color: one.color })
+        })
+        made.addEventListener("show-annotation", (event) => setLit(marksNow.current.find((one) => one.cfi === (event as CustomEvent<{ value: string }>).detail.value)?.id ?? null))
+        // Links inside the book turn to their place; a link out of it opens in the browser, never in the frame.
+        made.addEventListener("external-link", (event) => {
+          event.preventDefault()
+          window.open((event as CustomEvent<{ href: string }>).detail.href, "_blank", "noopener")
+        })
+        const kept = at && at.startsWith("epubcfi(") ? at : (await call<{ cfi: string | null } | null>("pdf:place", src))?.cfi
+        await made.init({ lastLocation: kept ?? null, showTextStart: true })
+        if (live) setReady(true)
+      } catch (error) {
+        console.error(error)
+        if (live) setFailed("This book could not be opened: its file is not an EPUB the reader can lay out.")
+      }
+    })()
+    return () => {
+      live = false
+      made?.close()
+      made?.remove()
+      view.current = null
+    }
+  }, [src]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Its highlights, kept with the book.
+  useEffect(() => void call<PdfMark[]>("pdf:highlights", src).then((all) => setMarks(all ?? [])), [src])
+  // Drawn once the book is up, and again as they change.
+  const drawnCfis = useRef(new Set<string>())
+  useEffect(() => {
+    const v = view.current
+    if (!v || !ready) return
+    const now = new Set(marks.flatMap((one) => (one.cfi ? [one.cfi] : [])))
+    for (const cfi of drawnCfis.current) if (!now.has(cfi)) void v.deleteAnnotation({ value: cfi })
+    for (const one of marks) if (one.cfi) void v.addAnnotation({ value: one.cfi, color: one.color })
+    drawnCfis.current = now
+  }, [marks, ready])
+  const overlayer = useRef<typeof import("@/vendor/foliate/overlayer.js").Overlayer | null>(null)
+  useEffect(() => void import("@/vendor/foliate/overlayer.js").then((one) => (overlayer.current = one.Overlayer)), [])
+  const draw = ({ draw: put, annotation }: { draw: (how: unknown, options?: Record<string, unknown>) => void; annotation: { color?: string | null } }): void => {
+    const how = overlayer.current
+    if (!how) return
+    const colour = plainColour(markCss(annotation.color))
+    if (annotation.color === "later") put(how.underline, { color: colour, width: 2 })
+    else put(how.highlight, { color: colour })
+    // How many have been drawn on the pages: the reader's probe reads it, as the frame's own drawing is out of its reach.
+    if (host.current) host.current.dataset.drawn = String(Number(host.current.dataset.drawn ?? 0) + 1)
+  }
+  const sectionOf = (cfi: string): number => {
+    try {
+      return (view.current as unknown as { resolveNavigation: (cfi: string) => { index: number } } | null)?.resolveNavigation(cfi)?.index ?? -1
+    } catch {
+      return -1
+    }
+  }
+
+  // Each chapter's counted page, for the contents and Details: its start, or for an entry inside a chapter, its share of the chapter's words.
+  useEffect(() => {
+    const v = view.current
+    if (!v || !pages || !contents.length || contents.some((one) => one.page)) return
+    let live = true
+    const book = v.book as unknown as { resolveHref: (href: string) => { index: number; anchor: (doc: Document) => Element | Range | null } | null; sections: { createDocument?: () => Promise<Document> }[] }
+    void (async () => {
+      const docs = new Map<number, Promise<Document | null>>()
+      const out: Entry[] = []
+      for (const one of contents) {
+        const found = (() => {
+          try {
+            return book.resolveHref(one.href)
+          } catch {
+            return null
+          }
+        })()
+        if (!found) {
+          out.push({ ...one, page: out.at(-1)?.page ?? 1 })
+          continue
+        }
+        let share = 0
+        if (one.href.includes("#")) {
+          if (!docs.has(found.index)) docs.set(found.index, book.sections[found.index]?.createDocument?.().catch(() => null) ?? Promise.resolve(null))
+          const doc = await docs.get(found.index)
+          const spot = doc ? found.anchor(doc) : null
+          const body = doc?.body
+          if (body && spot) {
+            const before = doc.createRange()
+            before.setStart(body, 0)
+            if (spot instanceof Element) before.setEndBefore(spot)
+            else before.setEnd(spot.startContainer, spot.startOffset)
+            share = before.toString().length / Math.max(1, body.textContent?.length ?? 1)
+          }
+        }
+        out.push({ ...one, page: pageOf(found.index, share) })
+      }
+      if (live) setContents(out)
+    })()
+    return () => void (live = false)
+  }, [pages, contents, pageOf])
+  const hereAt = useMemo(() => {
+    const href = here?.tocItem?.href
+    const exact = href ? contents.findIndex((one) => one.href === href) : -1
+    return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
+  }, [here?.tocItem?.href, contents, page])
+  const chapter = here?.tocItem?.label?.trim() ?? ""
+
+  // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
+  const placeNow = useRef(onPlace)
+  placeNow.current = onPlace
+  useEffect(() => {
+    if (!ready || !here?.cfi || !pages) return
+    placeNow.current?.(here.cfi)
+    void call("pdf:read", src, Math.max(1, page), pages, here.cfi)
+  }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The marginals: the book's title and the chapter at the top, the page under each page, as a printed book has them.
+  useEffect(() => {
+    const r = view.current?.renderer
+    if (!r || !here) return
+    const columns = r.feet?.length ?? 1
+    const printed = here.pageItem?.label
+    r.heads?.forEach((one, index) => void (one.textContent = columns > 1 ? (index === 0 ? title : chapter) : chapter || title))
+    r.feet?.forEach((one, index) => {
+      const n = page + index
+      one.textContent = printed ? (index === 0 ? printed : "") : n <= pages && page ? String(n) : ""
+    })
+  }, [here, title, chapter, page, pages])
+
+  // The layout and the look: the pages side by side when asked for and there is room, the book's styles tamed.
+  useEffect(() => {
+    const r = view.current?.renderer
+    if (!r || !ready) return
+    r.setAttribute("max-column-count", String(reading.pages))
+    r.setAttribute("max-inline-size", "640px")
+    r.setAttribute("gap", "6%")
+    r.setAttribute("margin", "44px")
+    if (still()) r.removeAttribute("animated")
+    else r.setAttribute("animated", "")
+    r.setStyles(bookCss(reading, look))
+  }, [ready, reading, look])
+
+  const turn = (way: 1 | -1): void => {
+    const v = view.current
+    if (!v) return
+    pageTurn(true)
+    void (way > 0 ? v.next() : v.prev())
+  }
+  const goToPage = (to: number): void => void (pages && view.current?.goToFraction(Math.max(0, Math.min(1, (to - 1) / pages))))
+  const goTo = (target: string): void => void view.current?.goTo(target)
+
+  // Picked words in the book: the reader's menus and keys act on them.
+  type Pick = { quote: string; cfi: string; index: number; start: number; end: number; share: number; x: number; y: number; bottom: number; sentence: string }
+  const [picked, setPicked] = useState<Pick | null>(null)
+  const pickedNow = useRef(picked)
+  pickedNow.current = picked
+  const [hit, setHit] = useState<PdfMark | null>(null)
+  const [lit, setLit] = useState<string | null>(null)
+  /** Where a point inside the frame is, from the reader's own corner. */
+  const fromFrame = (doc: Document, x: number, y: number): { x: number; y: number } => {
+    const frame = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect()
+    const box = main.current?.getBoundingClientRect()
+    return { x: x + (frame?.left ?? 0) - (box?.left ?? 0), y: y + (frame?.top ?? 0) - (box?.top ?? 0) }
+  }
+  /** Each chapter's page, as it is laid out: its words picked, its keys, its right click, a swipe and the edges' clicks. */
+  const wire = ({ doc, index }: { doc: Document; index: number }): void => {
+    doc.addEventListener("selectionchange", () => {
+      const chosen = doc.getSelection()
+      const v = view.current
+      if (!chosen || chosen.isCollapsed || !chosen.rangeCount || !v) return setPicked(null)
+      const range = chosen.getRangeAt(0)
+      const quote = range.toString().replace(/\s+/g, " ").trim()
+      if (!quote) return setPicked(null)
+      const { start, end } = offsetsIn(doc.body, range)
+      const rect = range.getBoundingClientRect()
+      const top = fromFrame(doc, rect.left + rect.width / 2, rect.top)
+      const block = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest("p, li, blockquote, h1, h2, h3, h4, h5, h6, td, dd, figcaption")
+      const text = (block?.textContent ?? quote).replace(/\s+/g, " ")
+      const atWords = text.indexOf(quote)
+      let from = 0
+      for (const match of text.slice(0, Math.max(0, atWords)).matchAll(/[.!?]\s/g)) from = match.index! + 1
+      const stop = /[.!?](?=\s|$)/.exec(text.slice(atWords + quote.length))
+      const sentence = atWords < 0 ? quote : text.slice(from, stop ? atWords + quote.length + stop.index + 1 : undefined).trim()
+      setPicked({ quote, cfi: v.getCFI(index, range), index, start, end, share: start / Math.max(1, doc.body.textContent?.length ?? 1), x: top.x, y: top.y, bottom: fromFrame(doc, 0, rect.bottom).y, sentence })
+    })
+    doc.addEventListener("keydown", (event) => keyNow.current(event))
+    // A swipe of two fingers turns the page once per swipe: a new swipe starts after a pause in the wheel's stream.
+    let sum = 0
+    let last = 0
+    let turned = false
+    doc.addEventListener("wheel", (event) => {
+      if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
+      if (event.timeStamp - last > 220) (sum = 0), (turned = false)
+      last = event.timeStamp
+      sum += event.deltaX
+      if (!turned && Math.abs(sum) > 50) (turned = true), turn(sum > 0 ? 1 : -1)
+    }, { passive: true })
+    // A click in the outer fifth of the pages turns them, as a printed page's edge would; anywhere else picks words.
+    doc.addEventListener("click", (event) => {
+      if ((event.target as Element).closest?.("a[href]") || !doc.getSelection()?.isCollapsed) return
+      const point = fromFrame(doc, event.clientX, event.clientY)
+      const width = main.current?.clientWidth ?? 0
+      if (point.x < width * 0.2) turn(-1)
+      else if (point.x > width * 0.8) turn(1)
+    })
+    // A right click in the book opens the reader's own menu where it was pressed: a highlight's, or the picked words'.
+    doc.addEventListener("contextmenu", (event) => {
+      event.preventDefault()
+      const on = marksNow.current.find((one) => {
+        if (!one.cfi || sectionOf(one.cfi) !== index) return false
+        try {
+          const range = (view.current as unknown as { resolveCFI: (cfi: string) => { anchor: (doc: Document) => Range } }).resolveCFI(one.cfi).anchor(doc)
+          return [...range.getClientRects()].some((r) => event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom)
+        } catch {
+          return false
+        }
+      })
+      setHit(on ?? null)
+      if (!on && !pickedNow.current) return
+      const frame = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect()
+      host.current?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: event.clientX + (frame?.left ?? 0), clientY: event.clientY + (frame?.top ?? 0) }))
+    })
+  }
+
+  /** Where the picked words come from, as a gem and a citation name them: the book, its chapter, and the page. */
+  const whereOf = (pageAt: number): string => [title, chapter].filter(Boolean).join(": ") + (pageAt ? `, p. ${pageAt}` : "")
+  const pickedPage = (one: Pick): number => pageOf(one.index, one.share)
+  const gemOf = (one: { id: string; quote: string; cfi: string; page: number }): Promise<string> =>
+    call<string>("gem:from", `${one.quote}\n\n[${whereOf(one.page).replace(/[[\]]/g, "\\$&")}](${epubLink(src, name, one.page, one.cfi, one.id)})`, { attribution: author || null, medium: title, passage: `p. ${one.page}`, kind: "quote" })
+  const [whyFor, setWhyFor] = useState<{ id: string; x: number; y: number; bottom?: number } | null>(null)
+  const done = (): void => {
+    for (const { doc } of view.current?.renderer.getContents() ?? []) doc.getSelection()?.removeAllRanges()
+    setPicked(null)
+  }
+  /** The picked words marked in a colour, kept by their CFI; kept as a gem too when asked. Over a highlight, that one takes the colour. */
+  const mark = async (color: MarkColor, gem: boolean): Promise<void> => {
+    const now = pickedNow.current
+    if (!now) return
+    const under = color === "later" ? undefined : marks.find((one) => one.color !== "later" && one.cfi && sectionOf(one.cfi) === now.index && one.start < now.end && now.start < one.end)
+    if (under && !gem) {
+      await call("pdf:mark", under.id, { color })
+      setMarks((all) => all.map((one) => (one.id === under.id ? { ...one, color } : one)))
+      done()
+      return said("Highlight colour changed", true, undefined, { cue: "saved" })
+    }
+    const id = crypto.randomUUID()
+    const at = pickedPage(now)
+    const gemId = gem ? await gemOf({ id, quote: now.quote, cfi: now.cfi, page: at }) : null
+    const made: PdfMark = { id, page: at, quote: now.quote, start: now.start, end: now.end, gemId, color, cfi: now.cfi }
+    await call("pdf:highlight", src, made)
+    setMarks((all) => [...all, made])
+    if (gemId) setWhyFor({ id: gemId, x: now.x, y: now.y, bottom: now.bottom })
+    done()
+    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "nugget", id: gemId, title: now.quote } : undefined, {
+      cue: "saved",
+      undo: () => void call("pdf:unhighlight", id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime("undo"))),
+    })
+  }
+  const copyCited = async (quote: string, pageAt: number): Promise<void> => {
+    await navigator.clipboard.writeText(cited(quote, [author, whereOf(pageAt)].filter(Boolean).join(", ")))
+    said("Copied with its citation")
+  }
+  const cardOf = async (prompt: string, answer: string, pageAt: number, cfi: string, gem = false): Promise<string> => {
+    const id = await call<string>("gem:from", `${answer}\n\n[${whereOf(pageAt).replace(/[[\]]/g, "\\$&")}](${epubLink(src, name, pageAt, cfi, "")})`, { attribution: author || null, medium: title, passage: `p. ${pageAt}`, kind: "quote", card: { gem } })
+    const named = prompt.includes(BLANK) ? answer : prompt
+    await call("item:save", id, { prompt, title: named })
+    said("Card made", true, { type: "nugget", id, title: named }, { cue: "saved", undo: () => void call("lifted:undo", "nugget", id) })
+    return id
+  }
+  const [carding, setCarding] = useState<(Pick & { gem?: boolean; page: number }) | null>(null)
+  const [looking, setLooking] = useState<{ words: string; x: number; y: number; from: LookedUpIn } | null>(null)
+  const about = (one: Pick): Picked => ({ words: one.quote, sentence: one.sentence, where: whereOf(pickedPage(one)), by: author })
+  const actions: ReadActions = {
+    highlight: (color) => (rememberColor(color), void mark(color, false)),
+    keep: () => void mark(lastColor(), true),
+    copy: () => picked && void copyCited(picked.quote, pickedPage(picked)),
+    card: (gem) => {
+      if (!picked) return
+      setCarding({ ...picked, gem, page: pickedPage(picked) })
+      setPicked(null)
+      chime("open")
+    },
+    blank: (gem) => {
+      if (!picked) return
+      const { asked, answer } = blankOf(about(picked))
+      void cardOf(asked, answer, pickedPage(picked), picked.cfi, gem)
+      done()
+    },
+    written: {
+      where: title,
+      card: (question, answer) => cardOf(question, answer, picked ? pickedPage(picked) : page, picked?.cfi ?? here?.cfi ?? ""),
+      gem: (line) => call<string>("gem:from", `${line}\n\n[${title.replace(/[[\]]/g, "\\$&")}](${epubLink(src, name, page, here?.cfi ?? "", "")})`, { attribution: author || null, medium: title, kind: "quote" }),
+    },
+    lookUp: () => {
+      if (!picked) return
+      const at = pickedPage(picked)
+      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, from: { where: whereOf(at), link: epubLink(src, name, at, picked.cfi, ""), sentence: picked.sentence, source: title, page: at } })
+      chime("open")
+    },
+  }
+  const change = async (one: PdfMark, to: Partial<PdfMark>): Promise<void> => {
+    await call("pdf:mark", one.id, to)
+    setMarks((all) => all.map((each) => (each.id === one.id ? { ...each, ...to } : each)))
+  }
+  const remove = async (one: PdfMark): Promise<void> => {
+    await call("pdf:unhighlight", one.id)
+    setMarks((all) => all.filter((each) => each.id !== one.id))
+    said(one.color === "later" ? "Card mark removed" : "Highlight removed", true, undefined, {
+      cue: "away",
+      undo: () => void call("pdf:highlight", src, one).then(() => (setMarks((all) => [...all, one]), chime("undo"))),
+    })
+  }
+  const keepMark = async (one: PdfMark): Promise<void> => {
+    if (!one.cfi) return
+    const gemId = await gemOf({ id: one.id, quote: one.quote, cfi: one.cfi, page: one.page })
+    await change(one, { gemId })
+    said("Kept as a gem", true, { type: "nugget", id: gemId, title: one.quote }, { cue: "saved" })
+  }
+  /** Every highlight gathered into one new note, in reading order, each with a link back to its place. */
+  const gather = async (): Promise<void> => {
+    const sorted = [...marks].sort((a, b) => a.page - b.page || a.start - b.start)
+    if (!sorted.length) return
+    const body = {
+      type: "doc",
+      content: sorted.flatMap((one) => [
+        { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: one.quote }] }] },
+        { type: "paragraph", content: [{ type: "text", text: `${title}, p. ${one.page}`, marks: [{ type: "link", attrs: { href: epubLink(src, name, one.page, one.cfi ?? "", one.id) } }] }] },
+      ]),
+    }
+    const id = await window.api.captures.create({ kind: "note", title: `Highlights from ${title}`, body })
+    said(`${plural(sorted.length, "highlight")} gathered into a note`, true, undefined, { cue: "saved" })
+    window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "capture", id } }))
+  }
+
+  // Find in the book: every place the words are, the first shown, ↵ and ⇧↵ to step.
+  const [finding, setFinding] = useState(false)
+  const [found, setFound] = useState<string[]>([])
+  const [foundAt, setFoundAt] = useState(0)
+  const findField = useRef<HTMLInputElement>(null)
+  const asked = useRef(0)
+  const find = async (words: string): Promise<void> => {
+    const v = view.current
+    const ask = ++asked.current
+    v?.clearSearch()
+    setFound([])
+    setFoundAt(0)
+    if (!v || words.trim().length < 2) return
+    const hits: string[] = []
+    for await (const step of v.search({ query: words.trim() })) {
+      if (ask !== asked.current) return
+      if (step === "done") break
+      if ("subitems" in step) {
+        hits.push(...step.subitems.map((one) => one.cfi))
+        setFound([...hits])
+        if (hits.length === step.subitems.length) goTo(hits[0])
+      }
+    }
+  }
+  const stepFind = (back: boolean): void => {
+    if (!found.length) return chime("nope")
+    const next = (foundAt + (back ? found.length - 1 : 1)) % found.length
+    setFoundAt(next)
+    goTo(found[next])
+  }
+  const closeFind = (): void => {
+    asked.current++
+    view.current?.clearSearch()
+    setFinding(false)
+    setFound([])
+  }
+  const openFind = (): void => void (setFinding(true), requestAnimationFrame(() => findField.current?.focus()))
+
+  // The keys, wherever the focus is (the book's own page, or the reader round it): the page turns, Find, and the picked words' keys.
+  const keyNow = useRef<(event: KeyboardEvent) => void>(() => undefined)
+  keyNow.current = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || !keysHere(pane)) return
+    if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return
+    if (event.metaKey && !event.shiftKey && event.key === "f") return void (event.preventDefault(), openFind())
+    if (pickedNow.current && readKey(event, actions)) return void event.preventDefault()
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const way = event.key === "ArrowRight" || event.key === "PageDown" || (event.key === " " && !event.shiftKey) ? 1 : event.key === "ArrowLeft" || event.key === "PageUp" || (event.key === " " && event.shiftKey) ? -1 : 0
+    if (!way) return
+    event.preventDefault()
+    turn(way)
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => keyNow.current(event)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  const toggleRail = (): void => {
+    chime("slide")
+    setRail((on) => (localStorage.setItem("epub-rail", on ? "0" : "1"), !on))
+  }
+  const minutes = here?.time ? Math.round(here.time.section) : null
+  const left = minutes === null ? "" : minutes < 1 ? "under a minute left in the chapter" : `${num(minutes)} min left in the chapter`
+  const pageWords = page ? `p. ${num(page)} of ${num(pages)}` : ""
+  // The rail's rows go by their place in the contents (a chapter's entries can share a page); each is labelled with its counted page.
+  const outline = useMemo(() => contents.map((one, at) => ({ ...one, page: at })), [contents])
+  const label = useCallback((at: number): string => (contents[at]?.page ? String(contents[at].page) : ""), [contents])
+  const railList = useRef<HTMLElement>(null)
+
+  const moreMenu = (
+    <>
+      <DropdownMenuItem data-tool="Contents" onSelect={toggleRail}><PanelLeft />Contents</DropdownMenuItem>
+      <DropdownMenuItem data-tool="Details" disabled={!detailsFit} onSelect={() => showDetails(!detailsOut, pane)}><PanelRight />Details</DropdownMenuItem>
+      <DropdownMenuItem data-tool="Find" onSelect={openFind}><Search />Find</DropdownMenuItem>
+    </>
+  )
+
+  return (
+    <div className={`pdf-reader epub-reader${look === "paper" ? " is-paper" : ""}${look === "dark" ? " is-dark" : ""}`} data-epub-reader="" data-ready={ready ? "" : undefined}
+      style={{ "--epub-paper": PAGE_COLOURS[look].background, "--epub-ink": PAGE_COLOURS[look].foreground } as React.CSSProperties}>
+      <div className="pdf-reader-bar">
+        <span className="pdf-reader-heading" title={chapter ? `${title}: ${chapter}` : title}>
+          <span className="pdf-reader-title">{title}</span>
+          {chapter && <span data-pdf-chapter className="pdf-reader-chapter">{chapter}</span>}
+        </span>
+        <span className="pdf-reader-page epub-reader-page" data-epub-page={page || undefined} title="Pages counted by the words in the book, the same at any window size">
+          {pageWords && <span className="pdf-reader-of">p. <Roll text={num(page)} /> of {num(pages)}</span>}
+          {/* The book's own printed page, when it carries a page list, and the time left in the chapter, quietly beside. */}
+          {(here?.pageItem?.label || left) && <span className="pdf-reader-of epub-reader-left" data-epub-foot="">{[here?.pageItem?.label ? `printed p. ${here.pageItem.label}` : "", left].filter(Boolean).join(" · ")}</span>}
+        </span>
+        <FitActions room={pages} menu={moreMenu}>
+          <Button data-style="ghost" aria-label="Contents" title="Contents" data-active-state={rail ? "on" : "off"} onClick={toggleRail}>
+            <PanelLeft className="tiptap-button-icon" />
+          </Button>
+          <Button data-style="ghost" aria-label="Details" disabled={!detailsFit} title={!detailsFit ? "Details: widen the window to show them beside the pages" : detailsOut ? "Hide details" : "Details"} data-active-state={detailsOut && detailsFit ? "on" : "off"} onClick={() => showDetails(!detailsOut, pane)}>
+            <PanelRight className="tiptap-button-icon" />
+          </Button>
+          <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : openFind())}>
+            <Search className="tiptap-button-icon" />
+          </Button>
+          <ReadingSettings reading={reading} onReading={setReading} look={look} onLook={setLook} />
+        </FitActions>
+      </div>
+      <div className="pdf-reader-body">
+        {rail && contents.length > 0 && (
+          <PageLabel.Provider value={label}>
+            <PdfRail tab="outline" tabs={[{ id: "outline", label: "Contents" }]} onTab={() => undefined}>
+              <PdfOutline outline={outline} hereAt={hereAt} list={railList} onGo={(at) => contents[at] && goTo(contents[at].href)} />
+            </PdfRail>
+          </PageLabel.Provider>
+        )}
+        <div ref={main} className="pdf-reader-main epub-reader-main">
+          {finding && (
+            <div className="tiptap-find-bar pdf-find-bar">
+              <div className="tiptap-find-bar-row">
+                <input ref={findField} type="text" placeholder="Find" aria-label="Find in the book" autoFocus onChange={(event) => void find(event.target.value)}
+                  onKeyDown={(event) => (event.key === "Enter" ? (event.preventDefault(), stepFind(event.shiftKey)) : event.key === "Escape" ? closeFind() : undefined)} />
+                <span className="tiptap-find-bar-count" aria-label={`${num(found.length ? foundAt + 1 : 0)} of ${num(found.length)}`}>
+                  <Roll text={found.length ? foundAt + 1 : 0} />/<Roll text={found.length} />
+                </span>
+                <button type="button" onClick={() => stepFind(true)} aria-label="Previous match" title="Previous  ⇧↵"><ChevronUp className="size-3.5" /></button>
+                <button type="button" onClick={() => stepFind(false)} aria-label="Next match" title="Next  ↵"><ChevronDown className="size-3.5" /></button>
+                <button type="button" onClick={closeFind} aria-label="Close find" title="Close  Esc"><X className="size-3.5" /></button>
+              </div>
+            </div>
+          )}
+          <ContextMenu onOpenChange={(open) => !open && setHit(null)}>
+            <ContextMenuTrigger asChild>
+              <div ref={host} className="epub-reader-pages" data-epub-pages="" />
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              {hit && (
+                <MarkMenu color={hit.color} gem={!!hit.gemId} onColor={(color) => void change(hit, { color })} onKeep={() => void keepMark(hit)}
+                  onOpenGem={() => window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "nugget", id: hit.gemId } }))}
+                  onCopy={() => void copyCited(hit.quote, hit.page)} onRemove={() => void remove(hit)}
+                  about={picked ? undefined : () => ({ words: hit.quote, sentence: hit.quote, where: whereOf(hit.page), by: author })} />
+              )}
+              {hit && picked && <ContextMenuSeparator />}
+              {picked && <PickedMenu actions={actions} about={() => about(picked)} />}
+            </ContextMenuContent>
+          </ContextMenu>
+          {!ready && !failed && (
+            <div className="epub-reader-waiting"><Orb label="Laying out the book…" /></div>
+          )}
+          {failed && <p className="epub-reader-failed" role="status">{failed}</p>}
+          {carding && (
+            <WhyAfter at={carding} ask={{ kept: `Answer: ${carding.quote.length > 28 ? `${carding.quote.slice(0, 27)}…` : carding.quote}`, label: "The card's question", placeholder: "The question these words answer", about: carding.quote }}
+              onSave={(question) => void cardOf(question, carding.quote, carding.page, carding.cfi, carding.gem)} onDone={() => (done(), setCarding(null))} />
+          )}
+          {whyFor && <WhyAfter at={whyFor} onSave={(why) => void call("gloss", whyFor.id, why).then(() => said("Why kept with the gem"))} onDone={() => setWhyFor(null)} />}
+          {looking && <LookUpCard words={looking.words} at={looking} from={looking.from} onClose={() => setLooking(null)} />}
+        </div>
+        {detailsOut && detailsFit && (
+          <ReadDetails src={src} name={name} cover={cover} title={title} author={author} pages={pages || undefined} page={page || undefined}
+            chapters={contents.filter((one) => one.page)} marks={marks} lit={lit}
+            onMark={(one) => (setLit(one.id), one.cfi && goTo(one.cfi))} onGather={() => void gather()} onPage={goToPage} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * How the book reads, set where you read it and shown at once on the pages behind: the page's colour (the PDFs' own
+ * three, one setting for every book), the face, the size, the room between lines, and one page or two.
+ */
+function ReadingSettings({ reading, onReading, look, onLook }: { reading: Reading; onReading: (to: Partial<Reading>) => void; look: keyof typeof PAGE_COLOURS; onLook: (to: keyof typeof PAGE_COLOURS) => void }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const app = useMemo(() => (open ? appFace().family : ""), [open])
+  const at = SIZES.indexOf(reading.size)
+  const tile = (on: boolean): string =>
+    `flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 pt-1.5 pb-1 transition-colors ${on ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}`
+  const pick = (run: () => void): void => (chime("tap"), run())
+  return (
+    <Popover open={open} onOpenChange={(to) => (setOpen(to), to && chime("open"))}>
+      <PopoverTrigger asChild>
+        <Button data-style="ghost" aria-label="Reading settings" title="Reading settings: the page, the type, one page or two" data-reading-settings data-active-state={open ? "on" : "off"}>
+          <Type className="tiptap-button-icon" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} className={`w-80 gap-0 p-2 ${POP_ISLANDS}`} data-reading-panel>
+        <div className="mf-panel-names">
+          <Island compact title="Page">
+            <div className="grid grid-cols-3 gap-1 p-1">
+              {LOOKS.map((one) => (
+                <button key={one.id} type="button" aria-pressed={look === one.id} data-reading-look={one.id} className={tile(look === one.id)} onClick={() => pick(() => onLook(one.id))}>
+                  <span aria-hidden className="grid h-7 w-10 place-items-center rounded-sm border text-[13px] font-medium" style={{ background: PAGE_COLOURS[one.id].background, color: PAGE_COLOURS[one.id].foreground }}>Aa</span>
+                  <span className="text-[11px] leading-none whitespace-nowrap">{one.label.replace(" pages", "")}</span>
+                </button>
+              ))}
+            </div>
+          </Island>
+          <Island compact title="Type">
+            <div className="grid grid-cols-4 gap-1 p-1">
+              {FONTS.map((one) => (
+                <button key={one.id} type="button" aria-pressed={reading.font === one.id} data-reading-font={one.id} className={tile(reading.font === one.id)} onClick={() => pick(() => onReading({ font: one.id }))}>
+                  <span aria-hidden className="text-[17px] leading-6" style={{ fontFamily: one.id === "app" ? app : one.family ?? undefined, fontStyle: one.id === "book" ? "italic" : undefined }}>Aa</span>
+                  <span className="text-[11px] leading-none whitespace-nowrap">{one.label}</span>
+                </button>
+              ))}
+            </div>
+            <PanelRow label="Size">
+              <div className="flex items-center justify-end gap-1">
+                <Button data-style="ghost" aria-label="Smaller" disabled={at <= 0} onClick={() => pick(() => onReading({ size: SIZES[Math.max(0, at - 1)] }))}>A−</Button>
+                <span className="min-w-12 text-center tabular-nums" data-reading-size>{Math.round(reading.size * 100)}%</span>
+                <Button data-style="ghost" aria-label="Larger" disabled={at >= SIZES.length - 1} onClick={() => pick(() => onReading({ size: SIZES[Math.min(SIZES.length - 1, at + 1)] }))}>A+</Button>
+              </div>
+            </PanelRow>
+            <PanelRow label="Lines">
+              <div className="grid grid-cols-3 gap-1">
+                {SPACINGS.map((one) => (
+                  <button key={one.id} type="button" aria-pressed={reading.spacing === one.id} className={tile(reading.spacing === one.id)} onClick={() => pick(() => onReading({ spacing: one.id }))}>
+                    <span className="text-[12px] leading-none whitespace-nowrap">{one.label}</span>
+                  </button>
+                ))}
+              </div>
+            </PanelRow>
+          </Island>
+          <Island compact title="Layout">
+            <div className="grid grid-cols-2 gap-1 p-1">
+              {([1, 2] as const).map((n) => (
+                <button key={n} type="button" aria-pressed={reading.pages === n} data-reading-pages={n} className={tile(reading.pages === n)} onClick={() => pick(() => onReading({ pages: n }))}>
+                  <span aria-hidden className="flex h-6 items-center gap-0.5">
+                    {Array.from({ length: n }, (_, i) => <span key={i} className="h-6 w-[18px] rounded-[2px] border border-current/40" />)}
+                  </span>
+                  <span className="text-[11px] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages, when wide"}</span>
+                </button>
+              ))}
+            </div>
+          </Island>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+

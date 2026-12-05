@@ -1,0 +1,64 @@
+/**
+ * foliate-js 1.0.1 (MIT, John Factotum, https://github.com/johnfactotum/foliate-js), copied as published on npm. The
+ * one change: fixed-layout.js no longer imports a polyfill for constructable style sheets, which Electron has.
+ * These are the few parts of its `<foliate-view>` the EPUB reader uses.
+ */
+
+export type TocItem = { label: string; href: string; subitems?: TocItem[] }
+
+export type Book = {
+  metadata?: { title?: string | Record<string, string>; author?: unknown; language?: string | string[] }
+  toc?: TocItem[]
+  pageList?: TocItem[]
+  sections: { id: string; linear?: string; size: number; cfi?: string }[]
+  getCover?: () => Promise<Blob | null>
+}
+
+export type Relocated = {
+  fraction: number
+  /** Counted by size (1,500 bytes a location), so the same at any window size. */
+  location?: { current: number; next: number; total: number }
+  /** Time left, in minutes of 1,600 bytes. */
+  time?: { section: number; total: number }
+  tocItem?: { label: string; href: string; id: number } | null
+  pageItem?: { label: string } | null
+  cfi: string
+  range?: Range
+  section?: { current: number; total: number }
+}
+
+export type Paginator = HTMLElement & {
+  setStyles(css: string): void
+  getContents(): { doc: Document; index: number }[]
+  heads?: HTMLElement[] | null
+  feet?: HTMLElement[] | null
+  columnCount?: number
+  next(): Promise<void>
+  prev(): Promise<void>
+}
+
+export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
+export type SearchStep = 'done' | { progress: number } | { label: string; subitems: SearchHit[] }
+
+export class View extends HTMLElement {
+  book: Book
+  renderer: Paginator
+  lastLocation: Relocated | null
+  open(book: File | Blob | string): Promise<void>
+  close(): void
+  init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
+  goTo(target: string | number): Promise<unknown>
+  goToFraction(fraction: number): Promise<void>
+  goLeft(): Promise<void>
+  goRight(): Promise<void>
+  prev(): Promise<void>
+  next(): Promise<void>
+  getCFI(index: number, range: Range): string
+  addAnnotation(annotation: { value: string; color?: string | null }): Promise<{ index: number; label: string } | undefined>
+  deleteAnnotation(annotation: { value: string }): Promise<unknown>
+  search(opts: { query: string; matchCase?: boolean; matchDiacritics?: boolean; matchWholeWords?: boolean }): AsyncGenerator<SearchStep>
+  clearSearch(): void
+  getSectionFractions(): number[]
+}
+
+export const makeBook: (file: File | Blob | string) => Promise<Book>

@@ -529,10 +529,12 @@ export function AttachmentView(props: NodeViewProps): React.JSX.Element {
 function CardFace({ src, name }: { src: string; name: string }): React.JSX.Element {
   const one = useMemo(() => ({ src, name: String(name ?? ""), kind: "document", gone: false }) as Media, [src, name])
   const face = useFileFace(/^(haligtree|mindflow):\/\/assets\//.test(src) ? one : null, false)
+  // An EPUB reads in the reader, as a PDF does, never in a preview of its first page.
+  const book = /\.epub$/i.test(src)
   return (
-    <button type="button" data-attachment-face={face ? (face.icon ? "icon" : "page") : ""} aria-label={`Preview ${name || "the file"}`} title="Preview"
+    <button type="button" data-attachment-face={face ? (face.icon ? "icon" : "page") : ""} aria-label={book ? `Read ${name || "the book"}` : `Preview ${name || "the file"}`} title={book ? "Read it in the reader" : "Preview"}
       className={`tiptap-attachment-face${face && !face.icon ? " is-page" : ""}`}
-      onClick={(event) => (event.stopPropagation(), void openFileLook(one, event.currentTarget))}>
+      onClick={(event) => (event.stopPropagation(), book ? openPdf(src, String(name ?? "")) : void openFileLook(one, event.currentTarget))}>
       {face?.image ? <img src={face.image} alt="" draggable={false} /> : <File className="tiptap-attachment-icon" />}
     </button>
   )

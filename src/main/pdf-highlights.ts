@@ -12,6 +12,7 @@ import { LABEL, bookStamp, database } from './captures'
 import { ask } from './reader'
 import { PDF_TITLES as TITLES, fileLink } from './find-files'
 import { HUES } from './books'
+import { epubFacts } from './doc-imports'
 
 export { fileLink }
 
@@ -73,17 +74,18 @@ export function registerPdfHighlights(): void {
   const columns = (db.prepare('pragma table_info(pdf_highlights)').all() as { name: string }[]).map((one) => one.name)
   for (const name of ['prefix', 'suffix']) if (!columns.includes(name)) db.exec(`alter table pdf_highlights add column ${name} text not null default ''`)
   // A mark's colour (none is the book's own) and a note written on it.
-  for (const name of ['color', 'note']) if (!columns.includes(name)) db.exec(`alter table pdf_highlights add column ${name} text`)
+  // An EPUB's mark is found by its CFI, the place in the book's own files (`page` is then its chapter, `start` where in it).
+  for (const name of ['color', 'note', 'cfi']) if (!columns.includes(name)) db.exec(`alter table pdf_highlights add column ${name} text`)
   // How often it comes back in the Feed, as a note's surfacing_weight: a heart raises it, "Less of this" lowers it.
   if (!columns.includes('surfacing_weight')) db.exec('alter table pdf_highlights add column surfacing_weight real not null default 1')
   ipcMain.handle('haligtree:pdf:highlights', (_event, src: unknown) =>
-    db.prepare('select id, page, quote, start, end, prefix, suffix, gem_id as gemId, color, note from pdf_highlights where src = ? order by page, start').all(String(src)))
+    db.prepare('select id, page, quote, start, end, prefix, suffix, gem_id as gemId, color, note, cfi from pdf_highlights where src = ? order by page, start').all(String(src)))
   ipcMain.handle('haligtree:pdf:highlight', (_event, src: unknown, mark: unknown) => {
-    const { id: given, page, quote, start, end, gemId, prefix, suffix, color } = (mark ?? {}) as { id?: string; page?: number; quote?: string; start?: number; end?: number; gemId?: string; prefix?: string; suffix?: string; color?: string | null }
+    const { id: given, page, quote, start, end, gemId, prefix, suffix, color, cfi } = (mark ?? {}) as { id?: string; page?: number; quote?: string; start?: number; end?: number; gemId?: string; prefix?: string; suffix?: string; color?: string | null; cfi?: string | null }
     if (!src || !quote || !Number.isInteger(page) || !Number.isInteger(start) || !Number.isInteger(end)) return null
     const id = typeof given === 'string' && given ? given : randomUUID()
-    db.prepare('insert into pdf_highlights (id, src, page, quote, start, end, gem_id, created_at, prefix, suffix, color) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, String(src), page!, quote, start!, end!, gemId ?? null, new Date().toISOString(), String(prefix ?? ''), String(suffix ?? ''), typeof color === 'string' && color ? color : null)
+    db.prepare('insert into pdf_highlights (id, src, page, quote, start, end, gem_id, created_at, prefix, suffix, color, cfi) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, String(src), page!, quote, start!, end!, gemId ?? null, new Date().toISOString(), String(prefix ?? ''), String(suffix ?? ''), typeof color === 'string' && color ? color : null, typeof cfi === 'string' && cfi ? cfi : null)
     return id
   })
   // A mark changed after it was made: its colour, the gem it became, its note.
@@ -108,12 +110,14 @@ export function registerPdfHighlights(): void {
   // Where each PDF was last read: its page, how many it has, and when, so it opens where you left it.
   db.exec('create table if not exists pdf_reading (src text primary key, page integer not null, pages integer not null, read_at text not null)')
   db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
+  // An EPUB's place, exactly: the CFI of the first words on screen (its `page` is the book's counted page, for progress).
+  if (!(db.prepare('pragma table_info(pdf_reading)').all() as { name: string }[]).some((one) => one.name === 'cfi')) db.exec('alter table pdf_reading add column cfi text')
   const localDay = (): string => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` }
   ipcMain.handle('haligtree:pdf:place', (_event, src: unknown) =>
-    db.prepare('select page, pages, read_at as readAt from pdf_reading where src = ?').get(String(src)) ?? null)
-  ipcMain.handle('haligtree:pdf:read', (_event, src: unknown, page: unknown, pages: unknown) => {
+    db.prepare('select page, pages, read_at as readAt, cfi from pdf_reading where src = ?').get(String(src)) ?? null)
+  ipcMain.handle('haligtree:pdf:read', (_event, src: unknown, page: unknown, pages: unknown, cfi: unknown) => {
     if (typeof src !== 'string' || !Number.isInteger(page) || !Number.isInteger(pages) || (page as number) < 1) return false
-    db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(src, Math.min(page as number, pages as number), pages as number, new Date().toISOString())
+    db.prepare('insert or replace into pdf_reading (src, page, pages, read_at, cfi) values (?, ?, ?, ?, ?)').run(src, Math.min(page as number, pages as number), pages as number, new Date().toISOString(), typeof cfi === 'string' && cfi ? cfi : null)
     // The furthest page each day, for your pace (pace.ts).
     db.prepare('insert into pdf_days (src, day, furthest) values (?, ?, ?) on conflict (src, day) do update set furthest = max(furthest, excluded.furthest)').run(src, localDay(), Math.min(page as number, pages as number))
     return true
@@ -146,7 +150,7 @@ export function registerPdfHighlights(): void {
   // What a book's Details and the library's inspector list: every note, gem and card that holds it or
   // links into it, each with the pages it links to and the line it does it in, in page order through the book.
   ipcMain.handle('haligtree:pdf:cited', (_event, src: unknown) => {
-    const name = /assets\/([a-f0-9]{64}\.pdf)$/i.exec(String(src))?.[1] ?? (/^https?:/.test(String(src)) ? encodeURIComponent(String(src)) : null)
+    const name = /assets\/([a-f0-9]{64}\.(?:pdf|epub))$/i.exec(String(src))?.[1] ?? (/^https?:/.test(String(src)) ? encodeURIComponent(String(src)) : null)
     if (!name) return []
     const like = `%${name}%`
     const rows = db.prepare(`select 'capture' as type, id, ${LABEL} as title, captured_at as at, body from captures where status != 'discarded' and body like ?
@@ -166,6 +170,7 @@ export function registerPdfHighlights(): void {
   // With "Dark pages" on, the cover drawn as a dark page, kept beside the true one.
   const darkFile = (file: string): string => file.replace(/\.cover\.jpg$/, '.cover-dark.jpg')
   ipcMain.handle('haligtree:pdf:cover', async (_event, src: unknown, dark: unknown) => {
+    if (/\.epub$/i.test(String(src))) return epubCover(String(src))
     const row = db.prepare('select c.file, t.title from pdf_covers c left join pdf_titles t on t.src = c.src where c.src = ?').get(String(src)) as { file: string; title: string | null } | undefined
     const image = row ? await readFile(join(assetsDir(), dark === true ? darkFile(row.file) : row.file)).catch(() => null) : null
     return image ? { image: `data:image/jpeg;base64,${image.toString('base64')}`, title: row?.title ?? null } : null
@@ -196,7 +201,7 @@ export function registerPdfHighlights(): void {
     const marks = new Map((db.prepare('select src, count(*) as n, count(gem_id) as gems from pdf_highlights group by src').all() as { src: string; n: number; gems: number }[]).map((one) => [one.src, one]))
     // How big the file is, read from the store: none when the file has gone.
     const bytes = (src: string): number | null => {
-      const file = /assets\/([^/]+\.pdf)$/i.exec(src)?.[1]
+      const file = /assets\/([^/]+\.(?:pdf|epub))$/i.exec(src)?.[1]
       try { return file ? statSync(join(assetsDir(), file)).size : null } catch { return null }
     }
     const days = new Map<string, Day[]>()
@@ -249,6 +254,30 @@ export function registerPdfHighlights(): void {
     db.prepare('insert or replace into pdf_titles (src, title) values (?, ?)').run(src, title.trim())
     return true
   })
+}
+
+/**
+ * An EPUB's cover, as a PDF's is kept: the book's own cover picture, read out of the file once (doc-imports.ts) and
+ * kept beside it in the store, its title and author with it. A dark page never changes it: it is a picture, not a page.
+ * A book with no cover picture answers once with none, and is drawn as a bound book with its title.
+ */
+async function epubCover(src: string): Promise<{ image: string; title: string | null } | null> {
+  const db = database()
+  const name = /assets\/([a-f0-9]{64})\.epub$/i.exec(src)?.[1]
+  if (!name) return null
+  let row = db.prepare('select c.file, t.title from pdf_covers c left join pdf_titles t on t.src = c.src where c.src = ?').get(src) as { file: string; title: string | null } | undefined
+  if (!row) {
+    const facts = await epubFacts(join(assetsDir(), `${name}.epub`)).catch(() => null)
+    if (!facts) return null
+    const file = facts.cover ? `${name}.cover.${facts.cover.mime.split('/')[1].replace('svg+xml', 'svg').replace('jpeg', 'jpg')}` : ''
+    if (facts.cover) await writeFile(join(assetsDir(), file), facts.cover.bytes)
+    db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, null)').run(src, file, facts.author)
+    if (facts.title) db.prepare('insert or ignore into pdf_titles (src, title) values (?, ?)').run(src, facts.title)
+    row = { file, title: facts.title || null }
+  }
+  const image = row.file ? await readFile(join(assetsDir(), row.file)).catch(() => null) : null
+  const mime = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }[row.file.split('.').pop() ?? ''] ?? 'image/jpeg'
+  return image ? { image: `data:${mime};base64,${image.toString('base64')}`, title: row.title } : null
 }
 
 /**

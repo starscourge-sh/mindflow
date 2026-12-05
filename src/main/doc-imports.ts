@@ -75,16 +75,39 @@ const tagText = (xml: string, tag: string): string => new RegExp(`<(?:[\\w-]+:)?
 const attrOf = (tag: string, name: string): string => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(tag)?.[1] ?? ''
 const unescape = (text: string): string => text.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim()
 
-/** An EPUB book as a page a chapter, in reading order, in a folder named after the book. */
-export async function importEpub(path: string): Promise<Made> {
-  const source = (at: number): string => `epub:${path}#${at}`
-  if (alreadyImported(source(0))) return { ids: [], path: [], pictures: 0, missing: 0, already: true }
+/** An EPUB's parts: its files, its package (the OPF) and the folder the package's links start from. */
+async function openEpub(path: string): Promise<{ zip: Record<string, Uint8Array>; text: (name: string) => string; opf: string; root: string }> {
   const zip = unzipSync(new Uint8Array(await readFile(path)))
   const text = (name: string): string => (zip[name] ? strFromU8(zip[name]) : '')
   const opfPath = attrOf(/<rootfile\b[^>]*>/i.exec(text('META-INF/container.xml'))?.[0] ?? '', 'full-path')
   const opf = text(opfPath)
   if (!opf) throw new Error('it is not an EPUB book')
-  const root = posix.dirname(opfPath) === '.' ? '' : `${posix.dirname(opfPath)}/`
+  return { zip, text, opf, root: posix.dirname(opfPath) === '.' ? '' : `${posix.dirname(opfPath)}/` }
+}
+
+/**
+ * What Files, Reading and the reader's Details show of an EPUB kept in the book: its title, its author and its cover
+ * picture (EPUB 3's `cover-image`, else EPUB 2's `<meta name="cover">`), read from the file, never the web.
+ */
+export async function epubFacts(path: string): Promise<{ title: string; author: string; cover: { bytes: Uint8Array; mime: string } | null }> {
+  const { zip, opf, root } = await openEpub(path)
+  const items = [...opf.matchAll(/<item\b[^>]*>/gi)].map((one) => ({ id: attrOf(one[0], 'id'), href: attrOf(one[0], 'href'), props: attrOf(one[0], 'properties') }))
+  const named = attrOf(/<meta\b[^>]*name\s*=\s*["']cover["'][^>]*>/i.exec(opf)?.[0] ?? '', 'content')
+  const item = items.find((one) => /\bcover-image\b/.test(one.props)) ?? items.find((one) => one.id === named && !!mimeOf(one.href))
+  const file = item ? posix.normalize(`${root}${decodeURIComponent(item.href)}`) : ''
+  const mime = mimeOf(file)
+  return {
+    title: unescape(tagText(opf, 'title')),
+    author: [...opf.matchAll(/<(?:dc:)?creator\b[^>]*>([\s\S]*?)<\/(?:dc:)?creator>/gi)].map((one) => unescape(one[1])).filter(Boolean).join(', '),
+    cover: mime && zip[file] ? { bytes: zip[file], mime } : null
+  }
+}
+
+/** An EPUB book as a page a chapter, in reading order, in a folder named after the book. */
+export async function importEpub(path: string): Promise<Made> {
+  const source = (at: number): string => `epub:${path}#${at}`
+  if (alreadyImported(source(0))) return { ids: [], path: [], pictures: 0, missing: 0, already: true }
+  const { zip, text, opf, root } = await openEpub(path)
   const book = unescape(tagText(opf, 'title')) || basename(path).replace(/\.epub$/i, '')
   const items = new Map([...opf.matchAll(/<item\b[^>]*>/gi)].map((one) => [attrOf(one[0], 'id'), { href: attrOf(one[0], 'href'), type: attrOf(one[0], 'media-type') }]))
   const spine = [...opf.matchAll(/<itemref\b[^>]*>/gi)].map((one) => items.get(attrOf(one[0], 'idref'))).filter((one) => !!one && /html/i.test(one.type))

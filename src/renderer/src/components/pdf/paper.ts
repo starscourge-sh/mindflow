@@ -101,6 +101,12 @@ export function usePageLook(): [PageLook, (to: PageLook) => void] {
 
 /** The colours a dark page is drawn in: the dark theme's ground and ink. */
 export const DARK_PAGE = { background: "#1c1a17", foreground: "#e9e3d7" }
+/** Each page look for a book set in type (the EPUB reader): its paper and its ink. The paper is pdf.css's, the dark page DARK_PAGE. */
+export const PAGE_COLOURS: Record<PageLook, { background: string; foreground: string }> = {
+  paper: { background: "#f4ecdb", foreground: "#2b261f" },
+  white: { background: "#ffffff", foreground: "#1d1d1f" },
+  dark: DARK_PAGE,
+}
 
 /** How a book's pages are laid out, as Preview offers them: kept per book. */
 export type PageLayout = "continuous" | "single" | "spread"

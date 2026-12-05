@@ -238,7 +238,7 @@ function Inspector({ one, onOpen }: { one: Book; onOpen: () => void }): React.JS
   return (
     <aside ref={self} className="book-panel pdf-inspector animate-in fade-in-0 duration-150 motion-reduce:animate-none" aria-label="About this book" data-inspector data-inspector-book={one.src}>
       <div className="book-panel-head">
-        <BookHead cover={cover} title={titleOf(one)} author={one.author} pages={one.pages} bytes={one.bytes} />
+        <BookHead src={one.src} cover={cover} title={titleOf(one)} author={one.author} pages={one.pages} bytes={one.bytes} />
         <button type="button" className="pdf-inspector-open" onClick={onOpen}>
           {/* The page a press opens it at: its ribbon when one is laid, else where you left off (open, above). */}
           {(one.ribbon ?? one.page ?? 1) > 1 ? `Continue at p. ${labelFor(one.src, (one.ribbon ?? one.page)!)}` : "Start reading"}

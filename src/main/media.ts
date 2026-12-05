@@ -154,7 +154,8 @@ const AUDIO = /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i
 export function kindOf(node: 'image' | 'attachment', src: string, name: string): MediaKind | null {
   if (!STORED.test(src)) return null
   if (node === 'image') return /\.gif$/i.test(src) ? 'gif' : 'picture'
-  if (/\.pdf$/i.test(name) || /\.pdf$/i.test(src)) return 'pdf'
+  // An EPUB is a book the reader opens, as a PDF is.
+  if (/\.(pdf|epub)$/i.test(name) || /\.(pdf|epub)$/i.test(src)) return 'pdf'
   if (AUDIO.test(name) || AUDIO.test(src)) return 'audio'
   // As the note's own block decides it (attachment-view.tsx): a video plays, anything else is a file's card.
   if (VIDEO.test(name)) return 'video'

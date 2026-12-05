@@ -83,7 +83,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
     <div ref={frame} className="read-details-frame">
     <aside className="read-details book-panel" aria-label="Details">
       <div className="book-panel-head">
-        <BookHead cover={cover} title={title} author={author} pages={pages} bytes={book?.bytes ?? pdfBytes(src)} />
+        <BookHead src={src} cover={cover} title={title} author={author} pages={pages} bytes={book?.bytes ?? pdfBytes(src)} />
         {pages ? <PageBar src={src} name={name} pages={pages} page={page} ribbon={ribbon} cited={cited} marks={marks} onPage={onPage} /> : null}
         {scan}
       </div>
