@@ -48,7 +48,7 @@ const where = () => h.evaluate(() => {
   if (page !== 'review') return `page:${page}`
   const studying = [...document.querySelectorAll('p strong')].map((one) => one.textContent ?? '').find((one) => one.startsWith('Studying '))
   if (studying) return `study:${studying.replace(/^Studying /, '').replace(/\.$/, '').toLowerCase()}`
-  const tab = document.querySelector('[data-review-tabs] [aria-selected="true"]')?.getAttribute('data-review-tab')
+  const tab = document.querySelector('[data-chips="review"] [aria-selected="true"]')?.getAttribute('data-review-tab')
   if (!tab) return document.querySelector('[data-review-top], [data-review-finished]') ? 'today' : 'review:?'
   const extra = [
     ...[...document.querySelectorAll('[data-deck-inside-of]')].map((one) => `inside:${one.getAttribute('data-deck-inside-of')}`),
@@ -67,7 +67,7 @@ const steps = async (name, was, now) => {
   const f = await at(now)
   check(`${name}: ⌘[ goes back to ${was}, ⌘] forward to ${now}`, b === was && f === now, `⌘[ ${b}, ⌘] ${f}`)
 }
-const decks = async () => { await click('[data-review-tabs] [data-review-tab="decks"]'); await waitFor(() => has('[data-deck-shelf]')) }
+const decks = async () => { await click('[data-chips="review"] [data-review-tab="decks"]'); await waitFor(() => has('[data-deck-shelf]')) }
 const look = async (one) => { if (!(await has(`[data-deck-look-to="${one}"][aria-checked="true"]`))) await click(`[data-deck-look-to="${one}"]`) }
 
 try {
@@ -92,8 +92,8 @@ try {
   await c.go('review')
   await look('pockets')
   check('1. Review opens on the decks', (await at('decks')) === 'decks', await where())
-  await click('[data-review-tabs] [data-review-tab="cards"]')
-  await click('[data-review-tabs] [data-review-tab="stats"]')
+  await click('[data-chips="review"] [data-review-tab="cards"]')
+  await click('[data-chips="review"] [data-review-tab="stats"]')
   await steps('1. tabs', 'cards', 'stats')
   await decks()
 

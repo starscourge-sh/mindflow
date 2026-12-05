@@ -134,11 +134,11 @@ try {
     check(`Decks: the first row of decks is whole on the first screen (${firstRow ? `${firstRow.top} to ${firstRow.bottom} in a window ${firstRow.height} tall` : 'no deck'})`, !!firstRow && firstRow.bottom <= firstRow.height, JSON.stringify(firstRow))
     const page = await h.evaluate(() => document.querySelector('[data-review-page]')?.textContent ?? '')
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
-    await h.locator('[data-review-tabs] button', { hasText: 'All cards' }).click(); await wait(1200)
+    await h.locator('[data-chips="review"] button', { hasText: 'All cards' }).click(); await wait(1200)
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
     check('All cards: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
-    await h.locator('[data-review-tabs] button', { hasText: 'Stats' }).click(); await wait(1200)
+    await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).click(); await wait(1200)
     await shot('review-stats')
 
     // ── Study now ──

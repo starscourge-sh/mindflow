@@ -49,9 +49,10 @@ const side = async (button) => { await c.h.evaluate((b) => window.dispatchEvent(
 // Each place: how to open its page, how to pick a place, and what the screen says is picked.
 const PLACES = [
   {
+    // The tabs float at the foot of the pane (FloatingSwitch, 1 Dec), drawn outside [data-review-tabs], which only marks their place.
     name: 'Review', view: 'review', a: 'cards', b: 'stats',
-    pick: (one) => `[data-review-tabs] [data-review-tab="${one}"]`,
-    read: () => c.h.evaluate(() => document.querySelector('[data-review-tabs] [aria-selected="true"]')?.getAttribute('data-review-tab') ?? '')
+    pick: (one) => `[data-chips="review"] [data-review-tab="${one}"]`,
+    read: () => c.h.evaluate(() => document.querySelector('[data-chips="review"] [aria-selected="true"]')?.getAttribute('data-review-tab') ?? '')
   },
   {
     name: 'Feed', view: 'feed', a: 'reading', b: 'liked',
@@ -110,7 +111,8 @@ const PLACES = [
   {
     name: 'Journal scales', view: 'day', a: 'weekpage', b: 'monthpage',
     pick: null,
-    read: () => c.h.evaluate(() => document.querySelector('header h1')?.textContent ?? '')
+    // The Week's and Month's names are set over their painting card in the page (3 Dec), as the Day's is, not in the bar.
+    read: () => c.h.evaluate(() => [...document.querySelectorAll('[class*="@container/page"] h1')].map((one) => (one.textContent ?? '').trim()).find(Boolean) ?? '')
   }
 ]
 
