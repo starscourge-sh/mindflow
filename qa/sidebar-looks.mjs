@@ -104,6 +104,8 @@ try {
   // a bit trippy that right clicking on the sidebar gives me options but right clicking slightly to the left does not");
   // an icon keeps its own.
   const under = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); const last = icons.at(-1); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 8, (last?.bottom ?? strip.top) + 40) } })
+  // The last menu fades out first: a right click while it is still up goes to it, not to the ribbon.
+  await h.waitForFunction(() => !document.querySelector('[role="menu"]'), null, { timeout: 3000 }).catch(() => undefined)
   await h.mouse.click(under.x, under.y, { button: 'right' })
   await line('New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
   check('a right click under the ribbon\'s icons offers the same “New page”, “New folder”, “Customize the sidebar…”', await line('New folder').isVisible() && await line('New page').isVisible() && await line('Customize the sidebar').isVisible(), JSON.stringify(under))
