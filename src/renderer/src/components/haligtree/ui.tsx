@@ -1690,12 +1690,14 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
       const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
       const tall = 48
-      const free = (bottom: number): boolean => hit.every((at) => height - bottom < at.top - 4 || height - bottom - tall > at.bottom + 4)
-      const below = hit.length ? height - Math.max(...hit.map((at) => at.bottom)) : height
-      const above = hit.length ? Math.min(...hit.map((at) => at.top)) : 0
+      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - 4 || height - bottom - tall > at.bottom + 4)
+      // Stepped only as far as it must: the free place nearest its usual one, just under or just over one of the boxes
+      // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
+      // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
+      // 6 Dec).
+      const spots = hit.flatMap((at) => [height - at.bottom - tall - 8, height - at.top + 8]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
       const clear: React.CSSProperties | undefined = free(usual) ? undefined
-        : below >= tall + 16 ? { bottom: Math.min(usual, below - tall - 8) }
-        : above >= tall + 16 ? { bottom: height - above + 8 }
+        : spots.length ? { bottom: spots[0] }
         : { top: 12, bottom: 'auto' }
       // A celebration showing where the toast would land: the toast steps aside,
       // centred in the room left of the card, or, with too little room there
