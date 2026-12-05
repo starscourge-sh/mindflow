@@ -19,12 +19,15 @@ try {
   await s.go('day')
   const journal = []
   for (const tab of ['Day', 'Week', 'Month', 'Year']) {
+    // While one page fades out under the next, both their switches are up for a moment: wait for the one that stays.
+    await h.waitForFunction(() => document.querySelectorAll('[data-chips="journal-scale"]').length === 1, null, { timeout: 5000 })
     await h.locator('[data-chips="journal-scale"]').getByRole('tab', { name: tab, exact: true }).click(); await h.waitForTimeout(900)
     journal.push(await bar('journal-scale'))
   }
   check('the Journal\'s Day, Week, Month, Year: one bar whose tabs and "Today" stand still', journal.every((one) => one && one.left === journal[0].left) && new Set(journal.map((one) => one.now)).size <= 2, JSON.stringify(journal))
 
   // Its month is the Calendar's grid: lines, week numbers, "Mon".
+  await h.waitForFunction(() => document.querySelectorAll('[data-chips="journal-scale"]').length === 1, null, { timeout: 5000 })
   await h.locator('[data-chips="journal-scale"]').getByRole('tab', { name: 'Month', exact: true }).click(); await h.waitForTimeout(900)
   const grid = await h.evaluate(() => ({ weeks: document.querySelectorAll('[role="grid"] [data-week-number]').length, mon: [...document.querySelectorAll('[data-month-weekday]')].map((el) => el.textContent)[0], today: !!document.querySelector('[role="grid"] [data-day-number][aria-current="date"]') }))
   check('the Journal\'s month draws the Calendar\'s grid: week numbers, "Mon" first, today\'s date marked', grid.weeks >= 4 && grid.mon === 'Mon' && grid.today, JSON.stringify(grid))
