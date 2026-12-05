@@ -31,7 +31,7 @@ import { dayjs, num } from '../../../../main/dates'
 /**
  * Writing, one place for what you write and keep, as Apple Notes and Finder have it: at its top level (`focus` empty)
  * the folders first, then the pages and gems in no folder, loose; a folder opens to its own page with the same look,
- * the folders inside it first. Recent, a tab at the top, is every page and gem, newest first. A folder shows only
+ * the folders inside it first. Recent (its ribbon icon or row) is every page and gem, newest first. A folder shows only
  * what is inside it (folders isolate). What is archived stays in its folder, under "Show archived (N)".
  */
 export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void

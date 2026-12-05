@@ -727,7 +727,7 @@ const DEFAULTS = {
   // The sidebar on the window's left, as in Finder, or its right.
   sidebarSide: 'left' as 'left' | 'right',
   // The sidebar's look (the welcome sets it too, place-homes.tsx LOOK_KEYS): 'haligtree', every place a row in the
-  // sidebar, or 'notes', the daily places as icons in the ribbon and Notes, Library, Files, Recent and Tags as tabs at the top.
+  // sidebar, or 'notes', every place an icon in the ribbon and the sidebar given to Writing's tree under Favorites.
   sidebarLook: 'haligtree' as 'haligtree' | 'notes',
   // A place moved by hand to the ribbon, the sidebar or the top, by its id; the rest follow the look. Picking a look clears it.
   placeHomes: {} as Record<string, 'ribbon' | 'sidebar' | 'top'>,

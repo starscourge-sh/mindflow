@@ -918,7 +918,7 @@ export const DarkFrame = createContext(true)
  * you are on lit), a tab strip where a setting touches it, and the page as one raised sheet in the theme's own paper
  * and ink. The page holds the sample's own words (`children`); `Words` draws a heading and lines for it.
  */
-export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, topTabs = false, className = 'absolute inset-1.5' }: {
+export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, className = 'absolute inset-1.5' }: {
   children?: ReactNode
   /** The sidebar shown; `right` puts it on the right. */
   side?: boolean
@@ -927,9 +927,8 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
   tabs?: boolean
   /** The sidebar a card of its own instead of rows straight on the window (“Sidebar style” Island). */
   sideCard?: boolean
-  /** The sidebar's look (place-homes.tsx): a ribbon of icons on its outer edge, and icon tabs beside the window's buttons. */
+  /** “Notes first” (place-homes.tsx): the places a ribbon of icons on the sidebar's outer edge, the sidebar your notes' tree. */
   ribbon?: boolean
-  topTabs?: boolean
   className?: string
 }): React.JSX.Element {
   const dark = useContext(DarkFrame)
@@ -941,17 +940,23 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
       {side && right && <span data-win-lights className="absolute top-[6px] left-[6px] z-10 flex gap-[2px]">{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>}
       <span className={`flex min-h-0 flex-1 gap-[3px] p-[3px] ${right ? 'flex-row-reverse' : ''}`}>
         {side && (
-          <span data-win-side className={`flex ${ribbon || topTabs ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
-            {/* The window's three buttons, where the sidebar leaves room for them, and the top's tabs after them. */}
+          <span data-win-side className={`flex ${ribbon ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
+            {/* The window's three buttons, where the sidebar leaves room for them. */}
             <span className={`mb-[2px] flex items-center gap-[2px] ${right ? 'flex-row-reverse' : ''}`}>
               <span className={`flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>
-              {topTabs && <span data-win-top className="ml-[2px] flex gap-[1px]">{[0, 1, 2].map((one) => <i key={one} className={`block h-[4px] w-[5px] rounded-[1px] ${one === 0 ? 'bg-background shadow-[0_0_0_0.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]' : ink}`} />)}</span>}
             </span>
             <span className={`flex min-h-0 flex-1 gap-[3px] ${right ? 'flex-row-reverse' : ''}`}>
               {ribbon && <span data-win-ribbon className="flex shrink-0 flex-col items-center gap-[3px]">{[0, 1, 2, 3, 4].map((one) => <i key={one} className={`block size-[3px] rounded-[1px] ${one === 1 ? (sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60') : sideCard ? 'bg-foreground/25' : ink}`} />)}</span>}
               <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                 <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
-                {[70, 85, 60, 75].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%`, marginLeft: ribbon && w !== 70 ? '18%' : undefined }} />)}
+                {/* Notes first: the sidebar is your notes' tree, a folder open with its pages hung off a line under it. */}
+                {ribbon ? (<>
+                  <span className={`block h-[2px] w-[75%] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} />
+                  <span data-win-tree className={`ml-[2px] flex flex-col gap-[3px] border-l-[0.5px] pl-[3px] ${sideCard ? 'border-foreground/25' : dark ? 'border-white/40' : 'border-foreground/25'}`}>
+                    {[70, 55].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
+                  </span>
+                  {[65, 80].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
+                </>) : [70, 85, 60, 75].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
               </span>
             </span>
           </span>
@@ -1282,7 +1287,7 @@ export function AccentSwatches({ book, className = '' }: { book: Pick<Book, 'id'
  */
 export function SidebarLookChoice({ settings, quiet = false }: { settings: Settings; /** No notice (the welcome, whose “Skip this step” is the way back). */ quiet?: boolean }): React.JSX.Element {
   return (
-    <Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} topTabs={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
+    <Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
       on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look, quiet)} />
   )
 }
