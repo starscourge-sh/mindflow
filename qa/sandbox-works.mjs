@@ -239,6 +239,16 @@ try {
     await size(1440, 900)
     await c.send('view', 'articles')
     await wait(900)
+    // Leonardo sits three folders deep (Writing, History, Renaissance), folded away in a fresh book: opened down to it
+    // as a person would, each fold's chevron in turn, never assumed open.
+    for (const fold of ['aside [data-folders-fold="article"]', 'History', 'Renaissance']) {
+      const at = fold.startsWith('aside') ? fold : `aside [data-folder-fold="${await h.locator('aside [data-side-folder]', { hasText: fold }).first().getAttribute('data-side-folder')}"]`
+      const one = h.locator(at).first()
+      if ((await one.getAttribute('aria-expanded')) === 'true') continue
+      await one.locator('xpath=..').hover().catch(() => {})
+      await one.click({ force: true })
+      await wait(500)
+    }
     await h.locator('aside').getByText('Leonardo', { exact: true }).first().click()
     await wait(900)
     await size(560, 400)
