@@ -3208,6 +3208,23 @@ html.dark-pages {
   font-size: 0.875rem;
   transition: opacity 200ms var(--mf-ease);
 }
+/* The book laid out out of sight to count its contents' pages: the reader's own size, never seen or reached. */
+.epub-reader-quiet {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* A contents row's page fades in as it is counted, where it stands: the row never moves. */
+.pdf-outline [data-outline-page]:not(:empty) {
+  animation: mf-outline-page-in 240ms var(--mf-ease) both;
+}
+@keyframes mf-outline-page-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdf-outline [data-outline-page] { animation: none; }
+}
 .epub-reader:not([data-ready]) .epub-reader-view {
   opacity: 0;
 }

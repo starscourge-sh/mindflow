@@ -137,6 +137,8 @@ try {
   if (!(await h.locator('.pdf-reader-bar [aria-label="Contents"][data-active-state="on"]').count())) await h.locator('.pdf-reader-bar [aria-label="Contents"]').click()
   const row = h.locator('[data-outline-row][data-outline-title="The Lion and the Mouse"]')
   await row.waitFor({ timeout: 5000 })
+  // A row shows its page once it is counted where it is drawn (blank till then): wait for the number.
+  await h.waitForFunction(() => /\d\s*$/.test(document.querySelector('[data-outline-row][data-outline-title="The Lion and the Mouse"]')?.innerText ?? ''), null, { timeout: 15000 }).catch(() => {})
   const said = Number((await row.innerText()).match(/(\d+)\s*$/)?.[1] ?? 0)
   await row.click()
   await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) === was, said, { timeout: 5000 }).catch(() => {})

@@ -110,8 +110,17 @@ aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rea
 `
 }
 
+/** The reader's page layout, the same for the open book and the one laid out out of sight to count the contents. */
+function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_COLOURS): void {
+  r.setAttribute("max-column-count", String(reading.pages))
+  r.setAttribute("max-inline-size", "640px")
+  r.setAttribute("gap", "6%")
+  r.setAttribute("margin", "44px")
+  r.setStyles(bookCss(reading, look))
+}
+
 /** A book's contents, flat, in reading order: each entry's title, its depth, and where it goes. */
-type Entry = OutlineRow & { href: string; /** Its chapter's file, and its mark in it, once counted. */ section?: number; id?: string }
+type Entry = OutlineRow & { href: string; /** Its chapter's file, and its mark in it, once counted. */ section?: number; id?: string; /** Its page is where it is drawn, not a guess. */ counted?: boolean }
 const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] | undefined, depth = 0): Entry[] =>
   (items ?? []).flatMap((one) => [{ title: one.label?.trim() || "Untitled", depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
 
@@ -326,7 +335,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           }
         })()
         if (!found) {
-          out.push({ ...one, page: out.at(-1)?.page ?? 1 })
+          out.push({ ...one, page: out.at(-1)?.page ?? 1, counted: true })
           continue
         }
         // An entry inside a chapter's file: where its mark starts in the file, in bytes, as the pages are counted.
@@ -338,7 +347,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           const at = text ? Math.min(...[`id="${id}"`, `id='${id}'`, `name="${id}"`, `name='${id}'`].map((one) => text.indexOf(one)).filter((one) => one >= 0)) : Infinity
           if (text && Number.isFinite(at)) share = bytes.encode(text.slice(0, text.lastIndexOf("<", at))).length / Math.max(1, book.sections[found.index].size)
         }
-        out.push({ ...one, page: pageOf(found.index, share), section: found.index, id })
+        // A file's start is counted exactly; an entry inside one waits for its file to be laid out (below), its row blank till then.
+        out.push({ ...one, page: pageOf(found.index, share), section: found.index, id, counted: !id })
       }
       if (live) setContents(out)
     })()
@@ -381,14 +391,68 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   useEffect(() => {
     const r = view.current?.renderer
     if (!r || !ready) return
-    r.setAttribute("max-column-count", String(reading.pages))
-    r.setAttribute("max-inline-size", "640px")
-    r.setAttribute("gap", "6%")
-    r.setAttribute("margin", "44px")
+    layOut(r, reading, look)
     if (still()) r.removeAttribute("animated")
     else r.setAttribute("animated", "")
-    r.setStyles(bookCss(reading, look))
   }, [ready, reading, look])
+
+  // The entries inside a chapter's file, counted where they are drawn: with the contents open, each such file is laid out
+  // once out of sight, in a second view at the reader's own size and look, and its rows take their pages as they come.
+  const contentsIn = contents.length > 0 && contents.every((one) => one.page)
+  useEffect(() => {
+    const v = view.current
+    const box = host.current
+    const files = [...new Set(contents.flatMap((one) => (one.counted || one.section === undefined ? [] : [one.section])))]
+    if (!ready || !rail || !v || !box || !pages || !files.length) return
+    let live = true
+    const quiet = document.createElement("foliate-view") as View
+    quiet.className = "epub-reader-view epub-reader-quiet"
+    quiet.setAttribute("aria-hidden", "true")
+    quiet.inert = true
+    box.append(quiet)
+    // Put away once counted, or as the contents close: nothing of it outlives its use.
+    let away = false
+    const gone = (): void => {
+      if (away) return
+      away = true
+      quiet.close()
+      quiet.remove()
+    }
+    void (async () => {
+      try {
+        await quiet.open(new File([await (await fetch(src)).blob()], name || "book.epub", { type: "application/epub+zip" }))
+        if (!live) return
+        layOut(quiet.renderer, reading, look)
+        for (const index of files) {
+          await quiet.goTo(index)
+          const doc = quiet.renderer.getContents().find((one) => one.index === index)?.doc
+          if (!live) return
+          if (!doc) continue
+          await doc.fonts?.ready
+          await new Promise(requestAnimationFrame)
+          if (!live) return
+          const found = new Map<string, number>()
+          for (const one of contents) {
+            if (one.section !== index || !one.id) continue
+            const mark = doc.getElementById(one.id) ?? doc.getElementsByName(one.id)[0]
+            if (!mark) continue
+            const range = doc.createRange()
+            range.selectNode(mark)
+            const counted = livePage(doc, index, range, quiet)
+            if (counted) found.set(one.href, counted)
+          }
+          setContents((all) => all.map((one) => (one.section === index && !one.counted ? { ...one, page: found.get(one.href) ?? one.page, counted: true } : one)))
+        }
+      } catch (error) {
+        console.error(error)
+      }
+      gone()
+    })()
+    return () => {
+      live = false
+      gone()
+    }
+  }, [ready, rail, pages, reading, look, contentsIn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const turn = (way: 1 | -1): void => {
     const v = view.current
@@ -416,8 +480,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
    * The counted page words on the open pages fall on, by the same sum the bar's "p. N" is: the spread they are drawn
    * in, as a share of the chapter, the chapters' sizes before it, 1,500 bytes a page; on the right of two pages, one more.
    */
-  const livePage = (doc: Document, index: number, range: Range): number => {
-    const v = view.current
+  const livePage = (doc: Document, index: number, range: Range, v: View | null = view.current): number => {
     const r = v?.renderer
     const frame = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect()
     if (!v || !r || !frame || !r.size || r.pages < 3) return 0
@@ -441,9 +504,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       const range = doc.createRange()
       range.selectNode(mark)
       const counted = livePage(doc, one.section, range)
-      if (!counted || counted === one.page) return one
+      if (!counted || (counted === one.page && one.counted)) return one
       changed = true
-      return { ...one, page: counted }
+      return { ...one, page: counted, counted: true }
     })
     if (changed) setContents(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -691,7 +754,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const pageWords = page ? `p. ${num(page)} of ${num(pages)}` : ""
   // The rail's rows go by their place in the contents (a chapter's entries can share a page); each is labelled with its counted page.
   const outline = useMemo(() => contents.map((one, at) => ({ ...one, page: at })), [contents])
-  const label = useCallback((at: number): string => (contents[at]?.page ? String(contents[at].page) : ""), [contents])
+  const label = useCallback((at: number): string => (contents[at]?.page && contents[at].counted ? String(contents[at].page) : ""), [contents])
   const railList = useRef<HTMLElement>(null)
 
   const moreMenu = (
