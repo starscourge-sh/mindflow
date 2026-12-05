@@ -345,7 +345,8 @@ await card('versions', async () => {
   await h.keyboard.type(' Mirror writing.', { delay: 20 })
   await wait(2500)
   // Focused and Enter: the menu opens the same way, and nothing floating over it can take the click.
-  await h.locator('[class*="@container/page"] button[aria-label="More"]').first().focus()
+  // The note's own ⋯, in its header: the list beside it has a ⋯ of its own now (Sort, View as, Display), which came first.
+  await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().focus()
   await h.keyboard.press('Enter')
   await wait(400)
   if (process.env.SHOTS) await h.screenshot({ path: `${process.env.SHOTS}/versions.png` })
