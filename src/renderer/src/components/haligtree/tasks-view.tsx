@@ -716,6 +716,33 @@ const setWaiting = (task: Pick<Task, 'id' | 'waitingOn' | 'dueAt' | 'allDay' | '
 
 /** The lengths a task can be given from its menu, as the day page offers them. */
 const MENU_LENGTHS = [15, 30, 45, 60, 90, 120]
+/**
+ * Work spread over days, from the same menu: the task runs from its day (today when it has none) for this many days,
+ * set as the strip's bar end sets it (setSpan, with its words and Undo). A week is said as one.
+ */
+const MENU_DAYS = [2, 3, 7]
+const daysSaid = (days: number): string => (days === 7 ? 'A week' : `${days} days`)
+const spreadOver = (task: Task, days: number): void => {
+  const start = task.dueAt ? dayKey(task.dueAt) : dayKey()
+  setSpan({ ...task, allDay: task.allDay ?? 1 }, dayKey(dayjs(start).add(days - 1, 'day').toDate()), task.dueAt ? undefined : start)
+}
+/**
+ * "How long it takes", in a task's menu: a span over days says its days ("11 days", as the Today strip's "Day 1 of 11"
+ * counts them), with its time a day after it when it has one; else the time it takes in one go. The two never read as
+ * one claim (the owner, 5 Dec: "asking 'how long' when it maybe a multi day task").
+ */
+const lengthMenu = (task: Task): RowItem => {
+  const span = spanOf(task)
+  const said = span ? `${daysSaid(span.days)}${task.estimate ? `, ~${hoursSaid(task.estimate)} a day` : ''}` : task.estimate ? `~${hoursSaid(task.estimate)}` : ''
+  return { label: said ? `How long it takes: ${said}` : 'How long it takes', items: [
+    { heading: span ? 'Each day' : 'In one go' },
+    ...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })),
+    ...(task.estimate ? [{ label: 'No length', run: () => giveLength(task, null) }] : []),
+    { heading: 'Spread over days' },
+    ...MENU_DAYS.filter((days) => days !== span?.days).map((days) => ({ label: daysSaid(days), run: () => spreadOver(task, days) })),
+    ...(span ? [{ label: 'One day only', run: () => setSpan({ ...task, allDay: task.allDay ?? 1 }, null) }] : [])
+  ] }
+}
 /** A length given or taken away, undoable. */
 export const giveLength = (task: Task, minutes: number | null): void => {
   const was = task.estimate
@@ -799,7 +826,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
     open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
     // The length the day page offers on pointing, here too, so it is found without hovering.
-    open_ && { label: task.estimate ? `How long it takes: ~${hoursSaid(task.estimate)}` : 'How long it takes', items: [...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })), ...(task.estimate ? ['separator' as const, { label: 'No length', run: () => giveLength(task, null) }] : [])] }
+    open_ && lengthMenu(task)
   ]
   const opening: RowItem[] = [
     // No "Open": a click (or ↵) opens it, as every row does (the owner, 1 Dec: "do we really need an 'open'").

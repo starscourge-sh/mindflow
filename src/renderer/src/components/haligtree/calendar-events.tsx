@@ -340,6 +340,11 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
   onNote?: (type: string, id: string) => void
 }): React.JSX.Element {
   const [lift, setLift] = useState<Lift | null>(null)
+  // Let go, its ghost stays where it was dropped until the saved event comes back here (its time or day changed), as
+  // the month's bars keep theirs (calendar-view.tsx `placed`): put down at once, the block showed at its old time for
+  // a moment and then jumped to the new one (the owner, 5 Dec: "it first flashes back to its original position").
+  const landing = useRef(false)
+  useLayoutEffect(() => void (landing.current && ((landing.current = false), setLift(null))), [at, length, day])
   const self = useRef<HTMLDivElement>(null)
   const open = (): void => onOpen(one.key, self.current)
   const short = length < 45
@@ -392,34 +397,34 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
       done()
       if (!now) return
       const to = follow(e.clientX, e.clientY) ?? now
-      setLift(null)
-      void land(to)
+      landing.current = true
+      setLift(to)
+      void land(to).then((kept) => void (!kept && ((landing.current = false), setLift(null))))
     }
-    const cancel = (): void => (done(), now && chime('stay'), setLift(null))
+    const cancel = (): void => (done(), now && chime('stay'), (landing.current = false), setLift(null))
     const esc = (e: KeyboardEvent): void => void (e.key === 'Escape' && now && (e.preventDefault(), e.stopPropagation(), cancel()))
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', esc, true)
   }
-  const land = async (to: Lift): Promise<void> => {
+  /** Whether the change was kept, so the ghost waits for it (the same event, saved; as calendar-view.tsx's `put` reads it). */
+  const land = async (to: Lift): Promise<boolean> => {
     const pieceStart = dayjs(day).startOf('day').add(at, 'minute')
     if (to.mode === 'resize') {
-      if (to.length === length) return chime('stay')
+      if (to.length === length) return (chime('stay'), false)
       const end = dayjs(day).startOf('day').add(to.start + to.length, 'minute')
-      await changeOne(one, { end: end.toISOString() }, `Lasts until ${clock(end.toISOString())} now`)
-      return
+      return (await changeOne(one, { end: end.toISOString() }, `Lasts until ${clock(end.toISOString())} now`)) === one.key
     }
     if (to.allDay) {
       const startDay = dayjs(to.allDay).startOf('day')
-      await changeOne(one, { allDay: true, start: startDay.toISOString(), end: startDay.add(1, 'day').toISOString() }, `All day on ${startDay.format('ddd D MMM')}`)
-      return
+      return (await changeOne(one, { allDay: true, start: startDay.toISOString(), end: startDay.add(1, 'day').toISOString() }, `All day on ${startDay.format('ddd D MMM')}`)) === one.key
     }
     const target = dayjs(to.day).startOf('day').add(to.start, 'minute')
     const moved = target.diff(pieceStart, 'minute')
-    if (!moved) return chime('stay')
+    if (!moved) return (chime('stay'), false)
     const begins = dayjs(one.start).add(moved, 'minute')
-    await changeOne(one, { start: begins.toISOString(), end: dayjs(one.end).add(moved, 'minute').toISOString() }, `Moved to ${begins.format('ddd D MMM')}, ${clock(begins.toISOString())}`)
+    return (await changeOne(one, { start: begins.toISOString(), end: dayjs(one.end).add(moved, 'minute').toISOString() }, `Moved to ${begins.format('ddd D MMM')}, ${clock(begins.toISOString())}`)) === one.key
   }
   const name = one.title || 'New event'
   const said = `${name}, ${clock(dayjs(day).startOf('day').add(at, 'minute').toISOString())}, until ${clock(one.end)}`

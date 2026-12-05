@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { setSpan, spanOf, spanSaid, taskName, touchToday, touchedDays } from '@/lib/tasks'
 import { still } from '@/lib/motion'
@@ -34,6 +34,18 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
   const strip = useRef<HTMLDivElement>(null)
   // The rule in hand: its task, what is held (an end, or the rule whole), the day it was taken at, and where it now runs.
   const [dragging, setDragging] = useState<{ id: string; hold: 'start' | 'end' | 'move'; from: string; was: { first: string; last: string }; first: string; last: string } | null>(null)
+  // Let go, the rule stays where it was dropped until the saved days come back: drawn from the old days for that
+  // moment, it glided back to its first place and then on to the new one (the owner, 5 Dec: "it first flashes back to
+  // its original position And THEN moved"). Kept only while the task still holds the days it had before the drag.
+  const [landing, setLanding] = useState<{ id: string; first: string; last: string; was: { first: string; last: string } } | null>(null)
+  const landed = (task: Task): typeof landing => {
+    const span = spanOf(task)
+    return landing?.id === task.id && span?.first === landing.was.first && span.last === landing.was.last ? landing : null
+  }
+  const waiting = landing ? tasks.find((task) => task.id === landing.id) : undefined
+  useEffect(() => {
+    if (landing && (!waiting || !landed(waiting))) setLanding(null)
+  })
   if (!running.length) return null
   const shown = running.slice(0, most)
   const more = running.length - shown.length
@@ -72,6 +84,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
       const { first: begin, last, was } = dragging
       setDragging(null)
       if (begin === was.first && last === was.last) return
+      setLanding({ id: task.id, first: begin, last, was })
       setSpan(task, last, begin === was.first ? undefined : begin)
     },
     onPointerCancel: () => setDragging(null)
@@ -108,8 +121,9 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
         <ul className="relative flex flex-col gap-1.5 pb-2">
           {shown.map(({ task, span }) => {
             const held = dragging?.id === task.id ? dragging : null
-            const end = held ? held.last : span.last
-            const begin = held ? held.first : span.first
+            const place = held ?? landed(task)
+            const end = place ? place.last : span.last
+            const begin = place ? place.first : span.first
             const from = Math.max(0, at(begin) < 0 ? 0 : at(begin))
             const to = at(end) < 0 ? days.length - 1 : at(end)
             const openStart = begin < first
