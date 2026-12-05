@@ -55,6 +55,8 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - L4 Done 5 Dec (the app was right: the rows glide to the saved order within 0.3 s; the probe aimed too early). After ⌘Z the folder page draws its folders in a different order from the saved one until one is picked up (folder-tree-drag fails about one run in two). Any agent.
 - A5 Done 5 Dec. "Coloured icons" off left the Favorites guide's compass green; the two app icons were on tiles of different sizes and the gold leaves drawn smaller.
 - Q3 Done 5 Dec. "do we support aliasing? [[|]]": yes, [[Note|words]] typed by hand shows only the words (qa/zz-alias.mjs).
+- J1 "looks like the a.i is pretty useless at grading" (5 Dec, screenshot): "Change of some sort" for skeuomorphism was judged "Close enough", Good. Helper J: the judge reasons first (the card's key idea, what the answer states) and vague answers are never close; eval of about 20 pairs run before and after.
+- L5 "should we be showing the 'writing' header in this mode?" (Notes first, Notes tab picked; screenshot 5 Dec): answered no, the tab already says it; proposed: in Notes first only, no Writing row, folders and loose notes at the top level under Favorites. Waiting for the owner's go.
 - R2 Done 5 Dec (titles wrap in full, all-capital chapters set as a contents page sets them, the column never under 240px). An EPUB's contents column cuts long titles short ("D. OCTAVI…", "TIBERIUS NERO…"): seen in the Caesars frame 5 Dec. Any agent.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
