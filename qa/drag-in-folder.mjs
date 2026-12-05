@@ -24,16 +24,15 @@ const read = () => h.evaluate(() => {
 try {
   await v('settings:set', { hintRate: 0 })
   await h.evaluate(() => localStorage.setItem('view:article', JSON.stringify({ sort: 'manual', group: 'none', filter: {}, density: 'list' })))
-  const groups = await v('groups', 'article')
-  const films = groups.find((one) => one.name === 'Films and books')
+  // Folders are their own list since 25 Nov (folders.ts): the five new pages filed into "Films and books" as a person
+  // files them, not through the old article groups.
+  const films = (await v('folders')).find((one) => one.name === 'Films and books')
   const fresh = []
   for (const title of ['Row one', 'Row two', 'Row three', 'Row four', 'Row five']) { const id = await v('article:new'); await v('item:save', id, { title }); fresh.push(id) }
-  const inFolders = new Set(groups.flatMap((one) => one.members))
-  const loose = (await v('items', 'article')).filter((one) => !inFolders.has(one.id) && !fresh.includes(one.id) && !one.archivedAt).map((one) => one.id)
-  await v('groups:arrange', 'article', { top: [...groups.filter((one) => !one.parent).map((one) => `g:${one.id}`), ...loose], groups: { [films.id]: [...fresh, ...films.members] } })
+  await v('folders:file', fresh.map((id) => ({ type: 'article', id })), films.id)
   await go('articles')
   await wait(800)
-  await h.locator('[data-pane] [data-group-row], [data-pane] [data-row]', { hasText: 'Films and books' }).first().click()
+  await h.locator('[data-pane] [data-folder-open], [data-pane] [data-group-row], [data-pane] [data-row]', { hasText: 'Films and books' }).first().click()
   await wait(900)
   await rowSel('Row five').click()
   await wait(900)
