@@ -38,7 +38,10 @@ const answerIt = async (prompt, typed) => {
   await h.focus('textarea')
   await h.keyboard.type(typed)
   await h.keyboard.press('Meta+Enter')
-  await wait(1200)
+  // This Mac's own model takes its time (about a second; two questions for a kind verdict): wait until the check has
+  // given its verdict (or the answer was word for word), at most 30 seconds, then read it.
+  await h.waitForFunction(() => { const one = document.querySelector('[data-typed]'); return one?.getAttribute('data-typed') === 'exact' || !!one?.querySelector('[data-meaning-slot]:not([data-meaning-slot="wait"])') }, null, { timeout: 30_000 }).catch(() => {})
+  await wait(300)
   return h.evaluate(() => ({
     how: document.querySelector('[data-typed]')?.getAttribute('data-typed') ?? null,
     said: document.querySelector('[data-typed]')?.textContent ?? '',

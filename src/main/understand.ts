@@ -211,6 +211,20 @@ export function registerUnderstand(): void {
 }
 
 /**
+ * How the on-device model checks a typed answer (registerStudyAi, "ai:judge"): generous about words, strict about
+ * vague and half-right answers. Its example is on purpose none of the eval's cards (qa/zz-judge-eval.mjs, untracked).
+ */
+const JUDGE_INSTRUCTIONS = [
+  "You check a student's typed answer to a flashcard against the card's answer, by what it means, not by its wording. Synonyms, paraphrases and other languages that mean the same count.",
+  'A vague answer that names nothing specific from the card ("something", "a change of some sort", "a kind of thing", "something to do with the subject") is off, never close. An answer that names only a side detail or a small part of the card\'s answer, and misses its main point, is partly, never close.',
+  'For example, if the card says "Erosion: rock and soil worn away by water, wind or ice and carried elsewhere": "rock worn down by water and wind and moved away" is same; "rocks breaking" is partly; "something to do with rocks" is off; "volcanoes erupting" is off.',
+  'Write in the language of the card, plainly, as a kind teacher would. Never add facts that are not given.'
+].join(' ')
+
+/** The second question, asked only of a kind verdict: whether the answer names anything at all. */
+const VAGUE_INSTRUCTIONS = 'You decide whether a student\'s answer to a flashcard question is vague. Vague: it names nothing specific, so it would fit almost any question on the subject, like "something", "a change of some sort", "a kind of thing", "it helps somehow", "something to do with history". Not vague: it names a specific thing, fact, name, place, word or process, even when it is one word, wrong, or in another language.'
+
+/**
  * Review and reading with Apple Intelligence: an answer checked by what it
  * means, a hint that is never the answer, cards from a chapter. Only on a Mac
  * with it turned on, and only while Settings has it on; nothing leaves the Mac.
@@ -224,20 +238,36 @@ export function registerStudyAi(on: () => boolean): void {
     return said.error ? { error: said.error.message } : said
   }
   // A typed answer checked by what it means: the model picks one of the four verdicts (a choice, never a word read out
-  // of its reply), and says what is missing. A test run's stand-in says "off" for "no idea" and the like, else "close".
+  // of its reply), and says what is missing. 5 Dec: it was too kind to vague and half-right answers ("something to do
+  // with design" for skeuomorphism, "it makes oxygen" for photosynthesis, both "Close enough"), so the instructions say
+  // how those count, with an example, and a kind verdict (same or close) is checked once more by a second, separate
+  // question a small model answers well: is the answer vague? A yes makes it off. A six-field shape that reasoned
+  // first judged worse on this Mac's model (11 of 21 right against 16), so the verdict stays one choice. If the second
+  // question fails, nothing is suggested rather than the kind verdict. A test run's stand-in says "off" for "no idea"
+  // and the like, else "close", never vague.
   ipcMain.handle('haligtree:ai:judge', async (_event, question: unknown, answer: unknown, typed: unknown) => {
     if (!meets(await caps(), 'ai')) return { error: 'Needs Apple Intelligence' }
     if (!on()) return { error: 'Hal AI is turned off in Settings' }
-    const said = await shaped<{ verdict: string; missing: string }>(
-      'You check a student\'s typed answer to a flashcard against the card\'s answer, by what it means, not by its wording. Synonyms, paraphrases and other languages that mean the same count. Write in the language of the card, plainly, as a kind teacher would. Never add facts that are not given.',
-      `Question: ${String(question ?? '').slice(0, 600)}\nThe card's answer: ${String(answer ?? '').slice(0, 1500)}\nThe student typed: ${String(typed ?? '').slice(0, 1500)}`,
+    const asked = String(question ?? '').slice(0, 600)
+    const words = String(typed ?? '').slice(0, 1500)
+    const said = await shaped<{ verdict: string; missing: string }>(JUDGE_INSTRUCTIONS,
+      `Question: ${asked}\nThe card's answer: ${String(answer ?? '').slice(0, 1500)}\nThe student typed: ${words}`,
       { type: 'object', properties: [
-        { name: 'verdict', type: 'string', choices: ['same', 'close', 'partly', 'off'], description: 'same: it means what the card says. close: nearly, a small part missing or vague. partly: some of it right, something important missing or wrong. off: it does not mean what the card says' },
+        { name: 'verdict', type: 'string', choices: ['same', 'close', 'partly', 'off'], description: "same: it means what the card says. close: it says the card's main point in other words, only a small detail missing. partly: some of it right, but the main point missing or wrong, or only a side detail. off: vague, a different idea, or no answer" },
         { name: 'missing', type: 'string', description: 'Only for partly or off: in under twelve words, what is missing or wrong. Empty otherwise' }
       ] },
-      () => (['i don t know', 'dont know', 'no idea', 'pass', ''].includes(flat(String(typed ?? ''))) ? { verdict: 'off', missing: "It does not answer the question (a stand-in's reason)" } : { verdict: 'close', missing: '' }))
+      () => (['i don t know', 'dont know', 'no idea', 'pass', ''].includes(flat(words)) ? { verdict: 'off', missing: "It does not answer the question (a stand-in's reason)" } : { verdict: 'close', missing: '' }))
     if ('error' in said) return said
     if (!['same', 'close', 'partly', 'off'].includes(said.verdict)) return { error: 'Hal AI gave no verdict' }
+    if (said.verdict === 'same' || said.verdict === 'close') {
+      // Asked without the card's answer: only whether the words name anything at all, a simpler question than the verdict.
+      const vague = await shaped<{ vague: string }>(VAGUE_INSTRUCTIONS, `Question: ${asked}\nThe student's answer: ${words}`,
+        { type: 'object', properties: [{ name: 'vague', type: 'string', choices: ['yes', 'no'], description: 'yes: it names nothing specific and would fit almost any question on this subject. no: it names something specific' }] },
+        () => ({ vague: 'no' }), 15_000)
+      if ('error' in vague) return { error: `Hal AI could not finish checking: ${vague.error}` }
+      if (vague.vague === 'yes') return { verdict: 'off', missing: 'Too vague: it names nothing specific from the card' }
+      if (vague.vague !== 'no') return { error: 'Hal AI could not tell whether the answer was vague' }
+    }
     return { verdict: said.verdict, missing: said.verdict === 'partly' || said.verdict === 'off' ? String(said.missing ?? '').slice(0, 160) : '' }
   })
   ipcMain.handle('haligtree:ai:hint', (_event, question: unknown, answer: unknown, level: unknown) =>
