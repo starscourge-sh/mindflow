@@ -21,7 +21,7 @@ import { FLOAT } from '@/lib/float'
 /** What the side panel shows: a task as it is, or an event. */
 export type SideAsk = { task: string } | { event: string }
 /** Where something new goes: a day, and a time on it for a length (the Calendar's draft, cal-add.tsx). */
-type Slot = { day: string; minute: number | null; length: number }
+type Slot = { day: string; minute: number | null; length: number; until?: string }
 
 /** How long, as the panel says it: 30 minutes, 1 hour, 1 hour 30 minutes. */
 const lasting = (minutes: number): string => {
@@ -227,7 +227,10 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
   const shownAt = alone ? dayjs(atOn(read.due!, day)) : ownDay ? dayjs(read.due!) : at
   const shownMinute = alone || (ownDay && !read.allDay) ? shownAt.hour() * 60 + shownAt.minute() : ownDay ? null : minute
   const shownLength = shownMinute === null ? 0 : (read.estimate ?? (length || 30))
-  useLayoutEffect(() => void (!task && onPlace?.({ day: dayKey(shownAt), minute: shownMinute, length: shownLength })), [dayKey(shownAt), shownMinute, shownLength]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Days dragged across in Month: the task runs over them, as a task can (the owner, 6 Dec: "remember that we have multi
+  // day tasks now"), unless its words name a day or a time of their own.
+  const until = !task && minute === null && !alone && !ownDay && ask.until && ask.until > day ? ask.until : undefined
+  useLayoutEffect(() => void (!task && onPlace?.({ day: dayKey(shownAt), minute: shownMinute, length: shownLength, until })), [dayKey(shownAt), shownMinute, shownLength, until]) // eslint-disable-line react-hooks/exhaustive-deps
   const busy = useRef(false)
   // Open on a task: its name without its #tags, as its page shows it; they are kept as the name changes.
   const named = task ? taskName(task.title) : null
@@ -268,13 +271,15 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
     const own = !!got?.dueAt && !alone && !repeatAlone(words)
     const due = alone ? atOn(got!.dueAt!, day) : at.toISOString()
     const allDay = !alone && minute === null
+    const last = !own && !alone && until ? until : undefined
     await haligtree.saveTask(made.id, {
       ...(own ? {} : { due, allDay: allDay ? 1 : 0 }),
+      ...(last ? { spanEnd: last } : {}),
       ...(length && !got?.estimate ? { estimate: length } : {})
     })
     chime('noted')
     const undo = (): void => (void haligtree.unmakeTask(made.id, made.existed, [], []), onBack(made.id, words))
-    toast(`Added for ${whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}${made.filed ? ` in ${made.filed.name}` : ''}`, undo)
+    toast(`Added for ${whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}${last ? ` to ${dayjs(last).format('ddd D MMM')}` : ''}${made.filed ? ` in ${made.filed.name}` : ''}`, undo)
     if (stay) onMade(made.id, undo)
   }
   return (
@@ -289,7 +294,7 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
         {task && !task.dueAt
           ? <p data-day-side-when className="text-body text-foreground">No day yet.</p>
           : <p data-day-side-when className="text-body text-foreground [overflow-wrap:anywhere]">
-              For <strong className="font-semibold">{shownAt.format('dddd D MMMM')}</strong>{shownMinute !== null && <> at <strong className="font-semibold">{clock(shownAt)}</strong></>}{shownLength ? <>, for <strong className="font-semibold">{lasting(shownLength)}</strong></> : null}.
+              For <strong className="font-semibold">{shownAt.format('dddd D MMMM')}</strong>{until && <> to <strong className="font-semibold">{dayjs(until).format('dddd D MMMM')}</strong></>}{shownMinute !== null && <> at <strong className="font-semibold">{clock(shownAt)}</strong></>}{shownLength ? <>, for <strong className="font-semibold">{lasting(shownLength)}</strong></> : null}.
             </p>}
         {/* One quiet line, never a paragraph, saying by example what the words can hold, wrapped where it is long; it gives
             way in a short window, so nothing in the popover is cut. */}

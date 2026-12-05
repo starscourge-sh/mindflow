@@ -26,10 +26,10 @@ export type Place = { day: string; minute: number | null; length: number; until?
  * they say a when of their own ("fri 1pm"): its draft is drawn there.
  */
 export type Add = Place & { kind: 'event' | 'task'; words?: string; calendar?: string | null; at?: Place }
-/** Where its draft is drawn: where its words put it, or where it was put. A task is one day's. */
+/** Where its draft is drawn: where its words put it, or where it was put; a task runs over days as an event does. */
 export const placeOf = (add: Add): Add => {
   const at = add.at ? { ...add, day: add.at.day, minute: add.at.minute, length: add.at.length, until: add.at.until } : add
-  return at.until && (add.kind === 'task' || at.until <= at.day) ? { ...at, until: undefined } : at
+  return at.until && at.until <= at.day ? { ...at, until: undefined } : at
 }
 const samePlace = (a: Place, b: Place): boolean => a.day === b.day && a.minute === b.minute && a.length === b.length && (a.until ?? '') === (b.until ?? '')
 /** The days a draft covers in Month, first to last. */
