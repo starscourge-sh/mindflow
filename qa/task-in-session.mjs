@@ -222,7 +222,8 @@ const over = async () => { const now = await running(); if (now) await v('sessio
 /** Today's own Matrix on or off, as a person turns it: “Urgent and important” in Today's “More” menu, with the pointer. */
 const todayMatrix = async (on) => {
   await rest()
-  const more = h.locator('button[aria-label="More"]:visible').first()
+  // The page's own ⋯, in its header: a bare first “More” on show could be any other ⋯ that stands earlier in the window.
+  const more = h.locator('header button[aria-label="More"]:visible').first()
   if (!(await more.count())) return false
   await more.click()
   await wait(450)
