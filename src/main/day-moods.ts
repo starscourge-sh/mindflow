@@ -117,7 +117,7 @@ export function patterns(moods: Mood[]): { days: number; lines: string[]; words:
     const sorted = [...byDay].sort((a, b) => average(a.list) - average(b.list))
     const [low, high] = [sorted[0], sorted[sorted.length - 1]]
     if (average(high.list) - average(low.list) >= 0.5)
-      lines.push(`${low.name} read lower than ${high.name}: ${said(average(low.list))} against ${said(average(high.list))} out of 5, over ${low.list.length} ${low.name.toLowerCase()} and ${high.list.length} ${high.name.toLowerCase()}.`)
+      lines.push(`${low.name} read lower than ${high.name}: ${said(average(low.list))} against ${said(average(high.list))} out of 5, over ${low.list.length} ${low.name} and ${high.list.length} ${high.name}.`)
   }
   // By month: at least five days in each.
   const months = new Map<string, number[]>()
