@@ -1571,7 +1571,10 @@ function RenameHere(): React.JSX.Element | null {
   if (!now) return null
   return (
     <span data-rename-here data-takes-keys className="fixed z-[80] flex h-7 items-center" style={now.place}>
+      {/* The menu "Rename…" was picked in is still fading out: its row slides from under the pointer, and the menu takes
+          the focus as it leaves, which ended the name the moment it opened. Focus given to that closing menu comes back. */}
       <NameInPlace initial={now.title} placeholder={now.title} label={now.label} style={now.font ? { font: now.font } : undefined}
+        keepWithin='[role="menu"][data-state="closed"]'
         className="h-7 w-full rounded-md bg-popover px-1 text-body text-foreground shadow-(--mf-shadow-control) outline-none ring-1 ring-ring/45 placeholder:text-muted-foreground"
         onDone={(words) => {
           const name = words && words !== now.title ? words : null
