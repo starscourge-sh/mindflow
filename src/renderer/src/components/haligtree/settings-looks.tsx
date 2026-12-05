@@ -52,7 +52,7 @@ function Samples({ covers, empty }: { covers: Cover[]; empty?: string }): React.
  * works at once; under Gradients, a folder of your own is an optional extra
  * that takes the bundled gradients' place.
  */
-export function CoverChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+export function CoverChoice({ settings, set, three = false }: { settings: Settings; set: (patch: Partial<Settings>) => void; /** Three across whatever the page (the welcome, which has no page column). */ three?: boolean }): React.JSX.Element {
   const style = settings.coverStyle === 'gradients' ? 'gradients' : settings.coverStyle === 'paper' ? 'paper' : 'painted'
   const folder = settings.coversFolder || ''
   const own = useLive(() => (folder ? haligtree.scenery([folder], 'covers') : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.scenery>> | null, [folder])
@@ -67,7 +67,7 @@ export function CoverChoice({ settings, set }: { settings: Settings; set: (patch
   ] as const
   return (
     <div className="mt-3 flex flex-col gap-2">
-      <div ref={box} {...hover.handlers} data-hover-quiet data-cover-choice className="relative isolate grid grid-cols-1 gap-2 @[40rem]/page:grid-cols-3">
+      <div ref={box} {...hover.handlers} data-hover-quiet data-cover-choice className={`relative isolate grid gap-2 ${three ? "grid-cols-3" : "grid-cols-1 @[40rem]/page:grid-cols-3"}`}>
         <Highlight chosen={chosen} travel={spring.moderate} className="rounded-lg bg-accent" />
         <Highlight light={hover.light} className="rounded-lg bg-accent/50" />
         {options.map((option) => (

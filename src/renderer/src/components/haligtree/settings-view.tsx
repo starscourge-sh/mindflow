@@ -86,10 +86,10 @@ import { RECORDING_KINDS } from '@/lib/recordings'
 import { SANDBOX, enterSandbox, leaveSandbox, startSandboxOver } from '@/lib/sandbox'
 import { HoldButton } from './hold-button'
 import { SiteBlockField, openAutomation, useBlockRefused } from './site-block-field'
-import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, hueName, markInk, moveBook, newBook, pickBookColor, renameBook, switchBook, useShelf, type Book, type Hue } from '@/lib/books'
+import { HUES, askBook, askCards, bookCardNow, bookCardOf, deleteBook, moveBook, newBook, renameBook, switchBook, useShelf, type Book } from '@/lib/books'
 import { SortableList, SortableRow } from './sortable'
 import { BookMark, bookMenu } from './books'
-import { RowMenu, Swatch as ColourSwatch, openFromGrip } from './row-menu'
+import { RowMenu, openFromGrip } from './row-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { NameInPlace } from './name-in-place'
 import { useHere } from '@/lib/split'
@@ -1819,45 +1819,11 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
 function AccentRow(): React.JSX.Element | null {
   const shelf = useShelf()
   const book = shelf?.books.find((one) => one.current)
-  const trying = useRef(false)
-  const tryOn = (hue: Hue | null | undefined): void => {
-    const root = document.documentElement
-    if (hue === undefined) {
-      trying.current = false
-      delete root.dataset.accentTry
-      return void root.style.removeProperty('--accent-try')
-    }
-    // A tick as the first swatch is reached, as the theme tiles step: the rest glide on quietly.
-    if (!trying.current) step(0)
-    trying.current = true
-    root.dataset.accentTry = hue ?? 'own'
-    root.style.setProperty('--accent-try', hue ? `var(--tt-color-text-${hue})` : 'var(--mf-theme-accent, var(--primary))')
-  }
-  useEffect(() => () => tryOn(undefined), [])
   if (SANDBOX || !book) return null
-  const hues: (Hue | null)[] = [null, ...HUES]
   return (
     <Setting title="Accent" note="The colour of links, ticks, the caret and what is chosen. This book wears it; each book can have its own."
       keywords={`accent colour color hue tint book ${HUES.join(' ')}`}
-      below={
-        <div role="radiogroup" aria-label="Accent" data-accent-row className="mt-3 flex flex-wrap items-center gap-1" onPointerLeave={() => tryOn(undefined)}>
-          {hues.map((hue) => {
-            const on = hue === book.color
-            const name = hue ? hueName(hue) : 'The theme’s own'
-            // The theme's own says its name in words already: a tip would only repeat it.
-            const tipped = (button: React.JSX.Element): React.JSX.Element => (hue ? <Tip key={hue} label={name}>{button}</Tip> : <span key="own" className="contents">{button}</span>)
-            return tipped(
-                <button type="button" role="radio" aria-checked={on} aria-label={name} data-accent={hue ?? 'own'}
-                  onPointerEnter={() => tryOn(hue)} onFocus={() => tryOn(hue)} onBlur={() => tryOn(undefined)}
-                  onClick={() => (on ? chime('nope') : (chime('tap'), pickBookColor(book, hue)))}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-md p-1.5 outline-none hover:bg-accent focus-visible:bg-accent ${hue ? '' : 'pr-2'}`}>
-                  <ColourSwatch color={markInk(hue)} on={on} />
-                  {!hue && <span className={`text-control ${on ? 'text-foreground' : 'text-muted-foreground'}`}>The theme’s own</span>}
-                </button>
-            )
-          })}
-        </div>
-      } />
+      below={<AccentSwatches book={book} className="mt-3" />} />
   )
 }
 

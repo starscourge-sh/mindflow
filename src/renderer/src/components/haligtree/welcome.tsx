@@ -38,6 +38,10 @@ import {
   cue, seeded, starterOf, typed, useScript, type Beat, type Box, type Kind, type Part
 } from './welcome-reel'
 import { APP_NAME } from '../../../../main/name'
+import { BookMini, ColourChoices, CoverChoices, SidebarChoices } from './welcome-yours'
+import { pickSidebar, SIDEBAR_DEFAULT } from '@/lib/sidebar-looks'
+import { pickBookColor, type Hue } from '@/lib/books'
+import type { Settings } from '@/lib/haligtree'
 
 /**
  * The welcome, the first time Haligtree opens (and again from the Haligtree menu, ⌘K
@@ -54,7 +58,7 @@ import { APP_NAME } from '../../../../main/name'
  *   5 Remember: gems, the quote, and a task each come back where they live
  *   6 Out of the box: tiles for reading, Feed, Review, ⌘K, Wrapped, then tasks
  *   7 Name it: your book's name, on its reader card
- *   8 Make it yours: the theme dial
+ *   8 Make it yours: the theme dial, then the accent and grain, the sidebar, covers and bars, and the book as set
  *   9 Permissions: what macOS must allow, each asked for in place
  *  10 Your notes: bring them in from Obsidian, Apple Notes or files
  *  11 Ready: start, or the sandbox
@@ -124,6 +128,7 @@ type Reel = {
   /** A page with an earlier part of its own (the answers before their summary, an earlier moment of the day): true when Back went to it rather than to the page before. */ less?: () => boolean
   /** Held at the end of a part, with more of the page still to come: Next is ready, and goes on to it. */ waiting?: boolean
   /** A page of several pages of its own (About you's questions): how far along it you are, 0 to 1, filled in its foot mark. */ sub?: number
+  /** Make it yours' way past one of its pages: what it changed put back, and on to the next. */ skip?: () => void
 }
 /** What Next shows: whether the page is still playing (and its part), and what it goes on to. */
 type Cue = { done: boolean; part: Part | null; label?: string; waiting?: boolean; sub?: number }
@@ -684,6 +689,7 @@ export function Welcome(): React.JSX.Element | null {
   const name = replay ? '' : (state?.name ?? '')
   // Your turn, once Catch has played: the way on is to try it, or to skip trying it.
   const trying = at === CATCH && turn !== 'kept' && cue.done
+  const stepping = at === DIAL && cue.sub !== undefined && cue.sub < 1
   return (
     <MotionConfig reducedMotion={quiet ? 'always' : 'never'}>
     <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal aria-label={`Welcome to ${APP_NAME}`} inert={opening} onKeyDown={(event) => event.stopPropagation()}
@@ -723,7 +729,7 @@ export function Welcome(): React.JSX.Element | null {
               {at === BACK && <RememberChapter play={play} report={report} setup={setup} />}
               {at === TOUR && <TourChapter play={play} report={report} />}
               {at === NAME && <NameChapter play={play} report={report} onNext={next} save={nameSave} />}
-              {at === DIAL && <DialChapter play={play} report={report} onPick={(theme) => (picked.current = theme)} mine={mine} />}
+              {at === DIAL && <YoursChapter play={play} report={report} onPick={(theme) => (picked.current = theme)} mine={mine} />}
               {at === GRANTS && <GrantsChapter play={play} report={report} />}
               {at === NOTES && <NotesChapter play={play} report={report} setup={setup} onImport={bringIn} />}
               {at === LAST && <WelcomeStamp still={!play} />}
@@ -757,7 +763,13 @@ export function Welcome(): React.JSX.Element | null {
             {/* The ways past a page sit with Back and the marks, far from the arrow, so the arrow only ever points from nothing to Next.
                 Worded alike: Skip the welcome, or, on Your turn, Skip trying it. */}
             {/* Always a way out, on every page until the welcome ends, whatever was caught on the way. */}
-            {!trying && (
+            {/* Make it yours, before its last page: a way past this one choice, its usual kept. */}
+            {stepping && (
+              <button type="button" data-skip-step onClick={() => reel.current.skip?.()} className={`${QUIET_BUTTON} whitespace-nowrap`}>
+                Skip this step
+              </button>
+            )}
+            {!trying && !stepping && (
               <button type="button" data-skip onClick={skip} className={`${QUIET_BUTTON} whitespace-nowrap`}>
                 {at === LAST ? 'Start without the tour' : 'Skip the welcome'}
               </button>
@@ -1752,7 +1764,7 @@ const DIAL_LINE = 'From Paper to Gruvbox. ⌘+ makes everything bigger.'
 /** The note behind the dial when you have not written one yet: a line anyone might keep, from no book shown before. */
 const DIAL_NOTE = 'Rain on the train window, and everyone quiet.'
 
-function DialChapter({ play, report, onPick, mine }: { play: boolean; report: (now: Reel) => void; onPick: (theme: Theme) => void; mine: CaptureMeta | null }): React.JSX.Element {
+function DialChapter({ play, report, onPick, mine, tag }: { play: boolean; report: (now: Reel) => void; onPick: (theme: Theme) => void; mine: CaptureMeta | null; tag: string }): React.JSX.Element {
   const [say, setSay] = useState<string | undefined>()
   const show = useScript<DialState>({ ticks: 0 }, DIAL_BEATS, play, 1, glance(`Make it yours. ${DIAL_LINE}`))
   // Turned by you: the call to do it stops.
@@ -1772,7 +1784,7 @@ function DialChapter({ play, report, onPick, mine }: { play: boolean; report: (n
   const size = Math.round(Math.max(150, Math.min(win.height * 0.42, win.width * 0.3, 360)))
   return (
     <>
-      <Words tag="Your look" title="Make it yours." still={!play} done={show.done}>
+      <Words tag={tag} title="Make it yours." still={!play} done={show.done}>
         {DIAL_LINE}
       </Words>
       <div className="relative flex min-h-0 flex-1 items-center-safe justify-center pb-2">
@@ -1805,6 +1817,80 @@ function DialChapter({ play, report, onPick, mine }: { play: boolean; report: (n
           </motion.div>
       </div>
     </>
+  )
+}
+
+/**
+ * Make it yours, as Dia and Arc set you up before you start: five pages, each one choice or two, the usual already
+ * picked and “Skip this step” beside Back. The theme on the dial first, then the accent and grain, the sidebar, covers
+ * and bars, each beside a live miniature of your own book (welcome-yours.tsx) that changes as you pick; last, the book
+ * whole, set as you chose. Every pick writes the setting Settings writes. ← and → (and Return) go a page at a time.
+ */
+const YOURS = [
+  { title: 'Your colour.', line: 'The accent your book wears, and the frame round its pages.' },
+  { title: 'Your sidebar.', line: 'Everything in the sidebar, or your notes first; on the left or the right.' },
+  { title: 'Your covers.', line: 'What notes wear on their cards, and how a bar fills.' },
+  { title: 'Your book is ready.', line: 'Set as you chose. Change any of it in “Settings”, under Appearance.' }
+]
+// The page you were on, kept while the app is open: back from Permissions, Make it yours opens where you left it.
+let yoursAt = 0
+function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (now: Reel) => void; onPick: (theme: Theme) => void; mine: CaptureMeta | null }): React.JSX.Element {
+  const [at, setAt] = useState(yoursAt)
+  const turn = (to: number): void => void (setAt((yoursAt = to)), chime('page'))
+  const theme = useRef<Theme | null>(null)
+  // What each page started with, put back by its “Skip this step”: the usual, on a first run.
+  const [was] = useState(() => ({ theme: currentTheme(), sidebar: { ...SIDEBAR_DEFAULT } }))
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  const book = useShelf()?.books.find((one) => one.current)
+  const kept = useRef<{ settings: Settings | null; hue: Hue | null | undefined }>({ settings: null, hue: undefined })
+  if (!kept.current.settings && settings) kept.current = { settings, hue: book?.color }
+  const more = (): boolean => {
+    if (at >= YOURS.length) return false
+    // The theme turned to on the dial is worn from here on, so the book beside each page wears it.
+    if (at === 0 && theme.current) applyTheme(theme.current)
+    turn(at + 1)
+    return true
+  }
+  const skip = (): void => {
+    const before = kept.current.settings
+    if (at === 0) {
+      theme.current = null
+      onPick(was.theme)
+      applyTheme(was.theme)
+    } else if (at === 1 && before) {
+      if (book && kept.current.hue !== undefined && book.color !== kept.current.hue) pickBookColor(book, kept.current.hue)
+      void haligtree.setSettings({ frameGrain: before.frameGrain, darkFrame: before.darkFrame })
+    } else if (at === 2) pickSidebar(was.sidebar)
+    else if (at === 3 && before) void haligtree.setSettings({ coverStyle: before.coverStyle, coverTorn: before.coverTorn, progressBars: before.progressBars })
+    more()
+  }
+  const wrap = (now: Reel): void => report({ ...now, more, skip, less: () => (at > 0 ? (turn(at - 1), true) : false), sub: (at + 1) / (YOURS.length + 1) })
+  if (at === 0) return <DialChapter play={play} report={wrap} onPick={(picked) => ((theme.current = picked), onPick(picked))} mine={mine} tag={`Make it yours · 1 of ${YOURS.length + 1}`} />
+  wrap({ done: true, settle: () => undefined })
+  const page = YOURS[at - 1]
+  const tag = `Make it yours · ${num(at + 1)} of ${num(YOURS.length + 1)}`
+  if (at === YOURS.length) {
+    return (
+      <div key="ready" data-yours-step="ready" className="flex min-h-0 flex-1 flex-col">
+        <Words tag={tag} title={page.title} still={!play} done>{page.line}</Words>
+        <motion.div className="flex min-h-0 flex-1 items-center-safe justify-center pb-3" initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.5, ease: ENTER, delay: 0.15 }}>
+          <BookMini big />
+        </motion.div>
+      </div>
+    )
+  }
+  const choices = at === 1 ? <ColourChoices /> : at === 2 ? <SidebarChoices /> : <CoverChoices />
+  return (
+    <Split key={at} fit words={<>
+      <Words tag={tag} title={page.title} still={!play} done>{page.line}</Words>
+      <motion.div data-yours-step={at} className="mt-[clamp(0.5rem,2vh,1.25rem)]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: ENTER, delay: 0.1 }}>
+        {choices}
+      </motion.div>
+    </>}>
+      <motion.div className="flex w-[min(38rem,46vw)] items-start justify-center" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: ENTER, delay: 0.2 }}>
+        <BookMini />
+      </motion.div>
+    </Split>
   )
 }
 

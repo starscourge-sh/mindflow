@@ -18,7 +18,9 @@ import { drawingFor } from './grain'
 import { Struck, Ring as Circled } from './marks'
 import { Chips } from './display'
 import { Button } from '@/components/ui/button'
-import { Kbd, refuse, toast } from './ui'
+import { Kbd, Tip, refuse, toast } from './ui'
+import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
+import { Swatch as ColourSwatch } from './row-menu'
 import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /**
@@ -1220,6 +1222,52 @@ export function TalkSample({ on, keys, taps }: { on: boolean; keys: string; taps
         {listening && <Orb state="listening" />}
       </div>
       <Button variant="outline" size="sm" onClick={play} disabled={!on || listening}>Show me</Button>
+    </div>
+  )
+}
+
+// --- Accent -------------------------------------------------------------------
+
+/**
+ * The accent swatches, the theme's own first, then the hues a book can wear: Settings' “Accent” and the welcome's
+ * Make it yours both draw this one row. Pointed at, a hue is tried on the theme tiles' accent and the dial's (main.css,
+ * data-accent-try), so it is seen before it is chosen; picked, it is the open book's colour, the one setting Your
+ * book's “…” colour also sets, so the two never fight.
+ */
+export function AccentSwatches({ book, className = '' }: { book: Pick<Book, 'id' | 'current' | 'color'>; className?: string }): React.JSX.Element {
+  const trying = useRef(false)
+  const tryOn = (hue: Hue | null | undefined): void => {
+    const root = document.documentElement
+    if (hue === undefined) {
+      trying.current = false
+      delete root.dataset.accentTry
+      return void root.style.removeProperty('--accent-try')
+    }
+    // A tick as the first swatch is reached, as the theme tiles step: the rest glide on quietly.
+    if (!trying.current) step(0)
+    trying.current = true
+    root.dataset.accentTry = hue ?? 'own'
+    root.style.setProperty('--accent-try', hue ? `var(--tt-color-text-${hue})` : 'var(--mf-theme-accent, var(--primary))')
+  }
+  useEffect(() => () => tryOn(undefined), [])
+  const hues: (Hue | null)[] = [null, ...HUES]
+  return (
+    <div role="radiogroup" aria-label="Accent" data-accent-row className={`flex flex-wrap items-center gap-1 ${className}`} onPointerLeave={() => tryOn(undefined)}>
+      {hues.map((hue) => {
+        const on = hue === book.color
+        const name = hue ? hueName(hue) : 'The theme’s own'
+        // The theme's own says its name in words already: a tip would only repeat it.
+        const tipped = (button: React.JSX.Element): React.JSX.Element => (hue ? <Tip key={hue} label={name}>{button}</Tip> : <span key="own" className="contents">{button}</span>)
+        return tipped(
+          <button type="button" role="radio" aria-checked={on} aria-label={name} data-accent={hue ?? 'own'}
+            onPointerEnter={() => tryOn(hue)} onFocus={() => tryOn(hue)} onBlur={() => tryOn(undefined)}
+            onClick={() => (on ? chime('nope') : (chime('tap'), pickBookColor(book, hue)))}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-md outline-none hover:bg-accent focus-visible:bg-accent p-1.5 ${hue ? '' : 'pr-2'}`}>
+            <ColourSwatch color={markInk(hue)} on={on} />
+            {!hue && <span className={`text-control ${on ? 'text-foreground' : 'text-muted-foreground'}`}>The theme’s own</span>}
+          </button>
+        )
+      })}
     </div>
   )
 }
