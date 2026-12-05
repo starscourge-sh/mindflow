@@ -319,7 +319,7 @@ You said "yes to all". These are the biggest; they change how the app is organis
 - **[done 25 Nov] Two-page PDF view stays two pages when zoomed**, scrolling sideways, as Preview does (today it falls to one column and the menu and thumbnails still say two).
 - **Fandom and other sites' pictures** in the reader: fetching them the way a browser does needs your OK; and a setting to clear saved pages' pictures.
 - **The Feed's review card** that graded "Nebulous" without you meaning to: make a review card in the Feed unmistakable, and say whether to delete that one review from your book (writes your data, needs your OK).
-- **Wrapped's pulp voice**: a hand-written bank of pulp lines as the fallback when a model line fails and on Macs without Apple Intelligence (asked, never answered).
+- **[done 27 Nov, 974224c4f; checked 5 Dec]** **Wrapped's pulp voice**: a hand-written bank of pulp lines as the fallback when a model line fails and on Macs without Apple Intelligence (main/wrap-lines.ts PULP, test/wrap-pulp.test.ts). The model speaks only the title page's one line, so a story never shows a pulp line twice.
 - **[done 25 Nov] Read mode**: kept thoughts sit at the bottom on a short note, as the note page now does.
 - **[done 24 Nov] Stickies**: the tape on Today, a sticky note and a goal card stays hidden until the pill has opened past it, and on glass it sits on the card so the window cannot cut it.
 
