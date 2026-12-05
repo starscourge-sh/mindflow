@@ -14,40 +14,6 @@ export function meaningGrade(verdict: Verdict): 1 | 2 | 3 {
   return verdict === 'off' ? 1 : verdict === 'partly' ? 2 : 3
 }
 
-/**
- * What the model fills when it checks a typed answer (understand.ts "ai:judge"), in this order, so a small model
- * reasons before it decides: the card's key idea, what the student actually said, whether that is vague, whether it
- * states the key idea, and only then the verdict and what is missing.
- */
-export type JudgeFill = { key?: unknown; named?: unknown; vague?: unknown; has_key?: unknown; verdict?: unknown; missing?: unknown }
-
-const RANK: Verdict[] = ['off', 'partly', 'close', 'same']
-/** The kindest verdict each answer to "does it state the key idea?" allows, and the harshest that still agrees with it. */
-const KINDEST = { no: 1, partly: 2, yes: 3 } as const
-const HARSHEST = { no: 0, partly: 0, yes: 1 } as const
-
-/**
- * The verdict a check by meaning stands by, from the model's own reasoning (5 Dec: "Change of some sort" for
- * skeuomorphism was called "Close enough", the small model being generous). A vague answer, one that names nothing
- * from the card, is off. The verdict is never kinder than "does it state the key idea?" allows: one step kinder is
- * brought down to it; two steps, or a verdict harsher than a yes allows, is the model contradicting itself, and then
- * nothing is suggested (an error naming why) rather than a guess.
- */
-export function settleVerdict(fill: JudgeFill): { verdict: Verdict; missing: string } | { error: string } {
-  const verdict = RANK.find((one) => one === fill.verdict)
-  const has = fill.has_key === 'yes' || fill.has_key === 'partly' || fill.has_key === 'no' ? fill.has_key : null
-  if (!verdict || !has) return { error: 'Hal AI gave no verdict' }
-  const said = String(fill.missing ?? '').trim().slice(0, 160)
-  const named = String(fill.named ?? '').trim()
-  const vague = fill.vague === 'yes' || !named || /^nothing\b/i.test(named)
-  if (vague && has === 'yes') return { error: 'Hal AI contradicted itself: it called the answer vague, then said it names the key idea' }
-  if (vague) return { verdict: 'off', missing: said || 'Too vague: it names nothing from the card' }
-  const rank = RANK.indexOf(verdict)
-  if (rank > KINDEST[has] + 1 || rank < HARSHEST[has]) return { error: `Hal AI contradicted itself: it said the answer ${has === 'no' ? 'lacks' : has === 'yes' ? 'states' : 'partly states'} the key idea, then called it ${VERDICT_SAID[verdict].toLowerCase()}` }
-  const settled = RANK[Math.min(rank, KINDEST[has])]
-  return { verdict: settled, missing: settled === 'partly' || settled === 'off' ? said : '' }
-}
-
 /** The words for a verdict, said before "you said …, the card says …". */
 export const VERDICT_SAID: Record<Verdict, string> = {
   same: 'The same in meaning',
