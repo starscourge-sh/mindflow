@@ -143,6 +143,8 @@ function refresh(live: Live): void {
   for (const listen of live.listeners) listen()
 }
 
+/** Each picture's width over its height, once read: a sticker drawn again takes its size at once. */
+const shapes = new Map<string, number>()
 const roots = new WeakMap<HTMLElement, Root>()
 function mount(view: EditorView, id: string): HTMLElement {
   const box = document.createElement("span")
@@ -464,7 +466,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const dx = now.clientX - start.x
       const dy = now.clientY - start.y
       if (!moved && Math.hypot(dx, dy) < 3) return
-      if (!moved) ((moved = true), element.dataset.carried = "", chime("lift"))
+      if (!moved) ((moved = true), element.dataset.held = "", chime("lift"))
       const t = performance.now()
       const speed = (now.clientX - last.x) / Math.max(8, t - last.t)
       last = { x: now.clientX, t }
@@ -487,7 +489,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       element.style.pointerEvents = ""
       const to = hostNear(view.state.doc, found?.pos ?? liveOf(view)?.stickers.get(id)?.pos ?? 0)
       const line = to == null ? null : (view.nodeDOM(to) as HTMLElement | null)
-      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.carried)
+      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.held)
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
       const y = Math.round(box.top - lineBox.top)
@@ -499,7 +501,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         element.style.left = `${x}px`
         element.style.top = `${y}px`
         element.style.translate = ""
-        delete element.dataset.carried
+        delete element.dataset.held
       }
       change(view, id, { x, y }, to)
       chime("settled")
@@ -587,7 +589,9 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         onContextMenu={() => editable && setPicked({ view, id })}
         style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
-          <img src={sticker.src} alt="" draggable={false} />
+          {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
+          <img src={sticker.src} alt="" draggable={false} decoding="sync" style={shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined}
+            onLoad={(event) => void shapes.set(sticker.src, event.currentTarget.naturalWidth / Math.max(1, event.currentTarget.naturalHeight))} />
           <span className="hg-sticker-shine" aria-hidden />
           {isPicked && editable && (
             <>

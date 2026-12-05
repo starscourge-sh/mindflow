@@ -167,7 +167,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   const stuck = (body: JSONContent, words: string, sticker: { src: string; x: number; y: number; w: number; r: number }): JSONContent => {
     let done = false
     const content = (body.content ?? []).map((node) => {
-      if (done || node.type !== 'paragraph' || !node.content?.[0]?.text?.startsWith(words)) return node
+      if (done || (node.type !== 'paragraph' && node.type !== 'heading') || !node.content?.[0]?.text?.startsWith(words)) return node
       done = true
       return { ...node, attrs: { ...node.attrs, stickers: [{ id: `s-${words.slice(0, 4).toLowerCase().replace(/\W/g, '')}`, z: 1, ...sticker }] } }
     })
@@ -749,7 +749,7 @@ The Odyssey #book
 Tagged #book, a note keeps where you are with a book and what you made of it. This one feeds ${link(homer, 'a goal to read all 24 of its books', 'goal')} and ${link(odyssey, 'a passage from Book 1')}.
 
 **Try it:** open its details and set it to “Finished”: a place for what you will keep from it appears.
-`), 'Tagged ', { src: plaqueSticker, x: 470, y: -34, w: 118, r: 4.5 }), fetched: true })
+`), 'The Odyssey', { src: plaqueSticker, x: 250, y: -46, w: 112, r: 4.5 }), fetched: true })
   await field(book, 'status', 'Reading')
   await field(book, 'rating', 5)
 
@@ -2163,7 +2163,7 @@ y = 3 + x {purple}
 view: 0, 10, 0, 14
 \`\`\`
 *Orange: the long side $c$ for a short side $b$ along the bottom. Purple: $a + b$. The gap between them is why a shortcut across a field saves you walking.*
-`, pythagoras), 'For the 3', { src: tabletSticker, x: 486, y: -18, w: 104, r: -5.5 }) })
+`, pythagoras), 'How the book', { src: tabletSticker, x: 330, y: -34, w: 92, r: -5.5 }) })
   gems++
   const euler = await essay('Euler: five numbers in one line', `
 Leonhard Euler (1707 to 1783) wrote more mathematics than anyone before him, much of it after he went blind. His most quoted line ties together the five numbers every course meets: #maths #history

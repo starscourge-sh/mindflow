@@ -76,8 +76,8 @@ try {
     frames.push(await where())
     if (shots && i % 3 === 0) await shot(`carry-${String(i).padStart(2, '0')}`)
   }
-  const lifted = await h.evaluate((sel) => document.querySelector(`${sel} .hg-sticker`)?.hasAttribute('data-carried'), sel)
-  check('carried, it is lifted', lifted)
+  const lifted = await h.evaluate((sel) => { const one = document.querySelector(`${sel} .hg-sticker`); return !!one?.hasAttribute('data-held') && getComputedStyle(one).visibility === 'visible' && document.elementsFromPoint(one.getBoundingClientRect().left + one.offsetWidth / 2, one.getBoundingClientRect().top + one.offsetHeight / 2).includes(one) }, sel)
+  check('carried, it is lifted and still in sight under the pointer', lifted)
   const held = frames.at(-1)
   const follows = held && Math.abs(held.left + held.width / 2 - third.x) < 4 && Math.abs(held.top + held.height / 2 - third.y) < 4
   check('it follows the pointer 1:1 while carried', follows, JSON.stringify({ held, third }))

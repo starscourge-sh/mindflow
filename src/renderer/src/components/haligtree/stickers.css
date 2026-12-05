@@ -18,7 +18,7 @@
   transition: opacity 180ms ease;
 }
 :root:not([data-light]) .hg-sticker { --hg-edge: #efe9dc; }
-.hg-sticker[data-carried] { cursor: grabbing; will-change: translate; }
+.hg-sticker[data-held] { cursor: grabbing; }
 /* Sized or turned by a handle: it follows the pointer at once, no spring between. */
 .hg-sticker[data-turning] .hg-sticker-body { transition: none; }
 
@@ -48,7 +48,7 @@
 }
 
 /* Lifted off the page: a touch bigger, its shadow longer and softer, leaning with the drag. */
-.hg-sticker[data-carried] .hg-sticker-body,
+.hg-sticker[data-held] .hg-sticker-body,
 .hg-sticker[data-lifted='dropped'] .hg-sticker-body {
   scale: 1.06;
   filter: var(--hg-cut) drop-shadow(0 2px 2px rgb(var(--hg-ink) / 0.16)) drop-shadow(0 14px 18px rgb(var(--hg-ink) / 0.24));
@@ -82,13 +82,13 @@
   background-position: -20% 0;
   transition: background-position 900ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease-out;
 }
-.hg-sticker[data-carried] .hg-sticker-shine { opacity: 0; }
+.hg-sticker[data-held] .hg-sticker-shine { opacity: 0; }
 
 /* Picked: it glows on its own outline, never a square ring round it. */
 .hg-sticker[data-picked] .hg-sticker-body {
   filter: var(--hg-cut) drop-shadow(0 0 0.75px color-mix(in oklab, var(--tt-brand-color-500) 90%, transparent)) drop-shadow(0 0 4px color-mix(in oklab, var(--tt-brand-color-500) 45%, transparent)) drop-shadow(0 2px 4px rgb(var(--hg-ink) / 0.14));
 }
-.hg-sticker[data-picked][data-carried] .hg-sticker-body {
+.hg-sticker[data-picked][data-held] .hg-sticker-body {
   filter: var(--hg-cut) drop-shadow(0 0 4px color-mix(in oklab, var(--tt-brand-color-500) 40%, transparent)) drop-shadow(0 14px 18px rgb(var(--hg-ink) / 0.24));
 }
 
@@ -125,7 +125,7 @@
 [data-motion='off'] .hg-sticker-body,
 [data-motion='off'] .hg-sticker-shine { transition: opacity 160ms ease-out !important; }
 [data-motion='off'] .hg-sticker[data-lifted] .hg-sticker-body,
-[data-motion='off'] .hg-sticker[data-carried] .hg-sticker-body { scale: 1; }
+[data-motion='off'] .hg-sticker[data-held] .hg-sticker-body { scale: 1; }
 
 /* --- The shelf (“/sticker”) --- */
 .hg-shelf { animation: hg-shelf-in 150ms ease-out both; }
