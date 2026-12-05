@@ -23,6 +23,7 @@ import { linkedAmong, mentionsIn } from './links-in'
 import { closeSmall, isSmall, liftSmall, putDownSmall, showSmall } from './small-window'
 import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
+import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
 
 /**
  * What a note carries beyond its words, for captures and gems alike: its
@@ -237,11 +238,15 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     forgetNames()
     const row = db.prepare(`select fields from ${table(name)} where id = ?`).get(id) as { fields: string | null } | undefined
     if (!row) return false
-    const fields = { ...(parse(row.fields) as Record<string, unknown> | null) }
+    const had = { ...(parse(row.fields) as Record<string, unknown> | null) }
+    // The tags set whole (the strip's "+" and ×): they already count any "tags" property's words, so that one goes.
+    const fields = key === TAGS_KEY ? Object.fromEntries(Object.entries(had).filter(([one]) => !isTagsName(one))) : had
     if (keep && value === '') fields[key] = ''
     else if (value === null || value === '' || value === undefined || (Array.isArray(value) && !value.length)) delete fields[key]
     else fields[key] = value
-    db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(fields).length ? JSON.stringify(fields) : null, id)
+    // A value given to "tags" or "tag", from any way in, is the note's tags (property-tags.ts), never a field of words.
+    const kept = foldTagFields(fields) ?? fields
+    db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(kept).length ? JSON.stringify(kept) : null, id)
     changed()
     return true
   })
@@ -254,6 +259,13 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     // (4 ms of main's thread for 4 MB) for the one case below, a Word with no name of its own.
     const row = db.prepare(`select fields${table(name) === 'captures' ? ', kind, title' : ''} from ${table(name)} where id = ?`).get(id) as { fields: string | null; kind?: string; title?: string | null } | undefined
     const fields = (parse(row?.fields ?? null) as Record<string, unknown> | null) ?? {}
+    // A "tags" property made before it was read as tags: its words become the note's tags, once, as it is opened.
+    const folded = row ? foldTagFields(fields) : null
+    if (folded) {
+      db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(folded).length ? JSON.stringify(folded) : null, id)
+      changed()
+      return folded
+    }
     // A Word saved with its forms for a meaning ("(runs) (, running)…", an older reading of the Mac's Dictionary):
     // read again once, as it is next shown, and the new meaning kept in its place.
     if (row?.kind === 'word' && typeof fields.definition === 'string' && garbled(fields.definition) && !fields._meaningRead) {
@@ -310,7 +322,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     if (!row || !next || from === next) return false
     const fields = (parse(row.fields) as Record<string, unknown> | null) ?? {}
     const renamed = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key === from ? next : key, value]))
-    db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(JSON.stringify(renamed), id)
+    // Renamed to "tags": its words are the note's tags from now on.
+    const kept = foldTagFields(renamed) ?? renamed
+    db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(kept).length ? JSON.stringify(kept) : null, id)
     changed()
     return true
   })

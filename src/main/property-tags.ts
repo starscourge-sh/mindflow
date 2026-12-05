@@ -13,22 +13,44 @@ export function cleanTag(raw: string): string | null {
   return word && isTagWord(word) ? word : null
 }
 
-/** The tags kept on a note apart from its words, in the order they were added. */
+/**
+ * A property a person named "tags" or "tag" themselves, in any case, as Obsidian's own Tags property is named: it is
+ * the note's tags, never a second field of words beside them (the owner, 5 Dec: a "tags" property made by "Add
+ * property" held words that never showed as tags).
+ */
+export const isTagsName = (name: string): boolean => /^#?tags?$/i.test(name.trim())
+
+/**
+ * Tags as typed into a value: "a, b", "#a #b", or a list of them. Obsidian's nested "a/b" is kept as a-b, since a tag
+ * here holds no "/" (the owner's imported notes carry "discipline/habits").
+ */
+function tagsFrom(raw: unknown): string[] {
+  const words = Array.isArray(raw) ? raw.filter((one): one is string => typeof one === 'string') : typeof raw === 'string' ? raw.split(/[,\s]+/) : []
+  return words.map((word) => cleanTag(word.replace(/\//g, '-'))).filter((tag): tag is string => !!tag)
+}
+
+/** The tags kept on a note apart from its words, in the order they were added; a "tags" property's words with them. */
 export function tagsKept(fields: unknown): string[] {
   let value = fields
   if (typeof value === 'string') {
     try { value = JSON.parse(value) } catch { return [] }
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return []
-  const raw = (value as Record<string, unknown>)[TAGS_KEY]
-  if (!Array.isArray(raw)) return []
-  const out: string[] = []
-  for (const one of raw) {
-    if (typeof one !== 'string') continue
-    const tag = cleanTag(one)
-    if (tag && !out.includes(tag)) out.push(tag)
-  }
-  return out
+  const all = value as Record<string, unknown>
+  const raw = [...tagsFrom(all[TAGS_KEY]), ...Object.keys(all).filter(isTagsName).flatMap((key) => tagsFrom(all[key]))]
+  return raw.filter((tag, at) => raw.indexOf(tag) === at)
+}
+
+/**
+ * A note's properties with any "tags" property folded into its real tags and taken away, its words kept as tags.
+ * Null when it holds none, so nothing is written.
+ */
+export function foldTagFields(fields: Record<string, unknown>): Record<string, unknown> | null {
+  const fake = Object.keys(fields).filter(isTagsName)
+  if (!fake.length) return null
+  const tags = tagsKept(fields)
+  const out = Object.fromEntries(Object.entries(fields).filter(([key]) => !isTagsName(key) && key !== TAGS_KEY))
+  return tags.length ? { ...out, [TAGS_KEY]: tags } : out
 }
 
 /** Word tags first, then any kept in Properties that the words do not already say. */

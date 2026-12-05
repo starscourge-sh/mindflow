@@ -13,7 +13,7 @@ import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { PROP_TYPES, readValue, type PropType } from '../../../../main/property-words'
 import { dayMonth } from '../../../../main/dates'
-import { TAGS_KEY, cleanTag, tagsKept } from '../../../../main/property-tags'
+import { TAGS_KEY, cleanTag, isTagsName, tagsKept } from '../../../../main/property-tags'
 import { tagsIn } from '../../../../main/tag-words'
 import { Chips } from './display'
 import { DatePicker } from './date-picker'
@@ -137,7 +137,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   const typeFor = (name: string): PropType | null => (names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.type as PropType | null) ?? null
   const optionsFor = (name: string): string[] => names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.options ?? []
   const fromTags: Prop[] = groups.flatMap(([tag, fields]) => fields.filter((field) => field.type !== 'hidden' && !(sourced && field.key === 'location') && !(cited && field.key === 'year')).map((field) => ({ key: field.key, label: field.label, type: typeOf(field), options: field.options ?? [], tag, field, value: values[field.key] })))
-  const own: Prop[] = Object.keys(values).filter((key) => !KEPT.has(key) && !(sourced && key === 'location') && !(cited && key === 'year') && !fromTags.some((prop) => prop.key === key)).map((key) => {
+  const own: Prop[] = Object.keys(values).filter((key) => !KEPT.has(key) && !isTagsName(key) && !(sourced && key === 'location') && !(cited && key === 'year') && !fromTags.some((prop) => prop.key === key)).map((key) => {
     const value = values[key]
     const guessed: PropType = typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? 'number' : typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) ? 'date' : 'text'
     return { key, label: OLD_LABELS[key] ?? key, type: typeFor(key) ?? guessed, options: optionsFor(key), tag: null, value }
@@ -145,6 +145,10 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   const all = [...fromTags, ...own]
   // A field brought in by "Add property" on this note: shown, empty or not, until you leave the note, so it never goes from under the caret.
   const [added, setAdded] = useState<{ of: string; keys: string[] }>({ of: '', keys: [] })
+  // The Tags row asked for (its "Add a tag", or "tags" typed as a new property's name): shown, its field open.
+  const [tagging, setTaggingFor] = useState('')
+  const taggingHere = tagging === `${table}:${id}`
+  const setTagging = (on: boolean): void => setTaggingFor(on ? `${table}:${id}` : '')
   const addedHere = added.of === `${table}:${id}` ? added.keys : []
   // A kind's or a shipped tag's own field shows once it has words, or when it is the point of its kind (`always`, kind-fields.ts);
   // the rest wait under "Add property". A tag you gave fields yourself shows them all, as you asked.
@@ -209,6 +213,8 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   })
   // A name set on the new row: kept with nothing in it yet, then its row's own editor opens, as any row's does.
   const named = async (typed: string): Promise<void> => {
+    // "tags" (or "tag") is the Tags row itself, as Obsidian's Tags property is: its field opens for the first tag.
+    if (isTagsName(typed)) return void (setOpen(null), setTagging(true))
     const field = waiting.find((one) => one.key.toLowerCase() === typed.toLowerCase() || one.label.toLowerCase() === typed.toLowerCase())
     if (field) return bring(field.key)
     const key = names.find((one) => one.name.toLowerCase() === typed.toLowerCase())?.name ?? typed
@@ -225,7 +231,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   // Nothing yet: only the quiet way to add one, in the place the block will open. The details keep their heading.
   const kept = tagsKept(values)
   // The Tags row is there whenever the note already has properties, or this is the details panel: it ends in "+", and a tag added there is kept on the note, not written into its words.
-  const showTags = panel || tags.length > 0 || shown.length > 0
+  const showTags = panel || tags.length > 0 || shown.length > 0 || taggingHere
   const propCount = shown.length + (showTags ? 1 : 0)
   const takeOff = (tag: string): void => {
     const had = kept.includes(tag)
@@ -251,14 +257,22 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
       chime('undo')
     })
   }
-  const empty = !panel && !shown.length && !tags.length && open !== '+'
+  const empty = !panel && !shown.length && !tags.length && open !== '+' && !taggingHere
+  const quiet = `inline-flex ${size.h} items-center rounded-md ${size.pad} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground`
   const addButton = (
     <Tip side="bottom" label="Add property, or type Name:: value on a line of its own (⌥⌘P)">
       <button type="button" data-add-property aria-label="Add property" onClick={() => (chime('open'), setShut(false), setOpen('+'))}
-        className={`inline-flex ${size.h} items-center rounded-md ${size.pad} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${panel ? 'col-span-2 w-full gap-2' : 'w-fit gap-1.5'}`}>
+        className={`${quiet} ${panel ? 'col-span-2 w-full gap-2' : 'w-fit gap-1.5'}`}>
         <Plus className={size.icon} /><span>Add property</span>
       </button>
     </Tip>
+  )
+  // A note with nothing yet: tags are one click away beside it, never hidden behind "Add property" (the owner, 5 Dec:
+  // "for notes that dont have tags already, adding them is not as straight forward as obsidian").
+  const addTagButton = (
+    <button type="button" data-add-first-tag onClick={() => (chime('open'), setShut(false), setTagging(true))} className={`${quiet} w-fit gap-1.5`}>
+      <Tags className={size.icon} /><span>Add a tag</span>
+    </button>
   )
   // In the details every row shares one name column, as wide as the longest name allows, so the values line up; in a narrow pane each value goes under its name, so long ones (dates) never run into the row below.
   const row = panel ? 'col-span-2 grid grid-cols-subgrid items-start' : 'grid grid-cols-1 items-start gap-x-2 @max-[24rem]/props:[&>:last-child]:ml-[1.375rem] @min-[24rem]/props:grid-cols-[minmax(7rem,9.5rem)_minmax(0,1fr)]'
@@ -297,7 +311,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   return (
     <div data-property-strip data-in-panel={panel ? '' : undefined} data-properties-open={shut ? undefined : ''} ref={strip}
       className={panel ? 'mb-2 flex flex-col border-b border-border/60 pb-2 text-control' : '@container/props flex flex-col pt-1 pb-5 text-meta'} onMouseDown={(event) => event.stopPropagation()}>
-      {empty ? addButton : (
+      {empty ? <div className="flex flex-wrap items-center gap-1">{addButton}{addTagButton}</div> : (
         <>
           {panel ? (
             // As the details' other groups head themselves: a chevron, the name, folded by a click.
@@ -322,7 +336,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
                 <div className={row} data-property="tags">
                   {nameCell(Tags, 'tags')}
                   <TagChips tags={tags} onTake={takeOff} className={`flex ${size.minH} flex-wrap items-center gap-1 py-0.5`}>
-                    <AddTag table={table} id={id} tags={tags} kept={kept} />
+                    <AddTag key={taggingHere ? 'asked' : 'quiet'} start={taggingHere} onClose={() => setTagging(false)} table={table} id={id} tags={tags} kept={kept} />
                   </TagChips>
                 </div>
               )}
@@ -348,7 +362,7 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
                 </div>
               ))}
               {open === '+' && (
-                <NewProp className={row} size={size} names={names.filter((one) => !all.some((prop) => prop.key.toLowerCase() === one.name.toLowerCase()))}
+                <NewProp className={row} size={size} names={names.filter((one) => !isTagsName(one.name) && !all.some((prop) => prop.key.toLowerCase() === one.name.toLowerCase()))}
                   waiting={waiting} onField={bring} onName={(name) => void named(name)} onCancel={() => setOpen(null)} />
               )}
               {/* Kept by the app, not typed: shown, never changed here. Under the title the page head says it already ("Started 3d ago"), so only the details panel lists them. */}
@@ -497,8 +511,8 @@ function TagChips({ tags, className, onTake, children }: { tags: string[]; class
  * "+" after the tag chips: quiet until clicked, then a field. Enter, a comma or a space keeps the tag on the note's
  * properties (never written into its words). Esc puts the field away.
  */
-function AddTag({ table, id, tags, kept }: { table: NoteTable; id: string; tags: string[]; kept: string[] }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+function AddTag({ table, id, tags, kept, start = false, onClose }: { table: NoteTable; id: string; tags: string[]; kept: string[]; /** Open at once, asked for from outside (the empty strip's “Add a tag”). */ start?: boolean; /** Put away with nothing kept. */ onClose?: () => void }): React.JSX.Element {
+  const [open, setOpen] = useState(start)
   const [text, setText] = useState('')
   // Enter then blur would otherwise keep the same tag twice.
   const sent = useRef(false)
@@ -544,9 +558,9 @@ function AddTag({ table, id, tags, kept }: { table: NoteTable; id: string; tags:
             event.preventDefault()
             setAt((was) => (event.key === 'ArrowDown' ? (was + 1) % offered.length : was <= 0 ? offered.length - 1 : was - 1))
           } else if (event.key === 'Enter' || event.key === ',' || (event.key === ' ' && text.trim())) (event.preventDefault(), put(at >= 0 ? offered[at].tag : text))
-          else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setText(''), setOpen(false))
+          else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setText(''), setOpen(false), onClose?.())
         }}
-        onBlur={() => (put(), setOpen(false))}
+        onBlur={() => { const had = !!text.trim(); put(); setOpen(false); if (!had) onClose?.() }}
         className="h-6 w-24 rounded-full bg-foreground/[0.06] px-2.5 text-foreground outline-none placeholder:text-muted-foreground" />
       {offered.length > 0 && (
         // The new property's list, the same material, motion and room rule (NewProp).
@@ -812,6 +826,15 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
  */
 export const keepPropertyLine = (table: NoteTable, id: string) => (name: string, raw: string): boolean => {
   void (async () => {
+    // "tags:: a, b" is the note's tags, as the Tags row keeps them (main/property-tags.ts folds it in).
+    if (isTagsName(name)) {
+      const was = tagsKept(await notes.fields(table, id))
+      await notes.setField(table, id, name, raw)
+      const added = tagsKept(await notes.fields(table, id)).filter((tag) => !was.includes(tag))
+      if (!added.length) return void chime('nope')
+      chime('on')
+      return void toast(`Tagged ${added.map((tag) => `#${tag}`).join(' ')}`, () => void notes.setField(table, id, TAGS_KEY, was.length ? was : null).then(() => chime('undo')))
+    }
     const known = (await notes.propNames()).find((one) => one.name.toLowerCase() === name.toLowerCase())
     const key = known?.name ?? name
     const read = readValue(raw, (known?.type as PropType | null) ?? null)

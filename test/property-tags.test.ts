@@ -2,7 +2,7 @@
 // A tag added in Properties is a tag of the note, and it is not written into the words.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanTag, keptWith, tagsBeside, tagsKept } from '../src/main/property-tags.ts'
+import { cleanTag, foldTagFields, keptWith, tagsBeside, tagsKept } from '../src/main/property-tags.ts'
 
 test('a tag typed for Properties is one word, lower case', () => {
   assert.equal(cleanTag('  #App Idea '), 'app-idea')
@@ -11,11 +11,18 @@ test('a tag typed for Properties is one word, lower case', () => {
   assert.equal(cleanTag('#'), null)
 })
 
-test('only the list Properties keeps counts, not an old tags line', () => {
+test('the list Properties keeps counts, and so does a property someone named "tags"', () => {
   assert.deepEqual(tagsKept('{"_tags":["#Work","2nd","app idea","work"]}'), ['work', 'app-idea'])
-  assert.deepEqual(tagsKept({ tags: 'work, idea' }), [])
+  // Made by "Add property" or brought in from Obsidian: its words are tags, a nested one joined by a hyphen.
+  assert.deepEqual(tagsKept({ _tags: ['work'], Tags: 'work, idea discipline/habits' }), ['work', 'idea', 'discipline-habits'])
   assert.deepEqual(tagsKept(null), [])
   assert.deepEqual(tagsKept('not json'), [])
+})
+
+test('a "tags" property is folded into the real tags and taken away, its words kept', () => {
+  assert.deepEqual(foldTagFields({ rating: 4, tag: '#seed', _tags: ['kept'] }), { rating: 4, _tags: ['kept', 'seed'] })
+  assert.deepEqual(foldTagFields({ tags: '' }), {})
+  assert.equal(foldTagFields({ rating: 4, tagline: 'not tags' }), null)
 })
 
 test('adding a tag keeps the other properties and does not need the words', () => {
