@@ -684,6 +684,10 @@ try {
     // What was done: its line in the day's log, and its row in “Done” (or struck in the day's tasks), say its final time.
     await v('task:done', E)
     await wait(900)
+    // The log shows a busy day's latest twelve lines; the example book's day runs on past the probe's clock, so its
+    // line can sit among the earlier ones: “Show all” first, as a person looking for it would.
+    await h.evaluate(() => document.querySelector('[data-day-log] [data-log-more]')?.click())
+    await wait(500)
     const done = await h.evaluate((id) => {
       const log = [...document.querySelectorAll('li[data-log-row="done"]')].find((one) => one.textContent.includes('t1 under its length'))
       log?.scrollIntoView({ block: 'center' })
