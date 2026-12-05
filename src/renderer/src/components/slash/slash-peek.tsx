@@ -3,7 +3,7 @@ import { ChevronDown, FileDown, Image as ImageIcon, Paperclip, Play } from 'luci
 import { BesidePeek, MCard, MCheck, MLines, PeekCard, tinted } from '@/components/haligtree/peek'
 import { Tree, treeOf } from '@/components/haligtree/branches'
 import tabletSticker from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
-import '@/components/haligtree/stickers.css'
+import { StickerCut } from '@/extensions/stickers'
 
 /** The headings the Table of contents peek shows, each with its depth. */
 const PEEK_HEADINGS: [string, number][] = [['Why Hamlet waits', 0], ['The ghost', 1], ['The play within the play', 1], ['Too late', 0]]
@@ -95,7 +95,7 @@ const PEEKS: Record<string, BlockPeek> = {
     <div className="relative pr-10">
       <Para>The tablet is a student’s homework, copied nearly four thousand years ago.</Para>
       <Para>Each line is a sum the teacher set.</Para>
-      <span className="hg-sticker" style={{ position: 'absolute', right: -2, top: -6, width: 54 }}><span className="hg-sticker-body" style={{ display: 'block', ['--r' as string]: '6deg' }}><img src={tabletSticker} alt="" /></span></span>
+      <span className="hg-sticker" style={{ position: 'absolute', right: -2, top: -6, width: 54 }}><span className="hg-sticker-body" style={{ display: 'block', ['--r' as string]: '6deg' }}><StickerCut src={tabletSticker} /></span></span>
     </div>
   ) },
   Callout: { text: '**Make writing stand out.** A note set apart, with an icon of its own.', art: () => (<div className="flex gap-2 rounded-md px-2 py-1.5" style={{ backgroundColor: 'color-mix(in oklab, var(--tt-color-text-yellow) 14%, transparent)' }}><span className="text-[13px] leading-none">💡</span><p className={serif}>Name a fear out loud, and it gets smaller.</p></div>) },

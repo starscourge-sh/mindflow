@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { BLOCK_TYPES } from "@/extensions/block-ids"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Island, refuse, toast } from "@/components/haligtree/ui"
+import { ImagePlus } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
@@ -296,6 +297,114 @@ async function seeThrough(src: string): Promise<{ clear: boolean; ratio: number 
   return { clear: clear > size * 0.4, ratio }
 }
 
+// --- The paper: one die-cut edge round the picture's outer outline -------------------------------------------------
+
+const papers = new Map<string, string | null>()
+const reading = new Map<string, Promise<void>>()
+
+/** Square max (grow) or min (shrink) of a mask by r pixels, across then down. */
+function spread(mask: Uint8Array, w: number, h: number, r: number, grow: boolean): Uint8Array {
+  const pass = (from: Uint8Array, across: boolean): Uint8Array => {
+    const out = new Uint8Array(from.length)
+    const [lines, along] = across ? [h, w] : [w, h]
+    for (let line = 0; line < lines; line++) {
+      const at = (i: number): number => (across ? line * w + i : i * w + line)
+      // A running count of set pixels in the window: grow if any is set, shrink unless all are.
+      let count = 0
+      for (let i = 0; i < Math.min(r, along); i++) count += from[at(i)]
+      for (let i = 0; i < along; i++) {
+        if (i + r < along) count += from[at(i + r)]
+        if (i - r - 1 >= 0) count -= from[at(i - r - 1)]
+        const size = Math.min(along - 1, i + r) - Math.max(0, i - r) + 1
+        out[at(i)] = grow ? (count > 0 ? 1 : 0) : count === size ? 1 : 0
+      }
+    }
+    return out
+  }
+  return pass(pass(mask, true), false)
+}
+
+/**
+ * The picture's shape with its holes and inner gaps filled: what the paper is cut to. A real die-cut sticker has one
+ * edge, round the outside; drawn from the picture itself, every gap inside a figure got its own white rim and the
+ * sticker read as torn pieces. Narrow inlets are closed (grown, filled from outside, shrunk back) before filling.
+ */
+async function readPaper(src: string): Promise<void> {
+  const image = new Image()
+  // Read through fetch: a picture kept in the book is another origin, which a canvas may not read straight.
+  const local = await fetch(src).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
+  image.src = local ?? src
+  await image.decode().catch(() => undefined)
+  if (local) URL.revokeObjectURL(local)
+  if (!image.naturalWidth) return void papers.set(src, null)
+  const scale = Math.min(1, 360 / Math.max(image.naturalWidth, image.naturalHeight))
+  const w0 = Math.max(1, Math.round(image.naturalWidth * scale))
+  const h0 = Math.max(1, Math.round(image.naturalHeight * scale))
+  const r = Math.max(2, Math.round(Math.max(w0, h0) * 0.03))
+  const pad = r + 2
+  const w = w0 + pad * 2
+  const h = h0 + pad * 2
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const context = canvas.getContext("2d", { willReadFrequently: true })
+  if (!context) return void papers.set(src, null)
+  context.drawImage(image, pad, pad, w0, h0)
+  let data: ImageData
+  try { data = context.getImageData(0, 0, w, h) } catch { return void papers.set(src, null) }
+  const solid = new Uint8Array(w * h)
+  for (let i = 0; i < solid.length; i++) solid[i] = data.data[i * 4 + 3] > 40 ? 1 : 0
+  const grown = spread(solid, w, h, r, true)
+  // Everything reached from the border without crossing the grown shape is outside; the rest is paper.
+  const outside = new Uint8Array(w * h)
+  const stack = [0]
+  outside[0] = 1
+  while (stack.length) {
+    const i = stack.pop()!
+    const x = i % w
+    for (const next of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (next < 0 || next >= outside.length || outside[next] || grown[next]) continue
+      outside[next] = 1
+      stack.push(next)
+    }
+  }
+  const inside = new Uint8Array(w * h)
+  for (let i = 0; i < inside.length; i++) inside[i] = outside[i] ? 0 : 1
+  const paper = spread(inside, w, h, r, false)
+  const out = context.createImageData(w0, h0)
+  for (let y = 0; y < h0; y++)
+    for (let x = 0; x < w0; x++) {
+      const i = (y + pad) * w + x + pad
+      // The shrunk fill, and the picture's own soft edge kept where it reaches further.
+      out.data[(y * w0 + x) * 4 + 3] = paper[i] ? 255 : data.data[i * 4 + 3]
+    }
+  canvas.width = w0
+  canvas.height = h0
+  context.putImageData(out, 0, 0)
+  papers.set(src, canvas.toDataURL("image/png"))
+}
+
+/** The paper behind a picture: its filled outline, grown by the paper rim, with the shadow. Until it is read, the
+ * picture's own shape stands in. */
+function Cut({ src, imgProps }: { src: string; imgProps?: React.ImgHTMLAttributes<HTMLImageElement> }): React.JSX.Element {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (papers.has(src)) return
+    let live = true
+    if (!reading.has(src)) reading.set(src, readPaper(src).catch(() => void papers.set(src, null)))
+    void reading.get(src)!.then(() => live && bump((n) => n + 1))
+    return () => void (live = false)
+  }, [src])
+  const shape = papers.get(src)
+  const mask = `url("${(shape ?? src).replace(/"/g, "%22")}")`
+  return (
+    <>
+      <span className="hg-sticker-paper" aria-hidden><span style={{ WebkitMaskImage: mask, maskImage: mask }} /></span>
+      <img src={src} alt="" draggable={false} {...imgProps} />
+    </>
+  )
+}
+
 /** A picture file kept in the book, lifted from its background when it has one, then stuck on. */
 async function bring(editor: Editor, file: File): Promise<void> {
   if (!/^image\/(png|svg\+xml|webp|jpeg|gif|heic)$/.test(file.type)) return refuse("A sticker is a picture: a PNG, SVG, WEBP or JPG")
@@ -337,6 +446,8 @@ function openShelf(editor: Editor): void {
   shelfOpen = closeIt
   root.render(tipped(() => <Shelf editor={editor} at={{ left: at.left, top: at.bottom }} onClose={close} />))
 }
+
+export { Cut as StickerCut }
 
 function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; top: number }; onClose: (back?: boolean) => void }): React.JSX.Element {
   const [shelf, setShelf] = useState<string[] | null>(null)
@@ -385,18 +496,18 @@ function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; to
                 void haligtree.setSettings({ stickerShelf: left })
                 toast("Taken off your sticker shelf", () => (setShelf(shelf), void haligtree.setSettings({ stickerShelf: shelf })))
               } } satisfies RowItem]}>
-                <button type="button" data-shelf-sticker={n} aria-label={`Sticker ${n + 1}`} className="hg-shelf-item" style={{ ["--r" as string]: `${((n * 37) % 9) - 4}deg` }}
+                <button type="button" data-row data-shelf-sticker={n} aria-label={`Sticker ${n + 1}`} className="hg-shelf-item" style={{ ["--r" as string]: `${((n * 37) % 9) - 4}deg` }}
                   onClick={() => (onClose(), stickOn(editor, src))}>
-                  <img src={src} alt="" draggable={false} />
+                  <span className="hg-shelf-cut"><Cut src={src} /></span>
                 </button>
               </RowMenu>
             ))}
           </div>
         </Island>
       )}
-      <Island title={shelf?.length ? undefined : "Stickers"}>
-        <button type="button" data-sticker-add className="hg-shelf-add" onClick={() => input.current?.click()}>
-          <span className="hg-shelf-add-mark" aria-hidden />
+      <Island title={shelf?.length ? undefined : "Stickers"} className="!mt-0">
+        <button type="button" data-row data-sticker-add className="hg-shelf-add" onClick={() => input.current?.click()}>
+          <span className="hg-shelf-add-mark" aria-hidden><ImagePlus className="size-4" strokeWidth={1.75} /></span>
           <span className="flex min-w-0 flex-col items-start">
             <span>Add a picture…</span>
             <span className="text-[0.6875rem] leading-[0.9375rem] text-muted-foreground">PNG, SVG, WEBP or JPG, or drop or paste one here. A plain background is lifted off on this Mac.</span>
@@ -590,8 +701,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
           {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
-          <img src={sticker.src} alt="" draggable={false} decoding="sync" style={shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined}
-            onLoad={(event) => void shapes.set(sticker.src, event.currentTarget.naturalWidth / Math.max(1, event.currentTarget.naturalHeight))} />
+          <Cut src={sticker.src} imgProps={{ decoding: "sync", style: shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined,
+            onLoad: (event) => void shapes.set(sticker.src, event.currentTarget.naturalWidth / Math.max(1, event.currentTarget.naturalHeight)) }} />
           <span className="hg-sticker-shine" aria-hidden />
           {isPicked && editable && (
             <>
