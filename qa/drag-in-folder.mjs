@@ -78,6 +78,13 @@ try {
   }
   const before = await read()
   const panel = (one) => one.feet ?? 0
+  // The group as drawn, from its heading row's top to its foot. Rows make room by gliding (transforms), so the group's
+  // own box never changes while a row is carried; and a row lifted from above the group pulls the whole group up by its
+  // height, so its foot alone can stay put while it grows (Row four, filed above the group, 475 to 475).
+  const headTop = (one) => Object.entries(one.rows).find(([name]) => name.startsWith('Group'))?.[1] ?? null
+  const drawn = (one) => (headTop(one) == null ? 0 : panel(one) - headTop(one))
+  // Outside: wholly above its heading or wholly under its foot.
+  const outside = (one) => !!one.room && ((headTop(one) != null && one.room.b <= headTop(one) + 1) || one.room.t >= one.feet)
   const box = (one) => one.room && one.feet && one.room.b <= one.feet + 1
   // In: from a loose row, over the group's first row.
   const inTo = async () => { const f = await rowSel('Row one').boundingBox(); return f.y + f.height * 0.85 }
@@ -86,16 +93,16 @@ try {
   check('carried into the group: the words name it', /Group|to /.test(at.label ?? '') && !/the group/.test(at.label ?? ''), at.label)
   check('in: the room opens under the pointer, the row there moves off', at.room && at.pointer >= at.room.t && at.pointer <= at.room.b, JSON.stringify([at.room, at.pointer]))
   check('carried into the group: room opens inside it', box(at), JSON.stringify([at.room, at.feet]))
-  check('carried into the group: it grows to hold the row', panel(at) >= panel(before) + 30, `${panel(before)} to ${panel(at)}`)
+  check('carried into the group: it grows to hold the row', drawn(at) >= drawn(before) + 30, `${drawn(before)} to ${drawn(at)} tall`)
   check('going in, the panel can be seen to overshoot and settle, 6px or more', Math.max(...frames) - panel(at) >= 6, `${Math.round(Math.max(...frames))} past ${panel(at)}, ${frames.length} frames`)
   await h.keyboard.press('Escape'); await h.mouse.up(); await wait(700)
-  // Out: from inside the group, well below its edge.
+  // Out: from inside the group, past its edge, onto Row four (filed above the group).
   const outTo = async () => { const f = await rowSel('Row four').boundingBox(); return f.y + f.height * 0.2 }
   ;({ at, frames } = await carry('Row one', outTo, '3-out-of-group'))
   console.log('out', JSON.stringify(at))
   check('carried past the edge: the words say out, never "the group"', !/the group/.test(at.label ?? '') && /Remove|out/i.test(at.label ?? ''), at.label)
   check('out: the room opens under the pointer, the row there moves off', at.room && at.pointer >= at.room.t && at.pointer <= at.room.b, JSON.stringify([at.room, at.pointer]))
-  check('carried past the edge: room opens outside the group', !!at.room && at.room.t >= at.feet, JSON.stringify([at.room, at.feet]))
+  check('carried past the edge: room opens outside the group', outside(at), JSON.stringify([at.room, headTop(at), at.feet]))
   check('leaving, the panel can be seen to draw back past its place and settle, 4px or more', panel(at) - Math.min(...frames) >= 4, `${Math.round(Math.min(...frames))} under ${panel(at)}, ${frames.length} frames`)
   await h.keyboard.press('Escape'); await h.mouse.up(); await wait(700)
   // Inside a group: three rows in it, then each way along them.
