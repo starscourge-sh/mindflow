@@ -204,7 +204,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
       ...(kids.length || open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="">
         <Branches className="ml-5 flex flex-col gap-px">
           {kids.length > 0 && level(kids, depth + 1)}
-          {open && <FolderThings key={`${one.id}:things`} folder={one} lit={litItem} onOpen={(type, id) => onOpenItem(type, id, one.id)} onAll={() => onOpen(one.id)} />}
+          {open && <FolderThings key={`${one.id}:things`} folder={one} lit={litItem} onOpen={(type, id) => onOpenItem(type, id, one.id)} />}
         </Branches>
       </div>] : []),
       // The note in front, under the folder it lives in, while the folder is folded: only that one row, lit.
@@ -636,19 +636,14 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
 
 /** Each kind's own sign, as its rows show it elsewhere. */
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = { article: FileText, capture: StickyNote, nugget: Gem, question: HelpCircle, task: CircleCheck }
-/** How many things any fold in the sidebar shows (a folder's, Writing's): four, then "See all". */
-export const TREE_SHOWN = 4
-/** Of a list in order, the first few, the open one always among them: past them, it takes the last place, the gap implied. */
-export const pagesShown = <T extends { id: string }>(all: T[], lit: string | undefined, n = TREE_SHOWN): T[] => {
-  const at = lit ? all.findIndex((one) => one.id === lit) : -1
-  return at < n ? all.slice(0, n) : [...all.slice(0, n - 1), all[at]]
-}
+/** How many things a folder unfolded on Writing's page shows before "See all" (the sidebar shows them all). */
+const TREE_SHOWN = 4
 
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
- * own sign, newest first, the first four (the open one always among them) and then "See all", the folder's page.
+ * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").
  */
-function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
+function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
   if (!things) return null
   // Writing's kinds: a task kept in a folder stays in Tasks, not here.
@@ -658,8 +653,7 @@ function FolderThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: st
   if (!shown.length) return null
   return (
     <>
-      {pagesShown(shown, lit).map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} from={folder.name} />)}
-      {shown.length > TREE_SHOWN && <MoreRow data-folder-show-more={folder.id} onClick={onAll}>See all</MoreRow>}
+      {shown.map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} from={folder.name} />)}
     </>
   )
 }
@@ -766,14 +760,3 @@ export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { typ
   )
 }
 
-/** The last row under a fold, after the first few: the rest, on their own page. */
-export function MoreRow({ onClick, children, ...data }: { onClick: () => void; children: React.ReactNode } & Record<`data-${string}`, string>): React.JSX.Element {
-  return (
-    <button type="button" data-side-row {...data} onClick={() => (chime('page'), onClick())}
-      className="group/more flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 text-muted-foreground hover:text-foreground">
-      {/* Its own sign where the rows above have theirs, so it never reads as a row with its icon missing. */}
-      <span className="flex w-4 shrink-0 items-center justify-center"><ArrowRight aria-hidden className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover/more:translate-x-0.5" /></span>
-      <span className="flex-1 text-left">{children}</span>
-    </button>
-  )
-}

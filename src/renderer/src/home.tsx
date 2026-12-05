@@ -2941,7 +2941,7 @@ export function Home(): React.JSX.Element {
                   {pages.length > 0 && (
                     <Unfold open={unfolded}>
                       <Branches join className="flex flex-col gap-px">
-                        <WritingPages pages={pages} lit={light === `wpage:${noteNow?.id}` ? noteNow?.id : undefined} onOpen={(type, id) => open(type, id)} onAll={() => open('view', 'articles')} />
+                        <WritingPages pages={pages} lit={light === `wpage:${noteNow?.id}` ? noteNow?.id : undefined} onOpen={(type, id) => open(type, id)} />
                       </Branches>
                     </Unfold>
                   )}

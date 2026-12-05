@@ -1,19 +1,13 @@
 import { type Item } from '@/lib/haligtree'
 import { useItemDisplay } from './items-view'
-import { MoreRow, TREE_SHOWN, ThingRow, pagesShown } from './side-folder-section'
+import { ThingRow } from './side-folder-section'
 
 /**
- * Writing's pages, unfolded under its row as a folder's are under it (FolderThings' rows): the first four in Writing's
- * own order (its Display's sort, newest first unless you chose another), the page open now always among them and lit,
- * then "See all", Writing itself.
+ * Writing's pages, unfolded under its row as a folder's are under it (FolderThings' rows): every one, in Writing's own
+ * order (its Display's sort, newest first unless you chose another), the page open now lit. No "See all" after four:
+ * the sidebar scrolls (the owner, 6 Dec: "remove this limit").
  */
-export function WritingPages({ pages, lit, onOpen, onAll }: { pages: Item[]; lit?: string; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element {
+export function WritingPages({ pages, lit, onOpen }: { pages: Item[]; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   const { groups } = useItemDisplay('article', pages, true)
-  const all = groups.flatMap(([, list]) => list)
-  return (
-    <>
-      {pagesShown(all, lit).map((one) => <ThingRow key={one.id} thing={{ type: 'article', id: one.id, title: one.title }} lit={lit === one.id} onOpen={onOpen} />)}
-      {all.length > TREE_SHOWN && <MoreRow data-writing-all="" onClick={onAll}>See all</MoreRow>}
-    </>
-  )
+  return <>{groups.flatMap(([, list]) => list).map((one) => <ThingRow key={one.id} thing={{ type: 'article', id: one.id, title: one.title }} lit={lit === one.id} onOpen={onOpen} />)}</>
 }
