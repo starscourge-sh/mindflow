@@ -137,7 +137,7 @@ import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { homeOf, homePlaces, placesIn, moveItems, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
+import { homeOf, homePlaces, placesIn, moveItems, HOME_GROUPS, HOMED, NOTES_ICONS, lookOf, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
@@ -1588,7 +1588,9 @@ export function Home(): React.JSX.Element {
   // The sidebar's top-right corner on the right, where the tab row's own buttons go (tab-row.tsx `corner`).
   const [corner, setCorner] = useState<HTMLElement | null>(null)
   const homeHere = (id: string): Home => (narrow || quiet ? 'sidebar' : homeOf(settings, id))
-  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id))
+  // Notes first's own icons (Library, Files, Recent, Tags) are there whatever the sidebar shows, as their tabs were: Files,
+  // off the sidebar in a new book, went missing from Notes first when its tab became an icon (6 Dec).
+  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id) || (lookOf(settings) === 'notes' && NOTES_ICONS.includes(one.id)))
   const tops = narrow || quiet ? [] : placesIn(settings, 'top')
   // The top's tab picked, kept across launches; the first while the one kept is not at the top.
   const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })

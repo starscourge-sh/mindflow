@@ -47,6 +47,8 @@ const isGroup = (id: string): boolean => HOME_GROUPS.some((one) => one.id === id
  */
 const NOTES_TOP = ['articles']
 const NOTES_SIDEBAR = ['pinned']
+/** Notes first's own icons, once its tabs: in the ribbon whatever the sidebar shows, as the tabs were. */
+export const NOTES_ICONS = ['library', 'media', 'recent', 'tags']
 export const lookHome = (look: Look, id: string): Home =>
   look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) || HOMED.some((one) => one.id === id && one.group === 'Library') ? 'sidebar' : 'ribbon'
 
