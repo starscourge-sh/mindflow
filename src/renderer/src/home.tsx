@@ -2900,9 +2900,10 @@ export function Home(): React.JSX.Element {
               // owner, 5 Dec: "go on the writing header"), so its folders, groups and pages are the panel's top level.
               const headless = asTab && list === 'article' && !narrow
               // Writing's or Gems' folders, groups and pages hang off one trunk, one drawing (Branches): each part lends it its rows.
-              // Headless, the top level hangs off nothing: no trunk, on the edge Favorites' rows keep; nested things keep theirs.
+              // Headless, the top level hangs off nothing: no trunk and no indent, on the sidebar's own edge where the word Favorites
+              // starts (5 Dec: one step in under no heading "looks indented under nothing"); nested things keep theirs.
               const tree = (
-              <Branches bare={narrow || headless} className={narrow ? '' : 'ml-5 flex flex-col'}>
+              <Branches bare={narrow || headless} className={narrow ? '' : headless ? 'flex flex-col' : 'ml-5 flex flex-col'}>
               {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
               {list === 'article' && !narrow && (
                 <div data-own-press="">
@@ -3057,7 +3058,7 @@ export function Home(): React.JSX.Element {
         {/* The heading folds the list, as Favorites' does (Notion's way): anywhere on it, not only its chevron.
             The Tags page is the arrow at its end, on pointing, and G # or ⌘K. */}
         {tab && !sideTags.length && (
-          <p data-side-tab-empty className="ml-5 px-2 py-1.5 text-control text-muted-foreground">
+          <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">
             Star a tag and it waits here. <button type="button" className="cursor-pointer text-foreground underline-offset-2 hover:underline" onClick={() => setView({ id: 'tags' })}>Open Tags</button>
           </p>
         )}
@@ -3094,7 +3095,7 @@ export function Home(): React.JSX.Element {
           {/* A tag's card comes beside the list, not over the tags under it. */}
           <div data-note-side>
           {/* Stepped in under the heading, the trunk where Writing's folders hang theirs. */}
-          <Branches bare={tab} className={`flex flex-col ${narrow ? '' : 'ml-5'}`}>
+          <Branches bare={tab} className={`flex flex-col ${narrow || tab ? '' : 'ml-5'}`}>
           {/* Dragged into your own order, as the pages and pins above are; saved. */}
           <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, color }) => (
             <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
@@ -3205,7 +3206,7 @@ export function Home(): React.JSX.Element {
               )}
               {pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin) && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)]">
                 {!tab && heading(pinsGroup, pinsOpen, setPinsOpen)}
-                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow ? '' : 'ml-5'}`}>{[
+                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
@@ -3279,12 +3280,12 @@ export function Home(): React.JSX.Element {
                 const held = recentShown.current.flatMap((one) => recents.find((each) => each.id === one.id) ?? (one.id === view.focus ? [one] : []))
                 const rows = (view.focus && held.some((one) => one.id === view.focus) ? held : [...(open1 && !pins.some((pin) => pin.id === open1.id) ? [open1] : []), ...fresh.filter((one) => one.id !== open1?.id)].slice(0, 4))
                 recentShown.current = rows
-                if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="ml-5 px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
+                if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
                 if (!recentDrawn || quiet || narrow || !rows.length) return null
                 return (
                   <div data-side-recent data-side-section="recent" style={sectionAt('recent')}>
                     {!tab && heading(recentGroup, recentOpen, setRecentOpen)}
-                    <Unfold open={recentOpen}><Branches bare={!!tab} className="ml-5 flex flex-col gap-px">{rows.map((one) => {
+                    <Unfold open={recentOpen}><Branches bare={!!tab} className={`${tab ? '' : 'ml-5 '}flex flex-col gap-px`}>{rows.map((one) => {
                       return (
                         <button key={one.id} type="button" data-side-row data-private={one.private ? '' : undefined} title={one.private ? undefined : one.title || undefined} data-side-recent-row={one.id} aria-current={light === `recent:${one.id}` ? 'page' : undefined}
                           onClick={() => (open(one.type, one.id), (openedFrom.current = { id: one.id, where: 'recent' }))}
@@ -3358,7 +3359,7 @@ export function Home(): React.JSX.Element {
                 // Every tab's rows on one edge, the one Favorites' rows keep, with no heading over them: the lit tab names
                 // what is under it, as Writing's tree has no Writing row over it (5 Dec).
                 const body = sideTab === 'library'
-                  ? <div className="ml-5 flex flex-col gap-px">{libraryPages.map((one) => row(one, [], true))}</div>
+                  ? <div className="flex flex-col gap-px">{libraryPages.map((one) => row(one, [], true))}</div>
                   : sideTab === 'pinned' || sideTab === 'recent' ? pinnedFor(sideTab)
                   : sideTab === 'tags' ? tagsBlockFor(true)
                   : page ? row(page, [], true, true) : null

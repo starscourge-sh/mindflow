@@ -59,14 +59,15 @@ try {
   check('Notes first: the daily places are in the ribbon', ['home', 'inbox', 'day', 'today', 'calendar', 'review'].every((id) => ribbon.includes(id)), ribbon.join())
   check('Notes first: Calendar is no row in the sidebar', (await h.$$(SIDE_ROW('Calendar'))).length === 0)
   check('Notes first: Writing\'s tree is the first tab\'s panel', (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
-  // The lit tab says it is Writing: no Writing row over the tree, its folders are the panel's top level, on the edge
-  // Favorites' rows keep (the owner, 5 Dec: "go on the writing header").
+  // The lit tab says it is Writing: no Writing row over the tree, its folders are the panel's top level, on the
+  // sidebar's own edge where Favorites' heading starts, never one step in under nothing (the owner, 5 Dec: "go on the
+  // writing header", then "now it looks indented under nothing").
   check('Notes first: no Writing row over the tree, its folders at the top', (await h.$$(SIDE_ROW('Writing'))).length === 0 && (await h.$$('[data-side-tab-panel="articles"] [data-side-folder]')).length > 0)
   const edges = await h.evaluate(() => {
     const left = (sel) => document.querySelector(sel)?.getBoundingClientRect().left
-    return { fav: left('[data-side-section="pinned"] [data-side-row]'), folder: left('[data-side-tab-panel="articles"] [data-side-folder]') }
+    return { fav: left('[data-side-heading="pinned"]'), folder: left('[data-side-tab-panel="articles"] [data-side-folder]') }
   })
-  check('Writing\'s folders start on the edge Favorites\' rows keep', edges.fav != null && edges.folder != null && Math.abs(edges.fav - edges.folder) <= 2, JSON.stringify(edges))
+  check('Writing\'s folders start on the edge Favorites\' heading keeps, not indented under nothing', edges.fav != null && edges.folder != null && Math.abs(edges.fav - edges.folder) <= 2, JSON.stringify(edges))
   // A first-timer looking for "New folder" right-clicks the empty space under the tree: Writing's own menu.
   const panel = await h.locator('[data-side-tab-panel="articles"]').boundingBox()
   await h.mouse.click(panel.x + panel.width / 2, panel.y + panel.height - 8, { button: 'right' })
