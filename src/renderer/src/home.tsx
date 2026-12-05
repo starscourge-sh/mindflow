@@ -157,7 +157,7 @@ import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, 
 import type { RowItem } from '@/components/haligtree/row-menu'
 import { keepTitle, openItems, setPaneNotes, setPanes, spendAsideClick, takeClick, titleOf, type PaneWidth } from '@/lib/split'
 import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
-import { PdfReader, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
+import { PdfReader, articlePlaceLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
@@ -2602,7 +2602,16 @@ export function Home(): React.JSX.Element {
               const href = view.focus!
               void navigator.clipboard.writeText(href).then(() => (chime('copy'), toast('Link copied')), () => refuse('Could not copy the link'))
             } }] : []),
-            // A PDF open in the reader: a link to the page being read, as a note's "Copy link to this page" makes one (clicked.tsx).
+            // Read past an article's first heading (a Wikipedia article's sections, any page's): a link that opens on the
+            // section you are in, as an EPUB's opens on its words. One wording for every reader's place.
+            ...(view.id === 'web' && view.focus && articlePlaces.get(view.focus) ? [(() => {
+              const href = view.focus!
+              const section = articlePlaces.get(href)!
+              return { label: 'Copy link to this place', hint: `“${section}” on ${URL.parse(href)?.hostname.replace(/^www\./, '') || 'this page'}, opening on that section, to paste in any note`, words: 'copy link url address share reader web page wiki wikipedia article section place', first: true, cue: null, run: () => {
+                void navigator.clipboard.writeText(articlePlaceLink(href, section)).then(() => (chime('copy'), toast(`Link to “${section}” copied: paste it in any note`)), () => refuse('Could not copy the link'))
+              } }
+            })()] : []),
+            // A PDF open in the reader: a link to the page being read, as a note's "Copy link to this place" makes one (clicked.tsx).
             ...(view.id === 'pdf' && view.focus ? [(() => {
               const { src, name } = fromPdfFocus(view.focus)
               // An EPUB's place is the words at the top of the page (its CFI), its page as the bar counts it.
@@ -2611,7 +2620,7 @@ export function Home(): React.JSX.Element {
                 void navigator.clipboard.writeText(epubLink(src, name, place.page, place.cfi, '')).then(() => (chime('copy'), toast(`Link to page ${place.page} copied: paste it in any note`)), () => refuse('Could not copy the link'))
               } }
               const page = Number(view.tab) || 1
-              return { label: 'Copy link to this page', hint: `Page ${page} of ${pdfName(src, name)}, to paste in any note`, words: 'copy link url address share reader pdf page', first: true, cue: null, run: () => {
+              return { label: 'Copy link to this place', hint: `Page ${page} of ${pdfName(src, name)}, opening on that page, to paste in any note`, words: 'copy link url address share reader pdf page place', first: true, cue: null, run: () => {
                 void navigator.clipboard.writeText(`${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(() => (chime('copy'), toast(`Link to page ${page} copied: paste it in any note`)), () => refuse('Could not copy the link'))
               } }
             })()] : []),

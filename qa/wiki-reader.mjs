@@ -5,7 +5,7 @@
 // sections beside it, its Commons picture kept and credited (a fair-use one gone),
 // a link to another article followed in place with Back and Forward, a link out
 // of Wikipedia sent to the browser, a highlight kept as a gem citing the article,
-// its section and the day read. The site down, ⌘K says Wikipedia did not answer in one
+// its section and the day read; ⌘K’s “Copy link to this place” links the section you are in. The site down, ⌘K says Wikipedia did not answer in one
 // line, and a kept article still opens. Wikipedia is a stand-in (qa/wiki-stand-in.mjs).
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/wiki-reader.mjs
 import { checks } from './harness.mjs'
@@ -93,6 +93,18 @@ try {
   })
   check('a section in the contents takes you to it, and is lit', atLegacy.gap >= 0 && atLegacy.gap < 60 && atLegacy.lit === 'Legacy', JSON.stringify(atLegacy))
   check('the section you are in stands beside the title, as a PDF\'s chapter does', atLegacy.chapter === 'Legacy', JSON.stringify(atLegacy))
+
+  // A reader on keys links the section they are in: ⌘K's "Copy link to this place", the words an EPUB's and a PDF's
+  // place use too. The clipboard is never touched: its write is stubbed in the page and what it was handed is read.
+  await h.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = async (text) => void window.__copied.push(text) })
+  await h.keyboard.press('Meta+k'); await wait(500)
+  await h.keyboard.type('link to this place', { delay: 30 }); await wait(700)
+  const placeRow = await h.evaluate(() => { const row = document.querySelector('[data-search-at]'); return row ? `${row.querySelector('[data-row-title], [data-action-label]')?.textContent} | ${row.textContent}` : null })
+  await h.keyboard.press('Enter'); await wait(500)
+  const copied = await h.evaluate(() => window.__copied)
+  const link = copied[0] ? new URL(copied[0]) : null
+  check('⌘K in an article offers “Copy link to this place”, first for those words', /^Copy link to this place \|/.test(placeRow ?? ''), String(placeRow))
+  check('…and hands over a link to the article that opens on its section', copied.length === 1 && link?.protocol === 'haligtree:' && link.searchParams.get('section') === 'Legacy' && /Roman_Empire/.test(link.searchParams.get('href') ?? ''), JSON.stringify(copied))
 
   // A link to another article, followed in the reader from deep in the page (Legacy, reached above);
   // Back comes to where you were, Forward goes again.

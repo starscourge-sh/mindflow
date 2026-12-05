@@ -99,7 +99,7 @@ export function followPdfLink(href: string): boolean {
   if (article) {
     const hash = new URLSearchParams(article[1])
     const page = hash.get("href")
-    if (page) openArticle(page, hash.get("mark") ?? undefined)
+    if (page) (articleSection = hash.get("section"), openArticle(page, hash.get("mark") ?? undefined))
     return !!page
   }
   const found = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.(?:pdf|epub))(?:#(.*))?$/i.exec(href)
@@ -151,6 +151,17 @@ export const takeArticleFlash = (): string | null => {
 }
 /** A link back into an article, as a gem keeps it: the page's link and the mark. */
 export const articleLink = (href: string, mark: string): string => `haligtree://article?href=${encodeURIComponent(href)}&mark=${mark}`
+/** A link to a place in an article, as ⌘K's "Copy link to this place" makes one: the page and the section's heading. */
+export const articlePlaceLink = (href: string, section: string): string => `haligtree://article?href=${encodeURIComponent(href)}&section=${encodeURIComponent(section)}`
+/** The section an article's link came back to: taken (once) by the reader that opens next, which opens on it. */
+let articleSection: string | null = null
+export const takeArticleSection = (): string | null => {
+  const section = articleSection
+  articleSection = null
+  return section
+}
+/** The section each open article is being read in (its heading), for a link to the place: ⌘K's "Copy link to this place". */
+export const articlePlaces = new Map<string, string>()
 
 /** A link to a PDF anywhere: one kept in the book (with its page and mark) or one on the web. */
 export const isPdfHref = (href: string | null | undefined): boolean => (!!href && /^(?:haligtree|mindflow):\/\/assets\/[^#?]+\.(?:pdf|epub)(?:[#?]|$)/i.test(href)) || isWebPdf(href)

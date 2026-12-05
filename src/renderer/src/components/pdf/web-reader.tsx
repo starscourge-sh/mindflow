@@ -29,7 +29,7 @@ import { keysHere, usePane } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { writing } from '@/lib/keys'
 import { cue } from '@/lib/cues'
-import { articleLink, isReadable, openArticle, takeArticleFlash } from './pdf-reader'
+import { articleLink, articlePlaces, isReadable, openArticle, takeArticleFlash, takeArticleSection } from './pdf-reader'
 import { LookUpCard, type LookedUpIn } from './look-up'
 import { MARK_COLORS, MarkMenu, PickedMenu, WhyAfter, blankOf, cited, lastColor, markCss, readKey, rememberColor, type MarkColor, type Picked, type ReadActions } from './read-bar'
 import { offsetsIn, rangeOf, type PdfMark } from './pdf-pages'
@@ -146,7 +146,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const kept = was
     if (fromTop.current) box.scrollTop = 0
     fromTop.current = false
-    placed.current = !kept || !!takenFlash.current
+    placed.current = !kept || !!takenFlash.current || !!takenSection.current
     // Where `put` itself sent the page: any other scroll is the person's (keys, Find, a heading in the contents, the
     // scrollbar), and from then the place is theirs. Only the wheel and a press stopped it before, so a late put (the
     // pictures making the page tall enough) yanked the page back from where Find or a link had just taken it.
@@ -190,6 +190,8 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   const [flash, setFlash] = useState<string | null>(() => takeArticleFlash())
   // Opened on a highlight (a gem's link back): that wins over where you were.
   const takenFlash = useRef(flash)
+  // Opened on a section (a link to a place, ⌘K's "Copy link to this place"): that wins over where you were too.
+  const takenSection = useRef(takeArticleSection())
   const [hit, setHit] = useState<PdfMark | null>(null)
   // A link right-clicked in the article: its own rows in the menu.
   const [linkHit, setLinkHit] = useState<string | null>(null)
@@ -753,6 +755,33 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   // The words set again or a new size: the code block the copy button stood on has gone or moved; the next hover places it.
   useLayoutEffect(() => setCodeAt(null), [words, size])
   const [sectionHere, setSectionHere] = useState(-1)
+  // A link to a place: the article opens on that section's heading, and stays on it as its pictures come in and the
+  // page grows above it, until you scroll yourself.
+  useEffect(() => {
+    const box = scroller.current
+    const name = takenSection.current
+    const head = name ? heads.current.find((one) => one.textContent?.replace(/\s+/g, ' ').trim() === name) : null
+    if (!box || !head) return
+    takenSection.current = null
+    let ours = -1
+    const put = (): void => void (head.scrollIntoView({ block: 'start' }), (ours = box.scrollTop))
+    put()
+    const grows = new ResizeObserver(put)
+    if (body.current) grows.observe(body.current)
+    const stop = (): void => grows.disconnect()
+    const onScroll = (): void => void (Math.abs(box.scrollTop - ours) > 1 && stop())
+    box.addEventListener('scroll', onScroll, { passive: true })
+    box.addEventListener('wheel', stop, { passive: true })
+    box.addEventListener('pointerdown', stop)
+    return () => (stop(), box.removeEventListener('scroll', onScroll), box.removeEventListener('wheel', stop), box.removeEventListener('pointerdown', stop))
+  }, [outline])
+  // The section in view, for ⌘K's "Copy link to this place"; none above the first heading, where the page's link is the place.
+  useEffect(() => {
+    const name = outline[sectionHere]?.title
+    if (name) articlePlaces.set(href, name)
+    else articlePlaces.delete(href)
+  }, [href, outline, sectionHere])
+  useEffect(() => () => void articlePlaces.delete(href), [href])
   useEffect(() => {
     const box = scroller.current
     if (!box || !outline.length) return

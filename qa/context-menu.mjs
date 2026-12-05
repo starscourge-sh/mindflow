@@ -127,7 +127,7 @@ try {
   check('no PDF preview is drawn while the menu is open', (await h.locator('[data-pdf-peek-card]').count()) === 0 && (await menuUp()), `peek before the right-click: ${peekBefore}`)
   await h.screenshot({ path: `${SHOTS}/pdf-link-light.png` })
   await pick('copy-page')
-  check('"Copy link to this page" copies the page link', (await clipboard()).includes(`${src}#page=2`), await clipboard())
+  check('"Copy link to this place" copies the page link', (await clipboard()).includes(`${src}#page=2`), await clipboard())
   await rightClick(PDFLINK)
   await pick('default-app')
   check('"Open in the default app" opens a copy outside the app\'s folder, never the stored file', (await opened()).some((one) => /haligtree-drag\/.*\.pdf$/.test(one)) && !(await opened()).some((one) => /\/assets\//.test(one)), JSON.stringify(await opened()))
@@ -281,7 +281,7 @@ try {
   check('locked note: nothing that edits (no change page, no remove)', lockedRows.includes('open-page') && !lockedRows.includes('change-page') && !lockedRows.includes('unlink'), JSON.stringify(lockedRows))
   await h.screenshot({ path: `${SHOTS}/locked-dark.png` })
   await pick('copy-page')
-  check('locked note: "Copy link to this page" works', (await clipboard()).includes('#page=3'), await clipboard())
+  check('locked note: "Copy link to this place" works', (await clipboard()).includes('#page=3'), await clipboard())
   await h.$eval(".note-pane .ProseMirror", (el) => el.editor.setEditable(true))
   check('locked note: a right-click never follows the link', (await h.locator('.pdf-reader').count()) === 0)
 

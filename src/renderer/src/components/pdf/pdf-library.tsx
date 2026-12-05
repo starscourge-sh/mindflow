@@ -254,7 +254,7 @@ function Inspector({ one, onOpen }: { one: Book; onOpen: () => void }): React.JS
             </h3>
           </div>
           <Grows className="read-details-island mf-island">
-            <InYourNotes src={one.src} cited={read} empty="No note links here yet. Link a page from the reader with “Copy link to this page” and paste it in any note." />
+            <InYourNotes src={one.src} cited={read} empty="No note links here yet. Link a page from the reader with “Copy link to this place” and paste it in any note." />
             <BookMap src={one.src} title={titleOf(one)} cited={cited} />
           </Grows>
         </section>

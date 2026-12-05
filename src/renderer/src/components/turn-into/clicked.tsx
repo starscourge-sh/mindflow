@@ -336,7 +336,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
     const lines: Array<Line | false> = [
       { label: `Open at page ${page}`, data: "open-page", run: () => openPdf(src, name, page, undefined, false, cfi) },
       canSplit() && { label: "Open to the side", data: "aside", run: () => openPdf(src, name, page, undefined, true, cfi) },
-      { label: "Copy link to this page", data: "copy-page", run: () => copyText(cfi && href ? href : `${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ""}`, `Link to page ${page} copied: paste it in any note`) },
+      { label: "Copy link to this place", data: "copy-page", run: () => copyText(cfi && href ? href : `${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ""}`, `Link to page ${page} copied: paste it in any note`) },
       // An EPUB's link goes to its place, not a page number: a new number alone would not move it.
       linked && !!href && !cfi && {
         label: "Change page…", edits: true,
