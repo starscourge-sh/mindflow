@@ -64,10 +64,11 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 
 - M1 "not sure what versioning is for here" (clock on the Journal day bar, "Earlier versions of this day's page"): removed from the day bar. Done 5 Dec, waiting on a build check.
 - M2 "tasks feel like they are repeated on 2 different pages 'tasks' and 'journal's today page (you can leave week and month alone) so im thinking we make this journal page lean and remove this bit (relocate whatever would elevate 'home' to 'home')": Today's tasks, For tomorrow and Close the day off the Journal's Day page. Helper H.
-- M3 "maybe since its a journal page, user can see previous journal day logs? or something like that + plus maybe ... an a.i infered mood or something meter?": a maybe, in discussion with the owner. Not built.
+- M3 "maybe since its a journal page, user can see previous journal day logs? or something like that + plus maybe ... an a.i infered mood or something meter?": decided under "take the wheel" (5 Dec): earlier days built as "On this day" (a week, a month, a year ago, their own words), helper H after M2; no mood meter (the app would be judging their feelings).
 - M4 "inconsistent width of elements" (Week: Hal AI's paragraph narrower than the panels round it): on the panels' edges now. Done 5 Dec, build check waiting.
 - M5 "most of this is just naming task names?" (Hal AI's week paragraph): now asked for the two or three threads and what connects them, at most two notes named. Done 5 Dec, waiting on the real model.
 - M6 "ui bug, maybe we could move the sidebar toggle to the right of the expand/collapse button, then the group of buttons move right" (tabs crowd the traffic lights): Helper H.
+- M12 "files, recent and tags should just take me to the page, not show one or a few items in the sidebar": Files and Tags done 5 Dec (2da883945); Recent gets a page of its own, helper U.
 - M7 "whats this?" ("Give the week to one subject"): answered; the week's subject board.
 - M8 "why cant i remove an image" (week's subject board): a picture now has a take-off ×, with Undo. Done 5 Dec, build check waiting.
 - M9 "'your slower habits' ?": now "Your weekly and monthly habits, and your goals: still worth it?". Done 5 Dec.
