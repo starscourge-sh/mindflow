@@ -45,7 +45,9 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - D4 "what is 'filed' for" (on every row in a folder). Answered: a note's status once kept in a folder; inside the folder it says nothing. Drop it there: helper D.
 - D5 "change my mind here, keep the book look only on continue reading". Helper D.
 - D6 "why can i drag 'continue reading' into a split but i cant do that with normals". Helper D.
-- Q1 "how dificul would it be to support reading epubs?" Answered in chat, not started.
+- Q1 EPUB: "go on epub" (5 Dec). Helper R: read EPUBs in the app's own reader (paged, place by text position, highlights, contents, settings), then the page strip and cards.
+- S1 Stickers: "go, make sure experience is premium and delightful, reference the ui-references". Helper S: /sticker brings in the person's own picture (background removed on the Mac), dragged anywhere over the note, pinned beside its line.
+- E1 The flash after a drop, swept through every other drag in the app. Helper E.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
 ## Tonight (26 Nov)
