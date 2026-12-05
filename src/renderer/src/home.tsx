@@ -2832,7 +2832,7 @@ export function Home(): React.JSX.Element {
               toast(showWords(section, !on).said, () => void haligtree.setSettings({ sidebarShown: was }).then(() => chime(on ? 'off' : 'on')))
             }
             // What a right click on a place offers: go there (here or beside), move it, hide it, or bring back one hidden.
-            const placeMenu = (section: (typeof SECTIONS)[number], among: string[], /** As a top tab's panel: not a row in the sidebar's order, nor hidden from it. */ tab = false): RowItem[] => {
+            const placeMenu = (section: (typeof SECTIONS)[number], among: string[]): RowItem[] => {
               const on = shown.includes(section.id)
               const stays = section.id === 'home' || (on && shown.length === 1)
               const hidden = ordered.filter((one) => !shown.includes(one.id) && !OFF_SIDEBAR.includes(one.id))
@@ -2845,11 +2845,11 @@ export function Home(): React.JSX.Element {
                 // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
                 section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
                 'separator',
-                ...(tab ? [] : orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0)),
+                ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
                 'separator',
                 // Its other two homes, the ribbon and the top (place-homes.tsx), inline: never a submenu.
                 ...(narrow ? [] : moveItems(settings, section)),
-                !stays && !tab && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
+                !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
                 // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
                 hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
                 { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
@@ -2930,11 +2930,18 @@ export function Home(): React.JSX.Element {
               )}
               </Branches>
               )
-              // What the Writing row offered, kept: its right click (a new page, a new folder, Open…) on the panel's empty
-              // space, and a page or folder carried onto the space between or below the rows goes to Writing's top, as one
-              // let go on the row did. The panel runs to the sidebar's foot, so there is always room below to aim at.
+              // The panel's empty space: a right click there makes things in Writing, as Writing's own list and Finder's
+              // empty space do, and nothing about a row (no Writing row is there to open or move: the owner, 5 Dec, "does
+              // this make sense"). A page or folder carried onto the space between or below the rows goes to Writing's
+              // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
-                <RowMenu key={section.id} list items={() => placeMenu(section, among, true)}>
+                <RowMenu key={section.id} list items={[
+                  { island: 'New', rows: [
+                    { label: 'New page', run: () => addPage() },
+                    { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }
+                  ] },
+                  { island: 'Sidebar', rows: [{ label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }] }
+                ]}>
                   <div data-side-tab-tree={section.id} data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
                     {tree}

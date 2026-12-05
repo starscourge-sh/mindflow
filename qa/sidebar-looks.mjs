@@ -68,11 +68,16 @@ try {
     return { fav: left('[data-side-heading="pinned"]'), folder: left('[data-side-tab-panel="articles"] [data-side-folder]') }
   })
   check('Writing\'s folders start on the edge Favorites\' heading keeps, not indented under nothing', edges.fav != null && edges.folder != null && Math.abs(edges.fav - edges.folder) <= 2, JSON.stringify(edges))
-  // A first-timer looking for "New folder" right-clicks the empty space under the tree: Writing's own menu.
+  // A first-timer looking for "New folder" right-clicks the empty space under the tree: what can be made there, and
+  // nothing about a Writing row that is not there (the owner, 5 Dec, of "Open" and "Move to ribbon" there: "does this
+  // make sense"). A line's name runs on into its keycap ("New folder⌃⌘N"), so lines are found by how they start.
   const panel = await h.locator('[data-side-tab-panel="articles"]').boundingBox()
   await h.mouse.click(panel.x + panel.width / 2, panel.y + panel.height - 8, { button: 'right' })
-  await menuLine(h, 'New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
-  check('a right click under Writing\'s tree offers “New page” and “New folder”', await menuLine(h, 'New folder').isVisible() && await menuLine(h, 'New page').isVisible())
+  const line = (start) => h.getByRole('menuitem', { name: new RegExp(`^${start}`) })
+  await line('New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
+  check('a right click under Writing\'s tree offers “New page” and “New folder”', await line('New folder').isVisible() && await line('New page').isVisible())
+  const rowLines = await h.$$eval('[role="menuitem"]', (all) => all.map((one) => one.textContent.trim()).filter((name) => /^(Open|Move to|Hide from)/.test(name)))
+  check('and none of a row\'s lines: no “Open”, “Open in…”, “Move to ribbon” or “Move to sidebar”', rowLines.length === 0, rowLines.join(' | '))
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
 
