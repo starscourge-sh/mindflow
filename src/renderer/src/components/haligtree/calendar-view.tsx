@@ -844,7 +844,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
         </Tip>}
         {/* Day · Week · Month, then ← → Today: the Journal's own group (periods-view.tsx PeriodSteps), the one tab bar and
             the one way of stepping, so going between the two pages nothing changes its look; first on the bar, where every page keeps its tabs (the user, 23 Nov). */}
-        <PeriodSteps calendar unit={unit} scale={mode} scales={['day', 'week', 'month']} short={tight} onScale={(to) => (to !== mode && chime('tap'), setAdd(null), glideTo({ mode: to as Mode, anchor }))} atNow={onToday} go={(by) => (by === 0 ? today() : step(by))} />
+        <PeriodSteps calendar unit={unit} scale={mode} scales={['month', 'week', 'day']} short={tight} onScale={(to) => (to !== mode && chime('tap'), setAdd(null), glideTo({ mode: to as Mode, anchor }))} atNow={onToday} go={(by) => (by === 0 ? today() : step(by))} />
         <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
         {/* Grows into the room the controls leave, rather than pushing them onto a line of their own. */}
         <div className="@container/title mr-auto flex min-w-0 flex-1 basis-0 flex-col">

@@ -215,7 +215,7 @@ export function calendarPalette(toCalendar: (day: string) => void): { actions: A
   return {
     actions: [
       goTo,
-      ...(['day', 'week', 'month'] as const).filter((one) => one !== mode).map((one): Action => ({ label: `${one.charAt(0).toUpperCase()}${one.slice(1)} view`, hint: 'The Calendar', keys: one.charAt(0).toUpperCase(), own: true, run: () => calendar.setMode(one) })),
+      ...(['month', 'week', 'day'] as const).filter((one) => one !== mode).map((one): Action => ({ label: `${one.charAt(0).toUpperCase()}${one.slice(1)} view`, hint: 'The Calendar', keys: one.charAt(0).toUpperCase(), own: true, run: () => calendar.setMode(one) })),
       { label: 'Go to today', hint: 'The Calendar', keys: 'T', own: true, run: () => calendar.go(dayKey()) },
       {
         label: 'New timed task…', hint: 'Type: new 3pm call the bank', typed: true, own: true, cue: null, run: () => {},

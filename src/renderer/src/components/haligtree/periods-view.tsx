@@ -59,9 +59,9 @@ function ScaleSwitch({ scale, onScale, scales, short, name, keyed }: { scale: Sc
     // The Journal's floats at the pane's foot, as Tasks' Today, Upcoming and Later do (the owner, 1 Dec); the Calendar's
     // stays in its bar, beside the controls that go with it.
     keyed ? <TabChips<Scale> name={name} data="cal-view" quiet
-      tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: short ? one.key : one.label, tip: `${one.label}  ${one.key}` }))}
+      tabs={scales.map((value) => SCALES.find((one) => one.value === value)!).map((one) => ({ value: one.value, label: short ? one.key : one.label, tip: `${one.label}  ${one.key}` }))}
       value={scale} onChange={onScale} />
-    : <FloatingSwitch><TabChips<Scale> name={name} float tabs={SCALES.filter((one) => scales.includes(one.value)).map((one) => ({ value: one.value, label: one.label }))} value={scale} onChange={onScale} /></FloatingSwitch>
+    : <FloatingSwitch><TabChips<Scale> name={name} float tabs={scales.map((value) => SCALES.find((one) => one.value === value)!).map((one) => ({ value: one.value, label: one.label }))} value={scale} onChange={onScale} /></FloatingSwitch>
   )
 }
 
