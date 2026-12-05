@@ -47,6 +47,9 @@ const measure = (w, scope) => w.evaluate((scope) => {
         return
       }
       if (node.nodeType !== 1) return
+      // A row's picture tile (note-list.tsx `Lead`) is its mark, whatever is drawn in it: a person's face is an
+      // aria-hidden picture (avatar.tsx) and was skipped, so a quote's row read from its words, 48px in (Gems, 5 Dec).
+      if (node !== el && node.matches('[data-row-mark]')) { const r = node.getBoundingClientRect(); if (seen(r)) best = Math.min(best, r.left); return }
       const style = getComputedStyle(node)
       if (style.visibility === 'hidden' || +style.opacity === 0 || style.display === 'none' || node.matches('[data-highlight], [aria-hidden=true]:not(svg), .sr-only, [data-folder-page-fold]')) return
       // A tile, chip or pill drawn around a mark starts where its fill or border does.
