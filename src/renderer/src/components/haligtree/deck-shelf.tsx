@@ -1,5 +1,5 @@
 import { WholeLines } from './whole-lines'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
@@ -32,7 +32,7 @@ import { useReading } from '@/lib/reads-in'
 import { EASE, still } from '@/lib/motion'
 import { PileEdges } from './deck-pile'
 import { OnceHint } from './page-hint'
-import { useLetGoOnUndo } from './sortable'
+import { TileCell, TileGrid, useSorting } from './sortable'
 import { quoted } from '../../../../main/clip'
 import { heroAround, heroOpen } from '@/lib/hero'
 
@@ -95,15 +95,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   const own = useOwnDecks()
   const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
   const compact = useToolbarCompact()
-  const [dragging, setDragging] = useState<string | null>(null)
-  const [over, setOver] = useState<string | null>(null)
-  // Let go on a new place, the decks stay in the order they were dropped in until the saved order comes back: put
-  // down at once, they stood in the old order for a moment and then jumped to the new one (the owner, 5 Dec: "it first
-  // flashes back to its original position And THEN moved"). Whatever the book says next is the truth again.
-  const [landed, setLanded] = useState<string[] | null>(null)
-  const savedTops = own ? ownOrder(own.filter((deck) => deck.depth === 0), study.place).map((one) => one.tag).join() : ''
-  useEffect(() => setLanded(null), [savedTops])
-  useLetGoOnUndo(() => setLanded(null))
   const sets = useLive(() => call<{ name: string; tag: string }[]>('sets:list'), [] as { name: string; tag: string }[], [], ['item'])
   // The deck whose settings are open, beside its pocket or row.
   const [sheet, setSheet] = useState<{ tag: string; name: string; at: HTMLElement } | null>(null)
@@ -200,20 +191,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   const settingsSheet = sheet && <DeckSettings key={sheet.tag} tag={sheet.tag} name={sheet.name} at={sheet.at} study={study} onClose={() => setSheet(null)} />
   const many = tops.length > MANY
   // At most POCKETS on show at once, the most due first: a big collection reads better in the List, which the fold offers.
-  // While a deck is dragged over another, the others make room live: the dragged one stands where it would land.
-  const preview = (list: OwnDeck[]): OwnDeck[] => {
-    if (!dragging && landed) {
-      const at = new Map(landed.map((tag, index) => [tag, index]))
-      return [...list].sort((a, b) => (at.get(a.tag) ?? landed.length) - (at.get(b.tag) ?? landed.length))
-    }
-    if (!dragging || !over || dragging === over) return list
-    const moving = list.find((one) => one.tag === dragging)
-    const rest = list.filter((one) => one.tag !== dragging)
-    const at = rest.findIndex((one) => one.tag === over)
-    if (!moving || at < 0) return list
-    return [...rest.slice(0, at + (list.indexOf(moving) < list.findIndex((one) => one.tag === over) ? 1 : 0)), moving, ...rest.slice(at + (list.indexOf(moving) < list.findIndex((one) => one.tag === over) ? 1 : 0))]
-  }
-  const shown = preview((many ? tops.filter((deck) => deck.made || deck.active > 0) : tops).slice(0, POCKETS))
+  const shown = (many ? tops.filter((deck) => deck.made || deck.active > 0) : tops).slice(0, POCKETS)
   const folded = tops.filter((deck) => !shown.includes(deck))
   // The first time a deck has a card due, what "due" means, once, just over the decks and their counts.
   const dueHint = <OnceHint name="deck-due" when={own.some((deck) => deck.due > 0) || (shelves ?? []).some((shelf) => shelf.due > 0)} />
@@ -267,19 +245,17 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
         onClick={() => (allHeld ? startDeck(shelf.name, shelf.name, true) : (chime('riffle'), onStudy(deckTag(shelf.name))))} />
     )
   })
-  // Dropped on another deck, a deck takes its place and the rest move along; the order is kept.
-  // Dropped anywhere on the decks (the dragged one itself stands where it will land): the order shown while dragging is kept.
-  const drop = (): void => {
-    const order = preview(tops).map((one) => one.tag)
+  // Let go on another deck's place, it takes that place and the rest move along (TileGrid, the way every list carries);
+  // the decks not on show keep their places after these.
+  const carried = [...shown, ...(allTags ? folded : [])]
+  const drop = (order: string[]): void => {
     const was = tops.map((one) => one.tag)
-    setDragging(null)
-    setOver(null)
-    if (order.join() === was.join()) return
-    setLanded(order)
-    void call('decks:order', order).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
+    const next = [...order, ...was.filter((tag) => !order.includes(tag))]
+    if (next.join() === was.join()) return
+    void call('decks:order', next).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
   }
   const tile = (deck: OwnDeck): React.JSX.Element => (
-    <DeckTile key={deck.tag} id={deck.tag} own drag={deck.depth === 0 ? { over: false, lifted: dragging === deck.tag, start: () => setDragging(deck.tag), enter: () => dragging && deck.tag !== dragging && setOver(deck.tag), end: () => (setDragging(null), setOver(null)), drop } : undefined} name={deckName(deck)} title={deckTitle(deck.tag, own.map((one) => one.tag))} due={deck.due} fresh={deck.fresh} all={deck.cards} held={0} cover={null} shapes={shapes} sample={deck.sample}
+    <DeckTile key={deck.tag} id={deck.tag} own name={deckName(deck)} title={deckTitle(deck.tag, own.map((one) => one.tag))} due={deck.due} fresh={deck.fresh} all={deck.cards} held={0} cover={null} shapes={shapes} sample={deck.sample}
       kids={own.filter((one) => one.tag.startsWith(`${deck.tag}-`) && one.depth === deck.depth + 1).length} open={kidsOpen.has(deck.tag)} onKids={() => openKids(deck.tag)} items={(at) => ownItems(deck, at)}
       renaming={renaming === deck.tag} onNamed={named}
       onClick={() => (deck.cards ? (chime('riffle'), onStudy(deck.tag)) : (chime('open'), onPaste(deck.tag, true)))} />
@@ -293,8 +269,9 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       {/* Pockets: squarish tiles, 2 to 4 across by width; each studies when clicked, its actions in its ⋯ menu and on right-click. */}
       <div data-deck-grid className={GRID}>
         {fresh}
-        {shown.map(tile)}
-        {allTags && folded.map(tile)}
+        <TileGrid items={carried} keyOf={(deck) => deck.tag} onMove={drop} lifted={(tag) => { const deck = own.find((one) => one.tag === tag); return deck ? tile(deck) : null }}>
+          {(decks) => decks.map((deck) => <TileCell key={deck.tag} id={deck.tag}>{tile(deck)}</TileCell>)}
+        </TileGrid>
         {sharedTiles}
       </div>
       {folded.length > 0 && (
@@ -359,22 +336,22 @@ function NamingTile({ inside, onDone }: { inside?: string; onDone: (words: strin
  * "+N sub-decks" when it has them. The whole tile studies it; everything else
  * is in its ⋯ menu and on right-click.
  */
-function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, cover, shapes, kids, open, onKids, items, onClick, renaming = false, onNamed, sample = '' }: {
+function DeckTile({ id, own = false, name, title, due, fresh, all, held, cover, shapes, kids, open, onKids, items, onClick, renaming = false, onNamed, sample = '' }: {
   /** Its first card's question, written on the top card's ruled face. */ sample?: string
-  id: string; own?: boolean; /** A top deck of your own drags to a new place among the others. */ drag?: { over: boolean; lifted: boolean; start: () => void; enter: () => void; end: () => void; drop: () => void }; name: string; title: string; due: number; fresh: number; all: number; held: number; cover: string | null; shapes: boolean
+  id: string; own?: boolean; name: string; title: string; due: number; fresh: number; all: number; held: number; cover: string | null; shapes: boolean
   kids: number; open: boolean; onKids: () => void; /** Its one menu, from ⋯ and from a right click; given the pocket, so its settings open beside it. */ items: (at: () => HTMLElement | null) => RowItem[]; onClick: () => void
   /** Its name being changed where it stands. */ renaming?: boolean; onNamed?: (words: string | null) => void
 }): React.JSX.Element {
   void title
   const box = useRef<HTMLDivElement | null>(null)
+  // A deck carried among the others (TileGrid) slides by the carry's own moves: motion's glide waits until it settles.
+  const sorting = useSorting()
   return (
     <RowMenu items={() => items(() => box.current)}>
-      {/* Laid out by motion: when a dragged deck passes over, the others slide to make room (at once with motion off). */}
-      <motion.div ref={box} layout={!still()} transition={{ duration: 0.2, ease: EASE }} role="button" tabIndex={0} data-deck={own ? `#${id}` : id} {...(own ? { 'data-own-deck': id } : {})} onClick={(event) => (all ? heroOpen(event, onClick) : onClick())}
+      {/* Laid out by motion: a deck made, deleted or moved from its menu, the others glide to their new places (at once with motion off). */}
+      <motion.div ref={box} layout={!still() && !sorting} transition={{ duration: 0.2, ease: EASE }} role="button" tabIndex={0} data-deck={own ? `#${id}` : id} {...(own ? { 'data-own-deck': id } : {})} onClick={(event) => (all ? heroOpen(event, onClick) : onClick())}
         onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), onClick())}
-        {...(drag && !renaming ? { draggable: true, onDragStart: (event: React.DragEvent) => (event.dataTransfer.effectAllowed = 'move', event.dataTransfer.setData('text/plain', `#${id}`), drag.start()),
-          onDragEnter: drag.enter, onDragOver: (event: React.DragEvent) => event.preventDefault(), onDragEnd: drag.end, onDrop: (event: React.DragEvent) => (event.preventDefault(), drag.drop()) } : {}) as Record<string, unknown>}
-        className={`mf-pile min-w-0 cursor-pointer self-start text-left outline-none active:scale-[0.985] motion-reduce:active:scale-100 ${drag?.lifted ? 'opacity-40' : ''}`}>
+        className="mf-pile min-w-0 cursor-pointer self-start text-left outline-none active:scale-[0.985] motion-reduce:active:scale-100">
         {/* The deck as a pile: its edges under the top card, more as it grows, one standing proud when some are due. */}
         <PileEdges cards={all} due={due} />
         <div data-pile-top className="mf-pile-top mf-metal mf-metal-hover @container flex flex-col gap-1.5 overflow-hidden rounded-[6px] p-3.5">

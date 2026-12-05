@@ -3,7 +3,7 @@ import { dragWords } from '@/lib/drag-words'
 import { createPortal, flushSync } from 'react-dom'
 import { DndContext, DragOverlay, type AutoScrollOptions, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
-import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { cubicBezier, motion } from 'motion/react'
 import { EASE, EASING, spring, still } from '@/lib/motion'
 import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
@@ -1096,4 +1096,51 @@ export function ShelfRow({ id, glide, className, children }: { id: string; glide
   )
   if (!glide) return row
   return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={sorting ? undefined : glide} transition={spring.moderate} className={className}>{row}</motion.div>
+}
+
+/**
+ * Tiles in a grid (Review's decks), carried the way every list carries (item 32, 5 Dec): the tile lifts into the hand
+ * as a picture of itself, the others slide aside to open its place, and let go it glides from under the pointer into
+ * that place before the tile there shows again. Before, the decks used the browser's own drag: the picture in the hand
+ * was the system's, which vanished the instant it was let go while the tile popped in at its place.
+ * `lifted` draws the picture in the hand; `onMove` gets the new order of the tiles in this grid.
+ */
+export function TileGrid<T>({ items, keyOf, onMove, lifted, children }: { items: T[]; keyOf: (item: T) => string; onMove?: (order: string[]) => void; lifted: (id: string) => ReactNode; children: (items: T[]) => ReactNode }): React.JSX.Element {
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
+  const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const [held, setHolding] = useState<string | null>(null)
+  if (!onMove) return <>{children(items)}</>
+  const onDragEnd = ({ active, over }: DragEndEvent): void => {
+    landed()
+    setHolding(null)
+    if (!over || over.id === active.id) return chime('stay')
+    const order = arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id)))
+    // Kept in the new order until the saved one comes back, so it never stands in the old order for a frame.
+    setHeld(order)
+    onMove(order)
+  }
+  return (
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} autoScroll={OWN_SCROLL}
+      onDragStart={({ active }) => (chime('lift'), lifting(), setHolding(String(active.id)))} onDragEnd={onDragEnd} onDragCancel={() => (landed(), setHolding(null), chime('stay'))}>
+      <SortableContext items={keys} strategy={rectSortingStrategy}>
+        <Sorting.Provider value={sorting}>{children(shown)}</Sorting.Provider>
+      </SortableContext>
+      <Overlay dropAnimation={still() ? null : SETTLE}>{held && <div data-tile-lifted="" className="pointer-events-none">{lifted(held)}</div>}</Overlay>
+    </DndContext>
+  )
+}
+
+/** While a carry in a grid is under way or settling: what glides by itself (motion's layout) stays still. */
+export const useSorting = (): boolean => useContext(Sorting)
+
+/** One tile of a TileGrid: its place, which slides aside as another is carried over it, faint while it is in the hand. */
+export function TileCell({ id, className, children }: { id: string; className?: string; children: ReactNode }): React.JSX.Element {
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, transition: still() ? null : { duration: 220, easing: EASING } })
+  return (
+    <div ref={setNodeRef} data-sortable-id={id} {...attributes} {...listeners} tabIndex={-1} role={undefined} data-tile-held={isDragging || undefined}
+      className={`min-w-0 self-start ${isDragging ? 'opacity-30' : ''} ${className ?? ''}`}
+      style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined, transition }}>
+      {children}
+    </div>
+  )
 }
