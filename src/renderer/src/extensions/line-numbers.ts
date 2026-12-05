@@ -305,7 +305,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       // Its first line: the block itself, or the first words inside one counted whole (a callout, a table).
       const first = row.matches("p, h1, h2, h3, h4, h5, h6, li") ? row : (row.querySelector<HTMLElement>("p, h1, h2, h3, h4, h5, h6, pre") ?? row)
       // By what holds it and what it is: a quote's or a callout's words may be set apart from the page's.
-      const kind = `${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
+      // The note's first line is its title, set larger (haligtree-editor.scss, `p:first-child`): a kind of its own, or
+      // every paragraph under it took the title's line height and its number stood half a line low.
+      const kind = `${row === view.dom.firstElementChild ? "title:" : ""}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
       let line = kinds.get(kind)
       if (!line) {
         const text = first.tagName === "LI" ? (first.querySelector<HTMLElement>("p") ?? first) : first.tagName === "PRE" ? (first.querySelector<HTMLElement>("code") ?? first) : first
