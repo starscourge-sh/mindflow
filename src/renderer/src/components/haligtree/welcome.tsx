@@ -38,8 +38,8 @@ import {
   cue, seeded, starterOf, typed, useScript, type Beat, type Box, type Kind, type Part
 } from './welcome-reel'
 import { APP_NAME } from '../../../../main/name'
-import { BookMini, ColourChoices, CoverChoices, SidebarChoices } from './welcome-yours'
-import { pickSidebar, SIDEBAR_DEFAULT } from '@/lib/sidebar-looks'
+import { BookOnGround, ColourChoices, CoverChoices, SidebarChoices } from './welcome-yours'
+import { lookOf, pickSidebar } from '@/lib/sidebar-looks'
 import { pickBookColor, type Hue } from '@/lib/books'
 import type { Settings } from '@/lib/haligtree'
 
@@ -625,8 +625,8 @@ export function Welcome(): React.JSX.Element | null {
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (target?.closest?.('input, textarea, [contenteditable="true"]')) return
-      // A focused button answers its own Enter and Space.
-      const button = target?.closest?.('button') && (event.key === 'Enter' || event.key === ' ')
+      // A focused button answers its own Enter and Space; a choice just picked (a radio, Make it yours) answers only Space, so ↵ goes on.
+      const button = target?.closest?.('button') && (event.key === ' ' || (event.key === 'Enter' && !target.closest('[role="radio"]')))
       if (button) return
       if (event.key === 'Escape') {
         // Esc puts the box away if it is up, or settles a chapter that is
@@ -1839,7 +1839,7 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
   const turn = (to: number): void => void (setAt((yoursAt = to)), chime('page'))
   const theme = useRef<Theme | null>(null)
   // What each page started with, put back by its “Skip this step”: the usual, on a first run.
-  const [was] = useState(() => ({ theme: currentTheme(), sidebar: { ...SIDEBAR_DEFAULT } }))
+  const [was] = useState(() => ({ theme: currentTheme() }))
   const settings = useLive(haligtree.settings, null as Settings | null)
   const book = useShelf()?.books.find((one) => one.current)
   const kept = useRef<{ settings: Settings | null; hue: Hue | null | undefined }>({ settings: null, hue: undefined })
@@ -1860,7 +1860,7 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
     } else if (at === 1 && before) {
       if (book && kept.current.hue !== undefined && book.color !== kept.current.hue) pickBookColor(book, kept.current.hue)
       void haligtree.setSettings({ frameGrain: before.frameGrain, darkFrame: before.darkFrame })
-    } else if (at === 2) pickSidebar(was.sidebar)
+    } else if (at === 2 && before) pickSidebar({ ...lookOf(before), holds: 'everything' })
     else if (at === 3 && before) void haligtree.setSettings({ coverStyle: before.coverStyle, coverTorn: before.coverTorn, progressBars: before.progressBars })
     more()
   }
@@ -1874,7 +1874,7 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
       <div key="ready" data-yours-step="ready" className="flex min-h-0 flex-1 flex-col">
         <Words tag={tag} title={page.title} still={!play} done>{page.line}</Words>
         <motion.div className="flex min-h-0 flex-1 items-center-safe justify-center pb-3" initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.5, ease: ENTER, delay: 0.15 }}>
-          <BookMini big />
+          <BookOnGround big />
         </motion.div>
       </div>
     )
@@ -1888,7 +1888,7 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
       </motion.div>
     </>}>
       <motion.div className="flex w-[min(38rem,46vw)] items-start justify-center" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: ENTER, delay: 0.2 }}>
-        <BookMini />
+        <BookOnGround />
       </motion.div>
     </Split>
   )

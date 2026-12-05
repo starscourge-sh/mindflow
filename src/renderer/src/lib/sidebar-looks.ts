@@ -1,31 +1,40 @@
 import { useSyncExternalStore } from 'react'
+import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
 /**
  * The sidebar's three looks, as the welcome's Make it yours asks them: what it holds ("Everything in the sidebar" or
  * "Notes first"), which side it sits, and whether it is an island of its own or inset on the window.
  *
- * TODO(helper L): these three settings are being built by helper L on another branch (work list L1, 5 Dec). Until
- * they land, this adapter only holds the welcome's picks in memory so its previews follow them, and writes NOTHING.
- * When L's keys are in Settings, `read` takes them from `haligtree.settings()` and `pick` calls
- * `haligtree.setSettings` with them; the welcome needs no other change.
+ * Side and style are Settings' own: “Sidebar side” (sidebarSide) and “Sidebar style” (sidebarOnWindow, inset when on).
+ * TODO(helper L): what it holds is helper L's “Sidebar look” (sidebarLook, set through place-homes.tsx pickLook), on
+ * L's branch and not on main yet. Until it lands, `holds` is kept in memory only, so the welcome's preview follows it,
+ * and writes nothing. Once it is merged: read it from settings.sidebarLook ('haligtree' is 'everything', 'notes' is
+ * 'notes') and pick it with pickLook; the welcome needs no other change.
  */
 export type SidebarLook = { holds: 'everything' | 'notes'; side: 'left' | 'right'; style: 'island' | 'inset' }
 
-export const SIDEBAR_DEFAULT: SidebarLook = { holds: 'everything', side: 'left', style: 'island' }
-
-let now: SidebarLook = SIDEBAR_DEFAULT
+let holds: SidebarLook['holds'] = 'everything'
 const told = new Set<() => void>()
 
-/** Whether the picks are kept anywhere yet (false until helper L's settings land). */
-export const SIDEBAR_SAVED = false
-
 export function pickSidebar(patch: Partial<SidebarLook>): void {
-  now = { ...now, ...patch }
-  // For a probe: what was picked, while nothing is kept.
-  ;(window as unknown as { haligtreeSidebarPicks?: SidebarLook }).haligtreeSidebarPicks = now
-  told.forEach((tell) => tell())
+  if (patch.side || patch.style) void haligtree.setSettings({ ...(patch.side ? { sidebarSide: patch.side } : {}), ...(patch.style ? { sidebarOnWindow: patch.style === 'inset' } : {}) })
+  if (patch.holds && patch.holds !== holds) {
+    holds = patch.holds
+    // For a probe: what was picked, while it is not kept.
+    ;(window as unknown as { haligtreeSidebarHolds?: string }).haligtreeSidebarHolds = holds
+    told.forEach((tell) => tell())
+  }
 }
 
+/** The look as Settings has it now (side, style), with what it holds. */
+export const lookOf = (settings: Settings | null): SidebarLook => ({
+  holds,
+  side: settings?.sidebarSide === 'right' ? 'right' : 'left',
+  style: settings?.sidebarOnWindow === false ? 'island' : 'inset'
+})
+
 export function useSidebarLook(): SidebarLook {
-  return useSyncExternalStore((tell) => (told.add(tell), () => void told.delete(tell)), () => now)
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  useSyncExternalStore((tell) => (told.add(tell), () => void told.delete(tell)), () => holds)
+  return lookOf(settings)
 }

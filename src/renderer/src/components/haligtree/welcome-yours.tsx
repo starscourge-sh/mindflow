@@ -60,7 +60,7 @@ export function ColourChoices(): React.JSX.Element | null {
   )
 }
 
-/** The three sidebar looks, each drawn small: what it holds, its side, island or inset. Nothing is kept yet (lib/sidebar-looks.ts). */
+/** The three sidebar looks, each drawn small: what it holds, its side, inset or island (lib/sidebar-looks.ts: side and style are Settings' own; what it holds waits on helper L). */
 export function SidebarChoices(): React.JSX.Element {
   const look = useSidebarLook()
   const pick = <K extends keyof SidebarLook>(key: K) => (id: string): void => pickSidebar({ [key]: id } as Partial<SidebarLook>)
@@ -83,8 +83,8 @@ export function SidebarChoices(): React.JSX.Element {
       <Group name="Style">
         <Choices label="Sidebar style" min="9rem" on={(id) => id === look.style} pick={pick('style')}
           options={[
-            { id: 'island', label: 'Island', show: <Win sideCard right={look.side === 'right'} className="absolute inset-1.5" /> },
-            { id: 'inset', label: 'Inset', show: <Win right={look.side === 'right'} className="absolute inset-1.5" /> }
+            { id: 'inset', label: 'Inset', show: <Win right={look.side === 'right'} className="absolute inset-1.5" /> },
+            { id: 'island', label: 'Island', show: <Win sideCard right={look.side === 'right'} className="absolute inset-1.5" /> }
           ]} />
       </Group>
     </div>
@@ -126,6 +126,19 @@ export function CoverChoices(): React.JSX.Element | null {
 }
 
 // --- the book, small -------------------------------------------------------------
+
+/** The painting the little book is shown on, as Arc shows its window on a painted canvas: Turner's Norham Castle, public domain (assets/painted/SOURCES.txt). */
+const GROUND = PAINTED.find((one) => one.url.includes('norham')) ?? PAINTED[0]
+
+/** The little book, on a painted ground: a real object on a canvas, never a bare box on the page. */
+export function BookOnGround({ big = false }: { big?: boolean }): React.JSX.Element {
+  return (
+    <div data-book-ground="" className={`relative isolate overflow-hidden rounded-[18px] p-[5%] shadow-(--mf-panel-shadow) ${big ? 'w-[min(56rem,100%,calc((100vh-21rem)*1.45))]' : 'w-full'}`}>
+      <GrainFill cover={GROUND} large shade="none" />
+      <div className="relative flex justify-center"><BookMini big={big} /></div>
+    </div>
+  )
+}
 
 const COVERS = { painted: PAINTED, paper: DRAWINGS, gradients: GRADIENTS } as const
 const TINTS = ['var(--tt-color-text-blue)', 'var(--tt-color-text-pink)', 'var(--tt-color-text-green)']
