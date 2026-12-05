@@ -781,8 +781,12 @@ async function learnBlur(url: string): Promise<void> {
   }
 }
 
-/** The page whose cover is being moved, and where it is now (0 to 100): shared by the drag and the painting under it. */
-let moving: { page: string; y: number } | null = null
+/**
+ * The page whose cover is being moved, and where it is now (0 to 100): shared by the drag and the painting under it.
+ * `saving`: “Save position” pressed, the picture held where it was put until the saved settings come back with it;
+ * let go at once, it showed at its old place for a moment and then jumped to the new one.
+ */
+let moving: { page: string; y: number; saving?: boolean } | null = null
 const movers = new Set<() => void>()
 const setMoving = (next: typeof moving): void => ((moving = next), movers.forEach((tell) => tell()))
 const onMoving = (tell: () => void): (() => void) => (movers.add(tell), () => void movers.delete(tell))
@@ -899,14 +903,17 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
   const { settings } = useScenery()
   const box = useRef<HTMLDivElement>(null)
   const on = now?.page === page
+  const saving = on && !!now?.saving
+  const kept = settings?.pageCovers?.[page]?.y
+  useEffect(() => void (saving && kept === now?.y && setMoving(null)), [saving, kept, now?.y])
   useEffect(() => {
-    if (!on) return
+    if (!on || saving) return
     const esc = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), setMoving(null)))
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [on])
+  }, [on, saving])
   useEffect(() => () => void (moving?.page === page && setMoving(null)), [page])
-  if (!on || !settings) return null
+  if (!on || saving || !settings) return null
   const start = (event: React.PointerEvent<HTMLDivElement>): void => {
     if ((event.target as HTMLElement).closest('button')) return
     const el = box.current!
@@ -924,7 +931,7 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
   }
   const save = (): void => {
     const y = Math.round(moving!.y)
-    setMoving(null)
+    setMoving(y === settings.pageCovers?.[page]?.y ? null : { page, y, saving: true })
     keepCover(settings, page, { ...settings.pageCovers?.[page], y }, 'Cover position saved')
   }
   return (
