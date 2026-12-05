@@ -40,7 +40,9 @@ export function ChapterCards({ book, title, outline, page, marks, onKeep, onGo, 
   // "Table of Contents" on page 52).
   const here = useMemo(() => chapterRange(outline, page, pages, [page, Math.min(pages, page + 1)]), [outline, page, pages])
   const [range, setRange] = useState(here)
-  const moved = here.from !== range.from || here.to !== range.to
+  // Read on into another chapter (another contents entry), not the same one laid out again: closing a pane or turning
+  // to one column moves its pages (p. 10 became p. 12) without leaving it. With no contents, the pages on screen.
+  const moved = here.title || range.title ? here.title !== range.title : here.from !== range.from || here.to !== range.to
   const nameOf = (one: typeof range): string => (one.title ? `${quoted(one.title, 80)}` : one.from === one.to ? `page ${label(one.from)}` : `pages ${label(one.from)} and ${label(one.to)}`)
   const named = nameOf(range)
   const span = range.to - range.from + 1
