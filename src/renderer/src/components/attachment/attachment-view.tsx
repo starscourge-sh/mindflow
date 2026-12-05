@@ -19,9 +19,7 @@ import { PdfSide, usePdfOutline, type RailTab } from "@/components/pdf/pdf-rail"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 import { chime } from "@/lib/sound"
 import { isNodeSelected } from "@/extensions/selected-nodes"
-import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe, transcriptOf } from "@/lib/transcribe"
-import { bubblesOf } from "@/lib/bubbles"
-import { playAt } from "@/extensions/line-cards"
+import { hasWords, heardOf, isTranscribing, onTranscribing, stopTranscribing, transcribe } from "@/lib/transcribe"
 import { Orb } from "@/components/haligtree/orb"
 import { SoundPlayer, VideoPlayer, soundTitle } from "@/components/haligtree/sound-player"
 import { FileText as File, FileText } from "@/components/ui/icons"
@@ -261,7 +259,10 @@ function QuietRecording(props: NodeViewProps): React.JSX.Element {
   )
 }
 
-/** A recording: the one sound player (sound-player.tsx) in a card like a file's, its transcript under it. */
+/**
+ * A recording: the one sound player (sound-player.tsx) in a card like a file's, its words under it as plain paragraphs
+ * (lib/transcribe.ts), labelled "Transcript"; their times are behind “Show with times” in the note's menu.
+ */
 function AudioBlock(props: NodeViewProps): React.JSX.Element {
   const { src, name } = props.node.attrs
   const selected = isNodeSelected(props)
@@ -281,8 +282,6 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
     return () => window.removeEventListener("haligtree:transcribe-page", run)
   }, [src]) // eslint-disable-line react-hooks/exhaustive-deps
   const worded = hasWords(props.editor, src)
-  // With words: two tabs under the card, your own writing as it is, or the transcript as speech bubbles.
-  const [tab, setTab] = useState<"thoughts" | "transcript">("thoughts")
   const noWords = !listening && !worded && props.editor.isEditable ? (
     <>
       <span>No transcript</span>
@@ -301,21 +300,6 @@ function AudioBlock(props: NodeViewProps): React.JSX.Element {
         <SoundPlayer src={src} name={soundTitle(name, null)} length={length} onLength={learn} onPlaying={setPlaying}
           status={status && <span data-no-words className="flex min-w-0 items-center gap-1.5">{status}</span>} />
       </div>
-      {worded && !listening && (
-        <div data-voice-tabs contentEditable={false} className="flex flex-col gap-2 pt-1.5">
-          <div role="tablist" className="flex items-center gap-1 text-xs">
-            {(["thoughts", "transcript"] as const).map((one) => (
-              <button key={one} type="button" role="tab" aria-selected={tab === one} data-voice-tab={one} onMouseDown={(event) => event.preventDefault()} onClick={() => setTab(one)}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground active:scale-[0.97]">
-                {one === "thoughts" ? "My thoughts" : "Transcript"}
-              </button>
-            ))}
-          </div>
-          {/* The bubbles take the plain lines' place while they show: the same words are never on the page twice. */}
-          {tab === "transcript" && <style>{`.ProseMirror [data-words-of="${CSS.escape(src)}"] { display: none; }`}</style>}
-          {tab === "transcript" && <Bubbles lines={transcriptOf(props.editor, src)} play={(at) => playAt(props.editor.view.dom as HTMLElement, src, at)} />}
-        </div>
-      )}
     </NodeViewWrapper>
   )
 }
@@ -540,33 +524,3 @@ function CardFace({ src, name }: { src: string; name: string }): React.JSX.Eleme
   )
 }
 
-/** Shown a page at a time: 300 bubbles stay quick, the rest one press away. */
-const PAGE = 60
-
-/**
- * A transcript as speech bubbles (lib/bubbles.ts): split where the speaker
- * paused, each with its time, which plays the recording from there.
- */
-function Bubbles({ lines, play }: { lines: string[]; play: (at: number) => void }): React.JSX.Element {
-  const key = lines.join("\n")
-  const bubbles = useMemo(() => bubblesOf(key ? key.split("\n") : []), [key])
-  const [shown, setShown] = useState(PAGE)
-  const left = bubbles.length - shown
-  return (
-    <div data-bubbles className="mf-more flex max-h-80 flex-col items-start gap-1.5 overflow-y-auto pr-1">
-      {bubbles.slice(0, shown).map((one, i) => (
-        <button key={i} type="button" data-bubble onMouseDown={(event) => event.preventDefault()} onClick={() => one.at !== null && play(one.at)}
-          className="max-w-[85%] cursor-pointer rounded-2xl rounded-tl-md bg-muted/70 px-3 py-1.5 text-left text-control transition-colors hover:bg-muted active:scale-[0.99]">
-          {one.at !== null && <span className="mr-1.5 text-xs tabular-nums text-muted-foreground">{clock(one.at)}</span>}
-          {one.text}
-        </button>
-      ))}
-      {left > 0 && (
-        <button type="button" data-more-bubbles onMouseDown={(event) => event.preventDefault()} onClick={() => setShown((now) => now + PAGE)}
-          className="cursor-pointer rounded-full px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-          Show {Math.min(PAGE, left)} more ({left} left)
-        </button>
-      )}
-    </div>
-  )
-}

@@ -1465,7 +1465,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Writing" title="Voice notes">
-          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, each line with its time." more="Made on this Mac by its own speech recognition; nothing is sent anywhere. Off, “Transcribe” on a recording (its cc button, its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words speech dictation dictate speech to text speech recognition captions"
+          <Setting title="Transcribe voice notes as you record them" note="A recording's words are written under it as soon as you keep it, as plain paragraphs, a new one at each long pause." more="Made on this Mac by its own speech recognition; nothing is sent anywhere. “Show with times” in the note's menu puts when each paragraph was said beside it. Off, “Transcribe” on a recording (its cc button, its right-click menu, or ⌘K) does it when you ask." keywords="voice note recording audio transcribe transcript words speech dictation dictate speech to text speech recognition captions"
             below={<TranscribeSample on={settings.transcribeAsYouRecord === true} />}>
             <Switch checked={settings.transcribeAsYouRecord === true} onCheckedChange={(transcribeAsYouRecord) => set({ transcribeAsYouRecord })} />
           </Setting>

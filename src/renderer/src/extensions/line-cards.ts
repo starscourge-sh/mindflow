@@ -7,7 +7,7 @@ import { lineCard, termLines } from "../../../main/study"
 import { cardListOf } from "../../../main/card-lists"
 import { openPdf } from "@/components/pdf/pdf-reader"
 import { labelFor } from "@/components/pdf/pdf-labels"
-import { isAudio } from "@/lib/transcribe"
+import { clock, isAudio, spokenOf } from "@/lib/transcribe"
 import { glideWay } from "@/lib/motion"
 import { changedSpan, linesTyped } from "@/lib/text-edit"
 import { lineText } from "@/lib/note-size"
@@ -94,12 +94,45 @@ function marks(doc: ProseMirrorNode): Marked {
   let heard = false
   doc.descendants((node, pos) => {
     if (node.type.name === "codeBlock") return false
-    if (isAudio(node)) return void ((audio = String(node.attrs.src)), (heard = true))
+    if (isAudio(node)) return void ((audio = String(node.attrs.src)), (heard = true), spokenMarks(doc, node, pos, found))
     if (!node.isTextblock) return true
     lineMarks(node, pos, audio, video, pdf, found)
     return false
   })
   return { set: DecorationSet.create(doc, found), facts: { video, pdf, audio: heard } }
+}
+
+/**
+ * A recording's words under it (lib/transcribe.ts `wordsAfter` reads them the same way): the paragraphs straight after
+ * it, as many as it kept. Drawn in quiet ink and labelled "Transcript", so they never pass for words you typed; with
+ * “Show with times” on, each is led by the time it starts, which plays the recording from there.
+ */
+function spokenMarks(doc: ProseMirrorNode, node: ProseMirrorNode, pos: number, found: Decoration[]): void {
+  const spoken = spokenOf(node)
+  if (!spoken.length) return
+  const src = String(node.attrs.src)
+  const run: { pos: number; size: number }[] = []
+  let at = pos + node.nodeSize
+  for (let next = doc.resolve(at).nodeAfter; next?.type.name === "paragraph" && next.textContent.trim() && run.length < spoken.length; next = doc.resolve(at).nodeAfter) {
+    run.push({ pos: at, size: next.nodeSize })
+    at += next.nodeSize
+  }
+  run.forEach((one, i) => {
+    found.push(Decoration.node(one.pos, one.pos + one.size, { class: `mf-transcript-line is-spoken${i === 0 ? " is-first" : ""}`, "data-words-of": src }))
+    if (node.attrs.times) found.push(Decoration.widget(one.pos + 1, spokenTime(spoken[i].at, src), { side: -1, key: `spoken-time-${spoken[i].at}-${src}`, ignoreSelection: true }))
+  })
+}
+
+/** A paragraph's time, "0:12", before its words: plays the recording from there. */
+const spokenTime = (seconds: number, src: string) => (): HTMLElement => {
+  const span = document.createElement("span")
+  span.className = "mf-time-link mf-spoken-time"
+  span.contentEditable = "false"
+  span.dataset.seconds = String(seconds)
+  span.dataset.audio = src
+  span.dataset.titleTip = "Play the recording from here"
+  span.textContent = clock(seconds)
+  return span
 }
 
 /**
@@ -305,6 +338,12 @@ export const LineCards = Extension.create<{ source: () => string | null }>({
               return true
             },
             click: (view, event) => {
+              // A paragraph's time under a recording (“Show with times”): drawn, never typed, so it is caught here.
+              const time = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".mf-spoken-time")
+              if (time && event.button === 0 && time.dataset.audio) {
+                event.preventDefault()
+                return playAt(view.dom, time.dataset.audio, Number(time.dataset.seconds))
+              }
               const at = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".mf-line-card")
               if (!at || event.button !== 0) return false
               event.preventDefault()

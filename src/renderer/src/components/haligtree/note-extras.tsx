@@ -56,6 +56,7 @@ import { Check, Link as Link2, ListTodo as ListChecks, Tag as Tags, Type, X } fr
 import { quoted } from '../../../../main/clip'
 import { makeQuestions } from './note-questions'
 import type { Editor } from '@tiptap/core'
+import { showTimes, timesShown } from '@/lib/transcribe'
 import { EXPORTS, exportDocument } from '@/lib/export'
 import { host } from '@/lib/host'
 
@@ -764,10 +765,21 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
       </div>
     )
   }
+  // “Show with times”: offered only on a note whose recordings have their words under them (lib/transcribe.ts), read as
+  // the menu opens; on, each paragraph of those words is led by when it was said. Kept with the note, never an Undo step.
+  const [timed, setTimed] = useState<{ on: boolean } | null>(null)
+  const readTimed = (): void => setTimed(timesShown(pageEditor()))
+  const toggleTimes = (): void => {
+    const editor = pageEditor()
+    if (!editor || !timed) return
+    showTimes(editor, !timed.on)
+    setTimed({ on: !timed.on })
+  }
   const readLines: Line[] = [
     { label: 'Read', hint: vim ? 'Read it through; Vim and ⌘L to edit; L opens its links in place' : 'Read it through; ⌘L to edit; L opens its links in place', run: () => (chime('open'), setReading(true)) },
     { label: 'Read it to me', hint: 'Aloud, in your Mac’s voice, each word lit as it is said; Esc stops it', run: readFront },
-    ...(board ? [{ label: 'Board view', hint: 'Its lines as cards on a board', run: board.toggle, keys: '⌥⌘B', on: board.on }] : [])
+    ...(board ? [{ label: 'Board view', hint: 'Its lines as cards on a board', run: board.toggle, keys: '⌥⌘B', on: board.on }] : []),
+    ...(timed ? [{ label: 'Show with times', hint: 'Each paragraph of a recording’s words led by when it was said', run: toggleTimes, on: timed.on }] : [])
   ]
   const lookExtra = (
     <>
@@ -843,7 +855,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 <button type="button" aria-label="Details" aria-pressed={detailsOut} onClick={() => showDetails(!detailsOut, inPane)} className={`${TOOL} @[34rem]/head:w-auto @[34rem]/head:gap-1.5 @[34rem]/head:px-1.5 @[34rem]/head:text-xs ${detailsOut ? 'bg-accent text-foreground' : ''}`}><AliveIcon icon={LayoutSidebarRightIcon} size={16} /><span className="hidden @[34rem]/head:inline">Details</span></button>
               </Tip>
             )}
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} onOpenChange={(open) => open && readTimed()}>
               <Tip label="More">
                 <DropdownMenuTrigger asChild>
                   <button type="button" aria-label="More" className={TOOL}><AliveIcon icon={DotsHorizontalIcon} size={16} /></button>

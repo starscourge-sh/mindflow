@@ -8,14 +8,47 @@ import { tidySpeech } from "@/lib/fillers"
 import { num } from '../../../main/dates'
 
 /**
- * A voice note into words (main/transcribe.ts, on this Mac). The words land
- * under the recording as plain lines, each starting with its time, "[0:12]",
- * which plays the recording from there (extensions/line-cards.ts). Plain
- * lines, so search finds them, they quote, Look Up reads them and they can
- * become cards like any others.
+ * A voice note into words (main/transcribe.ts, on this Mac). The words land under the recording as plain paragraphs,
+ * a new one where the speaker paused, with no times in them (the owner, 3 Dec: "it dumps the text in there with
+ * timestaps and speaker ids - this is not polished or clean"). Each paragraph's time is kept on the recording itself
+ * (its `transcript`), so “Show with times” in the note's menu can show them, and a time still plays it from there.
+ * Plain paragraphs, so search finds them, they quote, Look Up reads them and they can become cards like any others.
  */
 type Segment = { text: string; start: number; end: number }
 type Transcript = { segments: Segment[]; text: string } | { error: { code: string; message: string } } | { stopped: true }
+/** One paragraph of a transcript, as it was written under the recording, and when in the recording it starts. */
+export type Spoken = { at: number; text: string }
+
+/** A pause this long between sentences, in seconds, starts a new paragraph. */
+const PARAGRAPH_PAUSE = 2
+/** A paragraph this many words long ends at its next sentence, pause or not. */
+const PARAGRAPH_WORDS = 110
+
+/** The sentences heard, as paragraphs: a new one at each long pause, or once one has run long. */
+export function paragraphsOf(segments: Segment[], tidy: (text: string) => string = (text) => text): Spoken[] {
+  const out: Spoken[] = []
+  let words = 0
+  segments.forEach((one, i) => {
+    const text = tidy(one.text).trim()
+    if (!text) return
+    const before = segments[i - 1]
+    const last = out[out.length - 1]
+    if (last && before && one.start - before.end < PARAGRAPH_PAUSE && words < PARAGRAPH_WORDS) {
+      last.text += ` ${text}`
+      words += text.split(/\s+/).length
+    } else {
+      out.push({ at: one.start, text })
+      words = text.split(/\s+/).length
+    }
+  })
+  return out
+}
+
+/** A recording's paragraphs as kept on it (empty for one never turned into words, or one written the old timed way). */
+export const spokenOf = (node: ProseMirrorNode | null | undefined): Spoken[] => {
+  const kept = node?.attrs.transcript
+  return Array.isArray(kept) ? kept.filter((one): one is Spoken => !!one && typeof one.text === "string" && typeof one.at === "number") : []
+}
 
 /** What a failed transcription says with no internet. */
 export const OFFLINE = "This Mac needs the internet to make out these words. Connect, then press “Transcribe” again"
@@ -50,7 +83,7 @@ export const isAudio = (node: ProseMirrorNode | null | undefined): boolean =>
   node?.type.name === "attachment" && /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(String(node.attrs.name || node.attrs.src || ""))
 
 /** "75" as "1:15", the way a time is written in a line. */
-const clock = (seconds: number): string => {
+export const clock = (seconds: number): string => {
   const whole = Math.floor(seconds)
   const [h, m, s] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60]
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`
@@ -94,22 +127,37 @@ const placeOf = (editor: Editor, src: string): { pos: number; node: ProseMirrorN
   return found
 }
 
-/** A line led by a time, "[0:03] ...": a transcript's line. */
+/** A line led by a time, "[0:03] ...": a transcript's line, as one was written before 5 Dec. */
 const TIMED = /^\[(?:\d{1,2}:)?\d{1,2}:[0-5]\d\]/
 
-/** The recording's own transcript: the run of timed lines straight after it (empty where it has none). */
-const wordsAfter = (editor: Editor, src: string): { from: number; to: number; lines: ProseMirrorNode[] } | null => {
+/**
+ * The recording's own words: the paragraphs straight after it, as many as it kept (line-cards.ts reads them the same
+ * way to set them apart), or, for one written before 5 Dec, the run of timed lines after it. Empty where it has none.
+ */
+const wordsAfter = (editor: Editor, src: string): { from: number; to: number; lines: ProseMirrorNode[]; pos: number; node: ProseMirrorNode } | null => {
   const place = placeOf(editor, src)
   if (!place) return null
   const { doc } = editor.state
   const from = place.pos + place.node.nodeSize
   const lines: ProseMirrorNode[] = []
   let to = from
-  for (let next = doc.resolve(to).nodeAfter; next?.type.name === "paragraph" && TIMED.test(next.textContent); next = doc.resolve(to).nodeAfter) {
+  const kept = spokenOf(place.node).length
+  const counts = (next: ProseMirrorNode): boolean => next.type.name === "paragraph" && (kept ? lines.length < kept && !!next.textContent.trim() : TIMED.test(next.textContent))
+  for (let next = doc.resolve(to).nodeAfter; next && counts(next); next = doc.resolve(to).nodeAfter) {
     lines.push(next)
     to += next.nodeSize
   }
-  return { from, to, lines }
+  return { from, to, lines, ...place }
+}
+
+/** Put a recording's words under it, in place of the ones it had, and keep their times on it. */
+const writeWords = (editor: Editor, src: string, spoken: Spoken[], lines?: ProseMirrorNode[]): void => {
+  const now = wordsAfter(editor, src)
+  if (!now || editor.isDestroyed) return
+  const { schema } = editor.state
+  const nodes = lines ?? spoken.map((one) => schema.nodes.paragraph.create(null, schema.text(one.text)))
+  const tr = editor.state.tr.replaceWith(now.from, now.to, nodes).setNodeMarkup(now.pos, undefined, { ...now.node.attrs, transcript: spoken })
+  editor.view.dispatch(tr.scrollIntoView())
 }
 
 /** Turn the recording into words, written under it; words it had already are replaced in place, with Undo. */
@@ -118,14 +166,17 @@ export async function transcribe(editor: Editor, src: string): Promise<void> {
   busy.add(src)
   tell()
   try {
+    // Under test a probe says what was heard (`window.haligtreeHeard`, sentences with their times): no recording is
+    // read, no helper is started and no sound device is opened.
+    const heardInTest = window.api.testRun ? (window as { haligtreeHeard?: Segment[] }).haligtreeHeard : undefined
     let wav: Uint8Array | undefined
     try {
-      wav = (await wavOf(src)) ?? undefined
+      wav = heardInTest ? undefined : ((await wavOf(src)) ?? undefined)
     } catch {
       return refuse("This recording could not be read for words")
     }
     if (halted.has(src)) return toast("Stopped", undefined, "info")
-    const result = await window.api.haligtree<Transcript>("transcribe", src, wav)
+    const result = heardInTest ? { segments: heardInTest, text: "" } : await window.api.haligtree<Transcript>("transcribe", src, wav)
     if ("stopped" in result || halted.has(src)) return toast("Stopped", undefined, "info")
     // Off the internet, a Mac that cannot make out words on its own (or has not yet fetched the language's words,
     // once) fails with Apple's own message: said plainly instead.
@@ -134,28 +185,19 @@ export async function transcribe(editor: Editor, src: string): Promise<void> {
     const had = wordsAfter(editor, src)
     if (!had) return
     if (!result.segments.length) return refuse("No words were heard in this recording", "info")
-    const { schema } = editor.state
-    const line = (one: Segment, text: string): ProseMirrorNode => schema.nodes.paragraph.create(null, schema.text(`[${clock(one.start)}] ${text}`))
     // Ums, uhs and doubled words out, by rules (Settings, "Tidy transcripts"); the words as said kept for Undo.
     const tidy = (await haligtree.settings()).tidyTranscripts !== false
-    const said = result.segments.map((one) => line(one, one.text))
-    const lines = tidy ? result.segments.map((one) => line(one, tidySpeech(one.text))) : said
-    const tidied = lines.some((one, i) => one.textContent !== said[i].textContent)
-    editor.view.dispatch(editor.state.tr.replaceWith(had.from, had.to, lines).scrollIntoView())
+    const said = paragraphsOf(result.segments)
+    const spoken = tidy ? paragraphsOf(result.segments, tidySpeech) : said
+    const tidied = spoken.map((one) => one.text).join("\n") !== said.map((one) => one.text).join("\n")
+    const was = { spoken: spokenOf(had.node), lines: had.lines }
+    writeWords(editor, src, spoken)
     chime("saved")
-    const heard = result.segments.length === 1 ? "A line" : `${num(result.segments.length)} lines`
+    const heard = spoken.length === 1 ? "A paragraph" : `${num(spoken.length)} paragraphs`
     // Undo here puts back the words exactly as said, wherever the note has moved since.
-    const asSaid = (): void => {
-      const now = wordsAfter(editor, src)
-      if (now && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.replaceWith(now.from, now.to, said))
-    }
-    if (!had.lines.length) return toast(tidied ? `${heard} of words under the recording, without the ums and repeats. Undo keeps them as said` : `${heard} of words, under the recording. A time plays it from there`, tidied ? asSaid : undefined, "success")
+    if (!had.lines.length) return toast(tidied ? `${heard} of words under the recording, without the ums and repeats. Undo keeps them as said` : `${heard} of words, under the recording`, tidied ? () => writeWords(editor, src, said) : undefined, "success")
     // Transcribed again: the words it had are put back by Undo, wherever the note has moved since.
-    const undo = (): void => {
-      const now = wordsAfter(editor, src)
-      if (now && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.replaceWith(now.from, now.to, had.lines))
-    }
-    toast(`${heard} of words, in place of the recording's old ones`, undo, "success")
+    toast(`${heard} of words, in place of the recording's old ones`, () => writeWords(editor, src, was.spoken, was.lines), "success")
   } catch {
     refuse("The words could not be made out. Try again")
   } finally {
@@ -166,10 +208,7 @@ export async function transcribe(editor: Editor, src: string): Promise<void> {
   }
 }
 
-/** The recording's transcript as its lines' words ("[0:12] …"), for its Transcript tab. */
-export const transcriptOf = (editor: Editor, src: string): string[] => wordsAfter(editor, src)?.lines.map((line) => line.textContent) ?? []
-
-/** The recording has its words under it already: the line after it starts with a time. */
+/** The recording has its words under it already. */
 export const hasWords = (editor: Editor, src: string): boolean => {
   return !!wordsAfter(editor, src)?.lines.length
 }
@@ -182,3 +221,32 @@ export const transcribePage = (): void => void window.dispatchEvent(new Event("h
 
 /** A recording just kept is turned into words as soon as its block is on the page, when Settings says so. */
 export const wantsWords = async (): Promise<boolean> => (await haligtree.settings()).transcribeAsYouRecord === true
+
+/** The recordings in a note whose words are under them (or one of them, by its address), with “Show with times” on or off. */
+const withWords = (editor: Editor, src?: string): { pos: number; on: boolean }[] => {
+  const found: { pos: number; on: boolean }[] = []
+  editor.state.doc.descendants((node, pos) => {
+    if (isAudio(node) && spokenOf(node).length && (!src || node.attrs.src === src)) found.push({ pos, on: !!node.attrs.times })
+    return !node.isAtom
+  })
+  return found
+}
+
+/** Whether the note has recordings with their words under them, and whether all of them show their times. */
+export const timesShown = (editor: Editor | null): { on: boolean } | null => {
+  const found = editor && !editor.isDestroyed ? withWords(editor) : []
+  return found.length ? { on: found.every((one) => one.on) } : null
+}
+
+/**
+ * “Show with times”: each paragraph of a recording's words led by when it was said, which plays it from there
+ * (extensions/line-cards.ts draws them). For every recording in the note, or one. Kept with the note, never an Undo step.
+ */
+export function showTimes(editor: Editor, on: boolean, src?: string): void {
+  const found = withWords(editor, src)
+  if (!found.length) return
+  const tr = editor.state.tr
+  found.forEach(({ pos }) => tr.setNodeAttribute(pos, "times", on))
+  editor.view.dispatch(tr.setMeta("addToHistory", false))
+  chime(on ? "slide" : "fold")
+}

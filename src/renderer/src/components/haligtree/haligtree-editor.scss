@@ -5098,6 +5098,24 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
 .tiptap.ProseMirror.haligtree-editor .mf-transcript-line .mf-time-link {
   margin-right: 0.15em;
 }
+/* Written by the app from the recording, not typed: named once over its first paragraph, never in the words. */
+.tiptap.ProseMirror.haligtree-editor .mf-transcript-line.is-first::before {
+  content: "Transcript";
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: var(--text-meta, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--mf-muted);
+  user-select: none;
+  pointer-events: none;
+}
+/* “Show with times”: each paragraph led by its time, a little apart from its words. */
+.tiptap.ProseMirror.haligtree-editor .mf-transcript-line .mf-spoken-time {
+  margin-right: 0.6em;
+  font-size: 0.9em;
+  user-select: none;
+}
 
 /* "Listening… · Stop" in a recording's status place while its words are made out. */
 .tiptap-attachment-listening {

@@ -96,6 +96,25 @@ export const Attachment = Node.create({
         rendered: false,
         parseHTML: () => false,
       },
+      // A recording's words, as the paragraphs written under it and when each starts (lib/transcribe.ts): what marks
+      // those paragraphs as its transcript, and the times “Show with times” shows beside them.
+      transcript: {
+        default: null,
+        parseHTML: (element) => {
+          try {
+            return JSON.parse(element.getAttribute("data-transcript") ?? "null")
+          } catch {
+            return null
+          }
+        },
+        renderHTML: ({ transcript }) => (Array.isArray(transcript) && transcript.length ? { "data-transcript": JSON.stringify(transcript) } : {}),
+      },
+      // “Show with times” in the note's menu: its paragraphs each led by the time they start, which plays it from there.
+      times: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-times"),
+        renderHTML: ({ times }) => (times ? { "data-times": "" } : {}),
+      },
       // A spoken entry's recording kept after its words (spoken-entry.tsx): one quiet line, "Recording · 2:14",
       // never a player in the page.
       quiet: {

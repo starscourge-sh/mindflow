@@ -1135,15 +1135,12 @@ export const meaningChoices = [
 
 // --- Voice notes ------------------------------------------------------------------
 
-const SAID = [
-  { at: '0:00', words: 'Pick up eggs on the way home.' },
-  { at: '0:03', words: 'And call Mum about Sunday.' }
-]
+const SAID = ['Pick up eggs on the way home, and the bread if they have it.', 'And call Mum about Sunday.']
 
 /**
  * "Transcribe voice notes as you record them", shown: a recording just kept,
- * then (on) the Orb listening and its words coming in under it, each line
- * led by its time, as a note shows them. Off, the recording stays as it is.
+ * then (on) the Orb listening and its words coming in under it as plain
+ * paragraphs, labelled, as a note shows them. Off, the recording stays as it is.
  */
 export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
   const [stage, setStage] = useState<'kept' | 'listening' | 'words'>(on ? 'words' : 'kept')
@@ -1172,10 +1169,11 @@ export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
           <span className="truncate">Voice note 31 Oct 15.51</span>
         </div>
         {stage === 'listening' && <Orb state="listening" label="Listening…" />}
+        {stage === 'words' && <p className="text-meta font-semibold text-muted-foreground">Transcript</p>}
         {stage === 'words' && SAID.map((line, i) => (
-          <motion.p key={line.at} initial={still() ? false : { opacity: 0, y: 4, filter: 'blur(3px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ delay: i * 0.35, duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
+          <motion.p key={line} initial={still() ? false : { opacity: 0, y: 4, filter: 'blur(3px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ delay: i * 0.35, duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }}
             className="text-control text-muted-foreground">
-            <span className="mr-1 text-[var(--tt-brand-color-500)] underline decoration-current/35 underline-offset-2 tabular-nums">[{line.at}]</span>{line.words}
+            {line}
           </motion.p>
         ))}
       </div>

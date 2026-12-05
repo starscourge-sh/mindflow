@@ -267,6 +267,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/caption/i, Type],
   // A recording into words: someone speaking, never the cc of a video's captions.
   [/^transcribe/i, Speech],
+  // A recording's words with the times they were said beside them, or not (lib/transcribe.ts).
+  [/^(show with|hide the) times$/i, Clock],
   [/^play from start$|^play$/i, Play],
   [/^save a copy$/i, Download],
   // Where notes come in from: each source by what it is, before any word in its name is read as an action.

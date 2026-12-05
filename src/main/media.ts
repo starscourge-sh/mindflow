@@ -178,7 +178,7 @@ function mediaIn(body: string | null): Found[] {
   } catch {
     return []
   }
-  type Part = { words: string; timed?: boolean } | { node: 'image' | 'attachment'; src: string; name: string; size: number; caption: string }
+  type Part = { words: string; timed?: boolean } | { node: 'image' | 'attachment'; src: string; name: string; size: number; caption: string; /** A recording's words, as kept on it (renderer lib/transcribe.ts). */ said?: string }
   const parts: Part[] = []
   if (typeof doc === 'string') {
     // Words kept as Markdown (an import never opened): a picture is ![..](src), a file [name](src).
@@ -195,7 +195,8 @@ function mediaIn(body: string | null): Found[] {
     const walk = (node: Doc): void => {
       if (node.type === 'image' || node.type === 'attachment') {
         const attrs = node.attrs ?? {}
-        parts.push({ node: node.type, src: String(attrs.src ?? ''), name: String(attrs.name ?? ''), size: Number(attrs.size) || 0, caption: [attrs.caption, attrs.alt, attrs.title].filter((one) => typeof one === 'string' && one).join(' ') })
+        const said = Array.isArray(attrs.transcript) ? (attrs.transcript as { text?: unknown }[]).map((one) => String(one?.text ?? '')).join('\n') : ''
+        parts.push({ node: node.type, src: String(attrs.src ?? ''), name: String(attrs.name ?? ''), size: Number(attrs.size) || 0, caption: [attrs.caption, attrs.alt, attrs.title].filter((one) => typeof one === 'string' && one).join(' '), ...(said ? { said } : {}) })
         return
       }
       if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') {
@@ -216,9 +217,9 @@ function mediaIn(body: string | null): Found[] {
     seen.add(part.src)
     const before = parts.slice(0, at).reverse().find((one) => 'words' in one) as { words: string } | undefined
     const after = parts.slice(at + 1).find((one) => 'words' in one) as { words: string } | undefined
-    // A recording's transcript: the lines under it that start with a time ("[0:12] …"), as transcribe.ts writes them.
-    const said: string[] = []
-    if (kind === 'audio') for (let next = at + 1; next < parts.length; next++) {
+    // A recording's transcript: its words as kept on it, or (written before 5 Dec) the lines under it that start with a time ("[0:12] …").
+    const said: string[] = part.said ? [part.said] : []
+    if (kind === 'audio' && !said.length) for (let next = at + 1; next < parts.length; next++) {
       const line = parts[next]
       if (!('words' in line) || !line.timed) break
       said.push(line.words)

@@ -24,7 +24,7 @@ import { lookAtSelected } from "@/components/image/image-look"
 import { monoAt, paintAt } from "@/components/image/image-menu"
 import type { Tear } from "@/lib/painted"
 import { startCaption } from "@/extensions/caption"
-import { isAudio, transcribe } from "@/lib/transcribe"
+import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
 import { host, said } from "@/lib/host"
 import { listDirection } from "@/lib/menu-keys"
@@ -695,6 +695,15 @@ export function BlockMenu({
             <button type="button" data-transcribe onClick={() => at(() => void transcribe(editor, String(thing?.attrs.src ?? "")))}>
               <MenuGlyph label="Transcribe" />
               <span className="tiptap-slash-menu-title">Transcribe</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {/* Its words' times, as the note's own menu has them for every recording in it (lib/transcribe.ts). */}
+        {recording && spokenOf(thing).length > 0 && matches(thing?.attrs.times ? "Hide the times" : "Show with times") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-transcript-times onClick={() => at(() => showTimes(editor, !thing?.attrs.times, String(thing?.attrs.src ?? "")))}>
+              <MenuGlyph label="Show with times" />
+              <span className="tiptap-slash-menu-title">{thing?.attrs.times ? "Hide the times" : "Show with times"}</span>
             </button>
           </DropdownMenuItem>
         ) : null}
