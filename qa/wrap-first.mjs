@@ -139,7 +139,8 @@ try {
     if (now.kind === 'journal') check(`the journal says ${book.journal.days} days`, page.words.includes(`on ${book.journal.days} days`), page.words.slice(0, 200))
     check(`${now.kind}: "Copy as picture" and "Save as picture…" are there`, await h.locator('[data-wrap-copy]').isVisible() && await h.locator('[data-wrap-save]').isVisible())
   }
-  check('the last page is the figures, the › greyed', kinds.at(-1) === 'figures' && await h.locator('button[aria-label="Next page"]').isDisabled(), kinds.join(' > '))
+  // The figures, then (while the next span is still ahead) one goal for it, written on the last page (the owner, 4 Dec).
+  check('the figures, then the goal for next time last, the › greyed', kinds.at(-2) === 'figures' && kinds.at(-1) === 'next' && await h.locator('button[aria-label="Next page"]').isDisabled(), kinds.join(' > '))
   check('lines, the journal and the figures are among the pages (the sandbox month holds all three)', ['lines', 'journal', 'figures'].every((one) => kinds.includes(one)), kinds.join(' > '))
 
   // Back once, by ‹.

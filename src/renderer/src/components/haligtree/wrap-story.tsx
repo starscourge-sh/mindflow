@@ -335,22 +335,22 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures' | 'next'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures', next: 'Next'
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures'
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures', next: 'A goal for next time'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'hours', 'focus', 'sites', 'plan', 'figures']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'hours', 'focus', 'sites', 'plan', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
 const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
@@ -382,7 +382,56 @@ const kindsOf = (f: Facts): Kind[] => {
     plan: f.planRows.length > 0
   }
   const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
-  return ORDER.filter((one) => one === 'intro' || one === 'figures' || kept.has(one))
+  // The last page asks for one goal for the span after this one, as a bank's year in review asks for next year's
+  // (the owner, 4 Dec); only while that span is still ahead, never for one already gone.
+  return ORDER.filter((one) => one === 'intro' || one === 'figures' || (one === 'next' && nextOf(f).end >= dayKey()) || kept.has(one))
+}
+
+/** The span after this digest's: its last day and its name ("next week", "January", "2027"). */
+function nextOf(f: Pick<Facts, 'period' | 'to'>): { end: string; name: string } {
+  const start = dayjs(f.to).add(1, 'day')
+  return { end: start.endOf(f.period).format('YYYY-MM-DD'), name: f.period === 'week' ? 'next week' : f.period === 'month' ? start.format('MMMM') : start.format('YYYY') }
+}
+
+/** The last page: one goal for the next span, written in place and kept in Goals, due the span's last day. */
+function NextGoal({ f }: { f: Facts }): React.JSX.Element {
+  const next = nextOf(f)
+  const [title, setTitle] = useState('')
+  const [kept, setKept] = useState<string | null>(null)
+  const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
+  const keep = async (): Promise<void> => {
+    const name = title.trim()
+    if (!name) return chime('nope')
+    const id = await haligtree.newGoal(name, next.end, null, `Set at the end of ${f.name}'s digest`)
+    if (!id) return (chime('nope'), void toast('The goal was not saved: try again'))
+    chime('saved')
+    setKept(name)
+    toast(`A goal for ${next.name}: it is in Goals`, () => void haligtree.dropGoal(id).then(() => setKept(null)))
+  }
+  const due = dayjs(next.end).format('D MMMM')
+  return (
+    <>
+      <Label>Next</Label>
+      <div className="my-auto max-w-[30em]">
+        <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one goal for {next.name}?</p>
+        {kept ? (
+          <div data-wrap-next-kept>
+            <Hand text={kept} className="text-[2em] leading-[1.2] text-pretty" />
+            <div className="mt-[0.8em]"><Note>Kept in Goals, due {due}. Log a step whenever you take one.</Note></div>
+          </div>
+        ) : (
+          <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
+            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one goal for ${next.name}`}
+              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-35 focus:border-current/70"
+              style={{ ...ROLE.lead, fontSize: '1.5em', transition: 'border-color 200ms var(--mf-ease)' }} />
+            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35"
+              style={{ background: 'var(--wp-red)' }}>Keep it</button>
+          </form>
+        )}
+        {!kept && <div className="mt-[1em]"><Note>It goes to Goals, due {due}.</Note></div>}
+      </div>
+    </>
+  )
 }
 
 /** `worst`: worst-case facts laid over the real ones, taken only under test (break-ui). */
@@ -1621,6 +1670,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           rows={rows.map((row) => ({ name: cut(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
       })
     }
+    case 'next':
+      return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })
     case 'own':
       // From the old month slideshow, kept (work list 303): one whole sentence of your own, set large, nothing else.
       return sheet({

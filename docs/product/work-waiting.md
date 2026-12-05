@@ -277,7 +277,7 @@ You said "yes to all". These are the biggest; they change how the app is organis
 
 ## 3. You asked, not done yet
 
-- **Idea, not yet a go (4 Dec): the digest ends by asking for a goal for the next period.** Owner: "wraps/digests end with asking if ill have a goal for the next period? e.g how banks may give you a 2026 wrapped then ask you of your number 1 money goal for 2027". Waiting for the owner's go.
+- **[done 5 Dec: the digest's last page, "Your one goal for December?", keeps it in Goals due the span's last day; qa/wrap-first 54/0] The digest ends by asking for a goal for the next period.** Owner: "wraps/digests end with asking if ill have a goal for the next period? e.g how banks may give you a 2026 wrapped then ask you of your number 1 money goal for 2027".
 
 - **[done 25 Nov] "Last tab wins"** for quick capture's source: when you started typing on one page and finished on another, credit the tab you were on when you saved.
 - **[done 25 Nov] Apps and links you capture from**, as a stat (opt-in): which apps you are in when you capture, and which pages, never when the browser is in a private window. A clear switch that says exactly what is recorded.
