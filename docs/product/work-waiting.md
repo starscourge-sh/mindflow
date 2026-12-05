@@ -55,7 +55,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - L4 Done 5 Dec (the app was right: the rows glide to the saved order within 0.3 s; the probe aimed too early). After ⌘Z the folder page draws its folders in a different order from the saved one until one is picked up (folder-tree-drag fails about one run in two). Any agent.
 - A5 Done 5 Dec. "Coloured icons" off left the Favorites guide's compass green; the two app icons were on tiles of different sizes and the gold leaves drawn smaller.
 - Q3 Done 5 Dec. "do we support aliasing? [[|]]": yes, [[Note|words]] typed by hand shows only the words (qa/zz-alias.mjs).
-- R2 An EPUB's contents column cuts long titles short ("D. OCTAVI…", "TIBERIUS NERO…"): seen in the Caesars frame 5 Dec. Any agent.
+- R2 Done 5 Dec (titles wrap in full, all-capital chapters set as a contents page sets them, the column never under 240px). An EPUB's contents column cuts long titles short ("D. OCTAVI…", "TIBERIUS NERO…"): seen in the Caesars frame 5 Dec. Any agent.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
 ## Tonight (26 Nov)
