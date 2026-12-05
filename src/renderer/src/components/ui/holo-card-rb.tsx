@@ -658,6 +658,9 @@ export default function HoloCard({
         gl.deleteTexture(texture);
         gl.deleteBuffer(buffer);
         gl.deleteProgram(program);
+        // Hand the surface back once the card has left the page (never on the dev double mount, which keeps the
+        // canvas): a kept one counts against Chrome's 16, and past them it drops the oldest live one, Home's covers.
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

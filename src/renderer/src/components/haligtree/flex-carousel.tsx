@@ -308,6 +308,9 @@ export default function FlexCarousel({
   const turn = useRef<(way: 1 | -1) => void>(() => undefined)
   const take = useRef<(items: FlexCarouselItem[]) => void>(() => undefined)
   const frameRef = useRef<HTMLDivElement>(null)
+  // Bumped when Chrome takes the row's drawing surface away (it keeps 16 a window): the row is built again on a new one
+  // with its pictures, never left blank (the owner, 6 Dec: Home's covers went blank, "glitching why?").
+  const [built, rebuild] = useState(0)
 
   useEffect(() => {
     openRef.current = onOpen
@@ -342,6 +345,11 @@ export default function FlexCarousel({
     canvas.style.height = '100%'
     canvas.setAttribute('aria-hidden', 'true')
     container.prepend(canvas)
+    const onLost = (event: Event): void => {
+      event.preventDefault()
+      rebuild((n) => n + 1)
+    }
+    canvas.addEventListener('webglcontextlost', onLost)
 
     const cardProgram = new Program(gl, {
       vertex: cardVertex,
@@ -1148,10 +1156,11 @@ export default function FlexCarousel({
       take.current = () => undefined
       slots.forEach((slot) => slot.dispose())
       slots = []
+      canvas.removeEventListener('webglcontextlost', onLost)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
       canvas.remove()
     }
-  }, [])
+  }, [built])
 
   // A few new pictures (an add) are made ready first, so none shows as an empty card. A whole new list goes in at once and fetches as it nears the view.
   useEffect(() => {

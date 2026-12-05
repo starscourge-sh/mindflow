@@ -617,8 +617,10 @@ export function Grainient({
       gl.deleteVertexArray(vao)
       gl.deleteProgram(field.program)
       gl.deleteProgram(composite.program)
-      // The context itself is left to go with its canvas: lost here on purpose, the same canvas mounted again (React's
-      // development checks do it on every mount) handed back that dead context and drew nothing, only the page behind.
+      // Handed back only once the canvas has left the page: lost on every cleanup, the same canvas mounted again (React's
+      // development checks do it) handed back a dead context and drew nothing; never lost, each visit kept one more
+      // against Chrome's 16, and past them it drops the oldest live one (Home's Continue reading went blank, 6 Dec).
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }, [])
   // A new colour or setting: drawn on the next frame.

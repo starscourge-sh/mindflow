@@ -578,6 +578,7 @@ const LineWaves = ({
       document.documentElement.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onLost);
+      if (gl && !canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.removeEventListener('webglcontextrestored', onRestored);
       if (!gl.isContextLost()) {
         gl.deleteVertexArray(vao);
