@@ -48,6 +48,8 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - Q1 EPUB: "go on epub" (5 Dec). Helper R: read EPUBs in the app's own reader (paged, place by text position, highlights, contents, settings), then the page strip and cards.
 - S1 Stickers: "go, make sure experience is premium and delightful, reference the ui-references". Helper S: /sticker brings in the person's own picture (background removed on the Mac), dragged anywhere over the note, pinned beside its line.
 - E1 The flash after a drop, swept through every other drag in the app. Helper E.
+- L1 Sidebar looks, "go" (5 Dec): a ribbon of icons like Obsidian's, a row of icon tabs at the top ("the top": Notes, Library, Files, Recent, Tags), every place with "Move to ribbon / Move to sidebar / Move to top", and two looks in Settings, "Haligtree" (everything in the sidebar) and "Notes first" (the Obsidian writing-first look). Keep the top (lights, toggle, Search ⌘K, fold) and the footer. Also: sidebar on the left or right, as an island or inset. Helper L.
+- W1 "similar to how dia and arc allow you to customize before you start using it ... so that by the end the user already feel like they have curated their own book": accent colour, sidebar island or inset, theme, the writing-first look or everything in the sidebar, which side the sidebar sits, grain, covers (Painted, Paper drawings, Gradients; torn edges), progress bars (Plain line, Plain bar, Lightsaber, Dino run). Helper W.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
 ## Tonight (26 Nov)
