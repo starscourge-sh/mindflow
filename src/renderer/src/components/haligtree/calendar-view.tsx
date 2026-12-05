@@ -858,15 +858,12 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
               </button>
             </PopoverTrigger>
             {/* The islanded popover's frame (the marked-day popover, milestones.tsx): a small heading over the small month in an island of its own. */}
-            <PopoverContent align="start" className={`w-[19rem] gap-0 p-3 ${POP_ISLANDS}`} data-cal-jump-month>
-              <Island compact title="Jump to">
-                <div className="p-2">
-                  {/* Month shows a month: it jumps by months (the owner, 27 Nov: "this should make me choose a month not a day"). */}
-                  {mode === 'month'
-                    ? <MiniYear anchor={anchor} onPick={(month) => (chime('tap'), setOpened(null), setAnchor(month.startOf('month')), setJump(false))} />
-                    : <MiniMonth anchor={anchor} days={days} onPick={(day) => (chime('tap'), setOpened(null), setAnchor(day), setJump(false))} />}
-                </div>
-              </Island>
+            {/* The Sort and View menu's frame (display.tsx): 8px round one island, its title row on the popover's own ground. */}
+            <PopoverContent align="start" className={`w-[19rem] gap-0 p-2 ${POP_ISLANDS}`} data-cal-jump-month>
+              {/* Month shows a month: it jumps by months (the owner, 27 Nov: "this should make me choose a month not a day"). */}
+              {mode === 'month'
+                ? <MiniYear anchor={anchor} onPick={(month) => (chime('tap'), setJump(false), glideTo({ mode, anchor: month.startOf('month') }))} />
+                : <Island compact title="Jump to"><div className="p-2"><MiniMonth anchor={anchor} days={days} onPick={(day) => (chime('tap'), setJump(false), glideTo({ mode, anchor: day }))} /></div></Island>}
             </PopoverContent>
           </Popover>
           {/* What is late, counted calmly beside the title; its menu holds "Reschedule all…" and the late ones. */}
@@ -1186,8 +1183,11 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, pinned, children }
  * thoughtful about it". The arrows go a year at a time, the months fading across, and the arrow keys walk the months.
  */
 function MiniYear({ anchor, onPick }: { anchor: Dayjs; onPick: (month: Dayjs) => void }): React.JSX.Element {
-  const [year, setYear] = useState(anchor.startOf('year'))
-  useEffect(() => setYear(anchor.startOf('year')), [anchor])
+  const [year, setYearRaw] = useState(anchor.startOf('year'))
+  // Which way the last turn went: the new year's months come in from that side (1 from the right, -1 from the left).
+  const [way, setWay] = useState(0)
+  const setYear = (to: Dayjs): void => (setWay(Math.sign(to.diff(year, 'year'))), setYearRaw(to))
+  useEffect(() => (setWay(0), setYearRaw(anchor.startOf('year'))), [anchor])
   const now = dayjs()
   const thisMonth = now.format('YYYY-MM')
   const today = dayKey(now)
@@ -1213,39 +1213,50 @@ function MiniYear({ anchor, onPick }: { anchor: Dayjs; onPick: (month: Dayjs) =>
     }
     grid.current?.querySelector<HTMLElement>(`[data-cal-mini-at="${to}"]`)?.focus()
   }
+  const turn = (by: -1 | 1): void => (chime('tap'), setYear(year.add(by, 'year')))
+  // The year is the island's title and its arrows the island's actions, as every islanded popover heads its group.
+  // The year rolls the way it turned; away from the year shown, its own year comes back as a small button.
   return (
-    <div data-cal-mini-year className="flex flex-col gap-1.5">
-      <div className="flex h-7 items-center gap-0.5 pl-1">
-        <span className={`flex-1 text-body font-semibold tabular-nums ${year.year() === now.year() ? 'text-[var(--tt-color-text-red)]' : 'text-foreground'}`}>{year.format('YYYY')}</span>
-        <Tip label="The year before"><Button variant="ghost" size="icon-sm" aria-label="The year before" onClick={() => (chime('tap'), setYear(year.subtract(1, 'year')))}><ChevronLeft /></Button></Tip>
-        <Tip label="The year after"><Button variant="ghost" size="icon-sm" aria-label="The year after" onClick={() => (chime('tap'), setYear(year.add(1, 'year')))}><ChevronRight /></Button></Tip>
+    <Island compact title={<span data-cal-mini-year-name className={`tabular-nums ${year.year() === now.year() ? 'text-[var(--tt-color-text-red)]' : ''}`}><Rolling text={year.format('YYYY')} eager up={way >= 0} /></span>}
+      actions={<>
+        {year.year() !== anchor.year() && <Button variant="ghost" size="sm" data-cal-mini-back className="h-6 px-1.5 text-meta tabular-nums" onClick={() => (chime('tap'), setYear(anchor.startOf('year')))}>{`Back to ${anchor.format('YYYY')}`}</Button>}
+        <Tip label="The year before"><Button variant="ghost" size="icon-sm" className="size-6" aria-label="The year before" onClick={() => turn(-1)}><ChevronLeft /></Button></Tip>
+        <Tip label="The year after"><Button variant="ghost" size="icon-sm" className="size-6" aria-label="The year after" onClick={() => turn(1)}><ChevronRight /></Button></Tip>
+      </>}>
+      {/* Keyed by the year, so a new year's months come in from the side the arrow pointed: a short glide with a fade. */}
+      <div data-cal-mini-year className="overflow-hidden">
+        <div ref={grid} key={year.year()} className={`grid grid-cols-3 gap-1 p-1.5 animate-in fade-in-0 duration-200 ease-(--mf-ease) motion-reduce:animate-none ${way > 0 ? 'slide-in-from-right-4' : way < 0 ? 'slide-in-from-left-4' : ''}`}>
+          {Array.from({ length: 12 }, (_, at) => year.add(at, 'month')).map((month, at) => {
+            const key = month.format('YYYY-MM')
+            const lead = month.startOf('month').day()
+            const count = month.daysInMonth()
+            const on = key === shown
+            return (
+              <button key={key} type="button" data-cal-mini-month={key} data-cal-mini-at={at} aria-label={month.format('MMMM YYYY')} aria-current={on ? 'date' : undefined}
+                onClick={() => onPick(month)} onKeyDown={(event) => walk(event, at)}
+                // The month shown stands raised on the island, a tile of the page's own paper; the one under the pointer
+                // (or the keys) lifts toward it and its days darken; a press sinks it a little as the calendar goes there.
+                className={`group/month flex cursor-pointer flex-col items-start gap-1.5 rounded-md px-2 pt-1.5 pb-2 text-left outline-none transition-[background-color,box-shadow,scale] duration-150 ease-(--mf-ease) active:scale-[0.96] motion-reduce:transition-none ${on
+                  ? 'bg-background shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent),0_1px_3px_-1px_rgb(0_0_0/0.18)]'
+                  : 'hover:bg-background/70 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_7%,transparent)] focus-visible:bg-background/70 focus-visible:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_7%,transparent)]'}`}>
+                <span className={`text-control leading-4 ${key === thisMonth ? 'font-semibold text-[var(--tt-color-text-red)]' : on ? 'font-semibold text-foreground' : 'font-medium text-foreground/85 group-hover/month:text-foreground'}`}>{month.format('MMM')}</span>
+                {/* Its days on their weekdays: a dot each, today's red, the weekend's a shade lighter. */}
+                <span aria-hidden className="grid grid-cols-7 gap-[3px]">
+                  {Array.from({ length: lead }, (_, i) => <span key={`gap${i}`} className="size-[3px]" />)}
+                  {Array.from({ length: count }, (_, i) => {
+                    const day = month.date(i + 1)
+                    const isToday = dayKey(day) === today
+                    const weekend = day.day() === 0 || day.day() === 6
+                    const ink = isToday ? 'scale-[1.6] bg-[var(--tt-color-text-red)]' : weekend ? (on ? 'bg-foreground/30' : 'bg-foreground/20 group-hover/month:bg-foreground/30') : (on ? 'bg-foreground/65' : 'bg-foreground/40 group-hover/month:bg-foreground/60')
+                    return <span key={i} className={`size-[3px] rounded-full transition-colors duration-150 motion-reduce:transition-none ${ink}`} />
+                  })}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-      {/* Keyed by the year, so a new year's months fade in where the last ones stood: nothing slides or jumps. */}
-      <div ref={grid} key={year.year()} className="grid grid-cols-3 gap-x-1 gap-y-1.5 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
-        {Array.from({ length: 12 }, (_, at) => year.add(at, 'month')).map((month, at) => {
-          const key = month.format('YYYY-MM')
-          const lead = month.startOf('month').day()
-          const count = month.daysInMonth()
-          return (
-            <button key={key} type="button" data-cal-mini-month={key} data-cal-mini-at={at} aria-label={month.format('MMMM YYYY')} aria-current={key === shown ? 'date' : undefined}
-              onClick={() => onPick(month)} onKeyDown={(event) => walk(event, at)}
-              className={`group/month flex cursor-pointer flex-col items-start gap-1 rounded-lg px-2 pt-1.5 pb-2 text-left outline-none transition-colors duration-150 motion-reduce:transition-none focus-visible:bg-accent ${key === shown ? 'bg-accent' : 'hover:bg-accent/60'}`}>
-              <span className={`text-control leading-4 ${key === thisMonth ? 'font-semibold text-[var(--tt-color-text-red)]' : key === shown ? 'font-semibold text-foreground' : 'font-medium text-foreground/85'}`}>{month.format('MMM')}</span>
-              {/* Its days on their weekdays: a dot each, today's red, the weekend's a shade lighter. */}
-              <span aria-hidden className="grid grid-cols-7 gap-[3px]">
-                {Array.from({ length: lead }, (_, i) => <span key={`gap${i}`} className="size-[3px]" />)}
-                {Array.from({ length: count }, (_, i) => {
-                  const day = month.date(i + 1)
-                  const isToday = dayKey(day) === today
-                  const weekend = day.day() === 0 || day.day() === 6
-                  return <span key={i} className={`size-[3px] rounded-full ${isToday ? 'scale-[1.6] bg-[var(--tt-color-text-red)]' : weekend ? 'bg-foreground/20' : 'bg-foreground/40'}`} />
-                })}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    </Island>
   )
 }
 
