@@ -22,7 +22,7 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
       {/* Home's own cards (what to read next, what is new in the app) stay on Home: the day showed them again in a second
           look (3 Dec pass). */}
       <NowSlot>
-        {/* A box on the day's ink column: pulled out to the box edge, as the day's picture and "This day in other years" are. */}
+        {/* A box on the day's ink column: pulled out to the box edge, as the day's picture and "On this day" are. */}
         <div data-now={4.5} className="pt-2 empty:hidden"><StillWondering onOpen={open} className="list-out" /></div>
         <div className="pt-4 empty:hidden"><GettingStarted onOpen={open} onView={view} /></div>
         <div data-now={6} className="pt-3 empty:hidden"><PowersLine onView={view} /></div>

@@ -287,6 +287,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
+          {/* Under the writing, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
+          <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
         </div>
       } />}
       {day === today && <GoalStrip onOpen={onOpen} className="mt-4 -mx-2" />}
@@ -303,8 +305,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
         {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
         {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
-        {/* Notes dated to this day of the year (main/dated.ts), in any year: what happened on it once. */}
-        <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />
+        {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts); today's stands under its writing. */}
+        {day !== today && <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />}
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
         {!ahead && !example && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}
         {!ahead && <Example on={example} flush className="mt-6" tryIt="write a line about your day above. What you catch, finish and review today gathers underneath on its own.">

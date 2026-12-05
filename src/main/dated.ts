@@ -1,7 +1,7 @@
 /**
  * When a note is dated, as you would write it: a year ("1831"), years ("1818 to 1831", "1818–1831"), a month
  * ("March 1990"), a day ("12 March 1990", "March 12, 1990", "1990-03-12"), or a stretch between any two of those.
- * Read as the first and last day it covers; `day` only when it is one day, for "This day in other years" on the Day page.
+ * Read as the first and last day it covers; `day` only when it is one day, for "On this day" on the Day page.
  * Kept as the note's own words in its `dated` property, so nothing is lost to the reading.
  */
 export type Dated = { from: string; to: string; day: boolean }
