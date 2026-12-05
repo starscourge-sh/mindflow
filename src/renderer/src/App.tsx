@@ -1600,10 +1600,11 @@ export default function App(): React.JSX.Element {
     // The line you write on stays where it is, with the caret: the picture goes under it (under the block the caret is
     // in). An empty box keeps its first line for your words, the note's title, with the picture beneath (the owner,
     // 5 Dec: "image is on the first line").
-    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph' }, picture] }, { emitUpdate: true }).focus('start').run()
+    // The caret is put back by hand: focus() after the insert left the new picture picked, its bar over the line.
+    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph' }, picture] }, { emitUpdate: true }).setTextSelection(1).focus().run()
     else {
-      const { $to, to } = editor.state.selection
-      editor.chain().insertContentAt($to.depth ? $to.after(1) : to, picture).focus().run()
+      const { $to, to, from } = editor.state.selection
+      editor.chain().insertContentAt($to.depth ? $to.after(1) : to, picture).setTextSelection({ from, to }).focus().run()
     }
     chime('shutter')
     // The picture is in the note in front of you: no toast to read, ⌘Z still takes it out.
@@ -1707,7 +1708,7 @@ export default function App(): React.JSX.Element {
         const ready = !!editor && !!domOf(editor)?.querySelector('img')
         // Saved, a note may lose its empty line: the line to write on is put back above the picture.
         if (ready && editor.state.doc.firstChild?.type.name !== 'paragraph') editor.chain().insertContentAt(0, { type: 'paragraph' }).run()
-        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from <= 1)) editor.commands.focus('start')
+        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from <= 1)) editor.chain().setTextSelection(1).focus().run()
         if (ready ? held < 30 : tries < 60) setTimeout(() => caret(tries + 1, ready ? held + 1 : 0), 50)
       }
       caret()

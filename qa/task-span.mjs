@@ -49,6 +49,8 @@ try {
   check('today is marked: a line down the middle of today\'s column', mark !== null && mark <= 2, String(mark))
 
   const rows = h.locator('[data-task-row]', { hasText: NAME })
+  // Under a long Overdue the row is below the fold and the list draws only what shows: scrolled to, as a person would.
+  for (let i = 0; i < 20 && !(await rows.count()); i++) { await h.mouse.move(700, 600); await h.mouse.wheel(0, 400); await h.waitForTimeout(150) }
   check('the task is in Today\'s list once', (await rows.count()) === 1, String(await rows.count()))
   const said = await rows.first().locator('[data-task-span]').getAttribute('data-task-span').catch(() => null)
   check('its row says how far through: "Day 3 of 5", never late', said === 'Day 3 of 5' && !(await rows.first().textContent()).includes('Late'), said)
