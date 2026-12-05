@@ -1590,7 +1590,10 @@ export function Home(): React.JSX.Element {
   const homeHere = (id: string): Home => (narrow || quiet ? 'sidebar' : homeOf(settings, id))
   // Notes first's own icons (Library, Files, Recent, Tags) are there whatever the sidebar shows, as their tabs were: Files,
   // off the sidebar in a new book, went missing from Notes first when its tab became an icon (6 Dec).
-  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id) || (lookOf(settings) === 'notes' && NOTES_ICONS.includes(one.id)))
+  // Library's icon only while it holds a page (its pages are ribbon icons of their own in Notes first, 6 Dec): an icon
+  // whose menu has nothing in it is a button that does nothing.
+  const libraryHolds = HOMED.some((one) => one.group === 'Library' && shown.includes(one.id) && homeHere(one.id) === 'sidebar')
+  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => one.id === LIBRARY.id ? libraryHolds : HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id) || (lookOf(settings) === 'notes' && NOTES_ICONS.includes(one.id)))
   const tops = narrow || quiet ? [] : placesIn(settings, 'top')
   // The top's tab picked, kept across launches; the first while the one kept is not at the top.
   const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })

@@ -41,16 +41,17 @@ const isGroup = (id: string): boolean => HOME_GROUPS.some((one) => one.id === id
  * “Notes first”: the sidebar is Favorites over Writing's tree, and every other place an icon in the ribbon, Library,
  * Files, Recent and Tags too. Five tabs over the sidebar were tried on 5 Dec and dropped: a lit # over a sidebar still
  * showing Recent "feels unnatural ... this experiment may have failed, lets try just having them on the ribbon too".
- * Writing keeps its home at the top so its tree is the sidebar's panel; one tab alone is never drawn as a tab group. Library's own pages (Gems, Sources) stay in Library, under its tab: each page has one home,
- * never a ribbon icon as well as a row under the Library tab (the owner, 5 Dec).
- * A page of Library's whose home is the sidebar is in Library, wherever Library itself is.
+ * Writing keeps its home at the top so its tree is the sidebar's panel; one tab alone is never drawn as a tab group.
+ * Library's own pages (Questions, Gems, Feed, Queue, Sources, Stats, Map, Files) are ribbon icons too, not lines in
+ * Library's menu (the owner, 6 Dec, of that menu: "move to ribbon too"); each still has one home, so Library's icon
+ * goes once it holds none. A page of Library's moved back to the sidebar is in Library again, and its icon returns.
  */
 const NOTES_TOP = ['articles']
 const NOTES_SIDEBAR = ['pinned']
 /** Notes first's own icons, once its tabs: in the ribbon whatever the sidebar shows, as the tabs were. */
-export const NOTES_ICONS = ['library', 'media', 'recent', 'tags']
+export const NOTES_ICONS = ['media', 'recent', 'tags']
 export const lookHome = (look: Look, id: string): Home =>
-  look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) || HOMED.some((one) => one.id === id && one.group === 'Library') ? 'sidebar' : 'ribbon'
+  look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) ? 'sidebar' : 'ribbon'
 
 export const lookOf = (settings: Settings | null): Look => (settings?.sidebarLook === 'notes' ? 'notes' : 'haligtree')
 export const homeOf = (settings: Settings | null, id: string): Home => settings?.placeHomes?.[id] ?? lookHome(lookOf(settings), id)

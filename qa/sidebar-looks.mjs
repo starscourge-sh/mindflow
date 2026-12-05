@@ -1,8 +1,8 @@
 // The sidebar's looks (place-homes.tsx), walked as an everyday person who has heard of the "notes first" way of
 // working: in Settings they pick “Notes first” by its drawn tile, and find every place an icon in the ribbon (the daily
-// ones, Library, Files, Recent and Tags) and the sidebar given to Favorites over Writing's tree, with no Writing row and
-// no tabs over it. They right-click the empty space under the tree for “New folder”; Library's icon opens a menu of its
-// pages, and Tags', Files' and Recent's open their pages. They move Calendar to the top from its menu (the top is drawn
+// ones, Library's pages, Files, Recent and Tags) and the sidebar given to Favorites over Writing's tree, with no Writing row and
+// no tabs over it. They right-click the empty space under the tree for “New folder”; Library's pages are icons of their
+// own, and Sources', Tags', Files' and Recent's open their pages. They move Calendar to the top from its menu (the top is drawn
 // as tabs only once it holds two), drag it back to the ribbon, and drag Review up to the top. They quit and open the
 // app again and find it all where they left it; then they pick “Haligtree” again and every place is a row once more.
 //   qa/run-one.sh out-x sidebar-looks
@@ -59,7 +59,9 @@ try {
   // Five tabs over the sidebar were tried and dropped (the owner, 5 Dec: "feels unnatural… lets try just having them on
   // the ribbon too"): every place is an icon in the ribbon, Library, Files, Recent and Tags too.
   check('Notes first: no tabs over the sidebar', (await h.$$('[data-top-tabs]')).length === 0)
-  check('Notes first: the ribbon holds the daily places and Library, Files, Recent and Tags', ['home', 'inbox', 'day', 'today', 'calendar', 'review', 'library', 'media', 'recent', 'tags'].every((id) => ribbon.includes(id)), ribbon.join())
+  // Library's pages are icons of their own, Library's menu icon gone with nothing left in it (the owner, 6 Dec, of that
+  // menu: "move to ribbon too").
+  check('Notes first: the ribbon holds the daily places, Library\'s pages, Files, Recent and Tags, no Library menu', ['home', 'inbox', 'day', 'today', 'calendar', 'review', 'nuggets', 'sources', 'map', 'media', 'recent', 'tags'].every((id) => ribbon.includes(id)) && !ribbon.includes('library'), ribbon.join())
   check('Notes first: Calendar is no row in the sidebar', (await h.$$(SIDE_ROW('Calendar'))).length === 0)
   check('Notes first: the sidebar is Writing\'s tree', (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
   // No Writing row over the tree, its folders the sidebar's top level, on the sidebar's own edge where Favorites'
@@ -113,17 +115,10 @@ try {
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
 
-  // Library's icon opens a menu of its pages; picking one opens that page, Library's icon lit for it.
-  await h.click('[data-ribbon-place="library"]')
-  await h.waitForTimeout(500)
-  const libraryPages = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.trim()))
-  check('Library\'s ribbon icon opens a menu of its pages', libraryPages.includes('Sources') && libraryPages.length > 2, libraryPages.join())
-  // One home each: a page in Library's menu is no icon in the ribbon as well.
-  const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))
-  check('Library\'s pages show once: none of them is in the ribbon too', !libraryPages.some((name) => inRibbon.includes(name)), `${libraryPages} | ${inRibbon}`)
-  await h.getByRole('menuitem', { name: 'Sources', exact: true }).click()
+  // Sources, once a line in Library's menu, is an icon: it opens its page, lit, no menu in between.
+  await h.click('[data-ribbon-place="sources"]')
   await h.waitForTimeout(900)
-  check('picking Sources opens it, Library\'s icon lit', (await h.$$('[data-ribbon-place="library"][aria-current="page"]')).length === 1)
+  check('Sources\' own ribbon icon opens Sources, lit', (await h.$$('[data-ribbon-place="sources"][aria-current="page"]')).length === 1)
   // Tags and Files open their own pages, lit in the ribbon; the sidebar stays Writing's tree.
   for (const [id, name] of [['tags', 'Tags'], ['media', 'Files']]) {
     await h.click(`[data-ribbon-place="${id}"]`)
