@@ -1,7 +1,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentType,
@@ -11,7 +10,7 @@ import {
 import { passes, propertyFilters } from '../../../../main/property-words'
 import { Minimize2 } from 'lucide-react'
 
-import { hasThumb, notes, useSmallPicture, useThumb, useThumbsRead, type NoteTable } from '@/lib/notes'
+import { notes, useSmallPicture, useThumb, useThumbsRead, type NoteTable } from '@/lib/notes'
 import { useReading } from '@/lib/reads-in'
 import { tintFor } from '@/lib/pictures'
 import { openApart } from '@/lib/apart'
@@ -383,21 +382,9 @@ export function NoteList({
   className?: string
 }): React.JSX.Element {
   const grid = density === 'small' || density === 'grid'
-  // A list whose every row would wear the same mark (one kind, one colour, and nothing of its own: no picture, face or
-  // site) draws its rows bare, its words on the list's edge: the same glyph in a box down 45 rows was a placeholder
-  // that told no row from the next (3 Dec critique, Gems). Any row with something of its own keeps every row's box.
-  const thumbsRead = useThumbsRead()
-  const groups = useMemo(() => {
-    const all = given.flatMap(([, list]) => list)
-    const own = (one: Entry): boolean => !!(one.face || one.site || one.folder || one.lead || one.bare || one.head || hasThumb(one.id))
-    const plain = all.filter((one) => !own(one))
-    const alike = !grid && !folds && !islands && plain.length > 1 && thumbsRead && plain.every((one) => one.icon === plain[0].icon && one.tint === plain[0].tint)
-    if (!alike) return given
-    // Nothing of their own anywhere: bare rows on the list's edge. Some with a face or picture (a quote's speaker): those
-    // keep it, and the rest leave its place empty, so the words keep one edge and no placeholder box repeats (Gems, 3 Dec).
-    const none = plain.length === all.length
-    return given.map(([name, list]) => [name, list.map((one) => (own(one) ? one : none ? { ...one, bare: true } : { ...one, blank: true }))] as [string, Entry[]])
-  }, [given, grid, thumbsRead, folds, islands])
+  // Every row keeps its box: its picture, else its kind's icon. Rows left bare or blank where others had a picture made
+  // one folder read three ways (the owner, 5 Dec: "why did writing lose thumbnails?").
+  const groups = given
   const arrived = useArrivals(groups.flatMap(([, list]) => list.map((one) => one.id)))
   const box = useRef<HTMLDivElement>(null)
   // The one open is brought into view the first time its row is drawn: when

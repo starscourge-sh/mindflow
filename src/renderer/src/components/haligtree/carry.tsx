@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, useFollowValue, useTransform, type MotionValue } from 'motion/react'
-import { GripVertical } from 'lucide-react'
 
 import { EASING, spring as springs, still } from '@/lib/motion'
 import { slotTicker } from '@/lib/proximity'
@@ -569,7 +568,7 @@ function useTuck(row: RefObject<HTMLElement | null>, tucked: boolean): void {
   useLayoutEffect(() => () => void (held.current?.cancel(), (held.current = null)), [])
 }
 
-const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = true, y, snap, kick, pushed, how, step, forming, faded, tucked, carry }: RowProps & {
+const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap, kick, pushed, how, step, forming, faded, tucked, carry }: RowProps & {
   y: number; snap: boolean; kick: number; pushed: boolean; how: How | undefined; step: boolean; forming: boolean; faded: boolean; tucked: boolean; carry: Carry | null
 }): React.JSX.Element {
   // dnd-kit says where each row goes; the row glides there on the same clock as the groups' panels (PanelParts), so a
@@ -649,8 +648,7 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, grip = 
       className={cn('group/grip relative isolate rounded-md data-[nest-hot]:bg-accent data-[nest-hot]:ring-1 data-[nest-hot]:ring-ring data-[drop-hot]:bg-accent data-[drop-hot]:ring-1 data-[drop-hot]:ring-ring', itself && 'z-30')}
       style={glide.style}
     >
-      {/* That a row can be carried, said quietly: a grip in the margin by its left edge, as soon as the pointer is on it, as Today's lines show theirs. */}
-      {grip && <GripVertical aria-hidden data-grip="" className="absolute top-1/2 size-3 -translate-y-1/2 text-muted-foreground/60 opacity-0 transition-opacity duration-150 group-hover/grip:opacity-100 motion-reduce:transition-none" style={{ left: indent - 13 }} />}
+      {/* No grip: a row is carried by itself, and a grip by every row was noise (the owner, 5 Dec: "hand grip unnecessary"). */}
       {room && (
         // One hint per drop: a soft band the size of the room, the line through its middle. Drawn anew at each new place.
         // It waits for the rows to make way, so it never shows over one sliding past.

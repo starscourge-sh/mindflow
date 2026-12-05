@@ -34,7 +34,8 @@ try {
   // From the folder's page: "Make a project for this folder".
   await c.send('folder', `article:${fid}`)
   await wait(1500)
-  await h.locator('[data-folder-project]').click()
+  // In the page's "⋯" since 5 Dec, not a button over the list.
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click(); await h.getByRole('menuitem', { name: /^Make a project for this folder/ }).click()
   const project = await until(async () => (await c.v('projects')).find((one) => one.folder === fid))
   check('"Make a project for this folder" makes Thesis, linked to it', project?.name === 'Thesis')
   check('and opens it, saying "Folder: Thesis"', await until(async () => (await h.locator(`[data-project-folder="${fid}"]`).textContent().catch(() => '')).includes('Thesis')))
@@ -43,7 +44,7 @@ try {
   // Back on the folder's page, the same line now opens it.
   await c.send('folder', `article:${fid}`)
   await wait(1200)
-  check('the folder then offers "Open its project"', await until(async () => (await h.locator('[data-folder-project]').textContent()) === 'Open its project'))
+  check('the folder then offers "Open its project"', await until(async () => { await h.keyboard.press('Escape'); await h.locator('header [data-list-more] [data-fit-more]:visible').first().click(); const on = await h.getByRole('menuitem', { name: /^Open its project/ }).count(); await h.keyboard.press('Escape'); return on > 0 }))
   await c.send('project', project.id)
   await wait(1200)
 

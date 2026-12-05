@@ -109,6 +109,8 @@ Everything below is on main (no side branches held back except the list toolbar)
 
 ## Known failures
 
+- 5 Dec: `page-edges` fails 18 checks, every one a page's toolbar row ("44 files / Add", "Study now", "New goal") read as off the column; untouched by the 5 Dec batch, not yet compared with an older build. `place-steps` fails 2 (Review's click times out; Journal's scales). The owner's "Map, Files, Reading, Back lands on Map" was not reproduced on a built, a dev-mode or the owner-master book (Back steps Reading, All, Map); asked which Back they used.
+
 - 3 Dec, on main as well as the merged branch: mac-ai (the shorter-name offer), powers-claims-c (milestones on the year), questions-columns (a click times out), insights G (the keep row moves), hero-open (exits early), list-edges (Gems and Bin in dark at 1400: words 13px off the marks' edge), wrap-first (the title page's "things caught"), task-in-session 4 (the "Later" row's dot), journal-pages (a click times out), one-drag "Archived, mixed", subtask-carry's ⌥-click fold glide.
 
 - `welcome-intro`: "its rows rise into place" fails on main too (3 Dec): after "Open my book" the Inbox row never moves (133.8 to 133.8) while the sidebar does fade in. Not caused by the welcome's leaves or fog removal; not yet looked into.

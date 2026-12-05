@@ -111,8 +111,10 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false, menu }: {
   title: string
+  /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
+  menu?: React.ReactNode
   /** The Words page: its words read as tiles until you choose another size. Only a page that is words by what it is,
    * never one that holds only words for now (the Inbox with a Term left last turned to tiles, 28 Nov). */
   tiles?: boolean
@@ -681,7 +683,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <>
             {cloneElement(display, { middle: title === 'Inbox'
               ? <GoThrough compact canRead={shown.length > 0} onRead={() => setReadFrom(readStart())} />
-              : <Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" onSelect={() => setReadFrom(readStart())} disabled={!readable.length} /> })}
+              : <><Act label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" icon={BookOpen} group="go" onSelect={() => setReadFrom(readStart())} disabled={!readable.length} />{menu}</> })}
             {/* The Graph is a view of the Inbox, so it sits with the views. */}
             {title === 'Inbox' && kept.length > 0 && (
               <Act label={graphOn ? 'Back to the list' : 'Graph'} tip={graphOn ? 'Back to the list' : 'What you have been capturing, as a map: every capture a dot, gathered round the tags they share'}

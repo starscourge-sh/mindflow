@@ -74,7 +74,8 @@ try {
   check('once answered, the folder\'s line is not shown again', (await line.count()) === 0)
 
   // 2. "Write from this folder".
-  await h.locator('[data-folder-write-from]').click()
+  // In the page's "⋯" since 5 Dec, not a button over the list.
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click(); await h.getByRole('menuitem', { name: /^Write from this folder/ }).click()
   await wait(1800)
   const pages = await c.v('items', 'article')
   const made = pages.find((one) => one.title === 'On Thesis')

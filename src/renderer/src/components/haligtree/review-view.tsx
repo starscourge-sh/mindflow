@@ -17,7 +17,7 @@ import { chime, fold } from '@/lib/sound'
 import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive } from '@/lib/haligtree'
 import { exampleCard } from '@/lib/examples'
 import { Example } from './example'
-import { Book, Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
+import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
 import { ProgressBar } from './progress-bar'
 import { working } from './beam'
 import { Input } from '@/components/ui/input'
@@ -1246,11 +1246,6 @@ function Finished({ count, total, later = 0, compact, onPick, onLearn, ids = [] 
       {done && <Closing total={total} />}
       <Rest seed={done ? 'review-done' : 'review-none'} compact={compact}>
         <div data-review-finished={done ? 'done' : 'none'} className={`flex max-w-md flex-col items-start gap-3 ${compact ? 'px-2 py-10' : 'px-5 py-[12vh]'}`}>
-          {/* The book rises into its place, shut when the round is done: the one moment of the sitting. */}
-          <motion.div initial={flat ? false : { opacity: 0, transform: 'translateY(8px) scale(0.95)' }} animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}
-            transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const, delay: done ? 0.35 : 0 }} className="mb-3">
-            <Book size={compact ? 44 : 56} seed={done ? 'review-done' : 'review-none'} done={done} className="" />
-          </motion.div>
           {/* The one section head (ui.tsx SectionHead): the chip says where you are, the italic serif what came of it. */}
           <SectionHead chip="Today’s review" numbered={false} size={compact ? 'md' : 'lg'}
             title={done ? <>Done: <Rolling text={count} /> reviewed</> : later ? 'All put off until tomorrow' : today > 0 ? 'Done for today' : 'Nothing due right now'} />

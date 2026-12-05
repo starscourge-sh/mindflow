@@ -3,7 +3,7 @@ import { ListSearch } from './note-list'
 import { useReading } from '@/lib/reads-in'
 import { X as Clear } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, Check, CircleCheck, GripVertical, ListChecks, ListEnd, ListStart, RotateCcw, Trash2 } from 'lucide-react'
+import { BookOpen, Check, CircleCheck, ListChecks, ListEnd, ListStart, RotateCcw, Trash2 } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
 import { EASE } from '@/lib/motion'
@@ -96,8 +96,7 @@ function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: Q
         className={`group/q relative flex cursor-grab items-center gap-3 rounded-md px-3 py-2 transition-[background-color] duration-150 hover:bg-accent/50 data-[cursor]:bg-accent/50 ${PICKED_MARK}`}>
         {/* Its place in line; pointed at, a grip in its place, since the row drags. */}
         <span className="relative w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-          <span className="transition-opacity duration-150 group-hover/q:opacity-0 group-data-[cursor]/q:opacity-0">{at + 1}</span>
-          <GripVertical aria-hidden className="absolute top-1/2 right-0 size-3.5 -translate-y-1/2 opacity-0 transition-opacity duration-150 group-hover/q:opacity-100 group-data-[cursor]/q:opacity-100" />
+          <span>{at + 1}</span>
         </span>
         <button type="button" onClick={() => play(rows, at)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none">
           {kind ? <kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} /> : <ListStart className="size-4 shrink-0 text-muted-foreground" />}

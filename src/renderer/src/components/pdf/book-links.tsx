@@ -221,7 +221,10 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   const spread = width * z
   // As many hairlines as fit a stroke and a gap each, never more than the pages; spread across the whole (pinched) width.
   const count = Math.max(1, Math.min(pages, Math.floor((spread + GAP) / STEP)))
-  const step = count > 1 ? Math.max(STEP, (spread - 1) / (count - 1)) : STEP
+  // Stretched to the strip's end only when that adds a pixel or more a stroke: a hair over STEP rounded into one stroke
+  // pair a pixel wider than the rest, a gap in the strip (the owner, 5 Dec: "why the gap?"); a pixel short at the end is unseen.
+  const fill = count > 1 ? (spread - 1) / (count - 1) : STEP
+  const step = fill < STEP + 1 ? STEP : fill
   useSwell(strip, () => step / z)
   const calm = useStill()
   const strokeOf = (p: number): number => Math.min(count - 1, Math.floor(((p - 1) * count) / Math.max(1, pages)))

@@ -3,7 +3,6 @@ import { ChevronRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
 import { num } from '../../../../main/dates'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { Rolling } from './ui'
 import { MORE_STEP } from './show-more'
 
@@ -25,11 +24,6 @@ export type IslandState = {
   onFewer: () => void
   /** Open and long enough to hold its row at `at`, quietly: the row open beside the list is never out of sight. */
   onShow: (at: number) => void
-}
-
-/** A kind's icon and colour, by the name its group is given (Tasks, Note, Quote...). */
-function kindOfGroup(name: string): (typeof CAPTURE_TYPES)[number] | undefined {
-  return CAPTURE_TYPES.find((type) => type.many === name || type.label === name || type.id === name)
 }
 
 /**
@@ -115,7 +109,7 @@ export function useReveal(id: string | null | undefined, shows: boolean, reveal:
   })
 }
 
-/** The top of an island: the kind's icon, its name and how many, and the fold. */
+/** The top of an island: its name and how many, and the fold. */
 function IslandHead({ name, island, icon, extra, unit, uncounted, plain }: { name: string; island: IslandState; /** Where the group is not a capture's kind (a Gem, an Article). */ icon?: ReactNode; extra?: ReactNode; /** What it counts, said after the number ("39 cards"). */ unit?: [string, string]; /** One thing, not a list (your thoughts, a day): no number beside its name. */ uncounted?: boolean; plain?: boolean }): React.JSX.Element {
   // A plain section's head is Notion's: small quiet words, no icon; the fold shows on hover, or while folded.
   if (plain) return (
@@ -126,13 +120,12 @@ function IslandHead({ name, island, icon, extra, unit, uncounted, plain }: { nam
       <ChevronRight aria-hidden className={`ml-auto size-3.5 shrink-0 transition-[transform,opacity] duration-150 ease-(--mf-ease) ${island.folded ? '' : 'rotate-90 opacity-0 group-hover/head:opacity-100 group-focus-visible/head:opacity-100'}`} />
     </button>
   )
-  const kind = kindOfGroup(name)
-  const Icon = icon ? null : kind?.icon
+  // A kind's group is named, not iconned: each row under it already wears the kind's icon (the owner, 5 Dec: "the label
+  // also showing the icon seems a bit much"). A head given its own icon (Queue's, the calendar's) keeps it.
   return (
     <button type="button" data-island-head={name} data-total={island.total} aria-expanded={!island.folded} onClick={island.onFold}
       className="group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-control font-semibold text-foreground transition-colors hover:bg-accent/50">
       {icon}
-      {Icon && <Icon aria-hidden className="size-4 shrink-0" style={{ color: kind?.tint }} />}
       <span className="min-w-0 truncate">{name}</span>
       {!uncounted && <span className="shrink-0 font-normal text-muted-foreground tabular-nums">{unit && <span aria-hidden>· </span>}<Rolling text={island.total} />{unit && ` ${island.total === 1 ? unit[0] : unit[1]}`}</span>}
       {extra && <span className="ml-auto flex shrink-0 items-center">{extra}</span>}

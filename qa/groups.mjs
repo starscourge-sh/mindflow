@@ -455,26 +455,7 @@ if (c) try {
   await c.h.mouse.move(5, 5)
   await c.h.waitForTimeout(400)
   const target = await row(c, 'Interleaving beats blocking').boundingBox()
-  await c.h.evaluate(() => {
-    window.__grip = null
-    window.addEventListener('pointerover', (event) => {
-      const grip = event.target instanceof Element ? event.target.closest('[data-sortable-id]')?.querySelector('[data-grip]') : null
-      if (!grip || window.__grip) return
-      const read = () => Number(getComputedStyle(grip).opacity)
-      window.__grip = { early: null, late: null }
-      setTimeout(() => (window.__grip.early = read()), 80)
-      setTimeout(() => (window.__grip.late = read()), 800)
-    })
-  })
-  await c.h.mouse.move(target.x + 120, target.y + target.height / 2)
-  await c.h.waitForTimeout(1000)
-  const { early, late } = await c.h.evaluate(() => window.__grip ?? { early: -1, late: -1 })
-  // Since 7fbc72e46 (5 Nov) the grip shows as soon as the pointer is on the row, no longer after a 0.4 s rest.
-  check('the grip comes in as soon as the pointer is on the row', early > 0.2 && late > 0.8, `${early} then ${late}`)
-  await frames(c, 'grip-light', 1, 0)
-  // The grip in the margin is the handle: the open hand over it.
-  const gripCursor = await c.h.evaluate(() => { const g = document.querySelector('[data-sortable-id] [data-grip]'); return g ? getComputedStyle(g).cursor : 'no grip' })
-  check('the grip shows the open hand', gripCursor === 'grab', gripCursor)
+  // No grip by the rows since 5 Dec (the owner: "hand grip unnecessary"): a row is carried by itself.
   // Pressed but not moved, as a click to open it: still the hand, not the closed one of a carry.
   const box = await row(c, 'Interleaving beats blocking').boundingBox()
   await c.h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

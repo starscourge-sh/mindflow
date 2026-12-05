@@ -4,12 +4,12 @@ import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { quietly, sayNow } from './ui'
-import { ChevronRight, FileText, FolderPlus, ImagePlus, Layers, ListTodo, MoreHorizontal, PenLine, Text } from 'lucide-react'
-import { folderProjectItem, useProjects } from '@/lib/projects'
+import { ChevronRight, ListTodo, PenLine, FileText, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
 import { OnceHint } from './page-hint'
+import { folderProjectItem, useProjects } from '@/lib/projects'
 import { FolderGems, FolderGemsOffer, useGemsOfferItem } from './folder-gems'
 import { CoverBlur, CoverDrag, CoverMenu, useCoverY } from './scenery'
-import { Empty, Grows, Island, Page, Tip } from './ui'
+import { Act, Empty, Grows, Island, Page, Tip } from './ui'
 import { FolderCue, ItemsView, itemEntry } from './items-view'
 import { NoteList, type Entry } from './note-list'
 import { CapturesView } from './captures-view'
@@ -21,7 +21,7 @@ import { openItems } from '@/lib/split'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
 import { moveOneToBookItem } from '@/lib/books'
-import { askFolder, folders, gatherItem, pathOf, useFolderOf, useFolders, writeFrom, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
+import { askFolder, folders, gatherItem, writeFrom, pathOf, useFolderOf, useFolders, type Folder, type FolderItem, type FolderKind } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
 import { clock } from '@/lib/clock'
@@ -63,16 +63,6 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-/** "Make a project for this folder", or "Open its project" once one works from it (lib/projects.ts `projectForFolder`). */
-function ProjectForFolder({ folder, onOpen }: { folder: Folder; onOpen: (project: string) => void }): React.JSX.Element {
-  const item = folderProjectItem(folder, useProjects(), onOpen)
-  return (
-    <button type="button" data-folder-project="" onClick={item.run} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground">
-      <ListTodo className="size-3.5" />{item.label}
-    </button>
-  )
-}
-
 function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
@@ -86,6 +76,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   // The Anki decks brought in here: listed in an island of their own, each studied on Review's Decks shelf.
   const decks = useLive(() => (top ? Promise.resolve([]) : folders.decks(id)), [] as { deck: string; cards: number }[], [id], undefined, `folders:decks:${id}`)
   const folder = all.find((one) => one.id === id)
+  const projects = useProjects()
   const path = top ? [] : pathOf(all, id)
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
   const name = top ? 'Writing' : folder?.name ?? 'Folder'
@@ -112,16 +103,12 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   const quiet = 'flex size-6 cursor-pointer items-center justify-center rounded-md opacity-0 transition-opacity duration-150 group-hover/head:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground'
   // In a narrow list (beside an open page) the head is one line: the path, then one "…" holding what the wide head
   // shows as buttons (the owner, 25 Nov: four stacked rows over a narrow list). Narrow is the head's own width (@container).
-  const projects = useProjects()
   const gemsItem = useGemsOfferItem(folder, () => setGemsOpen(true))
   const narrowMenu = (): RowItem[] => {
-    const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
     return [
       gemsItem && { label: gemsItem.label, hint: gemsItem.hint, run: gemsItem.run },
       gemsItem && 'separator',
-      folder && { label: 'Write from this folder', run: () => void writeFrom(folder) },
       folder && gatherItem(folder),
-      project && { label: project.label, hint: project.hint, run: project.run },
       path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id) }
     ]
   }
@@ -139,12 +126,6 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
         )}
         {/* Lines in its notes that could be gems: offered once, with the other actions at the right, so it moves nothing in. */}
         {folder && <FolderGemsOffer key={`${folder.id}:offer`} folder={folder} onSee={() => setGemsOpen(true)} />}
-        {/* A page in Writing with what this folder keeps beside it to quote from; the folder stays a folder. */}
-        {folder && (
-          <button type="button" data-folder-write-from="" onClick={() => void writeFrom(folder)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><PenLine className="size-3.5" />Write from this folder</button>
-        )}
-        {/* Its tasks in a project working from it (named after it, linked), or that project once there is one. */}
-        {folder && <ProjectForFolder folder={folder} onOpen={(project) => onOpen('project', project)} />}
         {path.length < 6 && (
           <button type="button" data-folder-new-inside={top ? undefined : ''} data-folders-new-page={top ? '' : undefined} onClick={() => newFolderHere(top ? null : id)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><FolderPlus className="size-3.5" />New folder</button>
         )}
@@ -204,11 +185,18 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
     <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
   )
   const box = { id, name, folders: inside.length }
+  // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
+  // "too busy"); the path's line keeps the gem offer and "New folder".
+  const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
+  const menu = folder && <>
+    <Act group="folder" icon={PenLine} label="Write from this folder" tip="A new page with what this folder keeps beside it to quote from" onSelect={() => void writeFrom(folder)} />
+    {project && <Act group="folder" icon={ListTodo} label={project.label} tip={project.hint} onSelect={project.run} />}
+  </>
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
   if (on === 'recent') return <RecentList key="recent" lead={kinds} said={said} onOpen={onOpen} />
-  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} />
-  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen}
+  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} />
+  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu}
     folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
 }
 

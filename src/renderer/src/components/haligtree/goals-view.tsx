@@ -1725,8 +1725,9 @@ function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (
   const draft = useDraft(item.id)
   const day = draft === null ? target : dayKey(noon(today).add(draft, 'day').toDate())
   const left = daysLeft(target, today)
-  const logs = item.clues
-    ? <span data-goal-last-log>last log {ago(item.lastLog ?? '')}</span>
+  // By its last log's day, never by how many: a goal counted logs with no day kept read "last log NaN days ago".
+  const logs = item.lastLog
+    ? <span data-goal-last-log>last log {ago(item.lastLog)}</span>
     : <span data-goal-last-log>No log yet{onLog && <> · <span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}

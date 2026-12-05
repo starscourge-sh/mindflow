@@ -9,7 +9,6 @@ import { Island, Pressed, Tip, toast } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { BlockList, SortableList, SortableRow } from './sortable'
 import { LayoutGroup } from 'motion/react'
-import { GripVertical } from 'lucide-react'
 import { inOrder, isUsual, moved, stepped } from '@/lib/place-order'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
 import HomeIcon from '@/components/ui/home-icon'
@@ -424,7 +423,6 @@ export function ShowList({ places: every, setting, counts, islands = false }: {
         ]}>
           <label data-show-row={place.id} data-set-aside={on ? undefined : ''}
             className="group flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-control text-(--mf-muted-strong) hover:bg-accent/60">
-            {fixed ? <span aria-hidden className="-mx-1 size-3.5 shrink-0" /> : <GripVertical aria-hidden className="-mx-1 size-3.5 shrink-0 cursor-grab text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />}
             <PlaceIcon place={place} full={on} />
             <span className={`flex-1 truncate transition-colors ${on ? '' : 'text-muted-foreground'}`}>{place.label}</span>
             {place.key && <span className="flex gap-0.5"><Pressed keys={`G ${place.key.toUpperCase()}`} /></span>}

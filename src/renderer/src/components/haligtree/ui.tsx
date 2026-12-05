@@ -10,7 +10,7 @@ import { Check, ChevronRight, CircleX, Tag as TagMark, type LucideIcon } from 'l
 import { AliveIcon } from '@/components/ui/alive-icon'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
-import { byKeys, EASE, glideWay, hush, shift, speak, speakAfter, spring as springs, still, useFirstVisit } from '@/lib/motion'
+import { byKeys, EASE, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { stepTap } from '@/lib/haptics'
 import { detent, slotTicker } from '@/lib/proximity'
 import { Arrow } from './marks'
@@ -75,6 +75,7 @@ import { APP_NAME } from '../../../../main/name'
 import { formatBarShown } from '@/components/selection/selection-menu'
 import { NoteQuestions, useQuestionsHere } from './note-questions'
 import '@/lib/carry-cursor'
+import { Rest } from './scenery'
 
 /**
  * True from a press in the words that picks some of them until the pick is let
@@ -581,85 +582,8 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 }
 
 /**
- * What an empty page shows over its line: a commonplace book, shut, in the
- * accent's colour, with its ribbon hanging out. Pointed at, the cover swings
- * open on blank pages; on the first visit this session it does so once by
- * itself, a beat after the page paints. Done (a round, a day, the Inbox), a
- * few pages turn over, the cover shuts on them and a tick sits on it. Drawn at
- * 56 and scaled, so the narrow panel's 44 is the same drawing. Reached by a
- * key, it does not open by itself; with Motion off it stays still.
- */
-export function Book({ size, seed, done = false, className = 'mb-3' }: { size: number; seed: string; done?: boolean; className?: string }): React.JSX.Element {
-  const calm = useState(() => still())[0]
-  const first = useFirstVisit(`empty:${seed}`)
-  const [peek, setPeek] = useState(false)
-  useEffect(() => {
-    if (done || calm || !first || byKeys()) return
-    const open = setTimeout(() => setPeek(true), 450)
-    const shut = setTimeout(() => setPeek(false), 1600)
-    return () => (clearTimeout(open), clearTimeout(shut))
-  }, [done, calm, first])
-  const cover = 'color-mix(in oklab, var(--primary) 82%, var(--background))'
-  const spine = 'color-mix(in oklab, var(--primary) 58%, var(--background))'
-  const paper = 'oklch(0.97 0.008 80)'
-  // The app's slow spring, for a whole thing turning (lib/motion.ts).
-  const spring = springs.slow
-  // Done: the cover starts open and the pages turn, then it shuts.
-  const flipping = done && !calm
-  const page = 'absolute top-[8px] left-[12px] h-[40px] w-[37px] rounded-r-[3px]'
-  const lines = (
-    <>
-      <div className="mx-[6px] mt-[8px] h-[2px] w-1/2 rounded-full bg-black/12" />
-      <div className="mx-[6px] mt-[4px] h-[2px] w-2/3 rounded-full bg-black/10" />
-      <div className="mx-[6px] mt-[4px] h-[2px] w-2/5 rounded-full bg-black/10" />
-    </>
-  )
-  return (
-    <motion.div aria-hidden className={cn('shrink-0', className)} style={{ width: size, height: size }} initial={false}
-      animate={peek ? 'open' : 'shut'} whileHover={calm || done ? undefined : 'open'}>
-      <div className="relative size-14 origin-top-left" style={{ scale: String(size / 56), perspective: 180 }}>
-        {/* The page block, its edges showing at the foot and the open side. */}
-        <div className={`${page} shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_20%,transparent)]`} style={{ background: paper }}>
-          {lines}
-          <div className="absolute inset-y-[3px] right-[1px] w-[2px] border-r border-black/10" />
-        </div>
-        {/* Pages turning over, done. */}
-        {flipping && [0, 1, 2].map((at) => (
-          <motion.div key={at} className={page} style={{ background: paper, originX: 0, transformStyle: 'preserve-3d' }}
-            initial={{ rotateY: 0 }} animate={{ rotateY: -172, opacity: [1, 1, 0] }}
-            transition={{ duration: 0.42, ease: EASE, delay: 0.12 + at * 0.13 }}>
-            {lines}
-          </motion.div>
-        ))}
-        {/* The ribbon, hanging from the foot near the spine. */}
-        <div className="absolute top-[44px] left-[30px] h-[9px] w-[4px] rounded-b-[1px]" style={{ background: 'var(--tt-color-text-red)', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%)' }} />
-        {/* The cover, hinged at the spine. */}
-        <motion.div className="absolute top-[6px] left-[10px] h-[44px] w-[37px] rounded-r-[4px] rounded-l-[2px] shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_2px_4px_color-mix(in_oklab,var(--mf-shadow-ink)_18%,transparent)]"
-          style={{ background: cover, originX: 0 }}
-          variants={{ shut: { rotateY: 0 }, open: { rotateY: -62 } }}
-          initial={flipping ? { rotateY: -70 } : false} animate={flipping ? { rotateY: 0 } : undefined}
-          transition={flipping ? { ...spring, delay: 0.6 } : spring}>
-          {/* A label on the front, as a notebook has. */}
-          <div className="absolute top-[11px] left-[9px] h-[9px] w-[20px] rounded-[2px] bg-white/25" />
-        </motion.div>
-        <div className="absolute top-[6px] left-[8px] h-[44px] w-[4px] rounded-l-[2px]" style={{ background: spine }} />
-        {/* Done: a tick on the cover once it is shut. */}
-        {done && (
-          <motion.div className="absolute right-[2px] bottom-[2px] flex size-[20px] items-center justify-center rounded-full shadow-[0_1px_3px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]"
-            style={{ background: 'var(--tt-color-text-green)' }}
-            initial={calm ? false : { transform: shift('scale(0.92)'), opacity: 0 }} animate={{ transform: 'scale(1)', opacity: 1 }} transition={{ ...spring, delay: calm ? 0 : 0.95 }}>
-            <Check className="size-[13px] text-background" strokeWidth={3} />
-          </motion.div>
-        )}
-      </div>
-    </motion.div>
-  )
-}
-
-/**
- * What an empty view is for, and the one thing that fills it. A commonplace
- * book with nothing written in it yet, in place of a grey icon: an empty view is the first
- * thing a new feature shows you, and it should not read as an error.
+ * What an empty view is for, and the one thing that fills it, under the scenery's painting: an empty view is the
+ * first thing a new feature shows you, and it should not read as an error.
  */
 export function Empty({ shaped = false, title, children, action, compact = false, art, arrow = true }: {
   /** Done, not empty: the book's pages turn, it shuts, and a tick sits on it. */
@@ -674,9 +598,11 @@ export function Empty({ shaped = false, title, children, action, compact = false
   /** Sized for the prompt's narrow panel: less height above, a smaller shape. */
   compact?: boolean
 }): React.JSX.Element {
-  return (
-    <div data-empty className={`flex max-w-sm flex-col items-start gap-3 ${compact ? 'px-2 py-10' : 'px-5 py-[16vh]'}`}>
-      {art ?? <Book size={compact ? 44 : 56} seed={typeof title === 'string' ? title : 'empty'} done={shaped} />}
+  // Every empty page as Queue's: the scenery's painting melting into the page over its words (Rest), never a book drawn
+  // in code (the owner, 5 Dec: "a css book which looks tacky"). A place with a picture of its own (a folder) shows that.
+  const words = (
+    <div data-empty data-shaped={shaped || undefined} className={`flex max-w-sm flex-col items-start gap-3 ${compact ? 'px-2 py-6' : 'px-5 pt-6 pb-[12vh]'}`}>
+      {art}
       {/* A rest is a moment, not a missing list: its line at title size in the
           heading font, a step down in the prompt's narrow panel. */}
       <h2 className={compact ? 'text-heading font-semibold' : 'text-title font-medium'}>{title}</h2>
@@ -690,6 +616,7 @@ export function Empty({ shaped = false, title, children, action, compact = false
       )}
     </div>
   )
+  return art ? words : <Rest seed={typeof title === 'string' ? title : 'empty'} compact={compact}>{words}</Rest>
 }
 
 /** A key, as shadcn draws one, with a hairline edge so it reads as a cap. */

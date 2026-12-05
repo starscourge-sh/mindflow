@@ -287,7 +287,9 @@ const triedNaming = (id: string): void => {
   try { localStorage.setItem(AUTO_TRIED, JSON.stringify([...autoTried].slice(-2000))) } catch { /* kept for this run only */ }
 }
 
-export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said, under }: {
+export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, only , ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu }: {
+  /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
+  menu?: React.ReactNode
   tier: 'nugget' | 'article'
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
@@ -837,7 +839,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         ) : undefined}
         tools={chosen.length ? undefined : (
           <>
-            {cloneElement(display, { middle: <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} /> })}
+            {cloneElement(display, { middle: <>
+              <Act group="go" icon={BookOpen} label="Read through" tip="One note at a time, full screen, from the highlighted one" keys="⇧⌘R" onSelect={() => setReadFrom(startAt(items, open?.id, cursor))} disabled={!items.length} />
+              {menu}
+            </> })}
             {tier === 'nugget' && <Act group="pair" icon={Shuffle} label="Pair two at random" tip="Two of your gems side by side, to find what connects them" disabled={items.length < 2} onSelect={() => void haligtree.random().then(setPair)} />}
           </>
         )}
