@@ -35,7 +35,6 @@ import { WeekCaught } from './home-view'
 import { useCaptures } from '../capture-list'
 import { selfLines } from '@/lib/self-insights'
 import type { Task } from '@/lib/haligtree'
-import { MoodStrip } from './mood'
 
 /**
  * Pages for wider stretches of time, each asking for less the wider it gets,
@@ -360,8 +359,6 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         <WeekTasks monday={monday} onOpen={onOpen} />
         {current && <WeekCaught onOpen={onOpen} />}
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
-        {/* The week's mood, a dot a day (mood.tsx): nothing until a day has one. */}
-        <MoodStrip from={monday} to={addDays(monday, 6)} onDay={onDay} className="mt-4" />
         {page && (
           <div key={key} className="mt-6">
             {/* Hal AI's paragraph of the week, written as the page opens, kept as its summary only when asked (ai-offers.tsx). */}
@@ -490,8 +487,6 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         <div data-month-carried className="list-out mt-5 empty:hidden"><CarriedOver lines={[[`Last month you meant to`, before?.fields.intentions ?? '']]} /></div>
         {/* The month's days, each wearing its mark: right-click one to mark it. */}
         <div className="list-out mt-5"><DayGrid key={month} calendar label={`${monthName(month)}, day by day`} days={Array.from({ length: dayjs(`${month}-01`).daysInMonth() }, (_, at) => `${month}-${String(at + 1).padStart(2, '0')}`)} onOpenDay={onDay} /></div>
-        {/* The month's mood, a dot a day (mood.tsx): nothing until a day has one. */}
-        <MoodStrip from={`${month}-01`} to={`${month}-${String(dayjs(`${month}-01`).daysInMonth()).padStart(2, '0')}`} onDay={onDay} className="mt-4" />
         {page && (
           <Island key={key} className="list-out mt-6">
             <Field label="Focus" long hint="Looking ahead: where to put your energy this month." value={fields.focus ?? ''}

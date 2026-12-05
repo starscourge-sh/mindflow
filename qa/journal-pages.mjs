@@ -86,9 +86,9 @@ try {
   await go('home'); await go('day')
   check('theirs stays after the words change and the page is opened again', (await h.evaluate(() => document.querySelector('[data-day-mood] [aria-checked="true"]')?.getAttribute('data-mood-step'))) === '5')
   await go('weekpage'); await wait(1400)
-  const dot = await h.evaluate((day) => document.querySelector(`[data-mood-strip] [data-mood-dot="${day}"]`)?.getAttribute('data-mood'), today)
-  check('the Week shows a mood dot for today, theirs: bright', dot === '5', String(dot))
-  if (shots) { await h.locator('[data-mood-strip]').scrollIntoViewIfNeeded(); await both(`${shots}/week-mood-strip`) }
+  const dot = await h.evaluate((day) => document.querySelector(`[data-grid-day] [data-mood-dot="${day}"]`)?.getAttribute('data-mood'), today)
+  check('the Week\'s day grid shows a mood dot in today\'s own cell, theirs: bright', dot === '5', String(dot))
+  if (shots) { await h.locator('[data-mood-key]').scrollIntoViewIfNeeded(); await both(`${shots}/week-mood-dots`) }
   await go('day'); await wait(1200)
   await h.locator('[data-mood-back]').click(); await wait(700)
   check('"Use Hal AI\'s read" gives the day back to Hal AI\'s read', (await h.evaluate(() => document.querySelector('[data-day-mood]')?.getAttribute('data-day-mood'))) === 'read')
@@ -99,7 +99,7 @@ try {
   await go('day'); await wait(800)
   const gone = await h.evaluate(() => !document.querySelector('[data-day-mood]'))
   await go('weekpage'); await wait(1200)
-  check('turned off in Settings, the day shows no mood and the week no dots', gone && !(await h.$('[data-mood-strip]')), String(gone))
+  check('turned off in Settings, the day shows no mood and the week no dots', gone && !(await h.$('[data-mood-dot], [data-mood-key]')), String(gone))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)

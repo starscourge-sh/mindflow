@@ -1,6 +1,5 @@
 import { call, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { dayjs } from '../../../../main/dates'
 import { Orb } from './orb'
 import { Tip } from './ui'
 
@@ -52,45 +51,6 @@ export function MoodRead({ day, className = '' }: { day: string; className?: str
         )}
       </div>
       <p className="mt-1 text-meta text-muted-foreground">{mood?.own ? 'Set by you. It always wins over Hal AI’s read.' : 'Read on this Mac from your page. A dot sets your own.'}</p>
-    </div>
-  )
-}
-
-/**
- * One dot a day across a week or a month, coloured low to bright, an empty ring on a day with no mood: the span's mood
- * at a glance. Its key under it says which end is which.
- */
-export function MoodStrip({ from, to, onDay, className = '' }: { from: string; to: string; onDay?: (day: string) => void; className?: string }): React.JSX.Element | null {
-  const moods = useLive(() => call<Mood[]>('mood:span', from, to), [] as Mood[], [from, to])
-  if (!moods.length) return null
-  const by = new Map(moods.map((one) => [one.day, one]))
-  const days: string[] = []
-  for (let at = dayjs(from); at.format('YYYY-MM-DD') <= to; at = at.add(1, 'day')) days.push(at.format('YYYY-MM-DD'))
-  const week = days.length <= 7
-  return (
-    <div data-mood-strip className={`list-out rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 py-3 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-meta font-medium text-muted-foreground">Mood, day by day</p>
-        <p className="text-meta text-muted-foreground">{moods.length} of {days.length} days · Hal AI’s read or yours</p>
-      </div>
-      <div className="mt-2 flex flex-wrap items-end gap-[3px]">
-        {days.map((day) => {
-          const one = by.get(day)
-          return (
-            <Tip key={day} label={`${dayjs(day).format('ddd D MMM')}: ${one ? `${MOOD_WORD[one.mood - 1]}${one.word ? `, ${one.word}` : ''}${one.own ? ' (yours)' : ''}` : 'no mood'}`}>
-              <button type="button" data-mood-dot={day} data-mood={one?.mood} onClick={() => onDay?.(day)} className="flex cursor-pointer flex-col items-center gap-0.5">
-                <span className="block size-3 rounded-full" style={one ? { background: MOOD_INK[one.mood - 1] } : { boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent)' }} />
-                {week && <span className="text-[10px] leading-none text-muted-foreground">{dayjs(day).format('dd')}</span>}
-              </button>
-            </Tip>
-          )
-        })}
-      </div>
-      <div className="mt-2 flex items-center gap-1.5 text-meta text-muted-foreground">
-        <span>low</span>
-        {MOOD_INK.map((ink) => <span key={ink} className="block size-2 rounded-full" style={{ background: ink }} />)}
-        <span>bright</span>
-      </div>
     </div>
   )
 }

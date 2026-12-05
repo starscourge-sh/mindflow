@@ -1598,18 +1598,18 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const m = f.moods!
       const p = m.patterns!
       const average = m.days.length ? m.days.reduce((sum, one) => sum + one.mood, 0) / m.days.length : 0
+      // One column: the sentences, then the span as a dot a day on the same left edge, then where it was counted from
+      // (the 5 Dec review: the dots floated bottom right while the left column stood empty under the sentence).
       return sheet({
-        ratio: '1.05fr 0.95fr',
+        ratio: '1fr',
         a: <>
           <Heading title="How the days felt" wash={WASH.sienna} />
-          <div data-wrap-mood-lines className="space-y-[0.8em]">
+          <div data-wrap-mood-lines className="max-w-[34em] space-y-[0.8em]">
             {p.lines.length ? p.lines.map((line) => <p key={line} className="m-0 text-pretty" style={ROLE.body}>{line}</p>)
               : <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
             {p.words.length > 0 && <p className="m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
           </div>
-          <Note className="mt-[1em]">Counted from {plural(p.days, 'day')} with a mood, Hal AI’s read or yours, on this Mac.</Note>
-        </>,
-        b: m.days.length > 0 ? <div data-wrap-moods className="my-auto">
+          {m.days.length > 0 && <div data-wrap-moods className="mt-[1.6em] max-w-[34em]">
           <Label>{f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'}, a dot a day</Label>
           <div className="mt-[0.6em] flex flex-wrap gap-[3px]">
             {m.days.map((one) => <span key={one.day} title={`${dayjs(one.day).format('D MMM')}: ${MOOD_WORD[one.mood - 1]}`} className="block size-[0.7em] rounded-full" style={{ background: MOOD_INK[one.mood - 1] }} />)}
@@ -1618,7 +1618,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <div className="mt-[0.4em] flex items-center gap-[0.4em]" style={ROLE.small}>
             <span>low</span>{MOOD_INK.map((ink) => <span key={ink} className="block size-[0.55em] rounded-full" style={{ background: ink }} />)}<span>bright</span>
           </div>
-        </div> : undefined
+          </div>}
+          <Note className="mt-[1.2em]">Counted from {plural(p.days, 'day')} with a mood, Hal AI’s read or yours, on this Mac.</Note>
+        </>
       })
     }
     case 'hours': {

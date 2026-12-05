@@ -6,7 +6,8 @@ import { useReading } from '@/lib/reads-in'
 import { FlagTriangleRight } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type Recent } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, type Recent } from '@/lib/haligtree'
+import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { findCaptures, follow } from '@/lib/capture-links'
 import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDay, openMark, useMilestones, type Milestone } from '@/lib/milestones'
 import { Button } from '@/components/ui/button'
@@ -312,6 +313,9 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   useReading(unloaded(all) || unloaded(made) || unloaded(marked) || unloaded(load))
   const pages = new Set(marked.pages)
   const most = Math.max(1, ...Object.values(marked.reviews))
+  // Each day's mood (main/day-moods.ts), a small dot by its date: the day's own cell, never a second strip of days.
+  const moods = useLive(() => call<Mood[]>('mood:span', days[0], days[days.length - 1]), [] as Mood[], [days[0], days[days.length - 1]])
+  const moodOn = new Map(moods.map((one) => [one.day, one]))
   return (
     <div role="grid" aria-label={label} className="select-none">
       {/* A month is the Calendar's month (month-plan.tsx): fine lines, "Wk" and its numbers, "Mon" to "Sun". Two month
@@ -335,6 +339,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
           // day left open what was due (3 Dec pass). Today's is the one a person can act on.
           const due = calendar && day === today ? (load[0] ?? 0) : 0
           const page = calendar && pages.has(day)
+          const mood = moodOn.get(day)
           // A calendar day: reviews done tint it, a marked day rings it; elsewhere a mark tints it, as before. Every day
           // has its cell, quiet when empty and today's stronger, so the row reads as one even strip: with a box only on
           // the day something was kept, the other days were bare numbers and the row looked broken (the user's "when
@@ -354,7 +359,8 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             !calendar && kept.get(day) && `${kept.get(day)} caught`,
             page && 'a page written',
             reviews && `${plural(reviews, 'review')} done`,
-            due && `${plural(due, 'card')} due`
+            due && `${plural(due, 'card')} due`,
+            mood && `felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? ` (${mood.word})` : ''}${mood.own ? ', set by you' : ', as Hal AI read it'}`
           ].filter(Boolean)
           // Each new week starts with its number, as in the Calendar's month.
           const fact = facts[at]
@@ -375,6 +381,12 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
+                  {/* The day's mood, low to bright, by its date; its words are in the day's label, said on pointing. */}
+                  {mood && (
+                    <Tip label={`Felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? `, ${mood.word}` : ''}${mood.own ? ' (yours)' : ' (Hal AI’s read)'}`}>
+                      <span data-mood-dot={day} data-mood={mood.mood} className="size-[7px] shrink-0 self-center rounded-full" style={{ background: MOOD_INK[mood.mood - 1] }} />
+                    </Tip>
+                  )}
                   {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
                       row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label. */}
                   {!calendar && !!kept.get(day) && (
@@ -402,6 +414,14 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
         {calendar && Array.from({ length: (7 - ((lead + days.length) % 7)) % 7 }, (_, at) => <span key={`tail-${at}`} data-day-out className="bg-background" />)}
       </div>
       {calendar && <CalendarKey />}
+      {/* The mood dots' key, only once a day here has one. */}
+      {moods.length > 0 && (
+        <div data-mood-key className="list-ink mt-2 flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+          <span>Mood: low</span>
+          {MOOD_INK.map((ink) => <span key={ink} aria-hidden className="size-[6px] rounded-full" style={{ background: ink }} />)}
+          <span>bright, Hal AI’s read or yours</span>
+        </div>
+      )}
     </div>
   )
 }
