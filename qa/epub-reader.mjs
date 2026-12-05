@@ -3,7 +3,9 @@
 // They press the arrow keys and the page turns (the count goes up, then back), then a swipe of two fingers turns it on.
 // They double-click a word and press H: it is kept as a highlight by its place in the book (a CFI) and drawn.
 // They leave the book and open it again from Files: it opens on the same page, the highlight still drawn there, and
-// Details lists it. Real pointer and keys throughout; the book's own page lives in a frame, found by its blob: address.
+// Details lists it. The contents take them to the last fable on the page its row says, and a link to the highlight's
+// place (as a note keeps one) opens the book on its page again. Real pointer and keys throughout; the book's own page
+// lives in a frame, found by its blob: address.
 // The book is made here: three short chapters of Aesop's fables (public domain), zipped as an EPUB 3 with fflate.
 //   qa/run-one.sh out-x epub-reader            QA_SHOTS=/tmp/shots for light and dark frames
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -108,9 +110,9 @@ try {
   // (a click on an edge turns the page).
   const spot = lines.find((one) => at.x + one.word > sheet.x + sheet.width * 0.25 && at.x + one.word < sheet.x + sheet.width * 0.75 && at.y + one.y > sheet.y + 80 && at.y + one.y < sheet.y + sheet.height - 80)
   check('a line of the book is on the sheet to pick', !!spot)
-  // A double-click picks the word under the pointer, as anywhere on the Mac. (A drag across a line did not pick words in
-  // the off-screen test window, while it does on screen; the double-click is the same path into the reader: the book's
-  // own selection, read by the reader.)
+  // A double-click picks the word under the pointer, as anywhere on the Mac. (A drag across a line picks words too, in
+  // this window as on screen, when it starts on a word; the double-click lands on one word for sure, by the same path:
+  // the book's own selection, read by the reader.)
   await h.mouse.dblclick(at.x + spot.word, at.y + spot.y)
   await h.waitForFunction(() => document.querySelector('[data-epub-pages]')?.hasAttribute('data-picked'), null, { timeout: 3000 }).catch(() => {})
   check('the double-clicked word is picked', await h.locator('[data-epub-pages][data-picked]').count() === 1)
@@ -131,6 +133,22 @@ try {
   if (!(await h.locator('.read-details').count())) await h.locator('.pdf-reader-bar [aria-label="Details"]').click()
   await h.locator('.read-details-mark').first().waitFor({ timeout: 5000 }).catch(() => {})
   check('Details lists the highlight with its page', /^p\. \d+/.test((await h.locator('.read-details-mark-page').first().textContent().catch(() => '')) ?? ''))
+  // The contents: the last fable's row says its page, and a click there opens that page, the bar's own count.
+  if (!(await h.locator('.pdf-reader-bar [aria-label="Contents"][data-active-state="on"]').count())) await h.locator('.pdf-reader-bar [aria-label="Contents"]').click()
+  const row = h.locator('[data-outline-row][data-outline-title="The Lion and the Mouse"]')
+  await row.waitFor({ timeout: 5000 })
+  const said = Number((await row.innerText()).match(/(\d+)\s*$/)?.[1] ?? 0)
+  await row.click()
+  await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) === was, said, { timeout: 5000 }).catch(() => {})
+  check('a chapter in the contents opens on the page its row says', said > reading && (await pageNow()) === said, `row says p. ${said}, opened on p. ${await pageNow()}`)
+  // A link to the place kept in a note (its CFI), followed from anywhere: the book opens on the highlight's page again.
+  await go('today')
+  await h.waitForTimeout(400)
+  await h.evaluate(([src, cfi]) => window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { src, name: 'Fables of Aesop.epub', cfi } })), [book.src, marks[0].cfi])
+  await h.locator('[data-epub-reader][data-ready]').waitFor({ timeout: 15000 })
+  await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) > 0, null, { timeout: 10000 })
+  await h.waitForTimeout(600)
+  check('a link to the highlight\'s place opens the book on its page', Math.abs((await pageNow()) - marks[0].page) <= 1, `highlight on p. ${marks[0].page}, opened on p. ${await pageNow()}`)
   if (SHOTS) {
     await c.both(`${SHOTS}/epub-reopen-details`)
     await h.locator('[data-reading-settings]').click()

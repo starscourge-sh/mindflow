@@ -72,12 +72,18 @@ export const openPdf = (src: string, name: string, page?: number, mark?: string,
   window.dispatchEvent(new CustomEvent("haligtree:pdf", { detail: { src, name, page, aside, cfi } }))
 }
 
+/** A PDF page's words for cards: each line on its own line, as pdf.js marks them, so a heading stays apart from its first sentence. */
+const pdfPageText = (doc: PDFDocumentProxy) => async (page: number): Promise<string> =>
+  (await (await doc.getPage(page)).getTextContent()).items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("")
+
 /** An EPUB kept in the book: it opens in the same reader, set in type and paged (epub-reader.tsx). */
 export const isEpub = (src: string): boolean => /\.epub$/i.test(src)
 
 /** A link back into an EPUB, as a gem keeps it: its counted page (so a book's Details find it as a PDF's), its CFI and the mark. */
 export const epubLink = (src: string, name: string, page: number, cfi: string, mark: string): string =>
   `${src}#page=${page}&cfi=${encodeURIComponent(cfi)}&mark=${mark}&name=${encodeURIComponent(name)}`
+/** Where each open EPUB is being read (its CFI and counted page), for a link to the place: ⌘K's "Copy link to this place". */
+export const bookPlaces = new Map<string, { cfi: string; page: number }>()
 /** The mark a gem's link came back to: flashed by the reader that opens next. */
 let flashNext: string | null = null
 
@@ -1612,7 +1618,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       </ContextMenu>
       {laser && <Laser over={scroller} />}
       </div>
-      {chaptering && doc ? <ChapterCards doc={doc} title={title} outline={outline} page={page} marks={marks.filter((one) => !one.id.startsWith("find:"))} onGo={go} onClose={() => setChaptering(false)} onKeep={async (question, answer, at) => void (await cardOf(question, answer, at, true))} /> : detailsOut && detailsFit && <ReadDetails src={src} name={name} onPage={go} chapters={outline} cover={cover} title={title} author={author} pages={doc?.numPages} page={page} ribbon={ribbon ? { page: ribbon.page, hue: ribbon.hue ?? null, go: goRibbon } : null} marks={marks} lit={lit} onMark={goToMark} onGather={() => void gather()} onJoin={(group) => void joinStacked(group)} scan={<ScanDetail src={src} doc={doc} onRead={readAgain} />} />}
+      {chaptering && doc ? <ChapterCards book={{ pages: doc.numPages, textOf: pdfPageText(doc) }} title={title} outline={outline} page={page} marks={marks.filter((one) => !one.id.startsWith("find:"))} onGo={go} onClose={() => setChaptering(false)} onKeep={async (question, answer, at) => void (await cardOf(question, answer, at, true))} /> : detailsOut && detailsFit && <ReadDetails src={src} name={name} onPage={go} chapters={outline} cover={cover} title={title} author={author} pages={doc?.numPages} page={page} ribbon={ribbon ? { page: ribbon.page, hue: ribbon.hue ?? null, go: goRibbon } : null} marks={marks} lit={lit} onMark={goToMark} onGather={() => void gather()} onJoin={(group) => void joinStacked(group)} scan={<ScanDetail src={src} doc={doc} onRead={readAgain} />} />}
       </div>
       </PageLabel.Provider>
     </div>

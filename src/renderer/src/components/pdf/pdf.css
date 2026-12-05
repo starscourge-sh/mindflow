@@ -3178,7 +3178,8 @@ html.dark-pages {
    layout, and under the sheet the counted page and the minutes left in the chapter. */
 .epub-reader-main {
   flex-direction: column;
-  padding: var(--mf-reader-inset);
+  /* The sheet's sides on the bar's own edge (its 1rem), so the title over it and the page share one left edge. */
+  padding: var(--mf-reader-inset) 1rem;
   background-color: var(--mf-surface);
   background-image:
     var(--reader-desk-grain),

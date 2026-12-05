@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Type, X } from "lucide-react"
+import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Sparkles, Type, X } from "lucide-react"
 import type { Relocated, View } from "@/vendor/foliate/view.js"
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
@@ -8,7 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FitActions, Island, POP_ISLANDS, PanelRow } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
-import { call } from "@/lib/haligtree"
+import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
+import { useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
 import { touch } from "@/lib/open-today"
 import { chime, pageTurn } from "@/lib/sound"
@@ -20,11 +21,12 @@ import { MarkMenu, PickedMenu, WhyAfter, blankOf, cited, lastColor, markCss, rea
 import { PdfOutline, PdfRail, type OutlineRow } from "./pdf-rail"
 import { PageLabel } from "./pdf-labels"
 import { ReadDetails } from "./pdf-details"
+import { ChapterCards, type CardsBook } from "./chapter-cards"
 import { LookUpCard, type LookedUpIn } from "./look-up"
 import { usePdfCover } from "./pdf-cover"
 import type { PdfMark } from "./pdf-pages"
 import { LOOKS, PAGE_COLOURS, usePageLook } from "./paper"
-import { epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
+import { bookPlaces, epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
 import { num, plural } from "../../../../main/dates"
 import "./pdf.css"
 
@@ -107,7 +109,7 @@ aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rea
 }
 
 /** A book's contents, flat, in reading order: each entry's title, its depth, and where it goes. */
-type Entry = OutlineRow & { href: string }
+type Entry = OutlineRow & { href: string; /** Its chapter's file, and its mark in it, once counted. */ section?: number; id?: string }
 const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] | undefined, depth = 0): Entry[] =>
   (items ?? []).flatMap((one) => [{ title: one.label?.trim() || "Untitled", depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
 
@@ -181,6 +183,29 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     })
   const pages = here?.location?.total ?? 0
   const page = here?.location ? Math.min(pages, here.location.current + 1) : 0
+  // Five cards from the chapter you are in, by the Mac's own model, docked where Details opens: as a PDF has them.
+  const ai = useStudyAi(useLive(haligtree.settings, null as Settings | null))
+  const [chaptering, setChaptering] = useState(false)
+  const chapterCards = (): void => (chime(chaptering ? "fold" : "slide"), setChaptering(!chaptering))
+  /** A counted page's words: the stretch of its chapter's text its 1,500 bytes cover, read from the book's own file. */
+  const texts = useRef(new Map<number, Promise<string>>())
+  const cardsBook = useMemo<CardsBook>(() => ({
+    pages,
+    textOf: async (n) => {
+      const v = view.current
+      if (!v) return ""
+      const sizes = v.book.sections.map((one) => (one.linear !== "no" && one.size > 0 ? one.size : 0))
+      const from = (n - 1) * 1500
+      let before = 0
+      let index = 0
+      while (index < sizes.length - 1 && before + sizes[index] <= from) before += sizes[index++]
+      const section = (v.book.sections as { createDocument?: () => Promise<Document> }[])[index]
+      if (!texts.current.has(index)) texts.current.set(index, section?.createDocument?.().then((doc) => (doc.body?.innerText || doc.body?.textContent || "").replace(/\n{3,}/g, "\n\n"), () => "") ?? Promise.resolve(""))
+      const text = await texts.current.get(index)!
+      const size = Math.max(1, sizes[index])
+      return text.slice(Math.floor(((from - before) / size) * text.length), Math.ceil(((from - before + 1500) / size) * text.length))
+    },
+  }), [pages])
 
   // Opened: into Recent, as a PDF is.
   useEffect(() => {
@@ -191,11 +216,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   /** The counted page a place in a chapter falls on: its share of the book, by the chapters' sizes and its share of its chapter's file. */
   const pageOf = useCallback((index: number, share: number): number => {
     const v = view.current
-    const fractions = v?.getSectionFractions() ?? []
-    const total = v?.lastLocation?.location?.total ?? 0
-    if (!total || fractions.length < index + 2) return 1
-    const fraction = fractions[index] + (fractions[index + 1] - fractions[index]) * share
-    return Math.min(total, Math.floor(fraction * total) + 1)
+    if (!v) return 1
+    const sizes = v.book.sections.map((one) => (one.linear !== "no" && one.size > 0 ? one.size : 0))
+    const before = sizes.slice(0, index).reduce((sum, one) => sum + one, 0)
+    const total = Math.max(1, Math.ceil(sizes.reduce((sum, one) => sum + one, 0) / 1500))
+    return Math.min(total, Math.floor((before + share * (sizes[index] ?? 0)) / 1500) + 1)
   }, [])
 
   // The book, opened once: read from the store as a file, laid out, and put at the place asked for or the one kept.
@@ -285,9 +310,10 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const v = view.current
     if (!v || !pages || !contents.length || contents.some((one) => one.page)) return
     let live = true
-    const book = v.book as unknown as { resolveHref: (href: string) => { index: number; anchor: (doc: Document) => Element | Range | null } | null; sections: { createDocument?: () => Promise<Document> }[] }
+    const book = v.book as unknown as { resolveHref: (href: string) => { index: number } | null; sections: { id: string; size: number }[]; loadText?: (href: string) => Promise<string> }
     void (async () => {
-      const docs = new Map<number, Promise<Document | null>>()
+      const files = new Map<number, Promise<string | null>>()
+      const bytes = new TextEncoder()
       const out: Entry[] = []
       for (const one of contents) {
         const found = (() => {
@@ -301,17 +327,16 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           out.push({ ...one, page: out.at(-1)?.page ?? 1 })
           continue
         }
+        // An entry inside a chapter's file: where its mark starts in the file, in bytes, as the pages are counted.
         let share = 0
-        if (one.href.includes("#")) {
-          if (!docs.has(found.index)) docs.set(found.index, book.sections[found.index]?.createDocument?.().catch(() => null) ?? Promise.resolve(null))
-          const doc = await docs.get(found.index)
-          const spot = doc ? found.anchor(doc) : null
-          const body = doc?.body
-          if (body && spot) {
-            share = "closest" in spot ? markupShare(doc, spot.parentNode!, [...spot.parentNode!.childNodes].indexOf(spot)) : markupShare(doc, spot.startContainer, spot.startOffset)
-          }
+        const id = one.href.split("#")[1] ? decodeURIComponent(one.href.split("#")[1]) : undefined
+        if (id) {
+          if (!files.has(found.index)) files.set(found.index, book.loadText?.(book.sections[found.index].id).catch(() => null) ?? Promise.resolve(null))
+          const text = await files.get(found.index)
+          const at = text ? Math.min(...[`id="${id}"`, `id='${id}'`, `name="${id}"`, `name='${id}'`].map((one) => text.indexOf(one)).filter((one) => one >= 0)) : Infinity
+          if (text && Number.isFinite(at)) share = bytes.encode(text.slice(0, text.lastIndexOf("<", at))).length / Math.max(1, book.sections[found.index].size)
         }
-        out.push({ ...one, page: pageOf(found.index, share) })
+        out.push({ ...one, page: pageOf(found.index, share), section: found.index, id })
       }
       if (live) setContents(out)
     })()
@@ -329,7 +354,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   placeNow.current = onPlace
   useEffect(() => {
     if (!ready || !here?.cfi || !pages) return
+    // A re-layout (the window or pane resized, the reader closing, the type changed) keeps the place it had: only a
+    // turn or a jump moves it. Saved on a re-layout, the pane closing as you leave put the book back a page or two.
+    if (here.reason === "anchor" || !host.current?.offsetWidth) return
     placeNow.current?.(here.cfi)
+    bookPlaces.set(src, { cfi: here.cfi, page: Math.max(1, page) })
     void call("pdf:read", src, Math.max(1, page), pages, here.cfi)
   }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -398,6 +427,25 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const right = (r.feet?.length ?? 1) > 1 && x - Math.floor(x / r.size) * r.size > r.size / 2 ? 1 : 0
     return Math.floor((before + ((spread - 1) / (r.pages - 2)) * (sizes[index] ?? 0)) / 1500) + 1 + right
   }
+  // The contents' entries in the chapter laid out now: counted from where they are drawn, the bar's own count.
+  useEffect(() => {
+    const shown = view.current?.renderer?.getContents() ?? []
+    if (!here || !shown.length) return
+    let changed = false
+    const next = contents.map((one) => {
+      const doc = one.id ? shown.find((open) => open.index === one.section)?.doc : undefined
+      const mark = doc && one.id ? doc.getElementById(one.id) ?? doc.getElementsByName(one.id)[0] : null
+      if (!doc || !mark || one.section === undefined) return one
+      const range = doc.createRange()
+      range.selectNode(mark)
+      const counted = livePage(doc, one.section, range)
+      if (!counted || counted === one.page) return one
+      changed = true
+      return { ...one, page: counted }
+    })
+    if (changed) setContents(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here, contents])
   /** Each chapter's page, as it is laid out: its words picked, its keys, its right click, a swipe and the edges' clicks. */
   const wire = ({ doc, index }: { doc: Document; index: number }): void => {
     doc.addEventListener("selectionchange", () => {
@@ -649,6 +697,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       <DropdownMenuItem data-tool="Contents" onSelect={toggleRail}><PanelLeft />Contents</DropdownMenuItem>
       <DropdownMenuItem data-tool="Details" disabled={!detailsFit} onSelect={() => showDetails(!detailsOut, pane)}><PanelRight />Details</DropdownMenuItem>
       <DropdownMenuItem data-tool="Find" onSelect={openFind}><Search />Find</DropdownMenuItem>
+      {ai && <DropdownMenuItem data-tool="Five cards from this chapter" data-mac-needs="ai" onSelect={chapterCards}><Sparkles />{contents.length ? "Five cards from this chapter" : "Five cards from these pages"}</DropdownMenuItem>}
     </>
   )
 
@@ -675,6 +724,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : openFind())}>
             <Search className="tiptap-button-icon" />
           </Button>
+          {ai && (
+            <Button data-style="ghost" aria-label="Five cards from this chapter" title={contents.length ? "Five cards from this chapter, to keep or drop: by Hal AI, on this Mac" : "Five cards from the pages on screen, to keep or drop: by Hal AI, on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
+              <Sparkles className="tiptap-button-icon" />
+            </Button>
+          )}
           <ReadingSettings reading={reading} onReading={setReading} look={look} onLook={setLook} />
         </FitActions>
       </div>
@@ -727,7 +781,10 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           {whyFor && <WhyAfter at={whyFor} onSave={(why) => void call("gloss", whyFor.id, why).then(() => said("Why kept with the gem"))} onDone={() => setWhyFor(null)} />}
           {looking && <LookUpCard words={looking.words} at={looking} from={looking.from} onClose={() => setLooking(null)} />}
         </div>
-        {detailsOut && detailsFit && (
+        {chaptering && pages ? (
+          <ChapterCards book={cardsBook} title={title} outline={contents.filter((one) => one.page)} page={page} marks={marks} onGo={goToPage} onClose={() => setChaptering(false)}
+            onKeep={async (question, answer, at) => void (await cardOf(question, answer, at, ""))} />
+        ) : detailsOut && detailsFit && (
           <ReadDetails src={src} name={name} cover={cover} title={title} author={author} pages={pages || undefined} page={page || undefined}
             chapters={contents.filter((one) => one.page)} marks={marks} lit={lit}
             onMark={(one) => (setLit(one.id), one.cfi && goTo(one.cfi))} onGather={() => void gather()} onPage={goToPage} />

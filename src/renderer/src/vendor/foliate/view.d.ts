@@ -24,6 +24,8 @@ export type Relocated = {
   pageItem?: { label: string } | null
   cfi: string
   range?: Range
+  /** Why it moved: a turn ("page"), a jump ("navigation"), or "anchor", a re-layout that keeps the place (Haligtree's addition). */
+  reason?: string
   section?: { current: number; total: number }
 }
 

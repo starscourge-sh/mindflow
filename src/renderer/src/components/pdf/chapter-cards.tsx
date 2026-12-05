@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useClearOfFoot } from "@/components/haligtree/blur-edge"
 import { usePageLabel } from "./pdf-labels"
-import type { PDFDocumentProxy } from "pdfjs-dist"
 import { X } from "lucide-react"
 import { chime } from "@/lib/sound"
 import { Orb } from "@/components/haligtree/orb"
@@ -20,8 +19,11 @@ type Card = MadeCard & CardDraft
  * pages across. Each is shown to keep, change or drop; none is made until you
  * keep it, and each keeps its page, so Review's "From" line opens it there.
  */
-export function ChapterCards({ doc, title, outline, page, marks, onKeep, onGo, onClose }: {
-  doc: PDFDocumentProxy
+/** A book the cards are read from, a page at a time: a PDF's pages, or an EPUB's counted ones. */
+export type CardsBook = { pages: number; textOf: (page: number) => Promise<string> }
+
+export function ChapterCards({ book, title, outline, page, marks, onKeep, onGo, onClose }: {
+  book: CardsBook
   title: string
   outline: OutlineRow[]
   page: number
@@ -32,7 +34,7 @@ export function ChapterCards({ doc, title, outline, page, marks, onKeep, onGo, o
   onClose: () => void
 }): React.JSX.Element {
   const label = usePageLabel()
-  const pages = doc.numPages
+  const pages = book.pages
   // The section being read now, and the one the cards are from: they part when you read on with the panel open, and
   // the panel offers the new one rather than reading it unasked (17 Nov: open since the contents page, it still read
   // "Table of Contents" on page 52).
@@ -56,9 +58,7 @@ export function ChapterCards({ doc, title, outline, page, marks, onKeep, onGo, o
       const step = Math.max(1, Math.ceil((range.to - range.from + 1) / 120))
       const texts: { page: number; text: string }[] = []
       for (let n = range.from; n <= range.to; n += step) {
-        const content = await (await doc.getPage(n)).getTextContent()
-        // Each line of the page on its own line, as pdf.js marks them, so a heading stays apart from its first sentence.
-        texts.push({ page: n, text: content.items.map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "")).join("") })
+        texts.push({ page: n, text: await book.textOf(n) })
         if (asked.current !== ask) return
       }
       const highlights = marks.filter((one) => one.page >= range.from && one.page <= range.to && one.quote.trim()).map((one) => ({ page: one.page, text: one.quote }))

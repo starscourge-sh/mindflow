@@ -80,7 +80,7 @@ import { capsNow, meets } from "@/lib/needs"
 export type Clicked =
   | { kind: "note"; pos: number; id: string; label: string; heading: string; text: string }
   | { kind: "web"; from: number; to: number; href: string }
-  | { kind: "pdf"; from: number | null; to: number | null; href: string | null; src: string; name: string; page: number; block?: HTMLElement }
+  | { kind: "pdf"; from: number | null; to: number | null; href: string | null; src: string; name: string; page: number; /** In an EPUB, the place on the page. */ cfi?: string; block?: HTMLElement }
   | { kind: "words"; from: number; to: number; words: string }
   | { kind: "tag"; tag: string }
   | { kind: "formula"; pos: number; latex: string }
@@ -91,7 +91,8 @@ export type Clicked =
   | { kind: "video"; src: string }
 
 /** A link into one of the book's PDFs: `haligtree://assets/….pdf#page=3&name=…`. */
-const PDF_LINK = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.pdf)(?:#(.*))?$/i
+// A link into a kept book: a PDF at a page, or an EPUB at a place (its CFI) on a page.
+const PDF_LINK = /^((?:haligtree|mindflow):\/\/assets\/[^#?]+\.(?:pdf|epub))(?:#(.*))?$/i
 
 /** The link mark's whole run around `pos`, as one range. */
 function linkRange(editor: Editor, pos: number): { from: number; to: number } | null {
@@ -126,7 +127,7 @@ export function clickedAt(editor: Editor, event: MouseEvent): Clicked | null {
     const pdf = PDF_LINK.exec(href)
     if (pdf) {
       const hash = new URLSearchParams(pdf[2] ?? "")
-      return { kind: "pdf", from: range?.from ?? null, to: range?.to ?? null, href, src: pdf[1], name: hash.get("name") ?? "", page: Number(hash.get("page")) || 1 }
+      return { kind: "pdf", from: range?.from ?? null, to: range?.to ?? null, href, src: pdf[1], name: hash.get("name") ?? "", page: Number(hash.get("page")) || 1, cfi: hash.get("cfi") || undefined }
     }
     if (range && href) return { kind: "web", ...range, href }
   }
@@ -330,13 +331,14 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
     return lines.filter((one): one is Line => !!one && (!one.edits || editor.isEditable))
   }
   if (clicked.kind === "pdf") {
-    const { src, name, page, from, to, href } = clicked
+    const { src, name, page, cfi, from, to, href } = clicked
     const linked = from != null && to != null
     const lines: Array<Line | false> = [
-      { label: `Open at page ${page}`, data: "open-page", run: () => openPdf(src, name, page) },
-      canSplit() && { label: "Open to the side", data: "aside", run: () => openPdf(src, name, page, undefined, true) },
-      { label: "Copy link to this page", data: "copy-page", run: () => copyText(`${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ""}`, `Link to page ${page} copied: paste it in any note`) },
-      linked && !!href && {
+      { label: `Open at page ${page}`, data: "open-page", run: () => openPdf(src, name, page, undefined, false, cfi) },
+      canSplit() && { label: "Open to the side", data: "aside", run: () => openPdf(src, name, page, undefined, true, cfi) },
+      { label: "Copy link to this page", data: "copy-page", run: () => copyText(cfi && href ? href : `${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ""}`, `Link to page ${page} copied: paste it in any note`) },
+      // An EPUB's link goes to its place, not a page number: a new number alone would not move it.
+      linked && !!href && !cfi && {
         label: "Change page…", edits: true,
         data: "change-page",
         run: () => void ask("Which page should it open at?", String(page), { initial: String(page), action: "Change the page" }).then((typed) => {
