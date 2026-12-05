@@ -2941,7 +2941,9 @@ export default function App(): React.JSX.Element {
             <TokenHint hover={tokenHover} />
             {/* Under the writing: what it is, who said it and where you met it. */}
             {/* Wraps onto a second line rather than squeezing a field or a chip. */}
-            <div data-chrome data-under-tall-toast className="flex min-h-12 flex-wrap items-center gap-1 px-[4.75rem] py-2">
+            {/* Gone while it holds nothing (a plain note): an empty row here held the "From" line about 50 points over
+                the buttons, a thick foot of blank under the writing (the owner, 29 Nov). The writing takes its room. */}
+            <div data-chrome data-under-tall-toast className="flex min-h-12 flex-wrap items-center gap-1 px-[4.75rem] py-2 empty:hidden">
               {/* Only what this kind asks for, unless it already holds something. */}
               {/* Who and where once there is something to say it about, and only
                   what this kind asks for, unless it already holds something. */}
