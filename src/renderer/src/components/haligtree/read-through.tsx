@@ -870,7 +870,10 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                     // The same powers as its page in Pages; locked, words can still be kept.
                     {...(own && shown
                       ? notePowers({ table: item.type === 'capture' ? 'captures' : 'nuggets', id: item.id, kind: shown.kind ?? item.type, fields: shown.fields, text: shown.label, titled: !!shown.title, created: shown.created, updated: shown.updated, origin: item.type === 'capture' ? { captureId: item.id, from: item.id } : { captureId: shown.captureId, attribution: shown.attribution, from: item.id }, onOpen: (type, id) => (type === 'tag' ? openTag(id) : window.api.openInHome(type, id)), reading: !writing })
-                      : { host: window.api, readOnly: true, tokens: TAGS, onTokenClick: (token: { name: string; value: string }) => token.name === 'tag' && openTag(token.value) })}
+                      // A clue is read only: no dock of block tools (headings, lists, align). Left to its default, the
+                      // editor's dock sat at the foot of the clue's short box, over its first words, as if words were
+                      // picked on open (item 338).
+                      : { host: window.api, readOnly: true, toolbar: false as const, tokens: TAGS, onTokenClick: (token: { name: string; value: string }) => token.name === 'tag' && openTag(token.value) })}
                     // Where the click was, or the end when E asked.
                     // Kept in state, not read from the click's ref at each render: an editor made again (StrictMode) is made with the same spot.
                     // Sorting writes as it reads, so it starts at the top of each note; E asks for the end.
