@@ -5006,7 +5006,7 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
   .mf-ticket-float { animation: none; }
 }
 
-/* The sidebar on the window (Settings › Appearance › “Sidebar on the window”, the usual since 29 Nov): docked, it has no
+/* The sidebar on the window (Settings › Appearance › “Sidebar style” Inset, the usual since 29 Nov): docked, it has no
    card of its own; its rows sit straight on the window's ground (the dark frame, Scenery, the paper) and the page is
    the one raised sheet, desk and paper (the owner, 29 Nov). On the dark frame it takes the frame's light ink
    ([data-on-frame], as the tab strip does); the row you are on keeps its soft rounded fill. Peeking over the page it is

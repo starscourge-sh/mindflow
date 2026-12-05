@@ -136,7 +136,8 @@ import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
+import { homeOf, placesIn, moveItems, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
+import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
@@ -1570,6 +1571,17 @@ export function Home(): React.JSX.Element {
   }, [settings, quiet])
   // The sidebar on the right, and its peek: with it hidden, pointing at that edge of the window slides it out over the page.
   const right = settings?.sidebarSide === 'right'
+  // Each place's home (place-homes.tsx): the ribbon's icons, the sidebar's rows, or the top's tabs. In the narrow rail,
+  // and back after a long time away, every place is a row again: the rail is icons already.
+  // The sidebar's top-right corner on the right, where the tab row's own buttons go (tab-row.tsx `corner`).
+  const [corner, setCorner] = useState<HTMLElement | null>(null)
+  const homeHere = (id: string): Home => (narrow || quiet ? 'sidebar' : homeOf(settings, id))
+  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id))
+  const tops = narrow || quiet ? [] : placesIn(settings, 'top')
+  // The top's tab picked, kept across launches; the first while the one kept is not at the top.
+  const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })
+  const sideTab = tops.some((one) => one.id === tabKept) ? tabKept : tops[0]?.id
+  const pickTab = (id: string): void => { chime('tap'); keepTab(id); try { localStorage.setItem('sidebar:tab', id) } catch { /* this run only */ } }
   // The side changed (Settings or the book menu): the row is laid out mirrored at once, and each part glides from
   // where it stood. The row is padded the same on both sides, so a part's old place is its new place mirrored.
   const sideRow = useRef<HTMLDivElement | null>(null)
@@ -2286,6 +2298,85 @@ export function Home(): React.JSX.Element {
   /** A pane's page: the step it is on (PanePage). */
   const pageFor = (key: string, tab: string, view: View): React.JSX.Element => <PanePage does={pageDoes} pane={key} tab={tab} view={view} recentOpen={!!recent} tabChosen={tabChosen} splitRef={splitRef} />
 
+  // The ribbon (place-homes.tsx): the places living there as icons on the sidebar's outer edge, each named on pointing,
+  // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;
+  // Recent opens its panel beside the page. Dragged into your own order; right-clicked to move elsewhere.
+  const homedIds = HOMED.map((one) => one.id)
+  const nameOfHomed = (id: string): string | undefined => HOMED.find((one) => one.id === id)?.label
+  const placeNow = litRow(view.id, shown)
+  const libraryPages = ordered.filter((one) => blockOf(one, settings?.sidebarGroups) === 'Library' && shown.includes(one.id))
+  const ribbonIcon = (place: Place): React.JSX.Element => {
+    const lit = place.id === 'recent' ? !!recent : place.id === 'library' ? libraryPages.some((one) => one.id === placeNow && homeHere(one.id) !== 'ribbon') : place.id === placeNow
+    const key = PLACES.find((one) => one.id === place.id)?.key
+    const tip = key ? keyed(place.label, `G ${key.toUpperCase()}`) : place.label
+    const look = 'relative flex size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,scale] duration-100 hover:bg-accent/60 active:scale-[0.94] data-[state=open]:bg-accent/60'
+    const face = (<>
+      {lit && <motion.span layoutId="ribbon-lit" transition={spring.moderate} className="absolute inset-0 rounded-lg bg-accent" />}
+      <span className="relative flex"><PlaceIcon place={place} full={lit} /></span>
+    </>)
+    const lists = place.id === 'library' || place.id === 'pinned'
+    return (
+      <RowMenu items={() => moveItems(settings, place)}>
+        <span className="flex">
+          {lists ? (
+            <DropdownMenu modal={false}>
+              <Tip label={tip} side={right ? 'left' : 'right'}>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" data-ribbon-place={place.id} aria-label={place.label} aria-current={lit ? 'page' : undefined} className={look}>{face}</button>
+                </DropdownMenuTrigger>
+              </Tip>
+              <DropdownMenuContent side={right ? 'left' : 'right'} align="start" sideOffset={8} className="w-56">
+                <DropdownMenuLabel>{place.label}</DropdownMenuLabel>
+                {place.id === 'library'
+                  ? libraryPages.map((one) => <DropdownMenuItem key={one.id} onSelect={() => open('view', one.id)}><PlaceIcon place={one} full={one.id === placeNow} />{one.label}</DropdownMenuItem>)
+                  : pins.length ? pins.map((pin) => <DropdownMenuItem key={pin.id} onSelect={() => open(pin.type, pin.id)}><span className="private-text truncate">{taskName(pin.title).text || 'New note'}</span></DropdownMenuItem>)
+                  : <p className="px-2 py-1.5 text-control text-muted-foreground">Right-click a note and choose “Add to Favorites”.</p>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Tip label={tip} side={right ? 'left' : 'right'}>
+              <button type="button" data-ribbon-place={place.id} aria-label={place.label} aria-current={lit ? 'page' : undefined} className={look}
+                onClick={() => (place.id === 'recent' ? (chime(recent ? 'fold' : 'slide'), setRecentState(recent ? null : { until: null })) : open('view', place.id))}>{face}</button>
+            </Tip>
+          )}
+        </span>
+      </RowMenu>
+    )
+  }
+  const ribbonCol = ribbon.length > 0 && (
+    <div data-ribbon className="flex w-11 shrink-0 flex-col items-center overflow-y-auto pt-1 pb-3">
+      <SortableList items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', homedIds, nameOfHomed)}>
+        {(items) => items.map((one) => <SortableRow key={one.id} id={one.id} grip={false} glide={`ribbon-${one.id}`}>{ribbonIcon(one)}</SortableRow>)}
+      </SortableList>
+    </div>
+  )
+  // The top: icon tabs beside the window's buttons, on the app's boxed track, the one picked on its raised tile. A tab
+  // switches what the sidebar shows under it; it never opens a page.
+  const topTabs = tops.length > 0 && (
+    <div data-top-tabs role="tablist" aria-label="What the sidebar shows" className={`flex shrink-0 items-center ${SEG_TRACK}`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+      <SortableList axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', homedIds, nameOfHomed)}>
+        {(items) => items.map((one) => {
+          const on = one.id === sideTab
+          return (
+            <SortableRow key={one.id} id={one.id} grip={false}>
+              <RowMenu items={() => moveItems(settings, one)}>
+                <span className="flex">
+                  <Tip label={one.label}>
+                    <button type="button" role="tab" aria-selected={on} aria-label={one.label} data-top-tab={one.id} onClick={() => !on && pickTab(one.id)}
+                      className="relative flex h-6 w-7 cursor-pointer items-center justify-center rounded-md transition-[scale] duration-100 active:scale-[0.94]">
+                      {on && <motion.span layoutId="top-tab-lit" transition={spring.moderate} className={`absolute inset-0 ${SEG_LIT}`} />}
+                      <span className="relative flex"><PlaceIcon place={one} full={on} /></span>
+                    </button>
+                  </Tip>
+                </span>
+              </RowMenu>
+            </SortableRow>
+          )
+        })}
+      </SortableList>
+    </div>
+  )
+
   return (
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
     <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
@@ -2616,14 +2707,22 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : ribbonCol || topTabs ? 'w-[17.5rem]' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
         {/* In the Mac's full screen there are no traffic lights here, so the room closes up. */}
         {/* Its own button sits on its own top edge, at the end away from the traffic lights (on the page's side), as it
             would on a phone: hiding the sidebar takes the button with it, and the handle at the window's edge brings it back. */}
-        <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center px-2 ${right ? 'justify-start' : 'justify-end'}`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
+        {/* The top's tabs on the outer side, after the window's buttons (none in the Mac's full screen); the sidebar's
+            own button on the page's side. Mirrored with the sidebar on the right. */}
+        {/* On the right, the window's own buttons (the last tab row's “+”, “⌄” and sound) come up into the far
+            top-right corner beside the sidebar's button, outermost, as the left side keeps the window's lights in its
+            corner (the owner, 5 Dec, after Dia). */}
+        <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center gap-1 px-2`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
+          {topTabs && <span className={`flex ${right ? '' : 'pl-16 [:root[data-fullscreen]_&]:pl-0'}`}>{topTabs}</span>}
+          <span className="flex-1" />
+          {right && sidebar && !narrow && <span ref={setCorner} data-side-corner className="flex items-center [&>span]:mr-0" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties} />}
           {!narrow && sideToggle}
         </div>
         <div className={`flex shrink-0 items-center gap-1 px-2 pb-2 ${narrow ? 'flex-col' : ''}`}>
@@ -2658,6 +2757,9 @@ export function Home(): React.JSX.Element {
         {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. Placed in the sidebar's own box
             (it is `relative`): placed in the window's row, it kept the left side's spot after the sidebar moved right, since a
             move changes no size to measure (2 Dec, a ↓ at the foot of the note on the left). */}
+        <div className={`flex min-h-0 flex-1 ${right ? 'flex-row-reverse' : ''}`}>
+        {ribbonCol}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MoreBelow target={sideList} foot={4} />
         <div ref={sideList} {...sideHover.handlers}
           // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
@@ -2695,6 +2797,8 @@ export function Home(): React.JSX.Element {
                 'separator',
                 ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
                 'separator',
+                // Its other two homes, the ribbon and the top (place-homes.tsx), inline: never a submenu.
+                ...(narrow ? [] : moveItems(settings, section)),
                 !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
                 // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
                 hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
@@ -2717,14 +2821,15 @@ export function Home(): React.JSX.Element {
             // A row glides when moved, but the copy left showing under a folded
             // group's heading does not share its name: while the group shuts, the row
             // is in both places, and a shared name made it fly up and drop back in.
-            const row = (section: (typeof SECTIONS)[number], among: string[] = [], still = false): React.JSX.Element => {
+            const row = (section: (typeof SECTIONS)[number], among: string[] = [], still = false, /** Drawn as a top tab's panel: its tree open. */ asTab = false): React.JSX.Element => {
               // Writing and Gems hold their groups as folders, folded with the chevron over the row's icon.
               const list = section.id === 'articles' ? 'article' : section.id === 'nuggets' ? 'nugget' : null
               // Journal's other scales hang under it as Writing's folders do: Day is Journal itself, so it is not one;
               // a scale with a row of its own in the sidebar is not listed twice.
               const scales = section.id === 'day' && !narrow ? JOURNAL_SCALES.filter((one) => !shown.includes(one.id)) : []
               const folders = list && !narrow && settings?.sidebarFolders?.[list] !== false ? (list === 'article' ? articles : gems) : null
-              const [unfolded, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const [foldedOpen, setUnfolded] = list === 'article' ? [articleFolders, setArticleFolders] : list === 'nugget' ? [gemKept, keepGem] : section.id === 'today' ? [tasksOpen, setTasksOpen] : [journalOpen, setJournalOpen]
+              const unfolded = asTab || foldedOpen
               // Writing's pages, under its row as a folder's are under it (side-writing.tsx), archived ones aside.
               // Only the loose ones: a page in a folder shows under its folder (folders isolate).
               const pages = list === 'article' && folders ? folders.filter((one) => !one.archivedAt && !keptGems[one.id]) : []
@@ -2878,11 +2983,18 @@ export function Home(): React.JSX.Element {
               )}
               </SortableRow>
             )}
-            const tagsBlock = (<>
+            // Tags in the sidebar under their heading, or as the top's tab picked (`tab`): open, with no heading.
+            const tagsBlockFor = (tab = false): React.JSX.Element => (<>
         {/* Your starred tags, with counts, the way Todoist keeps favourite labels; none until you star one. */}
         {/* The heading folds the list, as Favorites' does (Notion's way): anywhere on it, not only its chevron.
             The Tags page is the arrow at its end, on pointing, and G # or ⌘K. */}
-        {(
+        {tab && !sideTags.length && (
+          <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">
+            Star a tag and it waits here. <button type="button" className="cursor-pointer text-foreground underline-offset-2 hover:underline" onClick={() => setView({ id: 'tags' })}>Open Tags</button>
+          </p>
+        )}
+        {!tab && (
+          <RowMenu items={() => moveItems(settings, SECTIONS.find((one) => one.id === 'tags')!)}>
           <div className="group/head relative mt-2.5 mb-0.5 flex min-h-6 items-center gap-1 px-2 py-0.5 text-meta">
             <button
               type="button"
@@ -2908,8 +3020,9 @@ export function Home(): React.JSX.Element {
               </button>
             </SidePeek>
           </div>
+          </RowMenu>
         )}
-        <Unfold open={tagsOpen && sideTags.length > 0}>
+        <Unfold open={(tab || tagsOpen) && sideTags.length > 0}>
           {/* A tag's card comes beside the list, not over the tags under it. */}
           <div data-note-side>
           {/* Stepped in under the heading, the trunk where Writing's folders hang theirs. */}
@@ -2952,6 +3065,7 @@ export function Home(): React.JSX.Element {
           </div>
         </Unfold>
             </>)
+            const tagsBlock = tagsBlockFor()
             // A group's name, small: a click folds it. Which pages it holds is set in "Customize sidebar…", not here.
             // A right click hides the whole group, heading and notes, as a page's row hides itself.
             const hideGroup = async (group: Place): Promise<void> => {
@@ -2963,6 +3077,7 @@ export function Home(): React.JSX.Element {
                 <RowMenu key={group.id} items={() => [
                   // Library is not one to switch off: its rows are, each, in Customize.
                   ...sectionMoves(group.id, sideOrder(settings?.sideSections)),
+                  ...moveItems(settings, group),
                   ...(group.id === LIBRARY.id ? [] : [{ label: showWords(group, true).label, run: () => void hideGroup(group) }]),
                   // Recent is the top of All history: the rest of it a line away.
                   ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Show all history', keys: '⌥⌘Y', run: () => setRecentState({ until: null, opened: true }) }] : []),
@@ -2993,17 +3108,24 @@ export function Home(): React.JSX.Element {
             // Pinned and Recent, each drawn only while switched on in "Customize sidebar…" or Settings.
             const [pinsGroup, recentGroup] = SIDE_GROUPS
             const groupsOff = settings?.sidebarGroupsOff ?? []
-            const pinsDrawn = !groupsOff.includes(pinsGroup.id)
+            const pinsHere = !groupsOff.includes(pinsGroup.id) && homeHere(pinsGroup.id) === 'sidebar'
             const powersPin = settings?.powersPinned !== false
-            const recentDrawn = !groupsOff.includes(recentGroup.id)
+            const recentHere = !groupsOff.includes(recentGroup.id) && homeHere(recentGroup.id) === 'sidebar'
+            const [pinsFold, recentFold] = [pinsOpen, recentOpen]
             // Not drawn, even unseen, until settings say which rows show: a row
             // the settings then take away held its room for a frame once the sidebar showed.
-            const parts = settings && !unloaded(away) ? sidebarParts(sections, ordered, shown, settings.sidebarGroups) : []
+            const parts = settings && !unloaded(away) ? sidebarParts(sections, ordered, shown.filter((id) => homeHere(id) === 'sidebar'), settings.sidebarGroups) : []
             // Pinned, Recent, Library and Tags in your order (dragged by their headings, or moved from their menus):
             // each drawn as one block, its place set by CSS order, so nothing in it is drawn twice or moved apart.
             const sectionOrder = sideOrder(settings?.sideSections)
             const sectionAt = (id: string): React.CSSProperties => ({ order: 1 + sectionOrder.indexOf(id) })
-            const pinned = (<>
+            // Favorites and Recent in the sidebar, or one of them alone as the top's tab picked (`tab`): open, with no heading.
+            const pinnedFor = (tab?: string): React.JSX.Element => {
+              const pinsDrawn = tab ? tab === pinsGroup.id : pinsHere
+              const recentDrawn = tab ? tab === recentGroup.id : recentHere
+              const pinsOpen = !!tab || pinsFold
+              const recentOpen = !!tab || recentFold
+              return (<>
               {/* Favorites, as Notion's: only there while something is, or while a note is carried to it. */}
               {pinsDrawn && pins.length === 0 && layouts.length === 0 && !narrow && (
                 <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="hidden rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)] [html[data-split-pin]_&]:block">
@@ -3012,7 +3134,7 @@ export function Home(): React.JSX.Element {
                 </div>
               )}
               {pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin) && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)]">
-                {heading(pinsGroup, pinsOpen, setPinsOpen)}
+                {!tab && heading(pinsGroup, pinsOpen, setPinsOpen)}
                 <Unfold open={pinsOpen || narrow}><Branches bare={narrow} className={`flex flex-col gap-px ${narrow ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
@@ -3087,10 +3209,11 @@ export function Home(): React.JSX.Element {
                 const held = recentShown.current.flatMap((one) => recents.find((each) => each.id === one.id) ?? (one.id === view.focus ? [one] : []))
                 const rows = (view.focus && held.some((one) => one.id === view.focus) ? held : [...(open1 && !pins.some((pin) => pin.id === open1.id) ? [open1] : []), ...fresh.filter((one) => one.id !== open1?.id)].slice(0, 4))
                 recentShown.current = rows
+                if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
                 if (!recentDrawn || quiet || narrow || !rows.length) return null
                 return (
                   <div data-side-recent data-side-section="recent" style={sectionAt('recent')}>
-                    {heading(recentGroup, recentOpen, setRecentOpen)}
+                    {!tab && heading(recentGroup, recentOpen, setRecentOpen)}
                     <Unfold open={recentOpen}><Branches className="ml-5 flex flex-col gap-px">{rows.map((one) => {
                       return (
                         <button key={one.id} type="button" data-side-row data-private={one.private ? '' : undefined} title={one.private ? undefined : one.title || undefined} data-side-recent-row={one.id} aria-current={light === `recent:${one.id}` ? 'page' : undefined}
@@ -3115,8 +3238,10 @@ export function Home(): React.JSX.Element {
                 </div>
               )}
             </>)
+            }
+            const pinned = pinnedFor()
             // Your most used tags, under their own row: shown with the Tags page on, between Pinned and the Bin.
-            const tagRows = !narrow && !quiet && shown.includes('tags')
+            const tagRows = !narrow && !quiet && shown.includes('tags') && homeHere('tags') === 'sidebar'
             // Tags drawn as their own part, which takes no page dropped on it, as Pinned does not.
             const tagsPart = <div data-side-drop="tags" data-side-section="tags" style={sectionAt('tags')} className="flex flex-col gap-px">{tagsBlock}</div>
             // Every page row drags as one list, into any block: the line shows where it lands.
@@ -3132,7 +3257,7 @@ export function Home(): React.JSX.Element {
                   {block === 'rest' && tagRows && tagsPart}
                   {/* Each run after the first gets a gap the height of a heading, with no heading: what you write, then what you do, then the rest. */}
                   {/* Library, what you keep (Gems, Sources, Files), under a heading of its own that folds as Pinned's does. */}
-                  {block === 'Library' && items.length > 0 ? (() => {
+                  {block === 'Library' && items.length > 0 && homeHere(LIBRARY.id) === 'sidebar' ? (() => {
                     const [head, id] = [LIBRARY, 'library'] as const
                     // The page you are on is in sight: its fold opens when you go there from elsewhere.
                     // A note lit under its folder, or a folder's page, is in sight under its list's row (Gems is in Library).
@@ -3155,6 +3280,25 @@ export function Home(): React.JSX.Element {
                 </>)}
               />
               {!parts.some((part) => part.key === 'rest') && tagRows && tagsPart}
+              {/* The top's tab picked, under whatever lives in the sidebar (Favorites first): Writing's tree, Library's
+                  pages, Files, Recent or Tags, gliding in as the tab changes. */}
+              {sideTab && (() => {
+                const place = HOMED.find((one) => one.id === sideTab)
+                const page = SECTIONS.find((one) => one.id === sideTab)
+                const body = sideTab === 'library'
+                  ? ordered.filter((one) => blockOf(one, settings?.sidebarGroups) === 'Library' && shown.includes(one.id)).map((one) => row(one, [], true))
+                  : sideTab === 'pinned' || sideTab === 'recent' ? pinnedFor(sideTab)
+                  : sideTab === 'tags' ? tagsBlockFor(true)
+                  : page ? row(page, [], true, true) : null
+                return (
+                  <motion.div key={sideTab} data-side-tab-panel={sideTab} style={{ order: 50 }} className="mt-2.5 flex flex-col gap-px"
+                    initial={byKeys() ? false : { opacity: 0, x: right ? -6 : 6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2, ease: EASE }}>
+                    {/* Named over its rows; a page's own row names it already. */}
+                    {(!page || sideTab === 'tags') && <div data-side-tab-head className="mb-0.5 flex min-h-6 items-center px-2 py-0.5 text-meta text-muted-foreground">{place?.label}</div>}
+                    {body}
+                  </motion.div>
+                )
+              })()}
             </>)
           })()}
         </nav>
@@ -3169,6 +3313,8 @@ export function Home(): React.JSX.Element {
 
         </TooltipProvider>
 
+        </div>
+        </div>
         </div>
         {/* Where a corner card lands (a milestone), Arc's way: at the sidebar's foot, the list above it giving up the
             room and scrolling, so it never covers a page or a menu (celebrate.tsx). Empty, it takes no room. Its own
@@ -3405,6 +3551,7 @@ export function Home(): React.JSX.Element {
         // The open note's name, faint, once its first line has scrolled away: in the room the tabs leave, never here
         // before Back and Forward, where its words pushed the arrows and every tab ~200px right as a page scrolled.
         title={<TopTitle on={settings?.topTitle !== false} />}
+        corner={right && sidebar && !narrow ? corner : null}
         tail={<span data-on-frame className="mr-1 flex shrink-0 items-center self-center">
         {/* The window's own setting, quiet: what you hear. How much screen it takes is the green button's (and ⌃⇧F's),
             so the room here goes to the note's own "Read" (note-extras.tsx). */}

@@ -240,8 +240,12 @@ export function ThoughtBar({ id, clue = false, className }: {
  */
 export function ThoughtDock({ id, clue, hidden }: { id: string; clue?: boolean; hidden?: boolean }): React.JSX.Element | null {
   const bar = useRef<HTMLDivElement>(null)
-  useDockRoom(bar, !hidden)
-  if (hidden) return null
+  // Switched off in Settings (“A thought for later”, or by the “Notes first” look): the note is the page alone. A
+  // question's clue bar stays: clues are what a question is for.
+  const barOn = useLive(haligtree.settings, null)?.thoughtBar !== false
+  const off = !clue && !barOn
+  useDockRoom(bar, !hidden && !off)
+  if (hidden || off) return null
   return (
     // A press on the dock's own bare edge (the room round the composer) is a press on nothing: the keys stay where
     // they are. Left to the browser it took them from the note to the page, and the next words typed went nowhere.

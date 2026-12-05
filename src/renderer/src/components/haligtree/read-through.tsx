@@ -322,6 +322,8 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
   // are, or the note in front of you. A question's own page takes clues.
   const composerFor = clueTo ?? (item && item.body === undefined ? item.id : undefined)
   const clueMode = !!clueTo || item?.type === 'question'
+  // The bar for a thought for later, switched off in Settings (or by the “Notes first” look): a question keeps its clue bar.
+  const thoughtBar = useLive(haligtree.settings, null)?.thoughtBar !== false
   // The way out shows when the pointer comes near the top, as a video's
   // controls do, and the soft line at the top says how far down you are.
   const [near, setNear] = useState(false)
@@ -921,7 +923,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       {/* What sits at the foot, floated over the page's foot as it blurs out under it; the page keeps room to scroll clear. */}
       <div ref={readDock} data-read-dock className="relative z-10 shrink-0">
       <BlurEdge bar />
-      {composerFor && !sorting && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
+      {composerFor && !sorting && (clueMode || thoughtBar) && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
       {queue && <UpNext queue={queue} at={at} read={read} onSkip={upNext.skip} onDone={upNext.done} onOpen={upNext.open} />}
       {sorting && item && (
         <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={groups} own={group}

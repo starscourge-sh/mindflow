@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import { ChevronDown, Plus, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 
 import ArrowNarrowLeftIcon from '@/components/ui/arrow-narrow-left-icon'
 import ArrowNarrowRightIcon from '@/components/ui/arrow-narrow-right-icon'
@@ -269,7 +270,7 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
  * In a window too narrow for two panes, the one on show carries every pane's
  * tabs, a thin line between each pane's.
  */
-export function TabRow({ groups, actions, pane, lead, tail, title }: { groups: TabGroup[]; actions: TabActions; pane: string; /** The window's controls before the tabs (the first pane) and after them (the last): panes.tsx. */ lead?: ReactNode; tail?: ReactNode; /** The open note's name once scrolled, in the room after the tabs (home.tsx TopTitle). */ title?: ReactNode }): React.JSX.Element {
+export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { groups: TabGroup[]; actions: TabActions; pane: string; /** With the sidebar on the right: its top-right corner, where this row's own buttons and `tail` go, as Dia keeps its window's buttons in that corner (the owner, 5 Dec). */ corner?: HTMLElement | null; /** The window's controls before the tabs (the first pane) and after them (the last): panes.tsx. */ lead?: ReactNode; tail?: ReactNode; /** The open note's name once scrolled, in the room after the tabs (home.tsx TopTitle). */ title?: ReactNode }): React.JSX.Element {
   const all: RowItem[] = groups.flatMap((group, at) => [
     at > 0 && ('separator' as const),
     ...group.tabs.map((tab): RowItem => ({ label: tab.label, icon: <tab.icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />, hint: tab.key === group.active ? 'Open now' : undefined, run: () => actions.select(group.pane, tab.key) }))
@@ -293,7 +294,9 @@ export function TabRow({ groups, actions, pane, lead, tail, title }: { groups: T
           </Fragment>
         ))}
       </div>
-      <span className="mr-1 flex shrink-0 items-center gap-0.5 self-center">
+      {(() => {
+        const ends = (<>
+      <span className="mr-1 flex shrink-0 items-center gap-0.5 self-center" style={corner ? ({ WebkitAppRegion: 'no-drag' } as CSSProperties) : undefined}>
         <Tip label={<span className="flex items-center gap-1.5">New tab <Pressed keys="⌘T" /></span>}>
           <button type="button" data-tab-add aria-label="New tab" onClick={() => actions.add(pane)} className={ROUND}><Plus /></button>
         </Tip>
@@ -306,6 +309,9 @@ export function TabRow({ groups, actions, pane, lead, tail, title }: { groups: T
         </RowMenu>
       </span>
       {tail}
+        </>)
+        return corner ? createPortal(ends, corner) : ends
+      })()}
     </div>
   )
 }

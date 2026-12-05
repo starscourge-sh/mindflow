@@ -691,6 +691,15 @@ export const OffersSample = ({ on }: { on: boolean }): React.JSX.Element => (
   </span>
 )
 
+/** A note's last lines and, on, the bar at its foot for a thought for later; off, the page alone. */
+export const ThoughtBarSample = ({ on }: { on: boolean }): React.JSX.Element => (
+  <span data-preview="thought-bar" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-end gap-1 overflow-hidden rounded-md border bg-background px-2 pb-1">
+    <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
+    <span className="block h-[2px] w-[60%] rounded-full bg-foreground/30" />
+    <span className={`flex items-center rounded-full border px-1.5 text-[9px] leading-[13px] text-muted-foreground transition-[opacity,translate] duration-200 ${on ? '' : 'translate-y-1 opacity-0'}`}>A thought for later…</span>
+  </span>
+)
+
 /** The top bar once a note has scrolled: its first line there, faintly, or the bar left plain. */
 export const TitleTopSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="title-top" className="flex h-9 w-40 flex-col overflow-hidden rounded-md border bg-background">
@@ -905,15 +914,18 @@ export const DarkFrame = createContext(true)
  * you are on lit), a tab strip where a setting touches it, and the page as one raised sheet in the theme's own paper
  * and ink. The page holds the sample's own words (`children`); `Words` draws a heading and lines for it.
  */
-export function Win({ children, side = true, right = false, tabs = false, sideCard = false, className = 'absolute inset-1.5' }: {
+export function Win({ children, side = true, right = false, tabs = false, sideCard = false, ribbon = false, topTabs = false, className = 'absolute inset-1.5' }: {
   children?: ReactNode
   /** The sidebar shown; `right` puts it on the right. */
   side?: boolean
   right?: boolean
   /** A tab strip over the page, the first tab open and joined to it. */
   tabs?: boolean
-  /** The sidebar a card of its own instead of rows straight on the window (“Sidebar on the window” off). */
+  /** The sidebar a card of its own instead of rows straight on the window (“Sidebar style” Island). */
   sideCard?: boolean
+  /** The sidebar's look (place-homes.tsx): a ribbon of icons on its outer edge, and icon tabs beside the window's buttons. */
+  ribbon?: boolean
+  topTabs?: boolean
   className?: string
 }): React.JSX.Element {
   const dark = useContext(DarkFrame)
@@ -923,11 +935,19 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
       style={{ background: dark ? 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) calc(l * 0.3) calc(c * 0.8) h)' : 'color-mix(in oklab, var(--foreground) 7%, var(--background))' }}>
       <span className={`flex min-h-0 flex-1 gap-[3px] p-[3px] ${right ? 'flex-row-reverse' : ''}`}>
         {side && (
-          <span data-win-side className={`flex w-[26%] shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-colors duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
-            {/* The window's three buttons, where the sidebar leaves room for them. */}
-            <span className={`mb-[2px] flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>
-            <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
-            {[70, 85, 60, 75].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
+          <span data-win-side className={`flex ${ribbon || topTabs ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
+            {/* The window's three buttons, where the sidebar leaves room for them, and the top's tabs after them. */}
+            <span className={`mb-[2px] flex items-center gap-[2px] ${right ? 'flex-row-reverse' : ''}`}>
+              <span className={`flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>
+              {topTabs && <span data-win-top className="ml-[2px] flex gap-[1px]">{[0, 1, 2].map((one) => <i key={one} className={`block h-[4px] w-[5px] rounded-[1px] ${one === 0 ? 'bg-background shadow-[0_0_0_0.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]' : ink}`} />)}</span>}
+            </span>
+            <span className={`flex min-h-0 flex-1 gap-[3px] ${right ? 'flex-row-reverse' : ''}`}>
+              {ribbon && <span data-win-ribbon className="flex shrink-0 flex-col items-center gap-[3px]">{[0, 1, 2, 3, 4].map((one) => <i key={one} className={`block size-[3px] rounded-[1px] ${one === 1 ? (sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60') : sideCard ? 'bg-foreground/25' : ink}`} />)}</span>}
+              <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
+                {[70, 85, 60, 75].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%`, marginLeft: ribbon && w !== 70 ? '18%' : undefined }} />)}
+              </span>
+            </span>
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">

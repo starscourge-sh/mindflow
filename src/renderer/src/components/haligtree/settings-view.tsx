@@ -98,7 +98,8 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, Win, Words, Column, COLUMN_OF, DarkFrame } from './settings-show'
+import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame } from './settings-show'
+import { LOOKS, pickLook, type Look } from './place-homes'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -740,9 +741,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">
             <Switch aria-label="Tabs fade into the bar" checked={settings.tabsFade !== false} onCheckedChange={(tabsFade) => set({ tabsFade })} />
           </Setting>
-          <Setting title="Sidebar on the window" note="The sidebar sits straight on the window, and the page is the one sheet raised on it." more="Off, the sidebar is a card of its own beside the page." keywords="sidebar card inset flat window background frame panel" below={<SideOnSample on={settings.sidebarOnWindow !== false} />}>
-            <Switch aria-label="Sidebar on the window" checked={settings.sidebarOnWindow !== false} onCheckedChange={(sidebarOnWindow) => set({ sidebarOnWindow })} />
-          </Setting>
           <Setting under off={settings.darkFrame === false && <Needs what="Dark frame" turnOn={() => set({ darkFrame: true })} />} title="How dark" note="From a deep shade of your theme to all but black." keywords="frame backdrop dark darkness depth black">
             <SettingSlider min={0} max={100} step={5} rest={75} value={settings.frameDepth ?? 75} onSave={(frameDepth) => set({ frameDepth })}
               onLive={(depth) => document.querySelector<HTMLElement>('[data-frame]')?.style.setProperty('--mf-frame-depth', String(depth))} />
@@ -908,8 +906,16 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Page tabs" note="How the tabs at the top of a page look: Tasks', the Journal's, Questions', Review's." keywords="tabs tab bar pills boxed segmented look style compact"
             below={<Choices label="Page tabs" min="6rem" options={(['plain', 'boxed'] as const).map((look) => ({ id: look, label: look === 'plain' ? 'Plain' : 'Boxed', show: <TabLookSample look={look} /> }))}
               on={(id) => id === (settings.tabLook ?? 'plain')} pick={(tabLook) => set({ tabLook: tabLook as Settings['tabLook'] })} />} />
+          {/* The sidebar's look: where every place lives (place-homes.tsx). Picking one sets every place's home; a place
+              moved by hand afterwards keeps its own until a look is picked again. */}
+          <Setting title="Sidebar look" note="Where your places live: all as rows in the sidebar, or the sidebar given to your notes with the places in a ribbon of icons." more="Right-click any place to move it to the ribbon, the sidebar or the top yourself. Picking a look again puts every place back where that look keeps it." keywords="sidebar look layout ribbon top tabs icons notes first vault places move"
+            below={<Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} topTabs={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
+              on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look)} />} />
           <Setting title="Sidebar side" note="Which side of the main window the sidebar sits on." keywords="sidebar left right side swap flip mirror position"
             below={<Choices label="Sidebar side" min="6rem" options={(['left', 'right'] as const).map((side) => ({ id: side, label: side === 'left' ? 'Left' : 'Right', show: <SideSample side={side} /> }))} on={(id) => id === (settings.sidebarSide ?? 'left')} pick={(sidebarSide) => set({ sidebarSide: sidebarSide as Settings['sidebarSide'] })} />} />
+          <Setting title="Sidebar style" note="Inset sits flush on the window, the page the one sheet raised on it. Island floats the sidebar as a rounded panel of its own." keywords="sidebar style island inset card flat window background frame panel floating rounded"
+            below={<Choices label="Sidebar style" min="6rem" options={([['inset', 'Inset'], ['island', 'Island']] as const).map(([id, label]) => ({ id, label, show: <SideOnSample on={id === 'inset'} /> }))}
+              on={(id) => (id === 'inset') === (settings.sidebarOnWindow !== false)} pick={(id) => set({ sidebarOnWindow: id === 'inset' })} />} />
           <Setting title="Peek the hidden sidebar" note="With the sidebar hidden (⌘B), point at the window's edge and it slides out; move away and it goes." more="Point at the edge of this sample to see it." keywords="peek sidebar hover edge slide out reveal hidden dia arc auto hide">
             <PeekSample side={settings.sidebarSide ?? 'left'} on={settings.sidebarPeek !== false} />
             <Switch checked={settings.sidebarPeek !== false} onCheckedChange={(sidebarPeek) => set({ sidebarPeek })} />
@@ -1242,6 +1248,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Offers from your notes" note="One quiet line under a note: a note it names or nearly repeats, a fitting folder or tags, the people it names." more="Also notes that may answer a question, the notes for your next event on Today, and, for a note in another language, the tag read aloud in it. Found by the words they share, on this Mac. Nothing changes until you choose; × puts one away for good." keywords="suggest suggestions related link folder duplicate repeat people tag tags clue question event calendar offers language deck" data-mac-needs="every">
             <OffersSample on={settings.noteOffers !== false} />
             <Switch checked={settings.noteOffers !== false} onCheckedChange={(noteOffers) => set({ noteOffers })} />
+          </Setting>
+          <Setting title="A thought for later" note="A bar at the foot of each note, to jot a thought that comes back to you with it." more="Off, a note is the page alone. A question's page keeps its bar for clues." keywords="thought for later bar foot composer gloss margin note minimal plain page clean">
+            <ThoughtBarSample on={settings.thoughtBar !== false} />
+            <Switch aria-label="A thought for later" checked={settings.thoughtBar !== false} onCheckedChange={(thoughtBar) => set({ thoughtBar })} />
           </Setting>
           <Setting title="Your notes in Spotlight" note="⌘Space finds your notes by their words, and opens them here." more={`Kept on this Mac, in Spotlight's own index. Private and #bit notes are never in it; turned off, every note is taken out. Once ${APP_NAME} is in your Applications folder.`} keywords="spotlight search command space mac find system index" data-mac-needs="every">
             <Switch checked={settings.spotlight !== false} onCheckedChange={(spotlight) => set({ spotlight })} />
@@ -3232,11 +3242,11 @@ function SmallerPictures(): React.JSX.Element {
   )
 }
 
-/** “Sidebar on the window”, shown: a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
+/** “Sidebar style”, shown (Inset, or Island): a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
 function SideOnSample({ on }: { on: boolean }): React.JSX.Element {
   return (
-    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="mt-2 block">
-      <Win sideCard={!on} tabs className="relative h-[4.5rem] w-48 rounded-lg border"><Words width="84%" lines={[100, 92, 97, 70, 88]} /></Win>
+    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="contents">
+      <Win sideCard={!on} tabs><Words width="80%" /></Win>
     </span>
   )
 }

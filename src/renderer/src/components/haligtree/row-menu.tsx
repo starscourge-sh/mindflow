@@ -10,7 +10,7 @@ import { noteLinkText } from '@/lib/capture-links'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 
 /** One line of a right-click menu, a line that opens a few more beside it, or a rule between groups. */
-export type MenuItem = { label: string; /** What it means, on a quiet line under the name: the label stays a short name. */ hint?: string; run: () => void; keys?: string; danger?: boolean; icon?: ReactNode; trail?: ReactNode; /** A name for it on the page (data-menu-item), for a probe. */ id?: string
+export type MenuItem = { label: string; /** What it means, on a quiet line under the name: the label stays a short name. */ hint?: string; run: () => void; keys?: string; danger?: boolean; /** Shown greyed, its hint saying why it cannot run now (“Move to top” with the top full). */ disabled?: boolean; icon?: ReactNode; trail?: ReactNode; /** A name for it on the page (data-menu-item), for a probe. */ id?: string
   /** About the whole list or picking in it, not the thing right-clicked (Select, Select all, every goal on a sticky): never in an item's menu, only in the list's own. */
   about?: 'list'
   /** Whether it can run here, read as the menu opens: false leaves it out, so a menu never offers what then refuses. */
@@ -159,7 +159,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
       </ContextMenuSub>
     ) : (
       // Its hint on a quiet second line under its name, never a tip: a menu row shows no floating surface.
-      <ContextMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} onSelect={item.run}>
+      <ContextMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} disabled={item.disabled} onSelect={item.run}>
         {/* A line with a hint under its name begins with markup, not words, so it is given its drawing here: every line has one. */}
         {item.hint ? <Hinted label={item.label} hint={item.hint} icon={item.icon} /> : item.icon ? <>{item.icon}<span className={MENU_LINE}>{item.label}</span></> : item.label /* Its words bare, never in a fragment: the menu draws their icon only for a line that starts with words. */}
         {item.trail}

@@ -651,6 +651,8 @@ const DEFAULTS = {
   sunPlace: '',
   // One quiet offer under a note from your own book: a link, a note it repeats, its folder, a person (offers.ts).
   noteOffers: true,
+  // The bar at a note's foot for a thought to come back to ("A thought for later…", thought-bar.tsx); a question's clue bar stays.
+  thoughtBar: true,
   // When the working day ends, for Today's "4 h left today".
   dayEnd: '22:00',
   // About how long a working day is, in hours: a day's meetings and tasks are weighed against it.
@@ -722,6 +724,14 @@ const DEFAULTS = {
   startPage: 'day',
   // The sidebar on the window's left, as in Finder, or its right.
   sidebarSide: 'left' as 'left' | 'right',
+  // The sidebar's look (the welcome sets it too, place-homes.tsx LOOK_KEYS): 'haligtree', every place a row in the
+  // sidebar, or 'notes', the daily places as icons in the ribbon and Notes, Library, Files, Recent and Tags as tabs at the top.
+  sidebarLook: 'haligtree' as 'haligtree' | 'notes',
+  // A place moved by hand to the ribbon, the sidebar or the top, by its id; the rest follow the look. Picking a look clears it.
+  placeHomes: {} as Record<string, 'ribbon' | 'sidebar' | 'top'>,
+  // The ribbon's icons and the top's tabs in your own order, dragged; empty is the usual order.
+  ribbonOrder: [] as string[],
+  topOrder: [] as string[],
   // With the sidebar hidden, pointing at the window's edge slides it out over the page until you leave.
   sidebarPeek: true,
   // The numbers beside the sidebar's pages, folders and tags: all of them, and the pages switched off one by one.
