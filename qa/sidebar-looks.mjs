@@ -1,13 +1,10 @@
 // The sidebar's looks (place-homes.tsx), walked as an everyday person who has heard of the "notes first" way of
-// working: in Settings they pick “Notes first”, find their daily places in the ribbon and Notes, Library, Files,
-// Recent and Tags as tabs at the top, Writing's folders straight under the lit tab with no Writing row over them, and
-// right-click the empty space under them for “New folder”; they open the Library tab, then right-click Calendar in the ribbon and choose “Move to
-// sidebar”, and Files at the top “Move to ribbon”. A first-timer's wrong turn: with the top full, “Move to top” is
-// there but greyed. Then the everyday way, by dragging: Review from the ribbon onto the full top is refused and stays
-// put; Home dragged from the top into the sidebar becomes a row there, gone from the top in the very frame it is let
-// go; Review then fits at the top's end; Calendar dragged from the sidebar goes back to the ribbon. They quit and open
-// the app again, and find it all where they left it; then they pick “Haligtree” again and every place is a row in the
-// sidebar once more.
+// working: in Settings they pick “Notes first” by its drawn tile, and find every place an icon in the ribbon (the daily
+// ones, Library, Files, Recent and Tags) and the sidebar given to Favorites over Writing's tree, with no Writing row and
+// no tabs over it. They right-click the empty space under the tree for “New folder”; Library's icon opens a menu of its
+// pages, and Tags', Files' and Recent's open their pages. They move Calendar to the top from its menu (the top is drawn
+// as tabs only once it holds two), drag it back to the ribbon, and drag Review up to the top. They quit and open the
+// app again and find it all where they left it; then they pick “Haligtree” again and every place is a row once more.
 //   qa/run-one.sh out-x sidebar-looks
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -22,13 +19,17 @@ const ids = (h, sel) => h.$$eval(sel, (all) => all.map((one) => one.getAttribute
 const menuLine = (h, name) => h.getByRole('menuitem', { name, exact: true })
 const toastSays = (h) => h.locator('[data-toast]').last().innerText().catch(() => '')
 // A place carried by the pointer from one home onto another, in small steps as a hand moves; what the card said just
-// before letting go is handed back.
+// before letting go is handed back. The place to let go on is found once the carry is under way: the top opens as
+// somewhere to put a place only while one is carried.
 const carry = async (h, from, to) => {
   const a = await h.locator(from).first().boundingBox()
-  const b = await h.locator(to).first().boundingBox()
-  const [x0, y0, x1, y1] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + Math.min(b.height / 2, 160)]
+  const [x0, y0] = [a.x + a.width / 2, a.y + a.height / 2]
   await h.mouse.move(x0, y0)
   await h.mouse.down()
+  for (let i = 1; i <= 4; i++) (await h.mouse.move(x0 + i * 3, y0 + i * 3), await h.waitForTimeout(16))
+  await h.waitForTimeout(300)
+  const b = await h.locator(to).first().boundingBox()
+  const [x1, y1] = [b.x + b.width / 2, b.y + Math.min(b.height / 2, 160)]
   for (let i = 1; i <= 14; i++) (await h.mouse.move(x0 + ((x1 - x0) * i) / 14, y0 + ((y1 - y0) * i) / 14), await h.waitForTimeout(16))
   await h.waitForTimeout(300)
   const said = await h.locator('[data-lifted]').first().innerText().catch(() => '')
@@ -42,7 +43,8 @@ try {
   await h.waitForTimeout(600)
   check('to start, the Haligtree look: no ribbon, no tabs at the top', (await h.$$(RIBBON)).length === 0 && (await h.$$(TABS)).length === 0)
 
-  // Settings › Sidebar look › “Notes first”, by its drawn tile.
+
+  // Settings › Sidebar look › “Notes first”, by its drawn tile: a ribbon of icons beside a sidebar of notes.
   await c.go('settings')
   // Settings opens on one section: “Sidebar look” is under Appearance.
   await h.getByRole('button', { name: 'Appearance' }).first().click()
@@ -50,29 +52,45 @@ try {
   const tile = h.locator('[data-choices="Sidebar look"] [data-choice="notes"]')
   await tile.scrollIntoViewIfNeeded()
   check('“Sidebar look” shows two drawn looks to pick from', (await h.$$('[data-choices="Sidebar look"] [data-choice] [data-win-side]')).length === 2)
-  check('the “Notes first” tile draws its ribbon and top tabs', (await h.$$('[data-choices="Sidebar look"] [data-choice="notes"] [data-win-ribbon]')).length === 1 && (await h.$$('[data-choices="Sidebar look"] [data-choice="notes"] [data-win-top]')).length === 1)
+  check('the “Notes first” tile draws its ribbon beside a tree of notes, no tabs over it', (await h.$$('[data-choices="Sidebar look"] [data-choice="notes"] [data-win-ribbon]')).length === 1 && (await h.$$('[data-choices="Sidebar look"] [data-choice="notes"] [data-win-tree]')).length === 1 && (await h.$$('[data-choices="Sidebar look"] [data-win-top]')).length === 0)
   await tile.click()
   await h.waitForTimeout(900)
   const ribbon = await ids(h, RIBBON)
-  const tabs = await ids(h, TABS)
-  check('Notes first: the top holds Writing, Library, Files, Recent and Tags', tabs.join() === 'articles,library,media,recent,tags', tabs.join())
-  check('Notes first: the daily places are in the ribbon', ['home', 'inbox', 'day', 'today', 'calendar', 'review'].every((id) => ribbon.includes(id)), ribbon.join())
+  // Five tabs over the sidebar were tried and dropped (the owner, 5 Dec: "feels unnatural… lets try just having them on
+  // the ribbon too"): every place is an icon in the ribbon, Library, Files, Recent and Tags too.
+  check('Notes first: no tabs over the sidebar', (await h.$$('[data-top-tabs]')).length === 0)
+  check('Notes first: the ribbon holds the daily places and Library, Files, Recent and Tags', ['home', 'inbox', 'day', 'today', 'calendar', 'review', 'library', 'media', 'recent', 'tags'].every((id) => ribbon.includes(id)), ribbon.join())
   check('Notes first: Calendar is no row in the sidebar', (await h.$$(SIDE_ROW('Calendar'))).length === 0)
-  check('Notes first: Writing\'s tree is the first tab\'s panel', (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
-  // The lit tab says it is Writing: no Writing row over the tree, its folders are the panel's top level, on the
-  // sidebar's own edge where Favorites' heading starts, never one step in under nothing (the owner, 5 Dec: "go on the
-  // writing header", then "now it looks indented under nothing").
+  check('Notes first: the sidebar is Writing\'s tree', (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
+  // No Writing row over the tree, its folders the sidebar's top level, on the sidebar's own edge where Favorites'
+  // heading starts, never one step in under nothing (the owner, 5 Dec: "go on the writing header", then "now it looks
+  // indented under nothing").
   check('Notes first: no Writing row over the tree, its folders at the top', (await h.$$(SIDE_ROW('Writing'))).length === 0 && (await h.$$('[data-side-tab-panel="articles"] [data-side-folder]')).length > 0)
   const edges = await h.evaluate(() => {
     const left = (sel) => document.querySelector(sel)?.getBoundingClientRect().left
     return { fav: left('[data-side-heading="pinned"]'), folder: left('[data-side-tab-panel="articles"] [data-side-folder]') }
   })
   check('Writing\'s folders start on the edge Favorites\' heading keeps, not indented under nothing', edges.fav != null && edges.folder != null && Math.abs(edges.fav - edges.folder) <= 2, JSON.stringify(edges))
+  // The ribbon's first icon sits on the sidebar's first line, Favorites' heading here, middle on middle (the owner, 6 Dec:
+  // "ribbon icons dont start where side bar content starts").
+  const mids = await h.evaluate(() => {
+    const mid = (sel) => { const box = document.querySelector(sel)?.getBoundingClientRect(); return box && box.top + box.height / 2 }
+    return { icon: mid('[data-ribbon] [data-ribbon-place]'), line: mid('[data-side-heading="pinned"]') }
+  })
+  check('the ribbon\'s first icon and the sidebar\'s first line sit on one line, within 1px', mids.icon != null && mids.line != null && Math.abs(mids.icon - mids.line) <= 1, JSON.stringify(mids))
   // A first-timer looking for "New folder" right-clicks the empty space under the tree: what can be made there, and
   // nothing about a Writing row that is not there (the owner, 5 Dec, of "Open" and "Move to ribbon" there: "does this
   // make sense"). A line's name runs on into its keycap ("New folder⌃⌘N"), so lines are found by how they start.
-  const panel = await h.locator('[data-side-tab-panel="articles"]').boundingBox()
-  await h.mouse.click(panel.x + panel.width / 2, panel.y + panel.height - 8, { button: 'right' })
+  // A long tree runs past the sidebar's foot (every fold shows all it holds), so they scroll to its end first; the tree
+  // keeps a strip of empty space under its last row (pb-6) to aim at, however long it is.
+  await h.evaluate(() => { const list = document.querySelector('aside nav').parentElement; list.scrollTop = list.scrollHeight })
+  await h.waitForTimeout(500)
+  const aim = await h.evaluate(() => {
+    const tree = document.querySelector('[data-side-tab-tree]').getBoundingClientRect()
+    const list = document.querySelector('aside nav').parentElement.getBoundingClientRect()
+    return { x: tree.left + tree.width / 2, y: Math.min(tree.bottom, list.bottom) - 8 }
+  })
+  await h.mouse.click(aim.x, aim.y, { button: 'right' })
   const line = (start) => h.getByRole('menuitem', { name: new RegExp(`^${start}`) })
   await line('New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
   check('a right click under Writing\'s tree offers “New page” and “New folder”', await line('New folder').isVisible() && await line('New page').isVisible())
@@ -81,97 +99,66 @@ try {
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
 
-  // A tab switches the panel; the picked one stands on its raised tile.
-  await h.click('[data-top-tab="library"]')
+  // Library's icon opens a menu of its pages; picking one opens that page, Library's icon lit for it.
+  await h.click('[data-ribbon-place="library"]')
   await h.waitForTimeout(500)
-  check('the Library tab shows Library\'s pages as rows', (await h.$$('[data-side-tab-panel="library"] [data-side-row]')).length > 0)
-  check('the Library tab is the one picked', (await h.getAttribute('[data-top-tab="library"]', 'aria-selected')) === 'true')
-  // Tags has a page of its own: its tab opens that page and leaves the sidebar as it was, never a few tags in the
-  // sidebar (the owner, 5 Dec: "files, recent and tags should just take me to the page").
-  await h.click('[data-top-tab="tags"]')
-  await h.waitForTimeout(600)
-  check('the Tags tab opens the Tags page, the sidebar still on Library', (await h.getAttribute('[data-top-tab="tags"]', 'aria-selected')) === 'true' && (await h.$$('[data-side-tab-panel="tags"]')).length === 0 && (await h.$$('[data-side-tab-panel="library"]')).length === 1)
-  // Recent too: its own page, everything opened, newest first under its day, never the last few as sidebar rows. A gem
-  // opened just now leads it, under "Today".
+  const libraryPages = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.trim()))
+  check('Library\'s ribbon icon opens a menu of its pages', libraryPages.includes('Sources') && libraryPages.length > 2, libraryPages.join())
+  // One home each: a page in Library's menu is no icon in the ribbon as well.
+  const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))
+  check('Library\'s pages show once: none of them is in the ribbon too', !libraryPages.some((name) => inRibbon.includes(name)), `${libraryPages} | ${inRibbon}`)
+  await h.getByRole('menuitem', { name: 'Sources', exact: true }).click()
+  await h.waitForTimeout(900)
+  check('picking Sources opens it, Library\'s icon lit', (await h.$$('[data-ribbon-place="library"][aria-current="page"]')).length === 1)
+  // Tags and Files open their own pages, lit in the ribbon; the sidebar stays Writing's tree.
+  for (const [id, name] of [['tags', 'Tags'], ['media', 'Files']]) {
+    await h.click(`[data-ribbon-place="${id}"]`)
+    await h.waitForTimeout(900)
+    check(`${name}' icon opens the ${name} page, lit, the sidebar still Writing's tree`, (await h.$$(`[data-ribbon-place="${id}"][aria-current="page"]`)).length === 1 && (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
+  }
+  // Recent's icon opens the Recent page: a gem opened just now leads it, under "Today".
   const gem = (await v('items', 'nugget')).find((one) => !one.private && !one.archivedAt)
   await c.send('nugget', gem.id)
   await h.waitForTimeout(1200)
-  await h.click('[data-top-tab="recent"]')
+  await h.click('[data-ribbon-place="recent"]')
   await h.waitForTimeout(1200)
   const recentPage = await h.evaluate(() => {
     const page = document.querySelector('[data-page="recent"] [data-recent-page]')
     return { head: page?.querySelector('[data-group-head]')?.getAttribute('data-group-head'), first: page?.querySelector('[data-id]')?.getAttribute('data-id') }
   })
-  check('the Recent tab opens the Recent page, the sidebar still on Library', (await h.getAttribute('[data-top-tab="recent"]', 'aria-selected')) === 'true' && (await h.$$('[data-side-tab-panel="recent"]')).length === 0 && (await h.$$('[data-side-tab-panel="library"]')).length === 1)
-  check('the Recent page leads with the gem just opened, under "Today"', recentPage.first === gem.id && /^Today/.test(recentPage.head ?? ''), JSON.stringify(recentPage))
-  // One home each: a page under the Library tab is no icon in the ribbon as well.
-  const underLibrary = await h.$$eval('[data-side-tab-panel="library"] [data-side-row]', (all) => all.map((one) => one.getAttribute('aria-label')))
-  const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))
-  check('Library\'s pages show once: none of them is in the ribbon too', underLibrary.length > 0 && !underLibrary.some((name) => inRibbon.includes(name)), `${underLibrary} | ${inRibbon}`)
-  // The ribbon's places are named on pointing.
+  check('Recent\'s icon opens the Recent page, the gem just opened first under "Today"', recentPage.first === gem.id && /^Today/.test(recentPage.head ?? ''), JSON.stringify(recentPage))
+  // The ribbon's places are named on pointing, and show the hand.
   await h.hover('[data-ribbon-place="calendar"]')
   await h.waitForTimeout(900)
   check('pointing at a ribbon icon names it', /Calendar/.test(await h.locator('[role="tooltip"]').first().innerText().catch(() => '')))
-  check('every ribbon icon and top tab shows the hand', (await h.$$eval(`${RIBBON}, ${TABS}`, (all) => all.filter((one) => getComputedStyle(one).cursor !== 'pointer').length)) === 0)
+  check('every ribbon icon shows the hand', (await h.$$eval(RIBBON, (all) => all.filter((one) => getComputedStyle(one).cursor !== 'pointer').length)) === 0)
 
-  // Calendar to the sidebar, from its right-click menu in the ribbon.
+  // A person who wants Calendar a click away over the sidebar: its menu's “Move to top”. With Writing there, the top
+  // holds two, and only now is it drawn as a group of tabs; Writing's tab is the sidebar's tree.
   await h.click('[data-ribbon-place="calendar"]', { button: 'right' })
-  await menuLine(h, 'Move to sidebar').waitFor({ timeout: 3000 }).catch(() => undefined)
-  check('Calendar\'s menu offers the sidebar and the top (greyed while the top is full), not the ribbon it is in', await menuLine(h, 'Move to sidebar').isVisible() && await h.getByRole('menuitem', { name: /^Move to top/ }).isVisible() && !(await h.getByRole('menuitem', { name: /^Move to ribbon/ }).count()))
-  await menuLine(h, 'Move to sidebar').click()
-  await h.waitForTimeout(900)
-  check('Calendar is a row in the sidebar now', (await h.$$(SIDE_ROW('Calendar'))).length === 1)
-  check('and gone from the ribbon', !(await ids(h, RIBBON)).includes('calendar'))
-  check('the move is said, with Undo', /Calendar.*sidebar/.test(await toastSays(h)))
-
-  // Files to the ribbon, from its tab at the top.
-  await h.click('[data-top-tab="media"]', { button: 'right' })
-  await menuLine(h, 'Move to ribbon').click()
-  await h.waitForTimeout(900)
-  check('Files is in the ribbon now', (await ids(h, RIBBON)).includes('media'))
-  check('and the top holds four', (await ids(h, TABS)).length === 4)
-
-  // A first-timer fills the top, then tries for a sixth: offered, greyed, and said why.
-  await h.click('[data-ribbon-place="home"]', { button: 'right' })
+  await menuLine(h, 'Move to top').waitFor({ timeout: 3000 }).catch(() => undefined)
+  check('Calendar\'s menu offers the sidebar and the top, not the ribbon it is in', await menuLine(h, 'Move to top').isVisible() && await menuLine(h, 'Move to sidebar').isVisible() && !(await h.getByRole('menuitem', { name: /^Move to ribbon/ }).count()))
   await menuLine(h, 'Move to top').click()
   await h.waitForTimeout(900)
-  check('Home went to the top: it holds five', (await ids(h, TABS)).length === 5)
-  await h.click('[data-ribbon-place="inbox"]', { button: 'right' })
-  const full = h.getByRole('menuitem').filter({ hasText: 'Move to top' })
-  check('with the top full, “Move to top” is greyed and says the top holds five', (await full.getAttribute('data-disabled')) !== null && /holds five/.test(await full.innerText()))
-  await h.keyboard.press('Escape')
-  await h.waitForTimeout(300)
-
-  // The everyday way: dragging. Onto the full top, Review is refused, and stays in the ribbon.
-  const refused = await carry(h, '[data-ribbon-place="review"]', '[data-top-tabs]')
-  check('carried over the full top, the card says the top holds five', /holds five/.test(refused), refused)
-  await h.waitForTimeout(500)
-  check('let go there, it is refused and said, and Review stays in the ribbon', /holds five/.test(await toastSays(h)) && (await ids(h, RIBBON)).includes('review') && (await ids(h, TABS)).length === 5)
-  // Home from the top down into the sidebar: a row there, out of the top in the frame it is let go (no flash back).
-  const toSide = await carry(h, '[data-top-tab="home"]', '[data-row-drop="sidebar"]')
-  check('carried over the sidebar, the card says “Move to sidebar”', /Move to sidebar/.test(toSide), toSide)
-  check('let go, Home is gone from the top at once', !(await ids(h, TABS)).includes('home'))
-  await h.waitForTimeout(900)
-  check('Home is a row in the sidebar, and the top holds four', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await ids(h, TABS)).length === 4)
-  // Review from the ribbon up to the top: it fits now, at the top's end.
-  await carry(h, '[data-ribbon-place="review"]', '[data-top-tabs]')
-  check('let go on the top, Review is gone from the ribbon at once', !(await ids(h, RIBBON)).includes('review'))
-  await h.waitForTimeout(900)
-  check('Review is the top\'s last tab', (await ids(h, TABS)).join() === 'articles,library,recent,tags,review', (await ids(h, TABS)).join())
-  // Calendar, a row in the sidebar since its menu sent it there, dragged back to the ribbon.
-  const toRibbon = await carry(h, SIDE_ROW('Calendar'), '[data-ribbon]')
+  check('Calendar went to the top: a group of two tabs, Writing then Calendar', (await ids(h, TABS)).join() === 'articles,calendar', (await ids(h, TABS)).join())
+  check('the move is said, with Undo', /Calendar.*top/.test(await toastSays(h)))
+  // Back by hand, dragged from the top onto the ribbon: the group goes with it, Writing alone is the sidebar again.
+  const toRibbon = await carry(h, '[data-top-tab="calendar"]', '[data-ribbon]')
   check('carried over the ribbon, the card says “Move to ribbon”', /Move to ribbon/.test(toRibbon), toRibbon)
   await h.waitForTimeout(900)
-  check('Calendar is in the ribbon again, and no row in the sidebar', (await ids(h, RIBBON)).includes('calendar') && (await h.$$(SIDE_ROW('Calendar'))).length === 0)
+  check('let go, Calendar is in the ribbon and the top is no group any more', (await ids(h, RIBBON)).includes('calendar') && (await h.$$('[data-top-tabs]')).length === 0)
+  // The everyday way up, dragging: the top opens a place to let go while Review is carried, and takes it.
+  const toTop = await carry(h, '[data-ribbon-place="review"]', '[data-top-tabs]')
+  check('carried up, the top opens and the card says “Move to top”', /Move to top/.test(toTop), toTop)
+  await h.waitForTimeout(900)
+  check('let go there, Review is the top\'s second tab and gone from the ribbon', (await ids(h, TABS)).join() === 'articles,review' && !(await ids(h, RIBBON)).includes('review'), (await ids(h, TABS)).join())
 
   // Quit and open again: everything where it was left.
   await c.close()
   c = await sandbox({ width: 1200, height: 800, at: CALM_HOUR })
   ;({ h, v } = c)
   await h.waitForTimeout(1200)
-  check('reopened: Home is still a row in the sidebar, Calendar and Files in the ribbon', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await ids(h, RIBBON)).includes('calendar') && (await ids(h, RIBBON)).includes('media'))
-  check('reopened: the top in the order it was left, Review last', (await ids(h, TABS)).join() === 'articles,library,recent,tags,review', (await ids(h, TABS)).join())
-  check('reopened: the Library tab is still the one picked', (await h.getAttribute('[data-top-tab="library"]', 'aria-selected').catch(() => null)) === 'true')
+  check('reopened: Review still at the top beside Writing, Calendar in the ribbon', (await ids(h, TABS)).join() === 'articles,review' && (await ids(h, RIBBON)).includes('calendar'), (await ids(h, TABS)).join())
 
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.
   await c.go('settings')
