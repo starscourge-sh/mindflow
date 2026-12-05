@@ -73,7 +73,23 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - M8 "why cant i remove an image" (week's subject board): a picture now has a take-off ×, with Undo. Done 5 Dec, build check waiting.
 - M9 "'your slower habits' ?": now "Your weekly and monthly habits, and your goals: still worth it?". Done 5 Dec.
 - M10 "typing area and placeholder are misaligned" (Review's typed answer): the hint is in the typed words' own face and size now. Done 5 Dec, build check waiting.
-- M11 "does this make sense" (right-click on the empty space under Writing's tree gives a row's menu: Open, Open in, Move to ribbon...): no; only what you can make there. Helper N.
+- M11 "does this make sense" (right-click on the empty space under Writing's tree gives a row's menu: Open, Open in, Move to ribbon...): no; only what you can make there (New page, New folder, Customize). Done 5 Dec (215bac804).
+- M3 mood: merged 6 Dec. Each day has "Hal AI's read" (five dots and a word, a click sets your own); Week and Month show a dot in each day's cell; the digest's "How the days felt" (20+ days, counted in code). "On this day" merged 5 Dec (411ab20d9).
+- M2 and M6: merged 5 Dec (305daf974, e112bfeb6). M12 Recent page merged 5 Dec (650d6e1cb).
+
+## 6 Dec, after midnight (the owner, live in the dev app)
+
+- "lets have consistency in the pill shape please" (top row's pills to the five-tab group's corners): done 5 Dec (16fcf3828).
+- "feels unnatural... lets try just having them on the ribbon too": Notes first has no tab group; Library, Files, Recent, Tags on the ribbon (c3953d7b4, 17611aa79). Done.
+- "ribbon icons dont start where side bar content starts": the ribbon's first icon on the sidebar's first line, middle on middle (875da391b). Done 6 Dec.
+- "give me your reasoning behind leaving this here" (a made-up sample day on an empty Today): removed (8b3a2a904). Done 6 Dec.
+- "got a new digest but home button has no pulse thingy on it": the ribbon's Home wears the dot (0b2c931a4). Done 6 Dec.
+- "remove this limit" (four pages then "See all" under a sidebar fold): every page shows (a17e17d41). Done 6 Dec.
+- "theres that bug again" (Vim's "Normal" blurred under the page's foot): over the foot now (33aeccef5). Done 6 Dec.
+- "you ruined this bit, it looks tacky now. previous was better, but what we can keep is being able to visually differentiate the different months from each other. but in a clean premium apple way" (Journal's Year strip): back to a stroke a day, months told apart by gap and label. Helper H.
+- "then i focus on the text area, then for some reason the toast floats up to it...?" (Week's page): Helper U.
+- "glitching why?" (Home's Continue reading covers blank; GPU "non-existent mailbox" errors): Helper U.
+- "make sure you give all helpers the full context. all the time": a standing rule.
 
 ## Tonight (26 Nov)
 
