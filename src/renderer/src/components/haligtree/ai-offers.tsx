@@ -38,7 +38,7 @@ export function WeekParagraph({ monday, had, onKeep }: { monday: string; had: st
   const inSummary = !!text && had.includes(text)
   return (
     // Its height glides from the orb's line to the paragraph, so the fields under it slide down, never jump.
-    <Grows data-mac-needs="ai" data-ai-week={said ? 'written' : 'writing'} className="mb-6">
+    <Grows data-mac-needs="ai" data-ai-week={said ? 'written' : 'writing'} className="list-out mb-6">
       {!said ? <Orb label="Writing your week on this Mac…" /> : (
         // App-made words look app-made: its label first, then the paragraph in the muted ink and the italic of a margin
         // note, never the person's own ink; once kept, in the summary, it is theirs and set as theirs (3 Dec pass).

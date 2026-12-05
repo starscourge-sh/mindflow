@@ -46,7 +46,6 @@ import { PeriodSteps, type Scale } from './periods-view'
 import { MORE_STEP, ShowMore } from './show-more'
 import { dayKey, dayName, noon } from '../../../../main/dates'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import ClockIcon from '@/components/ui/clock-icon'
 import CheckedIcon from '@/components/ui/checked-icon'
 import { useHere } from '@/lib/split'
 import { Brain, CheckCircle2, Gem, Inbox, ListTodo } from '@/components/ui/icons'
@@ -240,9 +239,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
       lead={
         <span className="flex items-center gap-1">
           <PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />
-          <Tip label="Earlier versions of this day's page">
-            <Button data-day-versions variant="ghost" size="icon-sm" aria-label="Versions" disabled={data?.day !== day} onClick={() => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: `day:${day}` }))}><AliveIcon icon={ClockIcon} size={14} /></Button>
-          </Tip>
         </span>
       }
       actions={

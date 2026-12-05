@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useRef, useState } from 'react'
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, X } from 'lucide-react'
 
 import { haligtree } from '@/lib/haligtree'
 import { host } from '@/lib/host'
@@ -96,9 +96,24 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
   return (
     <div data-atlas-day onDragOver={(event) => event.preventDefault()} onDrop={(event) => (event.preventDefault(), void take(event.dataTransfer.files[0]))}>
       <span data-atlas-date><b>{number}</b> {weekday}</span>
-      <button type="button" data-atlas-picture aria-label={day.picture ? 'Change the picture' : 'Add a picture'} onClick={() => file.current?.click()}>
-        {day.picture ? <img src={day.picture} alt="" draggable={false} /> : <ImagePlus className="size-4" />}
-      </button>
+      {/* A picture can come off again, the way a card's does (context-field.tsx), with Undo (the owner, 5 Dec: "why cant i remove an image"). */}
+      <span className="mf-over-host relative block">
+        <button type="button" data-atlas-picture aria-label={day.picture ? 'Change the picture' : 'Add a picture'} onClick={() => file.current?.click()}>
+          {day.picture ? <img src={day.picture} alt="" draggable={false} /> : <ImagePlus className="size-4" />}
+        </button>
+        {day.picture && (
+          <button type="button" aria-label="Take the picture off" data-atlas-picture-off
+            onClick={() => {
+              const before = day.picture
+              onChange({ picture: undefined })
+              chime('away')
+              toast('Picture taken off', () => onChange({ picture: before }))
+            }}
+            className="mf-over absolute -top-1.5 -right-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground">
+            <X className="size-3" />
+          </button>
+        )}
+      </span>
       <input ref={file} type="file" accept="image/*" hidden onChange={(event) => void take(event.target.files?.[0])} />
       <input data-atlas-name aria-label={`${weekday}'s name`} defaultValue={day.name ?? ''} placeholder="Name"
         onBlur={(event) => event.target.value.trim() !== (day.name ?? '') && onChange({ name: event.target.value.trim() || undefined })} />

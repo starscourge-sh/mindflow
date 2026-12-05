@@ -112,7 +112,7 @@ export function registerWrite(): void {
     // their words): written again only when the week's notes changed since (the owner, 27 Nov: "do this automatically").
     db.exec('create table if not exists week_paragraphs (monday text primary key, sign text not null, text text not null, at text not null)')
     // The way it is asked is part of what it was written from: asked a new way, each week is written again once.
-    const ask = `You describe what someone's week held, from the notes they kept, in one short paragraph of three to five sentences, as a diary's margin note in the past tense ("A week of ...", "Most of it went to ..."). Say what the notes were about; never tell them what to do, never "you need to" or "you should". ${PLAIN}`
+    const ask = `You describe what someone's week held, from the notes they kept, in one short paragraph of three to five sentences, as a diary's margin note in the past tense ("A week of ...", "Most of it went to ..."). Say what the notes were about; never tell them what to do, never "you need to" or "you should". Find the two or three threads that ran through the week and what connects them; never list the notes or repeat their titles one by one, and name at most two of them. ${PLAIN}`
     const sign = createHash('sha1').update(ask).update(notes).digest('hex')
     const kept = db.prepare('select sign, text from week_paragraphs where monday = ?').get(String(monday)) as { sign: string; text: string } | undefined
     if (kept?.sign === sign) return { text: kept.text }

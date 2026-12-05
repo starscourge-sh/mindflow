@@ -53,7 +53,7 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
     <section data-keep-drop={scale} className="mt-8">
       <h2 className="mb-1 text-body font-semibold text-foreground">Keep or drop</h2>
       <p className="mb-2 text-body text-foreground/85">
-        {scale === 'week' ? 'Your daily habits, once a week: still worth it?' : 'Your slower habits and your goals, once a month: still worth it?'}
+        {scale === 'week' ? 'Your daily habits, once a week: still worth it?' : 'Your weekly and monthly habits, and your goals: still worth it?'}
         {scale === 'month' && daily.length > 0 && ` The ${num(daily.length)} daily ${daily.length === 1 ? 'one is' : 'ones are'} asked in the week's review instead.`}
       </p>
       {over > 0 && (

@@ -60,6 +60,20 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - R2 Done 5 Dec (titles wrap in full, all-capital chapters set as a contents page sets them, the column never under 240px). An EPUB's contents column cuts long titles short ("D. OCTAVI…", "TIBERIUS NERO…"): seen in the Caesars frame 5 Dec. Any agent.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
+## 5 Dec, late: the owner's 11 (screenshots 5123-5137)
+
+- M1 "not sure what versioning is for here" (clock on the Journal day bar, "Earlier versions of this day's page"): removed from the day bar. Done 5 Dec, waiting on a build check.
+- M2 "tasks feel like they are repeated on 2 different pages 'tasks' and 'journal's today page (you can leave week and month alone) so im thinking we make this journal page lean and remove this bit (relocate whatever would elevate 'home' to 'home')": Today's tasks, For tomorrow and Close the day off the Journal's Day page. Helper H.
+- M3 "maybe since its a journal page, user can see previous journal day logs? or something like that + plus maybe ... an a.i infered mood or something meter?": a maybe, in discussion with the owner. Not built.
+- M4 "inconsistent width of elements" (Week: Hal AI's paragraph narrower than the panels round it): on the panels' edges now. Done 5 Dec, build check waiting.
+- M5 "most of this is just naming task names?" (Hal AI's week paragraph): now asked for the two or three threads and what connects them, at most two notes named. Done 5 Dec, waiting on the real model.
+- M6 "ui bug, maybe we could move the sidebar toggle to the right of the expand/collapse button, then the group of buttons move right" (tabs crowd the traffic lights): Helper H.
+- M7 "whats this?" ("Give the week to one subject"): answered; the week's subject board.
+- M8 "why cant i remove an image" (week's subject board): a picture now has a take-off ×, with Undo. Done 5 Dec, build check waiting.
+- M9 "'your slower habits' ?": now "Your weekly and monthly habits, and your goals: still worth it?". Done 5 Dec.
+- M10 "typing area and placeholder are misaligned" (Review's typed answer): the hint is in the typed words' own face and size now. Done 5 Dec, build check waiting.
+- M11 "does this make sense" (right-click on the empty space under Writing's tree gives a row's menu: Open, Open in, Move to ribbon...): no; only what you can make there. Helper N.
+
 ## Tonight (26 Nov)
 
 - 1. Gem page: hint over words, "Also in Review" at body size, blank related cards, tall pictures over everything | **done** 26 Nov, 384499277..2b56a7f38
