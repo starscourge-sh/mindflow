@@ -2316,7 +2316,7 @@ export function Home(): React.JSX.Element {
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (
-      <RowMenu items={() => moveItems(settings, place)}>
+      <RowMenu items={() => [...(lists || place.id === 'recent' ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place)]}>
         <span className="flex">
           {lists ? (
             <DropdownMenu modal={false}>

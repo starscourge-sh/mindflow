@@ -26,6 +26,9 @@ try {
 
   // Settings › Sidebar look › “Notes first”, by its drawn tile.
   await c.go('settings')
+  // Settings opens on one section: “Sidebar look” is under Appearance.
+  await h.getByText('Appearance', { exact: true }).first().click()
+  await h.waitForTimeout(600)
   const tile = h.locator('[data-choices="Sidebar look"] [data-choice="notes"]')
   await tile.scrollIntoViewIfNeeded()
   check('“Sidebar look” shows two drawn looks to pick from', (await h.$$('[data-choices="Sidebar look"] [data-choice] [data-win-side]')).length === 2)
@@ -89,6 +92,9 @@ try {
 
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.
   await c.go('settings')
+  // Settings opens on one section: “Sidebar look” is under Appearance.
+  await h.getByText('Appearance', { exact: true }).first().click()
+  await h.waitForTimeout(600)
   const back = h.locator('[data-choices="Sidebar look"] [data-choice="haligtree"]')
   await back.scrollIntoViewIfNeeded()
   await back.click()
