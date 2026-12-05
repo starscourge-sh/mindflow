@@ -105,7 +105,8 @@ const GROUND = PAINTED.find((one) => one.url.includes('norham')) ?? PAINTED[0]
 export function BookOnGround({ big = false }: { big?: boolean }): React.JSX.Element {
   return (
     <div data-book-ground="" className={`relative isolate overflow-hidden rounded-[18px] p-[5%] shadow-(--mf-panel-shadow) ${big ? 'w-[min(56rem,100%,calc((100vh-21rem)*1.45))]' : 'w-full'}`}>
-      <GrainFill cover={GROUND} large shade="none" />
+      {/* Tinted toward the accent, as Arc tints its canvas to the colour a profile is given. */}
+      <GrainFill cover={GROUND} large tint="var(--primary)" shade="none" />
       <div className="relative flex justify-center"><BookMini big={big} /></div>
     </div>
   )
