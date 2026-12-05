@@ -3851,7 +3851,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                       <CaptureList groups={[['', exampleInbox()]]} density={density} cursor={-1} onPick={() => undefined} />
                     </Example>
                   ) : recent.length ? (
-                    <Empty compact title="Nothing matches">The filters hide everything here. Clear them with the × above, or press F to change them.</Empty>
+                    <Empty found compact title="Nothing matches">The filters hide everything here. Clear them with the × above, or press F to change them.</Empty>
                   ) : older ? (
                     <Empty compact title={`Nothing from the last ${days === 1 ? 'day' : `${days} days`}`}>Every newer capture has been dealt with. The older ones wait in the Inbox.</Empty>
                   ) : (

@@ -831,7 +831,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           const said = emptyFor(kinds, taskState, other, madeHidden)
           return <Rest seed="inbox"><Empty title={said.title}>{said.body}</Empty></Rest>
         })()) : kept.length ? (
-          <Empty title="Nothing matches">
+          <Empty found title="Nothing matches">
             {query.trim() ? 'No title here has those words. Escape clears the search.' : "The filters hide everything here. Clear them with the × above, or press F to change them."}
           </Empty>
         ) : archived ? (

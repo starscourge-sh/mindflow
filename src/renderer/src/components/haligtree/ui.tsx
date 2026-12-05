@@ -585,7 +585,9 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
  * What an empty view is for, and the one thing that fills it, under the scenery's painting: an empty view is the
  * first thing a new feature shows you, and it should not read as an error.
  */
-export function Empty({ shaped = false, title, children, action, compact = false, art, arrow = true }: {
+export function Empty({ shaped = false, title, children, action, compact = false, art, arrow = true, found = false }: {
+  /** A search or filter that found nothing: words alone, never the painting of a rest (a scene for every miss was noise). */
+  found?: boolean
   /** Done, not empty: the book's pages turn, it shuts, and a tick sits on it. */
   shaped?: boolean
   /** A picture of the place itself (a folder's own icon) in the book's stead. */
@@ -616,7 +618,7 @@ export function Empty({ shaped = false, title, children, action, compact = false
       )}
     </div>
   )
-  return art ? words : <Rest seed={typeof title === 'string' ? title : 'empty'} compact={compact}>{words}</Rest>
+  return art || found ? words : <Rest seed={typeof title === 'string' ? title : 'empty'} compact={compact}>{words}</Rest>
 }
 
 /** A key, as shadcn draws one, with a hairline edge so it reads as a cap. */

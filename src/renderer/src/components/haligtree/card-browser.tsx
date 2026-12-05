@@ -723,7 +723,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         <span className="text-muted-foreground">{num(ordered.length)} of {num(cards.length)} cards{tag ? ` in the deck ${deckTitle(tag, tags)}` : ''}</span>
       </p>
       {!ordered.length ? (
-        <Empty title="No card matches" action={<button type="button" onClick={() => (chime('undo'), setQuery(''), setTag(null), setView({ ...view, filter: {} }))} className="text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Clear the filters</button>}>
+        <Empty found title="No card matches" action={<button type="button" onClick={() => (chime('undo'), setQuery(''), setTag(null), setView({ ...view, filter: {} }))} className="text-control font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Clear the filters</button>}>
           None of your cards has those words or fits those filters.
         </Empty>
       ) : (

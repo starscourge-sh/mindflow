@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { GAP, LOW, STEP, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, strokeAt, textWidth } from './time-strokes'
+import { GAP, LOW, STEP, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, evenStep, placeNames, strokeAt, textWidth } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
 import { useStill } from '@/lib/motion'
 import { useReading } from '@/lib/reads-in'
@@ -483,7 +483,7 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
   for (const one of sorted) if (!markOn.has(indexOf(one.day))) markOn.set(indexOf(one.day), one)
   // Each band's names over its marked strokes, on up to three lines; the rest are said under the year.
   // Each band's hairlines spread across the card, as the year always was: never closer than the one step.
-  const stepOf = (band: { from: number; to: number }): number => (w ? Math.max(STEP, (w + GAP) / (band.to - band.from)) : STEP)
+  const stepOf = (band: { from: number; to: number }): number => (w ? evenStep((w + GAP) / (band.to - band.from), band.to - band.from) : STEP)
   const placed = bands.map((band) => {
     const step = stepOf(band)
     const width = (band.to - band.from) * step - GAP

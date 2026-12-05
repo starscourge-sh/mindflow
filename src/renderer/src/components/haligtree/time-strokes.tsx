@@ -14,6 +14,12 @@ import { TIP } from '@/lib/float'
 export const STROKE = 1
 export const GAP = 1
 export const STEP = STROKE + GAP
+/**
+ * The spacing for strokes stretched to fill a width: STEP itself when stretching would add only a few pixels in all,
+ * as rounding gathers those into one or two gaps a pixel wider than the rest, a gap in the strip (the owner, 5 Dec: "why
+ * the gap?"); the strip then ends those few pixels short, unseen. More than that spreads evenly enough to keep.
+ */
+export const evenStep = (fill: number, count: number): number => (fill > STEP && (fill - STEP) * (count - 1) < 4 ? STEP : Math.max(STEP, fill))
 /** A stroke's height, and the taller one for where you are or a marked one. */
 export const LOW = 14
 export const TALL = 22
