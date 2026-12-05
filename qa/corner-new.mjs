@@ -1,6 +1,6 @@
 // An everyday writer, on a 900-wide window: "New" waits at the bottom right (not in the top bar), a long list scrolled
 // to its end keeps its last row clear of it, "Top" comes up just over it in the same corner, and the "Got it" hint bar
-// is never under it. Then the sidebar: its own button on its top edge hides it, a slim handle at the window's edge
+// is never under it. Then the sidebar: its own button, just after the fold-all chevrons beside Search, hides it, a slim handle at the window's edge
 // brings it back, and Settings › Appearance › "New" button hides the floating button.
 // A reader on keys: in an article, ⌘K offers "Copy link" (never pressed: the clipboard is the person's).
 // A returning reader: an article read into its fourth section, left and opened again, shows a small ribbon on that
@@ -50,9 +50,14 @@ try {
   const dock = await rect('[data-thought-dock]')
   check('In a note, New never sits on the thought bar', !dock || !meets(dock, await rect('[data-new-float] [data-new]')), JSON.stringify({ dock, fab: await rect('[data-new-float] [data-new]') }))
   await go('articles'); await wait(800)
-  // 4. The sidebar's button is on its own top edge, away from the traffic lights; hidden, the handle brings it back.
-  const toggle = await rect('aside [data-side-toggle]')
-  check('The sidebar button sits on the sidebar, clear of the traffic lights', !!toggle && toggle.x > 90, JSON.stringify(toggle))
+  // 4. The sidebar's button sits right after the fold-all chevrons beside Search (the owner, 5 Dec), and the top's tabs
+  // stand clear of the traffic lights, in both looks; hidden, the handle brings it back.
+  for (const look of ['notes', 'haligtree']) {
+    await v('settings:set', { sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [] }); await wait(900)
+    const [toggle, fold, tabs] = [await rect('aside [data-side-toggle]'), await rect('aside [data-side-fold-all]'), await rect('aside [data-top-tabs]')]
+    check(`“${look}” look: the sidebar button stands just after the chevrons, on their line`, !!toggle && !!fold && toggle.x >= fold.right && toggle.x - fold.right < 12 && Math.abs((toggle.y + toggle.h / 2) - (fold.y + fold.h / 2)) < 2, JSON.stringify({ toggle, fold }))
+    check(`“${look}” look: the top's tabs clear the traffic lights`, !tabs || tabs.x > 80, JSON.stringify(tabs))
+  }
   await h.click('aside [data-side-toggle]'); await wait(700)
   check('Pressed, the sidebar hides', !(await h.locator('aside[data-chrome]').count()))
   const handle = await rect('[data-side-handle]')

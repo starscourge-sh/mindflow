@@ -2767,18 +2767,20 @@ export function Home(): React.JSX.Element {
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
         {/* In the Mac's full screen there are no traffic lights here, so the room closes up. */}
-        {/* Its own button sits on its own top edge, at the end away from the traffic lights (on the page's side), as it
-            would on a phone: hiding the sidebar takes the button with it, and the handle at the window's edge brings it back. */}
-        {/* The top's tabs on the outer side, after the window's buttons (none in the Mac's full screen); the sidebar's
-            own button on the page's side. Mirrored with the sidebar on the right. */}
+        {/* Its own button sits in the search row, after the fold-all chevrons: hiding the sidebar takes the button with
+            it, and the handle at the window's edge brings it back. */}
+        {/* The top's tabs at the page's end of the top row, away from the window's lights; with the sidebar on the
+            right, on its page side, the window's buttons in the far corner. */}
         {/* On the right, the window's own buttons (the last tab row's “+”, “⌄” and sound) come up into the far
             top-right corner beside the sidebar's button, outermost, as the left side keeps the window's lights in its
             corner (the owner, 5 Dec, after Dia). */}
+        {/* The sidebar's button sits after the fold-all chevrons, in the search row below (the owner, 5 Dec): the tabs
+            take its place at the page's end of this row, well clear of the traffic lights. */}
         <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center gap-1 px-2`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
-          <span className={`flex ${right ? '' : 'pl-16 [:root[data-fullscreen]_&]:pl-0'}`}><AnimatePresence initial={false}>{topTabs}</AnimatePresence></span>
-          <span className="flex-1" />
+          {!right && <span className="flex-1 pl-16 [:root[data-fullscreen]_&]:pl-0" />}
+          <span className="flex"><AnimatePresence initial={false}>{topTabs}</AnimatePresence></span>
+          {right && <span className="flex-1" />}
           {right && sidebar && !narrow && <span ref={setCorner} data-side-corner className="flex items-center [&>span]:mr-0" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties} />}
-          {!narrow && sideToggle}
         </div>
         <div className={`flex shrink-0 items-center gap-1 px-2 pb-2 ${narrow ? 'flex-col' : ''}`}>
           {narrow && !right && sideToggle}
@@ -2808,6 +2810,7 @@ export function Home(): React.JSX.Element {
               </Tip>
             )
           })()}
+          {!narrow && sideToggle}
         </div>
         {/* More places and folders under the fold: a ↓ pill says so, as Arc's sidebar does. Placed in the sidebar's own box
             (it is `relative`): placed in the window's row, it kept the left side's spot after the sidebar moved right, since a
