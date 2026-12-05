@@ -38,12 +38,14 @@ export const HOMED: Place[] = [...SECTIONS.filter((one) => !OFF_SIDEBAR.includes
 const isGroup = (id: string): boolean => HOME_GROUPS.some((one) => one.id === id)
 
 /**
- * “Notes first”: Writing's tree, Library, Files, Recent and Tags as the top's tabs; Favorites in the sidebar over them;
- * the rest in the ribbon. Library's own pages (Gems, Sources) stay in Library, under its tab: each page has one home,
+ * “Notes first”: the sidebar is Favorites over Writing's tree, and every other place an icon in the ribbon, Library,
+ * Files, Recent and Tags too. Five tabs over the sidebar were tried on 5 Dec and dropped: a lit # over a sidebar still
+ * showing Recent "feels unnatural ... this experiment may have failed, lets try just having them on the ribbon too".
+ * Writing keeps its home at the top so its tree is the sidebar's panel; one tab alone is never drawn as a tab group. Library's own pages (Gems, Sources) stay in Library, under its tab: each page has one home,
  * never a ribbon icon as well as a row under the Library tab (the owner, 5 Dec).
  * A page of Library's whose home is the sidebar is in Library, wherever Library itself is.
  */
-const NOTES_TOP = ['articles', 'library', 'media', 'recent', 'tags']
+const NOTES_TOP = ['articles']
 const NOTES_SIDEBAR = ['pinned']
 export const lookHome = (look: Look, id: string): Home =>
   look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) || HOMED.some((one) => one.id === id && one.group === 'Library') ? 'sidebar' : 'ribbon'

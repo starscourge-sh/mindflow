@@ -1600,7 +1600,8 @@ export function Home(): React.JSX.Element {
   const carriedHome = carried && HOMED.some((one) => one.id === carried) ? homeOf(settings, carried) : null
   const homeDrops = homePlaces(settings, setCarried)
   const ribbonOpen = ribbon.length > 0 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'ribbon')
-  const topOpen = tops.length > 0 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'top')
+  // One tab alone (Writing's tree, Notes first's usual) is the sidebar itself, never a group of one tab over it.
+  const topOpen = tops.length > 1 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'top')
   // A page of Library's lives in Library when its home is the sidebar: wherever Library is, its pages are, once each.
   // One moved into the sidebar by hand while Library is elsewhere is a row of its own there, where it was put.
   const inLibrary = (one: Place): boolean => blockOf(one, settings?.sidebarGroups) === 'Library' && homeHere(one.id) === 'sidebar' && (homeHere(LIBRARY.id) === 'sidebar' || settings?.placeHomes?.[one.id] !== 'sidebar')
