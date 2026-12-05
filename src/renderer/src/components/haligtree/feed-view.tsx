@@ -1484,7 +1484,10 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
               <span className="flex items-center gap-3">
                 <button type="button" data-feed-quiz-show onClick={reveal} className="h-8 w-[9rem] cursor-pointer rounded-md border text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.06]">Show answer</button>
                 {answerBox && !typingOn && (
-                  <button type="button" data-feed-quiz-typing onClick={() => (chime('open'), setTyping(true), requestAnimationFrame(() => field.current?.focus({ preventScroll: true })))}
+                  // The field is always in the page (folded shut), so the keys go into it at once, in the same press: put
+                  // off a frame, words typed straight after the click went to the page instead, and their spaces
+                  // scrolled it (5 Dec, under load).
+                  <button type="button" data-feed-quiz-typing onClick={() => (chime('open'), setTyping(true), field.current?.focus({ preventScroll: true }))}
                     className="h-8 rounded-md px-2 text-control text-(--mf-muted-strong) transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Explain it</button>
                 )}
                 <OpenLink onOpen={onOpen}>Open the card</OpenLink>
