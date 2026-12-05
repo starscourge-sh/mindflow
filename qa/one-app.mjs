@@ -64,7 +64,7 @@ const dots = (scope, dot) => h.evaluate(([s, d]) => {
 // Squares: 10px, 3px apart, soft corners (not round), with their line.
 const okSquares = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 9.5 && one <= 10.5) && seen.gap !== null && seen.gap >= 2.5 && seen.gap <= 3.5 && !seen.round && seen.corner >= 1.5 && seen.corner <= 3 && /Each square is/.test(seen.rule)
 // Strokes: hairlines 1 to 2px wide, far taller than wide, with their line.
-const okStrokes = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 1 && one <= 2) && seen.low >= 8 && /Each (stroke|bar) is/.test(seen.rule)
+const okStrokes = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 1 && one <= 2) && seen.low >= 8 && /Each stroke is/.test(seen.rule)
 const okDots = (seen) => !!seen && seen.n > 0 && seen.sizes.every((one) => one >= 6.5 && one <= 9) && seen.gap !== null && seen.gap >= 2 && seen.gap <= 3.5 && seen.round && /Each dot is/.test(seen.rule)
 // The face page titles wear (the heading face, --font-heading).
 const headFace = () => h.evaluate(() => { const el = document.createElement('h1'); el.className = 'text-title font-heading'; document.body.append(el); const face = getComputedStyle(el).fontFamily; el.remove(); return face })
@@ -167,7 +167,10 @@ try {
   // --- the Journal's year
   await go('yearpage'); await waitFor(() => has('[data-year-marks] svg'))
   const marks = await dots('[data-year-marks]', 'svg [data-stroke]')
-  check('the Journal\'s year is a stroke a day under its twelve month bars, with its line', okStrokes(marks), JSON.stringify(marks))
+  check('the Journal\'s year is a hairline a day, with its line', okStrokes(marks), JSON.stringify(marks))
+  // The months part with a little more air between them than between two days, and no bars or boxes (owner, 6 Dec).
+  const parted = await h.evaluate((y) => { const at = (d) => document.querySelector(`[data-year-marks] [data-year-day="${y}-${d}"]`)?.getBoundingClientRect().left; return { day: at('01-02') - at('01-01'), month: at('02-01') - at('01-31') } }, String(new Date().getFullYear()))
+  check('...each month a little apart from the next', parted.month > parted.day && !(await has('[data-year-marks] svg g, [data-year-marks] svg rect[rx]')), JSON.stringify(parted))
   check('...today and the marked days taller strokes', marks.tall > marks.low, JSON.stringify(marks))
   check('...no ruler of ticks', !(await has('[data-year-marks] path')))
   check('...the months named under it', (await h.evaluate(() => document.querySelector('[data-year-marks] [data-year-months]')?.textContent ?? '')).includes('Jan'))

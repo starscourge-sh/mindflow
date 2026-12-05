@@ -447,10 +447,16 @@ function CalendarKey(): React.JSX.Element {
 const markName = (one: Milestone): string => `${one.icon ? `${one.icon} ` : ''}${one.title}`
 /** The height of one line of names over the strokes. */
 const NAME_LINE = 16
-/** A month's bar on the whole year: its height, the gap between two months, and the ink of its days gone. */
-const MONTH_BAR = 8
-const MONTH_GAP = 3
-const MONTH_GONE = 'color-mix(in oklab, var(--foreground) 62%, transparent)'
+/**
+ * The months told apart the quiet way, as a printed year planner does: one empty place between two months, a stroke's
+ * width of air more than between two days, and every other month a shade lighter. Twelve filled bars read as tacky
+ * (owner, 6 Dec); the hairline a day stays.
+ */
+const MONTH_SPACE = 1
+const SOFT_INK = {
+  gone: 'color-mix(in oklab, var(--foreground) 56%, transparent)',
+  ahead: 'color-mix(in oklab, var(--foreground) 11%, transparent)'
+} as const
 /** The strokes' own height: room for the swell to stand up under the names without touching them. */
 const ROOM = LOW + SWELL + 2
 
@@ -460,7 +466,8 @@ const ROOM = LOW + SWELL + 2
  * stroke in the accent, and each marked day a taller stroke in its own colour
  * reaching up to its name, which never sits on another name or runs past the
  * chart; a name with no room is said under the year. The months are named
- * under the strokes. A window too narrow for the whole year draws it in two,
+ * under their first strokes, a little apart from each other, every other one
+ * a shade lighter. A window too narrow for the whole year draws it in two,
  * three or four bands of months, never squeezing a day. Pointed at, a day
  * says which it is; clicked, it opens or is marked; right-clicked, it can be marked.
  */
@@ -490,39 +497,61 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
   // Each day's words worked out once a year, not on every frame of a pinch.
   const said = useMemo(() => Array.from({ length: 366 }, (_, d) => {
     const one = dayjs(`${year}-01-01`).hour(12).add(d, 'day')
-    return { key: dayKey(one), monday: one.day() === 1, date: one.format('D'), name: one.format('ddd D MMM') }
+    return { key: dayKey(one), month: one.month(), monday: one.day() === 1, date: one.format('D'), name: one.format('ddd D MMM') }
   }), [year])
   const dayAt = (d: number): string => said[d]?.key ?? dayKey(start.add(d, 'day'))
   const indexOf = (day: string): number => daysBetween(`${year}-01-01`, day)
-  const monthStart = (m: number): number => (m >= 12 ? days : indexOf(dayKey(start.add(m, 'month').startOf('month'))))
+  // Where each month starts, worked out once a year: every stroke asks.
+  const starts = useMemo(() => Array.from({ length: 13 }, (_, m) => (m >= 12 ? days : daysBetween(`${year}-01-01`, dayKey(dayjs(`${year}-01-01`).hour(12).add(m, 'month').startOf('month'))))), [year, days])
+  const monthStart = (m: number): number => starts[Math.min(12, m)]
+  const monthOf = (d: number): number => said[d]?.month ?? 11
+  // A band's places along its row: its days, with an empty one between two months.
+  const placesIn = (from: number, to: number, months: number): number => to - from + (months - 1) * MONTH_SPACE
   // The whole year in one band when it fits, else two, three or four bands of whole months.
-  const parts = [1, 2, 3, 4].find((n) => !w || Array.from({ length: n }, (_, b) => (monthStart(((b + 1) * 12) / n) - monthStart((b * 12) / n)) * STEP - GAP).every((one) => one <= w)) ?? 4
-  const bands = Array.from({ length: parts }, (_, b) => ({ from: monthStart((b * 12) / parts), to: monthStart(((b + 1) * 12) / parts), firstMonth: (b * 12) / parts, months: 12 / parts }))
+  const parts = [1, 2, 3, 4].find((n) => !w || Array.from({ length: n }, (_, b) => placesIn(monthStart((b * 12) / n), monthStart(((b + 1) * 12) / n), 12 / n) * STEP - GAP).every((one) => one <= w)) ?? 4
+  const bands = Array.from({ length: parts }, (_, b) => {
+    const from = monthStart((b * 12) / parts)
+    const to = monthStart(((b + 1) * 12) / parts)
+    const firstMonth = (b * 12) / parts
+    const months = 12 / parts
+    return { from, to, firstMonth, months, count: placesIn(from, to, months) }
+  })
+  type Band = (typeof bands)[number]
+  // A day's place along its band, and the day at a place (null for the space between two months).
+  const placeOf = (band: Band, d: number): number => d - band.from + (monthOf(d) - band.firstMonth) * MONTH_SPACE
+  const dayOfPlace = (band: Band, at: number): number | null => {
+    for (let m = band.firstMonth; m < band.firstMonth + band.months; m++) {
+      const first = placeOf(band, monthStart(m))
+      if (at >= first && at < first + monthStart(m + 1) - monthStart(m)) return monthStart(m) + at - first
+    }
+    return null
+  }
   const sorted = [...all].sort((a, b) => a.day.localeCompare(b.day))
   const markOn = new Map<number, Milestone>()
   for (const one of sorted) if (!markOn.has(indexOf(one.day))) markOn.set(indexOf(one.day), one)
   // Each band's names over its marked strokes, on up to three lines; the rest are said under the year.
   // Each band's hairlines spread across the card, as the year always was: never closer than the one step.
-  const stepOf = (band: { from: number; to: number }): number => (w ? evenStep((w + GAP) / (band.to - band.from), band.to - band.from) : STEP)
+  const stepOf = (band: Band): number => (w ? evenStep((w + GAP) / band.count, band.count) : STEP)
   const placed = bands.map((band) => {
     const step = stepOf(band)
-    const width = (band.to - band.from) * step - GAP
-    const marks = [...markOn.entries()].filter(([d]) => d >= band.from && d < band.to).map(([d, one]) => ({ one, d, x: (d - band.from) * step, w: textWidth(markName(one), 11, 500) + 2 }))
+    const width = band.count * step - GAP
+    const marks = [...markOn.entries()].filter(([d]) => d >= band.from && d < band.to).map(([d, one]) => ({ one, d, x: placeOf(band, d) * step, w: textWidth(markName(one), 11, 500) + 2 }))
     // Names may run on past the band's last day, up to the chart's own edge.
     return placeNames(marks, Math.max(width, w), 3)
   })
   const named = new Set(placed.flat().filter((one) => one.row !== null).map((one) => one.one.id))
   // Pinched, the year spreads wider inside its card (year-zoom.ts); each band keeps the room it has at the whole year.
-  const clipOf = (band: { from: number; to: number }): number => Math.max((band.to - band.from) * stepOf(band) - GAP, w)
-  const { view, whole } = useYearZoom(box, bands.map((band) => ({ base: stepOf(band), count: band.to - band.from, clip: clipOf(band) })))
+  const clipOf = (band: Band): number => Math.max(band.count * stepOf(band) - GAP, w)
+  const { view, whole } = useYearZoom(box, bands.map((band) => ({ base: stepOf(band), count: band.count, clip: clipOf(band) })))
   const zoomed = view.z > 1.001
   const calm = useStill()
-  useSwell(box, () => stepOf(bands[0] ?? { from: 0, to: days }))
+  useSwell(box, () => (bands[0] ? stepOf(bands[0]) : STEP))
   const hover = ((): number | null => {
     const band = aim ? bands[aim.band] : undefined
     if (!aim || !band) return null
-    const d = strokeAt(aim.px + (view.pans[aim.band] ?? 0), 0, band.to - band.from, stepOf(band) * view.z)
-    return d === null ? null : band.from + d
+    const place = strokeAt(aim.px + (view.pans[aim.band] ?? 0), 0, band.count, stepOf(band) * view.z)
+    // In the space between two months, the last day of the month before.
+    return place === null ? null : dayOfPlace(band, place) ?? dayOfPlace(band, place - 1)
   })()
   // The marked day the pointer is on, or within two days of: a stroke is a pixel or two wide, too thin to land on.
   const near = hover === null ? null : [0, -1, 1, -2, 2].map((by) => markOn.get(hover + by)).find(Boolean) ?? null
@@ -543,53 +572,34 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
         <p data-year-marks-said className="text-control font-medium text-foreground tabular-nums">
           {at < 0 ? `${year} is ahead` : at >= days ? `${year} is gone` : `Day ${num(at + 1)} of ${num(days)}`}{all.length ? `, ${plural(all.length, 'day', 'days')} marked` : ''}{zoomed && <span data-year-zoom-hint className="font-normal text-muted-foreground"> · Esc or a double-click for the whole year</span>}
         </p>
-        <StrokeRule>{shown(stepOf(bands[0] ?? { from: 0, to: days }) * view.z, 6, 10) >= 0.5 ? 'Each stroke is a day, the solid ones gone; a taller coloured stroke is a day you marked' : 'Each bar is a month, dark as far as its days have gone; a tall coloured stroke is a day you marked; pinch to see the days'}</StrokeRule>
+        <StrokeRule>Each stroke is a day, dark once gone; a tall coloured one is a day you marked</StrokeRule>
         <div ref={box} data-swipe-own data-year-zoom={Math.round(view.z * 100) / 100} className="grid w-full min-w-0 gap-3" onDoubleClick={whole}>
           {bands.map((band, b) => {
-            const count = band.to - band.from
+            const count = band.count
             const base = stepOf(band)
             const step = base * view.z
             const width = count * step - GAP
+            const xOf = (d: number): number => placeOf(band, d) * step
+            const dayIn = Array.from({ length: count }, (_, i) => dayOfPlace(band, i))
             const clip = clipOf(band)
             const pan = view.pans[b] ?? 0
             // The lines of names are kept from the whole year, so a pinch never moves the page under it.
             const lines = Math.max(0, ...placed[b].map((one) => (one.row ?? -1) + 1))
             const names = zoomed
-              ? placeNames(placed[b].map(({ one, d, w: wide }) => ({ one, d, x: (d - band.from) * step, w: wide })), Math.max(width, clip), Math.max(1, lines))
+              ? placeNames(placed[b].map(({ one, d, w: wide }) => ({ one, d, x: xOf(d), w: wide })), Math.max(width, clip), Math.max(1, lines))
               : placed[b]
             const rowOf = new Map(names.map((one) => [one.d, one.row]))
             // Detail by level, as there is room: the months, then each week's Monday, then every day by name.
             const weeks = shown(step, 6, 9)
             const daily = shown(step, 60, 76)
-            // The whole year reads as twelve months, each one bar holding its days, filled as far as the days have gone:
-            // a hairline a day across the year read as noise (owner, 3 Dec). Pinched wider, the bars give way to the days.
-            const dayLook = shown(step, 6, 10)
-            const monthBars = dayLook < 1 && (
-              <g data-year-months-bars aria-hidden style={{ opacity: 1 - dayLook }}>
-                {Array.from({ length: band.months }, (_, m) => {
-                  const from = monthStart(band.firstMonth + m)
-                  const to = monthStart(band.firstMonth + m + 1)
-                  const x0 = Math.round((from - band.from) * step - pan)
-                  const x1 = Math.round((to - band.from) * step - pan) - MONTH_GAP
-                  const lit = Math.max(x0, Math.min(x1, Math.round((Math.max(from, Math.min(to, gone)) - band.from) * step - pan)))
-                  if (x1 < -2 || x0 > clip + 2) return null
-                  return (
-                    <g key={from} data-year-month={start.add(band.firstMonth + m, 'month').format('YYYY-MM')} data-month-gone={lit - x0}>
-                      <rect x={x0} y={ROOM - MONTH_BAR} width={Math.max(0, x1 - x0)} height={MONTH_BAR} rx={2} fill={STROKE_INK.ahead} />
-                      {lit > x0 && <rect x={x0} y={ROOM - MONTH_BAR} width={lit - x0} height={MONTH_BAR} rx={2} fill={MONTH_GONE} />}
-                    </g>
-                  )
-                })}
-              </g>
-            )
-            // A plain day's own stroke shows as far as the days have come into view; the swell still lifts the ones by the pointer.
-            const dayInk = (ink: string): string => (dayLook >= 1 ? ink : `color-mix(in oklab, ${ink} ${Math.round(dayLook * 100)}%, transparent)`)
+            // A plain day's ink: dark once gone, faint ahead, every other month a shade lighter so the months part.
+            const plainInk = (d: number): string => (monthOf(d) % 2 ? (d < at ? SOFT_INK.gone : SOFT_INK.ahead) : d < at ? STROKE_INK.gone : STROKE_INK.ahead)
             const ticks = [
-              ...Array.from({ length: band.months }, (_, m) => ({ x: (monthStart(band.firstMonth + m) - band.from) * step, text: start.add(band.firstMonth + m, 'month').format('MMM'), rank: 0 })),
-              ...(weeks > 0 ? said.slice(band.from, band.to).flatMap((day, i) => (day.monday ? [{ x: i * step, text: day.date, rank: 1, fade: weeks }] : [])) : [])
+              ...Array.from({ length: band.months }, (_, m) => ({ x: xOf(monthStart(band.firstMonth + m)), text: start.add(band.firstMonth + m, 'month').format('MMM'), rank: 0 })),
+              ...(weeks > 0 ? said.slice(band.from, band.to).flatMap((day, i) => (day.monday ? [{ x: xOf(band.from + i), text: day.date, rank: 1, fade: weeks }] : [])) : [])
             ]
             const sight = { from: pan - 90, to: pan + clip + 10 }
-            const dayTicks = daily > 0 ? said.slice(band.from, band.to).flatMap((day, i) => (i * step >= sight.from && i * step <= sight.to ? [{ x: i * step, text: day.name }] : [])) : []
+            const dayTicks = daily > 0 ? said.slice(band.from, band.to).flatMap((day, i) => { const x = xOf(band.from + i); return x >= sight.from && x <= sight.to ? [{ x, text: day.name }] : [] }) : []
             return (
               <div key={band.from} data-year-band={b} data-zoom-band={b} className="relative" style={{ width: clip }}>
                 <div data-year-clip data-zoom-clip className="overflow-hidden pb-0.5 [contain:layout_paint]" style={{ width: clip }}>
@@ -604,11 +614,10 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
                       </div>
                     )}
                     <Strokes count={count} step={step} shift={pan} view={clip} height={ROOM} role="img" aria-label={b === 0 ? `${num(gone)} of ${num(days)} days gone` : undefined} className="cursor-pointer"
-                      under={monthBars}
-                      ink={(i) => { const d = band.from + i; const one = markOn.get(d); return one ? inkOf(one) : d === at ? STROKE_INK.here : dayInk(d < at ? STROKE_INK.gone : STROKE_INK.ahead) }}
+                      ink={(i) => { const d = dayIn[i]; if (d === null) return null; const one = markOn.get(d); return one ? inkOf(one) : d === at ? STROKE_INK.here : plainInk(d) }}
                       // A marked stroke reaches up past the swell's room to its name; with no swell, the pointed-at stroke stands up.
-                      tall={(i) => { const d = band.from + i; const row = rowOf.get(d); return row !== undefined ? (row === null ? true : row * NAME_LINE + NAME_LINE / 2 + ROOM - TALL) : d === at || (calm && hover === d) }}
-                      attrs={(i) => { const one = markOn.get(band.from + i); return { 'data-year-day': dayAt(band.from + i), 'data-year-marked': one?.title, 'data-stroke-mark': one ? dayAt(band.from + i) : undefined } }}
+                      tall={(i) => { const d = dayIn[i] ?? -1; const row = rowOf.get(d); return row !== undefined ? (row === null ? true : row * NAME_LINE + NAME_LINE / 2 + ROOM - TALL) : d === at || (calm && hover === d) }}
+                      attrs={(i) => { const d = dayIn[i] ?? -1; const one = markOn.get(d); return { 'data-year-day': dayAt(d), 'data-year-marked': one?.title, 'data-stroke-mark': one ? dayAt(d) : undefined } }}
                       onPointerMove={(event) => { const px = event.clientX - event.currentTarget.getBoundingClientRect().left; setAim((was) => (was && was.band === b && was.px === px ? was : { band: b, px })) }} onPointerLeave={() => setAim(null)} onClick={open} />
                     <div data-year-months className="relative" style={{ width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
                       <StrokeAxis ticks={daily < 1 ? ticks : []} width={width} from={sight.from} to={sight.to} style={daily ? { opacity: 1 - daily } : undefined} />
@@ -617,7 +626,7 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
                   </div>
                 </div>
                 {hover !== null && hover >= band.from && hover < band.to && (
-                  <StrokeTip x={(hover - band.from) * step - pan} width={clip}>
+                  <StrokeTip x={xOf(hover) - pan} width={clip}>
                     <span className="font-medium">{dayMonth(`${dayAt(hover)}T12:00`)}</span>
                     <span className="text-muted-foreground"> · {near ? markName(near) : onOpenDay ? 'click for its page' : 'click to mark it'}</span>
                   </StrokeTip>

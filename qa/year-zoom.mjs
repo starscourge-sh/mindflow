@@ -69,7 +69,9 @@ try {
   // A stroke well away from today and any mark, so its swell is the swell alone.
   const free = (i) => base.slice(i - 14, i + 15).every((one) => !one.marked && one.h <= 14)
   let at = [80, 120, 200, 250, 300, 40].find(free) ?? 150
-  const xOf = (i) => box.x + i * step + 0.5
+  // Each stroke where it is drawn: the months stand a little apart, so a day is not simply its count of steps in.
+  const lefts = await h.evaluate(() => [...document.querySelectorAll('[data-year-band="0"] svg [data-stroke]')].map((r) => r.getBoundingClientRect().left))
+  const xOf = (i) => lefts[i] + 0.5
 
   // --- the swell
   const hoverGaps = film('hover', async () => {

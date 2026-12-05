@@ -40,14 +40,13 @@ export const strokeAt = (clientX: number, left: number, count: number, step = ST
 /**
  * A row of strokes as one drawing: `ink` colours each, `tall` raises one (to `TALL`, or by a number of px over it,
  * so a marked stroke can reach up to its name), `attrs` tags each for probes and tips. `step` spreads a whole span
- * (the Journal's year) across its card, as the year's hairlines always were; never less than `STEP`.
+ * (the Journal's year) across its card, as the year's hairlines always were; never less than `STEP`. A place whose
+ * `ink` is null is left empty: the Journal's year leaves one between two months.
  */
-export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, shift = 0, view, under, className = '', ...rest }: {
-  count: number; ink: (at: number) => string; tall?: (at: number) => boolean | number; attrs?: (at: number) => Record<string, string | number | undefined>; height?: number; step?: number
+export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, shift = 0, view, className = '', ...rest }: {
+  count: number; ink: (at: number) => string | null; tall?: (at: number) => boolean | number; attrs?: (at: number) => Record<string, string | number | undefined>; height?: number; step?: number
   /** A row spread wider than its card (the Journal's year, pinched): `view` px of it are drawn, starting `shift` px in. */
-  shift?: number; view?: number
-  /** Drawn behind the strokes, in the same drawing (the Journal's year draws its months here). */
-  under?: ReactNode; className?: string
+  shift?: number; view?: number; className?: string
 } & Omit<React.SVGProps<SVGSVGElement>, 'height' | 'width'>): React.JSX.Element {
   const width = view ?? Math.max(0, count * step - GAP)
   // Only the strokes in sight: a year spread to thousands of px is never drawn whole.
@@ -55,13 +54,14 @@ export function Strokes({ count, ink, tall, attrs, height = TALL, step = STEP, s
   const last = Math.min(count, Math.ceil((shift + width + 2) / step) + 1)
   return (
     <svg data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>
-      {under}
       {Array.from({ length: Math.max(0, last - first) }, (_, i) => {
         const at = first + i
+        const fill = ink(at)
+        if (fill === null) return null
         const up = tall?.(at) ?? false
         const h = up === false ? LOW : up === true ? TALL : TALL + up
         // On whole pixels: at half pixels a 1px stroke was drawn as two faint ones, and a year of them beat into bands.
-        return <rect key={at} data-stroke x={Math.round(at * step) - Math.round(shift)} y={height - h} width={STROKE} height={h} fill={ink(at)} shapeRendering="crispEdges" {...attrs?.(at)} />
+        return <rect key={at} data-stroke x={Math.round(at * step) - Math.round(shift)} y={height - h} width={STROKE} height={h} fill={fill} shapeRendering="crispEdges" {...attrs?.(at)} />
       })}
     </svg>
   )
