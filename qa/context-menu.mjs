@@ -44,6 +44,10 @@ const rightClick = async (selector, tries = 3) => {
   try {
     const one = h.locator(selector).first()
     await one.scrollIntoViewIfNeeded({ timeout: 5000 })
+    // To the middle of the page, as a person scrolls to what they read: just "in view" left a line at the note's foot under
+    // the thought field that stays over it ("A thought for later…"), and the right-click went to that field instead.
+    await one.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await wait(250)
     const box = await one.boundingBox()
     await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' })
   } catch (error) {
