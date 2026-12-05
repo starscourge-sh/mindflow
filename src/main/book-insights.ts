@@ -5,8 +5,8 @@ import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
 import { LEARN_TAG } from './name'
 import { dayKey, dayjs } from './dates'
-import { pickPassages, type Level, type Passage, type Picked, type Signal } from './insight-pick'
-import { forInsights, isDecision, sharedPhrase } from './insight-checks'
+import { BUDGET, cutTo, linkedTo, pickPassages, seeded, type Level, type Passage, type Picked, type Signal } from './insight-pick'
+import { forInsights, isDecision, phrasesOf, sharedPhrase } from './insight-checks'
 import { lineNotWorth, notWorth } from './worth'
 import { standsAlone } from './gem-worth'
 
@@ -168,18 +168,36 @@ export function bookInsights(db: DatabaseSync) {
   // A decision is never in a Connect or a Stretch: its call is the person's own, and comes back as itself, as a "Check back"
   // post on its date (feed.ts) with the words it was decided in.
   // A Connect is only asked of two notes that share a phrase that says something (two or three words, never one) (a fact the app finds, insight-checks.ts
-  // `sharedPhrase`): up to eight pairs are drawn for the turn, each the same every time, before the turn is given up.
+  // `sharedPhrase`): up to eight pairs are drawn for the turn, each the same every time, then each drawn note's own echo
+  // is looked for across the book, before the turn is given up.
   // An insight is only made from a note with a line that stands alone read cold, as a gem must (gem-worth.ts): Hal AI is
   // never asked to turn over a to-do, a question about a feature or a list of titles, nor a note with a link, code, the
   // app or a bug anywhere in it (worth.ts `lineNotWorth`, read over the whole note).
   const pick = ({ day, turn, level, rested }: InsightAsk): Picked | null => {
     const from = forInsights(pool(), level).filter((one) => standsAlone(one.text) && !lineNotWorth(one.text))
     if (level !== 'connect') return pickPassages(from, level, day, turn, new Set(rested))
+    const drawn: Picked[] = []
     for (let draw = 0; draw < CONNECT_DRAWS; draw++) {
       const picked = pickPassages(from, level, day, turn + draw * 1000, new Set(rested))
       if (!picked) return null
       const [a, b] = picked.passages
       if (a && b && sharedPhrase(`${a.title} ${a.text}`, `${b.title} ${b.text}`)) return picked
+      drawn.push(picked)
+    }
+    // No drawn pair shares a phrase: each drawn note looks for its own echo across the book instead. Pairs drawn blind
+    // miss the few that do in a book whose notes seldom repeat each other (5 Dec: in the example book, 157 of its 41,041
+    // pairs share a phrase, and the Feed's sixteen tries a day made one insight). Each note's phrases are read once, as cut
+    // for the model, so the phrase found is one the model is shown.
+    const resting = new Set(rested)
+    const rng = seeded(`${day}:${turn}:echo`)
+    const others = from.filter((one) => !resting.has(one.id) && one.text.trim().length >= 20).map((one) => {
+      const cut = { ...one, text: cutTo(one.text, Math.floor(BUDGET / 2)) }
+      return { one: cut, phrases: phrasesOf(`${cut.title} ${cut.text}`) }
+    })
+    for (const { lane, passages: [a] } of drawn) {
+      const mine = phrasesOf(`${a.title} ${a.text}`)
+      const echoes = others.filter(({ one, phrases }) => one.id !== a.id && !linkedTo(a, one) && [...phrases].some((phrase) => mine.has(phrase)))
+      if (echoes.length) return { lane, passages: [a, echoes[Math.floor(rng() * echoes.length)].one] }
     }
     return null
   }

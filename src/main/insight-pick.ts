@@ -133,7 +133,7 @@ export const lanesOf = (pool: Passage[], now: Date): Record<Lane, Passage[]> => 
 }
 
 /** Two notes linked either way, or two parts of one saved thing (one lifted from the other, or both from the same). */
-const linkedTo = (a: Passage, b: Passage): boolean => a.links.includes(b.id) || b.links.includes(a.id) || sameThing(a, b)
+export const linkedTo = (a: Passage, b: Passage): boolean => a.links.includes(b.id) || b.links.includes(a.id) || sameThing(a, b)
 export const sameThing = (a: Passage, b: Passage): boolean => {
   const of = (one: Passage): string[] => [one.id, ...(one.origin ? [one.origin] : [])]
   const mine = of(a)

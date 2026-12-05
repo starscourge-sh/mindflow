@@ -83,6 +83,23 @@ export const sharedPhrase = (a: string, b: string): string | null => {
   return null
 }
 
+/**
+ * Every phrase a text holds that `sharedPhrase` would take, so the notes that share one with it are found by a look-up
+ * in a whole book, not a word-by-word read of each pair.
+ */
+export const phrasesOf = (text: string): Set<string> => {
+  const mine = wordsOf(text)
+  const little = (word: string): boolean => word.length < 4 || STOP.has(word)
+  const out = new Set<string>()
+  for (const size of [3, 2]) {
+    for (let at = 0; at + size <= mine.length; at++) {
+      const words = mine.slice(at, at + size)
+      if (!little(words[0]) && !little(words[size - 1]) && words.some(telling)) out.add(words.join(' '))
+    }
+  }
+  return out
+}
+
 /** Connect: what both notes say, word for word, and one sentence on why they belong together. */
 export type Connect = { thread: string; why: string }
 /**
