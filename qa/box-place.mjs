@@ -2,7 +2,8 @@
 // opening looking like this?", the box low in the lower left corner; the dev log "box thrown to 12,630 on screen 1",
 // which was the box stepping aside from a click close by, kept as if it had been put there).
 // One app, its box parked off the real screen (HALIGTREE_QA_VIRTUAL keeps the place main gives it):
-//  1. moved and its side panel opened, put away, opened again: the same place and size, the panel as left;
+//  1. moved and its side panel opened (⌘\), put away, opened again: the same place and size, the panel as left; a look
+//     at the Inbox (⌃1) instead, put away, opened again: the box alone, where it was;
 //  2. kept open, it steps aside from a click (as a person's click close by makes it), put away, opened again: back
 //     where it was placed, not in the corner it stepped to;
 //  3. a place stored by the last run that is off every screen (box-place.json in this run's own data folder, never the
@@ -56,6 +57,19 @@ try {
   await page.keyboard.press('Meta+\\')
   await wait(900)
   const placed = await read(electron)
+
+  // 1b. A look at the Inbox (⌃1) brings the panel out for this showing only: put away and opened again, the box alone,
+  // where it was. Kept as the choice, one glance made every later open the wide box with its lists.
+  await page.click('.tiptap.ProseMirror')
+  await page.keyboard.press('Control+1')
+  await wait(900)
+  const peeked = await read(electron)
+  await hide()
+  await wait(600)
+  await show()
+  const unpeeked = await read(electron)
+  console.log(`  ⌃1: ${box4(peeked.card)} panel ${peeked.panel}; put away, opened again at ${box4(unpeeked.card)} panel ${unpeeked.panel}`)
+  check('a look at the Inbox with ⌃1, put away and opened again: the box alone, where and as it was', peeked.panel === true && unpeeked.panel === false && unpeeked.card.x === placed.card.x && unpeeked.card.y === placed.card.y && unpeeked.card.width === placed.card.width, `${box4(placed.card)} -> ${box4(unpeeked.card)}`)
 
   // 2. Kept open, a click close by: it steps aside to a corner. Put away and opened again: where it was placed.
   await electron.evaluate(() => globalThis.haligtreeBoxStepAside(-1, 1))

@@ -1178,8 +1178,12 @@ export default function App(): React.JSX.Element {
   // for the full box ("One line to start" off) is kept as it was.
   const oneLineOn = appSettings?.boxOneLine === true
   const [pillPanel, setPillPanel] = useState(false)
+  // A look at one of the lists (⌃J, ⌃1 to ⌃5, ⇧⌘Y, the favorites chip, ⌘K's "Go to" rows) brings the panel out for
+  // this showing only: put away, the box folds back to the shape you chose with ⌘\ or Settings. Kept as the choice, one
+  // glance at the Inbox made every later open the wide box with its lists (item 270, the owner 30 Nov).
+  const [peekPanel, setPeekPanel] = useState(false)
   // A small window has no side panel: one note, and the browse button for another.
-  const panel = !SMALL && (oneLineOn ? pillPanel : chosenPanel) && !welcoming
+  const panel = !SMALL && (oneLineOn ? pillPanel : chosenPanel || peekPanel) && !welcoming
   const [tab, setTab] = useState<Tab>('inbox')
   // The panel is drawn from the first frame the box grows, at its own width, and stays drawn while the box shrinks
   // back, fading as it goes (lib/box-morph.ts): never squeezed, never an empty strip.
@@ -1197,7 +1201,7 @@ export default function App(): React.JSX.Element {
    * until it has shrunk back to the pill (or the box alone), main told in between. `quiet`: turned in Settings, no
    * sound. Every way in comes here: ⌘\, the panel button, the pinned chip, ⌃J, ⌃1 to ⌃5, ⇧⌘Y and Settings.
    */
-  const setPanel = (open: boolean, quiet = false): void => {
+  const setPanel = (open: boolean, quiet = false, peek = false): void => {
     // A small window holds one note and has no side panel: its keys get the app's "no" sound, and nothing moves.
     if (SMALL) return void (open && chime('nope'))
     if (!quiet) chime('tap')
@@ -1210,7 +1214,8 @@ export default function App(): React.JSX.Element {
     panelMoving.current = true
     void morphBox(open, pillAfterPanel.current, window.api.setPanel, () => {
       if (oneLineOn) setPillPanel(open)
-      else setPanelOpen(open)
+      else if (peek) setPeekPanel(open)
+      else (setPanelOpen(open), setPeekPanel(false))
       if (open) setPanelDrawn(true)
     }, () => {
       if (!panelWanted.current) setPanelDrawn(false)
@@ -1233,6 +1238,10 @@ export default function App(): React.JSX.Element {
     if (panelTold.current === null || panelTold.current === panel) return
     setPanel(panel, true)
   }, [chosenPanel]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Put away after a look at a list: folded back while away, so the next open is the box as you chose it.
+  const foldPeek = useRef<() => void>(() => {})
+  foldPeek.current = () => void (peekPanel && !chosenPanel && !oneLineOn && panelWanted.current && setPanel(false, true))
+  useEffect(() => window.api.onHiding(() => foldPeek.current()), [])
   // What the panel shows read ahead once the box has first drawn: ⌘\ draws it whole from the first frame it grows
   // (warmPanel), and each later time from what it last said, read afresh once drawn, as any view opened again. Not at
   // every open: the open count reads every task, and the box opens many times a day. Quick capture only.
@@ -1264,7 +1273,7 @@ export default function App(): React.JSX.Element {
       if (event.ctrlKey && inNote && (key === 'j' || (key === 'k' && !inWriting))) {
         if (layerOpen()) return
         active?.blur()
-        if (!panel) setPanel(true)
+        if (!panel) setPanel(true, false, true)
         // The cards waiting on you come first, then the list under them.
         if (tab !== 'inbox') return
         // No cards waiting and the panel already open: the list takes ⌃J.
@@ -1298,7 +1307,7 @@ export default function App(): React.JSX.Element {
         if (panel && tab === 'recent') return setPanel(false)
         if (tab !== 'recent') chime('tap')
         setTab('recent')
-        if (!panel) setPanel(true)
+        if (!panel) setPanel(true, false, true)
         return
       }
       // ⌃⌘C: the box to the middle of its screen.
@@ -1317,7 +1326,7 @@ export default function App(): React.JSX.Element {
       event.preventDefault()
       if (to !== tab || !panel) chime('tap')
       setTab(to)
-      if (!panel) setPanel(true)
+      if (!panel) setPanel(true, false, true)
       // Going to a list means working the list: its keys, not the note's.
       ;(document.activeElement as HTMLElement | null)?.closest?.('.ProseMirror') && (document.activeElement as HTMLElement).blur()
     }
@@ -2499,7 +2508,7 @@ export default function App(): React.JSX.Element {
             ...(SMALL ? [] : [{ label: panel ? 'Hide the side panel' : 'Show the side panel', hint: panel ? 'The box alone, without the lists beside it' : 'The Inbox, Tasks and Review beside the box', keys: '⌘\\', cue: null, run: () => (setPanel(!panel), quietly(() => setPanel(panel))) }]),
             ...(SMALL ? [] : TABS.map((one, index) => ({ label: `Go to ${({ inbox: 'Inbox', today: 'Tasks', review: 'Review', kept: 'Saved', recent: 'Recent' } as Record<string, string>)[one] ?? one}`, hint: 'In the side panel beside the box', keys: `⌃${index + 1}`, run: () => {
               setTab(one)
-              if (!panel) setPanel(true)
+              if (!panel) setPanel(true, false, true)
             } }))),
             ...(picked.ids.length > 1 ? [{ label: 'Make one task', hint: `From the ${num(picked.ids.length)} selected captures`, first: true, cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:one-task')) }] : []),
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
@@ -2621,7 +2630,7 @@ export default function App(): React.JSX.Element {
                 // whole move to the same shape, the frost off and on under it, with a slide for nothing.
                 if (panel && tab !== 'inbox') chime('tap')
                 setTab('inbox')
-                if (!panel) setPanel(true)
+                if (!panel) setPanel(true, false, true)
               }}
               className={`group/waiting flex items-center gap-1 ${HEADER_SHAPE} pr-1.5 pl-2.5 text-key leading-none text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground`}>
               <span><Rolling text={Math.min(BOX_PINS, pinned.length)} /> {Math.min(BOX_PINS, pinned.length) === 1 ? 'favorite' : 'favorites'}</span>

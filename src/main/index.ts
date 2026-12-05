@@ -6417,6 +6417,9 @@ app.whenReady().then(() => {
     const x = back ?? panelX(bounds, width)
     const next = anchored(win, x, width, boxHeight())
     panelFrom = open ? { x: bounds.x, became: next.x } : null
+    // Changed while away (a look at a list folded back as it was put away, or Settings): the place it opens at next is
+    // the box's new one, never the wide box's left edge with the narrow box's width.
+    if (win === prompt && !win.isVisible() && lastBounds) (lastBounds = { ...lastBounds, x: next.x, y: next.y, width: next.width, height: next.height }, keepPlace(lastBounds))
     return within(win, next)
   })
 
