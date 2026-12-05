@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
@@ -31,6 +31,7 @@ import { useReading } from '@/lib/reads-in'
 import { EASE, still } from '@/lib/motion'
 import { PileEdges } from './deck-pile'
 import { OnceHint } from './page-hint'
+import { useLetGoOnUndo } from './sortable'
 import { quoted } from '../../../../main/clip'
 import { heroAround, heroOpen } from '@/lib/hero'
 
@@ -95,6 +96,13 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   const compact = useToolbarCompact()
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  // Let go on a new place, the decks stay in the order they were dropped in until the saved order comes back: put
+  // down at once, they stood in the old order for a moment and then jumped to the new one (the owner, 5 Dec: "it first
+  // flashes back to its original position And THEN moved"). Whatever the book says next is the truth again.
+  const [landed, setLanded] = useState<string[] | null>(null)
+  const savedTops = own ? ownOrder(own.filter((deck) => deck.depth === 0), study.place).map((one) => one.tag).join() : ''
+  useEffect(() => setLanded(null), [savedTops])
+  useLetGoOnUndo(() => setLanded(null))
   const sets = useLive(() => call<{ name: string; tag: string }[]>('sets:list'), [] as { name: string; tag: string }[], [], ['item'])
   // The deck whose settings are open, beside its pocket or row.
   const [sheet, setSheet] = useState<{ tag: string; name: string; at: HTMLElement } | null>(null)
@@ -193,6 +201,10 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   // At most POCKETS on show at once, the most due first: a big collection reads better in the List, which the fold offers.
   // While a deck is dragged over another, the others make room live: the dragged one stands where it would land.
   const preview = (list: OwnDeck[]): OwnDeck[] => {
+    if (!dragging && landed) {
+      const at = new Map(landed.map((tag, index) => [tag, index]))
+      return [...list].sort((a, b) => (at.get(a.tag) ?? landed.length) - (at.get(b.tag) ?? landed.length))
+    }
     if (!dragging || !over || dragging === over) return list
     const moving = list.find((one) => one.tag === dragging)
     const rest = list.filter((one) => one.tag !== dragging)
@@ -262,6 +274,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     setDragging(null)
     setOver(null)
     if (order.join() === was.join()) return
+    setLanded(order)
     void call('decks:order', order).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
   }
   const tile = (deck: OwnDeck): React.JSX.Element => (
