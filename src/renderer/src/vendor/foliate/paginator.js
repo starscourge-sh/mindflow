@@ -1155,7 +1155,8 @@ export class Paginator extends HTMLElement {
         this.#view.document.defaultView.focus()
     }
     destroy() {
-        this.#observer.unobserve(this)
+        // Haligtree: it watches its container, not itself; unobserving itself left a closed view re-laying a page it no longer had.
+        this.#observer.disconnect()
         this.#view.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()

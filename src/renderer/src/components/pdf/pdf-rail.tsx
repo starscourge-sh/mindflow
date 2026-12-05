@@ -420,8 +420,8 @@ export const PdfOutline = memo(function PdfOutline({ outline, hereAt, markAt = -
             <ChevronRight aria-hidden className={`size-3 transition-[rotate] duration-80 ${open ? "rotate-90" : ""}`} />
           </span>
         )}
-        {/* Keyed by its number, so a page counted late (an EPUB's, pdf.css) fades in where it stands. */}
-        <span key={label(item.page)} data-outline-page className="ml-auto shrink-0 pl-1 text-[0.6875rem] leading-4 tabular-nums text-muted-foreground">{label(item.page)}</span>
+        {/* Keyed by its number, so a page counted late (an EPUB's, pdf.css) fades in where it stands; its column kept wide enough for four figures, so the title beside it never rewraps as the number comes. */}
+        <span key={label(item.page)} data-outline-page className="ml-auto min-w-[calc(4ch+0.25rem)] shrink-0 pl-1 text-right text-[0.6875rem] leading-4 tabular-nums text-muted-foreground">{label(item.page)}</span>
         {/* Where you were reading last time: the reader's own satin, small, hanging from the row's top edge as a
             book's ribbon hangs from its top (pdf.css .mf-outline-ribbon). */}
         {at === markAt && <span data-outline-ribbon role="img" aria-label="Where you were reading" className="mf-outline-ribbon" />}

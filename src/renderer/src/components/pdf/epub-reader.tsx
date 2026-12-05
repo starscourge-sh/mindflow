@@ -412,6 +412,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     box.append(quiet)
     // Put away once counted, or as the contents close: nothing of it outlives its use.
     let away = false
+    let working = true
     const gone = (): void => {
       if (away) return
       away = true
@@ -445,12 +446,16 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
         }
       } catch (error) {
         console.error(error)
+      } finally {
+        working = false
+        gone()
       }
-      gone()
     })()
+    // Closed while a file is being laid out, foliate's own steps still running would reach a page already gone: it is
+    // put away as soon as the step under way ends (each step checks `live`).
     return () => {
       live = false
-      gone()
+      if (!working) gone()
     }
   }, [ready, rail, pages, reading, look, contentsIn]) // eslint-disable-line react-hooks/exhaustive-deps
 
