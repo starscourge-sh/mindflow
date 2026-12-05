@@ -22,6 +22,10 @@ export const CABINET = 'cabinet'
  */
 const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^painted$/i, Brush],
+  // A sticker's own menu (extensions/stickers.tsx): raised over its neighbours, peeled off the note, or its shelf row removed.
+  [/^bring forward$/i, ArrowUp],
+  [/^peel off$/i, Eraser],
+  [/^take off the shelf$/i, SquareMinus],
   // A picture in its own colours, as it was taken (page-looks.tsx), beside “Painted” and “Black and white”.
   [/^as taken$/i, Camera],
   // Pictures hung on a wall (gallery-wall): each in a frame.

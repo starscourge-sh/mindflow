@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
 import { chime } from "@/lib/sound"
+import { plural } from "../../../main/dates"
 
 type Place = { type: string; id: string; title: string }
 type Places = Record<string, Place[]>
@@ -15,7 +16,7 @@ function label(places: Place[]): HTMLElement {
   out.className = "mf-synced-label"
   out.contentEditable = "false"
   out.dataset.syncedTo = String(places.length)
-  out.append(places.length > 2 ? `Synced to ${places.length} notes: ` : "Synced to ")
+  out.append(places.length > 2 ? `Synced to ${plural(places.length, "note")}: ` : "Synced to ")
   places.forEach((place, at) => {
     if (at) out.append(at === places.length - 1 && places.length === 2 ? " and " : ", ")
     const name = document.createElement("button")
