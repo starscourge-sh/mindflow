@@ -49,6 +49,10 @@ const measure = (w, scope) => w.evaluate((scope) => {
       if (node.nodeType !== 1) return
       // A row's picture tile (note-list.tsx `Lead`) is its mark, whatever is drawn in it: a person's face is an
       // aria-hidden picture (avatar.tsx) and was skipped, so a quote's row read from its words, 48px in (Gems, 5 Dec).
+      // A table row's kind icon (the Bin's, bin-view.tsx `data-table-lead`) is read by its square: every kind's square
+      // stands on the ink edge (21.25 at 1400), and only the glyphs inside differ (a note's page is drawn 1.9px in, a
+      // task's ring from the square's edge), as letters' own margins do.
+      if (node.matches('[data-table-lead] svg')) { const r = node.getBoundingClientRect(); if (seen(r)) best = Math.min(best, r.left); return }
       if (node !== el && node.matches('[data-row-mark]')) { const r = node.getBoundingClientRect(); if (seen(r)) best = Math.min(best, r.left); return }
       const style = getComputedStyle(node)
       if (style.visibility === 'hidden' || +style.opacity === 0 || style.display === 'none' || node.matches('[data-highlight], [aria-hidden=true]:not(svg), .sr-only, [data-folder-page-fold]')) return
