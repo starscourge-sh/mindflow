@@ -16,7 +16,7 @@ import { EditorSurface, holdViews } from "@/components/haligtree/editor-surface"
 import { batchPlugins } from "@/lib/plugin-batch"
 import { followLink, followPdfLink, isReadable } from "@/components/pdf/pdf-reader"
 import { canSplit } from "@/lib/split"
-import { PLACED, sentElsewhere, useNotePlace } from "@/lib/note-place"
+import { PLACED, isSentElsewhere, sentElsewhere, useNotePlace } from "@/lib/note-place"
 import { afterLayout } from "@/lib/after-layout"
 
 // --- Tiptap Core Extensions ---
@@ -328,7 +328,7 @@ import { WordAim } from "@/components/count/word-aim"
 import { TableOfContents } from "@/components/toc/table-of-contents"
 import { OutlineKeys, goToHeading } from "@/components/toc/headings"
 import { SourceView } from "@/components/source/source-view"
-import { NoteLink, kindsAsked, onKindsAsked, showingDocument, takePendingHeading, type NoteLinkOptions } from "@/extensions/note-link"
+import { NoteLink, headingPending, kindsAsked, onKindsAsked, showingDocument, takePendingHeading, type NoteLinkOptions } from "@/extensions/note-link"
 import { useFocusWhenShown, useReading } from "@/lib/reads-in"
 import { BlockIds } from "@/extensions/block-ids"
 import { Stickers } from "@/extensions/stickers"
@@ -1984,6 +1984,9 @@ function Surface({
   // is kept apart). Without scrolling, so a kept place or Back's put back stays where it is.
   useFocusWhenShown(() => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return
+    // Opened at a place in it (R on a card's line in Review, a link to a heading): the caret is that place's. Put at
+    // the first line here, it undid the jump whenever the note came on show after it (study.mjs, "Highest lake").
+    if (isSentElsewhere(editor) || (documentId != null && headingPending(String(documentId)))) return void editor.commands.focus(undefined, { scrollIntoView: false })
     const { doc } = editor.state
     const name = !stripFirst && doc.childCount > 1 ? doc.child(0).nodeSize : 0
     const at = PMSelection.findFrom(doc.resolve(name), 1, true) ?? openingCaret(doc)

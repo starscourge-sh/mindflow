@@ -152,6 +152,8 @@ export const sentElsewhere = (editor: Editor): void => {
   elsewhere.add(editor)
   lettingGo.get(editor)?.()
 }
+/** Whether this note was sent to a place in it (a heading, a card's line): its caret is that place's, not the opening one. */
+export const isSentElsewhere = (editor: Editor): boolean => elsewhere.has(editor)
 
 /**
  * The block at the top of the scroller (its position in the note) and how far above the scroller's top edge it
