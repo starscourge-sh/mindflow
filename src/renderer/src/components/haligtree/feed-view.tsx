@@ -420,6 +420,10 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   const posts = searching ? day.filter((post) => matches([post.title, post.text, post.who ?? '', post.tags.join(' '), post.gloss?.body ?? '', ...(post.insight?.sources.map((one) => one.title) ?? [])].join(' '), query)) : day
   // J and K move a cursor between posts, L likes, R replies, Enter opens; on a quiz card, Space shows the answer and 1 to 4 grade it, as in Review.
   const [cursor, setCursor] = useState(-1)
+  // Whether the cursor was put on its post by keys (J, K, the arrows, search's steps) or by a click on it. A review card
+  // takes Space and 1 to 4 only from keys: a click on it to read it, then Space to scroll or a number typed for
+  // something else, once graded a card without you meaning to (the owner's “Nebulous”).
+  const byKeys = useRef(false)
   // The first time the row is met, one line under the first post says what it is for; never again after.
   const [explain] = useState(() => {
     try {
@@ -446,6 +450,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       if (by) {
         event.preventDefault()
         const next = Math.max(0, Math.min(posts.length - 1, cursor + by))
+        byKeys.current = true
         setCursor(next)
         root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' })
         return
@@ -455,6 +460,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       if (!post || !node) return
       const press = (what: string): void => (event.preventDefault(), node.querySelector<HTMLElement>(what)?.click())
       if (post.quiz) {
+        // Space and the grades only on a card reached by keys; a click put the cursor here, so the buttons answer.
+        if (!byKeys.current && (event.key === ' ' || ['1', '2', '3', '4'].includes(event.key))) return
         if (event.key === ' ') press('[data-feed-quiz-show]')
         // Esc stops Hal AI checking what an explanation means, as in Review.
         else if (event.key === 'Escape' && node.querySelector('[data-job-stop]')) press('[data-job-stop]')
@@ -505,8 +512,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   return (
     <Page title="Feed" waiting={unloaded(feed) || real === null} lead={tabs} actions={extra} search={holds ? (
       <span className="flex min-w-0 items-center gap-3">
-        <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder="Search today's Feed"
-          onStep={(by) => { const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
+        <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
+          onStep={(by) => { byKeys.current = true; const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
         {/* A count at a glance, as every list's: "25 posts". The split by kind is the tip's, where a sentence of it is wanted. */}
         {searching ? <FeedSaid data-feed-holds>{`${num(posts.length)} of ${plural(day.length, 'post')}`}</FeedSaid>
           : <Tip label={holds}><FeedSaid data-feed-holds>{plural(day.length, 'post')}</FeedSaid></Tip>}
@@ -540,7 +547,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
             )}
             <ol className="flex flex-col">
               {posts.map((post, at) => {
-                const mark = { at, cursor: at === cursor, onPoint: () => startTransition(() => setCursor(at)) }
+                const mark = { at, cursor: at === cursor, onPoint: () => ((byKeys.current = false), startTransition(() => setCursor(at))) }
                 return post.insight ? <InsightPost key={`insight:${post.id}`} card={post.insight} mark={mark} onOpen={open} />
                   : post.pair ? <PairPost key={`pair:${post.id}`} post={post} mark={mark} onOpen={open} />
                   : post.checkback ? <CheckBackPost key={`checkback:${post.id}`} post={post} mark={mark} onOpen={open} />
@@ -1360,6 +1367,8 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
       setGraded({ grade: value, due })
       void call('feed:quiz', post.id, value, due)
       quizUndo.current = undo
+      // Said in the one notice too, with Undo, so a grade never lands unseen when the card is half off screen.
+      toast(`Review card graded ${quoted(gradeName(value), 80)}: back ${backIn(due)}`, undo, 'success')
     })
   }
   // Review's own undo: the grade taken back, the card as it was before, and the grades open again.
