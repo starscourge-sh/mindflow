@@ -1,6 +1,7 @@
 // The sidebar's looks (place-homes.tsx), walked as an everyday person who has heard of the "notes first" way of
 // working: in Settings they pick “Notes first”, find their daily places in the ribbon and Notes, Library, Files,
-// Recent and Tags as tabs at the top, open the Library tab, then right-click Calendar in the ribbon and choose “Move to
+// Recent and Tags as tabs at the top, Writing's folders straight under the lit tab with no Writing row over them, and
+// right-click the empty space under them for “New folder”; they open the Library tab, then right-click Calendar in the ribbon and choose “Move to
 // sidebar”, and Files at the top “Move to ribbon”. A first-timer's wrong turn: with the top full, “Move to top” is
 // there but greyed. Then the everyday way, by dragging: Review from the ribbon onto the full top is refused and stays
 // put; Home dragged from the top into the sidebar becomes a row there, gone from the top in the very frame it is let
@@ -58,6 +59,21 @@ try {
   check('Notes first: the daily places are in the ribbon', ['home', 'inbox', 'day', 'today', 'calendar', 'review'].every((id) => ribbon.includes(id)), ribbon.join())
   check('Notes first: Calendar is no row in the sidebar', (await h.$$(SIDE_ROW('Calendar'))).length === 0)
   check('Notes first: Writing\'s tree is the first tab\'s panel', (await h.$$('[data-side-tab-panel="articles"]')).length === 1)
+  // The lit tab says it is Writing: no Writing row over the tree, its folders are the panel's top level, on the edge
+  // Favorites' rows keep (the owner, 5 Dec: "go on the writing header").
+  check('Notes first: no Writing row over the tree, its folders at the top', (await h.$$(SIDE_ROW('Writing'))).length === 0 && (await h.$$('[data-side-tab-panel="articles"] [data-side-folder]')).length > 0)
+  const edges = await h.evaluate(() => {
+    const left = (sel) => document.querySelector(sel)?.getBoundingClientRect().left
+    return { fav: left('[data-side-section="pinned"] [data-side-row]'), folder: left('[data-side-tab-panel="articles"] [data-side-folder]') }
+  })
+  check('Writing\'s folders start on the edge Favorites\' rows keep', edges.fav != null && edges.folder != null && Math.abs(edges.fav - edges.folder) <= 2, JSON.stringify(edges))
+  // A first-timer looking for "New folder" right-clicks the empty space under the tree: Writing's own menu.
+  const panel = await h.locator('[data-side-tab-panel="articles"]').boundingBox()
+  await h.mouse.click(panel.x + panel.width / 2, panel.y + panel.height - 8, { button: 'right' })
+  await menuLine(h, 'New folder').waitFor({ timeout: 3000 }).catch(() => undefined)
+  check('a right click under Writing\'s tree offers “New page” and “New folder”', await menuLine(h, 'New folder').isVisible() && await menuLine(h, 'New page').isVisible())
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(300)
 
   // A tab switches the panel; the picked one stands on its raised tile.
   await h.click('[data-top-tab="library"]')
@@ -145,6 +161,7 @@ try {
   check('Haligtree again: no ribbon and no top tabs', (await h.$$(RIBBON)).length === 0 && (await h.$$(TABS)).length === 0)
   check('Haligtree again: Home and Calendar are rows in the sidebar', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await h.$$(SIDE_ROW('Calendar'))).length === 1)
   check('Haligtree again: the look is picked in Settings', (await back.getAttribute('aria-checked')) === 'true')
+  check('Haligtree again: Writing is a row in the sidebar, its tree under it', (await h.$$(SIDE_ROW('Writing'))).length === 1)
   check('no page errors', c.errors.length === 0, c.errors.join(' | '))
 } finally {
   await c.close()

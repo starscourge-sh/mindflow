@@ -2819,7 +2819,8 @@ export function Home(): React.JSX.Element {
         {/* In the narrow rail every row is an icon alone, lit as a circle as the icon buttons are, at every width. */}
         <Highlight chosen={sideChosen} travel={spring.moderate} className={narrow ? 'rounded-full bg-accent' : 'bg-accent'} />
         <Highlight light={sideHover.light} className={narrow ? 'rounded-full' : undefined} />
-        <nav className="flex flex-col gap-px">
+        {/* With a top tab picked, the list runs to the sidebar's foot, so Writing's panel has empty space to right-click and drop on. */}
+        <nav className={`flex flex-col gap-px ${sideTab ? 'flex-1' : ''}`}>
           {(() => {
             // Where a promoted capture or a new task flies to (lib/fly-home.ts).
             const homeOf = (id: string): string | undefined => (id === 'nuggets' ? 'nugget' : id === 'today' ? 'task' : id === 'articles' ? 'question' : id === 'discarded' ? 'bin' : id === 'media' ? 'files' : undefined)
@@ -2831,7 +2832,7 @@ export function Home(): React.JSX.Element {
               toast(showWords(section, !on).said, () => void haligtree.setSettings({ sidebarShown: was }).then(() => chime(on ? 'off' : 'on')))
             }
             // What a right click on a place offers: go there (here or beside), move it, hide it, or bring back one hidden.
-            const placeMenu = (section: (typeof SECTIONS)[number], among: string[]): RowItem[] => {
+            const placeMenu = (section: (typeof SECTIONS)[number], among: string[], /** As a top tab's panel: not a row in the sidebar's order, nor hidden from it. */ tab = false): RowItem[] => {
               const on = shown.includes(section.id)
               const stays = section.id === 'home' || (on && shown.length === 1)
               const hidden = ordered.filter((one) => !shown.includes(one.id) && !OFF_SIDEBAR.includes(one.id))
@@ -2844,11 +2845,11 @@ export function Home(): React.JSX.Element {
                 // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
                 section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
                 'separator',
-                ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
+                ...(tab ? [] : orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0)),
                 'separator',
                 // Its other two homes, the ribbon and the top (place-homes.tsx), inline: never a submenu.
                 ...(narrow ? [] : moveItems(settings, section)),
-                !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
+                !stays && !tab && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
                 // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
                 hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
                 { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
@@ -2895,6 +2896,50 @@ export function Home(): React.JSX.Element {
               const inScale = light === `scale:${view.id}` && scales.some((one) => one.id === view.id)
               // Writing folded with the note in front kept in one of its folders: its row holds the light, so there is always one.
               const here = light === `place:${section.id}` || (list === 'article' && !unfolded && light.startsWith('kept:'))
+              // Writing as the top's tab picked: no Writing row over its tree (the lit tab says where you are already, the
+              // owner, 5 Dec: "go on the writing header"), so its folders, groups and pages are the panel's top level.
+              const headless = asTab && list === 'article' && !narrow
+              // Writing's or Gems' folders, groups and pages hang off one trunk, one drawing (Branches): each part lends it its rows.
+              // Headless, the top level hangs off nothing: no trunk, on the edge Favorites' rows keep; nested things keep theirs.
+              const tree = (
+              <Branches bare={narrow || headless} className={narrow ? '' : 'ml-5 flex flex-col'}>
+              {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
+              {list === 'article' && !narrow && (
+                <div data-own-press="">
+                  <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteRow={keptFolder && light.startsWith('kept:') ? noteRow : undefined}
+                    here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
+                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
+                </div>
+              )}
+              {folders && list && (
+                // Its own drags, not the row's: a folder pressed on is not Writing carried away (lib/own-press.ts). The
+                // press is not stopped: every open popover hears it, so a folder's icon picker shuts when another is pressed.
+                <div data-own-press="">
+                  <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} noteRow={light.startsWith('note:') && noteList === list ? noteRow : undefined} shown={shownIn(list, folders)}
+                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'article' ? addPage : undefined} />
+                  {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
+                  {pages.length > 0 && (
+                    <Unfold open={unfolded}>
+                      <Branches join className="flex flex-col gap-px">
+                        <WritingPages pages={pages} lit={light === `wpage:${noteNow?.id}` ? noteNow?.id : undefined} onOpen={(type, id) => open(type, id)} onAll={() => open('view', 'articles')} />
+                      </Branches>
+                    </Unfold>
+                  )}
+                </div>
+              )}
+              </Branches>
+              )
+              // What the Writing row offered, kept: its right click (a new page, a new folder, Open…) on the panel's empty
+              // space, and a page or folder carried onto the space between or below the rows goes to Writing's top, as one
+              // let go on the row did. The panel runs to the sidebar's foot, so there is always room below to aim at.
+              if (headless) return (
+                <RowMenu key={section.id} list items={() => placeMenu(section, among, true)}>
+                  <div data-side-tab-tree={section.id} data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
+                    className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
+                    {tree}
+                  </div>
+                </RowMenu>
+              )
               return (
               <SortableRow key={section.id} id={section.id} grip={false} glide={still ? undefined : `side-${section.id}`}>
               {/* Its menu is made as it opens (RowMenu): made with the row, sixteen menus were built each time the window drew. */}
@@ -2994,33 +3039,7 @@ export function Home(): React.JSX.Element {
               {narrow && list && settings?.sidebarFolders?.[list] !== false && (
                 <RailFolders list={list} onOpen={(id) => setView({ id: section.id, folder: id })} />
               )}
-              {/* Writing's or Gems' folders, groups and pages hang off one trunk, one drawing (Branches): each part lends it its rows. */}
-              <Branches bare={narrow} className={narrow ? '' : 'ml-5 flex flex-col'}>
-              {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
-              {list === 'article' && !narrow && (
-                <div data-own-press="">
-                  <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteRow={keptFolder && light.startsWith('kept:') ? noteRow : undefined}
-                    here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
-                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
-                </div>
-              )}
-              {folders && list && (
-                // Its own drags, not the row's: a folder pressed on is not Writing carried away (lib/own-press.ts). The
-                // press is not stopped: every open popover hears it, so a folder's icon picker shuts when another is pressed.
-                <div data-own-press="">
-                  <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} noteRow={light.startsWith('note:') && noteList === list ? noteRow : undefined} shown={shownIn(list, folders)}
-                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'article' ? addPage : undefined} />
-                  {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
-                  {pages.length > 0 && (
-                    <Unfold open={unfolded}>
-                      <Branches join className="flex flex-col gap-px">
-                        <WritingPages pages={pages} lit={light === `wpage:${noteNow?.id}` ? noteNow?.id : undefined} onOpen={(type, id) => open(type, id)} onAll={() => open('view', 'articles')} />
-                      </Branches>
-                    </Unfold>
-                  )}
-                </div>
-              )}
-              </Branches>
+              {tree}
               {/* Tasks' projects hang under it, a tree as Folders' is (side-projects.tsx); a carried task drops into one. */}
               {section.id === 'today' && !narrow && !quiet && (
                 // Folded with Tasks' chevron; the project you are in stays in sight, as the folder you are in does.
@@ -3038,7 +3057,7 @@ export function Home(): React.JSX.Element {
         {/* The heading folds the list, as Favorites' does (Notion's way): anywhere on it, not only its chevron.
             The Tags page is the arrow at its end, on pointing, and G # or ⌘K. */}
         {tab && !sideTags.length && (
-          <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">
+          <p data-side-tab-empty className="ml-5 px-2 py-1.5 text-control text-muted-foreground">
             Star a tag and it waits here. <button type="button" className="cursor-pointer text-foreground underline-offset-2 hover:underline" onClick={() => setView({ id: 'tags' })}>Open Tags</button>
           </p>
         )}
@@ -3075,7 +3094,7 @@ export function Home(): React.JSX.Element {
           {/* A tag's card comes beside the list, not over the tags under it. */}
           <div data-note-side>
           {/* Stepped in under the heading, the trunk where Writing's folders hang theirs. */}
-          <Branches className={`flex flex-col ${narrow ? '' : 'ml-5'}`}>
+          <Branches bare={tab} className={`flex flex-col ${narrow ? '' : 'ml-5'}`}>
           {/* Dragged into your own order, as the pages and pins above are; saved. */}
           <SortableList items={sideTags} keyOf={(one) => one.tag} onMove={narrow ? undefined : dropOrder('tagOrder', tags.map((one) => one.tag), (id) => `#${id}`)}>{(items) => items.map(({ tag, count, color }) => (
             <SortableRow key={tag} id={tag} grip={false} glide={`side-tag-${tag}`}>
@@ -3186,7 +3205,7 @@ export function Home(): React.JSX.Element {
               )}
               {pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin) && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)]">
                 {!tab && heading(pinsGroup, pinsOpen, setPinsOpen)}
-                <Unfold open={pinsOpen || narrow}><Branches bare={narrow} className={`flex flex-col gap-px ${narrow ? '' : 'ml-5'}`}>{[
+                <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
@@ -3260,12 +3279,12 @@ export function Home(): React.JSX.Element {
                 const held = recentShown.current.flatMap((one) => recents.find((each) => each.id === one.id) ?? (one.id === view.focus ? [one] : []))
                 const rows = (view.focus && held.some((one) => one.id === view.focus) ? held : [...(open1 && !pins.some((pin) => pin.id === open1.id) ? [open1] : []), ...fresh.filter((one) => one.id !== open1?.id)].slice(0, 4))
                 recentShown.current = rows
-                if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
+                if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="ml-5 px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
                 if (!recentDrawn || quiet || narrow || !rows.length) return null
                 return (
                   <div data-side-recent data-side-section="recent" style={sectionAt('recent')}>
                     {!tab && heading(recentGroup, recentOpen, setRecentOpen)}
-                    <Unfold open={recentOpen}><Branches className="ml-5 flex flex-col gap-px">{rows.map((one) => {
+                    <Unfold open={recentOpen}><Branches bare={!!tab} className="ml-5 flex flex-col gap-px">{rows.map((one) => {
                       return (
                         <button key={one.id} type="button" data-side-row data-private={one.private ? '' : undefined} title={one.private ? undefined : one.title || undefined} data-side-recent-row={one.id} aria-current={light === `recent:${one.id}` ? 'page' : undefined}
                           onClick={() => (open(one.type, one.id), (openedFrom.current = { id: one.id, where: 'recent' }))}
@@ -3335,18 +3354,17 @@ export function Home(): React.JSX.Element {
               {/* The top's tab picked, under whatever lives in the sidebar (Favorites first): Writing's tree, Library's
                   pages, Files, Recent or Tags, gliding in as the tab changes. */}
               {sideTab && (() => {
-                const place = HOMED.find((one) => one.id === sideTab)
                 const page = SECTIONS.find((one) => one.id === sideTab)
+                // Every tab's rows on one edge, the one Favorites' rows keep, with no heading over them: the lit tab names
+                // what is under it, as Writing's tree has no Writing row over it (5 Dec).
                 const body = sideTab === 'library'
-                  ? libraryPages.map((one) => row(one, [], true))
+                  ? <div className="ml-5 flex flex-col gap-px">{libraryPages.map((one) => row(one, [], true))}</div>
                   : sideTab === 'pinned' || sideTab === 'recent' ? pinnedFor(sideTab)
                   : sideTab === 'tags' ? tagsBlockFor(true)
                   : page ? row(page, [], true, true) : null
                 return (
-                  <motion.div key={sideTab} data-side-tab-panel={sideTab} style={{ order: 50 }} className="mt-2.5 flex flex-col gap-px"
+                  <motion.div key={sideTab} data-side-tab-panel={sideTab} style={{ order: 50 }} className={`mt-2.5 flex flex-col gap-px ${sideTab === 'articles' ? 'flex-1' : ''}`}
                     initial={byKeys() ? false : { opacity: 0, x: right ? -6 : 6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2, ease: EASE }}>
-                    {/* Named over its rows; a page's own row names it already. */}
-                    {(!page || sideTab === 'tags') && <div data-side-tab-head className="mb-0.5 flex min-h-6 items-center px-2 py-0.5 text-meta text-muted-foreground">{place?.label}</div>}
                     {body}
                   </motion.div>
                 )
