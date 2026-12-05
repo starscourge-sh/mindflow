@@ -25,7 +25,9 @@ cd "$root" || exit 1
 if [ $data = sb ] && [ ! -f "$L/seed/sandbox/haligtree.db" ]; then
   echo "No seed yet: making one in qa/local.noindex/seed (about a minute)"
   rm -rf "$L/seed.making"; mkdir -p "$L/seed.making"
-  if QA_ARGS=--sandbox QA_DATA="$L/seed.making" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
+  # One story, always the same (welcome-stories.ts): the sandbox's works and characters follow it, and a probe that
+  # reads them (sandbox-works) names the same one. Left to chance, a seed told the Odyssey's and Frankenstein was missing.
+  if QA_ARGS=--sandbox QA_DATA="$L/seed.making" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 HALIGTREE_QA_STORY=frankenstein \
       "$root/qa/solo.sh" node qa/make-seed.mjs > "$L/logs/make-seed.log" 2>&1 && [ -f "$L/seed.making/sandbox/haligtree.db" ]; then
     rm -rf "$L/seed"; mv "$L/seed.making" "$L/seed"
   else
