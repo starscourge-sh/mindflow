@@ -1,6 +1,6 @@
 // The one Archive, as the person who started fresh uses it (archive.ts, archive-view.tsx): after Start fresh, Writing
-// shows none of the folders it archived and no "From Obsidian"; the Archive page lists them, each a heading with its
-// count and its pages under it; they bring one folder back with its "Bring back", see it in Writing with its pages, then
+// shows none of the folders it archived and no "From Obsidian"; the Archive page lists them, each a folder row saying
+// what it holds, shut until pressed open, and its pages under it; they bring one folder back with its "Bring back", see it in Writing with its pages, then
 // change their mind with ⌘Z and it is back in Archive. Start fresh's own hold and plan are qa/start-fresh.mjs.
 //   qa/run-one.sh out-gate archive-one
 import { join } from 'node:path'
@@ -37,7 +37,10 @@ try {
   await c.go('archived'); await wait(900)
   await shot('archive')
   const heading = h.locator(`[data-archive-section="f:${folder.id}"] [data-archive-group="folder"]`).first()
-  const count = Number((await heading.locator('[data-archive-count]').textContent())?.replace(/\D/g, '') || 0)
+  // Its heading is Writing's own folder row (since 27 Nov): what it holds is said on its quiet line ("12 things archived"),
+  // and the folder starts shut (since 29 Nov), so they press it open to see its pages.
+  const count = Number((await heading.locator('[data-folder-held]').textContent())?.replace(/\D/g, '') || 0)
+  await heading.click(); await wait(600)
   const rows = await h.locator(`[data-archive-section="f:${folder.id}"] [data-archive-row="page"]`).evaluateAll((list) => list.map((one) => one.getAttribute('data-id')))
   await check('Archive groups it under its folder’s heading, with its count and its pages', count >= pages.length && pages.every((id) => rows.includes(id)), `count ${count}, pages ${pages.length}, rows ${rows.length}`)
   await check('loose things and decks have their own groups', (await h.locator('[data-archive-group="loose"], [data-archive-group="deck"]').count()) > 0)
