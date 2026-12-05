@@ -688,6 +688,12 @@ const DEFAULTS = {
   // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
   dayMood: true,
+  // What the Week page shows, from its ⋯ (the owner, 6 Dec: "i dont want to keep the eye sore for people who did not want
+  // it at all"). The week's subject board is off until asked for, except in a book that already filled one in (settings()).
+  weekSubject: false,
+  weekGoals: true,
+  weekTasks: true,
+  weekRead: true,
   homeTimeGone: false,
   // Home's "Start here" card: on until turned off (its right-click, or Settings).
   homeStartHere: true,
@@ -1024,6 +1030,22 @@ function focusToolsUsed(blockSites: unknown): boolean {
   return used
 }
 
+/**
+ * A book never asked about the week's subject board (it moved behind the Week page's ⋯, 6 Dec): on if any week's board
+ * already holds a picture, a name or lines, so nobody's board goes quietly out of sight; written down so the answer stays.
+ */
+function weekSubjectUsed(): boolean {
+  let used = false
+  try {
+    used = !!database().prepare(`select 1 from period_pages where period like 'week:%' and json_valid(fields)
+      and (json_extract(fields, '$.atlas') like '%"picture"%' or json_extract(fields, '$.atlas') like '%"name"%' or json_extract(fields, '$.atlas') like '%"words"%') limit 1`).get()
+  } catch {
+    // No week pages yet: a new book.
+  }
+  database().prepare("insert or replace into settings (key, value) values ('weekSubject', ?)").run(JSON.stringify(used))
+  return used
+}
+
 function settings(): Settings {
   const rows = database().prepare('select key, value from settings').all() as { key: string; value: string }[]
   // A row that no longer reads (a damaged file) falls back to its default,
@@ -1037,6 +1059,7 @@ function settings(): Settings {
   }
   const all: Settings = { ...DEFAULTS, ...Object.fromEntries(rows.map((row) => [row.key, read(row.value)]).filter(([, value]) => value !== undefined)) }
   if (!rows.some((row) => row.key === 'focusTools')) all.focusTools = focusToolsUsed(all.blockSites)
+  if (!rows.some((row) => row.key === 'weekSubject')) all.weekSubject = weekSubjectUsed()
   // ownPicks: only what was chosen in Settings, without the developer's own files,
   // for the sandbox to carry (it is someone else's book, not the developer's).
   const chosen = rows.find((row) => row.key === 'celebrationPicks')

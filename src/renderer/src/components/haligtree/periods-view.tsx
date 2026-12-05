@@ -1,5 +1,11 @@
 import { FloatingSwitch, TabChips } from './tab-chips'
-import { WeekAtlas } from './week-atlas'
+import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
+import { AnimatePresence, motion } from 'motion/react'
+import { EASE, useStill } from '@/lib/motion'
+import { useHas } from '@/lib/needs'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Switch } from '@/components/ui/switch'
+import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { useEffect, useState } from 'react'
 import { WeekParagraph } from './ai-offers'
 import type { JSONContent } from '@tiptap/core'
@@ -12,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type Item, type PeriodPage } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type Item, type PeriodPage, type Settings } from '@/lib/haligtree'
 import { KeepOrDrop } from './keep-drop'
 import { LetGo } from './let-go'
 import { openOnes } from './goals-view'
@@ -22,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, MenuRows, Island, Page, Rolling, Tip, Typed, typing } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { DayGrid, YearMarks } from './milestones'
@@ -241,6 +247,76 @@ function CarriedOver({ lines }: { lines: ([string, string] | [string, string, { 
   )
 }
 
+/**
+ * A part of the Week page the ⋯ shows or hides: it glides open and closed, fading, and what is under it follows (the
+ * owner's rule: every move glides, never jumps); with Reduce motion or Motion off, a fade alone. Its room is padded out
+ * either side so parts set out past the column (`list-out`) are never clipped by the glide.
+ */
+function Shown({ on, name, children }: { on: boolean; name: string; children: React.ReactNode }): React.JSX.Element {
+  const calm = useStill()
+  return (
+    <AnimatePresence initial={false}>
+      {on && (
+        <motion.div key={name} data-week-part={name} initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={{ duration: 0.26, ease: EASE }} className="-mx-4 overflow-hidden px-4">
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/**
+ * The Week page's ⋯: what the page shows, so a part nobody asked for is never left on it as an eyesore (the owner,
+ * 6 Dec), each one also in Settings › In the Journal; and the week's digest. Folded behind the page's own ⋯ in a narrow
+ * pane, the same switches as ticked rows.
+ */
+function WeekShow({ monday, settings, atlas, onMono }: { monday: string; settings: Settings; atlas: Atlas | null; onMono: (mono: boolean) => void }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const ai = useHas('ai')
+  const set = (patch: Partial<Settings>, on: boolean): void => (chime(on ? 'on' : 'off'), void haligtree.setSettings(patch))
+  const rows: { id: string; label: string; on: boolean; flip: (on: boolean) => void }[] = [
+    { id: 'subject', label: 'The week’s subject', on: settings.weekSubject === true, flip: (on) => set({ weekSubject: on }, on) },
+    ...(atlas ? [{ id: 'mono', label: 'In black and white', on: !!atlas.mono, flip: (on: boolean) => (chime(on ? 'on' : 'off'), onMono(on)) }] : []),
+    { id: 'goals', label: 'Goals due', on: settings.weekGoals !== false, flip: (on) => set({ weekGoals: on }, on) },
+    { id: 'tasks', label: 'This week’s tasks', on: settings.weekTasks !== false, flip: (on) => set({ weekTasks: on }, on) },
+    ...(ai ? [{ id: 'read', label: 'Hal AI’s read of the week', on: settings.weekRead !== false, flip: (on: boolean) => set({ weekRead: on }, on) }] : []),
+    { id: 'mood', label: 'Each day’s mood', on: settings.dayMood !== false, flip: (on) => set({ dayMood: on }, on) }
+  ]
+  const digest = (): void => (setOpen(false), openWrap(`week:${monday}`))
+  return (
+    <>
+      <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+        <Tip label="What the week shows">
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon-sm" data-week-show aria-label="What the week shows" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
+          </PopoverTrigger>
+        </Tip>
+        <PopoverContent align="end" className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} data-week-show-menu onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+          <div className="mf-panel-names">
+            <Island compact title="On this page">
+              {rows.map((row) => (
+                <PanelRow key={row.id} label={row.label} data-week-show-row={row.id} className={row.id === 'mono' ? 'pl-5' : undefined}>
+                  <Switch checked={row.on} onCheckedChange={row.flip} aria-label={row.label} className="justify-self-end" />
+                </PanelRow>
+              ))}
+            </Island>
+            <Island compact title="This week">
+              <button type="button" data-week-digest onClick={digest} className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-accent">
+                <BookOpenText className="size-3.5 shrink-0 text-muted-foreground" />{WRAP_ROW.week}
+              </button>
+            </Island>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <MenuRows group="show">
+        {rows.map((row) => <FoldItem key={row.id} label={row.label} on={row.on} onSelect={() => row.flip(!row.on)} />)}
+        <FoldItem icon={BookOpenText} label={WRAP_ROW.week} onSelect={digest} />
+      </MenuRows>
+    </>
+  )
+}
+
 // --- a week's page
 
 /**
@@ -287,6 +363,15 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   const goalsRead = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
   const goals = openOnes(goalsRead).filter((goal) => goal.goalAt!.slice(0, 7) === inMonth)
   const milestones = weekGoalLines(goalsRead.filter((goal) => !goal.archivedAt), monday)
+  // What the page shows, chosen in its ⋯ (WeekShow) and Settings › In the Journal.
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  const show = { subject: settings?.weekSubject === true, goals: settings?.weekGoals !== false, tasks: settings?.weekTasks !== false, read: settings?.weekRead !== false }
+  // The week's subject board, held here so the ⋯'s “In black and white” and the board read one state; a week stepped to
+  // reads its own from its page.
+  const [held, setHeld] = useState<{ key: string; atlas: Atlas } | null>(null)
+  // Never started, it is an empty board under the week's theme, kept once something is put in it.
+  const atlas = (held?.key === key ? held.atlas : readAtlas(fields.atlas)) ?? { subject: fields.theme || undefined, days: [] }
+  const keepAtlas = (next: Atlas): void => (setHeld({ key, atlas: next }), saveAtlas(key, next))
   return (
     <Page
       // Drawn once its pages (this week's, last week's, the month's) and the goals are in, with its banner: never in pieces.
@@ -304,6 +389,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             </Tip>
           )}
           {onRecent && <MenuRows><FoldItem icon={History} label="Recent" keys="⇧⌘Y" on={!!recentOpen} onSelect={() => (chime(recentOpen ? 'fold' : 'slide'), onRecent(recentOpen ? 'close' : current ? null : new Date(end).toISOString()))} /></MenuRows>}
+          {settings && <WeekShow monday={monday} settings={settings} atlas={show.subject ? atlas : null} onMono={(mono) => keepAtlas({ ...atlas, mono })} />}
         </span>
       }
     >
@@ -321,13 +407,14 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
           {page && !page.exists && <Typed key={key} text="Nothing written for this week yet. Type in any box below and the page is kept." step={28} />}
         </p>
         {/* The week's seven days, each wearing its mark: right-click one to mark it. */}
-        <div data-week-carried className="list-out mt-5 empty:hidden">
+        {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
+        <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
             ['Last week you meant to', before?.fields.intentions ?? ''],
             [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
-            [`Goals due in ${monthName(inMonth, false)}`, goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n')]
+            [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
-        </div>
+        </div></Grows>
         {/* The week's writing on top, then the week's tasks: the Day page's shape, a week wide. */}
         {page && <div key={`write-${key}`}>
             <h2 className="mt-8 mb-3 flex items-baseline gap-2 text-body font-semibold">
@@ -354,15 +441,15 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             />
             </div>
         </div>}
-        {/* A week given to one subject, a column a day (week-atlas.tsx), when asked for. */}
-        {page && <WeekAtlas key={`atlas-${key}`} period={key} monday={monday} raw={fields.atlas} theme={fields.theme} />}
-        <WeekTasks monday={monday} onOpen={onOpen} />
+        {/* A week given to one subject, a column a day (week-atlas.tsx), only while it is on in the ⋯. */}
+        <Shown on={!!page && show.subject} name="subject"><WeekAtlas key={`atlas-${key}`} monday={monday} atlas={atlas} save={keepAtlas} /></Shown>
+        <Shown on={show.tasks} name="tasks"><WeekTasks monday={monday} onOpen={onOpen} /></Shown>
         {current && <WeekCaught onOpen={onOpen} />}
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
             {/* Hal AI's paragraph of the week, written as the page opens, kept as its summary only when asked (ai-offers.tsx). */}
-            <WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} />
+            <Shown on={show.read} name="read"><WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} /></Shown>
             <Island className="list-out">
               <Field label="Summary" long value={fields.summary ?? ''} placeholder="How did the week go, in a sentence or two?" onSave={(text) => saveField(key, 'summary', text)} />
               <Field label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />

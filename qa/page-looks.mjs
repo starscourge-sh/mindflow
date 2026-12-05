@@ -146,10 +146,18 @@ try {
   check('Esc takes the wall down', (await h.locator('[data-gallery-wall]').count()) === 0)
 
   // 6. The week given to one subject.
+  // Off until asked for (the owner, 6 Dec: "i dont want to keep the eye sore for people who did not want it at all"):
+  // a book that never used it finds it in the Week page's ⋯, turns it on, and the board glides in.
   await c.go('weekpage')
   await wait(1200)
-  await h.locator('[data-week-atlas-offer] button').first().click()
-  await wait(800)
+  check('a book that never used it shows no week\'s subject', (await h.locator('[data-week-atlas]').count()) === 0)
+  await h.locator('[data-week-show]').first().click()
+  await wait(400)
+  await h.locator('[data-week-show-row="subject"] button[role=switch]').click()
+  await wait(700)
+  check('“In black and white” joins the menu once the board is on', (await h.locator('[data-week-show-row="mono"]').count()) === 1)
+  await h.keyboard.press('Escape')
+  await wait(400)
   check('the week lays seven columns', (await h.locator('[data-atlas-day]').count()) === 7)
   await h.locator('[data-week-atlas]').first().scrollIntoViewIfNeeded()
   await shot('week-atlas')

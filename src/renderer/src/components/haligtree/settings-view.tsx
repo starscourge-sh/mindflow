@@ -1439,6 +1439,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             </span>
             <Switch checked={settings.dayMood !== false} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
           </Setting>
+          <Setting title="What the Week page shows" note="The same switches as the Week page's ⋯ menu." more="“The week's subject” gives the week to one thing, a column a day with a picture and a name. Turning a part off only hides it: what you wrote there stays." keywords="week page subject board atlas goals due tasks hal ai read hide show">
+            <span className="flex flex-col items-end gap-1.5">
+              {([['weekSubject', 'The week’s subject', settings.weekSubject === true], ['weekGoals', 'Goals due', settings.weekGoals !== false], ['weekTasks', 'This week’s tasks', settings.weekTasks !== false], ['weekRead', 'Hal AI’s read of the week', settings.weekRead !== false]] as const).map(([id, label, on]) => (
+                <label key={id} data-week-setting={id} className="flex cursor-pointer items-center gap-2 text-control text-muted-foreground">{label}<Switch checked={on} onCheckedChange={(next) => set({ [id]: next })} aria-label={label} /></label>
+              ))}
+            </span>
+          </Setting>
         </Group>
         <Group section="Calendar" title="Time zones">
           <Setting title="Show a second time zone" note="The Calendar's day and week get a second column of hours, for another place's time." more="Labelled with the zone's short name, like EDT or CEST, in quieter ink beside your own hours. Pick it by city." keywords="time zone timezone second clock world abroad travel utc gmt hours column calendar">
