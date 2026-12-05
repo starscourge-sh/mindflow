@@ -1,6 +1,7 @@
 // Dragging tasks on the Tasks page, as a person would: rows carried a little
 // (nothing comes up), out to the page's sides (the places come up only then,
-// beside the list and never over it or the open task), let go on a side (the
+// both of them, floating over the page, the near one lit; brought back over the
+// list they go, and the list has the row again), let go on a side (the
 // task carried is the one that opens), over the sidebar (Pinned and the Queue
 // do not light for a task), outside the window, quickly, and put down with
 // Esc. Also: an open task's ✕ and Esc close it, and the sidebar's "Side by
@@ -12,7 +13,7 @@ const { check, done } = checks()
 const qa = await open()
 const { electron, page } = qa
 const SHOT = process.env.SHOT ?? process.env.QA_DATA
-for (const text of ['analyse claims today', 'admin forms today', 'call the bank today', 'write the report today', 'tidy the desk next week', 'learn piano someday'])
+for (const text of ['analyse claims today', 'admin forms today', 'call the bank today', 'write the report today', 'tidy the desk next week', 'learn piano this year'])
   await page.evaluate((t) => window.api.haligtree('task:add', t), text)
 await page.evaluate(() => window.api.haligtree('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false }))
 await page.waitForTimeout(1500)
@@ -90,7 +91,9 @@ const state = () => h.evaluate(() => ({
 }))
 const single = async () => { for (let n = 0; n < 6 && (await state()).panes > 1; n++) (await h.locator('[data-tab-on] [data-tab-close]').last().click(), await h.waitForTimeout(600)) }
 const clean = () => h.evaluate(() => !document.querySelector('[data-split-drop]') && !document.documentElement.hasAttribute('data-split-drag') && !document.querySelector('[data-queue-hot]'))
-const overlaps = (zone, box) => box && zone.left < box.right - 1 && zone.right > box.left + 1
+// Both sides' places come up whichever edge brought them (the owner, 29 Nov: "is there a reason only one opens now?"),
+// floating over the page, never squeezing it, so at this width they lie over the list's edges; the one at the pointer is lit.
+const bothUp = (seen, side) => seen.zones.length === 2 && seen.zones.some((z) => z.side === side && z.hot) && seen.zones.filter((z) => z.hot).length === 1
 
 /** Carry the row named `title` along `path` ([x, y] stops), look, then let go (or not). */
 async function carry(title, path, { look, release = true, steps = 12 } = {}) {
@@ -119,7 +122,7 @@ let seen = await carry('call the bank', [[r.x + 4, r.y + 30], [r.x + 10, r.y + 6
 check('carried a little inside the list: no places come up', seen.zones.length === 0 && !seen.card, JSON.stringify(seen))
 check('…and nothing is left on screen, still one pane, nothing opened', (await clean()) && (await state()).panes === 1 && !(await h.$('[data-close-beside]')), JSON.stringify(await state()))
 
-// 2. Out to the right edge, nothing open: places come up beside the list, never over it.
+// 2. Out to the right edge, nothing open: both places come up, the right one lit.
 const page0 = await rect('[data-split-area]')
 await pickRow('call the bank')
 await h.waitForTimeout(300)
@@ -129,8 +132,7 @@ const list0 = await row('call the bank')
 for (const dark of [false, true]) {
   await theme(dark)
   seen = await carry('call the bank', [[page0.right - 20, r.y]], { look: `tasks-drag-right-${dark ? 'dark' : 'light'}`, release: false })
-  check(`${dark ? 'dark' : 'light'}: at the right edge the places come up`, seen.zones.length === 1 && seen.zones[0].side === 'right' && seen.zones[0].hot, JSON.stringify(seen)) || console.log(seen.trace ?? '')
-  check(`${dark ? 'dark' : 'light'}: no place covers the list`, seen.zones.every((z) => !overlaps(z, list0)), JSON.stringify({ zones: seen.zones, list0 }))
+  check(`${dark ? 'dark' : 'light'}: at the right edge both places come up, the right one lit`, bothUp(seen, 'right'), JSON.stringify(seen)) || console.log(seen.trace ?? '')
   await h.keyboard.press('Escape')
   await h.waitForTimeout(500)
   await h.mouse.up()
@@ -138,6 +140,15 @@ for (const dark of [false, true]) {
   check(`${dark ? 'dark' : 'light'}: Esc mid-drag puts it all down`, await clean() && (await state()).panes === 1)
 }
 await theme(false)
+
+// 2b. A person who changes their mind: from the right edge back over the list, onto the rows the left place floated
+// over. The places go as the pointer comes back over the list, so letting go there is the list's own drop, never
+// "Open on the left".
+seen = await carry('call the bank', [[page0.right - 20, r.y], [(list0.left + list0.right) / 2, r.y], [list0.left + 60, r.y]], { release: false })
+check('back over the list from the edge: the places are gone, over the rows the left one lay over too', seen.zones.length === 0 && !seen.card, JSON.stringify({ seen, list0 }))
+await h.mouse.up()
+await h.waitForTimeout(700)
+check('…and let go there, nothing opens beside', (await state()).panes === 1 && (await clean()), JSON.stringify(await state()))
 
 // 3. Dropped on the right: the task carried is the one that opens there.
 seen = await carry('call the bank', [[page0.right - 20, r.y]])
@@ -148,7 +159,7 @@ check('…and nothing is left on screen', await clean())
 await h.screenshot({ path: `${SHOT}/tasks-drag-dropped.png` })
 await single()
 
-// 4. With a task open beside the list: the places stay off the open task until the pointer is at the very edge, and never cover the list.
+// 4. With a task open beside the list: the places stay off the open task until the pointer is at the very edge.
 await go('today')
 await pickRow('analyse claims')
 await h.waitForTimeout(900)
@@ -161,8 +172,7 @@ await h.waitForTimeout(250)
 seen = await state()
 for (const dark of [false, true]) (await theme(dark), await h.waitForTimeout(150), await h.screenshot({ path: `${SHOT}/tasks-drag-open-${dark ? 'dark' : 'light'}.png` }))
 await theme(false)
-check('task open: at the edge that edge\'s place comes up', seen.zones.length === 1 && seen.zones[0].hot, JSON.stringify(seen))
-check('task open: no place covers the list', seen.zones.every((z) => !overlaps(z, list1)), JSON.stringify({ zones: seen.zones, list1 }))
+check('task open: at the edge both places come up, that edge\'s lit', bothUp(seen, 'right'), JSON.stringify(seen))
 await h.mouse.up()
 await h.waitForTimeout(900)
 after = await state()
