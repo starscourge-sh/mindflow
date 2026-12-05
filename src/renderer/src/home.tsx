@@ -217,6 +217,11 @@ const markRoom = (box: HTMLElement): void => {
 const roomForNew = (event: React.UIEvent): void => {
   const box = event.target as HTMLElement
   if (box.nodeType !== 1 || box.hasAttribute('data-new-room') || box.scrollHeight <= box.clientHeight + 1) return
+  // Only a box "New" floats over: the PDF reader has no "New", and the room given its pages on their first scroll grew
+  // them 103px under a G that had just landed at the end. Left unmarked, it is asked again while "New" may come.
+  const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+  const own = box.getBoundingClientRect()
+  if (!fab || own.bottom < fab.top || own.right < fab.left) return
   markRoom(box)
 }
 /**

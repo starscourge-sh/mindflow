@@ -67,7 +67,8 @@ try {
   await h.evaluate((P) => { const body = document.querySelector(`${P} [data-panel-scroll]`); body.scrollTop = body.scrollHeight }, P)
   const fading = []
   // The panel's own pill: the sidebar has one too, taller than the window, and it stays.
-  for (let i = 0; i < 6; i++) { fading.push(await h.evaluate((P) => { const b = document.querySelector(`${P} [data-more-below] button`); return b ? Number(getComputedStyle(b).opacity) : 0 }, P)); await wait(30) }
+  // Read by its own name: the holder drops its [data-more-below] mark the moment the foot is reached, while the pill is still fading.
+  for (let i = 0; i < 6; i++) { fading.push(await h.evaluate((P) => { const b = document.querySelector(`${P} button[aria-label="More below"]`); return b ? Number(getComputedStyle(b).opacity) : 0 }, P)); await wait(30) }
   check('...and fades out at the foot, never gone in one frame', fading.some((o) => o > 0.05 && o < 0.95) && fading.at(-1) < 0.05, JSON.stringify(fading))
   // The reader's Details, the same way.
   await h.locator(`[data-book="${book.src}"]`).click(); await wait(2500)
