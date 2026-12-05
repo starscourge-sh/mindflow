@@ -1,7 +1,8 @@
 // A student puts a graph and a drawing in one note, edits each, opens each full screen and comes back with Esc.
 // Both are one shell (canvas-block.tsx): square frames, the islands of tools and their buttons measure the same, within
 // 1px, and full screen has the same 52px strip on top, so nothing sits under the window's traffic lights. Full screen,
-// the student drags the graph's slider and watches the plot change.
+// the student drags the graph's slider and watches the plot change. Full screen, the frame sits on the body inside its
+// own holder (`body > .contents`, useFullScreen in canvas-block.tsx), so the same canvas moves both ways (2 Dec).
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-gate/main/index.js HALIGTREE_QA_AWAY=1 node qa/canvas-blocks.mjs
 //   or: qa/run-one.sh out-gate canvas-blocks   (QA_SHOTS=<folder> for pictures)
 import { checks } from './harness.mjs'
@@ -86,21 +87,21 @@ try {
   for (const [name, block] of [['graph', '.mf-graph'], ['drawing', '.tiptap-excalidraw']]) {
     await h.locator(`${block} .mf-canvas-frame`).first().hover(); await wait(300)
     await h.locator(`${block} button[aria-label="Open in full screen"]`).first().click(); await wait(900)
-    const full = await h.evaluate(() => { const f = document.querySelector('body > .mf-canvas-frame.is-full'); const r = f?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height), W: innerWidth, H: innerHeight } : null })
+    const full = await h.evaluate(() => { const f = document.querySelector('body > .contents > .mf-canvas-frame.is-full'); const r = f?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height), W: innerWidth, H: innerHeight } : null })
     check(`the ${name} fills the window`, full && full.w >= full.W - 40 && full.h >= full.H - 40, JSON.stringify(full))
     await shoot(`${name}-full`)
     // The traffic lights sit at 20 to 72px in, 20 to 34px down: there, only the strip, and every row starts under it.
     const top = await h.evaluate(() => {
-      const head = document.querySelector('body > .mf-canvas-frame.is-full .mf-canvas-head')?.getBoundingClientRect()
+      const head = document.querySelector('body > .contents > .mf-canvas-frame.is-full .mf-canvas-head')?.getBoundingClientRect()
       const under = [[27, 27], [46, 27], [65, 27]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mf-canvas-head'))
-      const rows = [...document.querySelectorAll('body > .mf-canvas-frame.is-full :is(.mf-graph-line, .mf-graph-slider, .excalidraw .App-menu_top)')].map((el) => Math.round(el.getBoundingClientRect().top))
+      const rows = [...document.querySelectorAll('body > .contents > .mf-canvas-frame.is-full :is(.mf-graph-line, .mf-graph-slider, .excalidraw .App-menu_top)')].map((el) => Math.round(el.getBoundingClientRect().top))
       return { head: head && Math.round(head.height), under, first: Math.min(...rows) }
     })
     check(`the ${name}'s strip clears the traffic lights`, top.head === 52 && top.under.every(Boolean) && top.first >= 52, JSON.stringify(top))
     if (name === 'graph') {
-      const plot = () => h.evaluate(() => document.querySelector('body > .mf-canvas-frame.is-full canvas')?.toDataURL() ?? '')
+      const plot = () => h.evaluate(() => document.querySelector('body > .contents > .mf-canvas-frame.is-full canvas')?.toDataURL() ?? '')
       const before = await plot()
-      const thumb = await h.locator('body > .mf-canvas-frame.is-full [data-slider="a"] [role="slider"]').first().boundingBox()
+      const thumb = await h.locator('body > .contents > .mf-canvas-frame.is-full [data-slider="a"] [role="slider"]').first().boundingBox()
       if (thumb) {
         await h.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
         await h.mouse.down()
