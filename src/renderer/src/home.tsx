@@ -2377,10 +2377,16 @@ export function Home(): React.JSX.Element {
   }
   // Always there beside the list (no ribbon: no width), so it opens and shuts by gliding its width as the sidebar's own
   // width glides with it, never a jump. Empty while a place is carried, it opens as a place to let it go.
+  // The ribbon's first icon sits on the sidebar's first line, its middle on that line's middle (the owner, 6 Dec: "ribbon
+  // icons dont start where side bar content starts"; tops together left the icon a few pixels under the words). Led by
+  // rows of places, both start at the list's top. Led by a group, its line is one group gap (mt-2.5) down the list:
+  // Favorites' heading, a line shorter than an icon (pt-2.5), or Writing's first folder (pt-3).
+  const rowsLead = sidebarParts(sections, ordered, shown.filter((id) => homeHere(id) === 'sidebar'), settings?.sidebarGroups).some((part) => part.key === 'Write' && part.list.length > 0)
+  const favoritesLead = pinsOn && homeHere(SIDE_GROUPS[0].id) === 'sidebar' && (pins.length > 0 || layouts.length > 0 || settings?.powersPinned !== false)
   const ribbonCol = !narrow && !quiet && (
     <div data-ribbon data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
       className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width,background-color] duration-200 ease-(--mf-ease) motion-reduce:transition-none data-[drop-hot]:bg-accent/60 ${ribbonOpen ? 'w-11' : 'w-0'}`}>
-      <div className="flex w-11 shrink-0 flex-col items-center pt-1 pb-3">
+      <div className={`flex w-11 shrink-0 flex-col items-center pb-3 ${rowsLead ? 'pt-1' : favoritesLead ? 'pt-2.5' : 'pt-3'}`}>
         {ribbon.length > 0 ? (
           <SortableList items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', homedIds, nameOfHomed)} places={homeDrops}>
             {(items) => items.map((one) => <SortableRow key={one.id} id={one.id} grip={false} glide={`ribbon-${one.id}`}>{ribbonIcon(one)}</SortableRow>)}
@@ -3371,7 +3377,9 @@ export function Home(): React.JSX.Element {
                         <Branches bare={narrow} rows=":scope > [data-drop-list] > *" className={narrow ? '' : 'ml-5'}>{box}</Branches>
                       </Folding>
                     </div>)
-                  })() : (<div className="flex flex-col" style={block === 'rest' ? { order: 9 } : undefined}>
+                  })() : (<div className={`flex flex-col ${items.length ? '' : 'hidden'}`} style={block === 'rest' ? { order: 9 } : undefined}>
+                    {/* A block with no rows is not drawn: empty, it still took the list's 1px gap and put the sidebar's
+                        first line a pixel or two under the ribbon's first icon. */}
                     {at > 0 && items.length > 0 && <div data-side-gap aria-hidden className={narrow ? 'mt-3' : 'mt-2.5 mb-0.5 min-h-1'} />}
                     {box}
                   </div>)}
