@@ -28,7 +28,10 @@ Everything below is on main (no side branches held back except the list toolbar)
   walk-editor and list-edges failures are the same ones main has); the ⌥-click fold holds the clicked task still
   (qa/subtask-carry 24/0: rows above fold at once with the scroll matched, the list's length held while it shortens).
 - Files' pockets: things stand on the pocket's floor behind a lower pane; Recent is tighter; book highlights are square.
-- A task's days are picked on its calendar ("Several days", then first and last day); the four preset rows are gone.
+- Date pickers look and work as shadcn's calendar (month straight in the popover, dark chip, soft band, Time under a
+  hairline). A task's days: one click, then a click on a later day, or a drag. No mode switch, no preset rows.
+- Every digest ends with "Your one goal for <next span>?", kept in Goals due that span's last day (qa/wrap-first 54/0).
+- Not checked against the build before it: qa/one-floating-thing's 6 failures (it cannot find a folder icon in the sidebar).
 - Known failure: qa/task-span "in Today's list once" and "Day 3 of 5": the check's moved clock reads "monday to friday"
   as next week while the list counts from today. Not caused by the picker; not fixed.
 - Decided (owner, 4 Dec): calendars are projects; numbers of Today's three hide in a pane narrower than 52rem; every
