@@ -510,8 +510,10 @@ try {
   await h.keyboard.type('for the essay on silence'); await h.keyboard.press('Enter'); await wait(900)
   const lookedUp = await h.evaluate(async () => (await window.api.captures.find('quiet')).filter((one) => one.type === 'capture').map((one) => one.label))
   check('Keep keeps it as one Lookup', lookedUp.some((one) => /^quiet/i.test(one)), JSON.stringify(lookedUp))
-  const keptBody = await h.evaluate(async () => { const found = (await window.api.captures.find('quiet')).find((one) => one.type === 'capture' && /^quiet/i.test(one.label)); return found ? JSON.stringify((await window.api.captures.get(found.id))?.body ?? '') : '' })
-  check('with the meaning and Wikipedia together, the sentence round the words and where it was looked up', /lack of noise/.test(keptBody) && /A quiet sentence worth keeping/.test(keptBody) && /Looked up in/.test(keptBody) && /The Probe Book, p. 3/.test(keptBody), keptBody.slice(0, 300))
+  // Since 28 Nov the words hold only what was read (the word, the sentence round it) and Wikipedia's lines as the app's
+  // caption; the meaning is its "Meaning or answer", and where it was looked up is its source and page (look-up.tsx keep).
+  const kept = await h.evaluate(async () => { const found = (await window.api.captures.find('quiet')).find((one) => one.type === 'capture' && /^quiet/i.test(one.label)); if (!found) return null; const whole = await window.api.captures.get(found.id); const fields = await window.api.haligtree('notes:fields', 'captures', found.id); return { body: JSON.stringify(whole?.body ?? ''), medium: whole?.medium ?? null, location: fields.location ?? null, definition: fields.definition ?? null } })
+  check('with the meaning and Wikipedia together, the sentence round the words and where it was looked up', !!kept && /lack of noise/.test(kept.body) && /A quiet sentence worth keeping/.test(kept.body) && /little or no noise/.test(kept.definition ?? '') && /Probe Book/.test(kept.medium ?? '') && String(kept.location) === '3', JSON.stringify({ ...kept, body: kept?.body.slice(0, 200) }))
   const lookupWhy = await h.evaluate(async () => { const found = (await window.api.captures.find('quiet')).find((one) => one.type === 'capture' && /^quiet/i.test(one.label)); return found ? (await window.api.haligtree('glosses', found.id)).map((one) => one.body) : [] })
   check('and why, as its own thought', lookupWhy.includes('for the essay on silence'), JSON.stringify(lookupWhy))
   // The book is its source and the page its place: one Sources page for the book, never one per page.
