@@ -81,12 +81,12 @@ export function moveItems(settings: Settings | null, place: Place): MenuItem[] {
   ))
 }
 
-/** A look picked: every place to its home in it, the places moved by hand let go of; said, with Undo. */
-export async function pickLook(look: Look): Promise<void> {
+/** A look picked: every place to its home in it, the places moved by hand let go of; said, with Undo (`quiet`: not said, as in the welcome, where “Skip this step” puts it back). */
+export async function pickLook(look: Look, quiet = false): Promise<void> {
   const settings = await haligtree.settings()
   const was = { sidebarLook: lookOf(settings), placeHomes: settings.placeHomes ?? {}, ribbonOrder: settings.ribbonOrder ?? [], topOrder: settings.topOrder ?? [], thoughtBar: settings.thoughtBar !== false, noteOffers: settings.noteOffers !== false }
   chime('slide')
   // “Notes first” is the page alone: no bar for a thought at a note's foot, no offers under it. Either can be turned on again by hand.
   await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes' })
-  toast(`The sidebar looks like ${quoted(LOOKS.find((one) => one.id === look)!.label, 80)} now`, () => void haligtree.setSettings(was).then(() => chime('shift')))
+  if (!quiet) toast(`The sidebar looks like ${quoted(LOOKS.find((one) => one.id === look)!.label, 80)} now`, () => void haligtree.setSettings(was).then(() => chime('shift')))
 }

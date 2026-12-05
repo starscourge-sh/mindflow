@@ -98,8 +98,7 @@ import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
-import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame } from './settings-show'
-import { LOOKS, pickLook, type Look } from './place-homes'
+import { type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -542,9 +541,6 @@ function BubbleOff({ set }: { set: (patch: Partial<Settings>) => void }): React.
 const START_PAGES = ['day', 'home', 'articles', 'inbox', 'today', 'review', 'calendar']
 
 /** A small window with its sidebar on one side, for the side's tiles. */
-function SideSample({ side }: { side: 'left' | 'right' }): React.JSX.Element {
-  return <Win right={side === 'right'} tabs><Words width="80%" /></Win>
-}
 
 /**
  * The window with its sidebar hidden, which slides out as a card over the page while the sample is pointed at, as the
@@ -909,13 +905,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           {/* The sidebar's look: where every place lives (place-homes.tsx). Picking one sets every place's home; a place
               moved by hand afterwards keeps its own until a look is picked again. */}
           <Setting title="Sidebar look" note="Where your places live: all as rows in the sidebar, or the sidebar given to your notes with the places in a ribbon of icons." more="Right-click any place to move it to the ribbon, the sidebar or the top yourself. Picking a look again puts every place back where that look keeps it." keywords="sidebar look layout ribbon top tabs icons notes first vault places move"
-            below={<Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} topTabs={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
-              on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look)} />} />
+            below={<SidebarLookChoice settings={settings} />} />
           <Setting title="Sidebar side" note="Which side of the main window the sidebar sits on." keywords="sidebar left right side swap flip mirror position"
-            below={<Choices label="Sidebar side" min="6rem" options={(['left', 'right'] as const).map((side) => ({ id: side, label: side === 'left' ? 'Left' : 'Right', show: <SideSample side={side} /> }))} on={(id) => id === (settings.sidebarSide ?? 'left')} pick={(sidebarSide) => set({ sidebarSide: sidebarSide as Settings['sidebarSide'] })} />} />
+            below={<SidebarSideChoice settings={settings} set={set} />} />
           <Setting title="Sidebar style" note="Inset sits flush on the window, the page the one sheet raised on it. Island floats the sidebar as a rounded panel of its own." keywords="sidebar style island inset card flat window background frame panel floating rounded"
-            below={<Choices label="Sidebar style" min="6rem" options={([['inset', 'Inset'], ['island', 'Island']] as const).map(([id, label]) => ({ id, label, show: <SideOnSample on={id === 'inset'} /> }))}
-              on={(id) => (id === 'inset') === (settings.sidebarOnWindow !== false)} pick={(id) => set({ sidebarOnWindow: id === 'inset' })} />} />
+            below={<SidebarStyleChoice settings={settings} set={set} />} />
           <Setting title="Peek the hidden sidebar" note="With the sidebar hidden (⌘B), point at the window's edge and it slides out; move away and it goes." more="Point at the edge of this sample to see it." keywords="peek sidebar hover edge slide out reveal hidden dia arc auto hide">
             <PeekSample side={settings.sidebarSide ?? 'left'} on={settings.sidebarPeek !== false} />
             <Switch checked={settings.sidebarPeek !== false} onCheckedChange={(sidebarPeek) => set({ sidebarPeek })} />
@@ -3208,11 +3202,3 @@ function SmallerPictures(): React.JSX.Element {
   )
 }
 
-/** “Sidebar style”, shown (Inset, or Island): a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
-function SideOnSample({ on }: { on: boolean }): React.JSX.Element {
-  return (
-    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="contents">
-      <Win sideCard={!on} tabs><Words width="80%" /></Win>
-    </span>
-  )
-}

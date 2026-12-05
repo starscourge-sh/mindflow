@@ -39,7 +39,7 @@ import {
 } from './welcome-reel'
 import { APP_NAME } from '../../../../main/name'
 import { BookOnGround, ColourChoices, CoverChoices, SidebarChoices } from './welcome-yours'
-import { lookOf, pickSidebar } from '@/lib/sidebar-looks'
+import { pickLook } from './place-homes'
 import { pickBookColor, type Hue } from '@/lib/books'
 import type { Settings } from '@/lib/haligtree'
 
@@ -1860,7 +1860,10 @@ function YoursChapter({ play, report, onPick, mine }: { play: boolean; report: (
     } else if (at === 1 && before) {
       if (book && kept.current.hue !== undefined && book.color !== kept.current.hue) pickBookColor(book, kept.current.hue)
       void haligtree.setSettings({ frameGrain: before.frameGrain, darkFrame: before.darkFrame })
-    } else if (at === 2 && before) pickSidebar({ ...lookOf(before), holds: 'everything' })
+    } else if (at === 2 && before) {
+      void haligtree.setSettings({ sidebarSide: before.sidebarSide, sidebarOnWindow: before.sidebarOnWindow })
+      if ((before.sidebarLook ?? 'haligtree') !== (settings?.sidebarLook ?? 'haligtree')) void pickLook(before.sidebarLook ?? 'haligtree', true)
+    }
     else if (at === 3 && before) void haligtree.setSettings({ coverStyle: before.coverStyle, coverTorn: before.coverTorn, progressBars: before.progressBars })
     more()
   }

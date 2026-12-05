@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button'
 import { Kbd, Tip, refuse, toast } from './ui'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
 import { Swatch as ColourSwatch } from './row-menu'
+import { LOOKS, pickLook, type Look } from './place-homes'
+import type { Settings } from '@/lib/haligtree'
 import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /**
@@ -1269,5 +1271,38 @@ export function AccentSwatches({ book, className = '' }: { book: Pick<Book, 'id'
         )
       })}
     </div>
+  )
+}
+
+// --- The sidebar ------------------------------------------------------------------
+
+/**
+ * The sidebar's three choices, each a row of small windows: its look (place-homes.tsx), its side, its style. Settings'
+ * Appearance and the welcome's Make it yours both draw these, so each choice is one setting written one way.
+ */
+export function SidebarLookChoice({ settings, quiet = false }: { settings: Settings; /** No notice (the welcome, whose “Skip this step” is the way back). */ quiet?: boolean }): React.JSX.Element {
+  return (
+    <Choices label="Sidebar look" min="8rem" options={LOOKS.map((look) => ({ id: look.id, label: look.label, said: look.said, show: <Win right={settings.sidebarSide === 'right'} sideCard={settings.sidebarOnWindow === false} ribbon={look.id === 'notes'} topTabs={look.id === 'notes'} tabs><Words width="80%" /></Win> }))}
+      on={(id) => id === (settings.sidebarLook ?? 'haligtree') && !Object.keys(settings.placeHomes ?? {}).length} pick={(look) => void pickLook(look as Look, quiet)} />
+  )
+}
+
+export function SidebarSideChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+  return <Choices label="Sidebar side" min="6rem" options={(['left', 'right'] as const).map((side) => ({ id: side, label: side === 'left' ? 'Left' : 'Right', show: <Win right={side === 'right'} sideCard={settings.sidebarOnWindow === false} tabs><Words width="80%" /></Win> }))} on={(id) => id === (settings.sidebarSide ?? 'left')} pick={(sidebarSide) => set({ sidebarSide: sidebarSide as Settings['sidebarSide'] })} />
+}
+
+export function SidebarStyleChoice({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+  return (
+    <Choices label="Sidebar style" min="6rem" options={([['inset', 'Inset'], ['island', 'Island']] as const).map(([id, label]) => ({ id, label, show: <SideOnSample on={id === 'inset'} right={settings.sidebarSide === 'right'} /> }))}
+      on={(id) => (id === 'inset') === (settings.sidebarOnWindow !== false)} pick={(id) => set({ sidebarOnWindow: id === 'inset' })} />
+  )
+}
+
+/** “Sidebar style”, shown (Inset, or Island): a small window, its sidebar either rows on the ground or a card of its own, the page a raised sheet. */
+function SideOnSample({ on, right = false }: { on: boolean; right?: boolean }): React.JSX.Element {
+  return (
+    <span data-side-on-sample={on ? 'window' : 'card'} aria-hidden className="contents">
+      <Win sideCard={!on} right={right} tabs><Words width="80%" /></Win>
+    </span>
   )
 }

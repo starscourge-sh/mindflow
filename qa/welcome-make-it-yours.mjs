@@ -4,9 +4,8 @@
 //      mistake, then “Skip this step”, which puts the usual back; sees the book set that way on “Your book is ready”,
 //      opens the book, and the book is set that way: the dark theme, a green book, no grain, bars a plain line.
 //   2. skips every step and gets the usual: Paper, the theme's own accent, grain on, Painted covers, torn edges,
-//      a plain line, the sidebar on the left, inset.
-// The sidebar's side and style are Settings' own (sidebarSide, sidebarOnWindow); what it holds is helper L's “Sidebar look”,
-// not on main yet, kept in memory only (lib/sidebar-looks.ts). TODO(helper L): once merged, check settings().sidebarLook.
+//      a plain line, the sidebar on the left, inset, every place in it (“Haligtree”).
+// The sidebar's three choices are Settings' own tiles (settings-show.tsx): sidebarLook, sidebarSide, sidebarOnWindow.
 //   qa/run-one.sh out-gate welcome-make-it-yours [QA_SHOTS=/some/folder]
 import { cpSync, mkdirSync, rmSync } from 'fs'
 import { join } from 'path'
@@ -106,7 +105,7 @@ async function openBook(h) {
     check('in green', (await shelf(h)).books.find((one) => one.current)?.color === 'green')
     check('with no grain on its frame', now.frameGrain === false && !(await h.evaluate(() => document.querySelector('[data-frame-grain]'))))
     check('and the rest as usual: Painted covers, torn, a plain line', now.coverStyle === 'painted' && now.coverTorn !== false && now.progressBars === 'line')
-    check('the sidebar on the right, as Settings\' “Sidebar side” would leave it', now.sidebarSide === 'right')
+    check('the sidebar on the right, as Settings\' “Sidebar side” would leave it; still inset, every place in it', now.sidebarSide === 'right' && now.sidebarOnWindow !== false && (now.sidebarLook ?? 'haligtree') === 'haligtree')
   } finally {
     await close()
   }
@@ -130,7 +129,7 @@ async function openBook(h) {
     check('Paper, as usual', (await h.evaluate(() => localStorage.getItem('theme') ?? 'paper')) === 'paper')
     check('the theme\'s own accent', ((await shelf(h)).books.find((one) => one.current)?.color ?? null) === null)
     check('grain on, Painted covers, torn edges, a plain line', now.frameGrain !== false && now.coverStyle === 'painted' && now.coverTorn !== false && now.progressBars === 'line')
-    check('the sidebar left and inset, everything in it', (now.sidebarSide ?? 'left') === 'left' && now.sidebarOnWindow !== false && (await h.evaluate(() => window.haligtreeSidebarHolds ?? 'everything')) === 'everything')
+    check('the sidebar left and inset, every place in it', (now.sidebarSide ?? 'left') === 'left' && now.sidebarOnWindow !== false && (now.sidebarLook ?? 'haligtree') === 'haligtree')
   } finally {
     await close()
     rmSync(second, { recursive: true, force: true })
