@@ -642,40 +642,8 @@ try {
       await wait(500)
       check(`4 “${name}”: the row of the task in a session has the dot, and it goes as the session is called off`, on && !(await box(dot(id))) && !!(await box(row(id))))
     }
-    // The Journal's day: whichever task its list shows first, given a kept session of 2:10 and one running for 3:10.
-    await go('day')
-    await wait(1500)
-    const name = await h.evaluate(() => [...document.querySelectorAll('li [data-task-tick]')].find((one) => one.getAttribute('aria-checked') !== 'true')?.closest('li')?.querySelector('[data-task-title]')?.textContent ?? null)
-    const J = name && (await v('tasks')).find((one) => one.status === 'open' && one.title.includes(name))
-    const dayRow = () => h.evaluate((name) => {
-      const li = [...document.querySelectorAll('li [data-task-tick]')].map((one) => one.closest('li')).find((one) => one?.querySelector('[data-task-title]')?.textContent === name)
-      if (!li) return null
-      li.scrollIntoView({ block: 'center' })
-      const dot = li.querySelector('[data-session-dot] .mf-listening')?.getBoundingClientRect()
-      const t = li.querySelector('[data-task-tick]').getBoundingClientRect()
-      const r = li.getBoundingClientRect()
-      return { dot: dot ? { x: dot.left, r: dot.right, y: dot.top + dot.height / 2, w: dot.width } : null, tick: { x: t.left, y: t.top + t.height / 2 }, meta: li.querySelector('[data-task-meta]')?.textContent ?? '', spent: li.querySelector('[data-task-spent]')?.textContent ?? null, row: [r.left, r.width, r.height].join(' '), name: li.querySelector('[data-task-title]').getBoundingClientRect().left }
-    }, name)
-    const dayBefore = await dayRow()
-    if (J) { await ran(J.id, 2 * MIN + 10_000); await ran(J.id, 3 * MIN, 'run', 25 * MIN); await nudge() }
-    const onDay = await dayRow()
-    const dayMinutes = J ? Math.round((await totalMs(J.id)) / MIN) : 0
-    check('4 the Journal\'s day: its row there has the dot in its margin, level with its tick, and the row did not move', !!onDay?.dot && onDay.dot.w === 6 && onDay.dot.x >= 2 && onDay.dot.r <= onDay.tick.x - 3 && Math.abs(onDay.dot.y - onDay.tick.y) < 2.5 && onDay.row === dayBefore.row && onDay.name === dayBefore.name && onDay.tick.x === dayBefore.tick.x, JSON.stringify({ name, onDay, dayBefore }))
-    check(`5 the Journal's day: 2:10 kept and 3:00 running more read “${length(dayMinutes)} …”, last in its small line`, !!onDay?.spent && dayMinutes >= 5 && (onDay.spent === `${length(dayMinutes)} so far` || onDay.spent.startsWith(`${length(dayMinutes)} of `)) && onDay.meta.endsWith(onDay.spent), JSON.stringify(onDay))
-    if (SHOTS) await shot('journal-day-light')
-    if (J) await v('session:end', (await running())?.id, '', false)
-    await wait(600)
-    const dayEnded = await dayRow()
-    check('4 the Journal\'s day: gone when the session ends, and the row did not move', !!onDay?.dot && !!dayEnded && !dayEnded.dot && dayEnded.row === onDay.row && dayEnded.tick.x === onDay.tick.x, JSON.stringify(dayEnded))
-    // Ticked there, the same row says its final time, without “so far”.
-    const tickAt = await h.evaluate((name) => { const li = [...document.querySelectorAll('li [data-task-tick]')].map((one) => one.closest('li')).find((one) => one?.querySelector('[data-task-title]')?.textContent === name); li?.scrollIntoView({ block: 'center' }); const r = li?.querySelector('[data-task-tick]').getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null }, name)
-    if (tickAt) await h.mouse.click(tickAt[0], tickAt[1])
-    await wait(900)
-    const doneRow = await dayRow()
-    check('9 a done task\'s row on the day\'s page says its final time the same way, without “so far”', !!doneRow?.spent && /^Done · /.test(doneRow.meta) && doneRow.spent.startsWith(`${length(dayMinutes)} of `) && !/so far/.test(doneRow.meta), JSON.stringify(doneRow))
-    if (SHOTS) await shot('journal-done-light')
-    if (tickAt) { await rest(); await h.mouse.click(tickAt[0], tickAt[1]) }
-    await wait(900)
+    // The Journal's day lists no tasks since 5 Dec (the owner: it read as a second Tasks). Today's row is walked in
+    // Tasks above, the day's “Done” in the Journal part below, and Home's “Next up” here.
     // Home's Next up: the dot on whichever task is first there.
     await go('home')
     await wait(1500)
