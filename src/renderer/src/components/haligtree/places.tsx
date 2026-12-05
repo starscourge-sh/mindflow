@@ -1,5 +1,5 @@
 import { type ComponentType, type CSSProperties, type RefAttributes } from 'react'
-import { Archive, Images, BookUser, Calendar, CalendarFold, CalendarRange, Compass, Flag, ListVideo, Newspaper, Bookmark, Sprout, type LucideIcon } from 'lucide-react'
+import { Archive, Images, BookUser, Waypoints, Calendar, CalendarFold, CalendarRange, Compass, Flag, ListVideo, Newspaper, Bookmark, Sprout, type LucideIcon } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { Switch } from '@/components/ui/switch'
 import { chime } from '@/lib/sound'
@@ -19,8 +19,8 @@ import TrashIcon from '@/components/ui/trash-icon'
 import RefreshIcon from '@/components/ui/refresh-icon'
 import EyeIcon from '@/components/ui/eye-icon'
 import HistoryCircleIcon from '@/components/ui/history-circle-icon'
-import LinkIcon from '@/components/ui/link-icon'
-import { BarChart3, Brain, FileText, Gem, History, House, Inbox, Link as Links, ListTodo as ListChecks, Orbit, Sun, Tag, Trash2 } from '@/components/ui/icons'
+import GraphIcon from '@/components/ui/graph-icon'
+import { BarChart3, Brain, FileText, Gem, History, House, Inbox, ListTodo as ListChecks, Orbit, Sun, Tag, Trash2 } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { SIDEBAR_SHAPE } from '../../../../main/sidebar-shape'
 import { num } from '../../../../main/dates'
@@ -83,7 +83,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   { id: 'sources', emoji: '👤', label: 'Sources', icon: BookUser, key: 'j', tint: 'blue', group: 'Library' },
   { id: 'stats', emoji: '📊', label: 'Stats', icon: BarChart3, alive: ChartBarIcon, key: 's', tint: 'blue', group: 'Library' },
   // Every note you have linked, as a map of dots and lines.
-  { id: 'map', emoji: '🗺️', label: 'Map', icon: Links, alive: LinkIcon, key: 'x', tint: 'purple', group: 'Library' },
+  { id: 'map', emoji: '🗺️', label: 'Map', icon: Waypoints, alive: GraphIcon, key: 'x', tint: 'purple', group: 'Library' },
   // Every picture, GIF, PDF and recording your notes keep, as a grid (media-view.tsx). G and the comma: every letter is taken.
   { id: 'media', emoji: '🖼️', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
   { id: 'discarded', emoji: '🗑️', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
