@@ -4802,6 +4802,8 @@ textarea[data-talking]::selection {
    page keeps a foot of its own (a note's bar, read mode's, the Map's: data-own-foot), never blurring one twice. */
 .mf-blur-edge.mf-blur-foot {
   z-index: 5;
+  /* Never under a panel docked at the pane's side (useClearOfFoot, blur-edge.tsx): it stops at the panel's edge. */
+  inset-inline: var(--mf-foot-left, 0px) var(--mf-foot-right, 0px);
   height: 2.5rem;
   background: linear-gradient(to top, color-mix(in oklab, var(--background) 70%, transparent), color-mix(in oklab, var(--background) 25%, transparent) 45%, transparent);
 }

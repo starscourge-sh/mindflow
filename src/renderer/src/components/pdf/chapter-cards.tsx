@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useClearOfFoot } from "@/components/haligtree/blur-edge"
 import { usePageLabel } from "./pdf-labels"
 import type { PDFDocumentProxy } from "pdfjs-dist"
 import { X } from "lucide-react"
@@ -95,9 +96,11 @@ export function ChapterCards({ doc, title, outline, page, marks, onKeep, onGo, o
     set(n, { state: "kept" })
     await onKeep(one.question.trim(), one.answer.trim(), one.page)
   }
+  const frame = useRef<HTMLDivElement>(null)
+  useClearOfFoot(frame)
   return (
     // Docked where Details opens, pushing the page aside, so the page a card comes from stays in sight beside it.
-    <div className="read-details-frame">
+    <div ref={frame} className="read-details-frame">
     <aside className="book-panel chapter-cards" aria-label={`Cards from ${named}`} data-chapter-cards={cards ? cards.length : "reading"}>
       <div className="book-panel-head chapter-cards-top">
       <div className="chapter-cards-head">

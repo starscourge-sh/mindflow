@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
+import { useClearOfFoot } from "@/components/haligtree/blur-edge"
 import { Kbd } from "@/components/ui/kbd"
 import { labelFor } from "./pdf-labels"
 import { Search } from "lucide-react"
@@ -74,10 +75,12 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
   const stacked = useMemo(() => stackedOf(marks), [marks])
   const book = useLive(readLibrary, [] as Book[]).find((one) => one.src === src)
   const [openedAt] = useState(() => new Date().toISOString())
+  const frame = useRef<HTMLDivElement>(null)
+  useClearOfFoot(frame)
   return (
     // A frame that does not scroll, for the way back up to sit on. The book's head (cover, title, the page bar) holds still;
     // only the lists under it scroll, each heading held at the top as its rows pass, the edges shaded where there is more.
-    <div className="read-details-frame">
+    <div ref={frame} className="read-details-frame">
     <aside className="read-details book-panel" aria-label="Details">
       <div className="book-panel-head">
         <BookHead cover={cover} title={title} author={author} pages={pages} bytes={book?.bytes ?? pdfBytes(src)} />

@@ -38,6 +38,51 @@ export function BlurEdge({ bar, hide, className, ...data }: { bar?: boolean; /**
   )
 }
 
+/** The panels docked at each pane's sides, and how much of the pane's foot each takes from the left and from the right. */
+const sides = new WeakMap<HTMLElement, Map<Element, { left: number; right: number }>>()
+const cutFoot = (card: HTMLElement): void => {
+  let left = 0
+  let right = 0
+  for (const one of sides.get(card)?.values() ?? []) (left = Math.max(left, one.left)), (right = Math.max(right, one.right))
+  // Set on the foot itself, never on the pane: a value set on the pane is handed down to everything in it.
+  const foot = card.querySelector<HTMLElement>(':scope > [data-pane-foot]')
+  if (!foot) return
+  if (left) foot.style.setProperty('--mf-foot-left', `${left}px`)
+  else foot.style.removeProperty('--mf-foot-left')
+  if (right) foot.style.setProperty('--mf-foot-right', `${right}px`)
+  else foot.style.removeProperty('--mf-foot-right')
+}
+
+/**
+ * A panel docked at a pane's side, down to its foot (the reader's Details and its cards from a chapter, Reading's book
+ * panel): the pane's own foot (PaneFoot) stops at its edge, so the panel's own foot (“Keep the 5 left”) is never drawn
+ * under the blur. Before, the blur ran the pane's whole width and softened the panel's foot line and button (the owner,
+ * 5 Dec: "ui bug, and its common"); a z-index on the panel could not lift it out, as the page round it is a layer of
+ * its own. Its width is read by the size watch (its own and the pane's), never on a render; its slide in moves
+ * nothing it measures.
+ */
+export function useClearOfFoot(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = ref.current
+    const card = el?.closest<HTMLElement>('[data-pane-card]')
+    if (!el || !card) return
+    const map = sides.get(card) ?? new Map<Element, { left: number; right: number }>()
+    sides.set(card, map)
+    const measure = (): void => {
+      const c = card.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      // Down to the pane's foot, and against one of its sides (its slide in shifts it a few px: an edge within 12).
+      const docked = el.offsetWidth > 0 && r.bottom >= c.bottom - 4
+      map.set(el, { left: docked && r.left <= c.left + 12 ? el.offsetWidth : 0, right: docked && r.right >= c.right - 12 ? el.offsetWidth : 0 })
+      cutFoot(card)
+    }
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    watch.observe(card)
+    return () => (watch.disconnect(), map.delete(el), cutFoot(card))
+  }, [ref])
+}
+
 /**
  * The pane's own foot: lists, grids and pages that run on under the window's foot blur out there, as a note's words
  * do under its bar, instead of stopping at a hard edge. Two light layers over the last 2.5rem, never moving (it sits

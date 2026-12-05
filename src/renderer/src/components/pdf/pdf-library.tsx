@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useClearOfFoot } from "@/components/haligtree/blur-edge"
 import { labelFor, pageParts } from "./pdf-labels"
 import { ProgressBar } from "@/components/haligtree/progress-bar"
 import { BookOpen } from "lucide-react"
@@ -232,8 +233,10 @@ function Inspector({ one, onOpen }: { one: Book; onOpen: () => void }): React.JS
     return () => void (live = false)
   }, [one.src, one.highlights])
   const linked = inNotes(cited).length
+  const self = useRef<HTMLElement>(null)
+  useClearOfFoot(self)
   return (
-    <aside className="book-panel pdf-inspector animate-in fade-in-0 duration-150 motion-reduce:animate-none" aria-label="About this book" data-inspector data-inspector-book={one.src}>
+    <aside ref={self} className="book-panel pdf-inspector animate-in fade-in-0 duration-150 motion-reduce:animate-none" aria-label="About this book" data-inspector data-inspector-book={one.src}>
       <div className="book-panel-head">
         <BookHead cover={cover} title={titleOf(one)} author={one.author} pages={one.pages} bytes={one.bytes} />
         <button type="button" className="pdf-inspector-open" onClick={onOpen}>

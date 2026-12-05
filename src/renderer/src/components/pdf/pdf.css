@@ -1378,9 +1378,9 @@ html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-c
 /* A PDF's or an article's Details, at the right of the pages, as a note's sit beside it. */
 .read-details-frame {
   position: relative;
-  /* Over the pane's foot blur (PaneFoot, z-index 5): the panel is solid, its own foot (Cards from this chapter's
-     "Keep the 5 left") never under the page's fade (the owner, 29 Nov: "its being covered by the blur"). */
-  z-index: 6;
+  /* The pane's foot blur (PaneFoot) stops at its edge (useClearOfFoot, blur-edge.tsx): its own foot (Cards from this
+     chapter's "Keep the 5 left") is never under it (the owner, 29 Nov and 5 Dec). A z-index here could not lift it
+     over the blur, which is drawn over the whole page the panel sits in. */
   display: flex;
   flex: none;
   min-height: 0;
