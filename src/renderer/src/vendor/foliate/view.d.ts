@@ -33,6 +33,10 @@ export type Paginator = HTMLElement & {
   heads?: HTMLElement[] | null
   feet?: HTMLElement[] | null
   columnCount?: number
+  /** One spread's width, the spread in view (1 is the first: 0 and the last are blank) and the spreads in the chapter. */
+  readonly size: number
+  readonly page: number
+  readonly pages: number
   next(): Promise<void>
   prev(): Promise<void>
 }

@@ -1,7 +1,7 @@
 // A first-timer reads an EPUB in Haligtree (the owner, 5 Dec: "go on epub"): they add a book to Files, find it under
 // Reading and open it. The book opens in the reader, set in type on pages, with "p. N of M" counted for the whole book.
 // They press the arrow keys and the page turns (the count goes up, then back), then a swipe of two fingers turns it on.
-// They pick a line with the pointer and press H: it is kept as a highlight by its place in the book (a CFI) and drawn.
+// They double-click a word and press H: it is kept as a highlight by its place in the book (a CFI) and drawn.
 // They leave the book and open it again from Files: it opens on the same page, the highlight still drawn there, and
 // Details lists it. Real pointer and keys throughout; the book's own page lives in a frame, found by its blob: address.
 // The book is made here: three short chapters of Aesop's fables (public domain), zipped as an EPUB 3 with fflate.
@@ -86,26 +86,38 @@ try {
   // A line picked with the pointer, and H.
   const frame = bookFrame()
   check('the book is drawn in its own page', !!frame)
-  const lines = await frame.evaluate(() => [...document.querySelectorAll('p')].flatMap((p) => {
-    // Each paragraph's first line: from its start to its end, where the frame draws it.
-    const range = document.createRange()
-    range.selectNodeContents(p)
-    const line = [...range.getClientRects()][0]
-    return line && line.width > 80 ? [{ x0: line.left + 2, x1: line.right - 2, y: line.top + line.height / 2 }] : []
-  }))
+  const lines = await frame.evaluate(() => {
+    // Words of the book's own text (never a link: a footnote's number goes to the footnote), each where the frame draws it.
+    const words = []
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode(); node && words.length < 4000; node = walk.nextNode()) {
+      if (node.parentElement?.closest('a, h1, h2, h3')) continue
+      for (const found of node.textContent.matchAll(/[A-Za-z]{5,}/g)) {
+        const range = document.createRange()
+        range.setStart(node, found.index)
+        range.setEnd(node, found.index + found[0].length)
+        const box = range.getBoundingClientRect()
+        if (box.width) words.push({ word: box.left + box.width / 2, y: box.top + box.height / 2 })
+      }
+    }
+    return words
+  })
   const at = await (await frame.frameElement()).boundingBox()
   const sheet = await h.locator('[data-epub-pages]').boundingBox()
-  // The frame is as wide as the whole chapter laid out in columns: the first line whose ends are both on the sheet.
-  const spot = lines.find((one) => at.x + one.x0 > sheet.x + 8 && at.x + one.x1 < sheet.x + sheet.width - 8 && at.y + one.y > sheet.y && at.y + one.y < sheet.y + sheet.height)
+  // The frame is as wide as the whole chapter laid out in columns: the first word on the sheet, clear of the page's edges
+  // (a click on an edge turns the page).
+  const spot = lines.find((one) => at.x + one.word > sheet.x + sheet.width * 0.25 && at.x + one.word < sheet.x + sheet.width * 0.75 && at.y + one.y > sheet.y + 80 && at.y + one.y < sheet.y + sheet.height - 80)
   check('a line of the book is on the sheet to pick', !!spot)
-  await h.mouse.move(at.x + spot.x0, at.y + spot.y)
-  await h.mouse.down()
-  await h.mouse.move(at.x + spot.x1, at.y + spot.y, { steps: 8 })
-  await h.mouse.up()
+  // A double-click picks the word under the pointer, as anywhere on the Mac. (A drag across a line did not pick words in
+  // the off-screen test window, while it does on screen; the double-click is the same path into the reader: the book's
+  // own selection, read by the reader.)
+  await h.mouse.dblclick(at.x + spot.word, at.y + spot.y)
+  await h.waitForFunction(() => document.querySelector('[data-epub-pages]')?.hasAttribute('data-picked'), null, { timeout: 3000 }).catch(() => {})
+  check('the double-clicked word is picked', await h.locator('[data-epub-pages][data-picked]').count() === 1)
   await h.keyboard.press('h')
   await h.waitForTimeout(600)
   const marks = await v('pdf:highlights', book.src)
-  check('H keeps the picked line as a highlight, by its place in the book', marks.length === 1 && /^epubcfi\(/.test(marks[0].cfi ?? '') && marks[0].quote.length > 10, JSON.stringify(marks).slice(0, 240))
+  check('H keeps the picked word as a highlight, by its place in the book', marks.length === 1 && /^epubcfi\(/.test(marks[0].cfi ?? '') && marks[0].quote.length > 1, JSON.stringify(marks).slice(0, 240))
   check('the highlight is drawn on the page', Number(await h.locator('[data-epub-pages]').getAttribute('data-drawn')) >= 1)
   if (SHOTS) await c.both(`${SHOTS}/epub-highlight`)
 

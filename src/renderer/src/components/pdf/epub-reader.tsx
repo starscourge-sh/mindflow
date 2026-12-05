@@ -22,7 +22,7 @@ import { PageLabel } from "./pdf-labels"
 import { ReadDetails } from "./pdf-details"
 import { LookUpCard, type LookedUpIn } from "./look-up"
 import { usePdfCover } from "./pdf-cover"
-import { offsetsIn, type PdfMark } from "./pdf-pages"
+import type { PdfMark } from "./pdf-pages"
 import { LOOKS, PAGE_COLOURS, usePageLook } from "./paper"
 import { epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
 import { num, plural } from "../../../../main/dates"
@@ -93,7 +93,7 @@ function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
   const height = SPACINGS.find((one) => one.id === reading.spacing)!.height
   return `${font?.faces ?? ""}
 @namespace epub "http://www.idpf.org/2007/ops";
-html { color-scheme: ${look === "dark" ? "dark" : "light"}; background: ${background} !important; color: ${foreground} !important; font-size: ${Math.round(reading.size * 100)}% !important; }
+html { --theme-bg-color: ${background}; color-scheme: ${look === "dark" ? "dark" : "light"}; background: ${background} !important; color: ${foreground} !important; font-size: ${Math.round(reading.size * 100)}% !important; }
 body { background: transparent !important; color: inherit !important; }
 body *:not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: color-mix(in srgb, currentColor 25%, transparent) !important; }
 ${font ? `body, body :is(p, div, span, li, blockquote, dd, dt, td, th, h1, h2, h3, h4, h5, h6, em, i, b, strong, cite, small, a) { font-family: ${font.family} !important; }` : ""}
@@ -114,6 +114,20 @@ const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] 
 /** The book's title as its package names it: a plain title, or the first of its languages'. */
 const titleOf = (title: unknown): string => (typeof title === "string" ? title : title && typeof title === "object" ? String(Object.values(title)[0] ?? "") : "")
 const nameOf = (one: unknown): string => (typeof one === "string" ? one : one && typeof one === "object" ? titleOf((one as { name?: unknown }).name) : "")
+
+/**
+ * How far into its chapter's file a place is, as a share: the pages are counted by the chapters' file sizes (1,500
+ * bytes a page), so a place counts by the file before it too (its markup and all), never by its words alone, or a
+ * chapter heavy with markup would put a highlight pages before where the bar says it is.
+ */
+function markupShare(doc: Document, node: Node, offset: number): number {
+  const before = doc.createRange()
+  before.setStart(doc.documentElement, 0)
+  before.setEnd(node, offset)
+  const box = doc.createElement("div")
+  box.appendChild(before.cloneContents())
+  return Math.min(1, box.innerHTML.length / Math.max(1, doc.documentElement.outerHTML.length))
+}
 
 /**
  * An EPUB, read in the reader the PDFs have: the book set in type and laid out to the pane as a printed book is, one
@@ -174,7 +188,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     void call("home:opened", "pdf", pdfFocus(src, name))
   }, [src, name])
 
-  /** The counted page a place in a chapter falls on: its share of the book, by the chapters' sizes and its share of its chapter's words. */
+  /** The counted page a place in a chapter falls on: its share of the book, by the chapters' sizes and its share of its chapter's file. */
   const pageOf = useCallback((index: number, share: number): number => {
     const v = view.current
     const fractions = v?.getSectionFractions() ?? []
@@ -294,11 +308,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           const spot = doc ? found.anchor(doc) : null
           const body = doc?.body
           if (body && spot) {
-            const before = doc.createRange()
-            before.setStart(body, 0)
-            if (spot instanceof Element) before.setEndBefore(spot)
-            else before.setEnd(spot.startContainer, spot.startOffset)
-            share = before.toString().length / Math.max(1, body.textContent?.length ?? 1)
+            share = "closest" in spot ? markupShare(doc, spot.parentNode!, [...spot.parentNode!.childNodes].indexOf(spot)) : markupShare(doc, spot.startContainer, spot.startOffset)
           }
         }
         out.push({ ...one, page: pageOf(found.index, share) })
@@ -359,7 +369,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const goTo = (target: string): void => void view.current?.goTo(target)
 
   // Picked words in the book: the reader's menus and keys act on them.
-  type Pick = { quote: string; cfi: string; index: number; start: number; end: number; share: number; x: number; y: number; bottom: number; sentence: string }
+  type Pick = { quote: string; cfi: string; index: number; start: number; end: number; share: number; page: number; x: number; y: number; bottom: number; sentence: string }
   const [picked, setPicked] = useState<Pick | null>(null)
   const pickedNow = useRef(picked)
   pickedNow.current = picked
@@ -371,6 +381,23 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const box = main.current?.getBoundingClientRect()
     return { x: x + (frame?.left ?? 0) - (box?.left ?? 0), y: y + (frame?.top ?? 0) - (box?.top ?? 0) }
   }
+  /**
+   * The counted page words on the open pages fall on, by the same sum the bar's "p. N" is: the spread they are drawn
+   * in, as a share of the chapter, the chapters' sizes before it, 1,500 bytes a page; on the right of two pages, one more.
+   */
+  const livePage = (doc: Document, index: number, range: Range): number => {
+    const v = view.current
+    const r = v?.renderer
+    const frame = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect()
+    if (!v || !r || !frame || !r.size || r.pages < 3) return 0
+    const host = r.getBoundingClientRect()
+    const x = frame.left + range.getBoundingClientRect().left - (host.left + (host.width - r.size) / 2)
+    const spread = r.page + Math.floor(x / r.size)
+    const sizes = v.book.sections.map((one) => (one.linear !== "no" && one.size > 0 ? one.size : 0))
+    const before = sizes.slice(0, index).reduce((sum, one) => sum + one, 0)
+    const right = (r.feet?.length ?? 1) > 1 && x - Math.floor(x / r.size) * r.size > r.size / 2 ? 1 : 0
+    return Math.floor((before + ((spread - 1) / (r.pages - 2)) * (sizes[index] ?? 0)) / 1500) + 1 + right
+  }
   /** Each chapter's page, as it is laid out: its words picked, its keys, its right click, a swipe and the edges' clicks. */
   const wire = ({ doc, index }: { doc: Document; index: number }): void => {
     doc.addEventListener("selectionchange", () => {
@@ -380,17 +407,24 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       const range = chosen.getRangeAt(0)
       const quote = range.toString().replace(/\s+/g, " ").trim()
       if (!quote) return setPicked(null)
-      const { start, end } = offsetsIn(doc.body, range)
+      // Where the words sit in the chapter's text, counted in the chapter's own page (a range of the reader's page cannot reach into the frame's).
+      const before = doc.createRange()
+      before.setStart(doc.body, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      const start = before.toString().length
+      const end = start + range.toString().length
       const rect = range.getBoundingClientRect()
       const top = fromFrame(doc, rect.left + rect.width / 2, rect.top)
-      const block = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest("p, li, blockquote, h1, h2, h3, h4, h5, h6, td, dd, figcaption")
+      // The frame's nodes are of its own window: asked by their kind, never `instanceof` the reader's Element.
+      const node = range.startContainer
+      const block = (node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)?.closest("p, li, blockquote, h1, h2, h3, h4, h5, h6, td, dd, figcaption")
       const text = (block?.textContent ?? quote).replace(/\s+/g, " ")
       const atWords = text.indexOf(quote)
       let from = 0
       for (const match of text.slice(0, Math.max(0, atWords)).matchAll(/[.!?]\s/g)) from = match.index! + 1
       const stop = /[.!?](?=\s|$)/.exec(text.slice(atWords + quote.length))
       const sentence = atWords < 0 ? quote : text.slice(from, stop ? atWords + quote.length + stop.index + 1 : undefined).trim()
-      setPicked({ quote, cfi: v.getCFI(index, range), index, start, end, share: start / Math.max(1, doc.body.textContent?.length ?? 1), x: top.x, y: top.y, bottom: fromFrame(doc, 0, rect.bottom).y, sentence })
+      setPicked({ quote, cfi: v.getCFI(index, range), index, start, end, share: markupShare(doc, range.startContainer, range.startOffset), page: livePage(doc, index, range), x: top.x, y: top.y, bottom: fromFrame(doc, 0, rect.bottom).y, sentence })
     })
     doc.addEventListener("keydown", (event) => keyNow.current(event))
     // A swipe of two fingers turns the page once per swipe: a new swipe starts after a pause in the wheel's stream.
@@ -433,7 +467,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
 
   /** Where the picked words come from, as a gem and a citation name them: the book, its chapter, and the page. */
   const whereOf = (pageAt: number): string => [title, chapter].filter(Boolean).join(": ") + (pageAt ? `, p. ${pageAt}` : "")
-  const pickedPage = (one: Pick): number => pageOf(one.index, one.share)
+  const pickedPage = (one: Pick): number => one.page || pageOf(one.index, one.share)
   const gemOf = (one: { id: string; quote: string; cfi: string; page: number }): Promise<string> =>
     call<string>("gem:from", `${one.quote}\n\n[${whereOf(one.page).replace(/[[\]]/g, "\\$&")}](${epubLink(src, name, one.page, one.cfi, one.id)})`, { attribution: author || null, medium: title, passage: `p. ${one.page}`, kind: "quote" })
   const [whyFor, setWhyFor] = useState<{ id: string; x: number; y: number; bottom?: number } | null>(null)
@@ -669,7 +703,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           )}
           <ContextMenu onOpenChange={(open) => !open && setHit(null)}>
             <ContextMenuTrigger asChild>
-              <div ref={host} className="epub-reader-pages" data-epub-pages="" />
+              <div ref={host} className="epub-reader-pages" data-epub-pages="" data-picked={picked ? "" : undefined} />
             </ContextMenuTrigger>
             <ContextMenuContent>
               {hit && (
