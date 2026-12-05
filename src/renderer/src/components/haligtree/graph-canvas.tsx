@@ -317,7 +317,27 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     type Shades = { base: string; light: string; rim: string; ring: string }
     let shades = new Map<string, Shades>()
     let edge = '', lit = '', glow = '', arrow = '', ring = '', text = '', quiet = '', font = '', style: Style = 'soft', brutal = false, dark = false
+    // The page's own paper grain (main.css --cal-grain, the Calendar's and the readers' desk's: dark specks on a light
+    // page, light on a dark one), made into a pattern once a theme, for the groups' washes (the owner, 6 Dec: "can we
+    // add some grain to those islands?").
+    let grain: CanvasPattern | null = null
+    let grainAsked: HTMLImageElement | null = null
+    const grainFor = (): void => {
+      grain = null
+      const url = getComputedStyle(document.documentElement).getPropertyValue('--cal-grain').match(/url\("(.*)"\)/)?.[1]
+      if (!url) return
+      const picture = (grainAsked = new Image())
+      picture.onload = () => {
+        // A map closed before its grain came, or a theme changed since: nothing to draw it on.
+        if (!el.isConnected || picture !== grainAsked) return
+        grain = screenContext.createPattern(picture, 'repeat')
+        layerVersion++
+        redraw()
+      }
+      picture.src = url
+    }
     const colours = (): void => {
+      grainFor()
       shades = new Map()
       edge = resolve('color-mix(in oklab, var(--foreground) 13%, transparent)')
       lit = resolve('color-mix(in oklab, var(--foreground) 68%, transparent)')
@@ -784,9 +804,16 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const grown = growing ? Math.max(0, Math.min(1, (now - began) / Math.max(1, arriving - began))) : 1
       // Only from far off, where they say where the groups are; close up they fade away.
       const afar = Math.max(0, Math.min(1, (1.4 * fitK - view.k) / (0.7 * fitK)))
+      // Its grain stays the page's size whatever the zoom: the pattern drawn in screen pixels, not the map's units.
+      grain?.setTransform(context.getTransform().inverse().scale(dpr))
       for (const wash of afar && cut === null ? washOf() : []) {
         context.globalAlpha = (dark ? 0.045 : 0.03) * faded * grown * afar
         context.fillStyle = wash.colour
+        context.fill(wash.path)
+        if (!grain) continue
+        // Subtle: on a light page the dark specks read heavier than light ones on a dark page, so they go at under half.
+        context.globalAlpha = (dark ? 0.6 : 0.22) * faded * grown * afar
+        context.fillStyle = grain
         context.fill(wash.path)
       }
       context.strokeStyle = edge
