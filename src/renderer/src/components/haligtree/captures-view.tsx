@@ -758,7 +758,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {/* The kinds on their own line (wrapping when they must), which tasks show on the Task chip itself: nothing cut in half. */}
             <div className="list-out w-full empty:hidden">{chips}</div>
             {taskChoice && (
-              <span data-task-choice className={`flex h-6 shrink-0 items-center rounded-full border pl-2.5 text-xs transition-[border-color,color] duration-80 ${CHIP_QUIET}`}>
+              // A box with a border, first on its line: on the box edge with the kind chips and the islands, its words
+              // inside it on the ink edge (it stood on the ink edge, 8px in from every other box on the page).
+              <span data-task-choice style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }} className={`flex h-6 shrink-0 items-center rounded-full border pl-2.5 text-xs transition-[border-color,color] duration-80 ${CHIP_QUIET}`}>
                 <TASK_KIND.icon className="mr-1.5 size-3.5" style={{ color: TASK_KIND.tint }} />Tasks{taskChoice}
               </span>
             )}
