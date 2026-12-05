@@ -217,8 +217,12 @@ export function WrapTicket({ id, title, figure, width }: { id: string; title: st
     return () => void (live = false)
   }, [face])
   return (
+    // The foil moves under the pointer and settles, never on its own: drifting, it drew its WebGL card every frame for as
+    // long as the ticket showed (Home and the sidebar at once), the one thing on Home that drew every frame, while
+    // Continue reading's covers came up blank and the GPU said "ProduceSkia ... non-existent mailbox" every 50 ms
+    // (the owner, 6 Dec). The ticket's own float (mf-ticket-float) keeps it alive.
     <div data-wrap-ticket={id} className={`transition-opacity duration-200 ease-in-out ${drawn ? 'opacity-100' : 'opacity-0'} ${still() ? '' : 'mf-ticket-float'}`} style={{ width, aspectRatio: '600 / 372' }}>
-      <HoloCard image={face} alt={`${title}: ${figure}`} width={width} style={{ '--hc-ratio': 600 / 372 } as CSSProperties} radius={0} frame={0} preset={FOILS[seed % FOILS.length]} intensity={0.22} edgeSparkle={0.35} glare={0.3} tiltMax={12} hoverScale={1.03} />
+      <HoloCard image={face} alt={`${title}: ${figure}`} width={width} style={{ '--hc-ratio': 600 / 372 } as CSSProperties} radius={0} frame={0} preset={FOILS[seed % FOILS.length]} intensity={0.22} edgeSparkle={0.35} glare={0.3} tiltMax={12} hoverScale={1.03} idle={false} />
     </div>
   )
 }
