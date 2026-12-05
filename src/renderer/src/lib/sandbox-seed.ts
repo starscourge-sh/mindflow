@@ -69,14 +69,13 @@ import { saveThree } from '@/components/haligtree/day-list'
 import { APP_NAME } from '../../../main/name'
 
 /**
- * What the sandbox holds when it opens: about fifty examples, each teaching
- * one thing Haligtree does, in the voice of Nisaba, the Sumerian goddess of
- * writing and keeper of the scribes' tablets.
+ * What the sandbox holds when it opens: a real person's book, their pop
+ * culture, public-domain reading and Renaissance art, in their own words.
  *
- * Every rule of the sandbox's writing is here in one place: each note says
- * the one thing it teaches on its first lines, then a "Try it" line asking
- * you to do it right there. The film, myth and history are only the examples;
- * take the reference away and the note still teaches. Copyrighted works get a
+ * Every rule of the sandbox's writing is here in one place: the person's notes,
+ * quotes and gems never teach the app. How-to text lives only in the app's own
+ * note, "Start here", signed by Nisaba, the Sumerian goddess of writing, whose
+ * "Things to try" walks through their notes one at a time. Copyrighted works get a
  * name or a phrase, never a passage; Homer (Butler, 1900), Marcus Aurelius
  * (Long, 1862), Leonardo (Richter, 1883) and Vasari (de Vere, 1912) are
  * public domain, each line checked against that edition's text.
@@ -251,6 +250,23 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   const gandalf = await call<string>('promote', gandalfCapture, 'Written in a tent on campaign, to himself. Not a sermon: a reminder for an ordinary Tuesday.')
   gems++
 
+  // Lines kept this week from what they are reading now, all public domain (each checked against its first edition):
+  // the top of their Gems page is their own reading, never the app's lessons.
+  const fromBook = async (who: string, where: string, line: string, mine: string, n: number, time: string): Promise<string> => {
+    const id = await capture({ kind: 'quote', attribution: who, medium: where }, at(-n, time))
+    await write(id, line)
+    gems++
+    return call<string>('promote', id, mine)
+  }
+  const walden = await fromBook('Henry David Thoreau', 'Walden, Where I Lived, and What I Lived For (1854)',
+    'I went to the woods because I wished to live deliberately, to front only the essential facts of life, and see if I could not learn what it had to teach, and not, when I came to die, discover that I had not lived.',
+    'He walked into the village every day or two, and says so. Deliberate, not heroic: that part I can copy.', 1, '21:40')
+  const eyre = await fromBook('Jane Eyre', 'Jane Eyre, chapter 23 (1847)',
+    'I am no bird; and no net ensnares me: I am a free human being with an independent will, which I now exert to leave you.',
+    'Said in the orchard at night, to the man she loves. She means every word, and a page later he asks her to marry him.', 3, '22:10')
+  const emerson = await fromBook('Ralph Waldo Emerson', 'Self-Reliance (1841)',
+    'A foolish consistency is the hobgoblin of little minds, adored by little statesmen and philosophers and divines.',
+    'Everyone quotes it without "foolish". With it, it is a much kinder line.', 4, '07:35')
   // A card with a history: reviewed three times over three weeks, due again today.
   const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
   await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
@@ -271,9 +287,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // Cards written inside a note: every line with a question, two colons and an answer is a card of its own.
   const kepler = await capture({}, at(-3, '20:10'))
   await write(kepler, `
-Kepler's three laws, for the #astrophysics exam. A line written as a question, two colons and its answer is a review card of its own, marked at its end.
-
-**Try it:** add a line of your own the same way, then find it in Review, where R opens this note at that line.
+Kepler's three laws, for the #astrophysics exam. He threw out the circle after years of Tycho's numbers, and Mars finally fit.
 
 - First law :: Every planet moves in an ellipse, with the Sun at one focus.
 - Second law :: A line from the Sun to a planet sweeps out equal areas in equal times.
@@ -296,10 +310,6 @@ Kepler's three laws, for the #astrophysics exam. A line written as a question, t
   await call('item:save', article, {
     title: "Mnemosyne's problem: how memory fades",
     body: doc(`
-A page is your own writing, made from things you kept. It links to them, and they link back.
-
-**Try it:** press ⌘K and type *study* to find the task this page made, then tick it off.
-
 ![A Greek marble head of a woman, 425 to 400 BC](${head})
 
 *A Greek marble head, 425 to 400 BC. The Met, open access.*
@@ -407,9 +417,7 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   // A task to practise a focus session on, its notes saying how.
   const voightKampff = await task('Run the Voight-Kampff test today')
   await call('task:save', voightKampff, { notes: doc(`
-A focus session is a timer on one task: a goal, how long, and a small clock that floats over everything until you are done. When it ends, it asks how it went.
-
-**Try it:** under “Sessions”, beside these notes, choose “Start a focus session”. 25 minutes is already filled in; press ↵.
+The tortoise question first. Watch the eyes, not the answers, and keep the tea well away from the desk this time.
 `) })
   // A study task, made from the article.
   await call('study', article, 'Study the forgetting curve this week')
@@ -429,15 +437,14 @@ A focus session is a timer on one task: a goal, how long, and a small clock that
   const line = (text: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text }] })
   await window.api.captures.save(saturday, { fetched: true, body: { type: 'doc', content: [
     { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Saturday saturday' }] },
-    line('Made tasks from this note: each line is ticked with its task, here or in Today.'),
+    line('The week’s errands, before the shops shut.'),
     { type: 'taskList', content: [
       { type: 'taskItem', attrs: { checked: false, taskId: linked[0] }, content: [line('Pick up the suit from the cleaners')] },
       { type: 'taskItem', attrs: { checked: true, taskId: linked[1] }, content: [line('Buy a new Rubik’s cube')] },
       { type: 'taskItem', attrs: { checked: false, taskId: linked[2] }, content: [line('Post the letter to Mrs Hudson')] }
     ] },
-    line('Still plain lines:'),
-    { type: 'bulletList', content: ['Return the hired tuxedo', 'Get the piano tuned', 'Collect the photos'].map((text) => ({ type: 'listItem', content: [line(text)] })) },
-    { type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: 'Try it:' }, { type: 'text', text: ' select the three plain lines and choose “3 tasks” in the bar that comes up.' }] }
+    line('And if there is time:'),
+    { type: 'bulletList', content: ['Return the hired tuxedo', 'Get the piano tuned', 'Collect the photos'].map((text) => ({ type: 'listItem', content: [line(text)] })) }
   ] } })
 
   // --- projects, as Todoist keeps them: where a task lives, each with a colour and an icon, one inside another ----------
@@ -491,7 +498,7 @@ This is someone else's book: their reading, films, questions, tasks and goals. L
 
 Five thousand years ago, scribes in Sumer pressed lists into clay: grain, beer, debts, and later the first stories. In Sumerian, *an-ki*, heaven and earth, meant everything there is. ${APP_NAME}'s aim is smaller: everything you noticed.
 
-Every note here teaches one thing, and asks you to try it.
+The notes are theirs, in their own words. How to use ${APP_NAME} is here, in this note: its last part, “Things to try”, goes through their book one note at a time.
 
 [TOC]
 
@@ -537,6 +544,36 @@ A link can land partway down a note: ${link(prestige, 'Every great trick has thr
 
 **Try it:** click it. To make your own, type \`@\` and a note's name, then \`#\` to pick one of its headings.
 
+## Things to try
+
+Each of these is done on one of their notes. Open it from the link, do the one thing, and come back.
+
+- **Cards in a line.** In ${link(kepler, "Kepler's three laws")}, a line written as a question, two colons and its answer is a review card of its own. Add a line the same way, then find it in Review, where R opens the note at that line.
+- **Sums that answer.** In ${link(kessel, 'Kessel Run maths')}, a line ending in = shows its answer, faint, with units and money converted. Put the caret at the end of one and press Tab to write the answer in.
+- **Keeping a quote.** Find ${link(napoleon, 'the Napoleon quote')} in the Inbox list and press P. ${APP_NAME} asks what it means to you first: a quote kept with nothing of yours beside it is one you collected, not one you understood.
+- **Keeping a word.** Find ${link(apophenia, 'Apophenia')} in the Inbox list and press P: it comes back in Review, the word on the front and its meaning behind.
+- **A link as a card.** Paste any link into a note, on a line of its own, and it becomes a card like ${link(blueDot, 'The Pale Blue Dot')}, kept so it works offline.
+- **Mining a long quote.** In ${link(odyssey, 'the opening of the Odyssey')}, select one sentence and choose “Gem” in the bar that appears. It is kept on its own, and the long quote steps aside.
+- **Looking closely.** In ${link(leonardo, "Leonardo's notebooks")}, click a picture and press Space. Space again puts it back.
+- **Everything a note can hold.** In ${link(endurance, 'Mission log, Endurance')}, type / on an empty line: callouts, code, columns and more. @ links a note and # tags it, without leaving the line.
+- **Folding.** In ${link(prestige, 'Every great trick has three acts')}, point at a heading and click the arrow beside it, or press ⌘K and choose “Fold every heading”. Folds are remembered for each note.
+- **A capture becomes a task.** Open ${link(totem, 'Take the Ring to Mordor')} and choose “Make it a task”, or press T on it while you decide (⌘K, then “Decide”).
+- **Private, and safe mode.** ${link(bit, 'A note tagged #bit')} starts private: blurred in lists until you point at it. Press ⌥⌘S in any ${APP_NAME} window and the stickies, favorites and hints leave the screen; press it again to bring them back.
+- **A book's details.** Open the details of ${link(book, 'The Odyssey')} and set it to “Finished”: a place for what you will keep from it appears. ${link(dune, 'Dune')} keeps who wrote it and where they heard of it, the two things forgotten first.
+- **The outline.** In ${link(duneNotes, 'Dune, as I read it')}, press ⇧⌘O, pick Book Three with the arrows and press ↵.
+- **Finding a book by its lines.** Press ⌘K and type *Dorian*: ${link(dorian, 'the book')} and the line kept from it come up together.
+- **Checking back.** ${link(walk, 'The ten-minute walk')} comes back on its day to ask what they found: set its outcome in a line or two. ${link(hal, 'HAL or TARS')} keeps its call in a table: click in it and press Tab to go cell to cell.
+- **Reminders.** ${link(wolf, 'Call Mr Wolf')} joins Favorites tomorrow at 9:00. Set one on any note with “Remind me…”, in its details.
+- **Stuck to the desktop.** Right-click ${link(team, 'The road to Mordor')} and choose “Stick on the desktop”: it stays on every Space, and its boxes tick from there.
+- **Lines into tasks.** In ${link(saturday, 'Saturday saturday')}, select the three lines under “And if there is time” and choose “3 tasks” in the bar. Each line is then ticked with its task, here or in Today.
+- **Tasks in plain words.** Press G then T for Today, press A, and type *feed the cat tomorrow 8am*: the date comes out of the words. Tick it off with its circle, or press E on it.
+- **A focus session.** In Today, open *Run the Voight-Kampff test*, and under “Sessions” choose “Start a focus session”. 25 minutes is filled in; press ↵.
+- **A page from what you kept.** ${link(article, "Mnemosyne's problem", 'article')} is writing made from kept things, linked both ways. Press ⌘K and type *study* to find the task it made, then tick it off.
+- **Reading closely.** In *The creature's three books*, under Writing, select a few words and press ⌘⇧H to highlight them, or type “/” and choose “Cite a source”.
+- **The day's page.** Open today's page, write one line about how the day went, then tick “Mark looked back”.
+- **Pictures no note holds.** A picture taken out of a note is not lost: open Files and choose “Unlinked” to keep it or move it to the Bin.
+- **The Bin.** ${link(pitch, 'A pitch in the Bin')} is not deleted: everything in the Bin waits there, to bring back whenever you like.
+
 *Nisaba, keeper of the tablets*
 `)
   await call('pin', 'captures', start, true)
@@ -544,21 +581,15 @@ A link can land partway down a note: ${link(prestige, 'Every great trick has thr
   await write(errands, `
 Tasks, said in plain words
 
-Write a task the way you would say it, and the date comes out of the words: *call Mr Wolf tomorrow 9am*, *send the budget by Friday*, *chip at the wall every day*.
+What finally worked: write a task the way I would say it out loud. *Call Mr Wolf tomorrow 9am.* *Send the budget by Friday.* *Chip at the wall every day.* The date takes care of itself.
 
-**Try it:** press G then T for Today, press A, and type *feed the cat tomorrow 8am*. Then tick a task off with its circle, or press E on it.
-
-Some days read better written out: click the space under Today’s list and write the day as a list, one task a line, the most important first.
-
-Today is what is due now. Week lays the next seven days side by side, Upcoming lists everything with a date ahead, and Routines hold what comes round again. In Today, open *Run the Voight-Kampff test* to try a focus session.
+Some days read better written out as a list, the most important thing first. Most days, three things is plenty.
 `)
 
   await write(hal, `
 Which AI flies the ship: HAL or TARS?
 
-A Check back: a date, then a question back to you. Under the title it keeps the call, what would reopen it, and the day it asks whether the call still holds.
-
-**Try it:** click in the table and press Tab to go cell to cell. Tab in the last cell adds a row.
+Settled over film night, with a table, as all serious questions should be.
 
 | | HAL 9000 | TARS |
 |---|---|---|
@@ -578,9 +609,7 @@ A Check back: a date, then a question back to you. Under the title it keeps the 
   await write(kessel, `
 Kessel Run maths
 
-A line ending in = shows its answer, faint. Name a number once and use it below. Units and money convert as you type.
-
-**Try it:** put the caret at the end of any line ending in = and press Tab to write the answer in.
+Checking the boasts.
 
 run = 12 parsec
 
@@ -598,13 +627,11 @@ royale = 4.50 EUR
 
 4 * royale in USD =
 
-A Royale with Cheese, four times, in dollars. Money needs the internet once a day for its rates; the rest works offline.
+A Royale with Cheese, four times, in dollars. Still cheaper than the cinema.
 `)
 
   await write(napoleon, `
 Never interrupt your enemy when he is making a mistake.
-
-**Try it:** find it in the Inbox list and press P to keep it. ${APP_NAME} asks what it means to you first: a quote kept with nothing of yours beside it is one you collected, not one you understood.
 `)
 
   await write(blueDot, `
@@ -618,25 +645,19 @@ host: en.wikipedia.org
 image: ${dot}
 \`\`\`
 
-A link becomes a card like this one, picture and all, kept with your notes so it works offline. Sagan's point about this picture, in two words: be kind.
-
-**Try it:** paste any link into a note, on a line of its own.
+Sagan's point about this picture, in two words: be kind. Everyone who ever lived, on less than a pixel.
 `)
 
   await write(apophenia, `
 Apophenia: seeing patterns in noise.
 
-A word keeps its meaning and an example. Keep it and it comes back in Review as a card: the word on the front, the meaning behind.
-
-**Try it:** find it in the Inbox list and press P.
+Heard it on a podcast about conspiracy theories, then saw a face in my toast the next morning.
 `)
   await field(apophenia, 'definition', 'Seeing meaningful patterns in random things.')
   await field(apophenia, 'example', 'Faces in clouds; a model that finds a cat in static.')
 
   await write(odyssey, `
 Tell me, O muse, of that ingenious hero who travelled far and wide after he had sacked the famous town of Troy. Many cities did he visit, and many were the nations with whose manners and customs he was acquainted; moreover he suffered much by sea while trying to save his own life and bring his men safely home; but do what he might he could not save his men, for they perished through their own sheer folly in eating the cattle of the Sun-god Hyperion; so the god prevented them from ever reaching home.
-
-A long quote is a passage you mean to mine. **Try it:** select one sentence and choose “Gem” in the bar that appears. It is kept on its own, and once something is lifted out, the long quote steps aside.
 
 ![A clay plaque from Melos showing Odysseus|360](${plaque})
 
@@ -647,10 +668,6 @@ A long quote is a passage you mean to mine. **Try it:** select one sentence and 
 
   await write(leonardo, `
 Leonardo's notebooks
-
-Pictures sit in a note at any size, each with a caption under it.
-
-**Try it:** click a picture and press Space to look at it closely. Space again puts it back.
 
 He filled thousands of pages, and about 7,000 survive, most written right to left, in mirror writing.
 
@@ -670,9 +687,7 @@ He filled thousands of pages, and about 7,000 survive, most written right to lef
   await write(endurance, `
 Mission log, Endurance
 
-Type / on an empty line for everything a note can hold. A few of them, ready made:
-
-**Try it:** put the caret on the empty line at the end and type /.
+Watched it again with the sound up. Notes for next time.
 
 > [!warning] Murphy's law
 > Anything that can happen, will happen. Cooper named his daughter after it, and meant it kindly.
@@ -697,58 +712,42 @@ Ice clouds, and data that was too good to be true.
 
 <!-- /columns -->
 
-Link a note with @ as in ${link(top, 'Is the top still spinning?', 'question')}, without leaving the line, and tag with # as in #interstellar. Vim keys are there too, off to start with: Settings, Writing.
+Same director as the spinning top: ${link(top, 'Is the top still spinning?', 'question')} #interstellar
 
 `)
 
   await write(prestige, `
 Every great trick has three acts
 
-A heading folds away everything under it, so a long note reads as its outline.
-
-**Try it:** point at a heading and click the arrow beside it. Or press ⌘K and choose “Fold every heading”.
-
 ## The Pledge
 
 The magician shows you something ordinary: a deck of cards, a bird, a man. He asks you to look it over, to see that it is real and unaltered and normal. Nobody ever does look closely, and that is the first part of the trick.
-
-Notes are like this too. A heading looks like a label, and it is a handle: everything under it moves with it, and folds with it.
 
 ## The Turn
 
 Then the ordinary thing does something extraordinary. The bird is gone, the cage folded flat in his hands. You look for the secret, and you will not find it, because you are not really looking: you want to be fooled.
 
-Fold this section and the page is suddenly short. Unfold it and every word is back where it was. Folding never changes the note, only how much of it you see.
-
 ## The Prestige
 
 Making something disappear is not enough; you have to bring it back. The bird returns, and everyone claps, and nobody asks what happened to the first bird.
-
-Folds are remembered for each note, so a long page opens the way you left it.
 `)
 
   await write(totem, `
 Take the Ring to Mordor #quest
 
-Anything you catch can become a task, and the task remembers where it came from.
-
-**Try it:** open this and choose “Make it a task”, or press T on it while you decide (⌘K, then “Decide”).
+One does not simply walk in. Pack second breakfast.
 `)
 
   await write(bit, `
 There's no place like 127.0.0.1 #bit
 
-Tagged #bit (a joke, a line for later), a note starts private: blurred in lists until you point at it, and never brought up unasked.
-
-**Try it:** press ⌥⌘S for safe mode, in any Haligtree window, and watch the stickies, favorites and hints leave the screen. Press it again to bring them all back.
+For the leaving card. Only funny to people who have read a router's manual.
 `)
 
   await window.api.captures.save(book, { body: stuck(doc(`
 The Odyssey #book
 
-Tagged #book, a note keeps where you are with a book and what you made of it. This one feeds ${link(homer, 'a goal to read all 24 of its books', 'goal')} and ${link(odyssey, 'a passage from Book 1')}.
-
-**Try it:** open its details and set it to “Finished”: a place for what you will keep from it appears.
+Butler's prose translation, a book a week. Reading it for ${link(homer, 'all 24 books', 'goal')}, from ${link(odyssey, 'the opening')} on.
 `), 'The Odyssey', { src: plaqueSticker, x: 250, y: -46, w: 112, r: 4.5 }), fetched: true })
   await field(book, 'status', 'Reading')
   await field(book, 'rating', 5)
@@ -756,9 +755,7 @@ Tagged #book, a note keeps where you are with a book and what you made of it. Th
   await write(walk, `
 Does a ten-minute walk shrink the 3pm slump?
 
-A Check back: tried for two weeks, started five days ago, and on its day it comes back to ask what you found.
-
-**Try it:** set its outcome when it comes back, in a line or two.
+Trying it for two weeks: ten minutes round the block after lunch, every working day. Five days in, the slump comes later but still comes.
 `)
   await field(walk, 'ask', 'Is the afternoon better with a short walk after lunch?')
   await field(walk, 'back', at(9, '12:00'))
@@ -766,9 +763,7 @@ A Check back: tried for two weeks, started five days ago, and on its day it come
   await write(wolf, `
 Call Mr Wolf. He solves problems.
 
-A reminder is a favorite with a date: tomorrow at 9:00 this joins your Favorites, at the top of the sidebar and Home.
-
-**Try it:** set one on any note with “Remind me…”, in its details.
+Before nine, he said. Not a morning person, but a punctual one.
 `)
   await call('remind', 'captures', wolf, at(1, '09:00'))
 
@@ -779,7 +774,7 @@ The road to Mordor
 - [x] Through the Mines of Moria
 - [ ] Mount Doom
 
-Any note can be stuck to your desktop, on every Space: right-click it and choose “Stick on the desktop”. **Try it:** tick the last box.
+Second breakfast at every stop. Keep away from the lights in the Dead Marshes.
 `)
 
   const renaissance = [
@@ -802,7 +797,7 @@ ${line}
   await write(pitch, `
 Pitch: a sequel where Odysseus takes the long way home on purpose.
 
-In the Bin, not deleted. Everything you move to the Bin waits there, to bring back whenever you like.
+Binned it: the Odyssey already is that sequel, and Tennyson wrote the old man setting out again.
 `)
   await window.api.captures.save(pitch, { status: 'discarded' })
 
@@ -811,18 +806,12 @@ Dune #book
 
 Heard of it from a friend who would not stop talking about sandworms.
 
-A book keeps who wrote it and where you heard of it, the two things forgotten first. Its reading notes can live in a note of their own, and a link can open them at the part you are on: ${link(duneNotes, "Dune, as I read it", '', "Book Two: Muad'Dib")}.
-
-**Try it:** open its details, top right: the friend who would not stop talking about sandworms is there. It also feeds ${link(duneGoal, 'a goal with a date', 'goal')}.
+Reading notes, a part at a time: ${link(duneNotes, "Dune, as I read it", '', "Book Two: Muad'Dib")}. Racing ${link(duneGoal, 'film night', 'goal')}.
 `)
   await field(dune, 'status', 'Reading')
 
   await write(duneNotes, `
 Dune, as I read it
-
-Notes on a long book, a heading for each part: the note reads as its outline, and a link can land on any one part.
-
-**Try it:** press ⇧⌘O for the outline, pick Book Three with the arrows and press ↵.
 
 ## Book One: Dune
 
@@ -849,9 +838,7 @@ Found in a second-hand shop in Dublin.
 
 ![Lippincott's Monthly Magazine, July 1890: the first printing of Dorian Gray](${dorianCover})
 
-A book set to “Finished” asks one more thing: what you will keep from it, a line or two under “Takeaway”.
-
-**Try it:** press ⌘K and type *Dorian*: the book and the quote ${link(wilde, 'this line', 'nugget')} was kept from come up together, one by its title, the other by where it is from.
+Read it in two evenings. Lord Henry gets all the good lines, ${link(wilde, 'this one', 'nugget')} most of all, and the book makes Dorian pay for every one.
 `)
   await field(dorian, 'status', 'Finished')
   await field(dorian, 'rating', 4)
@@ -872,10 +859,6 @@ A book set to “Finished” asks one more thing: what you will keep from it, a 
   await call('notes:day:save', day(0), {
     body: doc(`
 Morning: three coffees, one idea.
-
-A page a day. What you catch, finish and review today gathers underneath it on its own.
-
-**Try it:** write one line about how today went, then tick “Mark looked back”.
 `)
   })
   await call('notes:day:save', day(-1), {
@@ -950,6 +933,9 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     ['Leonardo da Vinci', leonardoUrl, 'Painter, engineer and scientist', '1452', '1519', 'Italian painter, engineer and scientist of the Renaissance, who painted the Mona Lisa and The Last Supper.', 'He kept a commonplace book before it had a name: page after page in mirror writing, on machines, proportions and how to draw. He warned his readers he would repeat himself, because memory cannot keep it all. The best excuse I know for keeping a book like this one.'],
     // No years: nobody knows them.
     ['Homer', homerUrl, 'Poet of the Iliad and the Odyssey', '', '', 'The Greek poet the Iliad and the Odyssey are credited to. When he lived, and whether he was one poet, nobody can say for sure.', 'The poems are what is left of him, and they are enough. I am reading the Odyssey a book at a time, in Samuel Butler’s prose.'],
+    // No portraits, to keep the bundle small: their initials stand in.
+    ['Henry David Thoreau', '', 'Essayist and naturalist', '1817', '1862', 'American essayist who lived two years in a cabin he built by Walden Pond, and wrote Walden about it.', 'The cabin was a short walk from town, and his mother still did his washing. The book is better for being honest about that.'],
+    ['Ralph Waldo Emerson', '', 'Essayist and poet', '1803', '1882', 'American essayist and poet, and the friend whose land Thoreau built his cabin on.', 'Self-Reliance reads like a pep talk until you notice how much of it is about being wrong in public.'],
     // No portrait, on purpose (SOURCES.txt says why): he keeps his initials.
     ['Frank Herbert', '', 'Science fiction writer', '1920', '1986', 'American science fiction writer, best known for Dune (1965).', 'He said he wrote Paul as a warning about following a leader like that, not as a model. I am half way through Dune and cheering for Paul anyway, which may be the point.']
   ]
@@ -969,7 +955,8 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     ['Dorian Gray', 'The Picture of Dorian Gray', '', 'Stays young and lovely while his portrait, locked upstairs, takes every year and every cruelty for him.', ''],
     ['Paul Atreides', 'Dune', 'Timothée Chalamet', 'The duke’s son taken to the desert planet, who sees the futures and goes on anyway.', ''],
     ['Lord Henry', 'The Picture of Dorian Gray', '', 'Talks Dorian into everything and does none of it himself. Every line is a quotation, which is the trouble with him.', lordHenryUrl],
-    ['Gandalf', 'The Fellowship of the Ring', '', 'The wizard who sends Frodo off, then turns up when hope is thinnest.', '']
+    ['Gandalf', 'The Fellowship of the Ring', '', 'The wizard who sends Frodo off, then turns up when hope is thinnest.', ''],
+    ['Jane Eyre', 'Jane Eyre', '', 'An orphan, then a governess at Thornfield, who will not be anyone\'s pet, however much she loves them.', '']
   ]
   for (const [who, work, played, line, face] of characters) {
     await call('source:character', who, work, played)
@@ -1803,8 +1790,8 @@ host: en.wikipedia.org
   await call('item:save', storyGem, { title: told.gem, prompt: told.question })
   gems += 2
 
-  // The deck that teaches Haligtree itself, tagged with LEARN_TAG: a few new cards a day in Review.
-  gems += await call<number>('learn:add')
+  // The deck that teaches Haligtree itself is not laid down here: it is the app's, not this person's, and Review
+  // offers it ("Learn Haligtree", study.tsx). Their Gems page holds lines from their own reading instead.
 
   // --- three years of replying to yourself --------------------------------------------
   // A few gems kept long before this year, each with the thoughts added since:
@@ -1924,7 +1911,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   await folder('article', 'Leonardo', '📐', [notebooks], renaissanceFolder)
   await folder('article', 'Trips to write up', '🧳', [])
   await folder('nugget', 'Space', '🔭', [schwarzschild, lagrange])
-  await folder('nugget', 'Lines from books', '📖', [wilde, gandalf, aurelius])
+  await folder('nugget', 'Lines from books', '📖', [walden, eyre, emerson, wilde, gandalf, aurelius])
   await folder('nugget', 'Words worth knowing', '🌧️', [petrichor])
 
   // Two words looked up and not answered yet: Lookups holds them until their meaning is in.
@@ -1978,7 +1965,7 @@ A whole town painted with nobody in it. I stood in front of it for twenty minute
   const ophelia = await capture({ kind: 'quote', attribution: 'William Shakespeare', medium: 'Hamlet, Act 4, Scene 7' }, at(-18, '21:15'))
   await write(ophelia, `There is a willow grows aslant a brook, / That shows his hoar leaves in the glassy stream.\n\n![Ophelia, Alexandre Cabanel, 1883](${opheliaPic})`)
   await call('media:list')
-  await write(ophelia, 'There is a willow grows aslant a brook, / That shows his hoar leaves in the glassy stream.\n\nI pasted Cabanel\'s *Ophelia* here, then took it out again. A picture no note holds any more is not lost: it waits in Files under “Unlinked”.\n\nTry it: open Files, choose “Unlinked”, and keep it or move it to the Bin.')
+  await write(ophelia, 'There is a willow grows aslant a brook, / That shows his hoar leaves in the glassy stream.\n\nI pasted Cabanel\'s *Ophelia* here, then took it out again: too pretty for what Gertrude is describing.')
   await call('media:list')
 
   // --- four more decks, the kind a curious person keeps: Greek myth, painters,
@@ -2153,7 +2140,7 @@ flowchart TD
 
 The dotted line is the fifth postulate, the one about parallel lines. Mathematicians spent two thousand years trying to prove it from the other four, and in the 1820s found you cannot: drop it and you get the curved geometries Einstein later needed.
 
-## Try it
+## Drawn out
 
 With $a$ kept at 3, the long side grows as $b$ does, never as fast as the two together.
 
@@ -2280,10 +2267,6 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   await call('item:save', creatureReads, {
     title: "The creature's three books",
     body: cited(doc(`
-A page read closely: highlights, footnotes and citations, and in its margin, the lines you kept from the people it names.
-
-**Try it:** select a few words and press ⌘⇧H to highlight them, or type “/” and choose “Cite a source”.
-
 ![Theodor von Holst, the frontispiece to the 1831 Frankenstein: Victor runs from what he made](${frankensteinPlate})
 
 Hiding beside the cottage, the creature finds a satchel with three books in it: Paradise Lost, Plutarch's Lives and The Sorrows of Young Werther ⟦shelley⟧. ==He learns what a person is from them before any person has been kind to him.==[^1]
@@ -2404,6 +2387,9 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     ['Meditations, Book 4, tr. George Long (1862)', 'Book', '1862', 'Marcus Aurelius', 'Book 4: on time running out, and on retreating into your own mind instead of to the country or the sea.'],
     ['The Picture of Dorian Gray, chapter 2 (1890)', 'Novel', '1890', 'Oscar Wilde', 'Chapter 2: Lord Henry meets Dorian in Basil’s studio and talks to him about youth, until Dorian wishes the portrait could grow old instead of him.'],
     ['The Picture of Dorian Gray, the preface (1891)', 'Preface', '1891', 'Oscar Wilde', 'A page of short sayings about art, printed in a magazine first, then at the front of the 1891 book. It ends: all art is quite useless.'],
+    ['Walden, Where I Lived, and What I Lived For (1854)', 'Book', '1854', 'Henry David Thoreau', 'The second chapter of Walden: why he went to the pond, and what a day there is for.'],
+    ['Jane Eyre, chapter 23 (1847)', 'Novel', '1847', 'Charlotte Brontë', 'Chapter 23: a midsummer evening in the orchard at Thornfield, and Mr Rochester proposes.'],
+    ['Self-Reliance (1841)', 'Essay', '1841', 'Ralph Waldo Emerson', 'An essay from his first book of essays: trust your own mind, even when it disagrees with what you said yesterday.'],
     ["Grandad's shelf", 'Bookshelf', '', '', 'Where Meditations came from: Grandad’s own copy, his pencil still in the margins.'],
     ["The book club's pick", 'Book club', '', '', 'How Pride and Prejudice came round: the club voted for it, and I was the only one who had not read it.'],
     ['A podcast about the summer of 1816', 'Podcast', '', '', 'An episode on the wet summer by Lake Geneva when Mary Shelley started Frankenstein, for a ghost story contest. I ordered the book before it ended.'],

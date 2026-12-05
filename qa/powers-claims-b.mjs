@@ -395,6 +395,8 @@ try {
 
   // --- learnhaligtree: the deck, about twenty, tagged #learn-haligtree ------------------------------------------
   await card('learnhaligtree', async () => {
+    // The sandbox leaves the deck out (it is the app's, not the example person's): added here as the card asks.
+    await v('learn:add')
     const count = await v('learn:count')
     const again = await v('learn:add')
     // Offered on the tab its own card is on, as well as under Every page.
@@ -403,7 +405,7 @@ try {
     const offer = await has('[data-learn]')
     const fresh = (await v('items', 'nugget')).filter((one) => String(one.body ?? '').includes('#learn-haligtree') || one.title).length
     const perDay = (await v('settings')).newPerDay
-    say('learnhaligtree', count >= 18 && count <= 26 && again === 0 && offer ? 'PASS' : 'FAIL', `${count} cards tagged #learn-haligtree (sandbox has it added); a second add adds ${again}; offered on this page: ${offer}; new cards a day: ${perDay} (shared with all new cards, so "a few a day")`)
+    say('learnhaligtree', count >= 18 && count <= 26 && again === 0 && offer ? 'PASS' : 'FAIL', `${count} cards tagged #learn-haligtree (added once here); a second add adds ${again}; offered on this page: ${offer}; new cards a day: ${perDay} (shared with all new cards, so "a few a day")`)
     void fresh
   })
 
@@ -483,6 +485,8 @@ try {
 
   // --- practisetag: Practise on a tag, Space, J, K, nothing scheduled ---------------------------
   await card('practisetag', async () => {
+    // The deck, if the card before did not run: adding it twice adds nothing.
+    await v('learn:add')
     const due = Object.fromEntries((await v('tag:cards', 'learn-haligtree')).map((one) => [one.id, one.dueAt]))
     await send('tag', 'learn-haligtree')
     await wait(1500)

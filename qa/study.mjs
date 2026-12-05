@@ -561,7 +561,8 @@ c = await sandbox({ width: 1280, height: 860 })
 ;({ h, v, go, send } = c)
 try {
   await c.electron.evaluate(({ Notification }) => { Notification.prototype.show = function () {} })
-  check('sandbox: the Learn Haligtree deck is seeded', (await v('learn:count')) >= 18)
+  // The example person's Gems are their own reading: the app's deck waits to be asked for, as in a new book.
+  check('sandbox: the Learn Haligtree deck is left to be asked for', (await v('learn:count')) === 0)
   const kepler = (await v('items', 'card')).filter((one) => !one.archivedAt)
   check('sandbox: Kepler’s laws are three cards', kepler.length === 3 && kepler.every((one) => /law$/.test(one.prompt)), kepler.map((one) => one.prompt).join(' | '))
   check('sandbox: a card on the Struggling shelf', (await v('review:slipping')).some((one) => one.title === 'Lagrange points'))
