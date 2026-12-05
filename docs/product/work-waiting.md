@@ -28,30 +28,33 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 
 ## 5 Dec, the owner's 19 (helpers A to D)
 
-- A1 "[Export as ...] does not need to be inside slash commands, thats not how notion or obsidian does it". Helper A.
-- A2 Ornament stickers: "decent idea, terrible execution, remove it". Remove: helper A. Proposal only, not built: real stickers, a picture brought in from a slash command (background removed, PNG or SVG), dragged anywhere over the note and pinned there, "in a way that mimmic the decorations people add to their commonplace books".
-- A3 "dont know what it is but ribbin looks tacky" (the purple glowing line). Helper A.
-- A4 Tags: "for notes that dont have tags already, adding them is not as straight forward as obsidian ... an unfamiliar user created a 'tags' property and complained about tags not reflecting". Helper A.
-- B1 Block syncing: "does not make sense, is not user friengly or straight forward. its also brokwn. try to break it and ull see, try using it as a novice and a power user". Helper B.
-- C1 Quick capture: "image is on the first line" (a screen shot lands above the line you type on; the image bar covers the date). Helper C.
-- C2 "i was on workspace 2, then i used prompt option to taks screenshot of whole screen, it moved to another workspace then took the shot then returned". Helper C.
-- C3 Step aside "is hit or miss ... sometimes ill click waway from the prompt (near or far) and it just stays there". Helper C.
-- C4 "when i drag and move the task and let go, it first flashes back to its original position And THEN moved ... a glitch as soon as you let go", in other drags too. Helper C.
-- C5 "how are we reconcisling asking 'how long' when it maybe a multi day task? is this not an easy place to also mention days rather?" Helper C.
-- C6 "the task added sound sounds like an error rather than success/accepted". Helper C.
-- D1 "ui bug, and its common": the reader's card panel foot ("None made yet", "Keep the 5 left") drawn blurred. Helper D.
-- D2 Calendar: "shouldnt this sbe month->week-> day". Helper D.
-- D3 Calendar "Jump to": "ui bug padding spacing, also missing any meaningful feedback/interaction". Helper D.
-- D4 "what is 'filed' for" (on every row in a folder). Answered: a note's status once kept in a folder; inside the folder it says nothing. Drop it there: helper D.
-- D5 "change my mind here, keep the book look only on continue reading". Helper D.
-- D6 "why can i drag 'continue reading' into a split but i cant do that with normals". Helper D.
+- A1 Done 5 Dec. "[Export as ...] does not need to be inside slash commands, thats not how notion or obsidian does it". Helper A.
+- A2 Done 5 Dec. Ornament stickers: "decent idea, terrible execution, remove it". Remove: helper A. Proposal only, not built: real stickers, a picture brought in from a slash command (background removed, PNG or SVG), dragged anywhere over the note and pinned there, "in a way that mimmic the decorations people add to their commonplace books".
+- A3 Done 5 Dec. "dont know what it is but ribbin looks tacky" (the purple glowing line). Helper A.
+- A4 Done 5 Dec. Tags: "for notes that dont have tags already, adding them is not as straight forward as obsidian ... an unfamiliar user created a 'tags' property and complained about tags not reflecting". Helper A.
+- B1 Done 5 Dec. Block syncing: "does not make sense, is not user friengly or straight forward. its also brokwn. try to break it and ull see, try using it as a novice and a power user". Helper B.
+- C1 Done 5 Dec. Quick capture: "image is on the first line" (a screen shot lands above the line you type on; the image bar covers the date). Helper C.
+- C2 Merged 5 Dec, waiting on the owner to try it (it needs the real screen, a real click or ears; probes cannot): "i was on workspace 2, then i used prompt option to taks screenshot of whole screen, it moved to another workspace then took the shot then returned". Helper C.
+- C3 Merged 5 Dec, waiting on the owner to try it (it needs the real screen, a real click or ears; probes cannot): Step aside "is hit or miss ... sometimes ill click waway from the prompt (near or far) and it just stays there". Helper C.
+- C4 Done 5 Dec. "when i drag and move the task and let go, it first flashes back to its original position And THEN moved ... a glitch as soon as you let go", in other drags too. Helper C.
+- C5 Done 5 Dec. "how are we reconcisling asking 'how long' when it maybe a multi day task? is this not an easy place to also mention days rather?" Helper C.
+- C6 Merged 5 Dec, waiting on the owner to try it (it needs the real screen, a real click or ears; probes cannot): "the task added sound sounds like an error rather than success/accepted". Helper C.
+- D1 Done 5 Dec. "ui bug, and its common": the reader's card panel foot ("None made yet", "Keep the 5 left") drawn blurred. Helper D.
+- D2 Done 5 Dec. Calendar: "shouldnt this sbe month->week-> day". Helper D.
+- D3 Done 5 Dec. Calendar "Jump to": "ui bug padding spacing, also missing any meaningful feedback/interaction". Helper D.
+- D4 Done 5 Dec. "what is 'filed' for" (on every row in a folder). Answered: a note's status once kept in a folder; inside the folder it says nothing. Drop it there: helper D.
+- D5 Done 5 Dec. "change my mind here, keep the book look only on continue reading". Helper D.
+- D6 Done 5 Dec. "why can i drag 'continue reading' into a split but i cant do that with normals". Helper D.
 - Q1 EPUB: "go on epub" (5 Dec). Helper R: read EPUBs in the app's own reader (paged, place by text position, highlights, contents, settings), then the page strip and cards.
 - S1 Stickers: "go, make sure experience is premium and delightful, reference the ui-references". Helper S: /sticker brings in the person's own picture (background removed on the Mac), dragged anywhere over the note, pinned beside its line.
-- E1 The flash after a drop, swept through every other drag in the app. Helper E.
+- E1 Done 5 Dec. The flash after a drop, swept through every other drag in the app. Helper E.
 - L1 Sidebar looks, "go" (5 Dec): a ribbon of icons like Obsidian's, a row of icon tabs at the top ("the top": Notes, Library, Files, Recent, Tags), every place with "Move to ribbon / Move to sidebar / Move to top", and two looks in Settings, "Haligtree" (everything in the sidebar) and "Notes first" (the Obsidian writing-first look). Keep the top (lights, toggle, Search ⌘K, fold) and the footer. Also: sidebar on the left or right, as an island or inset. Helper L.
 - L2 Sidebar on the right: "shouldnt these options be further to the right, in this mode?" (Dia's corner): the tab row's buttons and the sidebar toggle in the window's far top-right corner. Helper L.
 - L3 "im trying to be very welcoming to those coming from obsidian ... such things are toggles ... use it like obsidian and look as close as possible": a setting for the foot bar ("A thought for later…" and its mode pill); "Tag it?" is already "Offers from your notes"; "Notes first" turns both off. Helper L.
 - W1 "similar to how dia and arc allow you to customize before you start using it ... so that by the end the user already feel like they have curated their own book": accent colour, sidebar island or inset, theme, the writing-first look or everything in the sidebar, which side the sidebar sits, grain, covers (Painted, Paper drawings, Gradients; torn edges), progress bars (Plain line, Plain bar, Lightsaber, Dino run). Helper W.
+- L4 After ⌘Z the folder page draws its folders in a different order from the saved one until one is picked up (folder-tree-drag fails about one run in two). Any agent.
+- A5 Done 5 Dec. "Coloured icons" off left the Favorites guide's compass green; the two app icons were on tiles of different sizes and the gold leaves drawn smaller.
+- Q3 "do we support aliasing? [[|]]": the code reads [[Note|words]]; not yet tried in the app.
 - Q2 "whats this for?" (Calendar's "Where you..." panel). Answered in chat.
 
 ## Tonight (26 Nov)
