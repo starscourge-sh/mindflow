@@ -2265,7 +2265,10 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       const lined = drag.to(card)
       const to = { x: want.x + lined.x - card.x, y: want.y + lined.y - card.y }
       const at = win.getBounds()
-      if (at.x !== to.x || at.y !== to.y) (win.setPosition(to.x, to.y), placed.set(win, to))
+      // Marked as Haligtree's own move before it is made: the Mac says 'moved' inside setPosition, and marked after,
+      // each step of the carry read as a move by some other hand and started a second watch for the let-go
+      // (whenLetGo), which put the card down a second time once the button came up.
+      if (at.x !== to.x || at.y !== to.y) (placed.set(win, to), win.setPosition(to.x, to.y))
     },
     letGo: () => {
       if (stackHold) return carryStack.letGo()
