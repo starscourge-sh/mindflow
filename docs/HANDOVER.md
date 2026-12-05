@@ -9,6 +9,24 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 6 Dec 2026 (after midnight)
+
+All on main; the owner's asks from 5 and 6 Dec are listed with commits in `docs/product/work-waiting.md` ("5 Dec, late"
+and "6 Dec, after midnight").
+- "Notes first" has no tab group: the sidebar is Favorites over Writing's tree, every other place an icon in the ribbon,
+  Library's pages too (Library's menu icon only while it holds a page). The ribbon's first icon sits on the sidebar's
+  first line (middle on middle). Sidebar folds show every page, no "See all".
+- A right click on the sidebar's or the ribbon's empty space: New page, New folder, New book, the book's colour,
+  Rename, sidebar side, Import, Safe mode, Blurring, shortcuts, welcome, sandbox, Settings. Plain list, no islands.
+- Journal: the day lists no tasks; "On this day"; each day's mood (Hal AI's read, a dot sets your own), a dot in each
+  Week and Month cell, the digest's "How the days felt"; no made-up sample day on an empty Today; the Year strip is a
+  hairline a day again with a gap between months.
+- Toasts no longer jump to a small chip high on the page; the Vim mode word sits over the pane's soft foot.
+- The digest ticket's foil no longer redraws every frame (suspected cause of blank "Continue reading" covers and the
+  dev terminal's "non-existent mailbox" GPU lines; not proven, the owner to confirm).
+- In flight: Helper U, the Map's hover (links grow from the hovered note, as Obsidian's) and grain on its cluster
+  washes; Helper N, the side-folds drag landing.
+
 ## State on 4 Dec 2026 (morning)
 
 Everything below is on main (no side branches held back except the list toolbar).

@@ -90,6 +90,14 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - "then i focus on the text area, then for some reason the toast floats up to it...?" (Week's page): Helper U.
 - "glitching why?" (Home's Continue reading covers blank; GPU "non-existent mailbox" errors): Helper U.
 - "make sure you give all helpers the full context. all the time": a standing rule.
+- "for this one, at least for now, just make it a flat ungrouped list" and "right clicking slightly to the left does not because its the ribbon" (empty-space menu): plain list, same on the ribbon (a56b96cc5). Done 6 Dec.
+- "move to ribbon too" (Library's menu of pages): each page an icon in the ribbon (bfcde6c6b). "isnt there a more graph looking icon for graph?": Map's icon is a graph (23d03dcbe). Done 6 Dec.
+- "remove the amount bars, they add nothing" (Tags page): gone (e7e602c53). Done 6 Dec.
+- "there are some options here that should be here too e.g moving sidebar position or changing accent color ... if not all" (book menu lines in the empty-space menu): all of them (c588e95b2). Done 6 Dec.
+- Year strip: a hairline a day again (7a1648619). Done 6 Dec, build check waiting.
+- Toast floating up (7f5d89fea) done 6 Dec. Blank covers: the ticket's per-frame redraw stopped (853db6bb9); owner to confirm.
+- "too abrupt. obsidians versions feels more premium and connections feel like they snappily grow from your current node" (Map hover) and "can we add some grain to those islands?": Helper U.
+- "what does that mean? they were named in the items archived?" (Sources' "Named, nothing kept yet"): answered: a person with a page whose notes are all archived, binned or no longer credit them. Heading may want plainer words; owner to say.
 
 ## Tonight (26 Nov)
 
