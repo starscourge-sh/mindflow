@@ -131,7 +131,10 @@ const api = {
   /** Store image bytes and get back the URL that reads them again. A PNG goes as WebP, turned here (main/webp-encode.ts). */
   saveImage: async (mime: string, bytes: Uint8Array): Promise<string> => {
     const small = TURNS.has(mime) ? await smaller(bytes, encodeWebP) : null
-    return ipcRenderer.invoke('save-image', small ? 'image/webp' : mime, small ?? bytes)
+    // The picture's own bytes as a hash, sent with the smaller copy: the same file added from Media later is met, not
+    // kept twice (main/media.ts turnedFrom).
+    const from = small ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))].map((one) => one.toString(16).padStart(2, '0')).join('') : undefined
+    return ipcRenderer.invoke('save-image', small ? 'image/webp' : mime, small ?? bytes, from)
   },
 
   /** Store any file and get back the URL that reads it again. */

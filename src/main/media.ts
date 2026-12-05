@@ -649,6 +649,28 @@ export async function turnedCopy(path: string, bytes: Uint8Array | null, name: s
 export type MediaItem = { path?: unknown; name?: unknown; bytes?: unknown; why?: unknown }
 
 /**
+ * A picture taken into a note is kept as a smaller WebP copy (index.ts storeImage), so its bytes are not the file's.
+ * The file's own hash is written down beside the copy: Media's "Add" with the same file meets the copy, and a note
+ * given a picture already added whole takes that file, so one picture is never two in Media.
+ */
+const SMALLER = 'create table if not exists media_smaller (original text primary key, src text not null)'
+export function keptSmaller(original: string, src: string): void {
+  const db = database()
+  db.exec(SMALLER)
+  db.prepare('insert or replace into media_smaller (original, src) values (?, ?)').run(original, src)
+}
+const smallerOf = (db: DatabaseSync, original: string): string | null => {
+  db.exec(SMALLER)
+  return (db.prepare('select src from media_smaller where original = ?').get(original) as { src: string } | undefined)?.src ?? null
+}
+/** The file added to Media with these very bytes, still there (not in the Bin): null when there is none. */
+export function keptWhole(hash: string): string | null {
+  const db = database()
+  db.exec(ADDED)
+  return (db.prepare('select src from media_added where src like ? and binned_at is null').get(`%/${hash}.%`) as { src: string } | undefined)?.src ?? null
+}
+
+/**
  * Files into Media, as they are: no note, nothing asked. By a path where there
  * is one (a drop from Finder, the picker, Finder's right-click) and by its
  * bytes where a file has none (a drag from another app). The same bytes already
@@ -683,6 +705,12 @@ export async function addMedia(items: MediaItem[]): Promise<AddResult> {
       if ((bytes ? bytes.byteLength : size0!.size) === 0) { refuse('empty'); continue }
       const looked = sniff(bytes ? bytes.subarray(0, 1024) : await headOf(from), turned ? 'turned.png' : name)
       const hash = bytes ? createHash('sha256').update(bytes).digest('hex') : await hashFile(from)
+      // A picture a note keeps as its smaller WebP copy is this same file: met as that copy, never stored again beside it.
+      const smaller = smallerOf(db, hash)
+      if (smaller && here.has(hashOf(smaller))) {
+        out.met.push({ src: smaller, name, size: bytes ? bytes.byteLength : size0!.size, kind: looked.kind })
+        continue
+      }
       const file = `${hash}.${looked.end}`
       const src = `haligtree://assets/${file}`
       const destination = join(store, file)

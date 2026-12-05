@@ -146,7 +146,7 @@ import { allPlaces, sunToday } from './sun'
 import { registerJournal } from './journal'
 import { registerPdfHighlights } from './pdf-highlights'
 import { kindByEnd, pdfsToFind } from './find-files'
-import { addMedia, turnedCopy } from './media'
+import { addMedia, keptSmaller, keptWhole, turnedCopy } from './media'
 import { addSaid } from './media-words'
 import { registerWebArticles } from './web-articles'
 import type { Missed } from './article-clean'
@@ -7059,10 +7059,14 @@ app.whenReady().then(() => {
     }
   })
 
-  ipcMain.handle('save-image', (_event, mime: unknown, bytes: unknown) =>
-    typeof mime === 'string' && bytes instanceof Uint8Array ? storeImage(mime, bytes) : '')
+  ipcMain.handle('save-image', (_event, mime: unknown, bytes: unknown, from: unknown) =>
+    typeof mime === 'string' && bytes instanceof Uint8Array ? storeImage(mime, bytes, typeof from === 'string' && /^[a-f0-9]{64}$/.test(from) ? from : undefined) : '')
   keepPicturesWith(storeImage)
-  async function storeImage(mime: string, bytes: Uint8Array): Promise<string> {
+  /** `from`: the hash of the picture's own bytes when these are its smaller WebP copy, written down so Media knows them as one. */
+  async function storeImage(mime: string, bytes: Uint8Array, from?: string): Promise<string> {
+    // The same picture kept whole already (added from Media): that file, never a second copy of it.
+    const whole = from && keptWhole(from)
+    if (whole) return whole
     // A picture kind no page can show (an iPhone's HEIC, a scan's TIFF) is turned into one by the Mac itself on its way
     // in, never refused (the user, 22 Nov: "Not added: cannot store image/heic").
     const into = MAC_CONVERTS[mime]
@@ -7075,7 +7079,7 @@ app.whenReady().then(() => {
     // size (webp.ts); a page's own pictures were turned already, in the preload.
     if (TURNS.has(mime) && bytes.byteLength) {
       const small = await inPage((encode) => smaller(bytes, encode)).catch(() => null)
-      if (small) return storeImage('image/webp', small)
+      if (small) return storeImage('image/webp', small, createHash('sha256').update(bytes).digest('hex'))
     }
     const extension = EXTENSIONS[mime]
     if (!extension) return ''
@@ -7094,6 +7098,7 @@ app.whenReady().then(() => {
     await rename(temporary, destination)
     // Its size and colours worked out now, so the note it lands in keeps its place.
     lookAhead(`${hash}.${extension}`)
+    if (from) keptSmaller(from, `haligtree://assets/${hash}.${extension}`)
 
     return `haligtree://assets/${hash}.${extension}`
   }
