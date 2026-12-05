@@ -686,6 +686,8 @@ const DEFAULTS = {
   /** A fine grain on the dark frame, as a notebook's cover: on by default. */
   frameGrain: true,
   // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
+  /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
+  dayMood: true,
   homeTimeGone: false,
   // Home's "Start here" card: on until turned off (its right-click, or Settings).
   homeStartHere: true,
