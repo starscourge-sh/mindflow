@@ -4,13 +4,16 @@
 // - every reflection field on the three pages is one look: one dashed line under it (mf-ruled), no ruled stack;
 // - the Week's parts are headed in one style ("This week in notes", "Caught this week", "Earlier weeks"...), same
 //   face, size and left edge, and the Month's headings match;
-// - "Your week, in a paragraph" is written as the Week's page opens, with no button.
+// - "Your week, in a paragraph" is written as the Week's page opens, with no button;
+// - the day's mood: Hal AI's read set apart under the writing, a dot sets their own which wins and stays, the Week's
+//   mood dots, and Settings turns it all off.
 // Light and dark frames of each page with QA_SHOTS.
 //   qa/run-one.sh out-x journal-pages QA_SHOTS=/abs/dir
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_CAPS = 'ai'
+process.env.HALIGTREE_QA_MOOD_STILL = '0'
 const { check, done } = checks()
 const c = await sandbox({ width: 1200, height: 900 })
 const { h, go, both, errors } = c
@@ -67,6 +70,36 @@ try {
   await h.locator('[data-plain-field]').first().click()
   await wait(300)
   check('clicked, a Year question takes the caret', !!(await caret()), String(await caret()))
+  // The day's mood (the owner, 5 Dec): Hal AI reads today's page and says how it felt, set apart from the words; one
+  // click on a dot sets their own, which wins and stays; "Use Hal AI's read" gives it back. The Week shows a dot for it.
+  const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+  await c.v('notes:day:save', today, { body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'So tired today, and a bit sad about the letter. Long flat afternoon at the desk.' }] }] } })
+  await go('day')
+  let mood = null
+  for (let t = 0; t < 8000 && mood !== 'read'; t += 300) (await wait(300), (mood = await h.evaluate(() => document.querySelector('[data-day-mood]')?.getAttribute('data-day-mood') ?? null)))
+  const read = await h.evaluate(() => { const box = document.querySelector('[data-day-mood]'); return { text: box?.textContent ?? '', inWords: !!box?.closest('[data-day-write]'), on: box?.querySelector('[aria-checked="true"]')?.getAttribute('data-mood-step') } })
+  check('the Day page shows Hal AI\'s read of the day, apart from the writing: "a bit down" for a tired, sad page', mood === 'read' && /Hal AI’s read/.test(read.text) && /a bit down/.test(read.text) && read.on === '2' && !read.inWords, JSON.stringify({ mood, read }))
+  if (shots) { await h.locator('[data-day-mood]').scrollIntoViewIfNeeded(); await both(`${shots}/day-mood-read`) }
+  await h.locator('[data-day-mood] [data-mood-step="5"]').click(); await wait(700)
+  check('one click on the brightest dot makes it theirs: "Your mood", bright', (await h.evaluate(() => document.querySelector('[data-day-mood]')?.getAttribute('data-day-mood'))) === 'own' && /Your mood/.test(await h.locator('[data-day-mood]').textContent()))
+  await h.locator('.ProseMirror').first().click(); await h.keyboard.press('End'); await h.keyboard.type(' Then a call from home.'); await wait(1500)
+  await go('home'); await go('day')
+  check('theirs stays after the words change and the page is opened again', (await h.evaluate(() => document.querySelector('[data-day-mood] [aria-checked="true"]')?.getAttribute('data-mood-step'))) === '5')
+  await h.locator('[data-period-steps] button', { hasText: /^Week$/ }).first().click(); await wait(1400)
+  const dot = await h.evaluate((day) => document.querySelector(`[data-mood-strip] [data-mood-dot="${day}"]`)?.getAttribute('data-mood'), today)
+  check('the Week shows a mood dot for today, theirs: bright', dot === '5', String(dot))
+  if (shots) { await h.locator('[data-mood-strip]').scrollIntoViewIfNeeded(); await both(`${shots}/week-mood-strip`) }
+  await h.locator('[data-period-steps] button', { hasText: /^Day$/ }).first().click(); await wait(1200)
+  await h.locator('[data-mood-back]').click(); await wait(700)
+  check('"Use Hal AI\'s read" gives the day back to Hal AI\'s read', (await h.evaluate(() => document.querySelector('[data-day-mood]')?.getAttribute('data-day-mood'))) === 'read')
+  // Someone who would rather not: Settings › In the Journal › "Each day's mood" off, and the day and the week show none.
+  await go('settings')
+  const off = h.getByRole('switch', { name: 'Each day\'s mood' })
+  await off.scrollIntoViewIfNeeded(); await off.click(); await wait(600)
+  await go('day'); await wait(800)
+  const gone = await h.evaluate(() => !document.querySelector('[data-day-mood]'))
+  await h.locator('[data-period-steps] button', { hasText: /^Week$/ }).first().click(); await wait(1200)
+  check('turned off in Settings, the day shows no mood and the week no dots', gone && !(await h.$('[data-mood-strip]')), String(gone))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)
