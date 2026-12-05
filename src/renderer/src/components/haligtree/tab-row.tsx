@@ -140,7 +140,7 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         <Tip label={pinned ? tab.label : cut ? tab.label : ''}>
           <button type="button" role="tab" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
             onPointerEnter={(event) => { const name = event.currentTarget.querySelector('span'); setCut(!!name && name.scrollWidth > name.clientWidth) }}
-            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-full text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
+            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
               on ? (strong ? 'font-medium text-foreground' : 'text-muted-foreground') : 'bg-foreground/[0.035] text-muted-foreground shadow-[inset_0_0_0_1px_var(--mf-tab-edge)] hover:bg-foreground/[0.07] hover:text-foreground'}`}>
             <Icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />
             {/* Its end fades out before the ✕, with clear air; nothing moves when the ✕ shows (split.css). */}
@@ -255,7 +255,7 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
           }}
           onPointerUp={letGo} onPointerLeave={letGo}
           onClick={() => (held.current ? (held.current = false) : actions.step(pane, by))}
-          className="relative flex size-[22px] cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-[160ms] ease-(--mf-ease) active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 group-data-[state=open]/step:scale-[1.22] group-data-[state=open]/step:bg-accent group-data-[state=open]/step:text-foreground">
+          className="relative flex size-[22px] cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-[160ms] ease-(--mf-ease) active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 group-data-[state=open]/step:scale-[1.22] group-data-[state=open]/step:bg-accent group-data-[state=open]/step:text-foreground">
           <AliveIcon icon={icon} size={14} />
         </button>
       </Tip>
@@ -307,7 +307,7 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
     // it is pressed as ever.
     <div data-tabs={pane} data-drag-strip="" className="mf-tab-bar relative z-[1] -mb-px flex h-[34px] shrink-0 items-end gap-0.5" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
       {lead}
-      <span data-tab-arrows className="mf-segs ml-1 flex h-6 self-center shrink-0 items-center overflow-hidden rounded-full border">
+      <span data-tab-arrows className="mf-segs ml-1 flex h-6 self-center shrink-0 items-center overflow-hidden rounded-lg border">
         {([[-1, 'Back', '⌘[', ArrowNarrowLeftIcon], [1, 'Forward', '⌘]', ArrowNarrowRightIcon]] as const).map(([by, label, keys, icon]) => (
           <StepButton key={label} by={by} label={label} keys={keys} icon={icon} pane={pane} actions={actions} />
         ))}

@@ -38,7 +38,7 @@ const NO_DRAG = { WebkitAppRegion: 'no-drag' } as CSSProperties
 const SAID = "You're in the sandbox: a peek into someone else's book. Try anything; your own notes are safe."
 
 /** Its buttons are the top bar's: the "New" pill's words, neutral fill under the pointer, pressed in on click. */
-const PART = 'flex h-full items-center gap-1.5 rounded-full px-2.5 font-medium text-foreground/90 transition-[background-color,color,transform] duration-150 ease-in-out hover:bg-accent/60 hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:bg-accent/60'
+const PART = 'flex h-full items-center gap-1.5 rounded-md px-2.5 font-medium text-foreground/90 transition-[background-color,color,transform] duration-150 ease-in-out hover:bg-accent/60 hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:bg-accent/60'
 
 /**
  * In the main window's top bar, always, with nothing to dismiss: Sandbox,
@@ -89,9 +89,9 @@ export function SandboxPill(): React.JSX.Element | null {
   )
   return (
     <span data-sandbox-pill role="group" aria-label="Sandbox" style={NO_DRAG}
-      className="group/sb ml-2 flex h-6 shrink-0 items-center gap-0.5 self-center overflow-hidden rounded-full border p-0.5 text-[0.8125rem]">
+      className="group/sb ml-2 flex h-6 shrink-0 items-center gap-0.5 self-center overflow-hidden rounded-lg border p-0.5 text-[0.8125rem]">
       {/* The same hairline pill as "New" and Back and Forward; only the flask keeps the sandbox's colour, so it is told apart at a glance. */}
-      <span className="flex h-full cursor-default items-center rounded-full px-2 font-semibold text-foreground/90">
+      <span className="flex h-full cursor-default items-center rounded-md px-2 font-semibold text-foreground/90">
         <FlaskConical className="size-3.5 shrink-0" strokeWidth={2.25} style={{ color: TAPE.color }} />
         {open(<span className="pl-1.5">Sandbox</span>)}
       </span>
