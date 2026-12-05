@@ -192,8 +192,9 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       place('projects', project)
     }
     // Each task's light subtasks go with it, read before any task moves, while they still match their task's project:
-    // left in the old project they stood there as open tasks of their own (as projects.ts moves them on a move).
-    const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and tasks.project_id is not null and ${LIGHT}`)
+    // left in the old project they stood there as open tasks of their own (as projects.ts moves them on a move). One in
+    // no project of its own (a light subtask may have none) goes too: it stays its task's, never left behind.
+    const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and ${LIGHT}`)
     const lights = new Map(open.map((one) => [one.id, (lightsOf.all(one.id) as { id: string }[]).map((kid) => kid.id)]))
     for (const one of open) {
       record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
