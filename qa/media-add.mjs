@@ -54,6 +54,12 @@ const pngFrom = (h, seed) => h.evaluate(async (n) => {
   return [...new Uint8Array(await blob.arrayBuffer())]
 }, seed).then((bytes) => Buffer.from(bytes))
 
+/** Media's search, as a person reaches it: the toolbar's magnifier first (it opens the field in place, since 3 Dec), then the words. */
+async function findIn(h, words) {
+  const field = h.locator('[data-page=media] input[placeholder^="Find"]')
+  if (!(await field.isVisible())) { await h.locator('[data-page=media] [data-list-search]').first().click(); await h.waitForTimeout(300) }
+  await field.fill(words)
+}
 /** The file picker's stand-in: the next "Add" gets these files. */
 const pickNext = (electron, paths) => electron.evaluate(({ dialog }, list) => { dialog.showOpenDialog = async () => ({ canceled: !list.length, filePaths: list }) }, paths)
 /** A real drop: Chromium's own drag input carrying real files, at a point of the parked window. */
@@ -160,9 +166,9 @@ async function journey(c, label) {
   await h.keyboard.press('Escape'); await wait(500)
 
   // --- Found by Media's search and ⌘K, and going there
-  await h.locator('[data-page=media] input[placeholder^="Find"]').fill('harbour'); await wait(400)
+  await findIn(h, 'harbour'); await wait(400)
   check(`${label}: Media's search finds it by name`, (await tiles(h)).length === 1)
-  await h.locator('[data-page=media] input[placeholder^="Find"]').fill(''); await wait(300)
+  await findIn(h, ''); await wait(300)
   const found = await h.evaluate(() => window.api.captures.find('harbour'))
   check(`${label}: ⌘K's search finds it with no note`, found.some((one) => one.type === 'media' && one.id.startsWith(P.src)), JSON.stringify(found.map((one) => one.type)))
   check(`${label}: ⌘K's search finds the book too`, (await h.evaluate(() => window.api.captures.find('lease of time'))).some((one) => one.type === 'pdf' && one.id.startsWith(D.src)))
@@ -490,13 +496,13 @@ if (part('book')) {
     const goneRow = await v('media:list').then((list) => list.find((t) => t.src === gone.src))
     check('a file gone from the disk is known to be gone', goneRow.gone === true, JSON.stringify(goneRow).slice(0, 100))
     // Far down a long page, where nothing is drawn: found by its name, as a person would.
-    await h.locator('[data-page=media] input[placeholder^="Find"]').fill('only one'); await wait(500)
+    await findIn(h, 'only one'); await wait(500)
     const goneLine = await h.evaluate((src) => { const el = document.querySelector(`[data-media][data-src="${src}"]`); return (el?.querySelector('[data-media-where]') ?? el?.parentElement?.querySelector('[data-media-where]'))?.textContent ?? '' }, gone.src)
     check('and its tile says so', /gone/.test(goneLine), goneLine)
     await shot(h, 'state-gone')
     await h.locator(`[data-media][data-src="${gone.src}"]`).click(); await wait(400)
     check('pressed, it says what to do', /Add it again to bring it back/.test(await h.evaluate(() => document.body.innerText)))
-    await h.locator('[data-page=media] input[placeholder^="Find"]').fill(''); await wait(300)
+    await findIn(h, ''); await wait(300)
     await pickNext(electron, [one]); await addFiles(h); await wait(900)
     check('added again, it is back', (await v('media:list')).find((t) => t.src === gone.src)?.gone === false)
     // A 500 MB PDF: in by path a piece at a time, onto the shelf, into the reader.

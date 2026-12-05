@@ -9,7 +9,6 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
 const NATURAL = { inbox: 'Write', home: 'Write', day: 'Write', articles: 'Write', nuggets: 'Library', sources: 'Library', media: 'Library', review: 'Write', today: 'Write', calendar: 'Write' }
-const ID = { Inbox: 'inbox', Home: 'home', Journal: 'day', Pages: 'articles', Gems: 'nuggets', Review: 'review', Tasks: 'today', Calendar: 'calendar', Bin: 'discarded', Lookups: 'lookups', Tags: 'tags' }
 
 /** Each block as drawn: its key and the rows' names, top to bottom. */
 const blocks = (h) => h.evaluate(() => [...document.querySelectorAll('aside nav [data-drop-block]')].map((one) => ({
@@ -72,21 +71,18 @@ try {
   await c.h.reload(); await c.h.waitForTimeout(2200)
   console.log('at start:', flat(await blocks(c.h)))
 
-  // 1. Bin above Home: from the last block into the first.
-  await lands(c, 'Bin above Home', 'discarded', (await box(c.h, 'home')).top + 2)
-  // 1b. And back into the block it emptied.
+  // 1. Review into the last block, empty to start (the Bin was its one row until 8 Nov; it sits in the sidebar's foot
+  // now with Archived and the powers, places.tsx FOOT, and Lookups is a tab of Questions, no row of its own).
   const rest = await c.h.evaluate(() => document.querySelector('aside nav [data-drop-block="rest"]')?.getBoundingClientRect().top ?? null)
-  if (rest !== null) await lands(c, 'Bin back into its emptied block', 'discarded', rest)
+  check('there is a last block to carry into', rest !== null)
+  if (rest !== null) await lands(c, 'Review into the empty last block', 'review', rest)
+  // 1b. And from there back above Home, into the first block.
+  await lands(c, 'Review back above Home', 'review', (await box(c.h, 'home')).top + 2)
   // 2. Calendar above Inbox: from Do to the very top.
   await lands(c, 'Calendar above Inbox', 'calendar', (await box(c.h, 'inbox')).top + 2)
   // 3. Back to the usual, then Inbox below Calendar: from the top to Do's end.
   await c.v('settings:set', { sidebarOrder: [], sidebarGroups: {} }); await c.h.waitForTimeout(900)
   await lands(c, 'Inbox below Calendar', 'inbox', (await box(c.h, 'calendar')).bottom - 2)
-  // 4. Lookups, shown, into the top block.
-  const shownNow = (await c.v('settings')).sidebarShown ?? ['inbox', 'home', 'day', 'articles', 'nuggets', 'review', 'today', 'calendar', 'tags', 'discarded']
-  await c.v('settings:set', { sidebarShown: [...new Set([...shownNow, 'lookups'])] }); await c.h.waitForTimeout(1200)
-  await lands(c, 'Lookups into the top block', 'lookups', (await box(c.h, 'articles')).top + 2)
-
   // 5. Onto Favorites: refused, shown, and back where it was.
   // Home brought into sight first, so the sidebar does not scroll between reading where Favorites is and carrying to it.
   await box(c.h, 'home')

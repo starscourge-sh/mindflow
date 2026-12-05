@@ -4,7 +4,7 @@
 //  3. a link named after its page offers to be named after its topic, the page's title kept as its source
 //  4. `[[New name]]` makes no page until it is opened; words picked and `[` `[` wrap into a link
 //  5. the kind list keeps one order (Note, Task, Quote, Term, Link, Check back), each with its number, however much one is used
-//  6. a Word is a lookup: asked until answered, waiting in Lookups; "Look up" on a picked word saves it
+//  6. a Word is a lookup: asked until answered, kept under Questions' Looked up either way; "Look up" on a picked word saves it
 //  7. a change of kind keeps the old kind's fields out of sight and brings them back
 //  8. (gone 5 Dec: the selection bar's "Sync" made a page behind your back; synced lines are qa/synced-blocks.mjs)
 //  9. "Embed a note" shows another note whole, live: changed elsewhere, it changes here
@@ -113,11 +113,13 @@ try {
   check('2. the bar offers "3 captures"', (await dumpButton.count()) > 0 && /3 captures/.test(await dumpButton.first().textContent()), await dumpButton.first().textContent().catch(() => ''))
   await dumpButton.first().click(); await wait(1500)
   const all = await list()
-  const made = all.slice(0, 6).filter((one) => ['buy oat milk', 'petrichor', 'an idea about rivers #probe-dump'].includes(one.label))
-  check('2. a capture a line', all.length === before + 3 && made.length === 3, `${all.length - before} new`)
+  // A #tag in a line leaves its name for a line of tags at its foot (19 Nov, main/tags-off-name.ts): named "an idea about rivers".
+  const made = all.slice(0, 6).filter((one) => ['buy oat milk', 'petrichor', 'an idea about rivers'].includes(one.label))
+  check('2. a capture a line', all.length === before + 3 && made.length === 3, `${all.length - before} new; ${made.map((one) => one.label).join(', ')}`)
   const kindOf = (label) => made.find((one) => one.label === label)?.kind
-  check('2. each line keeps its kind words: a task, a word, a note', kindOf('buy oat milk') === 'todo' && kindOf('petrichor') === 'word' && kindOf('an idea about rivers #probe-dump') === 'note', made.map((one) => `${one.label}=${one.kind}`).join(', '))
-  check('2. and its tags', made.some((one) => /#probe-dump/.test(one.label)))
+  check('2. each line keeps its kind words: a task, a word, a note', kindOf('buy oat milk') === 'todo' && kindOf('petrichor') === 'word' && kindOf('an idea about rivers') === 'note', made.map((one) => `${one.label}=${one.kind}`).join(', '))
+  const river = made.find((one) => one.label === 'an idea about rivers')
+  check('2. and its tags', !!river && /#probe-dump/.test(JSON.stringify((await get(river.id))?.body ?? '')), river?.label)
   const said = await toastText()
   check('2. one notice with an Undo', /3 captures/.test(said) && /Undo/.test(said), said)
 
@@ -129,7 +131,8 @@ try {
   if (word) {
     await v('notes:fields:set', 'captures', word.id, 'definition', 'The smell of rain on dry earth')
     await wait(1200)
-    check('6. answered, it leaves Lookups', !/petrichor/.test(await h.evaluate(() => document.querySelector('main, [class*="@container/page"]')?.innerText ?? document.body.innerText)))
+    // Every word looked up stays under Questions' “Looked up”, answered or not (31 Oct, 9cb411721): it keeps its place.
+    check('6. answered, it stays under Looked up', /petrichor/.test(await h.evaluate(() => document.querySelector('main, [class*="@container/page"]')?.innerText ?? document.body.innerText)))
     const row = (await list()).find((one) => one.id === word.id)
     check('6. its state reads answered', row?.lookup === 'answered', row?.lookup)
   }

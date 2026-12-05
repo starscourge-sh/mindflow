@@ -74,8 +74,10 @@ try {
   }, today)
   check('the touch dot sits on today\'s column', onToday !== null && onToday <= 2, String(onToday))
 
-  // The rule's end dragged from Friday to Saturday, then taken back with Undo.
-  const end = await h.locator('[data-span-end]').first().boundingBox()
+  // The rule's end dragged from Friday to Saturday, then taken back with Undo. The strip is scrolled back into sight
+  // first, as a person would: the list was scrolled down to find the row, and the strip stood 680px above the window.
+  await h.locator('[data-span-strip="week"]').first().scrollIntoViewIfNeeded(); await h.waitForTimeout(400)
+  const end =await h.locator('[data-span-end]').first().boundingBox()
   const to = await h.locator(`[data-span-strip="week"] [data-span-day="${saturday}"]`).boundingBox()
   if (end && to) {
     await h.mouse.move(end.x + end.width / 2, end.y + end.height / 2)

@@ -26,6 +26,9 @@ const said = () => h.evaluate(() => [...document.querySelectorAll('[role="status
 const until = async (ask) => { for (let i = 0; i < 50; i++) { const got = await ask(); if (got) return got; await wait(100) } return ask() }
 const parentOf = async (id) => (await c.v('folders')).find((one) => one.id === id)?.parent ?? null
 const row = (id) => h.locator(`[data-page] [data-folder-open="${id}"]`)
+// Drawn at the page's top level, beside Road notes, not still under it: ⌘Z is kept in the book at once and drawn a beat
+// later, and until then Maps stands one step in under the unfolded Road notes, below it, as it was before the ⌘Z.
+const beside = (...ids) => h.evaluate((ids) => ids.every((id) => { const one = document.querySelector(`[data-page] [data-folder-open="${id}"]`); return !!one && !one.closest('[data-folder-page-in]') }), ids)
 try {
   console.log(`load ${loadavg()[0].toFixed(1)}`)
   await c.v('settings:set', { hintRate: 0, comeBack: { captures: { on: false } }, sounds: false })
@@ -73,7 +76,7 @@ try {
   // ⌘Z, the power user's way back: Maps beside Road notes again.
   await h.keyboard.press('Meta+z')
   check('⌘Z puts Maps back in Lisbon trip', await until(async () => (await parentOf(maps)) === trip), String(await parentOf(maps)))
-  check('and its row is back on the page', await until(async () => (await row(maps).count()) === 1))
+  check('and its row is back on the page, beside Road notes', await until(() => beside(maps, road)))
 
   // The owner, 24 Nov: "still dam near impossible to trigger folder over folder drop ... moving away is all that ever
   // happens". A hand carrying Maps onto Road notes' middle and holding still half a second drops it in, every time: ten
@@ -81,7 +84,7 @@ try {
   let into = 0
   const tries = []
   for (let n = 0; n < 10; n++) {
-    await until(async () => (await row(maps).count()) === 1 && (await row(road).count()) === 1)
+    await until(() => beside(maps, road))
     // Read once the rows stand still, as a hand reaches for a row it sees resting: just after ⌘Z put Maps back, the rows
     // were still gliding to their places, so the first try aimed at where Road notes was 12 px ago and missed its middle.
     let a2 = await row(maps).boundingBox(), b2 = await row(road).boundingBox()
