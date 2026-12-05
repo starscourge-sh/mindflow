@@ -35,6 +35,7 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
+import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { PRESS, PressInk } from './ink'
 import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
@@ -226,14 +227,17 @@ type Facts = {
   tag: { name: string; n: number; /** The notes it is on, for a picture of its own. */ ids?: string[] } | null
   /** Too little for a story: one honest page in its stead, saying what there is. */
   thin: boolean
+  /** The span's day moods, and the patterns in every mood up to its end (null before there are enough to say). */
+  moods?: { days: Mood[]; patterns: MoodPatterns | null }
 }
+type MoodPatterns = { days: number; lines: string[]; words: { word: string; n: number }[] }
 
 async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'pictures' | 'thin'>> {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
   const mondays: string[] = []
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
-  const [recap, counts, before, book, sessions, tasks, pages, sent, read] = await Promise.all([
+  const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
     // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
     haligtree.counts({ from: since, to: until }),
@@ -243,7 +247,10 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     haligtree.tasks() as Promise<Task[]>,
     Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`))),
     sentAwaySince(since),
-    window.api.haligtree('read:stats', since) as Promise<{ rows: { title: string; minutes: number; needs: number; finished: boolean; lastAt: string }[] }>
+    window.api.haligtree('read:stats', since) as Promise<{ rows: { title: string; minutes: number; needs: number; finished: boolean; lastAt: string }[] }>,
+    // The span's moods, and what all of them up to its end show (main/day-moods.ts): counted there, never the model's words.
+    call<Mood[]>('mood:span', from, to),
+    call<MoodPatterns | null>('mood:patterns', to)
   ])
   const minutes = new Map<string, number>()
   let total = 0
@@ -276,7 +283,8 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     learned: [...new Set(learned)],
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
-    days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1)
+    days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
+    moods: { days: moodDays, patterns: moodPatterns }
   }
 }
 
@@ -335,24 +343,24 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures' | 'next'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures' | 'next'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures', next: 'Next'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures', next: 'Next'
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
-  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote',
+  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt',
   hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures', next: 'A goal for next time'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'hours', 'focus', 'sites', 'plan', 'figures', 'next']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'hours', 'focus', 'sites', 'plan', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -375,6 +383,8 @@ const kindsOf = (f: Facts): Kind[] => {
     learned: b.nights.learned.length + f.learned.length > 0,
     habits: b.habits.length > 0,
     days: b.wroteOn.length >= 2,
+    // Only once there are enough days with a mood to say anything over time (main/day-moods.ts PATTERNS_FROM).
+    moods: !!f.moods?.patterns && (f.moods.patterns.lines.length > 0 || f.moods.days.length >= 3),
     hours: f.hour !== null,
     well: f.well.length + b.nights.well.length > 0,
     focus: f.minutes >= 1,
@@ -1580,6 +1590,35 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // A wall calendar with the days you wrote torn open, a line of yours under each it has (the torn calendar).
         b: f.period === 'year' ? <Almanac f={f} wash={WASH.sienna} /> : <TornCalendar from={f.from} to={f.to} period={f.period} written={new Set(b.wroteOn)} lines={journalLines(f)} perDay={b.perDay} at={accent}
           pictures={new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), one.src] as [string, string]).reverse())} />
+      })
+    }
+    case 'moods': {
+      // How the days felt (the owner, 5 Dec: "start to notice patterns over time"): each sentence counted from the kept
+      // moods, with its figures, so it can be checked; the model only ever read single days.
+      const m = f.moods!
+      const p = m.patterns!
+      const average = m.days.length ? m.days.reduce((sum, one) => sum + one.mood, 0) / m.days.length : 0
+      return sheet({
+        ratio: '1.05fr 0.95fr',
+        a: <>
+          <Heading title="How the days felt" wash={WASH.sienna} />
+          <div data-wrap-mood-lines className="space-y-[0.8em]">
+            {p.lines.length ? p.lines.map((line) => <p key={line} className="m-0 text-pretty" style={ROLE.body}>{line}</p>)
+              : <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
+            {p.words.length > 0 && <p className="m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
+          </div>
+          <Note className="mt-[1em]">Counted from {plural(p.days, 'day')} with a mood, Hal AI’s read or yours, on this Mac.</Note>
+        </>,
+        b: m.days.length > 0 ? <div data-wrap-moods className="my-auto">
+          <Label>{f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'}, a dot a day</Label>
+          <div className="mt-[0.6em] flex flex-wrap gap-[3px]">
+            {m.days.map((one) => <span key={one.day} title={`${dayjs(one.day).format('D MMM')}: ${MOOD_WORD[one.mood - 1]}`} className="block size-[0.7em] rounded-full" style={{ background: MOOD_INK[one.mood - 1] }} />)}
+          </div>
+          <p className="m-0 mt-[0.6em]" style={ROLE.small}>{plural(m.days.length, 'day')}, on average {MOOD_WORD[Math.round(average) - 1]} ({average.toFixed(1)} out of 5).</p>
+          <div className="mt-[0.4em] flex items-center gap-[0.4em]" style={ROLE.small}>
+            <span>low</span>{MOOD_INK.map((ink) => <span key={ink} className="block size-[0.55em] rounded-full" style={{ background: ink }} />)}<span>bright</span>
+          </div>
+        </div> : undefined
       })
     }
     case 'hours': {

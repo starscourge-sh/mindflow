@@ -61,7 +61,7 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
-  journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk',
+  journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk',
   hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy'
 }
 

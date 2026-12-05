@@ -52,6 +52,8 @@ const room = () => h.evaluate(() => {
  * page's kind and the light lit behind it, in order ("intro:grain", "lines:glyphs", ...). The light changes once a
  * turned page has come to rest, so each is read after it has settled.
  */
+/** What the month's "How the days felt" page said, read as the walk passes it. */
+let moodPage = null
 const walk = async () => {
   const foot = await h.locator('[data-wrap-controls]').boundingBox()
   if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
@@ -60,6 +62,10 @@ const walk = async () => {
     await wait(1300)
     const kind = await h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
     pages.push(`${kind}:${(await room()).backdrop}`)
+    if (kind === 'moods') {
+      moodPage = await h.evaluate(() => ({ lines: document.querySelector('[data-wrap-mood-lines]')?.textContent ?? '', dots: document.querySelectorAll('[data-wrap-moods] span[title]').length }))
+      if (SHOTS) await shot('03b-month-moods')
+    }
     if (await h.locator('button[aria-label="Next page"]').isDisabled()) break
     await h.locator('button[aria-label="Next page"]').click({ force: true })
   }
@@ -70,7 +76,7 @@ const walk = async () => {
  * the month Grainient, the year Silk, the week Grainient); every page between wears its own kind's (wrap-backdrop.tsx KIND_LOOK), so two
  * pages of different kinds may differ and one kind always looks the same. Reads the walk and says what breaks it.
  */
-const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
+const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
 const litWrong = (pages, own) => pages.filter((one, i) => {
   const [kind, look] = one.split(':')
   const want = i === 0 || i === pages.length - 1 || !KIND_LOOK[kind] ? own : KIND_LOOK[kind]
@@ -91,6 +97,13 @@ try {
   // first, so they are marked seen; the week's is not. Its corner stamp starts on the corner.
   await h.evaluate(() => localStorage.removeItem('wraps-away'))
   await v('settings:set', { wrapOffer: true, wrapsSeen: [`month:${span.thisMonth}`, `year:${span.year}`] })
+  // A journaler's last month, every day with a mood they set (the owner, 5 Dec: "notice patterns over time ... connected
+  // to the day of the week"): Sundays low, Saturdays bright, the rest even or good. The month's digest says so, counted.
+  const [yy, mm] = span.month.split('-').map(Number)
+  for (let day = 1; day <= new Date(yy, mm, 0).getDate(); day++) {
+    const weekday = new Date(yy, mm - 1, day).getDay()
+    await v('mood:set', `${span.month}-${String(day).padStart(2, '0')}`, weekday === 0 ? 2 : weekday === 6 ? 5 : 3 + (day % 2))
+  }
   await c.go('home')
   await h.reload()
   // The week's digest is Home's one hero: Start here's card, its ticket where the sticker sits.
@@ -229,6 +242,7 @@ try {
   const month1 = await room()
   await shot('03-month-last')
   check('the month is lit by Grainient on its title and last pages, each page between by its own kind', monthLooks.length > 2 && !litWrong(monthLooks, 'grain').length, monthLooks.join(' '))
+  check('the month\'s digest has "How the days felt": Sundays read lower than Saturdays, with the figures, a dot a day', !!moodPage && /Sundays read lower than Saturdays: 2\.0 against 5\.0 out of 5/.test(moodPage.lines) && moodPage.dots >= 28, JSON.stringify(moodPage))
   check('the last page shows the book from Settings, bound for the month', month1.book === 'month' && month1.card && !!month1.cloth, JSON.stringify(month1))
   // It tips toward the pointer, as in Settings.
   const hold = await h.locator('[data-wrap-book] [data-reader-hold]').boundingBox()
