@@ -1355,7 +1355,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
   const answerBox = useHas('ai')
   const answerWords = wordsOf(quiz.answer)
   const judgeKey = ai && shown && !graded && answerWords && said.trim() && !exactly ? `${post.id}\n${said}` : null
-  const { verdict, judging, stop } = useMeaning(judgeKey, quiz.prompt, answerWords, said)
+  const { verdict, failed, judging, stop } = useMeaning(judgeKey, quiz.prompt, answerWords, said)
   const leaning = !said.trim() || !shown ? null : exactly ? 4 : verdict ? meaningGrade(verdict.verdict) : null
   const suggested = leaning === null ? null : two ? (leaning === 1 ? 1 : 3) : leaning
   const grade = (value: 1 | 2 | 3 | 4): void => {
@@ -1418,7 +1418,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
                 <p data-feed-quiz-said-typed data-feed-meaning={verdict ? verdict.verdict : judging ? 'wait' : exactly ? 'exact' : 'self'} className="flex min-h-6 items-center text-control text-muted-foreground">
                   {judging ? <Orb label="Checking what it means, on this Mac…" stop={stop} />
                     : (verdict || exactly) && suggested ? <strong className="font-semibold" style={{ color: grades.find((one) => one.grade === suggested)?.tone }}>{exactly ? 'Word for word' : VERDICT_SAID[verdict!.verdict]}: that suggests {gradeName(suggested)}.</strong>
-                    : <span><span className="font-medium text-foreground">You wrote: </span>{said.trim()} <span>Set it beside the answer and grade it yourself.</span></span>}
+                    : <span><span className="font-medium text-foreground">You wrote: </span>{said.trim()} <span>{failed && !exactly ? `Not checked: ${failed.replace(/\.?$/, '.')} ` : ''}Set it beside the answer and grade it yourself.</span></span>}
                 </p>
               )}
               <div className={cn('grid max-w-[28rem] gap-2', two ? 'grid-cols-2' : 'grid-cols-4')}>

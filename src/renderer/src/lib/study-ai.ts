@@ -29,8 +29,9 @@ export const wordsOf = (text: string): string => text.replace(/!\[[^\]]*\]\([^)]
 /**
  * A typed answer checked by its meaning, once per `key` (null: nothing to check): Review's and the Feed's review
  * cards share it, so both say the same thing. `stop` (Esc) gives up waiting; the answer then stands beside the card.
+ * `failed` is why no suggestion came (the model failed or contradicted itself), never said for a wait given up.
  */
-export function useMeaning(key: string | null, question: string, answer: string, said: string): { verdict: { verdict: Verdict; missing: string } | null; judging: boolean; stop: () => void } {
+export function useMeaning(key: string | null, question: string, answer: string, said: string): { verdict: { verdict: Verdict; missing: string } | null; failed: string | null; judging: boolean; stop: () => void } {
   const [meaning, setMeaning] = useState<{ key: string; got: Judged | null } | null>(null)
   useEffect(() => {
     if (!key) return
@@ -45,6 +46,7 @@ export function useMeaning(key: string | null, question: string, answer: string,
   const judged = key && meaning?.key === key ? meaning.got : null
   return {
     verdict: judged && 'verdict' in judged ? judged : null,
+    failed: judged && 'error' in judged && judged.error !== 'stopped' ? judged.error : null,
     judging: !!key && meaning?.key === key && !meaning.got,
     stop: () => setMeaning((was) => (was && !was.got ? { key: was.key, got: { error: 'stopped' } } : was))
   }

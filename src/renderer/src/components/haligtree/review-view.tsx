@@ -496,7 +496,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   const { grades, two, name: gradeName } = useGrades()
   // With two grades, Hard and Easy are both Got it: the suggestion is one of the buttons there.
   const judgeKey = ai && shown && card && answerWords && said.trim() && !exactly ? `${card.id}\n${said}` : null
-  const { verdict, judging, stop: stopJudge } = useMeaning(judgeKey, asked, answerWords, said)
+  const { verdict, failed: judgeFailed, judging, stop: stopJudge } = useMeaning(judgeKey, asked, answerWords, said)
   // The grade it suggests: Easy for the answer word for word, else this Mac's judgement of its meaning, else none.
   const leaning = !said.trim() || !shown ? null : exactly ? 4 : verdict ? meaningGrade(verdict.verdict) : null
   const suggested = leaning === null ? null : two ? (leaning === 1 ? 1 : 3) : leaning
@@ -885,7 +885,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
                 ) : exactly && suggested ? (
                   <p><strong className="font-semibold" style={{ color: GRADES[suggested - 1].tone }}>Word for word: that suggests {gradeName(suggested)}.</strong> <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
                 ) : (
-                  <p className="text-foreground">Set it beside the answer and grade it yourself. <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
+                  <p className="text-foreground">{judgeFailed && <span data-meaning-failed className="text-muted-foreground">Not checked: {judgeFailed.replace(/\.?$/, '.')} </span>}Set it beside the answer and grade it yourself. <span className="text-muted-foreground">Kept as a thought on the card when you grade it.</span></p>
                 )}
               </div>
             )}

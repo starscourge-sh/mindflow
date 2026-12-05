@@ -6,6 +6,7 @@ import helper from '../../resources/understand?asset&asarUnpack'
 import { groupNamed } from './groups'
 import { meets, standIn, type Caps } from './needs'
 import { answerInNote, flat, givesAway, type QuestionDraft } from './note-questions'
+import { settleVerdict, type JudgeFill } from './study-ai'
 import { VOICES, leadFor, standLine, wrapInstructions, wrapPrompt, wrapSchema, type Voice, type WrapPage } from './wrap-lines'
 
 /**
@@ -211,6 +212,27 @@ export function registerUnderstand(): void {
 }
 
 /**
+ * How the on-device model checks a typed answer: strict about the card's key idea, generous about its words. The shape
+ * asks for the reasoning before the verdict, because the model fills its fields in order.
+ */
+export const JUDGE_INSTRUCTIONS = [
+  "You check a student's typed answer to a flashcard against the card's answer, by meaning, not by wording.",
+  "Be strict about the idea: the student must state the card's key idea. Be generous about the words: synonyms, paraphrases, a shorter version and other languages that state the key idea count as right.",
+  'A vague or generic answer that could fit almost any card ("something", "a change of some sort", "a kind of thing", "it is about design") is off, never close. A related but different idea is off. "I don\'t know" is off.',
+  'Example: the card says "a fear of open or crowded spaces". "being scared of big open places" states it: close. "miedo a los espacios abiertos y llenos de gente" states it in Spanish: same. "a kind of fear" is vague: off. "a fear of spiders" is a different idea: off.',
+  'Never add facts that are not given. Write in the language of the card, plainly, as a kind teacher would.'
+].join('\n')
+
+export const JUDGE_SHAPE: Shape = { type: 'object', properties: [
+  { name: 'key', type: 'string', description: "The one key idea of the card's answer, in a few words" },
+  { name: 'named', type: 'string', description: 'What the student\'s answer itself states, in a few words. "nothing specific" if it names nothing particular' },
+  { name: 'vague', type: 'string', choices: ['yes', 'no'], description: 'yes if the student\'s answer is vague or generic, so it could be said of almost any card ("something", "a change of some sort", "a type of thing"), or is "I don\'t know". no if it names something specific' },
+  { name: 'has_key', type: 'string', choices: ['yes', 'partly', 'no'], description: "Does the student's answer state the key idea? yes: it does, in any words or language. partly: part of it, something important missing. no: it does not, or it states a different idea" },
+  { name: 'verdict', type: 'string', choices: ['same', 'close', 'partly', 'off'], description: 'same: it means what the card says. close: it states the key idea, only a small detail missing. partly: part of the key idea right, something important missing or wrong. off: it does not state the key idea, is vague, or is a different idea' },
+  { name: 'missing', type: 'string', description: 'Only for partly or off: in under twelve words, what is missing or wrong. Empty otherwise' }
+] }
+
+/**
  * Review and reading with Apple Intelligence: an answer checked by what it
  * means, a hint that is never the answer, cards from a chapter. Only on a Mac
  * with it turned on, and only while Settings has it on; nothing leaves the Mac.
@@ -223,22 +245,21 @@ export function registerStudyAi(on: () => boolean): void {
     const said = await understand(op, body)
     return said.error ? { error: said.error.message } : said
   }
-  // A typed answer checked by what it means: the model picks one of the four verdicts (a choice, never a word read out
-  // of its reply), and says what is missing. A test run's stand-in says "off" for "no idea" and the like, else "close".
+  // A typed answer checked by what it means (5 Dec: the on-device model called "Change of some sort" for skeuomorphism
+  // "Close enough"). The model fills its reasoning first, field by field (the card's key idea, what the student said,
+  // whether that is vague, whether it states the key idea), and only then picks a verdict; settleVerdict holds the
+  // verdict to that reasoning, and where the model contradicts itself nothing is suggested. A test run's stand-in says
+  // "off" for "no idea" and the like, else "close".
   ipcMain.handle('haligtree:ai:judge', async (_event, question: unknown, answer: unknown, typed: unknown) => {
     if (!meets(await caps(), 'ai')) return { error: 'Needs Apple Intelligence' }
     if (!on()) return { error: 'Hal AI is turned off in Settings' }
-    const said = await shaped<{ verdict: string; missing: string }>(
-      'You check a student\'s typed answer to a flashcard against the card\'s answer, by what it means, not by its wording. Synonyms, paraphrases and other languages that mean the same count. Write in the language of the card, plainly, as a kind teacher would. Never add facts that are not given.',
+    const said = await shaped<JudgeFill>(JUDGE_INSTRUCTIONS,
       `Question: ${String(question ?? '').slice(0, 600)}\nThe card's answer: ${String(answer ?? '').slice(0, 1500)}\nThe student typed: ${String(typed ?? '').slice(0, 1500)}`,
-      { type: 'object', properties: [
-        { name: 'verdict', type: 'string', choices: ['same', 'close', 'partly', 'off'], description: 'same: it means what the card says. close: nearly, a small part missing or vague. partly: some of it right, something important missing or wrong. off: it does not mean what the card says' },
-        { name: 'missing', type: 'string', description: 'Only for partly or off: in under twelve words, what is missing or wrong. Empty otherwise' }
-      ] },
-      () => (['i don t know', 'dont know', 'no idea', 'pass', ''].includes(flat(String(typed ?? ''))) ? { verdict: 'off', missing: "It does not answer the question (a stand-in's reason)" } : { verdict: 'close', missing: '' }))
-    if ('error' in said) return said
-    if (!['same', 'close', 'partly', 'off'].includes(said.verdict)) return { error: 'Hal AI gave no verdict' }
-    return { verdict: said.verdict, missing: said.verdict === 'partly' || said.verdict === 'off' ? String(said.missing ?? '').slice(0, 160) : '' }
+      JUDGE_SHAPE,
+      () => ['i don t know', 'dont know', 'no idea', 'pass', ''].includes(flat(String(typed ?? '')))
+        ? { key: "a stand-in's key idea", named: 'nothing specific', vague: 'yes', has_key: 'no', verdict: 'off', missing: "It does not answer the question (a stand-in's reason)" }
+        : { key: "a stand-in's key idea", named: String(typed), vague: 'no', has_key: 'yes', verdict: 'close', missing: '' })
+    return 'error' in said ? said : settleVerdict(said)
   })
   ipcMain.handle('haligtree:ai:hint', (_event, question: unknown, answer: unknown, level: unknown) =>
     ask('hint', { question: String(question ?? ''), answer: String(answer ?? ''), level: Number(level) >= 2 ? 2 : 1 }))
