@@ -56,6 +56,20 @@ test('a book whose outline puts its contents page and its parts on top reads the
   assert.equal(chapterRange([...book, { title: 'A one-page aside', depth: 2, page: 58 }], 58, 535, [58, 59]).title, 'Planning AI Applications')
 })
 
+// 5 Dec: on the title page of "The Twelve Caesars" (a part of a thousand pages), the cards came from all of it.
+test('a reader on a long part\'s title page gets cards from its first chapter, and inside the part from the chapter they are in', () => {
+  const book = [
+    { title: 'Preface', depth: 0, page: 5 },
+    { title: 'The Twelve Caesars', depth: 0, page: 10 },
+    { title: 'Julius Caesar', depth: 1, page: 11 },
+    { title: 'Augustus', depth: 1, page: 115 },
+    { title: 'Tiberius', depth: 1, page: 302 }
+  ]
+  assert.deepEqual(chapterRange(book, 10, 1116, [10, 11]), { from: 11, to: 114, title: 'Julius Caesar', headings: [] })
+  assert.equal(chapterRange(book, 200, 1116, [200, 201]).title, 'Augustus')
+  assert.deepEqual(chapterRange(book, 6, 1116, [6, 7]), { from: 5, to: 9, title: 'Preface', headings: [] })
+})
+
 test('an 80-page chapter is read across, highlights and headings first, within the budget', () => {
   const pages = Array.from({ length: 80 }, (_, n) => ({ page: 20 + n, text: `Page ${20 + n} opens with a sentence about the subject. `.repeat(20) }))
   const text = chapterText({ pages, highlights: [{ page: 61, text: 'The thing I underlined' }], headings: [{ page: 24, title: 'Two, part a' }] }, 9000)

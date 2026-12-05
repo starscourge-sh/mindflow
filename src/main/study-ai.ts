@@ -64,12 +64,18 @@ export function hintedTimes(times: Record<number, string>, now: number, hints: n
 
 export type OutlineRow = { title: string; depth: number; page: number }
 
+/** The most pages the cards read across whole: past it, the reading skips pages (chapter-cards.tsx reads 120 at most). */
+const READ_ACROSS = 120
+
 /**
  * The part of a book to make cards from: the section being read, the outline's last heading at or before the page
  * (the deepest of those on that page), running to the next heading at its level or above; the headings inside it are
  * its headings. A section of one page is read with the one it is in, so it has words enough. With no outline, the
  * pages on screen. (17 Nov: the reader was in "Planning AI Applications" and the cards came from "Table of Contents",
  * pages v to x: the top level of that book's outline held its contents page and the parts its chapters sit in.)
+ * A part longer than the reading can take whole (READ_ACROSS pages, past which it skips pages) gives way to the
+ * smallest entry holding the page, and on a part's title page to its first chapter (5 Dec: on the title page of
+ * "The Twelve Caesars" the cards came from pages 10 to 1116).
  */
 export function chapterRange(outline: OutlineRow[], page: number, pages: number, onScreen: [number, number]): { from: number; to: number; title: string | null; headings: OutlineRow[] } {
   const rows = [...outline].sort((a, b) => a.page - b.page || a.depth - b.depth)
@@ -84,6 +90,14 @@ export function chapterRange(outline: OutlineRow[], page: number, pages: number,
     const up = rows.slice(0, at).findLastIndex((row) => row.depth < rows[at].depth)
     if (up < 0) break
     at = up
+  }
+  for (;;) {
+    const last = end(at)
+    if (last - rows[at].page + 1 <= READ_ACROSS) break
+    let inside = -1
+    for (let n = at + 1; n < rows.length && rows[n].page <= last; n++) if (rows[n].depth > rows[at].depth && (rows[n].page <= page || inside < 0)) inside = n
+    if (inside < 0) break
+    at = inside
   }
   const from = rows[at].page
   const to = end(at)
