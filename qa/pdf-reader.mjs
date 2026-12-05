@@ -223,8 +223,8 @@ try {
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-pane-open.png` })
   const widthAt = () => h.evaluate(() => document.querySelector('.pdf-reader .pdf-page')?.getBoundingClientRect().width ?? 0)
   const before = await widthAt()
-  await h.click('.pdf-reader button[aria-label="Larger"]', { timeout: 4000 }); await wait(200)
-  await h.click('.pdf-reader button[aria-label="Larger"]'); await wait(800)
+  await tool('Larger'); await wait(200)
+  await tool('Larger'); await wait(800)
   const after = await widthAt()
   check('Larger zooms the pages in', after > before * 1.15, `${before} -> ${after}`)
   const zoomed = await h.evaluate(() => {
@@ -238,7 +238,7 @@ try {
     return { text: getSelection().toString(), fits: words.width > 0.4 * sheet.width && words.right <= sheet.right }
   })
   check('zoomed in, the text still selects and sits over its words', /quiet sentence/.test(zoomed.text) && zoomed.fits, JSON.stringify(zoomed))
-  await h.click('.pdf-reader button[aria-label="Fit width"]'); await wait(600)
+  await tool('Fit width'); await wait(600)
   check('Fit width puts it back', Math.abs((await widthAt()) - before) < 2, String(await widthAt()))
   // ⌘+ and ⌘0, pressed and from the View menu: the pages zoom, the app's size stays.
   const appSize = async () => (await v('settings')).interfaceSize ?? 100
@@ -273,7 +273,7 @@ try {
   // The PDF's own outline: its entries, each going to its page.
   // The sidebar opens beside the pages, never over them: the pages keep the reader's full height.
   const fullHeight = await h.evaluate(() => Math.round(document.querySelector('.pdf-reader-scroll').getBoundingClientRect().height))
-  await h.click('.pdf-reader button[aria-label="Sidebar"]', { timeout: 4000 }); await wait(600)
+  await tool('Sidebar'); await wait(600)
   const rail = await h.evaluate(() => ({ height: Math.round(document.querySelector('.pdf-reader-scroll').getBoundingClientRect().height), tabs: [...document.querySelectorAll('.pdf-rail [role="tab"]')].map((one) => one.textContent), thumbs: document.querySelectorAll('.pdf-rail .pdf-thumb').length, drawn: [...document.querySelectorAll('.pdf-rail .pdf-thumb canvas')].filter((one) => one.width > 0).length, here: document.querySelector('.pdf-thumb.is-here')?.getAttribute('aria-label'), railLeft: Math.round(document.querySelector('.pdf-rail').getBoundingClientRect().right), pagesLeft: Math.round(document.querySelector('.pdf-reader-scroll').getBoundingClientRect().left) }))
   check('the sidebar sits beside the pages, which keep their full height', rail.height === fullHeight && rail.pagesLeft >= rail.railLeft - 1, JSON.stringify({ fullHeight, ...rail }))
   check('it opens on the pages, each drawn small, the one on show ringed', JSON.stringify(rail.tabs) === JSON.stringify(['Pages', 'Outline']) && rail.thumbs === 3 && rail.drawn >= 1 && rail.here === 'Page 1', JSON.stringify(rail))
@@ -307,7 +307,7 @@ try {
   const lit = await h.evaluate(() => ({ here: document.querySelector('[data-outline-row][aria-current]')?.getAttribute('data-outline-title'), chapter: document.querySelector('[data-pdf-chapter]')?.textContent }))
   check('the chapter you are in is lit in the outline and named under the title', lit.here === 'Chapter 2' && lit.chapter === 'Chapter 2', JSON.stringify(lit))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-outline.png` })
-  await h.click('.pdf-reader button[aria-label="Sidebar"]'); await wait(300)
+  await tool('Sidebar'); await wait(300)
   // ⌘F: every match counted, Return steps to the next page's, each one marked on its page.
   await h.click('.pdf-reader-scroll'); await h.keyboard.press('Meta+KeyF'); await wait(300)
   check('⌘F opens find in the PDF', await h.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Find in PDF'), '')
@@ -389,14 +389,14 @@ try {
   check('the gem names the book as its source and the page as its place', gem?.medium === 'The Probe Book' && gem?.passage === 'p. 3' && !gem?.attribution && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, passage: gem?.passage, attribution: gem?.attribution, kind: gem?.kind }))
   check('the gem links back to the page and mark', body.includes(`#page=3&mark=${marks[0]?.id}`), body.slice(0, 300))
   // Zoomed in, the mark is drawn again over the same words.
-  await h.click('.pdf-reader button[aria-label="Larger"]'); await wait(1200)
+  await tool('Larger'); await wait(1200)
   const overWords = await h.evaluate(() => {
     const band = document.querySelector('.pdf-reader .pdf-page[data-page="3"] .pdf-mark')?.getBoundingClientRect()
     const span = [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span')].find((one) => /quiet sentence/.test(one.textContent))?.getBoundingClientRect()
     return band && span ? { top: Math.round(band.top - span.top), left: Math.round(band.left - span.left), w: Math.round(band.width), sw: Math.round(span.width) } : null
   })
   check('zoomed in, the mark is redrawn over its words', overWords && Math.abs(overWords.top) < 4 && overWords.left > 0 && overWords.w < overWords.sw, JSON.stringify(overWords))
-  await h.click('.pdf-reader button[aria-label="Fit width"]'); await wait(600)
+  await tool('Fit width'); await wait(600)
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-mark.png` })
   // Right-click on it: open its gem, or remove the highlight.
   const at = await h.evaluate(() => { const r = document.querySelector('.pdf-reader .pdf-mark').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
@@ -540,7 +540,7 @@ try {
   check('scrolling the page puts the card away', await h.evaluate(() => !document.querySelector('.look-up')), '')
   await h.evaluate(() => getSelection().removeAllRanges())
   // Details, at the right of the pages as a note's: what the book is, how far you have read, its highlights (searchable, by colour) and the notes that hold it.
-  await h.click('.pdf-reader button[aria-label="Details"]'); await wait(800)
+  await tool('Details'); await wait(800)
   const about = await h.evaluate(() => { const d = document.querySelector('.read-details'); return d ? { title: d.querySelector('.book-head-title')?.textContent, cover: !!d.querySelector('.book-head-cover img'), here: d.querySelector('[data-page-bar] [data-here]')?.dataset.here, pages: d.querySelector('[data-page-bar] .book-bar-ends span:last-child')?.textContent, marks: [...d.querySelectorAll('.read-details-mark-words')].map((one) => one.textContent), cited: d.querySelectorAll('[data-cited]').length, pagesLeft: Math.round(document.querySelector('.pdf-reader-scroll').getBoundingClientRect().right), detailsLeft: Math.round(d.getBoundingClientRect().left) } : null })
   check('Details shows the book, its cover and where you are on its page bar', about?.title === 'The Probe Book' && about.cover && about.here === about.pages?.replace('p. ', ''), JSON.stringify(about))
   check('its highlights are listed in page order', JSON.stringify(about?.marks) === JSON.stringify(['Page 3', 'of', 'quiet sentence worth keeping']), JSON.stringify(about?.marks))
@@ -563,7 +563,7 @@ try {
   check('"Gather into a note" opens a note with each highlight quoted and linked to its page', gathered?.quotes === 3 && gathered.links.every((one) => one === 'The Probe Book, p. 3'), JSON.stringify(gathered))
   await h.keyboard.press('Meta+BracketLeft'); await wait(1200)
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="3"] canvas', { timeout: 10000 }).catch(() => {})
-  if (await h.evaluate(() => !!document.querySelector('.read-details'))) await h.click('.pdf-reader button[aria-label="Details"]')
+  if (await h.evaluate(() => !!document.querySelector('.read-details'))) await tool('Details')
   await h.fill('.pdf-reader-page-field', '3'); await h.keyboard.press('Enter'); await wait(800)
 
   // Paper pages, read off the screen: the white turns warm, the orange square stays orange.
@@ -581,12 +581,12 @@ try {
     }, [shot.toString('base64'), sheet.w])
   }
   const light = await pixels()
-  await h.click('.pdf-reader button[aria-label="View"]'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="paper"]').click(); await wait(600)
+  await tool('View'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="paper"]').click(); await wait(600)
   const warm = await pixels()
   check('paper pages: the white turns to warm paper', warm.paper[0] > warm.paper[2] + 12 && light.paper.every((one) => one > 245), JSON.stringify({ light, warm }))
   check('and the picture keeps its colour', warm.picture.every((one, i) => Math.abs(one - light.picture[i]) < 24) && warm.picture[0] > warm.picture[1] + 80, JSON.stringify({ light, warm }))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-pane-paper.png` })
-  await h.click('.pdf-reader button[aria-label="View"]'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="white"]').click(); await wait(300)
+  await tool('View'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="white"]').click(); await wait(300)
   await h.keyboard.press('Meta+BracketLeft'); await wait(1200)
   check('Back returns to the note', await h.evaluate(() => !document.querySelector('.pdf-reader') && !!document.querySelector('.is-pdf')), '')
 

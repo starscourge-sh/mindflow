@@ -66,11 +66,18 @@ try {
   // At the foot the pill fades away: read part way through its going.
   await h.evaluate((P) => { const body = document.querySelector(`${P} [data-panel-scroll]`); body.scrollTop = body.scrollHeight }, P)
   const fading = []
-  for (let i = 0; i < 6; i++) { fading.push(await h.evaluate(() => { const b = document.querySelector('[data-more-below] button'); return b ? Number(getComputedStyle(b).opacity) : 0 })); await wait(30) }
+  // The panel's own pill: the sidebar has one too, taller than the window, and it stays.
+  for (let i = 0; i < 6; i++) { fading.push(await h.evaluate((P) => { const b = document.querySelector(`${P} [data-more-below] button`); return b ? Number(getComputedStyle(b).opacity) : 0 }, P)); await wait(30) }
   check('...and fades out at the foot, never gone in one frame', fading.some((o) => o > 0.05 && o < 0.95) && fading.at(-1) < 0.05, JSON.stringify(fading))
   // The reader's Details, the same way.
   await h.locator(`[data-book="${book.src}"]`).click(); await wait(2500)
-  if (!(await h.locator('.read-details').count())) { await h.locator('[aria-label="Details"]').first().click(); await wait(1500) }
+  // Its Details button, on the bar or, where the bar is short of room, behind its “More” (ui.tsx FitActions), as a person finds it.
+  if (!(await h.locator('.read-details').count())) {
+    const onBar = h.locator('.pdf-reader .pdf-reader-bar button[aria-label="Details"]:visible')
+    if (await onBar.count()) await onBar.first().click()
+    else { await h.locator('.pdf-reader .pdf-reader-bar button[aria-label="More"]').first().click(); await wait(300); await h.locator('[data-fit-menu] [data-tool="Details"]').first().click() }
+    await wait(1500)
+  }
   const reader = await parts('.read-details')
   check('the reader\'s Details: In your notes, Highlights and Information each titled above its island', reader.length === 3 && reader.every((one) => one.gap >= 3 && one.gap <= 6 && !one.inside && !one.sticky), JSON.stringify(reader))
   check('no page errors', errors.length === 0, errors.join(' | '))
