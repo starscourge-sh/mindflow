@@ -761,7 +761,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
                 const on = (settings.appIcon ?? 'bronze') === id
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} aria-label={label} onClick={() => set({ appIcon: id })}
-                    className={`flex flex-col items-center gap-1 rounded-lg p-1.5 text-control transition-colors duration-80 ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground data-[fluid-hover-active]:text-foreground'}`}>
+                    className={`flex w-24 flex-col items-center gap-1 rounded-lg p-1.5 text-control transition-colors duration-80 ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground data-[fluid-hover-active]:text-foreground'}`}>
                     <img src={src} alt="" draggable={false} className="size-11" />
                     {/* Bolder when chosen without growing, so its neighbours never shift. */}
                     <Weighted on={on}>{label}</Weighted>

@@ -110,6 +110,7 @@ Everything below is on main (no side branches held back except the list toolbar)
 ## Known failures
 
 - 5 Dec: `page-edges` fails 18 checks, every one a page's toolbar row ("44 files / Add", "Study now", "New goal") read as off the column; untouched by the 5 Dec batch, not yet compared with an older build. `place-steps` fails 2 (Review's click times out; Journal's scales). The owner's "Map, Files, Reading, Back lands on Map" was not reproduced on a built, a dev-mode or the owner-master book (Back steps Reading, All, Map); asked which Back they used.
+- 5 Dec, after helpers A to E: same before and after their merges, so not theirs: `folder-tree-drag` fails "10 tries out of 10" about one run in two on both builds (after ⌘Z the folder page draws Road notes above Maps, and lifting Maps redraws the saved order, so the probe aims at Maps' own room); `ten-asks` 2. (capture a line, kinds, tags) and 6. (answered leaves Lookups); `sidebar-drag` ends with no checks run; `task-span` "dragging its end to Saturday".
 
 - 3 Dec, on main as well as the merged branch: mac-ai (the shorter-name offer), powers-claims-c (milestones on the year), questions-columns (a click times out), insights G (the keep row moves), hero-open (exits early), list-edges (Gems and Bin in dark at 1400: words 13px off the marks' edge), wrap-first (the title page's "things caught"), task-in-session 4 (the "Later" row's dot), journal-pages (a click times out), one-drag "Archived, mixed", subtask-carry's ⌥-click fold glide.
 

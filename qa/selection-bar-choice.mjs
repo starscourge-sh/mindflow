@@ -131,7 +131,7 @@ try {
   })
   check('the real bar: “Keep as…” stands first', bar.words[0] === 'Keep as…', JSON.stringify(bar))
   check('the real bar: Move out is gone from it', !bar.sync)
-  check('the real bar: its buttons carry their words ("Move out" among them)', bar.words.includes('Move out'), JSON.stringify(bar.words))
+  check('the real bar: its buttons carry their words ("Task" among them; "Move out" was hidden above)', bar.words.includes('Task'), JSON.stringify(bar.words))
   if (shots) await h.screenshot({ path: `${shots}/real-bar-ordered.png` })
   await h.click('[data-selection-bar] button[aria-label="More on the bar"]'); await wait(300)
   check('Move out is in the real bar\'s "…"', await shown('[data-bar-use="move"]'))

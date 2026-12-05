@@ -104,7 +104,7 @@ try {
     }
     await h.mouse.up()
     const inside = await until(async () => (await parentOf(maps)) === road)
-    tries.push({ inside, last: seen.at(-1), moved: seen.filter((one) => one.under && one.under !== road).length })
+    tries.push({ n, inside, last: seen.at(-1), moved: seen.filter((one) => one.under && one.under !== road).length })
     if (inside) {
       into++
       await h.keyboard.press('Meta+z')

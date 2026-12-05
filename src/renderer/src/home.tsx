@@ -21,7 +21,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, Compass, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -2025,7 +2025,7 @@ export function Home(): React.JSX.Element {
     if (view.id === 'web') return { icon: BookOpen, kind: 'Web page' }
     if (view.id === 'settings') return { icon: placeDrawing(SETTINGS_PLACE) }
     // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
-    if (view.id === 'powers') return { icon: Compass }
+    if (view.id === 'powers') { const powers = PLACES.find((one) => one.id === 'powers')!; return { icon: placeDrawing(powers), tint: `var(--mf-icon-tint, var(--tt-color-text-${powers.tint}))` } }
     if (view.id === 'whatsnew') return { icon: Sparkles }
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
@@ -3025,7 +3025,8 @@ export function Home(): React.JSX.Element {
                         <Tip label={narrow ? `What ${APP_NAME} can do` : ''}>
                           <button type="button" data-side-row data-powers-pin aria-current={light === 'place:powers' ? 'page' : undefined} onClick={() => (chime('page'), setView({ id: 'powers' }))}
                             className={`flex min-w-0 items-center gap-2.5 ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 py-1.5'}`}>
-                            <Compass className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-green)' }} />
+                            {/* The same icon as every place: its emoji under "Icons: Emoji", one colour with "Coloured icons" off. */}
+                            <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />
                             {!narrow && <Weighted on={light === 'place:powers'} className="min-w-0 flex-1 truncate text-left">What {APP_NAME} can do</Weighted>}
                           </button>
                         </Tip>
