@@ -1,6 +1,6 @@
 import type { CaptureMeta } from '@/components/capture-list'
 import type { Item, Task } from './haligtree'
-import type { Day, NoteMap } from './notes'
+import type { NoteMap } from './notes'
 import type { QueueRow } from './reading-queue'
 
 /**
@@ -197,18 +197,6 @@ export const exampleMap = (): NoteMap => {
 }
 
 // --- the day, the year, review
-
-/** What Today's page gathers under the day's words. */
-export const exampleDay = (day: string): Day => {
-  const entry = (id: string, title: string, type = 'capture', kind?: string, status?: string): Day['captured'][number] => ({ type, id: `${EXAMPLE}${id}`, title, kind, status, private: 0 })
-  return {
-    day, exists: false, body: null, reviewed: false,
-    captured: [entry('d1', 'It is a truth universally acknowledged…', 'capture', 'quote'), entry('d2', 'Return Frankenstein to the library', 'capture', 'todo', 'resolved'), entry('d3', 'Soliloquy', 'capture', 'word')],
-    resolved: [entry('d4', 'Decided: read Dune before the film', 'capture', 'checkback', 'resolved')],
-    studied: [entry('d5', 'Red pill or blue pill: which one does Neo take?', 'nugget', 'note', 'good')],
-    done: [entry('d6', 'Call Mum about Sunday lunch', 'task')]
-  }
-}
 
 /** One card, front and back, the way Review turns it. */
 export const exampleCard = { prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', answer: 'The red. He wakes up in a pod, and the comfortable world he knew is gone for good. Cypher later wants it back: ignorance is bliss.', from: 'The Matrix (1999)' }

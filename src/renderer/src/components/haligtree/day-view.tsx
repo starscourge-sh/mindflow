@@ -14,8 +14,6 @@ import { unloaded, useLive, haligtree, type DaySession, type Pin, type Settings,
 import { RowMenu, copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { sideMenu, useFullMenu } from './side-menu'
-import { exampleDay } from '@/lib/examples'
-import { Example } from './example'
 import { useKept } from '@/lib/nav'
 import { showIn } from '@/lib/same-words'
 import { FoldItem, MenuRows, Island, Page, Rolling, Tags, Tip, typing, quietly } from './ui'
@@ -156,8 +154,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
       quietly(() => void notes.saveDay(day, { reviewed: !on })))
   }
   // A first day with nothing in it: what the page gathers, shown with a made-up day under your own words.
-  const example = !!data && data.day === day && day === today && !data.exists && !data.captured.length && !data.resolved.length && !data.studied.length && !data.done.length && sessions?.length === 0
-  const held = example ? exampleDay(day) : data
+  // An empty day shows no pretend one: the owner chose a quiet day page (6 Dec), and a sample in a real book read as real rows.
+  const held = data
   const sections: [string, typeof Inbox, DayEntry[]][] = held
     // One caught and settled the same day stands once, under "Resolved": it stood under both, struck through in one (UI pass, 3 Dec).
     ? [['Captured', Inbox, held.captured.filter((entry) => !held.resolved.some((one) => one.id === entry.id && one.type === entry.type))], ['Resolved', CheckCircle2, held.resolved], ['Studied', Brain, held.studied],
@@ -168,7 +166,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const [shownOf, setShownOf] = useState<Record<string, number>>({})
   useEffect(() => setShownOf({}), [day])
   // Every row on the page picks as every list does: ⇧- or ⌘-click, x, ⌘A, ⌫ to the Bin with Undo, Esc.
-  const several = usePickMixed(example || ahead ? [] : sections.flatMap(([, , list]) => list).map((entry) => ({ type: entry.type, id: entry.id, title: entry.title, private: entry.private, status: entry.status })), { here })
+  const several = usePickMixed(ahead ? [] : sections.flatMap(([, , list]) => list).map((entry) => ({ type: entry.type, id: entry.id, title: entry.title, private: entry.private, status: entry.status })), { here })
 
   const writing = (<>
         {/* Only once this day's words are in: a page that opened on the day
@@ -308,8 +306,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts); today's stands under its writing. */}
         {day !== today && <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />}
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
-        {!ahead && !example && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}
-        {!ahead && <Example on={example} flush className="mt-6" tryIt="write a line about your day above. What you catch, finish and review today gathers underneath on its own.">
+        {!ahead && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}
+        {!ahead && <>
         {/* Only what the day has: four headings over nothing say less than one line. */}
         {held && sections.every(([, , list]) => !list.length) && (
           <p data-day-nothing className="mt-6 text-body text-muted-foreground">{day === today ? 'What you capture, finish and study today gathers here.' : 'Nothing was captured, finished or studied that day.'}</p>
@@ -328,7 +326,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
               const glossable = entry.type !== 'task'
               return (
                 <div key={`${title}-${entry.id}`} className="group/item relative">
-                <RowMenu items={example || !onOpen ? [] : several.menu(entry) ?? [...(entry.type === 'task'
+                <RowMenu items={!onOpen ? [] : several.menu(entry) ?? [...(entry.type === 'task'
                   ? (() => { const task = tasks.find((one) => one.id === entry.id); return task ? taskMenu(task, { open: () => onOpen(entry.type, entry.id), now: taskNow }) : [] })()
                   : fullMenu(entry.type, entry.id, () => onOpen(entry.type, entry.id)) ?? sideMenu(entry.type, entry.id, entry.title, { onOpen, pinned: pins.some((one) => one.id === entry.id), kind: entry.kind, status: entry.status })), ...several.rowItems(entry)]}>
                 <button type="button" data-private={entry.private ? '' : undefined}
@@ -362,8 +360,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </Island>
         ))}
         {/* The focus sessions that ended this day, each with the timeline of what was logged in it. */}
-        {!example && <DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />}
-        </Example>}
+        {<DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />}
+        </>}
       </div>
       </div>
     </Page>
