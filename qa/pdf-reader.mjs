@@ -931,7 +931,16 @@ try {
     check('moving along the PDF\'s name turns its pages (1 / 3 at the left, 3 / 3 at the right), and a click on the name opens its own page, not the turned one', start === '1 / 3' && end === '3 / 3' && opened !== null && opened !== 3, JSON.stringify({ start, end, opened }))
     await h.mouse.move(0, 0)
   }
-  // On its own in a wide window, both sides start open, even with the rail last left shut.
+  // On its own in a wide window, both sides start open, even with the rail last left shut. The PDF has been beside its
+  // note since ⌥-click Open: the note's side is closed by its tab's ×, as a person would, so the PDF is on its own.
+  for (let i = 0; i < 3; i++) {
+    const shown = h.locator('[data-pane]:visible')
+    if ((await shown.count()) < 2) break
+    const tab = shown.first().locator('[data-tab][data-tab-on]').first()
+    await tab.hover(); await wait(200)
+    await tab.locator('[data-tab-close]').click(); await wait(800)
+  }
+  check('with the note\'s side closed, the PDF is on its own', await h.evaluate(() => [...document.querySelectorAll('[data-pane]')].filter((one) => one.getClientRects().length).length === 1 && !!document.querySelector('.pdf-reader')), '')
   await h.evaluate(() => localStorage.setItem('pdf-rail', ''))
   await c.size(1600, 900)
   await h.reload(); await wait(2500)
