@@ -275,7 +275,8 @@ class View {
         })
     }
     render(layout) {
-        if (!layout || !this.document) return
+        // Haligtree: a page being let go of (its body already gone) is not laid out; a resize can reach it mid-change.
+        if (!layout || !this.document?.body) return
         this.#column = layout.flow !== 'scrolled'
         this.#layout = layout
         if (this.#column) this.columnize(layout)
