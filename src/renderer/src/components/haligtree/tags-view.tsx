@@ -140,7 +140,6 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
     return () => watch.disconnect()
   }, [box])
   const across = !chosen && wide >= TWO_UP ? 2 : 1
-  const biggest = Math.max(0, ...tags.map((one) => one.count))
   const lines = useMemo(() => Array.from({ length: Math.ceil(topics.length / across) }, (_, at) => topics.slice(at * across, at * across + across)), [topics, across])
   // A tag open to read has the keys for its own notes (↑ ↓ ↵, tag-read.tsx); the list of tags is clicked meanwhile.
   const [cursor, setCursor] = useListKeys(example ? 0 : topics.length, { onOpen: (index) => setChosen(topics[index].tag), across, enabled: !(chosen && tab === 'read') })
@@ -203,9 +202,6 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                 onPointerEnter={() => prefetchTag(tag)}
                 className={`group/tagrow relative isolate flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 ${chosen === tag ? 'bg-accent' : index === cursor ? 'bg-accent/50' : ''}`}
               >
-                {/* How big it is, at a glance: a wash of its own colour behind the row, as long as its share of the biggest
-                    tag. A column of names and numbers read as a spreadsheet, not as what you think about (3 Dec critique). */}
-                {!chosen && biggest > 0 && <span aria-hidden data-tag-size={count} className="pointer-events-none absolute inset-y-0.5 left-0 -z-10 rounded-md" style={{ width: `${Math.max(4, Math.round((count / biggest) * 100))}%`, background: `color-mix(in oklab, ${tagTint(tag, color)} 13%, transparent)` }} />}
                 <TagColourPick tag={tag} color={color} />
                 {/* A tag that does something wears its mark beside its name, in its own colour, its words in the tip. */}
                 <span className="flex min-w-0 flex-1 items-center gap-1.5">
