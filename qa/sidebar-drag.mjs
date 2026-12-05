@@ -21,12 +21,14 @@ const box = (h, id) => h.evaluate((id) => {
   const el = document.querySelector(`aside nav [data-sortable-id="${id}"]`)
   el?.scrollIntoView({ block: 'nearest' })
   const r = el?.getBoundingClientRect()
-  return r && { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, bottom: r.bottom }
+  return r && { x: r.left + 40, y: r.top + r.height / 2, top: r.top, bottom: r.bottom }
 }, id)
 
 /** Carries `id` to height `y`, reads what the sidebar shows just before letting go, then lets go. */
 async function carry(h, id, y) {
   const from = await box(h, id)
+  // A place read once the carried row is in sight: bringing it into sight can scroll the sidebar under a place read before.
+  if (typeof y === "function") y = await y()
   await h.mouse.move(from.x, from.y)
   await h.mouse.down()
   await h.mouse.move(from.x, from.y + (y > from.y ? 8 : -8), { steps: 3 })
@@ -73,25 +75,30 @@ try {
 
   // 1. Review into the last block, empty to start (the Bin was its one row until 8 Nov; it sits in the sidebar's foot
   // now with Archived and the powers, places.tsx FOOT, and Lookups is a tab of Questions, no row of its own).
-  const rest = await c.h.evaluate(() => document.querySelector('aside nav [data-drop-block="rest"]')?.getBoundingClientRect().top ?? null)
+  // The sidebar is taller than a 900px window (Writing's folders, Favorites, Recent): the empty block at its end is
+  // brought into sight first, as a person scrolls down to it, so the carry ends on it and not below the window.
+  const rest = await c.h.evaluate(() => { const one = document.querySelector('aside nav [data-drop-block="rest"]'); one?.scrollIntoView({ block: 'end' }); return one ? one.getBoundingClientRect().top : null })
   check('there is a last block to carry into', rest !== null)
-  if (rest !== null) await lands(c, 'Review into the empty last block', 'review', rest)
-  // 1b. And from there back above Home, into the first block.
-  await lands(c, 'Review back above Home', 'review', (await box(c.h, 'home')).top + 2)
+  if (rest !== null) await lands(c, 'Review into the empty last block', 'review', () => c.h.evaluate(() => document.querySelector('aside nav [data-drop-block="rest"]').getBoundingClientRect().top))
+  // 1b. And from there back into the first block, under Calendar (Home is a window's height above it now).
+  await lands(c, 'Review back under Calendar', 'review', async () => (await box(c.h, 'calendar')).bottom - 2)
   // 2. Calendar above Inbox: from Do to the very top.
+  // Back to the sidebar's top, as a person scrolls up, so Inbox and Calendar are both in sight.
+  await c.h.evaluate(() => document.querySelector('aside nav [data-drop-block]')?.scrollIntoView({ block: 'start' })); await c.h.waitForTimeout(300)
   await lands(c, 'Calendar above Inbox', 'calendar', (await box(c.h, 'inbox')).top + 2)
   // 3. Back to the usual, then Inbox below Calendar: from the top to Do's end.
   await c.v('settings:set', { sidebarOrder: [], sidebarGroups: {} }); await c.h.waitForTimeout(900)
   await lands(c, 'Inbox below Calendar', 'inbox', (await box(c.h, 'calendar')).bottom - 2)
   // 5. Onto Favorites: refused, shown, and back where it was.
-  // Home brought into sight first, so the sidebar does not scroll between reading where Favorites is and carrying to it.
-  await box(c.h, 'home')
-  const pinned = await c.h.evaluate(() => { const r = document.querySelector('aside nav [data-side-drop="pinned"]')?.getBoundingClientRect(); return r && r.height > 0 ? r.top + r.height / 2 : null })
+  // Favorites sits under the window's foot now: it is brought into sight, and the page carried is the one just above
+  // it (Calendar), in sight too, so the sidebar does not scroll between reading where Favorites is and carrying to it.
+  const pinned = await c.h.evaluate(() => { const one = document.querySelector('aside nav [data-side-drop="pinned"]'); one?.scrollIntoView({ block: 'center' }); const r = one?.getBoundingClientRect(); return r && r.height > 0 ? r.top + r.height / 2 : null })
+  await c.h.waitForTimeout(300)
   check('there is a Favorites part to try', pinned !== null)
   if (pinned !== null) {
     const was = await blocks(c.h)
     const wasSaved = await c.v('settings')
-    const shown = await carry(c.h, 'home', pinned)
+    const shown = await carry(c.h, 'calendar', pinned)
     check('over Favorites: no line, the page is marked refused', !shown.line && shown.refused, JSON.stringify(shown))
     check('over Favorites: the pointer says no', shown.cursor === 'not-allowed', shown.cursor)
     check('over Favorites: the lifted row says why', /can’t go in Favorites/.test(shown.said), shown.said)
@@ -106,7 +113,10 @@ try {
   const listed = await c.h.evaluate(() => [...document.querySelectorAll('[data-show-part]')].map((part) => ({ key: part.getAttribute('data-show-part'), rows: [...part.querySelectorAll('[data-show-row]')].map((one) => one.getAttribute('data-show-row')) })))
   const drawn = held.map((one) => `${one.key}: ${one.rows.join(' ')}`)
   const onScreen = (id) => held.some((b) => b.rows.includes(id))
-  const same = held.filter((one) => one.rows.length).every((one) => listed.find((p) => p.key === one.key)?.rows.filter(onScreen).join(" ") === one.rows.join(" "))
+  // Writing's folders are drawn under it in the sidebar but are not pages Customize shows or hides: both sides are read
+  // on the rows they share.
+  const inList = (id) => listed.some((p) => p.rows.includes(id))
+  const same = held.filter((one) => one.rows.some(inList)).every((one) => listed.find((p) => p.key === one.key)?.rows.filter(onScreen).join(" ") === one.rows.filter(inList).join(" "))
   check('Customize lists the same blocks and order', same, `${drawn.join(' | ')}  vs  ${listed.map((one) => `${one.key}: ${one.rows.join(' ')}`).join(' | ')}`)
   await c.h.keyboard.press('Escape'); await c.h.waitForTimeout(400)
   check('no page errors', !c.errors.some((one) => one.includes('PAGEERROR')), c.errors.join(' | '))
