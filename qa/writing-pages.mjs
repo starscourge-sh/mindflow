@@ -1,6 +1,6 @@
 // Writing's row in the sidebar unfolds to every page in Writing's own order, no "See all" (the owner, 6 Dec: "remove
 // this limit"); a page further down, once open, is lit in its place; a row opens its page beside Writing's list;
-// the fold is remembered; a Writing with no pages has no fold.
+// the fold is remembered; a Writing with no pages unfolds to no page rows.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/writing-pages.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -58,7 +58,9 @@ try {
   // No pages: no fold.
   await v('bin:put-many', (await v('items', 'article')).map((one) => one.id))
   await wait(1500)
-  check('a Writing with no pages has no fold', (await h.locator(FOLD).count()) === 0, `${(await v('items', 'article')).length} pages left, ${(await v('groups', 'article'))?.length} groups`)
+  // Its folders keep the fold (the example book's Writing has some); what it unfolds to is folders only, no page rows.
+  if (await h.locator(FOLD).count()) await unfold(true)
+  check('a Writing with no pages shows no page rows, only its folders if it has any', (await rows()).length === 0, `${(await v('items', 'article')).length} pages left, fold ${await h.locator(FOLD).count()}`)
 } catch (error) {
   check('the run finished', false, error.message.split('\n')[0])
 } finally {
