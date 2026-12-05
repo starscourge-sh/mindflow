@@ -306,8 +306,8 @@ export function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
     [going]
   )
   return (
-    <div data-reading-row className="-mx-2 has-[[data-picture-row=still]]:mx-0">
-      <PictureRow items={items} height={250} cardHeight={0.72} direct label="Continue reading" menuFor={(at) => bookMenu(going[at])}
+    <div data-reading-row className="-mx-2">
+      <PictureRow items={items} height={250} bleed={8} cardHeight={0.72} direct label="Continue reading" menuFor={(at) => bookMenu(going[at])}
         onOpen={(at, from) => {
           const one = going[at]
           if (!one) return

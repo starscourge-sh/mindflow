@@ -14,7 +14,7 @@ const FlexCarousel = lazy(() => import('./flex-carousel'))
  * With Motion off or Reduce motion it is a still row of the same height,
  * scrolled sideways, drawing only the pictures in view.
  */
-export function PictureRow({ items, onOpen, menuFor, direct = false, counter = 'of', label = 'Pictures', cardHeight = 0.52, height, className = '' }: {
+export function PictureRow({ items, onOpen, menuFor, direct = false, counter = 'of', label = 'Pictures', cardHeight = 0.52, height, bleed = 0, className = '' }: {
   items: FlexCarouselItem[]
   onOpen: (index: number, at?: Element | DOMRect) => void
   /** A card's right-click menu: the one that thing has everywhere else. Off a card, the middle one's. */
@@ -26,6 +26,11 @@ export function PictureRow({ items, onOpen, menuFor, direct = false, counter = '
   cardHeight?: number
   /** The row's height in px: the room it keeps, moving or still. */
   height: number
+  /** How far the box reaches past the page's column each side (room for the moving row's shadows); the still row keeps
+   * to the column. Said here, never by the parent changing its margin with the mode: a box that grew with the moving
+   * row let a row on the edge of fitting flip between the two many times a second, each time a new drawing surface and
+   * its covers fetched again, so they showed blank (the owner, 6 Dec: "glitching why?"). */
+  bleed?: number
   className?: string
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
@@ -42,7 +47,8 @@ export function PictureRow({ items, onOpen, menuFor, direct = false, counter = '
     setWidth(el.clientWidth)
     return () => sized.disconnect()
   }, [])
-  const fits = width > 0 && items.length * (stillCardWidth(items, height) + GAP) - GAP <= width
+  // Measured on the box, whose width is the same in either mode, less the still row's own margin.
+  const fits = width > 0 && items.length * (stillCardWidth(items, height) + GAP) - GAP <= width - bleed * 2
   const still = quiet || fits
   // The card under the pointer, read as the menu opens.
   const under = useRef(-1)
@@ -63,13 +69,13 @@ export function PictureRow({ items, onOpen, menuFor, direct = false, counter = '
     <div ref={box} data-picture-row={still ? 'still' : 'moving'} onClick={(event) => event.stopPropagation()} style={{ height }}
       className={`relative ${className}`}>
       {still ? (
-        <StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} whole={fits} />
+        <StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} inset={bleed} whole={fits} />
       ) : (
         seen && (
           // Coming in, it arrives once, as it will stay: its room kept empty while its code and pictures load, then the
           // moving row faded in whole with the right picture in the middle. Never the still row first, then a swap.
-          <Suspense fallback={bridging ? <StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} whole={false} /> : null}>
-            {bridging && <div className="absolute inset-0 z-10"><StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} whole={false} /></div>}
+          <Suspense fallback={bridging ? <StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} inset={bleed} whole={false} /> : null}>
+            {bridging && <div className="absolute inset-0 z-10"><StillRow items={items} onOpen={onOpen} menuFor={menuFor} counter={counter} label={label} height={height} inset={bleed} whole={false} /></div>}
             <div data-picture-row-shown={drawn || undefined} className={`size-full transition-opacity duration-200 ease-(--mf-ease) ${drawn || wasStill.current ? 'opacity-100' : 'opacity-0'}`}>
               {menu ? <RowMenu items={menu}><div className="size-full">{carousel}</div></RowMenu> : carousel}
             </div>
@@ -90,7 +96,7 @@ const stillCardWidth = (items: FlexCarouselItem[], height: number): number =>
   Math.round(Math.max(40, height - wordsRoom(items) - 12) * Math.min(Math.max(items[0]?.aspect ?? 0.8, 0.6), 1.5))
 
 /** The still row: one shape for every picture, so only those in view are drawn, however many there are. */
-function StillRow({ items, onOpen, menuFor, counter, label, height, whole = false }: { items: FlexCarouselItem[]; onOpen: (index: number, at?: Element | DOMRect) => void; menuFor?: (index: number) => RowItem[]; counter: 'of' | 'slash'; label: string; height: number; /** All of it fits: no fade at its end. */ whole?: boolean }): React.JSX.Element {
+function StillRow({ items, onOpen, menuFor, counter, label, height, inset = 0, whole = false }: { items: FlexCarouselItem[]; onOpen: (index: number, at?: Element | DOMRect) => void; menuFor?: (index: number) => RowItem[]; counter: 'of' | 'slash'; label: string; height: number; /** Kept in from the box each side, to the page's column. */ inset?: number; /** All of it fits: no fade at its end. */ whole?: boolean }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const picH = Math.max(40, height - wordsRoom(items) - 12)
   const cardW = stillCardWidth(items, height)
@@ -110,7 +116,7 @@ function StillRow({ items, onOpen, menuFor, counter, label, height, whole = fals
     return () => (el.removeEventListener('scroll', measure), sized.disconnect())
   }, [cardW, items.length])
   return (
-    <div ref={scroller} role="list" aria-label={label} className={`h-full overflow-x-auto overflow-y-hidden pb-2 ${whole ? '' : '[mask-image:linear-gradient(to_right,#000_94%,transparent)]'}`}>
+    <div ref={scroller} role="list" aria-label={label} style={{ marginInline: inset }} className={`h-full overflow-x-auto overflow-y-hidden pb-2 ${whole ? '' : '[mask-image:linear-gradient(to_right,#000_94%,transparent)]'}`}>
       <div className="relative h-full" style={{ width: items.length * (cardW + GAP) - GAP }}>
         {items.slice(range[0], range[1]).map((item, i) => {
           const at = range[0] + i

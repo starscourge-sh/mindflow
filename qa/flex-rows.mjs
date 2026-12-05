@@ -112,6 +112,29 @@ try {
   check('3 books: three still covers, each with its title and page', three?.mode === 'still' && three.still === 3 && ['Middlemarch', 'Walden', 'Meditations'].every((t) => three.words.includes(t)), JSON.stringify(three))
   await shot('home-3-books')
 
+  // A window just wide enough for the covers: the row picks still or moving once and keeps it. It flipped between the
+  // two many times a second there (the moving row's box was 16px wider than the still one's, so each made the other
+  // fit), a new drawing surface each time and the covers fetched again: blank cards (the owner, 6 Dec, on their book).
+  const edge = await h.evaluate(() => {
+    const box = document.querySelector('[data-continue-reading] [data-picture-row]')
+    const cards = [...box.querySelectorAll('[data-still-picture]')].map((one) => one.getBoundingClientRect())
+    return { box: box.getBoundingClientRect().width, need: Math.max(...cards.map((r) => r.right)) - Math.min(...cards.map((r) => r.left)) + 16 }
+  })
+  const flips = []
+  for (let k = -12; k <= 12; k += 3) {
+    await c.size(Math.round(1300 - (edge.box - edge.need) + k), 900)
+    flips.push(await h.evaluate(() => new Promise((done) => {
+      const box = document.querySelector('[data-continue-reading] [data-picture-row]')
+      let n = 0
+      const seen = new MutationObserver(() => n++)
+      seen.observe(box, { attributes: true, attributeFilter: ['data-picture-row'] })
+      setTimeout(() => (seen.disconnect(), done(`${Math.round(box.getBoundingClientRect().width)}px ${box.dataset.pictureRow} ${n}`)), 700)
+    })))
+  }
+  const modes = new Set(flips.map((one) => one.split(' ')[1]))
+  check('on the edge of fitting, the covers row keeps one mode at each width (both modes met on the way)', flips.every((one) => one.endsWith(' 0')) && modes.size === 2, flips.join(' | '))
+  await c.size(1300, 900); await wait(800)
+
   // A click on a cover opens it at once; right-click is the book's own menu; the hand shows.
   await go('home'); await wait(1000)
   await see('[data-continue-reading]')
