@@ -117,6 +117,7 @@ import { registerSources } from './sources'
 import { registerCite } from './cite'
 import { registerRatings } from './ratings'
 import { registerDated } from './dated-notes'
+import { registerMoods } from './day-moods'
 import { registerFeed } from './feed'
 import { noteTyped, registerInsights } from './insights'
 import { growFrom } from './grow'
@@ -6002,6 +6003,7 @@ app.whenReady().then(() => {
   registerCite()
   registerRatings()
   registerDated()
+  registerMoods()
   registerFeed()
   registerInsights(aiStudyOn)
   registerDefine()

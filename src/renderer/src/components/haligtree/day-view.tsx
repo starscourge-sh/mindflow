@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DatedThisDay } from './dated-this-day'
+import { MoodRead } from './mood'
 import type { Editor } from '@tiptap/react'
 import type { JSONContent } from '@tiptap/core'
 import { MeetingItems } from './meeting-items'
@@ -285,6 +286,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
+          {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
+          <MoodRead day={day} className="mt-6" />
           {/* Under the writing, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
           <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
         </div>
@@ -300,6 +303,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* What the day is marked for, if anything: a chip each, to change it. */}
         {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
         {day !== today && writing}
+        {day !== today && !ahead && <MoodRead day={day} className="mt-6" />}
         {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
         {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
         {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
