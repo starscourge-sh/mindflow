@@ -521,6 +521,15 @@ html[data-overhang] .app-container {
   background-color: var(--mf-glass-fill);
   box-shadow: var(--mf-glass-rim), var(--mf-glass-edge), var(--mf-glass-drop);
 }
+/* Quick capture's writing runs down to its foot (the owner, 29 Nov: "does that footer section need to be that thick?"):
+   under the last line only the count's own room, never a page's 1rem and the count's 2.5rem as well, which left about
+   80 points of blank over the "From" line. The count still sits clear of the last line. The pill keeps its own. */
+html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content {
+  --mf-padding: 1rem 4.75rem 0.25rem;
+}
+html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain):has(> .tiptap-word-count) > .haligtree-editor-content {
+  padding-bottom: 1.75rem;
+}
 /* The pill's height: its one line of writing (the editor's line, 1.6 times its words' size, which grow with “Text size”)
    and the room round it. 56px at 100%; never shorter, so main's floor (index.ts PILL) holds. Registered as a length so
    the page reads it in pixels (fit-box.ts pillHeight) and asks main for that height. At 160% the line is 52px and the
