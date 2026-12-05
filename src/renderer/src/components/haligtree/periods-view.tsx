@@ -131,7 +131,9 @@ export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 
   return (
     <span data-period-steps className="flex shrink-0 items-center gap-1" style={calendar ? undefined : { marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       <ScaleSwitch scale={scale} onScale={onScale} scales={scales} short={short} name={calendar ? 'calendar-view' : 'journal-scale'} keyed={calendar} />
-      {onScale && <span aria-hidden className="mx-1 h-4 w-px bg-border" />}
+      {/* A rule between the switch and the arrows, only where the switch stands in the bar (the Calendar's): the
+          Journal's floats at the pane's foot, and its rule was left first on the bar, a stray mark 5px off the column. */}
+      {onScale && calendar && <span aria-hidden className="mx-1 h-4 w-px bg-border" />}
       <Tip label={`The ${name} before  ←`}>
         <Button variant="ghost" size="icon-sm" data-period-step="before" data-cal-prev={calendar || undefined} aria-label={`The ${name} before`} onClick={() => go(-1)}><ArrowLeft className="size-3.5" /></Button>
       </Tip>

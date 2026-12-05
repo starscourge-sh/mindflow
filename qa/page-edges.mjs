@@ -83,6 +83,17 @@ const parts = (note) => h.evaluate((note) => {
     const tag = (one) => one && `${one.tagName.toLowerCase()}${[...one.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}]`).slice(0, 2).join('')}.${String(one.className).split(' ').slice(0, 4).join('.')}`
     const out = (left, right, panel, wide, via) => ({ via: tag(via), name: name(el), left: Math.round(left), right: Math.round(right), panel, wide, top: Math.round(box.top), height: Math.max(1, Math.round(Math.min(box.height, innerHeight))) })
     if (el !== editor && filled(el)) return out(box.left, box.right, true, true, el)
+    // The page's own line (ui.tsx Page, `header.page-column`): its hairline runs the whole pane, as the window's bar does,
+    // and its count and tools are set from the right (qa/list-toolbar-steady.mjs); its left is empty since the tabs float
+    // at the foot of the pane (1 Dec). So it is measured by where its tools end, on the right, never by where they start.
+    if (el.matches('header.page-column') && parseFloat(s.borderBottomWidth) > 0) {
+      // What is drawn there: words, marks and boxes, never one clipped out of the line or hidden from a person.
+      const drawn = [...el.querySelectorAll('*')].filter((one) => seen(one) && within(one, el) && (filled(one) || one.tagName === 'svg' || one.matches('[aria-hidden="true"]:empty') || [...one.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) && !one.closest('[aria-hidden="true"]:not(svg):not(:empty)'))
+        .map((one) => one.getBoundingClientRect())
+      if (!drawn.length) return null
+      const first = Math.min(...drawn.map((r) => r.left)), last = Math.max(...drawn.map((r) => r.right))
+      return { ...out(first, last, false, false, el), line: true, from: Math.round(inner.left), to: Math.round(inner.right) }
+    }
     // A wide box inside it (at least half its width and a line tall): its own edges are the part's.
     const inside = boxes(el)
     const wide = inside.filter((one) => { const r = one.getBoundingClientRect(); return r.width >= (inner.right - inner.left) * 0.5 && r.height >= 24 })
@@ -119,7 +130,8 @@ const INK = await h.evaluate(() => { const s = getComputedStyle(document.documen
 async function measure(page, width, note = false) {
   const found = (await parts(note)).map((one) => ({ ...one, edge: one.panel ? one.left : one.left - INK }))
   const excused = (one) => EXCEPTIONS.some((x) => (x.page === '*' || x.page === page || (x.page instanceof RegExp && x.page.test(page))) && (!x.words || !one.panel) && x.match.test(`${one.name} ${one.via ?? ''}`))
-  const counted = found.filter((one) => !excused(one))
+  const lines = found.filter((one) => one.line)
+  const counted = found.filter((one) => !one.line && !excused(one))
   // The column: the box edge most parts share on the left, and the right edge most wide panels share.
   const left = mode(counted.map((one) => [one.edge, one.height]))
   const panels = counted.filter((one) => one.wide)
@@ -127,6 +139,16 @@ async function measure(page, width, note = false) {
   // furthest of them ends (a folder's list of short titles under a long header line set it 245 px short, 27 Nov).
   const right = panels.length ? mode(panels.map((one) => [one.right, one.height])) : Math.max(...counted.map((one) => one.right))
   const off = counted.filter((one) => Math.abs(one.edge - left) > 2 || (one.wide ? Math.abs(one.right - right) > 2 : one.right > right + 2))
+  // The page's line: what it draws stays between its edges (a pill or a button's hover box may stand on the box edge, 8px
+  // out), and stands on one of them: set from the left on its ink edge (a count alone), or set from the right ending on its
+  // right ink edge (a ghost button's icon a few px inside it).
+  for (const one of lines) {
+    const start = one.left - one.from, end = one.right - one.to
+    if (loud) console.log(`   line ${one.name}: inner ${one.from}..${one.to}, drawn ${one.left}..${one.right}`)
+    check(`${page} at ${width}: the page's line holds its tools on its edges (inner ${one.from}..${one.to})`,
+      start >= -INK - 2 && end <= 2 && (start <= 2 || end >= -INK - 2),
+      `${one.name}: drawn ${one.left}..${one.right} (${start} from its left, ${end} from its right)`)
+  }
   if (loud) console.log(`${page} @${width}: box edge ${left}, ink edge ${left + INK}, right ${right}\n` + found.map((one) => `   ${String(one.left).padStart(5)} ${String(one.right).padStart(5)}  ${one.wide ? 'panel' : one.panel ? 'box  ' : 'words'}  ${excused(one) ? '(excused) ' : ''}${one.name}${one.via ? `  via ${one.via}` : ''}`).join('\n'))
   check(`${page} at ${width}: every part starts on the column (box ${left}, words ${left + INK}) and ends on its right (${right})`, counted.length > 0 && !off.length,
     off.map((one) => `${one.name}: ${one.left}..${one.right} (${one.panel ? 'box' : 'words'}, ${one.edge - left} left, ${one.right - right} right)`).join(' | ') || `${counted.length} parts`)
