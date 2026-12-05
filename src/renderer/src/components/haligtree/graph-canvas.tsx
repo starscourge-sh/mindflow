@@ -37,6 +37,12 @@ export type Graph = Omit<NoteMap, 'nodes'> & { nodes: GraphNode[] }
 const radius = (links: number, small: boolean): number => (small ? Math.min(7, 2.5 + Math.sqrt(links) * 1.1) : Math.min(16, 3 + Math.sqrt(links) * 2.2))
 export const kindOf = (kind: string): (typeof CAPTURE_TYPES)[number] | undefined => CAPTURE_TYPES.find((type) => type.id === kind)
 const ease = (t: number): number => 1 - (1 - t) ** 3
+const clamp01 = (t: number): number => Math.max(0, Math.min(1, t))
+/** A hover's links drawing out from the dot pointed at: each takes this long, the furthest starting this much later. */
+const LINK_MS = 220
+const LINK_STAGGER = 70
+/** A neighbour's name fades in over this long, as its link lands. */
+const NAME_MS = 160
 /** A hub (a note with many links) wears one faint ring, so the places on the map read first. */
 const ringsOf = (links: number, small: boolean): number => (links >= (small ? 8 : 12) ? 1 : 0)
 
@@ -568,6 +574,12 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     let reachFor: Dot | null = null
     let reachAt = 0
     let fading = 0
+    // Each neighbour's start, in ms after the pointing: the far ones a touch later, so the light spreads out from the dot.
+    let startOf = new Map<Dot, number>()
+    // The dot pointed at just before, when the pointer went straight on to another: its links and neighbours step back
+    // quickly from where they were, never blink off (the owner, 6 Dec: "too abrupt").
+    let was: { dot: Dot; around: Set<string>; at: number } | null = null
+    const LEAVE_MS = 150
 
     // --- fading in: each new dot from a moment set by how far out it sits,
     // so the map grows from its middle (about 600ms in all)
@@ -674,6 +686,13 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       path.moveTo(x0, y0)
       path.quadraticCurveTo((x0 + x1) / 2 - (y1 - y0) * 0.12, (y0 + y1) / 2 + (x1 - x0) * 0.12, x1, y1)
     }
+    // The same curve, started from `from`'s end: what a stroke growing out of the dot pointed at follows.
+    const outward = (path: CanvasRenderingContext2D, line: Line, from: Dot): void => {
+      if (line.source === from) return curve(path, line)
+      const { px: x0, py: y0 } = line.source, { px: x1, py: y1 } = line.target
+      path.moveTo(x1, y1)
+      path.quadraticCurveTo((x0 + x1) / 2 - (y1 - y0) * 0.12, (y0 + y1) / 2 + (x1 - x0) * 0.12, x0, y0)
+    }
     // An arrow's head on a link's curve, its tip on the edge of the dot it points to.
     const arrowAt = (line: Line, toTarget: boolean, size: number): void => {
       const { px: x0, py: y0 } = line.source, { px: x1, py: y1 } = line.target
@@ -711,8 +730,28 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       context.scale(view.k, view.k)
       const around = shown ? near.get(shown.id)! : null
       const on = (dot: Dot): boolean => !around || dot === shown || around.has(dot.id)
-      if (shown !== reachFor) ((reachFor = shown), (reachAt = now))
-      const reach = !shown || still() ? 1 : ease(Math.min(1, (now - reachAt) / 240))
+      if (shown !== reachFor) {
+        // Straight from one dot to another: the last one lets go as the new one reaches out.
+        was = reachFor && shown && amount > 0.05 ? { dot: reachFor, around: near.get(reachFor.id)!, at: now } : null
+        reachFor = shown
+        reachAt = now
+        startOf = new Map()
+        if (shown) {
+          const ids = near.get(shown.id)!
+          let most = 1
+          for (const id of ids) most = Math.max(most, Math.hypot(byId.get(id)!.x! - shown.x!, byId.get(id)!.y! - shown.y!))
+          for (const id of ids) { const one = byId.get(id)!; startOf.set(one, (LINK_STAGGER * Math.hypot(one.x! - shown.x!, one.y! - shown.y!)) / most) }
+        }
+      }
+      // How long since the pointing: with Reduce motion or Motion off, all of it at once (the light alone fades).
+      const since = !shown || still() ? Infinity : now - reachAt
+      /** How far a neighbour's link has drawn out to it, 0 to 1, on a soft ease out. */
+      const drawn = (dot: Dot): number => ease(clamp01((since - (startOf.get(dot) ?? 0)) / LINK_MS))
+      /** How far a neighbour's name has faded in: once its link has all but landed. */
+      const nameIn = (dot: Dot): number => clamp01((since - (startOf.get(dot) ?? 0) - LINK_MS * 0.7) / NAME_MS)
+      const letGo = was ? 1 - clamp01((now - was.at) / LEAVE_MS) : 0
+      if (was && !letGo) was = null
+      const reaching = since < LINK_STAGGER + LINK_MS * 0.7 + NAME_MS || !!was
       const alpha = (dot: Dot): number => (growing ? seen(dot, now) : 1) * (shown ? 1 : far(dot)) * got(dot)
       // The rest fades as far as the lit neighbours stand out.
       // The rest steps back, never out: still there to see, so the page does not flare when most of it goes.
@@ -790,24 +829,39 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           context.stroke()
         }
       }
-      if (shown) {
+      if (was) {
+        // The dot pointed at before: its links fade back into the rest, whole.
         context.strokeStyle = glow
-        context.globalAlpha = amount * (growing ? seen(shown, now) : 1)
+        context.globalAlpha = letGo * amount
         for (const line of lines) {
-          if (line.source !== shown && line.target !== shown) continue
+          if (line.source !== was.dot && line.target !== was.dot) continue
           context.lineWidth = (thickness(line) + 0.5) / view.k
-          // Drawn as far as it has reached, from the dot pointed at outward: a dash along the curve, a little longer than its chord.
-          const length = Math.hypot(line.target.x! - line.source.x!, line.target.y! - line.source.y!) * 1.25 + 1
-          if (reach < 1) {
-            context.setLineDash([length * reach, length * 2])
-            context.lineDashOffset = line.source === shown ? -length * (1 - reach) : 0
-          }
           context.beginPath()
           curve(context, line)
           context.stroke()
         }
+      }
+      if (shown) {
+        context.strokeStyle = glow
+        // The links come in strong as they draw, while the rest dims more slowly behind them.
+        context.globalAlpha = Math.min(1, amount * 1.6) * (growing ? seen(shown, now) : 1)
+        for (const line of lines) {
+          if (line.source !== shown && line.target !== shown) continue
+          const other = line.source === shown ? line.target : line.source
+          const share = drawn(other)
+          if (share <= 0) continue
+          context.lineWidth = (thickness(line) + 0.5) / view.k
+          // Drawn out from the dot pointed at to the neighbour, a stroke growing along the curve: a dash as long as the
+          // part drawn (the curve is a hair longer than its chord), then a gap longer than the whole.
+          if (share < 1) {
+            const length = Math.hypot(other.px - shown.px, other.py - shown.py) * 1.02 + 2 / view.k
+            context.setLineDash([length * share, length * 2])
+          } else context.setLineDash([])
+          context.beginPath()
+          outward(context, line, shown)
+          context.stroke()
+        }
         context.setLineDash([])
-        context.lineDashOffset = 0
       }
       // "Arrows": a small head where each link lands, so which note points to which shows.
       if (tuned.current.arrows && !small) {
@@ -817,7 +871,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         for (const line of inSight) {
           if (!line.way) continue
           const hot = !!shown && (line.source === shown || line.target === shown)
-          context.globalAlpha = hot ? amount * (growing ? seen(shown!, now) : 1) : faded * Math.min(alpha(line.source), alpha(line.target))
+          context.globalAlpha = hot ? amount * (growing ? seen(shown!, now) : 1) * clamp01((drawn(line.source === shown ? line.target : line.source) - 0.85) / 0.15) : faded * Math.min(alpha(line.source), alpha(line.target))
           if (!context.globalAlpha) continue
           if (!hot && Math.hypot(line.target.px - line.source.px, line.target.py - line.source.py) < size * 2) continue
           context.fillStyle = hot ? glow : arrow
@@ -839,7 +893,9 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       const stamped: { dot: Dot; shade: number; grow: number }[] = []
       let drew = false
       const plainMap = !shown && !growing && cut === null && !springs.size && !middle
-      const litBy = (dot: Dot): number => (!shown || dot === shown ? 1 : faded + (1 - faded) * Math.max(0, Math.min(1, (reach - 0.55) / 0.45)))
+      // A neighbour brightens as its link reaches it; the last dot's neighbours step back as it lets go.
+      const litBy = (dot: Dot): number => (!shown || dot === shown ? 1 : faded + (1 - faded) * clamp01((drawn(dot) - 0.6) / 0.4))
+      const lingering = (dot: Dot): number => (was && (dot === was.dot || was.around.has(dot.id)) ? letGo : 0)
       const edgePad = 4 / view.k, motionOff = still()
       let shownAlpha = -1
       for (const dot of middle ? [...order.filter((one) => one !== middle), middle] : order) {
@@ -847,7 +903,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
         const out = dot.r * 1.5 + dot.rings * ringGap + edgePad
         if (dot.px < frame[0] - out || dot.px > frame[2] + out || dot.py < frame[1] - out || dot.py > frame[3] + out) continue
         // A neighbour lights as its link arrives; the dot pointed at at once.
-        const shade = plainMap ? 1 : (on(dot) ? litBy(dot) : faded) * alpha(dot)
+        const shade = plainMap ? 1 : (on(dot) ? litBy(dot) : faded + (1 - faded) * lingering(dot)) * alpha(dot)
         if (!shade) continue
         drew = true
         // Arriving, a dot grows from most of its size as it fades in, so it lands rather than blinks on; in the replay
@@ -1116,7 +1172,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
             placedNow.set(dot, { box: spot, leader, pill, side: leader || pill ? -1 : spot === old ? had!.side : plain.indexOf(spot), words })
             continue
           }
-          paintName(dot, spot, words, leader, pill, strength * (growing ? seen(dot, now) : 1) * got(dot), !!shown)
+          paintName(dot, spot, words, leader, pill, strength * (growing ? seen(dot, now) : 1) * got(dot) * (shown && shown === reachFor ? nameIn(dot) : 1), !!shown)
         }
         if (!shown && calm) {
           // Each name at rest eases toward shown or gone: 180ms in, 140ms out, on the app's curve; with Motion off at once.
@@ -1190,6 +1246,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           context.fillText(words, x, y)
       }
       if (shown && amount < 1) nameAll(null, 1 - amount)
+      // The last dot's neighbours' names fade as its links do, never all gone in one frame.
+      if (was && letGo > 0) nameAll(was.dot, letGo * amount)
       const taken = nameAll(shown, shown ? amount : 1 - amount)
       // For a probe: which dots carry a name at rest (mapNamed below).
       if (!shown) namedAtRest.current = taken.map(({ dot }) => dot.id)
@@ -1199,7 +1257,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
       blocked.current = taken.map(({ box }) => [screen(box[0], width / 2, view.x), screen(box[1], height / 2, view.y), screen(box[2], width / 2, view.x), screen(box[3], height / 2, view.y)])
       context.globalAlpha = 1
       // Still reaching, or names still fading or gliding: the next frame carries it on, and stops once it has arrived.
-      if (reach < 1 || namesMoving) redraw()
+      if (reaching || namesMoving) redraw()
       // Which note is lit, for whoever reads the canvas (a probe, a screen reader's label).
       const litNow = shown && amount > 0.5 ? titleOf(shown) : ''
       if (el.dataset.lit !== litNow) el.dataset.lit = litNow
@@ -1212,19 +1270,17 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     // change of light, so it eases out fast, as a hover answers at once (and quicker back).
     const fade = (to: number): void => {
       cancelAnimationFrame(fading)
-      if (still()) {
-        amount = to
-        if (!to) shown = null
-        return draw()
-      }
       const from = amount
+      // With Reduce motion or Motion off, a plain short fade, nothing drawn out.
+      const calmFade = still()
       // From its first frame's own clock, as the glide: a time before the start made the light go below none, and
       // the canvas, refusing that, drew one frame with the last dim it had (a flash of the whole map gone dark).
       let start = -1
       const step = (now: number): void => {
         if (start < 0) start = now
-        const t = Math.min(1, (now - start) / (to > from ? 220 : 160))
-        amount = from + (to - from) * ease(t)
+        // In, the rest dims gradually as the links draw out (smooth both ends); out, quicker, on an ease out.
+        const t = Math.min(1, (now - start) / (calmFade ? 140 : to > from ? 300 : 160))
+        amount = from + (to - from) * (calmFade || to < from ? ease(t) : t * t * (3 - 2 * t))
         if (to === 0 && t === 1) shown = null
         draw()
         if (t < 1) fading = requestAnimationFrame(step)
@@ -1769,7 +1825,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     <div ref={box} data-swipe-own className={cn('relative min-h-0 overflow-hidden select-none', className)}>
       <canvas ref={canvas} className="absolute inset-0 touch-none" />
       {hover && (
-        <div ref={card} data-map-tip data-private={hover.dot.private ? '' : undefined} className={cn(`pointer-events-none invisible absolute z-10 flex flex-col gap-0.5 ${TIP}`, small ? 'max-w-[13rem]' : 'max-w-xs')}>
+        // Its card fades in a beat after the links begin, each dot's afresh, so it never lands in the same frame as the light.
+        <div ref={card} key={hover.dot.id} style={{ animation: still() ? undefined : 'mf-fade 160ms var(--mf-ease) 80ms both' }} data-map-tip data-private={hover.dot.private ? '' : undefined} className={cn(`pointer-events-none invisible absolute z-10 flex flex-col gap-0.5 ${TIP}`, small ? 'max-w-[13rem]' : 'max-w-xs')}>
           <span className="private-text truncate font-medium">{hover.dot.title || 'New note'}</span>
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <span className="size-2 rounded-full shrink-0" style={{ background: hover.dot.id === centre || hover.dot.id === you ? 'var(--tt-brand-color-400)' : paint?.(hover.dot) ?? tintOf(hover.dot) }} />
