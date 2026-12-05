@@ -87,7 +87,8 @@ const plainColour = (css: string): string => {
 
 /**
  * The book's own styles tamed to the reader's: its paper and ink, the chosen face, size and line spacing, its links
- * in the app's colour, and a picture that stands alone kept on a page of its own.
+ * in the app's colour, and a picture that stands alone kept on a page of its own, its box never wider than the page
+ * (a book that sets a plate's box to 600px laid the next page's words over it).
  */
 function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
   const { background, foreground } = PAGE_COLOURS[look]
@@ -103,6 +104,7 @@ p, li, blockquote, dd { line-height: ${height} !important; hyphens: auto; }
 a, a:link, a:visited { color: ${plainColour("var(--tt-brand-color-500)")} !important; text-decoration-thickness: 1px; }
 pre { white-space: pre-wrap !important; }
 :is(div, p, figure):has(> :is(img, svg):only-child) { break-before: column; break-after: column; text-align: center; }
+:is(div, figure):has(img, svg) { max-width: 100% !important; box-sizing: border-box; }
 aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rearnote"] { display: none; }
 ::selection { background: color-mix(in srgb, ${plainColour("var(--tt-brand-color-500)")} 30%, transparent); }
 `
