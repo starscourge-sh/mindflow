@@ -75,7 +75,7 @@ import { askProject, newProjectHere, projects, useProjects } from '@/lib/project
 import { WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
 import { askFolder, folders, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
-import { FolderOpen } from 'lucide-react'
+import { Check, FolderOpen } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
 import { hoverNote } from './components/haligtree/note-preview'
@@ -2389,11 +2389,40 @@ export function Home(): React.JSX.Element {
   // The sidebar's empty space and the ribbon's: one plain list, no islands (the owner, 6 Dec: "just make it a flat
   // ungrouped list"), the same on both, since a right click a little to the left of the tree is still the sidebar
   // ("its a bit trippy that right clicking on the sidebar gives me options but right clicking slightly to the left does not").
+  // Under what can be made there, the book menu's own lines, the sidebar's side and the book's colour among them (the
+  // owner, 6 Dec: "there are some options here that should be here too e.g moving sidebar position or changing accent
+  // color ... if not all"), in the book menu's order.
+  const ticked = (on: boolean): React.ReactNode => (on ? <Check className="size-3.5" /> : undefined)
   const spaceMenu = (): RowItem[] => [
     { label: 'New page', run: () => addPage() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
+    !SANDBOX && { label: 'New book…', run: () => askNewBook() },
     'separator',
-    { label: 'Customize the sidebar…', run: () => setCustomizing(true) }
+    ...(!SANDBOX && openBook ? [
+      { heading: colourHeading(openBook) },
+      { swatches: colourSwatches(openBook), name: 'Its colour' },
+      { label: 'Rename…', run: () => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() }) },
+      'separator' as const
+    ] : []),
+    { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
+    { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
+      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side' },
+    { label: 'Import', items: [
+      { label: 'From Apple Notes…', run: () => void window.api.importFrom('apple-notes') },
+      { label: 'From Obsidian or Notion…', run: () => void window.api.importFrom('vault') },
+      { label: 'From highlights and files…', run: () => void window.api.importFrom('files') }
+    ] },
+    'separator',
+    { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
+    { label: 'Blurring', trail: ticked(settings?.blur !== false), run: () => blurring() },
+    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
+    'separator',
+    { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
+    { label: 'Show the welcome again', run: () => playWelcome() },
+    'separator',
+    ...(SANDBOX ? [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [{ label: 'Open the sandbox…', run: () => void enterSandbox() }]),
+    'separator',
+    { label: 'Settings', keys: '⌘,', run: () => setView({ id: 'settings' }) }
   ]
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
