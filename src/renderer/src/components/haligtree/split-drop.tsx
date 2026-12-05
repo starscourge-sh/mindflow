@@ -752,7 +752,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // Near the Bin (its pull's reach) the carry stays the split's: over the sidebar on the way there it was handed back
         // to the list, and the Bin's tension never built until the hand was on it (the owner, 30 Nov).
         const bin = document.querySelector<HTMLElement>('[data-bin-drop]')?.getBoundingClientRect()
-        const nearBin = !!bin && !!binRefOf(down.source.carried, down.source.node) && Math.hypot(px - (bin.left + bin.width / 2), event.clientY - (bin.top + bin.height / 2)) < 220
+        // Over the list's own column the list keeps it, however near the Bin: the Bin's reach ran into the list's lower rows,
+        // and a row carried there lit nothing and said nothing, a folded group's row included, until the hand moved off
+        // (qa/groups.mjs sweep). Read across only: for a list's row the column is the row the press began on, as wide as its
+        // list but one row tall.
+        const inColumn = px >= down.column.left - OUTSIDE && px <= down.column.right + OUTSIDE
+        const nearBin = !inColumn && !!bin && !!binRefOf(down.source.carried, down.source.node) && Math.hypot(px - (bin.left + bin.width / 2), event.clientY - (bin.top + bin.height / 2)) < 220
         const elsewhere = (!!side && !side.contains(down.source.node)) || nearBin
         // Into another pane: the list it came from has nothing there, so the carry is the split's from the moment it
         // crosses, the cards up and a project, folder or tab there taking it. Before, only a project row there brought
