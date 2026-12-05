@@ -193,8 +193,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // Opened by its button it stays out until the button or Esc puts it away (the owner, 3 Dec: "if the sidebar is opened
   // via the button, most people would expect it to stay open"); opened by the edge it is a peek that leaves with the pointer.
   const sidePinned = useRef(false)
-  // Captures as small marks at the minute they were caught, in Day and Week: on unless turned off.
-  const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'on', ['on', 'off'] as const) === 'on')
+  // What still waits in the Inbox, as small marks at the minute it was caught, in Day and Week: off until turned on in
+  // the ⋯ menu (the owner, 6 Dec, on a day of "test 3" pills: "not sure this would make sense to everyone. im not even
+  // sure what im looking at and why it took me to inbox").
+  const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'off', ['on', 'off'] as const) === 'on')
   const setMarked = (on: boolean): void => (chime('tap'), store('vigil.calendar.captures', on ? 'on' : 'off'), setMarkedRaw(on))
   const captures = useCaptures(true)
   const [anchor, setAnchor] = useState(() => (focus && dayjs(focus).isValid() ? dayjs(focus) : dayjs()).startOf('day'))
@@ -1685,7 +1687,8 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
             const key = dayKey(day)
             const mine = tasks.filter((task) => onGrid(task) && dayKey(task.dueAt!) === key && !(carry && 'task' in carry && carry.task.id === task.id))
             // Captures, when shown, take a lane of their own like a short block, so a name never sits on another's edge.
-            const caught = (marks ?? []).filter((one) => one.status !== 'discarded' && dayKey(one.capturedAt) === key)
+            // Only what still waits in the Inbox: a capture already made into a task or a note is shown as that, where it went.
+            const caught = (marks ?? []).filter((one) => one.status === 'open' && dayKey(one.capturedAt) === key)
             const spans: { id: string; task?: Task; one?: Shown; capture?: CaptureMeta; start: number; end: number }[] = [
               ...mine.map((task) => ({ id: task.id, task, start: minuteOf(task.dueAt!), end: minuteOf(task.dueAt!) + Math.max(SNAP, task.estimate ?? USUAL) })),
               ...eventSpans(events, key),
@@ -1771,7 +1774,7 @@ function CaptureMark({ one, at, lane, onOpen }: { one: CaptureMeta; at: number; 
   const words = one.private ? 'A private capture' : splitTags(one.label).text || one.label || 'New note'
   const Icon = kind.icon
   return (
-    <Tip label={`${time}  ${words.slice(0, 80)}`}>
+    <Tip label={`Caught at ${time}, still in your Inbox: ${words.slice(0, 60)}`}>
     <button type="button" data-cal-capture={one.id} aria-label={`Captured at ${time}: ${words}`}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={() => (chime('open'), onOpen?.('capture', one.id))}
@@ -1802,7 +1805,7 @@ function DayShowMenu({ on, onChange, children }: { on: boolean; onChange: (on: b
       </Tip>
       <DropdownMenuContent align="end" className="w-56 text-control">
         <DropdownMenuLabel>Show</DropdownMenuLabel>
-        <DropdownMenuCheckboxItem data-day-captures-switch checked={on} onCheckedChange={onChange} onSelect={(event) => event.preventDefault()}>Captures, when caught</DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem data-day-captures-switch checked={on} onCheckedChange={onChange} onSelect={(event) => event.preventDefault()}>What waits in the Inbox, when it was caught</DropdownMenuCheckboxItem>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
