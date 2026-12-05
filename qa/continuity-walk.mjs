@@ -1,6 +1,6 @@
 // One look for one kind of thing (work list part 2 item 6, the user 23 Nov: "does it feel natural and continuous").
 // An everyday person goes Journal → Calendar → Tasks and back, and a power user steps the Calendar on keys:
-// the Journal's and the Calendar's Day/Week/Month are the same tab bar, which stands still from tab to tab; a task is
+// the Journal's and the Calendar's Day/Week/Month are the app's one tab switch, each standing still from tab to tab; a task is
 // the same row in Tasks and the Calendar's Unscheduled list, and the Journal's day lists none; and the Journal's month is
 // the Calendar's lined grid with "Mon" and week numbers.
 import { checks } from './harness.mjs'
@@ -36,7 +36,10 @@ try {
     await h.locator(`[data-chips="calendar-view"] [data-chip="${tab}"]`).click(); await h.waitForTimeout(900)
     cal.push(await bar('calendar-view'))
   }
-  check('the Calendar\'s Day, Week, Month is the same tab bar as the Journal\'s, standing still', cal.every((one) => one && one.left === cal[0].left && one.look === journal[0].look), JSON.stringify(cal))
+  // The same switch (tab-chips.tsx), but where it stands differs on purpose: the Journal's floats at the pane's foot,
+  // as Tasks' does (the owner, 1 Dec), and the Calendar's stays in its bar beside the arrows and "Today" that go with
+  // it (periods-view.tsx ScaleSwitch). So the check is that each stands still, not that they share a place.
+  check('the Calendar\'s Day, Week, Month is the app\'s one tab switch, standing still in its bar', cal.every((one) => one && one.left === cal[0].left && one.now === cal[0].now && one.look === 'plain'), JSON.stringify(cal))
   const calMonth = await h.evaluate(() => ({ weeks: document.querySelectorAll('[data-cal-level] [data-week-number]').length, mon: document.querySelector('[data-cal-level] [data-month-weekday]')?.textContent }))
   check('…and its month has the same frame as the Journal\'s', calMonth.weeks >= 4 && calMonth.mon === grid.mon, JSON.stringify(calMonth))
 
