@@ -91,22 +91,20 @@ try {
     const y = ontoId === 'end' ? lifted.at(-1).bottom + 4 : target.top + 1
     await h.mouse.move(one.head.left + 20, y, { steps: 4 })
     await h.waitForTimeout(60)
-    // What the line shows: the first section, as laid out at rest (made way undone), under the room's middle.
-    const shown = await h.evaluate((carried) => {
-      const room = document.querySelector('[data-drop-room]')?.getBoundingClientRect()
-      if (!room) return null
-      const rest = [...document.querySelectorAll('aside nav [data-side-section]')].filter((el) => el.offsetHeight > 0 && el.dataset.sideSection !== carried)
-        .filter((el, n, all) => all.findIndex((other) => other.dataset.sideSection === el.dataset.sideSection) === n)
-        .map((el) => ({ id: el.dataset.sideSection, top: el.getBoundingClientRect().top })).sort((a, b) => a.top - b.top)
-      return rest.find((el) => el.top >= room.top + room.height / 2)?.id ?? 'end'
-    }, one.id)
-    const state = shown ? '' : ` (${await h.evaluate(() => `card ${!!document.querySelector('[data-section-card]')}, dragging ${document.documentElement.dataset.dragging !== undefined}`)})`
+    // Where the line shows: the room, drawn at once where the section will land. The other sections are still gliding
+    // aside 60ms in (a few pixels of their 37), so the line is read by its own place, never by which section is under
+    // it mid-glide: that named the wrong neighbour and failed drops that landed right (6 Dec).
+    const line = await h.evaluate(() => document.querySelector('[data-drop-room]')?.getBoundingClientRect().top ?? null)
+    const state = line != null ? '' : ` (${await h.evaluate(() => `card ${!!document.querySelector('[data-section-card]')}, dragging ${document.documentElement.dataset.dragging !== undefined}`)})`
     await h.mouse.up()
     await wait(700)
-    const after = (await sections()).map((s2) => s2.id)
-    const wanted = ontoId === 'end' ? 'end' : ontoId
-    const ok = shown === wanted && (shown === 'end' ? after.at(-1) === one.id : after[after.indexOf(one.id) + 1] === shown)
-    landed.push(`${one.id} over ${ontoId}: line ${shown ?? 'none'}${state}, ${ok ? 'ok' : `landed ${after.join(',')}`}`)
+    const rest = await sections()
+    const after = rest.map((s2) => s2.id)
+    const top = rest.find((s2) => s2.id === one.id)?.top
+    // Landed where the person aimed (just over the one under the pointer, or last), and where the line was drawn.
+    const aimed = ontoId === 'end' ? after.at(-1) === one.id : after[after.indexOf(one.id) + 1] === ontoId
+    const ok = aimed && line != null && Math.abs(top - line) <= 6
+    landed.push(`${one.id} over ${ontoId}: line at ${line == null ? 'none' : Math.round(line)}${state}, landed at ${Math.round(top)}, ${ok ? 'ok' : `order ${after.join(',')}`}`)
   }
   check('each section let go within 100ms lands where its line showed, Favorites among them, 5 times', landed.length === 5 && landed.every((one) => one.endsWith(', ok')), landed.join(' | '))
   const order = (await sections()).map((s2) => s2.id).join()
