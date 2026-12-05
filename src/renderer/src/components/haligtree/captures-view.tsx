@@ -1158,6 +1158,9 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
 /** Status and the exits, then what the capture is, then where it came from. */
 export function CaptureProps({ capture, onOpen, className, fold, onBack }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void }): React.JSX.Element {
   const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
+  // Kept in a folder, it says which (its 'filed' status says nothing on screen), read live as the chip above reads it.
+  const folderOf = useCaptureFolderOf()[capture.id]
+  const keptIn = useFolders().find((one) => one.id === folderOf)
   // Whichever window shows these, ⌘K there acts on this capture.
   useOpenNote({ table: 'captures', type: 'capture', id: capture.id, kind: capture.kind, archived: !!capture.archivedAt, status: capture.status })
   // Its lineage, its map and the notes like it come the frame after the note's words.
@@ -1204,7 +1207,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
       {/* Where it can go, open to see; where it is now is the island's own state, at its heading's end, never a row
           among the things to press. Folded by hand, it stays folded. */}
       <Island compact name="Status" filled title="Where it goes"
-        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"><Status aria-hidden className="size-3.5 shrink-0" /><Rolling text={inInbox ? 'In the Inbox' : statusSaid(capture.status, capture.keptIn)} /></span>}>
+        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"><Status aria-hidden className="size-3.5 shrink-0" /><Rolling text={inInbox ? 'In the Inbox' : statusSaid(capture.status, capture.keptIn) || (keptIn ? `In ${keptIn.name}` : 'In a folder')} /></span>}>
         {ways.map((way) => (
           <Fragment key={way.id}>
             {/* The same thought caught twice: found by its words, not a number. Before the Bin, which is last. */}

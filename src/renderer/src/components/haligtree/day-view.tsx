@@ -349,7 +349,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
                     <Tags tags={itemName(entry.type, entry.title).tags} />
                   </span>
                   {/* Why a row is struck or where it went, in words: never the stored status. */}
-                  {entry.status && entry.status !== 'open' && !(title === 'Done' && entry.status === 'done') && <span className="text-xs text-muted-foreground">{({ done: 'Done', dropped: 'In the Bin', closed: 'Closed' } as Record<string, string>)[entry.status] ?? statusSaid(entry.status)}</span>}
+                  {entry.status && entry.status !== 'open' && entry.status !== 'filed' && !(title === 'Done' && entry.status === 'done') && <span className="text-xs text-muted-foreground">{({ done: 'Done', dropped: 'In the Bin', closed: 'Closed' } as Record<string, string>)[entry.status] ?? statusSaid(entry.status)}</span>}
                   {/* The time spent on a task, last in its row, where the row's quiet words go. */}
                   {entry.type === 'task' && <TaskSpent task={{ id: entry.id, estimate: lengths.get(entry.id) ?? null, status: entry.status === 'open' ? 'open' : 'done' }} time={taskTime} className="text-xs text-muted-foreground" />}
                   {glossable && <span aria-hidden className="w-6 shrink-0" />}
