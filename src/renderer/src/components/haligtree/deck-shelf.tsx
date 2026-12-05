@@ -1,3 +1,4 @@
+import { WholeLines } from './whole-lines'
 import { useEffect, useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
@@ -386,8 +387,8 @@ function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, c
         )}
         {renaming && onNamed
           ? <NameInPlace initial={name} placeholder="Name the deck" label="Deck name" onDone={onNamed} className={`${NAME_FIELD} mr-7`} style={nameFit(name, '1.75rem')} />
-          : <h3 className="line-clamp-2 pr-7 font-serif leading-snug text-foreground hyphens-manual [overflow-wrap:normal]" style={nameFit(name, '1.75rem')}>{softBreaks(name)}</h3>}
-        <span data-deck-counts className="text-sm text-muted-foreground tabular-nums">
+          : <h3 className="line-clamp-2 shrink-0 pr-7 font-serif leading-snug text-foreground hyphens-manual [overflow-wrap:normal]" style={nameFit(name, '1.75rem')}>{softBreaks(name)}</h3>}
+        <span data-deck-counts className="shrink-0 text-sm text-muted-foreground tabular-nums">
           {/* "0 due" left off when some are not studied yet: it wrapped to a line of its own over "25 not studied yet". */}
           {all ? <CountLine parts={[
             ...(due || !fresh ? [{ key: 'due', said: `${num(due)} due`, className: due ? 'font-semibold text-foreground' : '', mark: { 'data-count-due': due } }] : []),
@@ -398,17 +399,17 @@ function DeckTile({ id, own = false, drag, name, title, due, fresh, all, held, c
         {/* An empty deck is still a card on its pile: the same ruled face, its first line an invitation in pencil, so Satin
             and Paper draw a deck one way, full or empty (3 Dec critique: in Satin an empty deck was a plain dark box). */}
         {!all && !renaming && (
-          <span data-deck-sample className="mf-deck-face my-1 line-clamp-2 min-h-[1.95rem] font-serif text-[0.9375rem] leading-[1.6rem] text-muted-foreground italic">Click to write its first card</span>
+          <WholeLines most={2} room="my-1" data-deck-sample className="mf-deck-face font-serif text-[0.9375rem] leading-[1.6rem] text-muted-foreground italic">Click to write its first card</WholeLines>
         )}
         {/* The top card's face, as an index card's: a red rule under its head, blue lines, and the deck's first question
             written on them, so the tile's middle holds a real card, never an empty field (3 Dec; the owner's board: journal
             pages and printed cards, the 3D book's detail). Its words are the person's own: kept private where they are. */}
         {all > 0 && sample && !renaming && (
-          <span aria-hidden data-deck-sample className="mf-deck-face private-text my-1 line-clamp-2 min-h-[1.95rem] font-serif text-[0.9375rem] leading-[1.6rem] text-(--mf-muted-strong) italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</span>
+          <WholeLines most={2} room="my-1" aria-hidden data-deck-sample className="mf-deck-face private-text font-serif text-[0.9375rem] leading-[1.6rem] text-(--mf-muted-strong) italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</WholeLines>
         )}
         {/* No big number: the counts under the name already say it. At the foot, how many in all, and a dot when some are due. */}
         {/* The foot is one line, never wrapped or hyphenated: "3 cards · +1 inside", the second part giving way first. */}
-        <span data-deck-foot className="mt-auto flex min-w-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+        <span data-deck-foot className="mt-auto flex shrink-0 min-w-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
           <span className="flex shrink-0 items-center gap-1.5">{all ? plural(all, 'card') : ''}</span>
           {kids > 0 && (
             <>
