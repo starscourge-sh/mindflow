@@ -9,6 +9,7 @@ import { toolTakes } from '@/lib/tool-keys'
 import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
 import { RatedView } from '@/components/haligtree/rated-view'
+import { RecentView } from '@/components/haligtree/recent-view'
 import { EVERYTHING_RATED } from '@/components/haligtree/rate-it'
 import { wander } from '@/lib/wander'
 import { keyFor } from '@/lib/keys'
@@ -346,7 +347,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
   )
 }
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
-const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'rated', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
+const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'rated', 'recent', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
 const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
@@ -635,6 +636,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <WebReader key={view.focus} href={view.focus} />
       ) : view.id === 'rated' ? (
         <RatedView onOpen={go} />
+      ) : view.id === 'recent' ? (
+        <RecentView onOpen={go} />
       ) : view.id === 'whatsnew' ? (
         <WhatsNewPage focus={view.focus} onView={(id, focus) => does.setView({ id, focus }, key)} />
       ) : view.id === 'feed' ? (
@@ -654,8 +657,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
   )
 })
 
-/** Top tabs that open their own page instead of showing rows in the sidebar: Files and Tags. */
-const PAGE_TABS = ['media', 'tags']
+/** Top tabs that open their own page instead of showing rows in the sidebar: Files, Recent and Tags. */
+const PAGE_TABS = ['media', 'recent', 'tags']
 
 export function Home(): React.JSX.Element {
   // Escape in a note lets go of the note, and never goes back: ⌘[ does.
@@ -2044,7 +2047,7 @@ export function Home(): React.JSX.Element {
   /** A page's name, for the top bar; a pane is named by its note first (paneName). */
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Urgent and important' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'New tab' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (view.id === 'matrix' ? 'Urgent and important' : TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? kind(view)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'New tab' : view.id === 'whatsnew' ? "What's new" : view.id === 'rated' ? 'Everything rated' : view.id === 'recent' ? 'Recent' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))
@@ -2062,6 +2065,7 @@ export function Home(): React.JSX.Element {
     // Its own marks, as the sidebar's foot draws "What Haligtree can do": the window icon said nothing (3 Dec pass).
     if (view.id === 'powers') { const powers = PLACES.find((one) => one.id === 'powers')!; return { icon: placeDrawing(powers), tint: `var(--mf-icon-tint, var(--tt-color-text-${powers.tint}))` } }
     if (view.id === 'whatsnew') return { icon: Sparkles }
+    if (view.id === 'recent') { const recent = SIDE_GROUPS[1]; return { icon: placeDrawing(recent), tint: `var(--mf-icon-tint, var(--tt-color-text-${recent.tint}))` } }
     if (view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled') return { icon: FolderOpen }
     // A project's tab wears the project's own mark, as the sidebar and its page do (work list 279), not Tasks' tick.
     if (view.id === 'project') return { icon: projectIcon(everyProject.find((one) => one.id === view.folder) ?? { icon: null, color: null }) }
@@ -2323,13 +2327,13 @@ export function Home(): React.JSX.Element {
 
   // The ribbon (place-homes.tsx): the places living there as icons on the sidebar's outer edge, each named on pointing,
   // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;
-  // Recent opens its panel beside the page. Dragged into your own order; right-clicked to move elsewhere.
+  // Recent opens its page, everything you opened. Dragged into your own order; right-clicked to move elsewhere.
   const homedIds = HOMED.map((one) => one.id)
   const nameOfHomed = (id: string): string | undefined => HOMED.find((one) => one.id === id)?.label
   const placeNow = litRow(view.id, shown)
   const libraryPages = ordered.filter((one) => inLibrary(one) && shown.includes(one.id))
   const ribbonIcon = (place: Place): React.JSX.Element => {
-    const lit = place.id === 'recent' ? !!recent : place.id === 'library' ? libraryPages.some((one) => one.id === placeNow) : place.id === placeNow
+    const lit = place.id === 'library' ? libraryPages.some((one) => one.id === placeNow) : place.id === placeNow
     const key = PLACES.find((one) => one.id === place.id)?.key
     const tip = key ? keyed(place.label, `G ${key.toUpperCase()}`) : place.label
     const look = 'relative flex size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,scale] duration-100 hover:bg-accent/60 active:scale-[0.94] data-[state=open]:bg-accent/60'
@@ -2339,7 +2343,7 @@ export function Home(): React.JSX.Element {
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (
-      <RowMenu items={() => [...(lists || place.id === 'recent' ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place)]}>
+      <RowMenu items={() => [...(lists ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place)]}>
         <span className="flex">
           {lists ? (
             <DropdownMenu modal={false}>
@@ -2359,7 +2363,7 @@ export function Home(): React.JSX.Element {
           ) : (
             <Tip label={tip} side={right ? 'left' : 'right'}>
               <button type="button" data-ribbon-place={place.id} aria-label={place.label} aria-current={lit ? 'page' : undefined} className={look}
-                onClick={() => (place.id === 'recent' ? (chime(recent ? 'fold' : 'slide'), setRecentState(recent ? null : { until: null })) : open('view', place.id))}>{face}</button>
+                onClick={() => open('view', place.id)}>{face}</button>
             </Tip>
           )}
         </span>
@@ -2544,6 +2548,7 @@ export function Home(): React.JSX.Element {
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
+            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed', cue: null, run: () => (chime('page'), setView({ id: 'recent' })) },
             { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
             { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
@@ -3166,8 +3171,8 @@ export function Home(): React.JSX.Element {
                   ...sectionMoves(group.id, sideOrder(settings?.sideSections)),
                   ...moveItems(settings, group),
                   ...(group.id === LIBRARY.id ? [] : [{ label: showWords(group, true).label, run: () => void hideGroup(group) }]),
-                  // Recent is the top of All history: the rest of it a line away.
-                  ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Show all history', keys: '⌥⌘Y', run: () => setRecentState({ until: null, opened: true }) }] : []),
+                  // Recent is the top of everything you opened: the rest of it, its page, a line away.
+                  ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Open the Recent page', hint: 'Everything you opened, newest first', run: () => setView({ id: 'recent' }) }] : []),
                   { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
                 ]}>
                 <div data-side-heading={group.id} className="group/head relative mt-2.5 mb-0.5 flex min-h-6 items-center">

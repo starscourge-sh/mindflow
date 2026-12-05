@@ -6027,10 +6027,10 @@ export function registerHome(): void {
   // or search read every note again after each one opened.
   ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) =>
     void quietly(() => db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())))
-  // The notes opened most lately, newest first, for the "Recent" island under a note's details: looked up one by
-  // one (a few at most), never the whole shelf, and only those still there.
+  // The notes opened most lately, newest first, for the "Recent" island under a note's details, the history panel and
+  // the Recent page (up to 500): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
-    const want = Math.max(1, Math.min(40, Number(limit) || 6))
+    const want = Math.max(1, Math.min(500, Number(limit) || 6))
     const capture = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private from captures where id = ? and status != 'discarded' and archived_at is null`)
     const gem = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
     const found: { id: string; type: string; title: string; kind: string | null; private: number; at?: string }[] = []
@@ -6048,7 +6048,7 @@ export function registerHome(): void {
       try { site = new URL(href).hostname.replace(/^www\./, '') } catch { /* not a link: "Article" */ }
       return { id: href, type: 'web', title: title || site, kind: null, private: 0 }
     }
-    for (const open of db.prepare('select id, type, at from note_opens order by at desc limit 80').all() as { id: string; type: string; at: string }[]) {
+    for (const open of db.prepare('select id, type, at from note_opens order by at desc limit ?').all(Math.max(80, want * 2)) as { id: string; type: string; at: string }[]) {
       const row = open.type === 'pdf' ? pdf(open.id) : open.type === 'web' ? web(open.id) : ((open.type === 'capture' ? capture : gem).get(open.id) as (typeof found)[number] | undefined)
       if (row) found.push({ ...row, at: open.at })
       if (found.length >= want) break

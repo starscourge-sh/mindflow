@@ -91,6 +91,19 @@ try {
   await h.click('[data-top-tab="tags"]')
   await h.waitForTimeout(600)
   check('the Tags tab opens the Tags page, the sidebar still on Library', (await h.getAttribute('[data-top-tab="tags"]', 'aria-selected')) === 'true' && (await h.$$('[data-side-tab-panel="tags"]')).length === 0 && (await h.$$('[data-side-tab-panel="library"]')).length === 1)
+  // Recent too: its own page, everything opened, newest first under its day, never the last few as sidebar rows. A gem
+  // opened just now leads it, under "Today".
+  const gem = (await v('items', 'nugget')).find((one) => !one.private && !one.archivedAt)
+  await c.send('nugget', gem.id)
+  await h.waitForTimeout(1200)
+  await h.click('[data-top-tab="recent"]')
+  await h.waitForTimeout(1200)
+  const recentPage = await h.evaluate(() => {
+    const page = document.querySelector('[data-page="recent"] [data-recent-page]')
+    return { head: page?.querySelector('[data-group-head]')?.getAttribute('data-group-head'), first: page?.querySelector('[data-id]')?.getAttribute('data-id') }
+  })
+  check('the Recent tab opens the Recent page, the sidebar still on Library', (await h.getAttribute('[data-top-tab="recent"]', 'aria-selected')) === 'true' && (await h.$$('[data-side-tab-panel="recent"]')).length === 0 && (await h.$$('[data-side-tab-panel="library"]')).length === 1)
+  check('the Recent page leads with the gem just opened, under "Today"', recentPage.first === gem.id && /^Today/.test(recentPage.head ?? ''), JSON.stringify(recentPage))
   // One home each: a page under the Library tab is no icon in the ribbon as well.
   const underLibrary = await h.$$eval('[data-side-tab-panel="library"] [data-side-row]', (all) => all.map((one) => one.getAttribute('aria-label')))
   const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))
