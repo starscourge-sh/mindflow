@@ -281,6 +281,8 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
         data: "rename",
         // Renamed on the link itself, in the writing.
         run: () => void renameHere(label, "New name", editor.view.nodeDOM(pos) as Element | null).then((name) => {
+          // Named or left with Esc, the caret goes back into the writing where it was: the person was writing here.
+          if (!editor.isDestroyed) editor.commands.focus()
           const next = name?.trim()
           if (!next || next === label) return
           void haligtree.saveItem(key, { title: next }).then(() => chime("noted"))
