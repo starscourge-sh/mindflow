@@ -5,10 +5,11 @@
 // ticket opens the week's digest, and after, even after a reload, it is first among what you opened lately: no
 // ticket, no dot. The evening offer says “Close the week”.
 // Then last month's digest: the window behind is frosted (still Haligtree, soft), the month is lit by Grainient on
-// every page, and the last page shows their book from Settings bound in the month's cloth. They close it, open the
-// week's and the year's (each its own cloth and its own background), and open the month again: the same cloth and the
-// same background as the first time.
-//   qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
+// its title and last pages and each page between by its own chapter's light, the figures page shows their book from
+// Settings bound in the month's cloth, and the goal page ends it. They close it, open the week's and the year's (each
+// its own cloth and its own background), and open the month again: the same cloth and the same lights as the first time.
+// Each page is read once it has come to rest (about 4 s), so the whole walk takes about four minutes:
+//   SOLO_MAX=600 qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pastArrival, sandbox } from './sandbox-lib.mjs'
@@ -54,14 +55,25 @@ const room = () => h.evaluate(() => {
  */
 /** What the month's "How the days felt" page said, read as the walk passes it. */
 let moodPage = null
+/**
+ * The bound book, read on the figures page. Since 5 Dec the digest ends on its goal page, after the figures (work list:
+ * "wraps/digests end with asking if ill have a goal for the next period? e.g how banks may give you a 2026 wrapped then
+ * ask you of your number 1 money goal for 2027", 4bbfdd33a), so the Settings book is on the page before the last.
+ */
+let bound = null
 const walk = async () => {
   const foot = await h.locator('[data-wrap-controls]').boundingBox()
   if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
   const pages = []
+  bound = null
   for (let i = 0; i < 16; i++) {
-    await wait(1300)
+    // A page turned forward comes to rest only after its name is written on before it (INTER, 2.8 s, 4 Dec) and its one
+    // accent: the light behind changes then, so a page left sooner never lights in its own kind.
+    await wait(i === 0 ? 1300 : 3900)
     const kind = await h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
-    pages.push(`${kind}:${(await room()).backdrop}`)
+    const now = await room()
+    pages.push(`${kind}:${now.backdrop}`)
+    if (kind === 'figures') bound = now
     if (kind === 'moods') {
       moodPage = await h.evaluate(() => ({ lines: document.querySelector('[data-wrap-mood-lines]')?.textContent ?? '', dots: document.querySelectorAll('[data-wrap-moods] span[title]').length }))
       if (SHOTS) await shot('03b-month-moods')
@@ -74,7 +86,9 @@ const walk = async () => {
 /**
  * The rule since work list 151: the title page and the last page wear the span's own light (the week Gradient Blinds,
  * the month Grainient, the year Silk, the week Grainient); every page between wears its own kind's (wrap-backdrop.tsx KIND_LOOK), so two
- * pages of different kinds may differ and one kind always looks the same. Reads the walk and says what breaks it.
+ * pages of different kinds may differ and one kind always looks the same (the owner, 27 Nov: "One per page kind or per
+ * span so it stays interesting"; still so in wrap-backdrop.tsx's four chapter lights, 3 Dec). Reads the walk and says
+ * what breaks it.
  */
 const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
 const litWrong = (pages, own) => pages.filter((one, i) => {
@@ -239,11 +253,14 @@ try {
 
   // The month: Grainient on its title and last pages, each page between in its own kind's light; the book in red cloth on the last.
   const monthLooks = await walk()
-  const month1 = await room()
+  const month1 = bound ?? {}
   await shot('03-month-last')
+  // Back one page to the figures, where the book is, to tip it.
+  await h.keyboard.press('ArrowLeft')
+  await wait(1500)
   check('the month is lit by Grainient on its title and last pages, each page between by its own kind', monthLooks.length > 2 && !litWrong(monthLooks, 'grain').length, monthLooks.join(' '))
   check('the month\'s digest has "How the days felt": Sundays read lower than Saturdays, with the figures, a dot a day', !!moodPage && /Sundays read lower than Saturdays: 2\.0 against 5\.0 out of 5/.test(moodPage.lines) && moodPage.dots >= 28, JSON.stringify(moodPage))
-  check('the last page shows the book from Settings, bound for the month', month1.book === 'month' && month1.card && !!month1.cloth, JSON.stringify(month1))
+  check('the figures page shows the book from Settings, bound for the month, before the goal page ends it',month1.book === 'month' && month1.card && !!month1.cloth, JSON.stringify(month1))
   // It tips toward the pointer, as in Settings.
   const hold = await h.locator('[data-wrap-book] [data-reader-hold]').boundingBox()
   const pose = () => h.evaluate(() => document.querySelector('[data-wrap-book] .mf-book-case')?.style.transform ?? '')
@@ -256,12 +273,12 @@ try {
   // The week and the year: each its own cloth and its own background.
   await open(`week:${span.week}`)
   const weekLooks = await walk()
-  const week = await room()
+  const week = bound ?? {}
   await shot('04-week-last')
   await closeIt()
   await open(`year:${span.year}`)
   const yearLooks = await walk()
-  const year = await room()
+  const year = bound ?? {}
   await shot('05-year-last')
   await closeIt()
   check('the week opens and closes in Grainient, the year in Silk, each page between in its own kind\'s light', weekLooks.length > 1 && yearLooks.length > 1 && !litWrong(weekLooks, 'grain').length && !litWrong(yearLooks, 'silk').length, `${weekLooks.join(' ')} / ${yearLooks.join(' ')}`)
@@ -270,7 +287,7 @@ try {
   // The month again: the same cloth and the same lights in the same order, never dealt afresh.
   await open(`month:${span.month}`)
   const again = await walk()
-  const month2 = await room()
+  const month2 = bound ?? {}
   check('opened again, the month wears the same cloth and the same lights, page by page', month2.cloth === month1.cloth && again.join() === monthLooks.join(), JSON.stringify({ first: month1.cloth, again: month2.cloth, looks: again, before: monthLooks }))
   await closeIt()
   check('no errors in the window', !c.errors.length, c.errors.slice(0, 3).join(' | '))
