@@ -93,7 +93,9 @@ try {
   await h.locator('[data-mood-back]').click(); await wait(700)
   check('"Use Hal AI\'s read" gives the day back to Hal AI\'s read', (await h.evaluate(() => document.querySelector('[data-day-mood]')?.getAttribute('data-day-mood'))) === 'read')
   // Someone who would rather not: Settings › In the Journal › "Each day's mood" off, and the day and the week show none.
-  await go('settings')
+  // Settings shows one section at a time: the switch is under Calendar's "In the Journal".
+  await go('settings'); await wait(600)
+  await h.click('[data-section="Calendar"]').catch(() => {}); await wait(600)
   const off = h.getByRole('switch', { name: 'Each day\'s mood' })
   await off.scrollIntoViewIfNeeded(); await off.click(); await wait(600)
   await go('day'); await wait(800)
