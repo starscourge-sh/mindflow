@@ -49,7 +49,8 @@ else
   cp -cR "$L/seed" "$D" 2>/dev/null || cp -R "$L/seed" "$D"; args="--sandbox"
 fi
 log=$L/logs/$probe.log
-env ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
+# Pictures a probe takes land under the logs unless QA_SHOTS is given (unset, they went to a folder named "undefined").
+env QA_SHOTS="$L/shots/$probe" ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
   "$root/qa/solo.sh" node "qa/$probe.mjs" > "$log" 2>&1
 code=$?
 p=$(grep -c '^PASS' "$log"); f=$(grep -c '^FAIL' "$log")
