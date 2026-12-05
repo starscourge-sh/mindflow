@@ -218,6 +218,9 @@ try {
     { type: 'paragraph', content: [{ type: 'text', text: 'Area is ' }, { type: 'inlineMath', attrs: { latex: 'x^2' } }, { type: 'text', text: ' here.' }] },
     { type: 'paragraph', content: [{ type: 'text', text: '[1:30] the lecture on duty' }] },
     { type: 'paragraph', content: [{ type: 'text', text: 'the bar site', marks: [{ type: 'link', attrs: { href: 'https://example.net/bar' } }] }] },
+    // The tag in a sentence, where a person right-clicks it: the note's last line of only #tags is drawn in Properties
+    // instead (tags-twice.ts), so it is not in the words to be clicked.
+    { type: 'paragraph', content: [{ type: 'text', text: 'Filed under #ctxprobe for the exam.' }] },
   ]))
   await wait(800)
   await rightClick(`${ED} .tiptap-token[data-token="tag"]`)
