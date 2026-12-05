@@ -913,7 +913,11 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
     const laid = all.map((el) => ({ el, top: restBox(el).top })).sort((a, b) => a.top - b.top)
     const at = (el: HTMLElement | null): number => laid.findIndex((one) => one.el === el)
     const block = next ? [...document.querySelectorAll<HTMLElement>(`[data-drop-list="${CSS.escape(list)}"][data-drop-block="${CSS.escape(next.block)}"] [data-carry-way]`)] : []
-    const gap = home || !next ? null : next.before !== null ? at(rowOf(next.before)) - 1 : block.length ? at(block[block.length - 1]) : null
+    // An empty block (the sidebar's last, under Tags) takes one where it sits: the room opens after the last piece above
+    // it. Left without a gap, it drew no line, and a row let go there landed with nothing having said so.
+    const emptyTop = (): number => document.querySelector<HTMLElement>(`[data-drop-list="${CSS.escape(list)}"][data-drop-block="${CSS.escape(next!.block)}"]`)?.getBoundingClientRect().top ?? -Infinity
+    const above = (): number | null => { const top = emptyTop(); const last = laid.findLastIndex((one) => one.top < top); return last >= 0 ? last : null }
+    const gap = home || !next ? null : next.before !== null ? at(rowOf(next.before)) - 1 : block.length ? at(block[block.length - 1]) : above()
     const spot = makeWay(all, me, gap, me.offsetHeight)
     // Its own place is the list row's own quiet band (carry.tsx's CarryRow): away from it, that place is closed over.
     me.style.visibility = spot && !spot.own ? 'hidden' : ''
