@@ -965,7 +965,10 @@ export function useRest(again: () => void): { rested: (key: string) => boolean; 
  * (`said`; null: that place takes nothing from this row, and stays unlit).
  */
 export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null
-  /** Told the place aimed at as it changes (null: none, and at the drop), and what is carried: a place may draw the carried one in itself. */ aimed?: (place: string | null, id: string | null) => void }
+  /** Told the place aimed at as it changes (null: none, and at the drop), and what is carried: a place may draw the carried one in itself. */ aimed?: (place: string | null, id: string | null) => void
+  /** A row let go on a place leaves this list (a place moved to another home): it is held out until the list comes back without it, so it never shows in its old place first. */ leaves?: boolean
+  /** Told the row lifted, and null when it is let go: a place that is empty now can open to take it. */ lifted?: (id: string | null) => void
+  /** Why a place cannot take this row now (the top full), said on the card and again if let go there; null: it can. */ refuses?: (place: string, id: string) => string | null }
 /**
  * Rows standing in parts under a heading each (Overdue, Today; a goal's day), where a rule of the part's own says
  * what is in it. Carried over another part's rows, nothing opens: that part's heading (`data-row-part`) lights and
@@ -1035,10 +1038,16 @@ export function useTargets(places: Places | undefined, parts: Parts | undefined,
     place: (id) => {
       readAt.current = pointerY
       if (!places) return null
-      const spot = document.elementsFromPoint(pointerX, pointerY).map((one) => one.closest<HTMLElement>('[data-row-drop]')).find((one) => !!one)
+      // The nearest place that takes this row: one inside another (Writing's row inside the sidebar, a place for a
+      // note) that says nothing for it leaves the one round it to answer (the sidebar, for a ribbon's icon).
+      const first = document.elementsFromPoint(pointerX, pointerY).map((one) => one.closest<HTMLElement>('[data-row-drop]')).find((one) => !!one)
+      let spot: HTMLElement | null = first ?? null
+      let said: string | null = null
+      while (spot && (said = places.said(spot.dataset.rowDrop ?? '', id)) === null) spot = spot.parentElement?.closest<HTMLElement>('[data-row-drop]') ?? null
       const name = spot?.dataset.rowDrop ?? ''
-      const said = spot ? places.said(name, id) : null
       if (!spot || said === null) return null
+      const no = places.refuses?.(name, id) ?? null
+      if (no !== null) return (light(null), { target: name, how: 'join', into: null, label: no, gap: null, around: [], act: 'place', refused: true })
       light(spot)
       return { target: name, how: 'join', into: name, label: said, gap: null, around: [], act: 'place', stands: places.stands?.(name, id) ?? undefined }
     },
@@ -1275,8 +1284,8 @@ export const titleOf = (node: HTMLElement): string => {
     const name = first(part.innerText)
     if (name) return name
   }
-  // No name of its own anywhere on it: what every list calls a note without one.
-  return first(node.innerText) ?? 'New note'
+  // An icon alone (a ribbon's place, a tab at the top) is named by its label; no name anywhere: what every list calls a note without one.
+  return first(node.innerText) ?? node.querySelector<HTMLElement>('[aria-label]')?.getAttribute('aria-label') ?? 'New note'
 }
 
 /** Put back with Esc while still held: the click its release makes opens nothing either. */

@@ -2,8 +2,11 @@
 // working: in Settings they pick “Notes first”, find their daily places in the ribbon and Notes, Library, Files,
 // Recent and Tags as tabs at the top, open the Library tab, then right-click Calendar in the ribbon and choose “Move to
 // sidebar”, and Files at the top “Move to ribbon”. A first-timer's wrong turn: with the top full, “Move to top” is
-// there but greyed. They quit and open the app again, and find it all where they left it; then they pick “Haligtree”
-// again and every place is a row in the sidebar once more.
+// there but greyed. Then the everyday way, by dragging: Review from the ribbon onto the full top is refused and stays
+// put; Home dragged from the top into the sidebar becomes a row there, gone from the top in the very frame it is let
+// go; Review then fits at the top's end; Calendar dragged from the sidebar goes back to the ribbon. They quit and open
+// the app again, and find it all where they left it; then they pick “Haligtree” again and every place is a row in the
+// sidebar once more.
 //   qa/run-one.sh out-x sidebar-looks
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -16,7 +19,21 @@ const SIDE_ROW = (label) => `aside nav [data-side-row][aria-label="${label}"]`
 let c = await sandbox({ width: 1200, height: 800, at: CALM_HOUR })
 const ids = (h, sel) => h.$$eval(sel, (all) => all.map((one) => one.getAttribute('data-ribbon-place') ?? one.getAttribute('data-top-tab')))
 const menuLine = (h, name) => h.getByRole('menuitem', { name, exact: true })
-const toastSays = (h) => h.locator('[data-sonner-toast]').last().innerText().catch(() => '')
+const toastSays = (h) => h.locator('[data-toast]').last().innerText().catch(() => '')
+// A place carried by the pointer from one home onto another, in small steps as a hand moves; what the card said just
+// before letting go is handed back.
+const carry = async (h, from, to) => {
+  const a = await h.locator(from).first().boundingBox()
+  const b = await h.locator(to).first().boundingBox()
+  const [x0, y0, x1, y1] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + Math.min(b.height / 2, 160)]
+  await h.mouse.move(x0, y0)
+  await h.mouse.down()
+  for (let i = 1; i <= 14; i++) (await h.mouse.move(x0 + ((x1 - x0) * i) / 14, y0 + ((y1 - y0) * i) / 14), await h.waitForTimeout(16))
+  await h.waitForTimeout(300)
+  const said = await h.locator('[data-lifted]').first().innerText().catch(() => '')
+  await h.mouse.up()
+  return said
+}
 
 try {
   let { h, v } = c
@@ -47,6 +64,10 @@ try {
   await h.waitForTimeout(500)
   check('the Library tab shows Library\'s pages as rows', (await h.$$('[data-side-tab-panel="library"] [data-side-row]')).length > 0)
   check('the Library tab is the one picked', (await h.getAttribute('[data-top-tab="library"]', 'aria-selected')) === 'true')
+  // One home each: a page under the Library tab is no icon in the ribbon as well.
+  const underLibrary = await h.$$eval('[data-side-tab-panel="library"] [data-side-row]', (all) => all.map((one) => one.getAttribute('aria-label')))
+  const inRibbon = await h.$$eval(RIBBON, (all) => all.map((one) => one.getAttribute('aria-label')))
+  check('Library\'s pages show once: none of them is in the ribbon too', underLibrary.length > 0 && !underLibrary.some((name) => inRibbon.includes(name)), `${underLibrary} | ${inRibbon}`)
   // The ribbon's places are named on pointing.
   await h.hover('[data-ribbon-place="calendar"]')
   await h.waitForTimeout(900)
@@ -55,6 +76,7 @@ try {
 
   // Calendar to the sidebar, from its right-click menu in the ribbon.
   await h.click('[data-ribbon-place="calendar"]', { button: 'right' })
+  await menuLine(h, 'Move to sidebar').waitFor({ timeout: 3000 }).catch(() => undefined)
   check('Calendar\'s menu offers the sidebar and the top, not the ribbon it is in', await menuLine(h, 'Move to sidebar').isVisible() && await menuLine(h, 'Move to top').isVisible() && !(await menuLine(h, 'Move to ribbon').count()))
   await menuLine(h, 'Move to sidebar').click()
   await h.waitForTimeout(900)
@@ -80,14 +102,35 @@ try {
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
 
+  // The everyday way: dragging. Onto the full top, Review is refused, and stays in the ribbon.
+  const refused = await carry(h, '[data-ribbon-place="review"]', '[data-top-tabs]')
+  check('carried over the full top, the card says the top holds five', /holds five/.test(refused), refused)
+  await h.waitForTimeout(500)
+  check('let go there, it is refused and said, and Review stays in the ribbon', /holds five/.test(await toastSays(h)) && (await ids(h, RIBBON)).includes('review') && (await ids(h, TABS)).length === 5)
+  // Home from the top down into the sidebar: a row there, out of the top in the frame it is let go (no flash back).
+  const toSide = await carry(h, '[data-top-tab="home"]', '[data-row-drop="sidebar"]')
+  check('carried over the sidebar, the card says “Move to sidebar”', /Move to sidebar/.test(toSide), toSide)
+  check('let go, Home is gone from the top at once', !(await ids(h, TABS)).includes('home'))
+  await h.waitForTimeout(900)
+  check('Home is a row in the sidebar, and the top holds four', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await ids(h, TABS)).length === 4)
+  // Review from the ribbon up to the top: it fits now, at the top's end.
+  await carry(h, '[data-ribbon-place="review"]', '[data-top-tabs]')
+  check('let go on the top, Review is gone from the ribbon at once', !(await ids(h, RIBBON)).includes('review'))
+  await h.waitForTimeout(900)
+  check('Review is the top\'s last tab', (await ids(h, TABS)).join() === 'articles,library,recent,tags,review', (await ids(h, TABS)).join())
+  // Calendar, a row in the sidebar since its menu sent it there, dragged back to the ribbon.
+  const toRibbon = await carry(h, SIDE_ROW('Calendar'), '[data-ribbon]')
+  check('carried over the ribbon, the card says “Move to ribbon”', /Move to ribbon/.test(toRibbon), toRibbon)
+  await h.waitForTimeout(900)
+  check('Calendar is in the ribbon again, and no row in the sidebar', (await ids(h, RIBBON)).includes('calendar') && (await h.$$(SIDE_ROW('Calendar'))).length === 0)
+
   // Quit and open again: everything where it was left.
   await c.close()
   c = await sandbox({ width: 1200, height: 800, at: CALM_HOUR })
   ;({ h, v } = c)
   await h.waitForTimeout(1200)
-  check('reopened: Calendar is still a row in the sidebar', (await h.$$(SIDE_ROW('Calendar'))).length === 1)
-  check('reopened: Files is still in the ribbon', (await ids(h, RIBBON)).includes('media'))
-  check('reopened: the top still holds Home and four more', (await ids(h, TABS)).join() === 'articles,library,recent,tags,home', (await ids(h, TABS)).join())
+  check('reopened: Home is still a row in the sidebar, Calendar and Files in the ribbon', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await ids(h, RIBBON)).includes('calendar') && (await ids(h, RIBBON)).includes('media'))
+  check('reopened: the top in the order it was left, Review last', (await ids(h, TABS)).join() === 'articles,library,recent,tags,review', (await ids(h, TABS)).join())
   check('reopened: the Library tab is still the one picked', (await h.getAttribute('[data-top-tab="library"]', 'aria-selected').catch(() => null)) === 'true')
 
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.

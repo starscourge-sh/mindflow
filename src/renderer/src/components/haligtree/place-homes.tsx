@@ -4,6 +4,7 @@ import { inOrder } from '@/lib/place-order'
 import { LIBRARY, OFF_SIDEBAR, FOOT, SECTIONS, SIDE_GROUPS, type Place } from './places'
 import { toast } from './ui'
 import type { MenuItem } from './row-menu'
+import type { Places } from './carry'
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -36,11 +37,16 @@ export const HOME_GROUPS: Place[] = [LIBRARY, ...SIDE_GROUPS]
 export const HOMED: Place[] = [...SECTIONS.filter((one) => !OFF_SIDEBAR.includes(one.id) && !(FOOT as readonly string[]).includes(one.id)), ...HOME_GROUPS]
 const isGroup = (id: string): boolean => HOME_GROUPS.some((one) => one.id === id)
 
-/** “Notes first”: Writing's tree, Library, Files, Recent and Tags as the top's tabs; Favorites in the sidebar over them; the rest in the ribbon. */
+/**
+ * “Notes first”: Writing's tree, Library, Files, Recent and Tags as the top's tabs; Favorites in the sidebar over them;
+ * the rest in the ribbon. Library's own pages (Gems, Sources) stay in Library, under its tab: each page has one home,
+ * never a ribbon icon as well as a row under the Library tab (the owner, 5 Dec).
+ * A page of Library's whose home is the sidebar is in Library, wherever Library itself is.
+ */
 const NOTES_TOP = ['articles', 'library', 'media', 'recent', 'tags']
 const NOTES_SIDEBAR = ['pinned']
 export const lookHome = (look: Look, id: string): Home =>
-  look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) ? 'sidebar' : 'ribbon'
+  look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) || HOMED.some((one) => one.id === id && one.group === 'Library') ? 'sidebar' : 'ribbon'
 
 export const lookOf = (settings: Settings | null): Look => (settings?.sidebarLook === 'notes' ? 'notes' : 'haligtree')
 export const homeOf = (settings: Settings | null, id: string): Home => settings?.placeHomes?.[id] ?? lookHome(lookOf(settings), id)
@@ -57,15 +63,24 @@ export function placesIn(settings: Settings | null, home: Home): Place[] {
 const WHERE: Record<Home, string> = { ribbon: 'the ribbon', sidebar: 'the sidebar', top: 'the top' }
 const MOVE: Record<Home, string> = { ribbon: 'Move to ribbon', sidebar: 'Move to sidebar', top: 'Move to top' }
 
-/** One place to another home, said, with Undo. One hidden from the sidebar shows again where it goes. */
+const FULL = 'The top holds five. Move one of its tabs away first'
+const full = (settings: Settings | null, id: string): boolean => homeOf(settings, id) !== 'top' && placesIn(settings, 'top').length >= TOP_MOST
+
+/**
+ * One place to another home, said, with Undo. One hidden from the sidebar shows again where it goes. In the ribbon or
+ * at the top it joins the end, after the ones already there, as anything newly put on a shelf does.
+ */
 export async function moveHome(place: Place, to: Home): Promise<void> {
   const settings = await haligtree.settings()
-  if (to === 'top' && homeOf(settings, place.id) !== 'top' && placesIn(settings, 'top').length >= TOP_MOST) return void (chime('nope'), toast('The top holds five. Move one of its tabs away first'))
-  const was = { placeHomes: settings.placeHomes ?? {}, sidebarShown: settings.sidebarShown, sidebarGroupsOff: settings.sidebarGroupsOff ?? [] }
+  if (to === 'top' && full(settings, place.id)) return void (chime('nope'), toast(FULL))
+  const was = { placeHomes: settings.placeHomes ?? {}, sidebarShown: settings.sidebarShown, sidebarGroupsOff: settings.sidebarGroupsOff ?? [], ribbonOrder: settings.ribbonOrder ?? [], topOrder: settings.topOrder ?? [] }
   const shown = settings.sidebarShown ?? []
+  const key = to === 'ribbon' ? 'ribbonOrder' : to === 'top' ? 'topOrder' : null
+  const there = key ? placesIn(settings, to).map((one) => one.id).filter((id) => id !== place.id) : []
   chime('shift')
   await haligtree.setSettings({
     placeHomes: { ...was.placeHomes, [place.id]: to },
+    ...(key ? { [key]: [...there, place.id] } : {}),
     ...(!isGroup(place.id) && !shown.includes(place.id) ? { sidebarShown: [...shown, place.id] } : {}),
     ...(was.sidebarGroupsOff.includes(place.id) ? { sidebarGroupsOff: was.sidebarGroupsOff.filter((one) => one !== place.id) } : {})
   })
@@ -75,9 +90,8 @@ export async function moveHome(place: Place, to: Home): Promise<void> {
 /** A place's right-click lines for the two homes it is not in; “Move to top” greyed while the top is full. */
 export function moveItems(settings: Settings | null, place: Place): MenuItem[] {
   const now = homeOf(settings, place.id)
-  const full = placesIn(settings, 'top').length >= TOP_MOST
   return (['ribbon', 'sidebar', 'top'] as Home[]).filter((home) => home !== now).map((home) => (
-    home === 'top' && full ? { label: MOVE.top, hint: 'The top holds five', disabled: true, run: () => {} } : { label: MOVE[home], id: `move-${home}`, run: () => void moveHome(place, home) }
+    home === 'top' && full(settings, place.id) ? { label: MOVE.top, hint: 'The top holds five', disabled: true, run: () => {} } : { label: MOVE[home], id: `move-${home}`, run: () => void moveHome(place, home) }
   ))
 }
 
@@ -89,4 +103,23 @@ export async function pickLook(look: Look, quiet = false): Promise<void> {
   // “Notes first” is the page alone: no bar for a thought at a note's foot, no offers under it. Either can be turned on again by hand.
   await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes' })
   if (!quiet) toast(`The sidebar looks like ${quoted(LOOKS.find((one) => one.id === look)!.label, 80)} now`, () => void haligtree.setSettings(was).then(() => chime('shift')))
+}
+
+/**
+ * The ribbon, the sidebar and the top as places a place is carried to (carry.tsx `data-row-drop`, marked with the home's
+ * name): letting go there moves it, the card saying where, or that the top is full. The home it is in takes nothing.
+ * `lifted` is told what is carried, so an empty home can open while it is.
+ */
+export function homePlaces(settings: Settings | null, lifted?: (id: string | null) => void): Places {
+  const place = (id: string): Place | undefined => HOMED.find((one) => one.id === id)
+  return {
+    leaves: true,
+    lifted,
+    said: (home, id) => (!(home in WHERE) || !place(id) || homeOf(settings, id) === home ? null : MOVE[home as Home]),
+    refuses: (home, id) => (home === 'top' && full(settings, id) ? FULL : null),
+    drop: (id, home) => {
+      const one = place(id)
+      if (one) void moveHome(one, home as Home)
+    }
+  }
 }

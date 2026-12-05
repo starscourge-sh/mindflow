@@ -136,7 +136,7 @@ import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { homeOf, placesIn, moveItems, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
+import { homeOf, homePlaces, placesIn, moveItems, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
@@ -1583,6 +1583,16 @@ export function Home(): React.JSX.Element {
   const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })
   const sideTab = tops.some((one) => one.id === tabKept) ? tabKept : tops[0]?.id
   const pickTab = (id: string): void => { chime('tap'); keepTab(id); try { localStorage.setItem('sidebar:tab', id) } catch { /* this run only */ } }
+  // A place carried from its home: the others take it when let go on them (place-homes.tsx homePlaces), and an empty
+  // ribbon or top opens while it is carried, so there is somewhere to put it.
+  const [carried, setCarried] = useState<string | null>(null)
+  const carriedHome = carried && HOMED.some((one) => one.id === carried) ? homeOf(settings, carried) : null
+  const homeDrops = homePlaces(settings, setCarried)
+  const ribbonOpen = ribbon.length > 0 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'ribbon')
+  const topOpen = tops.length > 0 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'top')
+  // A page of Library's lives in Library when its home is the sidebar: wherever Library is, its pages are, once each.
+  // One moved into the sidebar by hand while Library is elsewhere is a row of its own there, where it was put.
+  const inLibrary = (one: Place): boolean => blockOf(one, settings?.sidebarGroups) === 'Library' && homeHere(one.id) === 'sidebar' && (homeHere(LIBRARY.id) === 'sidebar' || settings?.placeHomes?.[one.id] !== 'sidebar')
   // The side changed (Settings or the book menu): the row is laid out mirrored at once, and each part glides from
   // where it stood. The row is padded the same on both sides, so a part's old place is its new place mirrored.
   const sideRow = useRef<HTMLDivElement | null>(null)
@@ -2305,9 +2315,9 @@ export function Home(): React.JSX.Element {
   const homedIds = HOMED.map((one) => one.id)
   const nameOfHomed = (id: string): string | undefined => HOMED.find((one) => one.id === id)?.label
   const placeNow = litRow(view.id, shown)
-  const libraryPages = ordered.filter((one) => blockOf(one, settings?.sidebarGroups) === 'Library' && shown.includes(one.id))
+  const libraryPages = ordered.filter((one) => inLibrary(one) && shown.includes(one.id))
   const ribbonIcon = (place: Place): React.JSX.Element => {
-    const lit = place.id === 'recent' ? !!recent : place.id === 'library' ? libraryPages.some((one) => one.id === placeNow && homeHere(one.id) !== 'ribbon') : place.id === placeNow
+    const lit = place.id === 'recent' ? !!recent : place.id === 'library' ? libraryPages.some((one) => one.id === placeNow) : place.id === placeNow
     const key = PLACES.find((one) => one.id === place.id)?.key
     const tip = key ? keyed(place.label, `G ${key.toUpperCase()}`) : place.label
     const look = 'relative flex size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,scale] duration-100 hover:bg-accent/60 active:scale-[0.94] data-[state=open]:bg-accent/60'
@@ -2344,18 +2354,28 @@ export function Home(): React.JSX.Element {
       </RowMenu>
     )
   }
-  const ribbonCol = ribbon.length > 0 && (
-    <div data-ribbon className="flex w-11 shrink-0 flex-col items-center overflow-y-auto pt-1 pb-3">
-      <SortableList items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', homedIds, nameOfHomed)}>
-        {(items) => items.map((one) => <SortableRow key={one.id} id={one.id} grip={false} glide={`ribbon-${one.id}`}>{ribbonIcon(one)}</SortableRow>)}
-      </SortableList>
+  // Always there beside the list (no ribbon: no width), so it opens and shuts by gliding its width as the sidebar's own
+  // width glides with it, never a jump. Empty while a place is carried, it opens as a place to let it go.
+  const ribbonCol = !narrow && !quiet && (
+    <div data-ribbon data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
+      className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width,background-color] duration-200 ease-(--mf-ease) motion-reduce:transition-none data-[drop-hot]:bg-accent/60 ${ribbonOpen ? 'w-11' : 'w-0'}`}>
+      <div className="flex w-11 shrink-0 flex-col items-center pt-1 pb-3">
+        {ribbon.length > 0 ? (
+          <SortableList items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', homedIds, nameOfHomed)} places={homeDrops}>
+            {(items) => items.map((one) => <SortableRow key={one.id} id={one.id} grip={false} glide={`ribbon-${one.id}`}>{ribbonIcon(one)}</SortableRow>)}
+          </SortableList>
+        ) : ribbonOpen && <span data-home-slot="ribbon" aria-hidden className="size-8 rounded-lg border border-dashed border-foreground/25" />}
+      </div>
     </div>
   )
   // The top: icon tabs beside the window's buttons, on the app's boxed track, the one picked on its raised tile. A tab
   // switches what the sidebar shows under it; it never opens a page.
-  const topTabs = tops.length > 0 && (
-    <div data-top-tabs role="tablist" aria-label="What the sidebar shows" className={`flex shrink-0 items-center ${SEG_TRACK}`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-      <SortableList axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', homedIds, nameOfHomed)}>
+  const topTabs = topOpen && (
+    <motion.div key="top-tabs" data-top-tabs data-row-drop="top" role="tablist" aria-label="What the sidebar shows" className={`flex shrink-0 items-center ${SEG_TRACK} data-[drop-hot]:bg-accent`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
+      initial={byKeys() ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.2, ease: EASE }}>
+      {/* Empty while a place is carried: one waiting tile, a place to let it go. */}
+      {tops.length === 0 && <span data-home-slot="top" aria-hidden className="h-6 w-7 rounded-md border border-dashed border-foreground/25" />}
+      <SortableList axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', homedIds, nameOfHomed)} places={homeDrops}>
         {(items) => items.map((one) => {
           const on = one.id === sideTab
           return (
@@ -2375,7 +2395,7 @@ export function Home(): React.JSX.Element {
           )
         })}
       </SortableList>
-    </div>
+    </motion.div>
   )
 
   return (
@@ -2678,6 +2698,14 @@ export function Home(): React.JSX.Element {
           slim bar. The bar and the card's top drag the window; every control
           on them says it does not. */}
       <div ref={sideRow} className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
+      {/* The narrow rail on the right is too slim for the corner's buttons: they stand over it and the tab row's end, at
+          the window's top-right as at every width, the tab row keeping room for them (tab-row.tsx). */}
+      {right && sidebar && narrow && (
+        <span data-side-corner-narrow className="absolute top-2 right-2 z-20 flex h-[34px] items-center" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+          <span ref={setCorner} data-side-corner className="flex items-center [&>span]:mr-0" />
+          {sideToggle}
+        </span>
+      )}
       {/* Hidden, the sidebar waits at its edge of the window: point there and it slides out over the page. */}
       {!sidebar && settings?.sidebarPeek !== false && (
         <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={() => setPeek(true)} onPointerLeave={() => setPeek(false)} />
@@ -2708,7 +2736,7 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : ribbonCol || topTabs ? 'w-[17.5rem]' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} ${opened ? 'mf-opened-side' : ''}`}>
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing
             ever slides under the window's buttons. */}
@@ -2721,13 +2749,13 @@ export function Home(): React.JSX.Element {
             top-right corner beside the sidebar's button, outermost, as the left side keeps the window's lights in its
             corner (the owner, 5 Dec, after Dia). */}
         <div data-drag-strip="" className={`${narrow ? 'h-2' : 'h-10'} flex shrink-0 items-center gap-1 px-2`} style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
-          {topTabs && <span className={`flex ${right ? '' : 'pl-16 [:root[data-fullscreen]_&]:pl-0'}`}>{topTabs}</span>}
+          <span className={`flex ${right ? '' : 'pl-16 [:root[data-fullscreen]_&]:pl-0'}`}><AnimatePresence initial={false}>{topTabs}</AnimatePresence></span>
           <span className="flex-1" />
           {right && sidebar && !narrow && <span ref={setCorner} data-side-corner className="flex items-center [&>span]:mr-0" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties} />}
           {!narrow && sideToggle}
         </div>
         <div className={`flex shrink-0 items-center gap-1 px-2 pb-2 ${narrow ? 'flex-col' : ''}`}>
-          {narrow && sideToggle}
+          {narrow && !right && sideToggle}
           {/* "Search…" sits on the pill's fill, Brutal's accent included (Faded Ink was 4.4:1 there): the strong quiet ink. */}
           <button
             type="button"
@@ -2762,10 +2790,11 @@ export function Home(): React.JSX.Element {
         {ribbonCol}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MoreBelow target={sideList} foot={4} />
-        <div ref={sideList} {...sideHover.handlers}
+        {/* A place carried from the ribbon or the top is let go here to become a row (place-homes.tsx homePlaces). */}
+        <div ref={sideList} {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
           // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
           // emptied; over a fade that ran to the edge the row under it stayed half inked, cut in two ("Quest↓s", 3 Dec).
-          className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-3`}>
+          className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg px-2 pt-1 pb-3 transition-colors duration-150 data-[drop-hot]:bg-accent/40`}>
         {/* Rows' previews: once one is up, the next swaps in at once, even after a short pause between rows. */}
         <TooltipProvider delayDuration={600} skipDelayDuration={900}>
         {/* In the narrow rail every row is an icon alone, lit as a circle as the icon buttons are, at every width. */}
@@ -3115,7 +3144,9 @@ export function Home(): React.JSX.Element {
             const [pinsFold, recentFold] = [pinsOpen, recentOpen]
             // Not drawn, even unseen, until settings say which rows show: a row
             // the settings then take away held its room for a frame once the sidebar showed.
-            const parts = settings && !unloaded(away) ? sidebarParts(sections, ordered, shown.filter((id) => homeHere(id) === 'sidebar'), settings.sidebarGroups) : []
+            // Library's pages are rows here only while Library is: under the top's Library tab, or in the ribbon's Library menu, they are there alone.
+            const libraryOff = homeHere(LIBRARY.id) !== 'sidebar'
+            const parts = settings && !unloaded(away) ? sidebarParts(sections, ordered, shown.filter((id) => homeHere(id) === 'sidebar' && !(libraryOff && ordered.some((one) => one.id === id && inLibrary(one)))), settings.sidebarGroups) : []
             // Pinned, Recent, Library and Tags in your order (dragged by their headings, or moved from their menus):
             // each drawn as one block, its place set by CSS order, so nothing in it is drawn twice or moved apart.
             const sectionOrder = sideOrder(settings?.sideSections)
@@ -3252,6 +3283,7 @@ export function Home(): React.JSX.Element {
                 blocks={parts.map((part) => ({ key: part.key, items: tagRows ? part.list.filter((section) => section.id !== 'tags') : part.list }))}
                 keyOf={(section) => section.id}
                 onMove={narrow ? undefined : (id, drop) => void dropInBlock(id, drop.block, drop.before, shown)}
+                places={narrow || quiet ? undefined : homeDrops}
                 refuse={{ selector: 'aside nav [data-side-drop]', said: 'A page can’t go in Favorites or Tags' }}
                 row={(section, among) => row(section, among)}
                 around={(block, at, box, items) => (<>
@@ -3287,7 +3319,7 @@ export function Home(): React.JSX.Element {
                 const place = HOMED.find((one) => one.id === sideTab)
                 const page = SECTIONS.find((one) => one.id === sideTab)
                 const body = sideTab === 'library'
-                  ? ordered.filter((one) => blockOf(one, settings?.sidebarGroups) === 'Library' && shown.includes(one.id)).map((one) => row(one, [], true))
+                  ? libraryPages.map((one) => row(one, [], true))
                   : sideTab === 'pinned' || sideTab === 'recent' ? pinnedFor(sideTab)
                   : sideTab === 'tags' ? tagsBlockFor(true)
                   : page ? row(page, [], true, true) : null
@@ -3552,13 +3584,15 @@ export function Home(): React.JSX.Element {
         // The open note's name, faint, once its first line has scrolled away: in the room the tabs leave, never here
         // before Back and Forward, where its words pushed the arrows and every tab ~200px right as a page scrolled.
         title={<TopTitle on={settings?.topTitle !== false} />}
-        corner={right && sidebar && !narrow ? corner : null}
+        corner={right && sidebar ? corner : null}
         tail={<span data-on-frame className="mr-1 flex shrink-0 items-center self-center">
         {/* The window's own setting, quiet: what you hear. How much screen it takes is the green button's (and ⌃⇧F's),
             so the room here goes to the note's own "Read" (note-extras.tsx). */}
         <span className="flex shrink-0 items-center">
           <SoundToggle className={ROW_TOOL} />
         </span>
+        {/* The sidebar folded away on the right: its button keeps its place, last in the window's top-right corner. */}
+        {right && !sidebar && sideToggle}
         </span>}
         apis={apis}
         front={split.front}

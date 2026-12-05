@@ -270,6 +270,32 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
  * In a window too narrow for two panes, the one on show carries every pane's
  * tabs, a thin line between each pane's.
  */
+/**
+ * Room at the row's end for the corner's buttons where they stand over it (the narrow rail on the right, too slim to
+ * hold them): as wide as they reach in over the row, so no tab runs under them. Where the corner is beside the row (the
+ * sidebar's own top edge), none.
+ */
+function CornerRoom({ corner }: { corner: HTMLElement }): React.JSX.Element {
+  const me = useRef<HTMLSpanElement>(null)
+  const [room, setRoom] = useState(0)
+  useLayoutEffect(() => {
+    const row = me.current?.parentElement
+    if (!row) return
+    const measure = (): void => {
+      // The corner's own wrapper (with the sidebar's button) is what stands over the row.
+      const whole = (corner.parentElement?.hasAttribute('data-side-corner-narrow') ? corner.parentElement : corner).getBoundingClientRect()
+      const lap = row.getBoundingClientRect().right - whole.left
+      setRoom(lap > 0 ? Math.round(lap) + 4 : 0)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(row)
+    watch.observe(corner)
+    return () => watch.disconnect()
+  }, [corner])
+  return <span ref={me} aria-hidden data-corner-room className="shrink-0" style={{ width: room }} />
+}
+
 export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { groups: TabGroup[]; actions: TabActions; pane: string; /** With the sidebar on the right: its top-right corner, where this row's own buttons and `tail` go, as Dia keeps its window's buttons in that corner (the owner, 5 Dec). */ corner?: HTMLElement | null; /** The window's controls before the tabs (the first pane) and after them (the last): panes.tsx. */ lead?: ReactNode; tail?: ReactNode; /** The open note's name once scrolled, in the room after the tabs (home.tsx TopTitle). */ title?: ReactNode }): React.JSX.Element {
   const all: RowItem[] = groups.flatMap((group, at) => [
     at > 0 && ('separator' as const),
@@ -310,7 +336,7 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
       </span>
       {tail}
         </>)
-        return corner ? createPortal(ends, corner) : ends
+        return corner ? <><CornerRoom corner={corner} />{createPortal(ends, corner)}</> : ends
       })()}
     </div>
   )

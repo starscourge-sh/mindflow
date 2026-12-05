@@ -6,10 +6,10 @@ import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
 import { cubicBezier, motion } from 'motion/react'
 import { EASE, EASING, spring, still } from '@/lib/motion'
-import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Parts, type Places, type Spot } from './carry'
+import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
-import { refuse } from './ui'
+import { refuse, refuse as sayNo } from './ui'
 import { FOLD_EASING, FOLD_MS, placeOf } from '@/lib/row-folds'
 import '@/lib/carry-cursor'
 
@@ -546,6 +546,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
   }
   const end = (): void => {
     restHeads()
+    if (carrying.current) places?.lifted?.(null)
     carrying.current = null
     setShot(null)
     setAlongIds([])
@@ -564,6 +565,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     setLand(null)
     start(String(active.id), null)
     carrying.current = lift
+    places?.lifted?.(String(active.id))
     liftX.current = pointerAt().x
     within.current = lift?.within ?? null
     setShot(lift)
@@ -628,6 +630,8 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     if (!now.refused) setSnap(true)
     if (lift && box && !still() && !now.refused && ((now.gap !== null && (now.act === 'part' || !now.act)) || now.act === 'place')) setLand({ shot: lift, words: now.label, box })
     const done = targets.drop(id, now)
+    // Gone to a place that takes it out of this list: held out from now, so it never stands in its old place first.
+    if (now.act === 'place' && !now.refused && places?.leaves) setHeld(every.filter((one) => one !== id))
     if (done) return void (done.said !== undefined && refuse(done.said))
     if (now.act === 'step') return (setHeld(every.filter((one) => one !== id)), onNest?.(id, now.target))
     // Which side of its target it lands on is the aim's own (a line moved above a task, or a row indented in its own
@@ -697,7 +701,7 @@ function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
 /** The nearest tab to the one carried; none out of the window, so a tab let go there goes back (quick capture's small window). */
 const inWindow: CollisionDetection = (args) => (offWindow() ? [] : closestCenter(args))
 
-function TabRow<T>({ items, keyOf, onMove, children }: ListProps<T>): React.JSX.Element {
+function TabRow<T>({ items, keyOf, onMove, places, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
@@ -705,24 +709,50 @@ function TabRow<T>({ items, keyOf, onMove, children }: ListProps<T>): React.JSX.
   const [onto, setOnto] = useState(false)
   // A soft tick as the lifted tab comes over each new place in the row.
   const ticks = useRef(slotTicker()).current
+  // With places off the row (another home for a tab), the tab is carried anywhere, not only along: over a place, that
+  // place lights and the card says what letting go does; the tabs stand still meanwhile.
+  const read = useRef((): void => undefined)
+  const targets = useTargets(places, undefined, !!shot, () => read.current())
+  const [spot, setSpot] = useState<Aim | null>(null)
+  const away = useRef<Aim | null>(null)
+  read.current = (): void => {
+    if (!shot) return
+    const next = offWindow() ? null : targets.place(shot.id)
+    if (!next) targets.dim()
+    if ((next?.target ?? null) !== (away.current?.target ?? null)) (setSpot(next), places?.aimed?.(next?.target ?? null, next ? shot.id : null))
+    away.current = next
+  }
+  const [land, setLand] = useState<Land | null>(null)
+  const collide: CollisionDetection = (args) => (away.current ? [] : inWindow(args))
   if (!onMove) return <>{children(items)}</>
+  const finish = (): void => (setShot(null), setOnto(false), setSpot(null), targets.dim(), (away.current = null), places?.lifted?.(null), places?.aimed?.(null, null), landed())
   const onDragEnd = ({ active, over }: DragEndEvent): void => {
-    setShot(null)
-    setOnto(false)
-    landed()
+    read.current()
+    const aim = away.current
+    const box = aim ? cardBox() : null
+    const id = String(active.id)
+    finish()
+    if (aim) {
+      if (aim.refused) return void refuse(aim.label ?? '')
+      if (shot && box && !still()) setLand({ shot, words: aim.label, box })
+      if (places?.leaves) setHeld(keys.filter((one) => one !== id))
+      return void targets.drop(id, aim)
+    }
     if (!over || over.id === active.id) return chime('stay')
-    const [from, to] = [keys.indexOf(String(active.id)), keys.indexOf(String(over.id))]
+    const [from, to] = [keys.indexOf(id), keys.indexOf(String(over.id))]
     setHeld(arrayMove(keys, from, to))
-    onMove(String(active.id), String(over.id), to > from)
+    onMove(id, String(over.id), to > from)
   }
   return (
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={inWindow} modifiers={[sideways]}
-      onDragStart={({ active, activatorEvent }) => (chime('lift'), lifting(), ticks.start(String(active.id)), setShot(carriedOf(String(active.id), activatorEvent)))}
-      onDragOver={({ active, over }) => (ticks(over?.id), setOnto(!!over && over.id !== active.id))} onDragEnd={onDragEnd} onDragCancel={() => (setShot(null), setOnto(false), landed(), chime('stay'))}>
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={collide} modifiers={places ? [] : [sideways]}
+      onDragStart={({ active, activatorEvent }) => (chime('lift'), lifting(), setLand(null), ticks.start(String(active.id)), setShot(carriedOf(String(active.id), activatorEvent)), places?.lifted?.(String(active.id)))}
+      onDragMove={() => read.current()}
+      onDragOver={({ active, over }) => (ticks(over?.id), setOnto(!!over && over.id !== active.id))} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (finish(), chime('stay'))}>
       <SortableContext items={keys} strategy={horizontalListSortingStrategy}>
         <Axis.Provider value="x"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>
-      <Overlay dropAnimation={still() ? null : SETTLE}>{shot && <Lifted shot={shot} axis="x" words={onto ? 'Move here' : null} />}</Overlay>
+      <Overlay dropAnimation={still() || land ? null : SETTLE}>{shot && <Lifted shot={shot} axis="x" words={spot ? spot.label : onto ? 'Move here' : null} refused={!!spot?.refused} />}</Overlay>
+      {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
 }
@@ -789,11 +819,13 @@ const nothing = (): never[] => []
  * the card say it cannot go there, and letting go puts it back. Holds
  * the new blocks itself until the saved ones come back.
  */
-export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
+export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, around }: {
   blocks: { key: string; items: T[] }[]
   keyOf: (item: T) => string
   onMove?: (id: string, drop: BlockDrop) => void
   refuse?: { selector: string; said: string }
+  /** Places off the list a row can be let go on (`data-row-drop`), as a list's (ListProps `places`): over one, it lights, no room opens, and the card says what letting go does. */
+  places?: Places
   /** One row; `among` is its block's rows. */
   row: (item: T, among: string[]) => ReactNode
   /** A block's box of rows, with whatever goes around it (a gap before, a part after). */
@@ -817,6 +849,11 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
   // Let go with a move: the card gliding into the row's new place (Landing).
   const [land, setLand] = useState<Land | null>(null)
   const hid = useRef<HTMLElement | null>(null)
+  // Over a place off the list: what letting go there does.
+  const read = useRef((): void => undefined)
+  const targets = useTargets(places, undefined, !!shot, () => read.current())
+  const [spot, setSpot] = useState<Aim | null>(null)
+  const away = useRef<Aim | null>(null)
   const incoming = blocks.map((one) => `${one.key}:${one.items.map(keyOf).join(',')}`).join('\n')
   useEffect(() => setHeld(null), [incoming])
   useLetGoOnUndo(() => setHeld(null))
@@ -907,16 +944,40 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
     setLand(null)
     ticks.start('stay')
     setShot(carriedOf(String(active.id), activatorEvent))
+    places?.lifted?.(String(active.id))
   }
   // The pointer as it is on the page: the drag's delta takes in the list's scroll too (kept-groups.tsx says how it hurt).
   const onDragMove = (): void => {
+    const id = lifted.current
+    const there = id && !offWindow() ? targets.place(id) : null
+    if ((there?.target ?? null) !== (away.current?.target ?? null)) (setSpot(there), places?.aimed?.(there?.target ?? null, there ? id : null))
+    away.current = there
+    if (there) return mark(null, false)
+    targets.dim()
     // Out of the window it is over no place: let go there, it goes back.
     const found = offWindow() ? null : where(pointerAt().y)
     mark(found === 'refused' ? null : found, found === 'refused')
   }
+  read.current = onDragMove
+  const leave = (): void => (setSpot(null), targets.dim(), (away.current = null), places?.lifted?.(null), places?.aimed?.(null, null))
   const onDragEnd = ({ active }: DragEndEvent): void => {
-    const { slot: drop, refused: no } = now.current
+    const aim = away.current
     const id = String(active.id)
+    if (aim) {
+      // Let go on a place: it goes there, out of these rows at once where the place takes it away, the card fading where it was let go.
+      const box = cardBox()
+      leave()
+      mark(null, false)
+      clearWay(false)
+      if (shot && box && !still() && !aim.refused) setLand({ shot, words: aim.label, box })
+      setShot(null)
+      done()
+      if (aim.refused) return void sayNo(aim.label ?? '')
+      if (places?.leaves) setHeld(shown.map((one) => ({ key: one.key, ids: one.items.map(keyOf).filter((other) => other !== id) })))
+      return void targets.drop(id, aim)
+    }
+    leave()
+    const { slot: drop, refused: no } = now.current
     // A move: the rows hold where they made way until the new order is drawn (above), so nothing slides back first.
     landing.current = !no && !!drop && !stays(id, drop) && shown.some((one) => one.key === drop.block)
     const box = cardBox()
@@ -938,14 +999,14 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, row, around }: {
   // Round its own place nothing would change: the card says nothing, as a list's does.
   const moves = !!slot && !!shot && !stays(shot.id, slot)
   return (
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (mark(null, false), clearWay(false), setShot(null), done())}>
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (leave(), mark(null, false), clearWay(false), setShot(null), done())}>
       <SortableContext items={shown.flatMap((one) => one.items.map(keyOf))} strategy={stayPut}>
         <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={shown.map((one) => one.key + ':' + one.items.map(keyOf).join(',')).join('\n')}>{shown.map(draw)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>
       {/* Where it will land: the rows make way and the room opens there, the line every list draws through it, in whichever block that is. */}
       {slot && moves && room && <RoomAt at={room} how={`${slot.block}:${slot.before ?? ''}`} />}
       <Overlay dropAnimation={still() || refused || land ? null : SETTLE}>
-        {shot && <Lifted shot={shot} words={refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused} />}
+        {shot && <Lifted shot={shot} words={spot ? spot.label : refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused || !!spot?.refused} />}
       </Overlay>
       {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>

@@ -3912,6 +3912,10 @@ html:not([data-light]) {
 :root[data-day-open] :is([data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup)), [data-day-aside='in']) {
   transition: opacity 800ms var(--mf-ease) 250ms;
 }
+/* The sidebar keeps its own width's glide beside that fade: a look picked on a day page (a ribbon or tabs coming) widened it in one step. */
+:root[data-day-open] aside[data-day-aside][data-side-on][data-chrome] {
+  transition: opacity 800ms var(--mf-ease) 250ms, width 200ms var(--mf-ease);
+}
 :root[data-day-writing] :is([data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice])), [data-day-aside='in']) {
   opacity: 0; pointer-events: none;
   transition: opacity 900ms ease-in-out;
