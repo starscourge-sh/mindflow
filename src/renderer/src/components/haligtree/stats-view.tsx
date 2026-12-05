@@ -69,6 +69,10 @@ export function Later({ title, when }: { title: string; when: string }): React.J
 export function Section({ title, big, icon, children }: { title: string; big?: { value: string | number; label: string }; icon?: LucideIcon; children: ReactNode }): React.JSX.Element {
   const fold = useFold(`stats:${title.replace(/\d{4}/, 'year')}`, { total: 0 })
   const Icon = icon ?? iconOf(title)
+  const given = Children.toArray(children)
+  // The big figure leads the first row; with no rows under it (Today with nothing else to count) it is a row of its own,
+  // and with neither there is no island at all (the owner, 6 Dec, showed Today opening to a bare line).
+  const rows = given.length ? given : big ? [null] : []
   return (
     <section data-group={title} data-folded={fold.folded || undefined} className="mt-8 first:mt-6">
       <h2 className="mb-2">
@@ -79,9 +83,9 @@ export function Section({ title, big, icon, children }: { title: string; big?: {
           <ChevronRight aria-hidden className={`ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-(--mf-ease) group-hover/head:text-foreground ${fold.folded ? '' : 'rotate-90'}`} />
         </button>
       </h2>
-      {!fold.folded && (
+      {!fold.folded && rows.length > 0 && (
         <div className={`${ISLAND} rounded-xl`}>
-          {Children.toArray(children).map((row, index) => (
+          {rows.map((row, index) => (
             <div key={index} className="space-y-3 px-4 py-3 leading-relaxed text-muted-foreground">
               {index === 0 && big && (
                 <p className="flex items-baseline gap-2 pt-1">
