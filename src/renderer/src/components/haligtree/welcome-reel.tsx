@@ -74,7 +74,7 @@ export const PACE = 0.68
 /** The part of a chapter now playing, on the page's clock (performance.now): from its start to the next place a press goes on to, or the end. */
 export type Part = { from: number; to: number }
 
-export function useScript<S extends object>(start: S, beats: Beat<S>[], play: boolean, pace = PACE, lead = 0): { state: S; done: boolean; settle: () => void; onward: () => void; back: () => boolean; waiting: boolean; part: Part | null } {
+export function useScript<S extends object>(start: S, beats: Beat<S>[], play: boolean, pace = PACE, lead = 0): { state: S; done: boolean; settle: (whole?: boolean) => void; onward: () => void; back: () => boolean; waiting: boolean; part: Part | null } {
   const [at, setAt] = useState(play ? -1 : beats.length - 1)
   // Gone back to the end of an earlier part: held there, whole, until a press goes on.
   const [held, setHeld] = useState(false)
@@ -106,8 +106,9 @@ export function useScript<S extends object>(start: S, beats: Beat<S>[], play: bo
     from(k)
   }
   // A press while the words are still being read starts the demo now; once it plays, a press shows its end.
-  const settle = (): void => {
-    if (shift > 0 && now.current < 1 && beats.length > 1) return jump(1)
+  // `whole`: straight to the end, never starting it (a turn of yours on the dial is the demo done).
+  const settle = (whole = false): void => {
+    if (!whole && shift > 0 && now.current < 1 && beats.length > 1) return jump(1)
     timers.current.forEach(clearTimeout)
     setHeld(false)
     setAt(beats.length - 1)

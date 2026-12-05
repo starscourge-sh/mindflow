@@ -27,14 +27,15 @@ const settings = (h) => h.evaluate(() => window.api.haligtree('settings'))
 const shelf = (h) => h.evaluate(() => window.api.haligtree('books:list'))
 const shot = (h, name) => SHOTS && h.screenshot({ type: 'jpeg', quality: 82, scale: 'css', path: join(SHOTS, `yours-${name}.jpg`) })
 
-/** Past the intro, to Make it yours by its mark, the dial's own demo settled. */
-async function toYours(h) {
+/** Past the intro, to Make it yours by its mark; the dial's own demo settled, or (`playing`) left playing. */
+async function toYours(h, playing = false) {
   await h.waitForSelector('[data-intro]', { timeout: 10000 })
   await h.keyboard.press('Enter')
   await h.waitForSelector(`[data-mark-to="${MAKE_IT_YOURS}"]`, { timeout: 8000 })
   await h.waitForTimeout(900)
   await h.click(`[data-mark-to="${MAKE_IT_YOURS}"]`)
   await h.waitForSelector('[role="slider"][aria-label="Theme"]', { timeout: 6000 })
+  if (playing) return
   await h.waitForTimeout(900)
   await h.keyboard.press('x')
   await h.waitForSelector('.mf-welcome [data-reel="done"]', { timeout: 8000 })
@@ -54,8 +55,14 @@ async function openBook(h) {
   const c = await sandbox({ width: 1280, height: 800, seeded: false })
   const { h, close } = c
   try {
-    await toYours(h)
+    // On keys, straight away: the dial's demo is still turning, and the first ↓ both stops it and turns the dial.
+    await toYours(h, true)
     check('Make it yours opens on its first of five pages, the dial', /1 of 5/.test(await tag(h)), await tag(h))
+    await h.keyboard.press('ArrowDown')
+    await h.waitForTimeout(300)
+    // Settled, and the call to turn it already gone: the ↓ counted as your turn, not as a key that only stopped the demo.
+    const after = await h.evaluate(() => [document.querySelector('.mf-welcome [data-reel]')?.getAttribute('data-reel'), document.querySelector('[data-dial-ask]')?.getAttribute('data-dial-ask')].join(' '))
+    check('the first ↓, mid-demo, stops the demo and turns the dial at once', after === 'done off', after)
     for (let i = 0; i < 16 && (await h.getAttribute('[role="slider"][aria-label="Theme"]', 'aria-valuetext')) !== 'Dark'; i++) {
       await h.keyboard.press('ArrowDown')
       await h.waitForTimeout(250)

@@ -547,7 +547,9 @@ export function Welcome(): React.JSX.Element | null {
     go(LAST)
   }
   const next = (): void => {
-    if (!settled()) return
+    // The dial's demo is only a show: your first Return goes on at once (leaving the page stops the demo and puts back
+    // the theme you came with), as your first ↓ stops it and turns.
+    if (!(at === DIAL && !reel.current.done) && !settled()) return
     if (reel.current.more?.()) return void chime('page')
     if (at === DIAL && picked.current) applyTheme(picked.current)
     // The book's name is kept only going on from its page (Next or Enter), never by Back, the skip or closing.
@@ -646,7 +648,8 @@ export function Welcome(): React.JSX.Element | null {
       } else if (event.key === 'ArrowLeft') back()
       // The sandbox card's key, 1, as it shows it: "Open my book" is ↵.
       else if (at === LAST && event.key === '1') start(2)
-      else if (at === DIAL && reel.current.done && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      else if (at === DIAL && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && document.querySelector('[role="slider"][aria-label="Theme"]')) {
+        // Mid-demo too: the turn itself stops the demo (DialChapter's pick), so the first ↓ already turns it.
         const dial = document.querySelector<HTMLElement>('[role="slider"][aria-label="Theme"]')
         if (!dial || dial.contains(target)) return
         dial.focus({ preventScroll: true })
@@ -1752,10 +1755,20 @@ const fadeTo = (theme: Theme): void => applyTheme(theme, false, false)
  * while the page still came in crossfaded a still picture of it, half in, over the live page moving on: a double.
  * Real milliseconds.
  */
+/** Set while the demo turns the dial (the turn lands at once, in the same call): only a turn of yours is a pick. */
+let ghost = false
+const ghostTurn = (by: 1 | -1): void => {
+  ghost = true
+  try {
+    turnDial(by)
+  } finally {
+    ghost = false
+  }
+}
 const DIAL_BEATS: Beat<DialState>[] = [
   { at: 0, to: {} },
-  { at: 700, to: { ticks: 1 }, cue: () => turnDial(1) },
-  { at: 1950, to: { ticks: 2 }, cue: () => turnDial(-1) },
+  { at: 700, to: { ticks: 1 }, cue: () => ghostTurn(1) },
+  { at: 1950, to: { ticks: 2 }, cue: () => ghostTurn(-1) },
   { at: 2550, to: {} }
 ]
 
@@ -1807,7 +1820,14 @@ function DialChapter({ play, report, onPick, mine, tag }: { play: boolean; repor
           <motion.div className="relative z-10" initial={play ? { opacity: 0, scale: 0.95 } : false} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35, ease: ENTER }}>
             {/* Its own layer in the crossfade, shown live: the ring and its light never stop while the page changes. */}
             <div className="[view-transition-name:mf-theme-dial]">
-              <ThemeDial calm size={size} big wear={fadeTo} onPick={(theme) => void (show.done && (yours.current = true, setTurned(true), onPick(theme)))} onFullTurn={() => (setSay(FULL_TURN), setTimeout(() => setSay(undefined), 1800))} say={say} />
+              <ThemeDial calm size={size} big wear={fadeTo} onPick={(theme) => {
+                // Your turn, by key, drag or click, even while the demo plays: it stops the demo and counts.
+                if (ghost) return
+                yours.current = true
+                if (!show.done) show.settle(true)
+                setTurned(true)
+                onPick(theme)
+              }} onFullTurn={() => (setSay(FULL_TURN), setTimeout(() => setSay(undefined), 1800))} say={say} />
             </div>
             {/* Its room is kept from the start and after the first turn: it fades, so the dial never moves under your hand. */}
             <motion.div data-dial-ask={show.done && !turned ? 'on' : 'off'} aria-hidden={!show.done || turned || undefined} className="relative z-20 mt-1 text-center"

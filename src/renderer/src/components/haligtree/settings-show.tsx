@@ -935,8 +935,10 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
   const dark = useContext(DarkFrame)
   const ink = dark ? 'bg-white/40' : 'bg-foreground/25'
   return (
-    <span data-win className={`flex flex-col overflow-hidden rounded-md ${className}`}
+    <span data-win className={`${/\b(absolute|fixed|relative)\b/.test(className) ? '' : 'relative'} flex flex-col overflow-hidden rounded-md ${className}`}
       style={{ background: dark ? 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) calc(l * 0.3) calc(c * 0.8) h)' : 'color-mix(in oklab, var(--foreground) 7%, var(--background))' }}>
+      {/* A Mac window keeps its buttons top-left whichever side the sidebar is on: over the page when it is on the right. */}
+      {side && right && <span data-win-lights className="absolute top-[6px] left-[6px] z-10 flex gap-[2px]">{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>}
       <span className={`flex min-h-0 flex-1 gap-[3px] p-[3px] ${right ? 'flex-row-reverse' : ''}`}>
         {side && (
           <span data-win-side className={`flex ${ribbon || topTabs ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
@@ -956,7 +958,7 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           {tabs && (
-            <span className="flex h-[7px] shrink-0 items-end gap-[2px] pl-[3px]">
+            <span className={`flex h-[7px] shrink-0 items-end gap-[2px] ${side && right ? 'pl-[18px]' : 'pl-[3px]'}`}>
               <span className="block h-full w-[30%] rounded-t-[2px] bg-background" />
               <span className={`mb-[2px] block h-[2px] w-[18%] rounded-full ${ink}`} />
               <span className={`mb-[2px] block h-[2px] w-[14%] rounded-full ${ink}`} />

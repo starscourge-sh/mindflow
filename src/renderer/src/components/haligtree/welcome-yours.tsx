@@ -141,6 +141,8 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
       style={{ '--mf-frame-depth': settings.frameDepth ?? 75 } as React.CSSProperties}
       className={`relative isolate aspect-[16/10] w-full overflow-hidden [container-type:inline-size] rounded-[14px] border border-foreground/10 bg-accent shadow-(--mf-panel-shadow) ${big ? 'max-w-[52rem]' : 'max-w-[40rem]'}`}>
       <div className={`absolute inset-0 flex gap-[clamp(4px,1%,8px)] p-[clamp(4px,1%,8px)] text-[clamp(0.5625rem,1.15cqi,0.75rem)] ${right ? 'flex-row-reverse' : ''}`}>
+        {/* A Mac window keeps its buttons top-left whichever side the sidebar is on: over the page when it is on the right. */}
+        <span data-mini-lights className="pointer-events-none absolute top-[calc(clamp(4px,1%,8px)+0.7em)] left-[calc(clamp(4px,1%,8px)+0.6em)] z-10 flex gap-[0.35em]">{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[0.7em] rounded-full" style={{ background: one }} />)}</span>
         {notes && (
           <motion.div {...glide} data-on-frame="" className="flex w-[6.5%] shrink-0 flex-col items-center gap-[1.1em] pt-[2.6em] text-muted-foreground">
             {ROWS.slice(0, 6).map((row) => <row.icon key={row.id} className="size-[1.6em]" strokeWidth={1.8} />)}
@@ -148,7 +150,8 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
         )}
         <motion.aside {...glide} data-on-frame={island ? undefined : ''}
           className={`flex w-[27%] shrink-0 flex-col gap-[0.25em] overflow-hidden px-[0.6em] pt-[0.7em] pb-[0.6em] transition-colors duration-300 ${island ? 'rounded-[10px] border bg-background text-foreground' : 'text-foreground'}`}>
-          <span className={`mb-[0.6em] flex gap-[0.35em] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[0.7em] rounded-full" style={{ background: one }} />)}</span>
+          {/* Room for the window's buttons, drawn once at the window's corner below. */}
+          <span aria-hidden className="mb-[0.6em] h-[0.7em] shrink-0" />
           {!notes
             ? ROWS.map((row, n) => (
               <span key={row.id} className={`flex items-center gap-[0.55em] rounded-[0.4em] px-[0.45em] py-[0.3em] ${n === 0 ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
@@ -169,7 +172,7 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
             ))}
           <span data-mini-name className="mt-auto truncate px-[0.3em] text-[1.5em] leading-none text-foreground [font-family:'Haligtree_Signature',cursive]">{name}</span>
         </motion.aside>
-        <motion.main {...glide} className="flex min-w-0 flex-1 flex-col gap-[0.9em] overflow-hidden rounded-[10px] bg-background px-[1.4em] pt-[1.3em] text-foreground">
+        <motion.main {...glide} className={`flex min-w-0 flex-1 flex-col gap-[0.9em] overflow-hidden rounded-[10px] bg-background px-[1.4em] text-foreground transition-[padding] duration-300 ${right ? 'pt-[2.4em]' : 'pt-[1.3em]'}`}>
           <span className="text-[0.85em] text-muted-foreground">Saturday 5 December</span>
           <span className="-mt-[0.5em] truncate font-heading text-[1.9em] leading-tight font-semibold">{notes ? 'Middlemarch' : name}</span>
           <span className="grid grid-cols-3 gap-[0.8em]">
