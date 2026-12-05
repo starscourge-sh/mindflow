@@ -275,9 +275,11 @@ export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen,
       if (!lifted) return
       swallowClick()
       if (!now) return (clearWay(false), chime('stay'))
-      // A move: held where the drop put them until the saved order is drawn (above); anything else goes home now.
+      // A move: held where the drop put them until the saved order is drawn (above); anything else goes home now. Put
+      // into another folder, it too stays out of sight until then: shown again at once, it stood back in its old place
+      // for a moment before it went in (the owner, 5 Dec: "it first flashes back to its original position").
       const moved = now.how === 'into' ? nest(id, now.target) : reorder(id, now.target, now.how)
-      if (moved && now.how !== 'into') setLanding(id)
+      if (moved) setLanding(id)
       else clearWay(false)
     }
     const key = (e: KeyboardEvent): void => {
