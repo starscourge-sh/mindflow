@@ -346,7 +346,9 @@ export const haligtree = {
   unmakeCapture: (id: string, origin: string) => call('capture:unmake', id, origin),
   /** Words just lifted out of a note as a capture or an idea, taken back: its toast's Undo. */
   unlift: (type: 'capture' | 'nugget', id: string) => call<boolean>('lifted:undo', type, id),
-  settings: () => call<Settings>('settings').then((now) => ((lastSettings = now), now)),
+  // The sidebar's side kept where the first frame can read it (home.tsx), as the theme is (theme.ts): settings come
+  // back from main only after that frame, and a sidebar drawn left first then glided to the right on every start.
+  settings: () => call<Settings>('settings').then((now) => { lastSettings = now; try { localStorage.setItem('sidebar-side', now.sidebarSide) } catch { /* only a head start */ } return now }),
   /** Apps and pages notes came from, once that switch is on. */
   captureFromStat: () => call<{ apps: { name: string; n: number }[]; pages: { url: string; n: number }[] }>('captures:from-stat'),
   setSettings: (patch: Partial<Settings>) => call<Settings>('settings:set', patch),

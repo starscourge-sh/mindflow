@@ -1598,7 +1598,8 @@ export function Home(): React.JSX.Element {
     })
   }, [settings, quiet])
   // The sidebar on the right, and its peek: with it hidden, pointing at that edge of the window slides it out over the page.
-  const right = settings?.sidebarSide === 'right'
+  // Before settings come back, the side it was last time (haligtree.ts keeps it), so the first frame is already right.
+  const right = (settings?.sidebarSide ?? localStorage.getItem('sidebar-side')) === 'right'
   // Each place's home (place-homes.tsx): the ribbon's icons, the sidebar's rows, or the top's tabs. In the narrow rail,
   // and back after a long time away, every place is a row again: the rail is icons already.
   // The sidebar's top-right corner on the right, where the tab row's own buttons go (tab-row.tsx `corner`).
@@ -2820,7 +2821,7 @@ export function Home(): React.JSX.Element {
           the window's buttons set into it, and the page beside it has only a
           slim bar. The bar and the card's top drag the window; every control
           on them says it does not. */}
-      <div ref={sideRow} className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
+      <div ref={sideRow} data-sidebar-side={right ? 'right' : 'left'} className={`relative flex min-h-0 flex-1 gap-2 p-2 ${right ? 'flex-row-reverse' : ''}`}>
       {/* The narrow rail on the right is too slim for the corner's buttons: they stand over it and the tab row's end, at
           the window's top-right as at every width, the tab row keeping room for them (tab-row.tsx). */}
       {right && sidebar && narrow && (

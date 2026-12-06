@@ -236,6 +236,25 @@ try {
   check('Haligtree again: Home and Calendar are rows in the sidebar', (await h.$$(SIDE_ROW('Home'))).length === 1 && (await h.$$(SIDE_ROW('Calendar'))).length === 1)
   check('Haligtree again: the look is picked in Settings', (await back.getAttribute('aria-checked')) === 'true')
   check('Haligtree again: Writing is a row in the sidebar, its tree under it', (await h.$$(SIDE_ROW('Writing'))).length === 1)
+
+  // The owner, 6 Dec ("if i set side bar to be on the rifht, then every time the app starts or reloads, i see it move /
+  // animate from left to right - i dont want that"): set to the right, the page loads again, and every frame from its
+  // first has the sidebar on the right, with no glide.
+  await v('settings:set', { sidebarSide: 'right' }); await h.waitForTimeout(900)
+  await h.addInitScript(() => {
+    const seen = (window.__sideFrames = [])
+    const until = performance.now() + 4000
+    const tick = () => {
+      const row = document.querySelector('[data-sidebar-side]')
+      if (row) seen.push(`${row.getAttribute('data-sidebar-side')}${document.getAnimations().some((one) => one.effect?.target?.parentElement === row) ? '+glide' : ''}`)
+      if (performance.now() < until) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await h.reload(); await h.waitForTimeout(5000)
+  const frames = await h.evaluate(() => window.__sideFrames ?? [])
+  check('reloaded with the sidebar on the right: every frame has it on the right, never gliding there', frames.length > 0 && frames.every((one) => one === 'right'), JSON.stringify([...new Set(frames)]) + ` over ${frames.length} frames`)
+  await v('settings:set', { sidebarSide: 'left' })
   check('no page errors', c.errors.length === 0, c.errors.join(' | '))
 } finally {
   await c.close()
