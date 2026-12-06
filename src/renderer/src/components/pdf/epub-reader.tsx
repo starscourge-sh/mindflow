@@ -145,8 +145,8 @@ function markupShare(doc: Document, node: Node, offset: number): number {
 
 /**
  * An EPUB, read in the reader the PDFs have: the book set in type and laid out to the pane as a printed book is, one
- * page or two side by side by the room there is, turned by the arrow keys, Space, a swipe or a click near the page's
- * edge, gliding as it turns. Its pages are counted once for the whole book by how much text it holds (foliate-js's
+ * page or two side by side by the room there is, turned by the arrow keys, Space or a swipe (a
+ * click only ever picks or places), gliding as it turns. Its pages are counted once for the whole book by how much text it holds (foliate-js's
  * locations), so "p. 12 of 310" is the same at any window size; a book that carries its printed page numbers names
  * those at the foot. Where you are is kept as you read, by the words on screen (a CFI), and found again on opening.
  * Highlights, gems, cards, Look up, the contents, Find and Details are the PDF reader's own, kept by CFI.
@@ -548,7 +548,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     box?.addEventListener("wheel", on, { passive: true })
     return () => box?.removeEventListener("wheel", on)
   }, [])
-  /** Each chapter's page, as it is laid out: its words picked, its keys, its right click, a swipe and the edges' clicks. */
+  /** Each chapter's page, as it is laid out: its words picked, its keys, its right click and a swipe. */
   const wire = ({ doc, index }: { doc: Document; index: number }): void => {
     doc.addEventListener("selectionchange", () => {
       const chosen = doc.getSelection()
@@ -578,14 +578,6 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     })
     doc.addEventListener("keydown", (event) => keyNow.current(event))
     doc.addEventListener("wheel", (event) => swipeNow.current(event), { passive: true })
-    // A click in the outer fifth of the pages turns them, as a printed page's edge would; anywhere else picks words.
-    doc.addEventListener("click", (event) => {
-      if ((event.target as Element).closest?.("a[href]") || !doc.getSelection()?.isCollapsed) return
-      const point = fromFrame(doc, event.clientX, event.clientY)
-      const width = main.current?.clientWidth ?? 0
-      if (point.x < width * 0.2) turn(-1)
-      else if (point.x > width * 0.8) turn(1)
-    })
     // A right click in the book opens the reader's own menu where it was pressed: a highlight's, or the picked words'.
     doc.addEventListener("contextmenu", (event) => {
       event.preventDefault()
