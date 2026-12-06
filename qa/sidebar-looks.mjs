@@ -154,9 +154,14 @@ try {
   // and a line with a ring). Day's icon is taken down past Goals': in the hand it is the icon itself, a little bigger,
   // kept to the ribbon's line; the icons between glide up to open its gap; no line, nothing over the tree. Let go, the
   // order sticks, and is still so after quitting (checked below, after the reopen).
-  const box = (sel) => h.locator(sel).first().boundingBox()
-  await h.mouse.move(0, 0)
-  await h.waitForTimeout(300)
+  // The ribbon was scrolled to its end above (the right click under its last icon), so Day's icon lies hidden under
+  // its top edge: scrolled back up first, with the wheel over the ribbon, as a person would.
+  const box = (sel) => h.locator(`[data-ribbon] ${sel}`).first().boundingBox()
+  const strip = await h.locator('[data-ribbon]').boundingBox()
+  await h.mouse.move(strip.x + strip.width / 2, strip.y + 120)
+  for (let i = 0; i < 6 && (await h.evaluate(() => document.querySelector('[data-ribbon]').scrollTop)) > 0; i++) (await h.mouse.wheel(0, -400), await h.waitForTimeout(150))
+  await h.waitForTimeout(400)
+  check('the ribbon is scrolled back to its top', (await h.evaluate(() => document.querySelector('[data-ribbon]').scrollTop)) === 0)
   const from = await box('[data-ribbon-place="day"]')
   const to = await box('[data-ribbon-place="goals"]')
   const between = await box('[data-ribbon-place="today"]')
