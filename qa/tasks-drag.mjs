@@ -263,5 +263,46 @@ if (await pair.count()) {
   check('a tab\'s menu: no line falls back to a dot', lines.length > 0 && lines.every((one) => !one.dot), JSON.stringify(lines))
   await h.keyboard.press('Escape')
 } else check('a tab shows', false)
+
+// 10. An everyday user carries a subtask slowly down past the end of the list, where its task is the last one, and back
+// (the owner, 6 Dec: "things start getting quite glitchy when you are draggin to the end of the list of a sub list on the
+// last item in the list"). The place shown changes at most once each way: indented, it is the last subtask; half a row
+// further down, a task of its own across the list's whole width. Nothing grows the list while it is carried.
+await single()
+const api = (channel, ...args) => h.evaluate(([c, a]) => window.api.haligtree(c, ...a), [channel, args])
+await api('settings:set', { newTasksTop: false })
+const polish = await api('task:add', 'polish the site', undefined, true)
+for (const step of ['shoot the screens', 'write the captions', 'check the links']) {
+  const kid = await api('task:add', step, undefined, true)
+  await api('task:save', kid.id, { stepOf: polish.id })
+}
+await go('today'); await h.waitForTimeout(900)
+const end = await h.evaluate(() => {
+  let sc = document.querySelector('[data-task-row]')?.parentElement
+  while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+  if (sc) sc.scrollTop = sc.scrollHeight
+  return !!sc
+})
+await h.waitForTimeout(600)
+const kidRow = await row('write the captions')
+const places = []
+if (end && kidRow) {
+  await h.mouse.move(kidRow.x, kidRow.y); await h.mouse.down()
+  await h.mouse.move(kidRow.x, kidRow.y + 6, { steps: 3 })
+  const look = () => h.evaluate(() => {
+    const line = document.querySelector('[data-drop-line]')?.getBoundingClientRect()
+    const words = document.querySelector('.mf-drag-picture [data-carried-card] [data-drag-label]')?.parentElement?.textContent ?? ''
+    let sc = document.querySelector('[data-task-row]')?.parentElement
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+    return { place: line ? `${Math.round(line.left)} ${/task of its own/.test(words) ? 'own' : 'subtask'}` : 'none', tall: sc?.scrollHeight ?? 0 }
+  })
+  for (let dy = 6; dy <= 150; dy += 4) (await h.mouse.move(kidRow.x - 6, kidRow.y + dy), await h.waitForTimeout(40), places.push({ way: 'down', ...(await look()) }))
+  for (let dy = 150; dy >= 6; dy -= 4) (await h.mouse.move(kidRow.x - 6, kidRow.y + dy), await h.waitForTimeout(40), places.push({ way: 'up', ...(await look()) }))
+  await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(500)
+}
+const changes = (way) => places.filter((one) => one.way === way && one.place !== 'none').map((one) => one.place).filter((one, i, all) => i === 0 || one !== all[i - 1])
+const downs = changes('down'), ups = changes('up')
+check('carried slowly past the list\'s end and back, the place changes at most once each way: the last subtask, then a task of its own', downs.length === 2 && downs[0].endsWith('subtask') && downs[1].endsWith('own') && ups.length <= 2 && Number(downs[1].split(' ')[0]) < Number(downs[0].split(' ')[0]), JSON.stringify({ downs, ups }))
+check('…and the list never grows under the hand while it is carried', new Set(places.map((one) => one.tall)).size <= 2, JSON.stringify([...new Set(places.map((one) => one.tall))]))
 await qa.app?.close?.().catch(() => {})
 done()

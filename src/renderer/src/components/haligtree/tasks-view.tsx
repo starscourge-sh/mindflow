@@ -1748,7 +1748,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // as an outline indents (the owner, 1 Dec: "why is it basically impossible to create sub task", beside Todoist's).
     const level = (nested.has(id) ? SUBTASK_IN : 0) + x
     // Half an indent right is enough, as an outline's tab reads it: needing most of one felt like "pretty far right" (1 Dec).
-    const indented = level > SUBTASK_IN / 2
+    // A subtask carried keeps its level until the hand has gone a whole indent left: half of one, a drift down the list
+    // outdented it on the way (6 Dec).
+    const indented = level > (nested.has(id) ? 0 : SUBTASK_IN / 2)
     // Carried up, indented, onto a row's middle or lower part: that row's subtask, landing just under it. Read by the way
     // the hand came alone, a row aimed at from below always put the line above it, so the parent offered was the row
     // over that one (or none, at the head of a part) and the card said "Move here" (2 Dec, one-drag).
@@ -1764,6 +1766,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const kidOf = (one?: Task): string | null => (one && nested.has(one.id) ? one.stepOf ?? null : null)
     // Its line can only be at a task's subtasks' level: before one of them, it is one.
     const forced = kidOf(next)
+    // Past the end of a task's subtasks, with nothing after them (the list's end, or its part's): the two places there are
+    // told apart by height, never by a few px sideways. Up to half a row under the last subtask it is one of them, its line
+    // indented; further down, a task of its own, its line the list's whole width (the owner, 6 Dec: "things start getting
+    // quite glitchy when you are draggin to the end of the list of a sub list"). Read sideways alone, a hand drifting
+    // left as it went down flipped the line between the two from pixel to pixel.
+    if (!forced && !next && kidOf(before) && down > 1.5) return { parent: null }
     // Between a task and its first subtask, not indented: no task of its own can stand there, so the line goes above
     // that task. It opened a room there with "Move here", or refused a plain task with another's reason (1 Dec).
     if (forced && before?.id === forced && !indented) return { before: forced }

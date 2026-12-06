@@ -469,7 +469,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // Todoist beside it). Anything else there is no move.
     if (over && over.id === id && moveSays && onMove && keys.indexOf(id) > 0) {
       const above = keys[keys.indexOf(id) - 1]
-      const says = moveSays(id, above, true, pointerAt().x - liftX.current)
+      // How far under its own row the hand is, counted as under the row before it (a tree's end reads it: past half a
+      // row below the last subtask, a task of its own).
+      const says = moveSays(id, above, true, pointerAt().x - liftX.current, 1 + Math.max(0, y - over.top - over.height) / over.height)
       if (says && !('refused' in says) && !says.before && says.says !== 'Move here') {
         undwell(), targets.dim(), slideHeads(null, 0)
         return point({ target: above, how: 'after', into: says.into ?? null, label: says.says, indent: says.indent, gap: keys.indexOf(id) - 1, around: [] })
