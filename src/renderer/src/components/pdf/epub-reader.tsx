@@ -91,9 +91,10 @@ const plainColour = (css: string): string => {
 }
 
 /**
- * The book's own styles tamed to the reader's: its paper and ink, the chosen face, size and line spacing, its links
- * in the app's colour, and a picture that stands alone kept on a page of its own, its box never wider than the page
- * (a book that sets a plate's box to 600px laid the next page's words over it).
+ * The book's own styles tamed to the reader's: its paper and ink, the chosen face, size and line spacing, and a
+ * picture that stands alone kept on a page of its own, its box never wider than the page (a book that sets a plate's
+ * box to 600px laid the next page's words over it). The book's own colours (its links, a box's frame) stay as it set
+ * them, put right after it loads only where they cannot be read on the chosen page (`tameColours`).
  */
 function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
   const { background, foreground } = PAGE_COLOURS[look]
@@ -103,16 +104,71 @@ function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
 @namespace epub "http://www.idpf.org/2007/ops";
 html { --theme-bg-color: ${background}; color-scheme: ${look === "dark" ? "dark" : "light"}; background: ${background} !important; color: ${foreground} !important; font-size: ${Math.round(reading.size * 100)}% !important; }
 body { background: transparent !important; color: inherit !important; }
-body *:not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: color-mix(in srgb, currentColor 25%, transparent) !important; }
 ${font ? `body, body :is(p, div, span, li, blockquote, dd, dt, td, th, h1, h2, h3, h4, h5, h6, em, i, b, strong, cite, small, a) { font-family: ${font.family} !important; }` : ""}
 p, li, blockquote, dd { line-height: ${height} !important; hyphens: auto; }
-a, a:link, a:visited { color: ${plainColour("var(--tt-brand-color-500)")} !important; text-decoration-thickness: 1px; }
+a, a:link, a:visited { text-decoration-thickness: 1px; }
 pre { white-space: pre-wrap !important; }
 :is(div, p, figure):has(> :is(img, svg):only-child) { break-before: column; break-after: column; text-align: center; }
 :is(div, figure):has(img, svg) { max-width: 100% !important; box-sizing: border-box; }
 aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rearnote"] { display: none; }
 ::selection { background: color-mix(in srgb, ${plainColour("var(--tt-brand-color-500)")} 30%, transparent); }
 `
+}
+
+/** A colour the page's style gives, as red, green, blue and alpha (0 to 255, alpha 0 to 1); null for one it cannot read. */
+const rgbOf = (css: string): [number, number, number, number] | null => {
+  const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(css.trim())
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null
+}
+const glow = ([r, g, b]: number[]): number => {
+  const one = (c: number): number => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * one(r) + 0.7152 * one(g) + 0.0722 * one(b)
+}
+/** How far apart two colours read, as WCAG counts it: 1 the same, 21 black on white. */
+const contrast = (a: number[], b: number[]): number => {
+  const [x, y] = [glow(a), glow(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+const mix = (a: number[], b: number[], t: number): number[] => a.slice(0, 3).map((one, i) => Math.round(one + (b[i] - one) * t))
+const rgbCss = ([r, g, b]: number[]): string => `rgb(${r}, ${g}, ${b})`
+
+/**
+ * The book's own colours kept where they read on the chosen page, as Apple Books keeps them: its links' blue, a box's red
+ * frame. A colour that cannot be read there (black words on the dark page, the browser's deep blue link on it) is drawn
+ * toward the page's ink until it can, keeping its hue; a grey one becomes the ink. A light box on the dark page (or a dark
+ * one on a light page) loses its fill, and a frame that vanishes into the page is drawn faintly in the ink. Only colours
+ * the book set: what the page inherits is the ink already. Each element's own colours are read once, so a change of page
+ * is put right from the book's, never from the last page's.
+ */
+const ownColours = new WeakMap<Element, { color: number[] | null; fill: number[] | null; frame: number[] | null }>()
+function tameColours(doc: Document, look: keyof typeof PAGE_COLOURS): void {
+  const view = doc.defaultView
+  if (!view || !doc.body) return
+  const paper = rgbOf(plainColour(PAGE_COLOURS[look].background))!
+  const ink = rgbOf(plainColour(PAGE_COLOURS[look].foreground))!
+  for (const el of doc.body.querySelectorAll<HTMLElement>("*")) {
+    if (!el.style) continue
+    let own = ownColours.get(el)
+    if (!own) {
+      const style = view.getComputedStyle(el)
+      const up = el.parentElement ? view.getComputedStyle(el.parentElement).color : ""
+      const fill = rgbOf(style.backgroundColor)
+      const frame = parseFloat(style.borderTopWidth) || parseFloat(style.borderLeftWidth) ? rgbOf(style.borderTopColor) : null
+      own = { color: style.color !== up || el.localName === "a" ? rgbOf(style.color) : null, fill: fill && fill[3] > 0.5 ? fill : null, frame }
+      ownColours.set(el, own)
+    }
+    // Its fill, kept when it sits quietly on this page; a box that would glare on it (or vanish) is let go.
+    const keepFill = !!own.fill && contrast(own.fill, paper) < 2.2
+    const ground = keepFill ? own.fill! : paper
+    if (own.fill) el.style.setProperty("background-color", keepFill ? rgbCss(own.fill) : "transparent", "important")
+    if (own.color) {
+      const grey = Math.max(...own.color.slice(0, 3)) - Math.min(...own.color.slice(0, 3)) < 24
+      let shown = own.color
+      for (let t = 0.25; contrast(shown, ground) < 4.5 && t <= 1; t += 0.25) shown = grey ? ink : mix(own.color, ink, t)
+      el.style.setProperty("color", rgbCss(shown), "important")
+    }
+    if (own.frame) el.style.setProperty("border-color", contrast(own.frame, paper) < 1.6 ? rgbCss(mix(paper, ink, 0.3)) : rgbCss(own.frame), "important")
+  }
 }
 
 /** The reader's page layout, the same for the open book and the one laid out out of sight to count the contents. */
@@ -175,6 +231,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   marksNow.current = marks
   const [reading, setReadingState] = useState(readingNow)
   const [look, setLook] = usePageLook()
+  const lookNow = useRef(look)
+  lookNow.current = look
   const cover = usePdfCover(src, name)
   const detailsOut = useDetailsShown()
   const [rail, setRail] = useState(() => localStorage.getItem("epub-rail") === "1")
@@ -400,6 +458,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const r = view.current?.renderer
     if (!r || !ready) return
     layOut(r, reading, look)
+    for (const { doc } of r.getContents()) tameColours(doc, look)
     if (still()) r.removeAttribute("animated")
     else r.setAttribute("animated", "")
   }, [ready, reading, look])
@@ -593,6 +652,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       setPicked({ quote, cfi: v.getCFI(index, range), index, start, end, share: markupShare(doc, range.startContainer, range.startOffset), page: livePage(doc, index, range), x: top.x, y: top.y, bottom: fromFrame(doc, 0, rect.bottom).y, sentence })
     })
     doc.addEventListener("keydown", (event) => keyNow.current(event))
+    tameColours(doc, lookNow.current)
     doc.addEventListener("wheel", (event) => swipeNow.current(event), { passive: true })
     // A right click in the book opens the reader's own menu where it was pressed: a highlight's, or the picked words'.
     doc.addEventListener("contextmenu", (event) => {
