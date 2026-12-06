@@ -169,7 +169,8 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
         </Grows>
       </section>
       {/* Open now, so opened now: "Last opened: Not yet" beside the book's own pages was untrue. */}
-      {book && <BookInfo one={{ ...book, readAt: openedAt }} linked={inNotes(cited).length} />}
+      {/* The page you are on now, as the head says: the library's own row is read once and holds the page the book opened on. */}
+      {book && <BookInfo one={{ ...book, readAt: openedAt, page: page ?? book.page, pages: pages ?? book.pages }} linked={inNotes(cited).length} />}
       </div>
     </aside>
     <BackToTop target={box} />
