@@ -42,7 +42,8 @@ export function TimeField({ value, onChange, label, className }: { value: string
   const [draft, setDraft] = useState(value)
   const list = useRef<HTMLDivElement>(null)
   // The list hangs from the field as it is seen: the box round the input where there is one (the date picker's clock and
-  // input are one field), its left edge and its width (the owner, 6 Dec: "match the width please").
+  // input are one field), its left edge and its width (the owner, 6 Dec: "match the width please"); never under 160px, the
+  // width a small field's list had, so its name over the times ("Quiet hours start") keeps to one line.
   const input = useRef<HTMLInputElement>(null)
   const field = useRef({ getBoundingClientRect: (): DOMRect => (input.current?.closest('label') ?? input.current)?.getBoundingClientRect() ?? new DOMRect() })
   useEffect(() => setDraft(value), [value])
@@ -95,7 +96,7 @@ export function TimeField({ value, onChange, label, className }: { value: string
           }}
         />
       {/* A plain list of times, framed as every popover's choices are (display.tsx): its name over it, in an island. */}
-      <PopoverContent align="start" style={{ width: (input.current?.closest('label') ?? input.current)?.getBoundingClientRect().width }} className={`gap-0 p-2 ${POP_ISLANDS}`} onOpenAutoFocus={(event) => event.preventDefault()}
+      <PopoverContent align="start" style={{ width: Math.max(160, (input.current?.closest('label') ?? input.current)?.getBoundingClientRect().width ?? 0) }} className={`gap-0 p-2 ${POP_ISLANDS}`} onOpenAutoFocus={(event) => event.preventDefault()}
         // A click on the field itself is not "outside": it keeps the list open.
         onInteractOutside={(event) => (event.target as HTMLElement | null)?.closest?.('[data-time-field]') && event.preventDefault()}>
         <Island compact title={label}>
