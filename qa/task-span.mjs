@@ -129,6 +129,12 @@ try {
   // the later lists sit in the picker, and the panel says the due day comes first, on its own line.
   const before = (await v('tasks')).find((one) => one.title === NAME)
   await h.locator('div[data-open] [data-date-picker]').first().click(); await h.waitForTimeout(500)
+  const whole = await h.evaluate(() => {
+    const box = document.querySelector('[data-quick-moves]')?.closest('[data-slot="popover-content"]')
+    const r = box?.getBoundingClientRect()
+    return box && r ? { scrolls: box.scrollHeight > box.clientHeight + 1, inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, h: Math.round(r.height), win: innerHeight } : null
+  })
+  check('the "Do it" picker opens whole beside the panel: inside the window, nothing to scroll', !!whole && !whole.scrolls && whole.inside, JSON.stringify(whole))
   await h.locator('[data-quick-moves] button[aria-label="Maybe"]').click(); await h.waitForTimeout(900)
   const parked = await h.evaluate(() => document.querySelector('div[data-open] [data-date-picker]')?.textContent.trim())
   check('"Maybe" from the picker parks it: the row says "Do it Maybe"', /^Do it\s*Maybe$/.test(parked ?? ''), parked)
@@ -144,7 +150,19 @@ try {
     await props.screenshot({ path: `${shots}/when-light.png` })
     await h.evaluate(() => (document.documentElement.className = 'dark')); await h.waitForTimeout(400)
     await h.locator('div[data-open] [data-date-picker]').first().click(); await h.waitForTimeout(600)
-    await h.locator('[data-radix-popper-content-wrapper]').last().screenshot({ path: `${shots}/when-picker.png` })
+    await h.locator('[data-quick-moves] button[aria-label="Next week"]').hover(); await h.waitForTimeout(400)
+    await c.both(`${shots}/when-picker`)
+    await h.locator('[data-time-field="Time"]').click(); await h.waitForTimeout(500)
+    const widths = await h.evaluate(() => { const f = document.querySelector('[data-time-field="Time"]')?.closest('label')?.getBoundingClientRect(); const l = document.querySelector('[role="listbox"][aria-label="Time"]')?.closest('[data-slot="popover-content"]')?.getBoundingClientRect(); return f && l ? { field: [Math.round(f.left), Math.round(f.width)], list: [Math.round(l.left), Math.round(l.width)] } : null })
+    check('the time list hangs under the whole field, its left edge and width', !!widths && widths.field.join() === widths.list.join(), JSON.stringify(widths))
+    await c.both(`${shots}/time-list`)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+    await h.locator('div[data-open] [data-date-picker]').nth(1).click(); await h.waitForTimeout(600)
+    await c.both(`${shots}/due-picker`)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+    await h.locator('[data-task-row] [data-date-chip]').first().click(); await h.waitForTimeout(600)
+    await c.both(`${shots}/row-picker`)
     await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   }
   check('due before the day to do it: one plain warning line, and the row reads the due day', /Due before you plan to do it/.test(warned.warn ?? '') && /^Due\s*\S/.test(warned.due ?? '') && !/No due day/.test(warned.due ?? ''), JSON.stringify(warned))

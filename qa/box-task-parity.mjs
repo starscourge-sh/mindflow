@@ -98,6 +98,13 @@ try {
   check('no subtask is a loose row of its own', rows.filter((one) => ['Pick the book', 'Book the room', 'Email the reading group'].includes(one.title)).every((one) => one.of === parent.id), JSON.stringify(rows.slice(0, 12)))
   check('the held task is not listed', !rows.some((one) => one.title === 'Learn the banjo'))
   check('a done task’s leftover step is not listed', !rows.some((one) => one.title === 'Old essay footnotes'))
+  // Put off to Maybe, it is in the box's own "Maybe" list, under "More", as Tasks keeps it in its Maybe (the owner, 6 Dec:
+  // Maybe is a hold, and the box's Maybe read a later list and was always empty).
+  await page.click('[data-box-tab="today"] [data-later-lists]'); await page.waitForTimeout(400)
+  await page.getByRole('menuitem', { name: /^Maybe/ }).click(); await page.waitForTimeout(600)
+  rows = await boxRows()
+  check('the box’s “Maybe” lists the task put off to Maybe, and only there', rows.some((one) => one.title === 'Learn the banjo'), JSON.stringify(rows.map((one) => one.title)))
+  await pickChip('No date')
   const fold = page.locator(`[data-box-tab="today"] [data-kids-fold="${parent.id}"]`)
   check('the task shows its subtasks’ count as a fold', (await fold.count()) === 1, await fold.textContent().catch(() => ''))
   if (await fold.count()) {

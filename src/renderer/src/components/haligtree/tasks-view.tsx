@@ -360,7 +360,7 @@ export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> &
 
 /** A task's must-be-done-by day, pressable where it shows, as its date is: changed or taken off, with an Undo. */
 function TaskDeadline({ task, children }: { task: Pick<Task, 'id' | 'deadline' | 'deadlineTimed'>; children: React.ReactNode }): React.JSX.Element {
-  return <DatePicker chip quick time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} tip="The day it must be done by. Click to change it">{children}</DatePicker>
+  return <DatePicker chip quick lead="Due" time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} tip="The day it must be done by. Click to change it">{children}</DatePicker>
 }
 
 /**
@@ -1252,7 +1252,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         })
       : mode === 'later'
       ? [
-          ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => [BUCKETS[which], live.filter((task) => bucket(task) === which)]),
+          // Maybe is not one of these: it is the held list, its own group at the foot (`heldGroup`).
+          ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).filter((which) => which !== 'someday').map((which) => [BUCKETS[which], live.filter((task) => bucket(task) === which)]),
           // Put off with no list named: no day, no month, no someday.
           ['No date', live.filter((task) => !bucket(task))],
           ['Waiting on someone', waiting]
@@ -2844,12 +2845,12 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
             "Scheduled" and "Due by": eight buttons over one thin row read as if the due day were an afterthought). The
             quick moves and the later lists are in the day's own picker. A due day before the day to do it is said. */}
         <Island compact title="When">
-          <DatePicker key={dating} startOpen={dating > 0} quick time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)}
+          <DatePicker key={dating} startOpen={dating > 0} quick beside time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)}
             // Maybe is a hold, not a later list (main: "someday is maybe"), so it is read from the hold.
             lead="Do it" placeholder={task.heldAt ? BUCKETS.someday : bucket(task) ? BUCKETS[bucket(task)!] : 'Not planned'}
             later={(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], on: which === 'someday' ? !!task.heldAt : !task.heldAt && bucket(task) === which, pick: () => planFor(task, which) }))}
             className={spanOf(task) ? 'bg-secondary text-foreground' : undefined} />
-          <DatePicker time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} lead="Due" placeholder="No due day" />
+          <DatePicker beside quick time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} lead="Due" placeholder="No due day" />
           {task.deadline && task.dueAt && dayKey(task.deadline) < dayKey(task.dueAt) && (
             <p data-due-before {...loud('warn', 'px-2 pb-1')}>Due before you plan to do it</p>
           )}

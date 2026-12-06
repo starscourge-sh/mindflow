@@ -3,12 +3,12 @@ import { detent } from '@/lib/haptics'
 import { clock } from '@/lib/clock'
 import { useMemo, useState, type ReactNode } from 'react'
 import { datesIn } from '../../../../main/task-words'
-import { CalendarDays, Clock } from 'lucide-react'
+import { CalendarArrowUp, CalendarDays, CalendarRange, CalendarX2, Clock, Cloud, Sun, Sunrise } from 'lucide-react'
 
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { Island, Tip } from './ui'
+import { ISLAND, Island, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { Chips } from './display'
 import { TimeField } from './time-field'
@@ -30,7 +30,7 @@ const said = (words: string): Date | null =>
  * it. The value goes in and out as an ISO string, or null for none. With
  * `suggest`, it can be said in words too, and those ways are offered first.
  */
-export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, later, tip, span, place, onClose }: {
+export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, later, beside = false, tip, span, place, onClose }: {
   value: string | null
   /** `timed`: the time was set, so the day now has an hour (no longer all day). */
   onChange: (iso: string | null, timed?: boolean) => void
@@ -57,6 +57,9 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   quick?: boolean
   /** With `quick`: no day yet, one of the later lists (This month, Maybe…), two by two under the moves; `on` is lit. */
   later?: { label: string; on: boolean; pick: () => void }[]
+  /** Opened beside the field, not under it: in a side column the window's whole height is free there, so the picker
+   *  shows whole and never scrolls (the owner, 6 Dec: "would apple be happy with a scrollable date select...?"). */
+  beside?: boolean
   /** Said on hover, over the date. */
   tip?: ReactNode
   /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), picked on the calendar itself:
@@ -115,6 +118,23 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     if (!(span?.goal && longer(first, end))) close()
   }
   const range = !picking && anchor && over && over > anchor ? { from: anchor, to: over } : picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
+  // The quick moves as the task menu's tiles: the days, Maybe and No date first; the later lists under them.
+  type Tile = { word: string; icon: React.ReactNode; on: boolean; run: () => void; tip?: string; off?: boolean }
+  const onDay = (days: number): boolean => !!date && !last && dayjs(date).isSame(dayjs().add(days, 'day'), 'day')
+  const later_ = (word: string): NonNullable<typeof later>[number] | undefined => later?.find((one) => one.label === word)
+  const maybe = later_('Maybe')
+  const days: Tile[] = !quick ? [] : [
+    { word: 'Today', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: onDay(0), run: () => onChange(at(dayjs().toDate())), tip: dayjs().format('ddd D MMM') },
+    { word: 'Tomorrow', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: onDay(1), run: () => onChange(at(dayjs().add(1, 'day').toDate())), tip: dayjs().add(1, 'day').format('ddd D MMM') },
+    { word: 'Next week', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: onDay(7), run: () => onChange(at(dayjs().add(7, 'day').toDate())), tip: dayjs().add(7, 'day').format('ddd D MMM') },
+  ]
+  const tiles: Tile[] = !quick ? [] : [
+    ...days,
+    ...(later ?? []).filter((one) => one !== maybe).map((one) => ({ word: one.label, icon: <CalendarRange className="size-4 text-muted-foreground" />, on: one.on, run: one.pick })),
+    ...(maybe ? [{ word: 'Maybe', icon: <Cloud className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: maybe.on, run: maybe.pick }] : []),
+    // Kept in its place with no day to clear, quiet and not pressable, so the grid never loses a cell.
+    { word: 'No date', icon: <CalendarX2 className="size-4 text-muted-foreground" />, on: false, off: !value, run: () => onChange(null) }
+  ]
   return (
     <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setAnchor(null), setOver(null), next ? setOpen(true) : close())}>
       {placed ? <PopoverAnchor virtualRef={placed} /> : chip ? (
@@ -155,25 +175,30 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         // Beside the row, as every picker asked from a menu stands (picker-at.tsx `PickerAt`); the menu handing its keys
         // back to the row as it shuts is no leaving.
         side: 'right' as const, sideOffset: 10, onFocusOutside: (event: Event) => event.preventDefault(), onCloseAutoFocus: (event: Event) => event.preventDefault()
-      } : {})} onOpenAutoFocus={(event) => { if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      } : beside ? { side: 'left' as const, align: 'center' as const, sideOffset: 10 } : {})} onOpenAutoFocus={(event) => { if (quick) return void event.preventDefault(); if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         {quick && (
           // The usual moves first, one press each, the way Todoist puts them over its calendar: chips in labelled islands,
           // as every menu here groups its rows and as "Time" sits below (the owner, 6 Dec: loose rows looked first draft).
           // Each chip's tip says the day it lands on.
-          <div data-quick-moves className="mb-2">
-            <Island compact title="Move to">
-              <Chips className="p-1" options={[
-                ...([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => ({ id: label, label, tip: dayjs().add(days, 'day').format('ddd D MMM') })),
-                ...(value ? [{ id: 'No date', label: 'No date' }] : [])
-              ]} on={(id) => !!date && !last && id !== 'No date' && dayjs(date).isSame(dayjs().add(id === 'Today' ? 0 : id === 'Tomorrow' ? 1 : 7, 'day'), 'day')}
-                pick={(id) => { onChange(id === 'No date' ? null : at(dayjs().add(id === 'Today' ? 0 : id === 'Tomorrow' ? 1 : 7, 'day').toDate())); close() }} />
-            </Island>
-            {later && (
-              <Island compact title="Later">
-                <Chips className="p-1" options={later.map((one) => ({ id: one.label, label: one.label }))} on={(id) => !!later.find((one) => one.label === id)?.on}
-                  pick={(id) => { later.find((one) => one.label === id)?.pick(); close() }} />
-              </Island>
-            )}
+          // The task menu's own "When" island (row-menu.tsx `swatches`): each move a tile, its mark over its word, the one
+          // it is on lit; Maybe and No date beside the days, the later lists a row under them, one island, as narrow as
+          // the month (the owner, 6 Dec: "no date and maybe can be grouped together").
+          <div data-quick-moves role="group" aria-label={lead ?? 'When'} className="mb-2">
+            <p className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{lead ?? 'When'}</p>
+            <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
+              {/* One even grid, four across, in time order: the days, the later lists, then Maybe and No date side by side. */}
+              <div className="grid grid-cols-4 gap-1">
+                {tiles.map((one) => (
+                  <Tip key={one.word} label={one.tip ?? ''}>
+                    <button type="button" aria-label={one.word} aria-pressed={one.on} disabled={one.off} onClick={() => { chime('tap'); one.run(); close() }}
+                      className={cn('flex h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-0.5 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
+                      {one.icon}
+                      <span className={cn('max-w-full truncate text-[11px] leading-none', one.on ? 'font-medium text-foreground' : 'text-muted-foreground')}>{one.word}</span>
+                    </button>
+                  </Tip>
+                ))}
+              </div>
+            </div>
           </div>
         )}
         {suggest && <Chips className="mb-2" options={[{ id: 'say', label: 'Say when' }, { id: 'day', label: 'Pick a day' }]} on={(id) => id === pane} pick={(id) => (chime('tap'), setPane(id as 'say' | 'day'))} />}
@@ -210,7 +235,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         )}
         {/* The month straight in the popover, as shadcn's calendar is: no box in a box, no heading over it (the owner, 4 Dec:
             "use the above"). */}
-        <div className={suggest ? `!mt-0 flex justify-center ${pane === 'day' ? '' : 'invisible'}` : 'px-1 pt-1'}>
+        <div className={suggest ? `!mt-0 flex justify-center ${pane === 'day' ? '' : 'invisible'}` : 'flex justify-center px-1 pt-1'}>
         {span ? (
           // Pressed on a day and let go on another: those days. Let go on the same day: that day.
           <div data-span-calendar

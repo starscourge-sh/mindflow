@@ -41,6 +41,10 @@ export function TimeField({ value, onChange, label, className }: { value: string
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value)
   const list = useRef<HTMLDivElement>(null)
+  // The list hangs from the field as it is seen: the box round the input where there is one (the date picker's clock and
+  // input are one field), its left edge and its width (the owner, 6 Dec: "match the width please").
+  const input = useRef<HTMLInputElement>(null)
+  const field = useRef({ getBoundingClientRect: (): DOMRect => (input.current?.closest('label') ?? input.current)?.getBoundingClientRect() ?? new DOMRect() })
   useEffect(() => setDraft(value), [value])
   const typed = readTime(draft)
   const keep = (hhmm: string | null): void => {
@@ -55,8 +59,9 @@ export function TimeField({ value, onChange, label, className }: { value: string
   }, [open, typed, value])
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>
+      <PopoverAnchor virtualRef={field} />
         <Input
+          ref={input}
           data-time-field={label}
           role="combobox"
           aria-expanded={open}
@@ -89,9 +94,8 @@ export function TimeField({ value, onChange, label, className }: { value: string
             }
           }}
         />
-      </PopoverAnchor>
       {/* A plain list of times, framed as every popover's choices are (display.tsx): its name over it, in an island. */}
-      <PopoverContent align="start" className={`w-40 gap-0 p-2 ${POP_ISLANDS}`} onOpenAutoFocus={(event) => event.preventDefault()}
+      <PopoverContent align="start" style={{ width: (input.current?.closest('label') ?? input.current)?.getBoundingClientRect().width }} className={`gap-0 p-2 ${POP_ISLANDS}`} onOpenAutoFocus={(event) => event.preventDefault()}
         // A click on the field itself is not "outside": it keeps the list open.
         onInteractOutside={(event) => (event.target as HTMLElement | null)?.closest?.('[data-time-field]') && event.preventDefault()}>
         <Island compact title={label}>

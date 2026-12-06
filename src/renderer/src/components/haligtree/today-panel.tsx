@@ -5,7 +5,7 @@ import { AnimatePresence, PresenceContext, motion } from 'motion/react'
 import { EASE, byKeys, shift } from '@/lib/motion'
 
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
 import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder } from '@/lib/tasks'
@@ -65,7 +65,8 @@ const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean; tip?
   month: { label: BUCKETS.month, test: (task) => !task.waitingOn && bucket(task) === 'month' },
   year: { label: BUCKETS.year, test: (task) => !task.waitingOn && bucket(task) === 'year' },
   next: { label: BUCKETS.next, test: (task) => !task.waitingOn && bucket(task) === 'next' },
-  someday: { label: BUCKETS.someday, test: (task) => !task.waitingOn && bucket(task) === 'someday' },
+  // Maybe is a hold (main: "someday is maybe"), not a later list: the held tasks, read with the rest below.
+  someday: { label: BUCKETS.someday, test: (task) => !task.waitingOn && !!task.heldAt },
   waiting: { label: 'Waiting', test: (task) => !!task.waitingOn },
   // As a note just taken is on top of the Inbox: a task just taken, wherever its date sent it (note 7ce1ac77).
   new: { label: 'New', test: (task) => Date.now() - Date.parse(task.createdAt) < NEW_MS }
@@ -99,10 +100,13 @@ const LATER: Scope[] = ['routines', 'month', 'year', 'next', 'someday', 'waiting
  * give it a priority and 0 none, a adds.
  */
 export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: string) => void; open?: string; /** Under quick capture's one line (box-glance.tsx): today's list alone, the rows as they are here; the pill's own line adds, so no chips and no line of its own. */ glance?: boolean }): React.JSX.Element {
-  const real = useLive(haligtree.tasks, [] as Task[])
+  const live = useLive(haligtree.tasks, [] as Task[])
+  // Maybe's tasks are held, so the task list leaves them out: read apart, as Tasks reads them (tasks-view.tsx `allHeld`).
+  const held = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  const real = useMemo(() => (held.length ? [...live, ...held] : live), [live, held])
   // No open tasks yet: each list shows a few made-up ones, dimmed and out of reach.
   // Never in the glance, which shows only what is there: its one line says what the tab is for instead.
-  const example = !glance && !unloaded(real) && !real.some((task) => task.status === 'open')
+  const example = !glance && !unloaded(live) && !real.some((task) => task.status === 'open')
   const examples = useMemo(exampleTasks, [])
   const tasks = example ? examples : real
   const [draft, setDraft] = useState('')
@@ -122,8 +126,9 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const dayOrdered = ['today', 'upcoming', 'routines', 'new'].includes(scope)
   const [[, narrowed]] = arrange(tasks, view, facets, dayOrdered ? {} : TASK_SORTS)
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
-  const stands = useMemo(() => standsIn(real), [real])
-  const listed = narrowed.filter((task) => task.status === 'open' && (example || stands(task)) && SCOPES[scope].test(task))
+  const stands = useMemo(() => standsIn(real, { held: true }), [real])
+  // A held task is in Maybe alone, never counted in another list.
+  const listed = narrowed.filter((task) => task.status === 'open' && (example || stands(task)) && (scope === 'someday') === !!task.heldAt && SCOPES[scope].test(task))
   // Today's frog and how a task's time coming is told, for Today's order.
   const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
   const frog = frogOn(settings)
@@ -197,7 +202,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
 
   // How many open tasks a list holds, counted from yours only, as the Display narrows them: an example never adds to a number.
   // Subtasks drawn under their task count as Tasks counts them: a full one is a task to do, a light one is not.
-  const count = (id: Scope): number => narrowed.filter((task) => real.includes(task) && task.status === 'open' && stands(task) && SCOPES[id].test(task)).length
+  const count = (id: Scope): number => narrowed.filter((task) => real.includes(task) && task.status === 'open' && stands(task) && (id === 'someday') === !!task.heldAt && SCOPES[id].test(task)).length
 
   // Drawn once the tasks are read: before, the list chips showed "Upcoming", then "Upcoming 9", and moved along.
   // The glance has room of its own to fill meanwhile: the app's one loader, only once the wait can be seen.
