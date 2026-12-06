@@ -18,6 +18,7 @@ import { NoteWaiting } from './note-coming'
 import { PdfReader, fromPdfFocus, isReadable } from '../pdf/pdf-reader'
 import { WebReader } from '../pdf/web-reader'
 import type { PaneName } from './split-pairs'
+import { caretTakesEscape } from '@/lib/menu-keys'
 
 /** One stop in the panel's own trail: what it shows, its place in it (a PDF's page), and a reload's count. */
 type Stop = { type: string; id: string; at?: string; n?: number }
@@ -76,7 +77,6 @@ function Thing({ stop, onOpen, onClose, onPlace, onKey }: { stop: Stop; onOpen: 
 }
 
 const BAR_TOOL = 'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-100 hover:bg-accent/60 hover:text-foreground active:scale-[0.94] disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4'
-const ROUND = 12
 
 /**
  * The panel itself, in the main window's page area (home.tsx), over the panes. One at a time: opening another takes
@@ -143,11 +143,7 @@ export function OverPage({ nameOf, openMain }: {
     const end = box.getBoundingClientRect()
     const start = from.current
     if (!start || still()) return void box.animate([{ opacity: 0, transform: still() ? 'none' : 'scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: still() ? 120 : 200, easing: EASING })
-    box.animate([
-      { clipPath: insetOf(start, end), opacity: 0 },
-      { opacity: 1, offset: 0.35 },
-      { clipPath: `inset(0px 0px 0px 0px round ${ROUND}px)`, opacity: 1 }
-    ], { duration: 280, easing: EASING })
+    box.animate([{ transform: zoomFrom(start, end), opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: EASING })
   }, [trail])
 
   /** Put away: back into the row it came from while it still shows the thing it was opened on, else a small fade. */
@@ -162,11 +158,7 @@ export function OverPage({ nameOf, openMain }: {
     if (!box || !end) return done()
     const play = still() || !back
       ? box.animate([{ opacity: 1 }, { opacity: 0, transform: still() ? 'none' : 'scale(0.985)' }], { duration: still() ? 100 : 150, easing: EASING, fill: 'forwards' })
-      : box.animate([
-        { clipPath: `inset(0px 0px 0px 0px round ${ROUND}px)`, opacity: 1 },
-        { opacity: 1, offset: 0.6 },
-        { clipPath: insetOf(back, end), opacity: 0 }
-      ], { duration: 220, easing: EASING, fill: 'forwards' })
+      : box.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: zoomFrom(back, end), opacity: 0 }], { duration: 220, easing: EASING, fill: 'forwards' })
     play.onfinish = done
   }
 
@@ -185,12 +177,19 @@ export function OverPage({ nameOf, openMain }: {
     requestAnimationFrame(() => close(document.querySelector('[data-pane-front] [data-pane-card]')?.getBoundingClientRect() ?? document.querySelector('[data-pane-card]')?.getBoundingClientRect() ?? null))
   }
 
-  // Esc puts it away, unless something in it took Esc first (a menu, a field's own, the caret leaving a note, Vim).
+  // Esc puts it away, the caret in its note or not (as Dia's), unless something in it takes Esc first: a menu, a
+  // field's own, Vim's normal mode, words picked in the note (Esc lets go of them first).
   useEffect(() => {
     if (!trail) return
-    let inNote = false
+    // The editor marks every Esc as handled, so whether this one is spent is read before it gets there, as quick
+    // capture's is (App.tsx useEscapeToHide): in the note, free when nothing else would take it.
+    let free = false
+    const layer = '[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page]), .tiptap-suggestion-popup, .tiptap-find-bar:not([inert])'
     const before = (event: KeyboardEvent): void => {
-      inNote = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('.ProseMirror')
+      if (event.key === 'Escape') {
+        const note = event.target instanceof Element ? event.target.closest('.ProseMirror') : null
+        free = !document.querySelector(layer) && (!note || (!note.hasAttribute('data-vim-mode') && (window.getSelection()?.isCollapsed ?? true) && !caretTakesEscape()))
+      }
       // ⌘[ and ⌘] step through the panel's own trail, never the page's under it (which stands down while it is up).
       if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === '[' || event.key === ']')) {
         event.preventDefault()
@@ -199,9 +198,11 @@ export function OverPage({ nameOf, openMain }: {
       }
     }
     const after = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || inNote) return
       // A tip showing on a button of its bar is no layer of its own: Esc goes past it.
-      if (document.querySelector('[role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])), [role="alertdialog"], [role="dialog"]:not([data-over-page])')) return
+      if (event.key !== 'Escape' || !free) return
+      free = false
+      const note = event.target instanceof Element ? event.target.closest('.ProseMirror') : null
+      if (event.defaultPrevented && !note) return
       event.preventDefault()
       close()
     }
@@ -211,6 +212,36 @@ export function OverPage({ nameOf, openMain }: {
   }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ⇧⌥-click on any row, card or link to a thing; Space on the row the keys are on, as Finder's Quick Look, and again to put it away.
+  // A force click (the trackpad's hard press) does the same, as Safari's opens a link's preview. The page never hears
+  // one: main says it (native/glass.mm), for the thing this press went down on. The press's own click, when the button
+  // is let go, is then kept from opening it in the pane as well.
+  useEffect(() => {
+    let down: ReturnType<typeof rowThing> = null
+    let claimed = false
+    let forced = false
+    const plain = (event: PointerEvent): void => {
+      forced = false
+      down = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey ? rowThing(event.target) : null
+      if (!!down !== claimed) window.api.claimForce?.((claimed = !!down))
+    }
+    const eat = (event: MouseEvent): void => {
+      if (!forced) return
+      forced = false
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const off = window.api.onForceClick?.(() => {
+      const found = down
+      if (!found || !found.row.isConnected) return
+      forced = true
+      if (found.link && found.type === 'capture') return follow(found.id, (type, id) => openOver(type, id, found.row))
+      openOver(found.type, found.id, found.row)
+    })
+    window.addEventListener('pointerdown', plain, true)
+    window.addEventListener('click', eat, true)
+    return () => (off?.(), window.removeEventListener('pointerdown', plain, true), window.removeEventListener('click', eat, true))
+  }, [])
+
   useEffect(() => {
     const press = (event: MouseEvent): void => {
       if (event.button !== 0 || !event.shiftKey || !event.altKey || event.metaKey || event.ctrlKey) return
@@ -301,11 +332,13 @@ export function OverPage({ nameOf, openMain }: {
   )
 }
 
-/** A box as the panel's clip: its edges measured in from the panel's, kept inside it, with a row's small corners. */
-function insetOf(box: DOMRect, end: DOMRect): string {
-  const top = Math.max(0, Math.min(box.top - end.top, end.height - 24))
-  const left = Math.max(0, Math.min(box.left - end.left, end.width - 48))
-  const bottom = Math.max(0, end.bottom - Math.max(box.bottom, end.top + top + 24))
-  const right = Math.max(0, end.right - Math.max(box.right, end.left + left + 48))
-  return `inset(${top}px ${right}px ${bottom}px ${left}px round 8px)`
+/**
+ * Where the panel stands as it starts to grow from `box` (a row, a link, the pane it goes into): over the box's middle,
+ * at one scale both ways (never stretched, so its words never squash), as macOS zooms a window out of its Dock icon.
+ */
+function zoomFrom(box: DOMRect, end: DOMRect): string {
+  const scale = Math.min(1.3, Math.max(0.3, Math.min(box.width / end.width, (box.height * 4) / end.height)))
+  const x = box.left + box.width / 2 - (end.left + end.width / 2)
+  const y = box.top + box.height / 2 - (end.top + end.height / 2)
+  return `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${scale.toFixed(3)})`
 }
