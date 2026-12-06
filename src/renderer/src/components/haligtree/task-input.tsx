@@ -75,8 +75,9 @@ export function setPriority(task: Pick<Task, 'id' | 'priority'>, level: number):
 }
 
 /** Put a task in a later list, without a day, and say so: undo gives the day back. */
-export function planFor(task: Pick<Task, 'id' | 'dueAt' | 'deadline' | 'planFor'>, which: keyof typeof BUCKETS): void {
-  if (bucket(task) === which) return chime('nope')
+export function planFor(task: Pick<Task, 'id' | 'dueAt' | 'deadline' | 'planFor'> & { heldAt?: string | null }, which: keyof typeof BUCKETS): void {
+  // Maybe is a hold, never a later list (main: "someday is maybe"): already held is already there.
+  if (which === 'someday' ? !!task.heldAt : bucket(task) === which) return chime('nope')
   const was = { due: task.dueAt, plan: task.planFor }
   void haligtree.saveTask(task.id, { plan: planKey(which) }).then((before) => {
     chime('later')

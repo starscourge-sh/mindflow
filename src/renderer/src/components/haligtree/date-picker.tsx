@@ -119,7 +119,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   }
   const range = !picking && anchor && over && over > anchor ? { from: anchor, to: over } : picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
   // The quick moves as the task menu's tiles: the days, Maybe and No date first; the later lists under them.
-  type Tile = { word: string; icon: React.ReactNode; on: boolean; run: () => void; tip?: string; off?: boolean }
+  type Tile = { word: string; icon: React.ReactNode; on: boolean; run: () => void; tip?: string; off?: boolean; /** Sounds its own move. */ later?: boolean }
   const onDay = (days: number): boolean => !!date && !last && dayjs(date).isSame(dayjs().add(days, 'day'), 'day')
   const later_ = (word: string): NonNullable<typeof later>[number] | undefined => later?.find((one) => one.label === word)
   const maybe = later_('Maybe')
@@ -130,8 +130,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   ]
   const tiles: Tile[] = !quick ? [] : [
     ...days,
-    ...(later ?? []).filter((one) => one !== maybe).map((one) => ({ word: one.label, icon: <CalendarRange className="size-4 text-muted-foreground" />, on: one.on, run: one.pick })),
-    ...(maybe ? [{ word: 'Maybe', icon: <Cloud className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: maybe.on, run: maybe.pick }] : []),
+    ...(later ?? []).filter((one) => one !== maybe).map((one) => ({ word: one.label, icon: <CalendarRange className="size-4 text-muted-foreground" />, on: one.on, run: one.pick, later: true })),
+    ...(maybe ? [{ word: 'Maybe', icon: <Cloud className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: maybe.on, run: maybe.pick, later: true }] : []),
     // Kept in its place with no day to clear, quiet and not pressable, so the grid never loses a cell.
     { word: 'No date', icon: <CalendarX2 className="size-4 text-muted-foreground" />, on: false, off: !value, run: () => onChange(null) }
   ]
@@ -190,7 +190,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
               <div className="grid grid-cols-4 gap-1">
                 {tiles.map((one) => (
                   <Tip key={one.word} label={one.tip ?? ''}>
-                    <button type="button" aria-label={one.word} aria-pressed={one.on} disabled={one.off} onClick={() => { chime('tap'); one.run(); close() }}
+                    <button type="button" aria-label={one.word} aria-pressed={one.on} disabled={one.off} onClick={() => { if (!one.later) chime('tap'); one.run(); close() }}
                       className={cn('flex h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-0.5 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
                       {one.icon}
                       <span className={cn('max-w-full truncate text-[11px] leading-none', one.on ? 'font-medium text-foreground' : 'text-muted-foreground')}>{one.word}</span>
