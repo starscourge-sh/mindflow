@@ -63,7 +63,10 @@ and "6 Dec, after midnight").
   "Sunday, 6 December" over the painting, the weather under it ("19°C, patchy rain"), no greeting or "Report"; the
   painting's name only on pointing (every Journal banner, `CreditOver` in scenery.tsx); one prompt; bar = arrows, Today
   and one ⋯ (`DayMore`, made as the Week's ⋯); "Write in the quiet room · Speak instead" always under the words; the
-  day's record follows the writing. Home's greeting is `HomeGreeting` (home-brief.tsx). Probe step 0 in
+  day's record follows the writing. Home's greeting is `HomeGreeting` (home-brief.tsx), inside the "Start here"
+  card in the room its art leaves (under the heading when narrow, on the heading's line when wide), so Home gets no taller.
+  every-screen's Journal lines for rows under the Day/Week switch at rest are the known masked-foot family (the probe
+  cannot see the fade); the page's end room is fine (last row 150px over the switch at 900x700). Probe step 0 in
   qa/journal-speak.mjs; day-breath, room-snip-goals, every-screen, foot-blur, painting-first-frame updated.
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
 

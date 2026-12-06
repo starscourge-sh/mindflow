@@ -273,7 +273,9 @@ const audit = (win, { lights, overlay, edges = true }) => win.evaluate(({ lights
     const a = shown[i]
     for (let j = i + 1; j < shown.length && shown[j].r.left < a.r.right; j++) {
       const b = shown[j]
-      if (a.node === b.node) continue
+      // One element's own lines (a sticker's "Let’s" and "go →" either side of a <br>, set close on purpose) are one
+      // block of words, as one text node's wrapped lines are.
+      if (a.node === b.node || a.el === b.el) continue
       const ix = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
       const iy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
       if (ix <= 2 || iy <= 2) continue
@@ -437,7 +439,9 @@ if (PARTS.includes('pages')) {
     folders: async () => { await c.go('articles'); await h.locator('aside [data-side-folder]').first().click(); return (await settle('folders')) === 'folders' },
     source: async () => { await c.go('sources'); await settle('sources'); await h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:source', { detail: 'attribution:Mary Shelley' }))); return (await settle()) === 'source' },
     pdf: async () => { if (!pdf.src) return false; await h.evaluate(([src, name]) => window.dispatchEvent(new CustomEvent('haligtree:pdf', { detail: { src, name } })), [pdf.src, pdf.name]); return (await settle()) === 'pdf' },
-    pick: async () => { await c.go('home'); await settle(); await h.mouse.click(600, 300).catch(() => {}); await h.keyboard.press('Meta+o'); return (await settle()) === 'pick' }
+    // Out of any field first, by letting go of its focus: a click "on the page" at a fixed point lands on whatever Home
+    // draws there that day (the week's digest card opened in its window, and ⌘O never reached the page picker).
+    pick: async () => { await c.go('home'); await settle(); await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+o'); return (await settle()) === 'pick' }
   }
   // The pane's page chooser (PanePage): from ⌘O's picker to Settings, the page drawn when no other id matched.
   const chooser = HOME_SRC.slice(HOME_SRC.indexOf("{view.id === 'pick' ? ("), HOME_SRC.indexOf('<SettingsView focus={view.focus}'))

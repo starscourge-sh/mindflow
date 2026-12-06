@@ -109,16 +109,20 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
       <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       {/* Wide, the heading and its sticker take only their own width and the day's lines the rest: two fifths for them
           left about 400px of bare card between the sticker and the words (3 Dec pass). */}
-      <div key={digest?.id ?? 'day'} data-brief-call className={cn(swapped && 'animate-in fade-in duration-300', 'group/card relative grid gap-x-12 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[auto_minmax(0,1fr)]')}>
-        {/* Narrow (a split), the sticker sits top right: kept clear of the × that shows there on pointing (the owner, 29 Nov). */}
-        <div className="flex items-start justify-between gap-4 pr-9 @[44rem]/page:flex-col @[44rem]/page:pr-0">
-          <SectionHead title="Start here" />
+      <div key={digest?.id ?? 'day'} data-brief-call className={cn(swapped && 'animate-in fade-in duration-300', 'group/card relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-12 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[auto_minmax(0,1fr)]')}>
+        {/* The heading, the day's greeting and the art share the card's top. Narrow (a split, a small window), the art
+            sits top right beside the heading and the greeting under it, in the room the art leaves beside them (kept
+            clear of the × that shows there on pointing, the owner, 29 Nov). Wide, the art sits under the heading and the
+            greeting on the heading's line, over the day's one thing: the greeting costs the page no height either way. */}
+        <SectionHead title="Start here" className="col-start-1 row-start-1" />
+        <HomeGreeting className="col-start-1 row-start-2 self-start @[44rem]/page:col-start-2 @[44rem]/page:row-start-1 @[44rem]/page:self-center" />
+        <span className="col-start-2 row-span-2 row-start-1 pr-9 @[44rem]/page:col-start-1 @[44rem]/page:row-start-2 @[44rem]/page:pr-0">
           {digest
-            ? <span data-brief-ticket className="@[44rem]/page:mt-1">{digest.ticket}</span>
-            : <span className="@[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>}
-        </div>
+            ? <span data-brief-ticket className="block @[44rem]/page:mt-1">{digest.ticket}</span>
+            : <span className="block @[44rem]/page:-mb-9 @[44rem]/page:-ml-2"><Sticker label={call.go} onClick={() => (chime('open'), call.run())} /></span>}
+        </span>
         {digest ? (
-          <div className="min-w-0 self-start @[44rem]/page:mt-[1.875rem]">
+          <div className="col-span-2 min-w-0 self-start @[44rem]/page:col-span-1 @[44rem]/page:col-start-2 @[44rem]/page:row-start-2">
             <button type="button" onClick={digest.run} className="block cursor-pointer text-left text-[0.9375rem] font-semibold text-foreground underline-offset-4 outline-none hover:underline hover:decoration-foreground/30 focus-visible:underline">{digest.title}</button>
             <div className="mt-1 text-control leading-relaxed text-pretty text-muted-foreground">{digest.text}</div>
           </div>
@@ -126,7 +130,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
           // The call, and beside it the top of Today, as Dia's brief sets its "Top to-dos" beside its push (Studio ui
           // references R159): the card's right half held nothing beside one sentence (3 Dec pass). Only when the call is
           // not Today itself, so nothing is said twice; each row opens its task on Today.
-          <div className="grid min-w-0 gap-x-10 gap-y-4 self-start @[44rem]/page:mt-[1.875rem] @[60rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
+          <div className="col-span-2 grid min-w-0 gap-x-10 gap-y-4 self-start @[44rem]/page:col-span-1 @[44rem]/page:col-start-2 @[44rem]/page:row-start-2 @[60rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
             <button type="button" onClick={() => (chime('open'), call.run())} className="group/call min-w-0 cursor-pointer self-start text-left outline-none">
               <span className="block text-[0.9375rem] font-semibold text-foreground underline-offset-4 group-hover/call:underline group-hover/call:decoration-foreground/30 group-focus-visible/call:underline">{call.title}</span>
               <span className="mt-1 block text-control leading-relaxed text-pretty text-muted-foreground">{call.text}</span>
@@ -154,7 +158,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
         )}
         {!digest && <Tip label="Hide until tomorrow"><button type="button" data-brief-away aria-label="Hide until tomorrow" onClick={hideToday} className="absolute top-3 right-3 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/card:opacity-100 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button></Tip>}
         {(more || digest) && (
-          <div data-brief-more className="flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-start-2">
+          <div data-brief-more className="col-span-2 flex flex-col gap-1.5 border-t border-foreground/[0.06] pt-3 empty:hidden @[44rem]/page:col-span-1 @[44rem]/page:col-start-2">
             {/* The day's own thing, while the digest has the card: one line, still one click. */}
             {digest && <p className="text-control text-(--mf-muted-strong)"><span className="font-semibold text-foreground">Also today</span> <button type="button" data-brief-also onClick={() => (chime('open'), call.run())} className="cursor-pointer underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">{call.title}</button></p>}
             {more}
@@ -171,12 +175,12 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
 const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
 
 /**
- * Home's greeting, over "Start here": the day said to you, and how its time stands. "Happy Sunday. Your morning is free,
+ * Home's greeting, in "Start here"'s card: the day said to you, and how its time stands. "Happy Sunday. Your morning is free,
  * the first thing due at 12:00." It stood on the Journal's page with what waits to be tidied, and the owner (6 Dec) moved all of that here:
  * a journal page is about your day, and status is Home's. What is in the Inbox and the review are said once, by "Start
  * here" and its Inbox line under it; the greeting says only the day and its tasks' times, which nothing else on Home does.
  */
-export function HomeGreeting(): React.JSX.Element | null {
+function HomeGreeting({ className }: { className?: string }): React.JSX.Element | null {
   const now = useMinute()
   const tasks = useLive(haligtree.tasks, [] as Task[])
   // Said once everything it speaks of is read, never typed again longer a moment later.
@@ -197,8 +201,8 @@ export function HomeGreeting(): React.JSX.Element | null {
   if (late.length) parts.push(`${late.length === 1 ? 'one from before is' : 'a few from before are'} still to do`)
   const said = parts.length ? ` ${cap(parts.join(parts[0].includes(',') ? ', and ' : ' and '))}.` : ''
   return (
-    // In the display face's italic, as it stood under the Journal's painting: on the card's own text edge below it.
-    <p data-home-greeting className="page-column relative w-full px-8 pt-5 text-[0.9375rem] leading-snug text-pretty text-(--mf-muted-strong) italic" style={{ fontFamily: 'var(--mf-display)' }}>
+    // In the display face's italic, as it stood under the Journal's painting.
+    <p data-home-greeting className={cn('min-w-0 text-[0.9375rem] leading-snug text-pretty text-(--mf-muted-strong) italic', className)} style={{ fontFamily: 'var(--mf-display)' }}>
       {`Happy ${dayjs(now).format('dddd')}.${said}`}
     </p>
   )
