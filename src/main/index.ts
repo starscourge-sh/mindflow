@@ -4204,7 +4204,7 @@ function glideTo(win: BrowserWindow, to: { x: number; y: number }, land: () => v
 }
 
 /**
- * Kept open, and you click or switch to something under it or close by: the window glides, whole, to the corner of its
+ * Kept open, and you click or switch to something under it or close by (quick capture: a click anywhere that takes its focus): the window glides, whole, to the corner of its
  * screen furthest from the pointer, so what you went to use is free (10 Nov). Quick capture with "Close when you click
  * away" off, and a small window with its "Steps aside" on (small-window.ts): `may` says whether it is on. The Mac tells a
  * window where the pointer is, not where another app's clicks or keys land, so this is the moment it can act on.
@@ -4212,7 +4212,7 @@ function glideTo(win: BrowserWindow, to: { x: number; y: number }, land: () => v
 const asides = new WeakMap<BrowserWindow, () => void>()
 /** That glide stopped where it is, and forgotten: left in the map, no step aside started again. */
 const stopAside = (win: BrowserWindow): void => void (asides.get(win)?.(), asides.delete(win))
-function stepAside(win: BrowserWindow, may: () => boolean): void {
+function stepAside(win: BrowserWindow, may: () => boolean, lost = false): void {
   setImmediate(() => {
     // Not while it is already on its way (the box thrown, a small window stepping aside).
     if (win.isDestroyed() || !win.isVisible() || win.isFocused() || !may() || dialogs || (win === prompt ? throwing : asides.has(win))) return
@@ -4222,7 +4222,11 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
     const at = screen.getCursorScreenPoint()
     const b = win.getBounds()
     const near = 48
-    if (at.x < b.x - near || at.x > b.x + b.width + near || at.y < b.y - near || at.y > b.y + b.height + near) return
+    // Quick capture that just lost the focus to a click goes wherever on the screen the click was (the owner, 6 Dec: "i
+    // click around it and it still does not move out of the way... take any kind of focus away of the prompt as the
+    // signal"); a key taking the focus still leaves it be (below). Any other window, and a press past it unfocused, only close by.
+    const anywhere = lost && win === prompt
+    if (!anywhere && (at.x < b.x - near || at.x > b.x + b.width + near || at.y < b.y - near || at.y > b.y + b.height + near)) return
     // Over a solid part of it, a click would have landed on the window itself, so the focus left by a key: ⌥ and a
     // number switching AeroSpace workspaces, or ⌘-Tab. Nothing needs to get out of the way (the owner, 4 Dec: the
     // box moved itself to the corner on every workspace switch). Only its see-through rim lets a click through.
@@ -4238,7 +4242,7 @@ function stepAside(win: BrowserWindow, may: () => boolean): void {
       // The Mac could not say: the pointer carried there, away from it at the last reading or there by a leap of 300
       // points in the last 300 ms, is taken as no hand.
       const close = (p: { x: number; y: number }): boolean => p.x >= b.x - near && p.x <= b.x + b.width + near && p.y >= b.y - near && p.y <= b.y + b.height + near
-      if ((pointerSeen && !close(pointerSeen)) || (Date.now() - leap.at < 300 && !close(leap.from))) return
+      if ((!anywhere && pointerSeen && !close(pointerSeen)) || (Date.now() - leap.at < 300 && (anywhere || !close(leap.from)))) return
     }
     const area = screen.getDisplayMatching(b).workArea
     const ways = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => {
@@ -4262,7 +4266,7 @@ const CLICK_FRESH = 0.5
 const keptAside = new Map<BrowserWindow, () => boolean>()
 function keepAside(win: BrowserWindow, may: () => boolean): void {
   keptAside.set(win, may)
-  win.on('blur', () => stepAside(win, may))
+  win.on('blur', () => stepAside(win, may, true))
   win.once('closed', () => keptAside.delete(win))
 }
 let lastPress = 0
