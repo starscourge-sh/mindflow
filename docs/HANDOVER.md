@@ -54,8 +54,8 @@ and "6 Dec, after midnight").
   apart with “Keep it” and “Give it up”; confetti over the whole screen when a goal is made (the glow window,
   confetti.tsx, @lottiefiles/dotlottie-web; skipped under QA_AWAY); the digest's banner stays until the pages cover
   it; the digest's pages lie on crumpled paper that steps 10 times a second (lib/crumple.ts, drawn once per opening).
-  Not built: a goal's mark on the Calendar's due day (the owner liked "a goal shows only as a mark on its due day,
-  never a bar"; today goals never show there). The confetti file's manifest names LottieFiles as author and has no
+  A goal is one mark on its due day on the Calendar, never a bar (study-days.tsx `GoalChip`). Reaching a goal
+  celebrates once (confetti), no "You made it" card. The confetti file's manifest names LottieFiles as author and has no
   licence line: confirm its licence before selling.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
