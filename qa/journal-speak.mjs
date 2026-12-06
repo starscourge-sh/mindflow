@@ -65,17 +65,9 @@ try {
   const rows = await h.evaluate(() => document.querySelector('[data-day-more-menu]')?.innerText ?? '')
   check('its ⋯ holds “Copy link”, “Name this day” and “Looked back”', ['Copy link', 'Name this day', 'Looked back'].every((one) => rows.includes(one)), rows)
   await h.keyboard.press('Escape'); await wait(300)
-  // The painting's name waits until you point at the picture, as a museum label does (it fades: main.css .mf-over).
-  const label = () => h.evaluate(() => { const one = document.querySelector('[data-page] [data-credit-over]'); return one && { o: Number(getComputedStyle(one).opacity), text: one.textContent } })
-  await h.mouse.move(5, 5); await wait(400)
-  const rest = await label()
-  check('the painting\'s name is not shown at rest', !!rest && rest.o === 0, JSON.stringify(rest))
-  await h.hover('[data-page] .mf-over-host'); await wait(500)
-  const pointed = await label()
-  check('pointing at the picture shows its name', !!pointed && pointed.o === 1 && pointed.text.length > 3, JSON.stringify(pointed))
-  await c.both(`${SHOTS}/0-top-pointing-at-painting`)
-  await h.mouse.move(5, 5); await wait(500)
-  check('and it goes again when the pointer leaves', (await label()).o === 0)
+  // The painting's name stands under the banner, always there (the owner, 6 Dec: "i liked the attributation under the banner").
+  const credit = await h.evaluate(() => { const one = document.querySelector('[data-page] [data-day-credit]'); const card = one?.previousElementSibling?.getBoundingClientRect(); const r = one?.getBoundingClientRect(); return one && { o: Number(getComputedStyle(one).opacity), text: one.textContent, under: !!card && r.top >= card.bottom - 1 } })
+  check('the painting\'s name shows under the banner at rest', !!credit && credit.o === 1 && credit.under && credit.text.length > 3, JSON.stringify(credit))
   await c.both(`${SHOTS}/0-top`)
 
   // 1. The two ways in, under the question, as part of the page.

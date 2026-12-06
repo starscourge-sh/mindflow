@@ -7,7 +7,7 @@ import { issues, type Repeat } from '@/lib/issues'
 import { unloaded, useLive, haligtree, type Item, type Settings } from '@/lib/haligtree'
 import { toast } from './ui'
 import { Rule } from './marks'
-import { AnotherPicture, CoverDrag, CoverMenu, CreditOver, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
+import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
@@ -191,10 +191,10 @@ export function DayBrief({ day, onOpen, between }: {
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
           {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}
           {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={`day:${day}`} /><CoverMenu page={`day:${day}`} /></span>}
-          {/* The painting's name, only while you point at it (the owner, 6 Dec), as a museum label waits until you look. */}
-          {named && <CreditOver named={named} />}
         </div>
       </div>
+      {/* The painting's name, under the banner, always there (the owner, 6 Dec: "i liked the attributation under the banner"). */}
+      {named && <p data-day-credit className="m-0 mt-1.5 flex justify-end"><PictureCredit className="text-right">{named}</PictureCredit></p>}
       {/* The next marked day, counted down: a click changes it. */}
       <NextMark className="mt-3 -mx-1 px-1 py-1 hover:bg-foreground/[0.035]" />
       {/* The day's events from your Mac's calendar, read only, and the day's focus sessions, by the hour. */}
