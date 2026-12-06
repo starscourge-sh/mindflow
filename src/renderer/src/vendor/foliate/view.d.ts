@@ -41,6 +41,25 @@ export type Paginator = HTMLElement & {
   readonly pages: number
   next(): Promise<void>
   prev(): Promise<void>
+  goTo(target: { index: number; anchor?: (doc: Document) => unknown }): Promise<void>
+  /** Haligtree: which sections start on a spread's right page (the book's pages packed two by two). */
+  leadOf: (index: number) => number
+  setLeads(leadOf: (index: number) => number): void
+  /** Haligtree: the spread on screen: its section, its place there, and what each half holds. */
+  readonly spread: Spread
+}
+
+export type Spread = {
+  index: number
+  page: number
+  spreads: number
+  columns: number
+  /** One blank column before the section: it starts on the right page. */
+  lead: number
+  /** Columns the section fills, its blank first one included. */
+  slots: number
+  /** The half that shows a neighbouring section's page. */
+  side: 'left' | 'right' | null
 }
 
 export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Sparkles, Type, X } from "lucide-react"
-import type { Relocated, View } from "@/vendor/foliate/view.js"
+import type { Relocated, Spread, View } from "@/vendor/foliate/view.js"
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -184,8 +184,45 @@ function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_C
   r.setStyles(bookCss(reading, look))
 }
 
+/**
+ * A book's pages as they are drawn: how many columns (pages) each chapter's file fills at the reader's size and type, the
+ * pages side by side (1 or 2), and where each contents entry is drawn (its file, and its column there).
+ */
+type Count = { cols: number[]; columns: number; at: Record<string, [number, number]> }
+/** Each file's first page, numbered from the cover, p. 1. With two pages side by side the cover sits on the right page. */
+const startsOf = (count: Count): number[] => {
+  let next = 1
+  return count.cols.map((n) => ((next += n), next - n))
+}
+/** Which files start on a spread's right page: an odd page, with two side by side, as a printed book's are. */
+const leadsOf = (count: Count): ((index: number) => number) => {
+  const starts = startsOf(count)
+  return (index) => (count.columns === 2 ? (starts[index] ?? 0) % 2 : 0)
+}
+const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
+const COUNTS = "epub-counts"
+const keptCount = (key: string): Count | null => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") as Count | null
+  } catch {
+    return null
+  }
+}
+/** Kept for the last 24 sizes and types a book was counted at, the oldest let go. */
+const keepCount = (key: string, count: Count): void => {
+  try {
+    const keys = (JSON.parse(localStorage.getItem(COUNTS) ?? "[]") as string[]).filter((one) => one !== key)
+    keys.push(key)
+    for (const old of keys.splice(0, Math.max(0, keys.length - 24))) localStorage.removeItem(old)
+    localStorage.setItem(key, JSON.stringify(count))
+    localStorage.setItem(COUNTS, JSON.stringify(keys))
+  } catch {
+    // A full store keeps nothing: the book is counted again next time.
+  }
+}
+
 /** A book's contents, flat, in reading order: each entry's title, its depth, and where it goes. */
-type Entry = OutlineRow & { href: string; /** Its chapter's file, and its mark in it, once counted. */ section?: number; id?: string; /** Its page is where it is drawn, not a guess. */ counted?: boolean }
+type Entry = OutlineRow & { href: string; /** Its page is where it is drawn, counted. */ counted?: boolean }
 const flatten = (items: { label: string; href: string; subitems?: unknown[] }[] | undefined, depth = 0): Entry[] =>
   (items ?? []).flatMap((one) => [{ title: chapterTitle(one.label?.trim() || "Untitled"), depth, page: 0, href: one.href }, ...flatten(one.subitems as typeof items, depth + 1)])
 
@@ -209,10 +246,12 @@ function markupShare(doc: Document, node: Node, offset: number): number {
 
 /**
  * An EPUB, read in the reader the PDFs have: the book set in type and laid out to the pane as a printed book is, one
- * page or two side by side by the room there is, turned by the arrow keys, Space or a swipe (a
- * click only ever picks or places), gliding as it turns. Its pages are counted once for the whole book by how much text it holds (foliate-js's
- * locations), so "p. 12 of 310" is the same at any window size; a book that carries its printed page numbers names
- * those at the foot. Where you are is kept as you read, by the words on screen (a CFI), and found again on opening.
+ * page or two side by side by the room there is, turned by the arrow keys, Space or a swipe (a click only ever picks
+ * or places), gliding as it turns. Two pages are packed as a printed book's: the cover alone on the right page, and a
+ * chapter that ends on a left page has the next one's first page beside it. Its pages are the pages drawn, counted
+ * once for the whole book at the window's size and type (as Apple Books counts them), numbered at each page's foot;
+ * a book that carries its printed page numbers names those on the bar. Where you are is kept as you read, by the
+ * words on screen (a CFI), and found again on opening.
  * Highlights, gems, cards, Look up, the contents, Find and Details are the PDF reader's own, kept by CFI.
  *
  * Rendered by foliate-js (MIT), vendored: it lays out reflowable EPUB in paged columns, counts locations by size,
@@ -229,7 +268,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const [title, setTitle] = useState(() => pdfName(src, name))
   const [author, setAuthor] = useState("")
   const [here, setHere] = useState<Relocated | null>(null)
-  const [contents, setContents] = useState<Entry[]>([])
+  const [toc, setToc] = useState<Entry[]>([])
   const [marks, setMarks] = useState<PdfMark[]>([])
   const marksNow = useRef(marks)
   marksNow.current = marks
@@ -261,31 +300,71 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       if (to.font) localStorage.setItem(FONT_KEY, font)
       return next
     })
-  const pages = here?.location?.total ?? 0
-  const page = here?.location ? Math.min(pages, here.location.current + 1) : 0
+  // The book's pages, counted as drawn (below), and the sheet's size they were counted at.
+  const [count, setCount] = useState<Count | null>(null)
+  const [sheet, setSheet] = useState("")
+  useEffect(() => {
+    const box = host.current
+    if (!box) return
+    // Counted again once a resize has settled: a drag of the window's edge counts once, at its end.
+    let settle = 0
+    const watch = new ResizeObserver(() => {
+      const now = `${Math.round(box.clientWidth)}x${Math.round(box.clientHeight)}`
+      window.clearTimeout(settle)
+      if (box.clientWidth) settle = window.setTimeout(() => setSheet(now), sheetNow.current ? 400 : 0)
+    })
+    watch.observe(box)
+    return () => (watch.disconnect(), window.clearTimeout(settle))
+  }, [])
+  const sheetNow = useRef(sheet)
+  sheetNow.current = sheet
+  const starts = useMemo(() => (count ? startsOf(count) : null), [count])
+  const pages = count ? count.cols.reduce((sum, one) => sum + one, 0) : 0
+  // The pages drawn on the spread on screen, left to right: a number for each, null for a half left empty.
+  const [shown, setShown] = useState<Spread | null>(null)
+  // A turn into the next chapter glides over a blank spread before the chapter is put in: the numbers hold till it is.
+  const heldSpread = useRef<(number | null)[]>([])
+  const onSpread = useMemo((): (number | null)[] => {
+    if (!shown || !count || !starts) return []
+    if (shown.page < 1 || shown.page > shown.spreads || starts[shown.index] === undefined) return heldSpread.current
+    return (heldSpread.current = Array.from({ length: shown.columns }, (_, i) => {
+      const slot = (shown.page - 1) * shown.columns + i
+      const drawn = (slot >= shown.lead && slot < shown.slots) || (shown.side === "left" && i === 0) || (shown.side === "right" && i === 1)
+      const n = starts[shown.index] + slot - shown.lead
+      return drawn && n >= 1 && n <= pages ? n : null
+    }))
+  }, [shown, count, starts, pages])
+  const page = onSpread.find((one) => one !== null) ?? 0
+  // The contents, each entry on the page it is drawn on (blank till counted).
+  const contents = useMemo<Entry[]>(() => {
+    let last = 0
+    return toc.map((one) => {
+      const place = count?.at[one.href]
+      const at = place && starts ? starts[place[0]] + place[1] : count ? last : 0
+      last = at || last
+      return { ...one, page: at, counted: !!at }
+    })
+  }, [toc, count, starts])
   // Five cards from the chapter you are in, by the Mac's own model, docked where Details opens: as a PDF has them.
   const ai = useStudyAi(useLive(haligtree.settings, null as Settings | null))
   const [chaptering, setChaptering] = useState(false)
   const chapterCards = (): void => (chime(chaptering ? "fold" : "slide"), setChaptering(!chaptering))
-  /** A counted page's words: the stretch of its chapter's text its 1,500 bytes cover, read from the book's own file. */
+  /** A counted page's words: its share of its chapter's text, read from the book's own file. */
   const texts = useRef(new Map<number, Promise<string>>())
   const cardsBook = useMemo<CardsBook>(() => ({
     pages,
     textOf: async (n) => {
       const v = view.current
-      if (!v) return ""
-      const sizes = v.book.sections.map((one) => (one.linear !== "no" && one.size > 0 ? one.size : 0))
-      const from = (n - 1) * 1500
-      let before = 0
-      let index = 0
-      while (index < sizes.length - 1 && before + sizes[index] <= from) before += sizes[index++]
+      if (!v || !count || !starts) return ""
+      const index = Math.max(0, starts.findLastIndex((first, i) => count.cols[i] > 0 && first <= n))
       const section = (v.book.sections as { createDocument?: () => Promise<Document> }[])[index]
       if (!texts.current.has(index)) texts.current.set(index, section?.createDocument?.().then((doc) => (doc.body?.innerText || doc.body?.textContent || "").replace(/\n{3,}/g, "\n\n"), () => "") ?? Promise.resolve(""))
       const text = await texts.current.get(index)!
-      const size = Math.max(1, sizes[index])
-      return text.slice(Math.floor(((from - before) / size) * text.length), Math.ceil(((from - before + 1500) / size) * text.length))
+      const cols = Math.max(1, count.cols[index])
+      const share = (n - starts[index]) / cols
+      return text.slice(Math.floor(share * text.length), Math.ceil((share + 1 / cols) * text.length))
     },
-  }), [pages])
+  }), [pages, count, starts])
 
   // Opened: into Recent, as a PDF is.
   useEffect(() => {
@@ -324,8 +403,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
         const named = titleOf(book.metadata?.title)
         if (named) (setTitle(named), learnTitle(src, named))
         setAuthor([book.metadata?.author].flat().map(nameOf).filter(Boolean).join(", "))
-        setContents(flatten(book.toc))
-        made.addEventListener("relocate", (event) => setHere((event as CustomEvent<Relocated>).detail))
+        setToc(flatten(book.toc))
+        const renderer = made.renderer
+        made.addEventListener("relocate", (event) => (setHere((event as CustomEvent<Relocated>).detail), setShown(renderer.spread)))
+        // A neighbour's page shown in a spread's empty half, or let go: the feet's numbers follow.
+        renderer.addEventListener("spread", () => setShown(renderer.spread))
         made.addEventListener("load", (event) => wire((event as CustomEvent<{ doc: Document; index: number }>).detail))
         made.addEventListener("draw-annotation", (event) => draw((event as CustomEvent).detail))
         made.addEventListener("create-overlay", (event) => {
@@ -339,6 +421,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           window.open((event as CustomEvent<{ href: string }>).detail.href, "_blank", "noopener")
         })
         const kept = at && at.startsWith("epubcfi(") ? at : (await call<{ cfi: string | null } | null>("pdf:place", src))?.cfi
+        // Counted before at this size and type: packed from the first spread drawn, never re-laid under the reader.
+        const counted = sheetNow.current ? keptCount(countKey(src, sheetNow.current, readingNow())) : null
+        if (counted) (made.renderer.setLeads(leadsOf(counted)), setCount(counted))
         await made.init({ lastLocation: kept ?? null, showTextStart: true })
         if (live) setReady(true)
       } catch (error) {
@@ -385,105 +470,25 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     }
   }
 
-  // Each chapter's counted page, for the contents and Details: its start, or for an entry inside a chapter, its share of the chapter's words.
-  useEffect(() => {
-    const v = view.current
-    if (!v || !pages || !contents.length || contents.some((one) => one.page)) return
-    let live = true
-    const book = v.book as unknown as { resolveHref: (href: string) => { index: number } | null; sections: { id: string; size: number }[]; loadText?: (href: string) => Promise<string> }
-    void (async () => {
-      const files = new Map<number, Promise<string | null>>()
-      const bytes = new TextEncoder()
-      const out: Entry[] = []
-      for (const one of contents) {
-        const found = (() => {
-          try {
-            return book.resolveHref(one.href)
-          } catch {
-            return null
-          }
-        })()
-        if (!found) {
-          out.push({ ...one, page: out.at(-1)?.page ?? 1, counted: true })
-          continue
-        }
-        // An entry inside a chapter's file: where its mark starts in the file, in bytes, as the pages are counted.
-        let share = 0
-        const id = one.href.split("#")[1] ? decodeURIComponent(one.href.split("#")[1]) : undefined
-        if (id) {
-          if (!files.has(found.index)) files.set(found.index, book.loadText?.(book.sections[found.index].id).catch(() => null) ?? Promise.resolve(null))
-          const text = await files.get(found.index)
-          const at = text ? Math.min(...[`id="${id}"`, `id='${id}'`, `name="${id}"`, `name='${id}'`].map((one) => text.indexOf(one)).filter((one) => one >= 0)) : Infinity
-          if (text && Number.isFinite(at)) share = bytes.encode(text.slice(0, text.lastIndexOf("<", at))).length / Math.max(1, book.sections[found.index].size)
-        }
-        // A file's start is counted exactly; an entry inside one waits for its file to be laid out (below), its row blank till then.
-        out.push({ ...one, page: pageOf(found.index, share), section: found.index, id, counted: !id })
-      }
-      if (live) setContents(out)
-    })()
-    return () => void (live = false)
-  }, [pages, contents, pageOf])
-  const hereAt = useMemo(() => {
-    const href = here?.tocItem?.href
-    const exact = href ? contents.findIndex((one) => one.href === href) : -1
-    return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
-  }, [here?.tocItem?.href, contents, page])
-  // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
-  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(here?.tocItem?.label?.trim() ?? ""))
-
-  // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
-  const placeNow = useRef(onPlace)
-  placeNow.current = onPlace
-  useEffect(() => {
-    if (!ready || !here?.cfi || !pages) return
-    // A re-layout (the window or pane resized, the reader closing, the type changed) keeps the place it had: only a
-    // turn or a jump moves it. Saved on a re-layout, the pane closing as you leave put the book back a page or two.
-    if (here.reason === "anchor" || !host.current?.offsetWidth) return
-    placeNow.current?.(here.cfi)
-    bookPlaces.set(src, { cfi: here.cfi, page: Math.max(1, page) })
-    void call("pdf:read", src, Math.max(1, page), pages, here.cfi)
-  }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The marginals: the book's title and the chapter at the top, the page under each page, as a printed book has them.
-  useEffect(() => {
-    const r = view.current?.renderer
-    if (!r || !here) return
-    const columns = r.feet?.length ?? 1
-    const printed = here.pageItem?.label
-    r.heads?.forEach((one, index) => void (one.textContent = columns > 1 ? (index === 0 ? title : chapter) : chapter || title))
-    r.feet?.forEach((one, index) => {
-      const n = page + index
-      one.textContent = printed ? (index === 0 ? printed : "") : n <= pages && page ? String(n) : ""
-    })
-  }, [here, title, chapter, page, pages])
-
-  // The layout and the look: the pages side by side when asked for and there is room, the book's styles tamed.
-  useEffect(() => {
-    const r = view.current?.renderer
-    if (!r || !ready) return
-    layOut(r, reading, look)
-    for (const { doc } of r.getContents()) tameColours(doc, look)
-    if (still()) r.removeAttribute("animated")
-    else r.setAttribute("animated", "")
-  }, [ready, reading, look])
-
-  // The entries inside a chapter's file, counted where they are drawn: with the contents open, each such file is laid out
-  // once out of sight, in a second view at the reader's own size and look, and its rows take their pages as they come.
-  const contentsIn = contents.length > 0 && contents.every((one) => one.page)
+  // The book's pages, counted as they are drawn (Apple Books' way): each chapter's file laid out once, out of sight, at
+  // the reader's own size and type, its columns counted, and each contents entry's column read where it is drawn. Kept
+  // for that size and type, so the book opens on its numbers at once the next time; counted again when either changes.
   useEffect(() => {
     const v = view.current
     const box = host.current
-    const files = [...new Set(contents.flatMap((one) => (one.counted || one.section === undefined ? [] : [one.section])))]
-    if (!ready || !rail || !v || !box || !pages || !files.length) return
+    if (!ready || !v || !box || !sheet) return
+    const key = countKey(src, sheet, reading)
+    const kept = keptCount(key)
+    if (kept) return void setCount(kept)
     let live = true
+    let working = true
     const quiet = document.createElement("foliate-view") as View
     quiet.className = "epub-reader-view epub-reader-quiet"
     quiet.setAttribute("aria-hidden", "true")
     quiet.inert = true
     box.append(quiet)
-    // Put away once counted, or as the contents close: nothing of it outlives its use.
+    // Put away once counted, or as the reader closes or changes: nothing of it outlives its use.
     let away = false
-    let working = true
     const gone = (): void => {
       if (away) return
       away = true
@@ -494,27 +499,42 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       try {
         await quiet.open(new File([await (await fetch(src)).blob()], name || "book.epub", { type: "application/epub+zip" }))
         if (!live) return
-        layOut(quiet.renderer, reading, look)
-        for (const index of files) {
-          await quiet.goTo(index)
-          const doc = quiet.renderer.getContents().find((one) => one.index === index)?.doc
+        layOut(quiet.renderer, reading, lookNow.current)
+        const book = v.book as unknown as { resolveHref: (href: string) => { index: number; anchor: (doc: Document) => unknown } | null }
+        const found = toc.map((one) => {
+          try {
+            return book.resolveHref(one.href)
+          } catch {
+            return null
+          }
+        })
+        const cols: number[] = []
+        const at: Count["at"] = {}
+        for (const [index, section] of v.book.sections.entries()) {
+          if (section.linear === "no") {
+            cols.push(0)
+            continue
+          }
+          await quiet.renderer.goTo({ index, anchor: () => 0 })
           if (!live) return
-          if (!doc) continue
-          await doc.fonts?.ready
+          const doc = quiet.renderer.getContents().find((one) => one.index === index)?.doc
+          await doc?.fonts?.ready
           await new Promise(requestAnimationFrame)
           if (!live) return
-          const found = new Map<string, number>()
-          for (const one of contents) {
-            if (one.section !== index || !one.id) continue
-            const mark = doc.getElementById(one.id) ?? doc.getElementsByName(one.id)[0]
-            if (!mark) continue
-            const range = doc.createRange()
-            range.selectNode(mark)
-            const counted = livePage(doc, index, range, quiet)
-            if (counted) found.set(one.href, counted)
-          }
-          setContents((all) => all.map((one) => (one.section === index && !one.counted ? { ...one, page: found.get(one.href) ?? one.page, counted: true } : one)))
+          const spread = quiet.renderer.spread
+          cols.push(spread.slots)
+          const column = quiet.renderer.size / Math.max(1, spread.columns)
+          toc.forEach((one, n) => {
+            const place = found[n]
+            if (!place || place.index !== index || !doc || at[one.href]) return
+            const mark = place.anchor(doc) as { getBoundingClientRect?: () => DOMRect } | null
+            const left = typeof mark?.getBoundingClientRect === "function" ? mark.getBoundingClientRect().left : 0
+            at[one.href] = [index, Math.max(0, Math.min(spread.slots - 1, Math.floor((left + 1) / column)))]
+          })
         }
+        const counted: Count = { cols, columns: quiet.renderer.spread.columns, at }
+        keepCount(key, counted)
+        if (live) setCount(counted)
       } catch (error) {
         console.error(error)
       } finally {
@@ -528,7 +548,57 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       live = false
       if (!working) gone()
     }
-  }, [ready, rail, pages, reading, look, contentsIn]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, sheet, reading.pages, reading.font, reading.size, reading.spacing, toc]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Packed by the count: each file that starts on an odd page starts on a spread's right page.
+  useEffect(() => {
+    const r = view.current?.renderer
+    if (r && ready && count) r.setLeads(leadsOf(count))
+  }, [ready, count])
+  const hereAt = useMemo(() => {
+    const href = here?.tocItem?.href
+    const exact = href ? contents.findIndex((one) => one.href === href) : -1
+    return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
+  }, [here?.tocItem?.href, contents, page])
+  // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
+  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(here?.tocItem?.label?.trim() ?? ""))
+
+  // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
+  const placeNow = useRef(onPlace)
+  placeNow.current = onPlace
+  useEffect(() => {
+    if (!ready || !here?.cfi) return
+    // A re-layout (the window or pane resized, the reader closing, the type changed) keeps the place it had: only a
+    // turn or a jump moves it. Saved on a re-layout, the pane closing as you leave put the book back a page or two.
+    if (here.reason === "anchor" || !host.current?.offsetWidth) return
+    placeNow.current?.(here.cfi)
+    // The page as drawn once counted; till then (the first seconds of a book never opened at this size) foliate's guess.
+    const at = Math.max(1, page || (here.location ? here.location.current + 1 : 1))
+    bookPlaces.set(src, { cfi: here.cfi, page: at })
+    void call("pdf:read", src, at, Math.max(at, pages || here.location?.total || at), here.cfi)
+  }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The marginals: the book's title and the chapter at the top, the page under each page, as a printed book has them;
+  // nothing over or under a half left empty.
+  useEffect(() => {
+    const r = view.current?.renderer
+    if (!r || !here) return
+    const columns = r.feet?.length ?? 1
+    const empty = (index: number): boolean => onSpread.length > 0 && onSpread[index] === null
+    r.heads?.forEach((one, index) => void (one.textContent = empty(index) ? "" : columns > 1 ? (index === 0 ? title : chapter) : chapter || title))
+    r.feet?.forEach((one, index) => void (one.textContent = onSpread[index] ? String(onSpread[index]) : ""))
+    // Read by the reader's probe, the feet being drawn where it cannot reach.
+    if (host.current) host.current.dataset.feet = onSpread.map((one) => one ?? "").join(",")
+  }, [here, title, chapter, onSpread])
+
+  // The layout and the look: the pages side by side when asked for and there is room, the book's styles tamed.
+  useEffect(() => {
+    const r = view.current?.renderer
+    if (!r || !ready) return
+    layOut(r, reading, look)
+    for (const { doc } of r.getContents()) tameColours(doc, look)
+    if (still()) r.removeAttribute("animated")
+    else r.setAttribute("animated", "")
+  }, [ready, reading, look])
 
   // A turn asked for while one still glides waits for it (foliate drops a turn asked mid-glide): two quick swipes, two turns.
   const turning = useRef<Promise<void> | null>(null)
@@ -546,7 +616,16 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       if (Math.abs(next) > 1) queued.current = next - Math.sign(next)
     })
   }
-  const goToPage = (to: number): void => void (pages && view.current?.goToFraction(Math.max(0, Math.min(1, (to - 1) / pages))))
+  /** To a counted page: its file, and the spread it is drawn on there. */
+  const goToPage = (to: number): void => {
+    const r = view.current?.renderer
+    if (!r || !count || !starts) return
+    const index = starts.findLastIndex((first, i) => count.cols[i] > 0 && first <= to)
+    if (index < 0) return
+    const slot = Math.min(to - starts[index], count.cols[index] - 1) + leadsOf(count)(index)
+    const spread = Math.floor(slot / Math.max(1, count.columns)) + 1
+    void r.goTo({ index, anchor: () => (r.pages - 2 > 1 ? (spread - 1) / (r.pages - 3) : 0) })
+  }
   const goTo = (target: string): void => void view.current?.goTo(target)
 
   // Picked words in the book: the reader's menus and keys act on them.
@@ -563,40 +642,17 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     return { x: x + (frame?.left ?? 0) - (box?.left ?? 0), y: y + (frame?.top ?? 0) - (box?.top ?? 0) }
   }
   /**
-   * The counted page words on the open pages fall on, by the same sum the bar's "p. N" is: the spread they are drawn
-   * in, as a share of the chapter, the chapters' sizes before it, 1,500 bytes a page; on the right of two pages, one more.
+   * The counted page words fall on: their file's first page and the column they are drawn in there, less the blank
+   * column before a file that starts on a right page. The same sum for the open pages and a neighbour's page beside them.
    */
-  const livePage = (doc: Document, index: number, range: Range, v: View | null = view.current): number => {
-    const r = v?.renderer
-    const frame = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect()
-    if (!v || !r || !frame || !r.size || r.pages < 3) return 0
-    const host = r.getBoundingClientRect()
-    const x = frame.left + range.getBoundingClientRect().left - (host.left + (host.width - r.size) / 2)
-    const spread = r.page + Math.floor(x / r.size)
-    const sizes = v.book.sections.map((one) => (one.linear !== "no" && one.size > 0 ? one.size : 0))
-    const before = sizes.slice(0, index).reduce((sum, one) => sum + one, 0)
-    const right = (r.feet?.length ?? 1) > 1 && x - Math.floor(x / r.size) * r.size > r.size / 2 ? 1 : 0
-    return Math.floor((before + ((spread - 1) / (r.pages - 2)) * (sizes[index] ?? 0)) / 1500) + 1 + right
+  const livePage = (doc: Document, index: number, range: Range): number => {
+    const r = view.current?.renderer
+    if (!r || !count || !starts || starts[index] === undefined || !r.size) return 0
+    const column = r.size / Math.max(1, r.spread.columns)
+    const slot = Math.max(0, Math.floor((range.getBoundingClientRect().left + 1) / column))
+    const lead = doc.documentElement.hasAttribute("data-foliate-lead") ? 1 : 0
+    return Math.max(1, Math.min(pages, starts[index] + slot - lead))
   }
-  // The contents' entries in the chapter laid out now: counted from where they are drawn, the bar's own count.
-  useEffect(() => {
-    const shown = view.current?.renderer?.getContents() ?? []
-    if (!here || !shown.length) return
-    let changed = false
-    const next = contents.map((one) => {
-      const doc = one.id ? shown.find((open) => open.index === one.section)?.doc : undefined
-      const mark = doc && one.id ? doc.getElementById(one.id) ?? doc.getElementsByName(one.id)[0] : null
-      if (!doc || !mark || one.section === undefined) return one
-      const range = doc.createRange()
-      range.selectNode(mark)
-      const counted = livePage(doc, one.section, range)
-      if (!counted || (counted === one.page && one.counted)) return one
-      changed = true
-      return { ...one, page: counted, counted: true }
-    })
-    if (changed) setContents(next)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [here, contents])
   /**
    * A swipe of two fingers turns the page once. The Mac keeps sending the wheel's stream for up to a second after the
    * fingers lift (its momentum), dying away; a second swipe made inside that tail shows as the deltas rising again, so
@@ -851,6 +907,10 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const minutes = here?.time ? Math.round(here.time.section) : null
   const left = minutes === null ? "" : minutes < 1 ? "under a minute left in the chapter" : `${num(minutes)} min left in the chapter`
   const pageWords = page ? `p. ${num(page)} of ${num(pages)}` : ""
+  // Both pages of a spread named on the bar ("p. 8–9"), as they are at the pages' feet: a chapter opened from the
+  // contents on a right page is on screen, never "p. 8" for a chapter whose row says 9.
+  const drawnNow = onSpread.filter((one): one is number => one !== null)
+  const pageSpan = drawnNow.length > 1 ? `${num(drawnNow[0])}–${num(drawnNow.at(-1)!)}` : num(page)
   // The rail's rows go by their place in the contents (a chapter's entries can share a page); each is labelled with its counted page.
   const outline = useMemo(() => contents.map((one, at) => ({ ...one, page: at })), [contents])
   const label = useCallback((at: number): string => (contents[at]?.page && contents[at].counted ? String(contents[at].page) : ""), [contents])
@@ -874,7 +934,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           {chapter && <span data-pdf-chapter className="pdf-reader-chapter">{chapter}</span>}
         </span>
         <span className="pdf-reader-page epub-reader-page" data-epub-page={page || undefined} title="Pages counted by the words in the book, the same at any window size">
-          {pageWords && <span className="pdf-reader-of">p. <Roll text={num(page)} /> of {num(pages)}</span>}
+          {pageWords && <span className="pdf-reader-of">p. <Roll text={pageSpan} /> of {num(pages)}</span>}
           {/* The book's own printed page, when it carries a page list, and the time left in the chapter, quietly beside. */}
           {(here?.pageItem?.label || left) && <span className="pdf-reader-of epub-reader-left" data-epub-foot="">{[here?.pageItem?.label ? `printed p. ${here.pageItem.label}` : "", left].filter(Boolean).join(" · ")}</span>}
         </span>

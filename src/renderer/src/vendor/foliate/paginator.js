@@ -208,9 +208,13 @@ class View {
     #column = true
     #size
     #layout = {}
-    constructor({ container, onExpand }) {
+    constructor({ container, onExpand, lead }) {
         this.container = container
         this.onExpand = onExpand
+        // Haligtree: whether this section starts on the right page of a spread (one blank column before it), asked
+        // with each layout; see Paginator.leadOf.
+        this.leadOf = lead
+        this.lead = 0
         this.#iframe.setAttribute('part', 'filter')
         this.#element.append(this.#iframe)
         Object.assign(this.#element.style, {
@@ -245,6 +249,12 @@ class View {
         return new Promise(resolve => {
             this.#iframe.addEventListener('load', () => {
                 const doc = this.document
+                // Haligtree: one blank column before the section when it starts on the right page: a box before the
+                // body's first, breaking to the next column. Drawn by the style, never put in the book's own page,
+                // so every place in it (its CFI) stays the same.
+                const leadStyle = doc.createElement('style')
+                leadStyle.textContent = 'html[data-foliate-lead] > body::before { content: ""; display: block !important; height: 1px; margin: 0; break-after: column !important; }'
+                ;(doc.head ?? doc.documentElement).append(leadStyle)
                 afterLoad?.(doc)
 
                 // it needs to be visible for Firefox to get computed style
@@ -285,6 +295,8 @@ class View {
     scrolled({ margin, gap, columnWidth }) {
         const vertical = this.#vertical
         const doc = this.document
+        this.lead = 0
+        doc.documentElement.removeAttribute('data-foliate-lead')
         setStylesImportant(doc.documentElement, {
             'box-sizing': 'border-box',
             'padding': vertical ? `${margin*1.5}px ${gap}px` : `0 ${gap}px`,
@@ -299,11 +311,13 @@ class View {
         this.setImageSize()
         this.expand()
     }
-    columnize({ width, height, margin, gap, columnWidth }) {
+    columnize({ width, height, margin, gap, columnWidth, divisor }) {
         const vertical = this.#vertical
         this.#size = vertical ? height : width
 
         const doc = this.document
+        this.lead = !vertical && !this.#rtl && divisor === 2 && this.leadOf?.() ? 1 : 0
+        doc.documentElement.toggleAttribute('data-foliate-lead', !!this.lead)
         setStylesImportant(doc.documentElement, {
             'box-sizing': 'border-box',
             'column-width': `${Math.trunc(columnWidth)}px`,
@@ -357,13 +371,7 @@ class View {
         if (this.#column) {
             const side = this.#vertical ? 'height' : 'width'
             const otherSide = this.#vertical ? 'width' : 'height'
-            const contentRect = this.#contentRange.getBoundingClientRect()
-            const rootRect = documentElement.getBoundingClientRect()
-            // offset caused by column break at the start of the page
-            // which seem to be supported only by WebKit and only for horizontal writing
-            const contentStart = this.#vertical ? 0
-                : this.#rtl ? rootRect.right - contentRect.right : contentRect.left - rootRect.left
-            const contentSize = contentStart + contentRect[side]
+            const contentSize = this.#contentSize()
             const pageCount = Math.ceil(contentSize / this.#size)
             const expandedSize = pageCount * this.#size
             this.#element.style.padding = '0'
@@ -400,6 +408,34 @@ class View {
             }
         }
         this.onExpand()
+    }
+    /** Haligtree: how many columns (pages) the section fills, its blank first one included, as it is laid out now. */
+    get slots() {
+        const doc = this.document
+        if (!this.#column || !doc?.body || !this.#size) return 0
+        const column = this.#size / (this.#layout.divisor || 1)
+        return Math.max(1, Math.ceil(this.#contentSize() / column - 0.01))
+    }
+    /**
+     * How far the section's content reaches along the pages. Haligtree: for left-to-right pages, measured by what is
+     * drawn (boxes with a width and a height): the white space after a picture ran on into an empty column of its own,
+     * a blank page after a book's cover.
+     */
+    #contentSize() {
+        const side = this.#vertical ? 'height' : 'width'
+        const rootRect = this.document.documentElement.getBoundingClientRect()
+        if (!this.#vertical && !this.#rtl) {
+            let end = -Infinity
+            for (const rect of this.#contentRange.getClientRects())
+                if (rect.width > 0 && rect.height > 0 && rect.right > end) end = rect.right
+            if (end > -Infinity) return end - rootRect.left
+        }
+        const contentRect = this.#contentRange.getBoundingClientRect()
+        // offset caused by column break at the start of the page
+        // which seem to be supported only by WebKit and only for horizontal writing
+        const contentStart = this.#vertical ? 0
+            : this.#rtl ? rootRect.right - contentRect.right : contentRect.left - rootRect.left
+        return contentStart + contentRect[side]
     }
     set overlayer(overlayer) {
         this.#overlayer = overlayer
@@ -442,6 +478,14 @@ export class Paginator extends HTMLElement {
     #touchState
     #touchScrolled
     #lastVisibleRange
+    // Haligtree: two pages packed as a printed book (and Apple Books) packs them. A section that starts on a spread's
+    // right page is laid out with one blank column first (`leadOf`, told by the reader once it has counted the book's
+    // pages); the half of a spread a section leaves empty shows its neighbour's page there, in a second frame (`#side`):
+    // the previous section's last page on the left, or the next one's first page on the right.
+    leadOf = () => 0
+    #layoutNow
+    #side = null
+    #sideAsked = 0
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -500,6 +544,7 @@ export class Paginator extends HTMLElement {
             grid-column: 2 / 5;
             grid-row: 2;
             overflow: hidden;
+            position: relative;
         }
         :host([flow="scrolled"]) #container {
             grid-column: 1 / -1;
@@ -561,7 +606,8 @@ export class Paginator extends HTMLElement {
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
         this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
-        this.addEventListener('load', ({ detail: { doc } }) => {
+        this.addEventListener('load', ({ detail: { doc, side } }) => {
+            if (side) return
             doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
             doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
@@ -585,7 +631,8 @@ export class Paginator extends HTMLElement {
             else if (!backward && selRange.compareBoundaryPoints(Range.END_TO_END, range) > 0)
                 this.next()
         }, 700)
-        this.addEventListener('load', ({ detail: { doc } }) => {
+        this.addEventListener('load', ({ detail: { doc, side } }) => {
+            if (side) return
             let isPointerSelecting = false
             doc.addEventListener('pointerdown', () => isPointerSelecting = true)
             doc.addEventListener('pointerup', () => isPointerSelecting = false)
@@ -643,8 +690,11 @@ export class Paginator extends HTMLElement {
         this.sections = book.sections
         book.transformTarget?.addEventListener('data', ({ detail }) => {
             if (detail.type !== 'text/css') return
-            const w = innerWidth
-            const h = innerHeight
+            // Haligtree: a book's vw and vh are its page's, not the window's: a cover set 98vh tall ran past the page
+            // into a blank one of its own.
+            const page = this.#container.getBoundingClientRect()
+            const w = page.width ? page.width / (this.columnCount || 1) : innerWidth
+            const h = page.height || innerHeight
             detail.data = Promise.resolve(detail.data).then(data => data
                 // unprefix as most of the props are (only) supported unprefixed
                 .replace(/(?<=[{\s;])-epub-/gi, '')
@@ -658,7 +708,7 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
-    #createView() {
+    #createView(index) {
         if (this.#view) {
             this.#view.destroy()
             this.#container.removeChild(this.#view.element)
@@ -666,6 +716,7 @@ export class Paginator extends HTMLElement {
         this.#view = new View({
             container: this,
             onExpand: () => this.#scrollToAnchor(this.#anchor),
+            lead: () => this.leadOf(index),
         })
         this.#container.append(this.#view.element)
         return this.#view
@@ -772,7 +823,8 @@ export class Paginator extends HTMLElement {
         this.#header.replaceChildren(...heads)
         this.#footer.replaceChildren(...feet)
 
-        return { height, width, margin, gap, columnWidth }
+        this.#layoutNow = { height, width, margin, gap, columnWidth, divisor }
+        return this.#layoutNow
     }
     render() {
         if (!this.#view) return
@@ -780,7 +832,104 @@ export class Paginator extends HTMLElement {
             vertical: this.#vertical,
             rtl: this.#rtl,
         }))
+        this.#side?.view.render(this.#layoutNow)
         this.#scrollToAnchor(this.#anchor)
+    }
+    /** Haligtree: which sections start on a spread's right page, by index; the open one laid out again to suit. */
+    setLeads(leadOf) {
+        this.leadOf = leadOf
+        this.render()
+    }
+    /** Haligtree: the spread on screen, for the reader's page numbers: its place in the section and what each half holds. */
+    get spread() {
+        const view = this.#view
+        return {
+            index: this.#index, page: this.page, spreads: this.pages - 2, columns: this.columnCount ?? 1,
+            lead: view?.lead ?? 0, slots: view?.slots ?? 0,
+            side: this.#side?.shown ? (this.#side.which === 'last' ? 'left' : 'right') : null,
+        }
+    }
+    /** What the half a section leaves empty on the spread at `page` should show: a neighbour's page, or nothing. */
+    #sideWant(page) {
+        const view = this.#view
+        if (!view || this.scrolled || this.columnCount !== 2 || this.#vertical || this.#rtl) return null
+        const spreads = this.pages - 2
+        if (page === 1 && view.lead) {
+            const index = this.#adjacentIndex(-1)
+            if (index != null) return { index, which: 'last', page }
+        }
+        if (page === spreads && view.slots % 2 === 1) {
+            const index = this.#adjacentIndex(1)
+            if (index != null && this.leadOf(index)) return { index, which: 'first', page }
+        }
+        return null
+    }
+    #dropSide() {
+        const side = this.#side
+        if (!side) return
+        this.#side = null
+        side.view.destroy()
+        side.wrap.remove()
+        this.sections[side.index]?.unload?.()
+        this.dispatchEvent(new CustomEvent('spread'))
+    }
+    /** The neighbour's page put where it shows: over the empty half of the spread at its page, its own page scrolled to it. */
+    #placeSide() {
+        const side = this.#side
+        if (!side) return
+        const { size } = this
+        const slot = side.which === 'first' ? side.view.lead : side.view.slots - 1
+        const half = side.which === 'first' ? 1 : 0
+        // Laid out other than this spread needs (the count and the layout disagree): nothing shown, never a page twice.
+        side.shown = slot >= 0 && slot % 2 === half
+        Object.assign(side.wrap.style, {
+            left: `${side.page * size}px`, width: `${size}px`,
+            clipPath: half ? 'inset(0 0 0 50%)' : 'inset(0 50% 0 0)',
+            opacity: side.shown ? '1' : '0', pointerEvents: side.shown ? '' : 'none',
+        })
+        side.view.element.style.transform = `translateX(${-(Math.floor(slot / 2) + 1) * size}px)`
+        this.dispatchEvent(new CustomEvent('spread'))
+    }
+    async #updateSide(page = this.page) {
+        const want = this.#sideWant(page)
+        const have = this.#side
+        if (have && want && have.index === want.index && have.which === want.which) {
+            have.page = want.page
+            return this.#placeSide()
+        }
+        const asked = ++this.#sideAsked
+        this.#dropSide()
+        if (!want) return
+        const section = this.sections[want.index]
+        const src = await Promise.resolve(section?.load?.()).catch(() => null)
+        if (asked !== this.#sideAsked || !src || !this.#layoutNow) {
+            if (src) section.unload?.()
+            return
+        }
+        const wrap = document.createElement('div')
+        // Faded in once laid out (a turn into a new chapter loads it after the turn), never popped in.
+        Object.assign(wrap.style, { position: 'absolute', top: '0', height: '100%', overflow: 'hidden', opacity: '0', pointerEvents: 'none', transition: this.hasAttribute('animated') ? 'opacity 160ms cubic-bezier(0.42, 0, 0.58, 1)' : 'none' })
+        const view = new View({ container: this, onExpand: () => this.#placeSide(), lead: () => this.leadOf(want.index) })
+        Object.assign(view.element.style, { position: 'absolute', top: '0', left: '0', height: '100%' })
+        wrap.append(view.element)
+        this.#container.append(wrap)
+        this.#side = { ...want, view, wrap, shown: false }
+        await view.load(src, doc => {
+            if (doc.head) {
+                const $styleBefore = doc.createElement('style')
+                doc.head.prepend($styleBefore)
+                const $style = doc.createElement('style')
+                doc.head.append($style)
+                this.#styleMap.set(doc, [$styleBefore, $style])
+                this.#applyStyles(doc)
+            }
+        }, () => this.#layoutNow)
+        if (this.#side?.view !== view) return
+        this.dispatchEvent(new CustomEvent('create-overlayer', {
+            detail: { doc: view.document, index: want.index, attach: overlayer => view.overlayer = overlayer },
+        }))
+        this.dispatchEvent(new CustomEvent('load', { detail: { doc: view.document, index: want.index, side: true } }))
+        this.#placeSide()
     }
     get scrolled() {
         return this.getAttribute('flow') === 'scrolled'
@@ -952,6 +1101,7 @@ export class Paginator extends HTMLElement {
         }
     }
     async #scrollToPage(page, reason, smooth) {
+        if (this.#view && !this.scrolled) this.#updateSide(page)
         const offset = this.size * (this.#rtl ? -page : page)
         return this.#scrollTo(offset, reason, smooth)
     }
@@ -1005,6 +1155,7 @@ export class Paginator extends HTMLElement {
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
             detail.fraction = (page - 1) / (pages - 2)
             detail.size = 1 / (pages - 2)
+            this.#updateSide(page)
         }
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
     }
@@ -1013,7 +1164,9 @@ export class Paginator extends HTMLElement {
         this.#index = index
         const hasFocus = this.#view?.document?.hasFocus()
         if (src) {
-            const view = this.#createView()
+            this.#sideAsked++
+            this.#dropSide()
+            const view = this.#createView(index)
             const afterLoad = doc => {
                 if (doc.head) {
                     const $styleBefore = doc.createElement('style')
@@ -1100,14 +1253,34 @@ export class Paginator extends HTMLElement {
     async #turnPage(dir, distance) {
         if (this.#locked) return
         this.#locked = true
+        try {
+            await this.#turn(dir, distance, 3)
+        } finally {
+            this.#locked = false
+        }
+    }
+    async #turn(dir, distance, tries) {
         const prev = dir === -1
+        // Haligtree: the neighbour shown in the empty half was this spread's other section. Turning into it, its own
+        // first (or last) spread holds the same two pages: the turn goes on to the spread after, as a book's would.
+        const seen = this.#side?.shown ? { index: this.#side.index, which: this.#side.which } : null
         const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-        if (shouldGo) await this.#goTo({
-            index: this.#adjacentIndex(dir),
-            anchor: prev ? () => 1 : () => 0,
-        })
+        let again = false
+        if (shouldGo) {
+            const index = this.#adjacentIndex(dir)
+            const repeats = seen && seen.index === index && seen.which === (prev ? 'last' : 'first')
+            await this.#goTo({
+                index,
+                anchor: !repeats ? (prev ? () => 1 : () => 0) : () => {
+                    const spreads = this.pages - 2
+                    if (!prev) return spreads > 1 ? 1 / (spreads - 1) : (again = true, 0)
+                    if (this.#view.slots % 2 === 0) return 1
+                    return spreads > 1 ? (spreads - 2) / (spreads - 1) : (again = true, 1)
+                },
+            })
+        }
+        if (again && tries > 0) return this.#turn(dir, distance, tries - 1)
         if (shouldGo || !this.hasAttribute('animated')) await wait(100)
-        this.#locked = false
     }
     async prev(distance) {
         return await this.#turnPage(-1, distance)
@@ -1134,19 +1307,31 @@ export class Paginator extends HTMLElement {
             index: this.#index,
             overlayer: this.#view.overlayer,
             doc: this.#view.document,
-        }]
+        }, ...(this.#side?.view.document ? [{
+            index: this.#side.index,
+            overlayer: this.#side.view.overlayer,
+            doc: this.#side.view.document,
+            side: true,
+        }] : [])]
         return []
     }
-    setStyles(styles) {
-        this.#styles = styles
-        const $$styles = this.#styleMap.get(this.#view?.document)
-        if (!$$styles) return
+    #applyStyles(doc) {
+        const $$styles = this.#styleMap.get(doc)
+        if (!$$styles) return false
+        const styles = this.#styles
         const [$beforeStyle, $style] = $$styles
         if (Array.isArray(styles)) {
             const [beforeStyle, style] = styles
             $beforeStyle.textContent = beforeStyle
             $style.textContent = style
-        } else $style.textContent = styles
+        } else $style.textContent = styles ?? ''
+        return true
+    }
+    setStyles(styles) {
+        this.#styles = styles
+        const side = this.#side?.view
+        if (side?.document && this.#applyStyles(side.document)) side.document.fonts?.ready?.then(() => this.#side?.view === side && side.expand())
+        if (!this.#applyStyles(this.#view?.document)) return
 
         // NOTE: needs `requestAnimationFrame` in Chromium
         requestAnimationFrame(() => {
@@ -1162,6 +1347,7 @@ export class Paginator extends HTMLElement {
     destroy() {
         // Haligtree: it watches its container, not itself; unobserving itself left a closed view re-laying a page it no longer had.
         this.#observer.disconnect()
+        this.#dropSide()
         this.#view.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()
