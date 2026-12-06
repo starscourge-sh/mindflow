@@ -14,11 +14,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 Since the evening: the digest paper's creases softened and grained (e38d1adcb); the panel over the page closes on
 ⌘W before the tab (b3e98172e) and asks first, as Arc's: its × turns into a deep red grained "Confirm", a second press
 closes, Esc still closes at once (9bd05077a, bca67629b); with a menu open over it, ⌘W closes the menu (7de9a9775).
-Force click: it looked only for rows and links, so Home's cards (data-drag-open) opened nothing; a force click on a
-card is now its ⇧⌥-click (ac635666c). The Mac's Look Up came too (the Home picture full screen) with a right-click menu:
-native/glass.mm now also keeps the Look Up event (NSEventTypeQuickLook) from a claimed press, and the page ignores a
-menu on the same press (3b7ee5071). The temporary force-click log is gone (grep FORCE-DIAG: none). A test can fake the
-force click (main sends force:click) but not Look Up or the menu: **the owner tries it by hand after a restart.**
+Force click (final, ce4d72459): a card on Home or a book's cover opens over the page as ⇧⌥-click does (lib/split.ts
+`armOver`, then the card's own click), the book at the page its cover shows. The earlier fakes (ac635666c, a made-up
+⇧⌥ press Radix read as a finger held down, so the card's menu came after 700 ms and the next click shut the panel;
+3b7ee5071, a Look Up guard) are gone; native/glass.mm is back as it was. hero.ts skips its grow while an open is armed
+(`goingElsewhere`), since the grow ran the open after the arm had lapsed. peek-panel 22/0; the held press is checked.
+The sidebar on the right is drawn there from the first frame (db5044d81): its side is kept in localStorage
+('sidebar-side'), as the theme is. A task's dates are one "When" group, "Do it" and "Due" (7da0b81bc); the date
+picker's quick moves are the task menu's "When" tiles, eight four across, opened beside the panel, never scrolling
+(04129f2ed); the time list hangs at its field's width, never under 160px (ac78fffbc). Maybe is a hold (held_at), not a
+later list: read it from `heldAt`, never `bucket(task) === 'someday'` (always false). task-span 27/0, box-task-parity 14/0.
 Quick capture kept open goes to the far corner on any click that takes its focus, not only a click close by; a key
 taking the focus still leaves it (5bdcb1871). No probe can make that click; box-place 5/0, small-window 61/0.
 
@@ -37,7 +42,7 @@ Merged today after the morning: goals (e4d56927f), the Journal as a page about y
 as a marquee (50d8c0a91), the folder tab fix (7c4008f02), readers (EPUB sheets, contents jump, PDF picking band,
 gg/G in a book: 373fda41f, 22e58350f), Tasks (More… picker, spans, fling bounce, pill width, slow carry: 5a1271e36).
 Merged too: the peek panel ("Open over the page", force click; over-page), its row in lib/open-ways.ts. peek-panel 14/0.
-Force click needs the dev app restarted (main process and native/glass.mm changed); the owner must try it by hand. Open owner questions: the Hamlet countdown under the
+Open owner questions: the Hamlet countdown under the
 Journal's painting, Home or stay; the confetti licence.
 - VirtualList rows are `flow-root` now (a row's margins stay inside the measured box); sortable treats a hand slower
   than 140 px/s as resting, so places open while carrying slowly.
