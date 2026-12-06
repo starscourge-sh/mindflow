@@ -45,9 +45,9 @@ and "6 Dec, after midnight").
   default layout; "One page" and "Two pages" turned stay, packed like Apple Books). No turn on edge clicks; Space
   stops at every page; p. N names the page at the top of the screen; the book's own type and colours; contents rows
   open on the page they say; Details' "Last page read" follows. epub-reader 19/0.
-- The Week digest's "Your one goal for next week?" makes a task across next week (one bar on the Calendar), with an
+- The Week digest's "Your one thing for next week?" makes a task across next week (one bar on the Calendar), with an
   optional "Part of:" goal (tasks.goal_id; the goal's page lists its "Steps"); month and year digests still make a goal.
-  A task's date picker offers "Make it a goal" past two weeks. Helper W, 6 Dec; qa/wrap-book has the step, not yet run.
+  A task's date picker offers "Make it a goal" past two weeks. Helper W, 6 Dec, merged; wrap-book 29/0, tasks-drag 28/0.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
