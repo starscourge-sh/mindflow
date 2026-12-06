@@ -124,6 +124,14 @@ try {
     await write('Sent with two lines\nand opened again at once')
     await page.keyboard.press('Meta+Enter')
   }, async () => {}, 10)
+  if (!only.length || only.includes('two lines sent, opened again at once')) {
+    // A power user sends the moment they stop typing (the owner, 6 Dec: Home offered "A draft in quick capture" of a
+    // note already in the Inbox): the box let go handed its last half second of typing back as the draft.
+    await wait(900)
+    const draft = await page.evaluate(() => localStorage.getItem('capture-draft') ?? '')
+    const left = await page.$eval(EDITOR, (one) => one.textContent.trim()).catch(() => '?')
+    check('sent straight after typing: kept once, never back as a draft', !draft.includes('opened again at once') && !left.includes('opened again at once'), `draft ${draft.slice(0, 80)}, editor "${left}"`)
+  }
   await reopen('two lines left over an hour', async () => {
     await write('Left for an hour\nwith a second line')
     // Kept as a draft once the typing pauses.

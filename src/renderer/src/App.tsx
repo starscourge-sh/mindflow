@@ -2831,7 +2831,11 @@ export default function App(): React.JSX.Element {
               onTag={(tag) => (chime('open'), window.api.openInHome('tag', tag))}
               onChange={(doc, editor) => {
                 // The editor typed into is the one kept, even if it was made without a word to onReady.
-                if (editorRef.current !== editor && editor !== retired.current && !editor.isDestroyed) editorRef.current = editor
+                // The editor let go (sent, set aside) hands on its last half second of typing as it goes: those words are
+                // already kept or put away, never the box's again. Taken, a note sent straight after typing came back as
+                // "A draft in quick capture" though it was in the Inbox (the owner, 6 Dec).
+                if (editor === retired.current) return
+                if (editorRef.current !== editor && !editor.isDestroyed) editorRef.current = editor
                 if (editing?.id !== editingNow.current) return words.save(doc, editor)
                 setBody(doc)
                 // The kind follows the wording of the first line until you
