@@ -48,6 +48,15 @@ and "6 Dec, after midnight").
 - The Week digest's "Your one thing for next week?" makes a task across next week (one bar on the Calendar), with an
   optional "Part of:" goal (tasks.goal_id; the goal's page lists its "Steps"); month and year digests still make a goal.
   A task's date picker offers "Make it a goal" past two weeks. Helper W, 6 Dec, merged; wrap-book 29/0, tasks-drag 28/0.
+- Goals and tasks, 6 Dec (Helper G, branch helper-g-goals): a task's "Goal" row and "Part of a goal" in its menu
+  (task-goal.tsx); a goal's page logs its steps' work (step done, thought, session; read from the tasks, main
+  `goal:trail`) and says "N steps, M done"; every digest has "Your goals" (main `goals:attention`), the untouched set
+  apart with “Keep it” and “Give it up”; confetti over the whole screen when a goal is made (the glow window,
+  confetti.tsx, @lottiefiles/dotlottie-web; skipped under QA_AWAY); the digest's banner stays until the pages cover
+  it; the digest's pages lie on crumpled paper that steps 10 times a second (lib/crumple.ts, drawn once per opening).
+  Not built: a goal's mark on the Calendar's due day (the owner liked "a goal shows only as a mark on its due day,
+  never a bar"; today goals never show there). The confetti file's manifest names LottieFiles as author and has no
+  licence line: confirm its licence before selling.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).

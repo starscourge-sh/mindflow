@@ -8,6 +8,7 @@ import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
+import { crumpleFrames, crumpleKept } from '@/lib/crumple'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
@@ -638,6 +639,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const ink = PAGES[useSurface()]
   // While the pages are open, the corner's cards wait (main's showNudge), so nothing sits over them.
   useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
+  // The crumpled paper is drawn while the arrival plays, so the first page has it from its first frame.
+  useEffect(() => void crumpleFrames().catch(() => undefined), [])
 
   // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in
   // the story's voice (main/wrap-lines.ts); without it, or when its line fails the check (main hands back the plain
@@ -1162,7 +1165,7 @@ const launchFrom = (from?: WrapFrom): { x: number; y: number; scale: number; far
 const CLOSE_HINT = 'haligtree:wrap-close-hint'
 
 /** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
-const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
+const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity, '--wp-crumple': ink.crumple } as CSSProperties)
 
 /** "Your November, wrapped", "Your 2026, wrapped", "Your week, wrapped". */
 /** The span as a file name says it: "23 to 29 Nov 2026", "30 Nov to 6 Dec 2026", "November 2026", "2026". */
@@ -1258,6 +1261,26 @@ type SheetProps = {
   /** The date stamp is pressed on this many seconds in (the opening only); otherwise it is simply there. */
   thump?: number
 }
+/**
+ * The page's paper, crumpled and breathing in stop motion (the owner, 6 Dec, Vox's crumpled paper; lib/crumple.ts): our
+ * own five sheets, laid in "soft light" so their folds crease the page's own colour, light or dark, quietly under the
+ * words. Comes in with a fade once drawn; goes with the page.
+ */
+function Crumple(): React.JSX.Element | null {
+  const [frames, setFrames] = useState(crumpleKept)
+  useEffect(() => {
+    if (frames) return
+    let live = true
+    void crumpleFrames().then((made) => live && setFrames(made), () => undefined)
+    return () => void (live = false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!frames) return null
+  return (
+    <div aria-hidden data-wrap-crumple className="pointer-events-none absolute inset-0 animate-in fade-in duration-500" style={{ mixBlendMode: 'soft-light', opacity: 'var(--wp-crumple)' as unknown as number }}>
+      {frames.map((src, n) => <div key={n} data-crumple-frame={n} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${src})`, animationDelay: `${-n * 0.1}s` }} />)}
+    </div>
+  )
+}
 function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump }: SheetProps): React.JSX.Element {
   const field = grid === 'quad'
     ? { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px)', backgroundSize: '16px 16px' }
@@ -1268,6 +1291,7 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
     <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
       {/* The notebook page is the card itself, edge to edge: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
       <div data-wrap-paper className="absolute inset-0 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)' }}>
+        <Crumple />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
         <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
