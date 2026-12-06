@@ -292,6 +292,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
 
   // A file asked for by name (⌘K), just added, or already here when added again: the keys on that tile, in view, whatever was narrowing the page.
   const [showing, setShowing] = useState<string | null>(takeMediaFile)
+  const [bookAsked, setBookAsked] = useState<{ src: string } | null>(null)
   useEffect(() => {
     const on = (event: Event): void => setShowing((event as CustomEvent<string>).detail)
     window.addEventListener('haligtree:media-file', on)
@@ -314,6 +315,8 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     setShowing(null)
     takeMediaFile()
     setCursor(shown.indexOf(one))
+    // A book's "Show details": the Library's panel on it.
+    if (one.kind === 'pdf') setBookAsked({ src: one.src })
     if (playWhenShown === one.src) {
       playWhenShown = null
       requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-media][data-src="${CSS.escape(one.src)}"] [data-sound-play]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }))))
@@ -475,7 +478,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         // The box goes in the shelf's own column, over the kinds as on every other tab: put over the library, it was a
         // row of the page's docked layout, as wide as the page, and stayed there over the shelf.
         // Reading holds the documents too (Word, Pages, a spreadsheet): under the books, as files, each opening as it does elsewhere.
-        <PdfLibrary query={query} top={<>{addBox}{kinds}</>} files={all} only={unlinkedOnly ? shown.map((one) => one.src) : undefined} keys={!putting} onPut={(srcs) => setPutting(all.filter((one) => srcs.includes(one.src)))}
+        <PdfLibrary asked={bookAsked} query={query} top={<>{addBox}{kinds}</>} files={all} only={unlinkedOnly ? shown.map((one) => one.src) : undefined} keys={!putting} onPut={(srcs) => setPutting(all.filter((one) => srcs.includes(one.src)))}
           below={papers.length > 0 && (
             <section data-reading-documents className="mt-8 flex flex-col gap-2">
               <h3 className="text-body font-medium text-foreground">Documents</h3>

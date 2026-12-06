@@ -8,7 +8,7 @@ import { assetsDir } from './pictures'
 import { fetchOutside, unreached } from './outside'
 import { ask as askSite, Resting } from './free-sites'
 import type { DatabaseSync } from 'node:sqlite'
-import { LABEL, bookStamp, database } from './captures'
+import { LABEL, bookStamp, changed, database } from './captures'
 import { ask } from './reader'
 import { PDF_TITLES as TITLES, fileLink } from './find-files'
 import { HUES } from './books'
@@ -121,6 +121,16 @@ export function registerPdfHighlights(): void {
     // The furthest page each day, for your pace (pace.ts).
     db.prepare('insert into pdf_days (src, day, furthest) values (?, ?, ?) on conflict (src, day) do update set furthest = max(furthest, excluded.furthest)').run(src, localDay(), Math.min(page as number, pages as number))
     return true
+  })
+  // "Mark as finished" from a book's menu: its place put on its last page (or back on `page`, for Undo), so it leaves
+  // Continue reading. Never counted as pages read today: your pace (pdf_days) is only what you really read.
+  ipcMain.handle('haligtree:pdf:finished', (_event, src: unknown, page: unknown) => {
+    const row = db.prepare('select page, pages from pdf_reading where src = ?').get(String(src ?? '')) as { page: number; pages: number } | undefined
+    if (!row) return null
+    const next = Number.isInteger(page) && (page as number) >= 1 ? Math.min(page as number, row.pages) : row.pages
+    db.prepare('update pdf_reading set page = ? where src = ?').run(next, String(src))
+    changed()
+    return row.page
   })
   // The ribbon laid in a book by hand: where you mean to come back to, which wins over the page kept as you read.
   // A PDF's by its page; an article's (src its link, page 0) by its paragraph, counted from the top, and that

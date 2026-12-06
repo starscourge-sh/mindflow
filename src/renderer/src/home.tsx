@@ -78,6 +78,7 @@ import { askFolder, folders, useFolderOf, useFolders, type FolderKind } from '@/
 import { Check, FolderOpen } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
+import { PutBookPicker } from './components/pdf/put-book'
 import { hoverNote } from './components/haligtree/note-preview'
 import { groups, isFolder, useGroups } from '@/lib/groups'
 import { SourcePageView, SourcesView } from './components/haligtree/source-page'
@@ -2504,6 +2505,7 @@ export function Home(): React.JSX.Element {
       <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster /></div>
       <ExportPreview />
       <WordNetSheet />
+      <PutBookPicker />
       <FolderPicker onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
       <SubtaskPicker />
       <TaskDateAt />

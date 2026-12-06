@@ -5,7 +5,7 @@ import { ProgressBar } from "@/components/haligtree/progress-bar"
 import { BookOpen } from "lucide-react"
 import { call, useLive } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
-import { openPdf } from "./pdf-reader"
+import { isEpub, openPdf, pdfFocus } from "./pdf-reader"
 import { pdfCover, usePdfCover } from "./pdf-cover"
 import { scrubbedPage } from "./pdf-peek"
 import { PictureRow } from "@/components/haligtree/picture-row"
@@ -13,12 +13,13 @@ import { BookMap, InYourNotes, PageBar, inNotes, useCitedRead } from "./book-lin
 import { BookHead, BookInfo, readLibrary, type Book } from "./book-head"
 import { BackToTop, Grows, MoreBelow } from "@/components/haligtree/ui"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
-import { canSplit, useHere } from "@/lib/split"
-import { binFiles } from "@/lib/media-files"
+import { canSplit, openNewTab, useHere } from "@/lib/split"
+import { openOver } from "@/lib/over-page"
+import { binFiles, showMediaFile } from "@/lib/media-files"
 import { useSelectAll } from "@/lib/select-all"
 import { usePicking } from "@/lib/pick-range"
 import { menuOpen } from "@/lib/menu-keys"
-import { typing } from "@/components/haligtree/ui"
+import { refuse, toast, typing } from "@/components/haligtree/ui"
 import type { Media } from "../../../../main/media"
 import { num, plural } from "../../../../main/dates"
 import { quoted } from '../../../../main/clip'
@@ -46,7 +47,7 @@ export const REST = 150
 /** Books few enough that the shelf shows them all at a glance. */
 const FEW = 4
 
-export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /** What sits under the shelf (Reading's documents). */ below?: React.ReactNode; /** Off while something over the page has the keys. */ keys: boolean; query: string; /** Only these books ("Unlinked"), when given. */ only?: string[]; /** What sits over the shelf (the kinds), scrolling with it. */ top: React.ReactNode; /** Media's own record of each file, for what notes hold it. */ files: Media[]; /** "Put in a note…", for these books. */ onPut: (srcs: string[]) => void }): React.JSX.Element {
+export function PdfLibrary({ asked, query, top, below, files, onPut, keys, only }: { /** A book asked for from its menu elsewhere ("Show details"): the panel on it, in view. */ asked?: { src: string } | null; /** What sits under the shelf (Reading's documents). */ below?: React.ReactNode; /** Off while something over the page has the keys. */ keys: boolean; query: string; /** Only these books ("Unlinked"), when given. */ only?: string[]; /** What sits over the shelf (the kinds), scrolling with it. */ top: React.ReactNode; /** Media's own record of each file, for what notes hold it. */ files: Media[]; /** "Put in a note…", for these books. */ onPut: (srcs: string[]) => void }): React.JSX.Element {
   const all = useLive(readLibrary, [] as Book[])
   const books = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -67,6 +68,11 @@ export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /*
   const restOn = (src: string): void => (clearTimeout(resting.current), void (resting.current = window.setTimeout(() => setChosen(src), REST)))
   const restOff = (): void => clearTimeout(resting.current)
   const book = books.find((one) => one.src === chosen) ?? null
+  useEffect(() => {
+    if (!asked) return
+    setChosen(asked.src)
+    document.querySelector(`[data-book="${CSS.escape(asked.src)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  }, [asked])
   // Picking on the shelf, as on every list: ⌘-click and ⇧-click add, ⌘A takes them all, ⌫ bins (the book in the panel, with nothing picked), Esc lets go.
   const here = useHere()
   const order = useMemo(() => books.map((one) => one.src), [books])
@@ -88,10 +94,10 @@ export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /*
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
   }, [here])
-  const free = (src: string): boolean => !files.find((one) => one.src === src)?.uses.length
+  const held = (src: string): number => files.find((one) => one.src === src)?.uses.length ?? 0
   const menuOf = (one: Book): RowItem[] => {
     if (picked.includes(one.src) && picked.length > 1) {
-      const going = picked.filter(free).length
+      const going = picked.filter((src) => !held(src)).length
       return [
         { label: `Put ${num(picked.length)} in a note…`, run: () => onPut(picked) },
         "separator",
@@ -100,7 +106,7 @@ export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /*
         { label: "Clear the selection", about: "list", keys: "esc", run: () => setPicked([]) }
       ]
     }
-    return [...bookMenu(one), { label: "Put in a note…", run: () => onPut([one.src]) }, "separator", free(one.src) && { label: "Move to the Bin", keys: "⌫", danger: true, run: () => toBin([one.src]) }]
+    return bookMenu(one, { details: () => (chime("tap"), restOff(), setChosen(one.src)), put: () => onPut([one.src]), held: held(one.src) })
   }
   // At its ribbon, else where you left off, else the first; a click on a scrubbed cover gives its page.
   const open = (one: Book, page = one.ribbon ?? one.page): void => {
@@ -183,11 +189,59 @@ export function PdfLibrary({ query, top, below, files, onPut, keys, only }: { /*
   )
 }
 
-/** A book's right-click menu, on the shelf and in Continue reading. */
-export function bookMenu(one: Book): RowItem[] {
+/** "Put in a note…" asked away from the Library: heard by put-book.tsx's picker, mounted once in the main window. */
+export const PUT_BOOK = "haligtree:put-book"
+
+/** The page a book opens at: its ribbon when one is laid, else where you left off. */
+const resumeAt = (one: Book): number | undefined => one.ribbon ?? one.page ?? undefined
+
+/** "Copy link": a link to the book itself, pasted as its title; followed, it opens where you left off (no page in it). */
+function copyBookLink(one: Book): void {
+  const href = `${one.src}#name=${encodeURIComponent(one.name)}`
+  const title = titleOf(one)
+  const html = `<a href="${href.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">${title.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</a>`
+  void navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([`[${title}](${href})`], { type: "text/plain" }) })])
+    .then(() => (chime("copy"), toast("Copied a link to the book: paste it into any note")), () => refuse("Could not copy the link", "error"))
+}
+
+/** "Mark as finished": its place on its last page, so it leaves Continue reading; Undo puts it back where it was. */
+function markFinished(one: Book): void {
+  void call<number | null>("pdf:finished", one.src).then((was) => {
+    if (was == null) return refuse(`${quoted(titleOf(one), 41)} has no place kept yet. Open it first`)
+    chime("done")
+    toast(`Marked ${quoted(titleOf(one), 41)} as finished`, () => void call("pdf:finished", one.src, was).then(() => chime("undo")))
+  })
+}
+
+/**
+ * A book's one right-click menu, wherever a book shows: the Library's shelf, Continue reading (Home's and the
+ * Library's), search, Recent and the sidebar (side-menu.tsx `useFullMenu`). As Apple Books has it: on at your place,
+ * then the other ways in, what you can do with the book, and its link, the Bin last. `details`: show it in the
+ * Library's panel (the Library passes its own; elsewhere the Library opens on it). `put`: the Library's own picker.
+ * `held`: how many notes hold it, when known; such a book stays, and its Bin line says why.
+ */
+export function bookMenu(one: Book, { details, put, held }: { details?: () => void; put?: () => void; held?: number } = {}): RowItem[] {
+  const at = resumeAt(one)
+  const focus = pdfFocus(one.src, one.name)
+  const there = at && at > 1
   return [
-    { label: one.ribbon ? `Continue at your ribbon, p. ${labelFor(one.src, one.ribbon)}` : one.page ? `Continue at p. ${labelFor(one.src, one.page)}` : "Open", keys: "↵", run: () => (chime("open"), openPdf(one.src, one.name, one.ribbon ?? one.page ?? undefined)) },
-    canSplit() && { label: "Open to the side", run: () => (chime("open"), openPdf(one.src, one.name, one.ribbon ?? one.page ?? undefined, undefined, true)) }
+    { label: one.ribbon ? `Continue at your ribbon, p. ${labelFor(one.src, one.ribbon)}` : there ? `Continue at p. ${labelFor(one.src, at)}` : "Open", keys: "↵", run: () => (chime("open"), openPdf(one.src, one.name, at)) },
+    { island: "Open", rows: [
+      // An EPUB keeps its place by its words, never a page number: page 1 would not move it, so it is not offered.
+      !!there && !isEpub(one.src) && { label: "Start from the beginning", run: () => (chime("open"), openPdf(one.src, one.name, 1)) },
+      canSplit() && { label: "Open over the page", keys: "⇧⌥-click", run: () => openOver("pdf", focus, document.querySelector(`[data-id="${CSS.escape(one.src)}"]`), at ? String(at) : undefined) },
+      canSplit() && { label: "Open in a new tab", keys: "⌘-click", run: () => openNewTab("pdf", focus, at ? String(at) : undefined) },
+      canSplit() && { label: "Open to the side", keys: "⌥-click", run: () => (chime("open"), openPdf(one.src, one.name, at, undefined, true)) }
+    ] },
+    { island: "This book", rows: [
+      { label: "Show details", hint: "Its panel in the Library", run: details ?? (() => (chime("open"), showMediaFile(one.src))) },
+      // Its picker is the main window's (put-book.tsx): a note's own window has none.
+      (put || canSplit()) && { label: "Put in a note…", run: put ?? (() => window.dispatchEvent(new CustomEvent(PUT_BOOK, { detail: { one, title: titleOf(one) } }))) },
+      !!one.page && !!one.pages && one.page < one.pages && { label: "Mark as finished", hint: "Off Continue reading", run: () => markFinished(one) }
+    ] },
+    { island: "Share", rows: [{ label: "Copy link", hint: "Paste it into any note to link to this book", run: () => copyBookLink(one) }] },
+    "separator",
+    { label: "Move to the Bin", keys: "⌫", danger: true, disabled: !!held, hint: held ? `${plural(held, "note")} ${held === 1 ? "holds" : "hold"} it: take it out ${held === 1 ? "of that note" : "of them"} first` : undefined, run: () => void binFiles([one.src]) }
   ]
 }
 

@@ -116,6 +116,28 @@ try {
       console.log(`  under "Continue reading": ${JSON.stringify(under)}`)
       const line = under.find((one) => /\bp\. /.test(one)) ?? ''
       check('Books: under "Continue reading", the page and the day to finish by never run together', !!line && !/\d Done by/.test(line) && (!/Done by/.test(line) || / · Done by/.test(line)), line)
+      // An everyday reader right-clicks a book on Home and finds the same full menu as in the Library (pdf-library.tsx
+      // bookMenu): in islands, ending “Copy link” then “Move to the Bin”, never the two bare lines it once had.
+      const going = await h.evaluate(() => [...document.querySelectorAll('[data-book]')].find((one) => /p\. \d/.test(one.textContent) || one.querySelector('[role="progressbar"], .pdf-book-progress'))?.getAttribute('data-book') ?? null)
+      const lines = async () => (await menuRows()).map((row) => row.replace(/\s*(↵|⌫|[⇧⌥⌘]+-click).*$/, '').replace(/(Paste it|Its panel|Off Continue).*$/, '').trim())
+      await h.locator(going ? `[data-book="${going}"]` : '[data-book]').first().click({ button: 'right' })
+      await wait(400)
+      const shelfMenu = await lines()
+      const islands = await h.$$eval('[role="menu"] [data-menu-group]', (all) => all.map((one) => one.getAttribute('data-menu-group')))
+      await h.keyboard.press('Escape'); await wait(300)
+      await go('home'); await wait(1500)
+      const row = h.locator('[data-continue-reading] [data-reading-row]').first()
+      await row.scrollIntoViewIfNeeded(); await wait(600)
+      const box = await row.boundingBox()
+      await h.mouse.click(box.x + 70, box.y + box.height * 0.4, { button: 'right' })
+      await wait(400)
+      const homeMenu = await lines()
+      await h.keyboard.press('Escape'); await wait(300)
+      console.log(`  a book's menu, Library: ${JSON.stringify(shelfMenu)} in ${JSON.stringify(islands)}; Home: ${JSON.stringify(homeMenu)}`)
+      const same = (a, b) => a.slice(1).join('|') === b.slice(1).join('|')
+      check('Books: a right-click on Home finds the Library\'s full menu, in islands, ending “Copy link” then “Move to the Bin”',
+        homeMenu.length >= 6 && islands.length >= 2 && same(homeMenu, shelfMenu) && homeMenu.slice(-2).join('|') === 'Copy link|Move to the Bin', `Home ${homeMenu.join(' | ')} / Library ${shelfMenu.join(' | ')}`)
+      await go('media'); await wait(1200)
     }
   }
 
