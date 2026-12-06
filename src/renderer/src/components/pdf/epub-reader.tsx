@@ -180,7 +180,7 @@ function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_C
   r.setAttribute("max-column-count", String(reading.pages))
   // Each page fills its half of the sheet, as Apple Books lays it: a line kept to a comfortable length only once a
   // page would pass 1,000px (a very wide window), where 640px left a third of a wide sheet empty.
-  // Scrolled, the words run in one column of a comfortable length down a sheet as wide as a PDF's page.
+  // Scrolled, the words run in one column of a comfortable length down sheets as wide as a PDF's pages.
   r.setAttribute("max-inline-size", reading.scroll ? "760px" : "1000px")
   // Two pages side by side (when asked for) once each can be 440px wide.
   r.setAttribute("min-inline-size", "440px")
@@ -204,9 +204,9 @@ const leadsOf = (count: Count): ((index: number) => number) => {
   const starts = startsOf(count)
   return (index) => (count.columns === 2 ? (starts[index] ?? 0) % 2 : 0)
 }
-// "scroll3": a scrolled chapter's pages are counted by its words (its margins never a page of their own), from its very
-// top; counts kept the old ways are not reused.
-const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll3" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
+// "scroll4": a scrolled chapter's pages are its sheets as drawn (a sheet the desk's height less its inset, lines never
+// cut by its edge); counts kept the old ways are not reused.
+const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll4" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
 const COUNTS = "epub-counts"
 const keptCount = (key: string): Count | null => {
   try {
@@ -529,6 +529,10 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           if (!live) return
           const doc = quiet.renderer.getContents().find((one) => one.index === index)?.doc
           await doc?.fonts?.ready
+          // Its pictures in too: a cover counted before it came in was counted at another size than it is drawn.
+          await Promise.all([...(doc?.images ?? [])].map((one) => one.decode().catch(() => undefined)))
+          // Two frames: the chapter's new height is measured after the first frame's layout.
+          await new Promise(requestAnimationFrame)
           await new Promise(requestAnimationFrame)
           if (!live) return
           const spread = quiet.renderer.spread
@@ -542,7 +546,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
             // Scrolled, its page down the chapter, counted from the chapter's top as the reader counts it; paged, its column.
             const frame = doc.defaultView?.frameElement
             const above = frame ? frame.getBoundingClientRect().top - (frame.parentElement?.getBoundingClientRect().top ?? 0) : 0
-            const slot = spread.flow === "scrolled" ? Math.floor(((box?.top ?? 0) + above) / quiet.renderer.size) : Math.floor(((box?.left ?? 0) + 1) / column)
+            const slot = spread.flow === "scrolled" ? Math.floor(((box?.top ?? 0) + above) / quiet.renderer.pitch) : Math.floor(((box?.left ?? 0) + 1) / column)
             at[one.href] = [index, Math.max(0, Math.min(spread.slots - 1, slot))]
           })
         }
@@ -645,7 +649,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const slot = Math.min(to - starts[index], count.cols[index] - 1) + leadsOf(count)(index)
     const spread = Math.floor(slot / Math.max(1, count.columns)) + 1
     // Scrolled, its place down the chapter's long page.
-    if (r.spread.flow === "scrolled") return void r.goTo({ index, anchor: () => Math.min(1, ((to - starts[index]) * r.size) / Math.max(1, r.viewSize)) })
+    if (r.spread.flow === "scrolled") return void r.goTo({ index, anchor: () => Math.min(1, ((to - starts[index]) * r.pitch) / Math.max(1, r.viewSize)) })
     void r.goTo({ index, anchor: () => (r.pages - 2 > 1 ? (spread - 1) / (r.pages - 3) : 0) })
   }
   const goTo = (target: string): void => void view.current?.goTo(target)
@@ -680,7 +684,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       // Measured from the chapter's top, its margin above the words included, as the renderer counts its pages.
       const frame = doc.defaultView?.frameElement
       const above = frame ? frame.getBoundingClientRect().top - (frame.parentElement?.getBoundingClientRect().top ?? 0) : 0
-      return Math.max(1, Math.min(pages, starts[index] + Math.max(0, Math.floor((box.top + above) / r.size))))
+      return Math.max(1, Math.min(pages, starts[index] + Math.max(0, Math.floor((box.top + above) / r.pitch))))
     }
     const column = r.size / Math.max(1, r.spread.columns)
     const slot = Math.max(0, Math.floor((box.left + 1) / column))

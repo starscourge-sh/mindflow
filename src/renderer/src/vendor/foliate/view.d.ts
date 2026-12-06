@@ -48,6 +48,10 @@ export type Paginator = HTMLElement & {
   remark(): void
   nudge(dy: number): void
   readonly viewSize: number
+  /** Haligtree: how far one page reaches down the long page, scrolled (a sheet and the gap after it); paged, `size`. */
+  readonly pitch: number
+  /** Haligtree, scrolled: the sheets on screen, where the window draws them (for the reader's probe). */
+  readonly sheetsShown: { left: number; top: number; width: number; height: number; page: number | null }[]
   next(distance?: number): Promise<void>
   prev(distance?: number): Promise<void>
   /** Haligtree: the spread on screen: its section, its place there, and what each half holds. */

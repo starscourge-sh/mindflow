@@ -7,7 +7,9 @@
 // Details lists it. The contents take them to the last fable on the page its row says, and a link to the highlight's
 // place (as a note keeps one) opens the book on its page again. Real pointer and keys throughout; the book's own page
 // lives in a frame, found by its blob: address.
-// The book is made here: three short chapters of Aesop's fables (public domain), zipped as an EPUB 3 with fflate.
+// In Scroll (the layout a book opens in), the cover and the page after it are two sheets with the desk between them, as
+// a PDF's pages are, and one throw of the wheel past the cover lands the bar on p. 2.
+// The book is made here: a cover and three short chapters of Aesop's fables (public domain), zipped as an EPUB 3 with fflate.
 //   qa/run-one.sh out-x epub-reader            QA_SHOTS=/tmp/shots for light and dark frames
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,7 +31,9 @@ function makeBook(path) {
   const files = {
     mimetype: [strToU8('application/epub+zip'), { level: 0 }],
     'META-INF/container.xml': strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
-    'OEBPS/content.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">aesop-qa</dc:identifier><dc:title>Fables of Aesop</dc:title><dc:creator>Aesop</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-05T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${FABLES.map((_, n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${FABLES.map((_, n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`),
+    'OEBPS/content.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">aesop-qa</dc:identifier><dc:title>Fables of Aesop</dc:title><dc:creator>Aesop</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-05T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" properties="svg"/>${FABLES.map((_, n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="cover"/>${FABLES.map((_, n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`),
+    // A cover as a shop's book has one: a picture set to fill the screen's height (98vh), alone in its file.
+    'OEBPS/cover.xhtml': strToU8('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Cover</title></head><body style="margin:0;text-align:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" style="height:98vh"><rect width="600" height="900" fill="#7a4a1c"/><text x="300" y="450" font-size="64" text-anchor="middle" fill="#f4ecdb">AESOP</text></svg></body></html>'),
     'OEBPS/nav.xhtml': strToU8(`<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${FABLES.map(([title], n) => `<li><a href="c${n}.xhtml">${title}</a></li>`).join('')}</ol></nav></body></html>`),
     ...Object.fromEntries(FABLES.map((one, n) => [`OEBPS/c${n}.xhtml`, strToU8(chapter(one, n))])),
   }
@@ -43,7 +47,16 @@ makeBook(file)
 const c = await sandbox({ width: 1440, height: 900 })
 const { h, v, go } = c
 const pageNow = () => h.evaluate(() => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page') ?? 0))
-const bookFrame = () => h.frames().find((one) => one.url().startsWith('blob:'))
+/** The chapter's page on screen: a frame of the book's (blob:) with words in it, under the middle of the sheet. */
+const bookFrame = async () => {
+  const sheet = await h.locator('[data-epub-pages]').boundingBox()
+  for (const one of h.frames()) {
+    if (!one.url().startsWith('blob:') || !(await one.locator('p').count().catch(() => 0))) continue
+    const at = await (await one.frameElement()).boundingBox()
+    if (at && at.y < sheet.y + sheet.height / 2 && at.y + at.height > sheet.y + sheet.height / 2) return one
+  }
+  return null
+}
 const openFromFiles = async (src) => {
   await go('media')
   await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click()
@@ -61,10 +74,24 @@ try {
   const bar = await h.locator('.pdf-reader-bar').innerText()
   check('it opens in the reader, its title on the bar', /Fables of Aesop/.test(bar), bar.slice(0, 120))
   check('no "Open in its app" in the way', !(await h.locator('[data-file-look-open]').count()))
-  const first = await pageNow()
+  const opened = await pageNow()
   const total = await h.evaluate(() => /of ([\d,]+)/.exec(document.querySelector('.epub-reader-page')?.textContent ?? '')?.[1] ?? '')
-  check('the bar says "p. N of M", counted for the whole book', first >= 1 && Number(total.replace(/,/g, '')) > first, `p. ${first} of ${total}`)
+  check('the bar says "p. N of M", counted for the whole book', opened >= 1 && Number(total.replace(/,/g, '')) > opened, `p. ${opened} of ${total}`)
   if (SHOTS) await c.both(`${SHOTS}/epub-open`)
+
+  // The owner, 6 Dec: "stuck in scrollable first page... shouldnt these be 2 seperate pages...?" In Scroll the cover is
+  // a sheet of its own and the next page another, the desk's gap between them; one throw of the wheel past the cover
+  // brings p. 2 to the top and the bar says so.
+  const sheetsNow = () => h.evaluate(() => document.querySelector('[data-epub-pages] foliate-view:not(.epub-reader-quiet)')?.renderer?.sheetsShown ?? [])
+  await h.waitForFunction(() => (document.querySelector('[data-epub-pages] foliate-view:not(.epub-reader-quiet)')?.renderer?.sheetsShown ?? []).filter((one) => one.page).length >= 2, null, { timeout: 10000 }).catch(() => {})
+  const two = await sheetsNow()
+  check('in Scroll, the cover and the next page are two sheets, the desk between them', opened === 1 && two.length >= 2 && two[0].page === 1 && two[1].page === 2 && two[1].top - (two[0].top + two[0].height) >= 8, JSON.stringify(two))
+  const desk = await h.locator('[data-epub-pages]').boundingBox()
+  await h.mouse.move(desk.x + desk.width / 2, desk.y + desk.height / 2)
+  for (const d of [10, 30, 60, 90, 110, 120, 110, 90, 70, 50, 35, 25, 15, 10, 6, 3]) (await h.mouse.wheel(0, d), await h.waitForTimeout(16))
+  await h.waitForFunction(() => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) === 2, null, { timeout: 3000 }).catch(() => {})
+  check('one throw of the wheel past the cover lands the bar on p. 2', (await pageNow()) === 2, `p. ${await pageNow()}`)
+  const first = await pageNow()
 
   // Turned on by the arrow key, and back.
   await h.locator('[data-epub-pages]').click({ position: { x: 400, y: 300 } })
@@ -118,7 +145,7 @@ try {
   const reading = await pageNow()
 
   // A line picked with the pointer, and H.
-  const frame = bookFrame()
+  const frame = await bookFrame()
   check('the book is drawn in its own page', !!frame)
   const lines = await frame.evaluate(() => {
     // Words of the book's own text (never a link: a footnote's number goes to the footnote), each where the frame draws it.

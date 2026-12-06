@@ -292,15 +292,27 @@ class View {
         if (this.#column) this.columnize(layout)
         else this.scrolled(layout)
     }
-    scrolled({ margin, gap, columnWidth }) {
+    scrolled({ margin, gap, columnWidth, height, sheetGap }) {
         const vertical = this.#vertical
         const doc = this.document
         this.lead = 0
         doc.documentElement.removeAttribute('data-foliate-lead')
+        // Haligtree: scrolled, the chapter is cut into sheets as the PDF reader's pages are: its words run in rows a
+        // sheet tall less its margins (CSS columns that wrap down the page), each row a sheet, the room between two rows
+        // the margins below and above and the desk's gap between the sheets. No line is ever cut by a sheet's edge, and a
+        // break the book asks for (a cover, a new part) starts a sheet of its own. The paper is drawn behind, per sheet.
+        const sheets = !vertical && height > margin * 2
         setStylesImportant(doc.documentElement, {
             'box-sizing': 'border-box',
-            'padding': vertical ? `${margin*1.5}px ${gap}px` : `0 ${gap}px`,
+            'padding': vertical ? `${margin*1.5}px ${gap}px` : sheets ? `${margin}px ${gap}px` : `0 ${gap}px`,
             'column-width': 'auto',
+            'column-count': sheets ? '1' : 'auto',
+            'column-gap': '0',
+            'column-fill': 'auto',
+            'column-height': sheets ? `${height - margin * 2}px` : 'auto',
+            'column-wrap': sheets ? 'wrap' : 'nowrap',
+            'row-gap': sheets ? `${sheetGap + margin * 2}px` : 'normal',
+            'background': 'transparent',
             'height': 'auto',
             'width': 'auto',
         })
@@ -318,8 +330,13 @@ class View {
         const doc = this.document
         this.lead = !vertical && !this.#rtl && divisor === 2 && this.leadOf?.() ? 1 : 0
         doc.documentElement.toggleAttribute('data-foliate-lead', !!this.lead)
+        doc.documentElement.style.removeProperty('background')
         setStylesImportant(doc.documentElement, {
             'box-sizing': 'border-box',
+            'column-height': 'auto',
+            'column-wrap': 'nowrap',
+            'column-count': 'auto',
+            'row-gap': 'normal',
             'column-width': `${Math.trunc(columnWidth)}px`,
             'column-gap': vertical ? `${margin}px` : `${gap}px`,
             'column-fill': 'auto',
@@ -391,11 +408,14 @@ class View {
             const side = this.#vertical ? 'width' : 'height'
             const otherSide = this.#vertical ? 'height' : 'width'
             const contentSize = documentElement.getBoundingClientRect()[side]
-            const expandedSize = contentSize
-            const { margin, gap } = this.#layout
-            const padding = this.#vertical ? `0 ${gap}px` : `${margin}px 0`
+            const { margin, gap, sheetGap, height } = this.#layout
+            // Haligtree: cut into sheets, the chapter is as many sheets as hold something drawn: the room under a
+            // picture a sheet tall (its line's descent, a closing margin) ran on into a blank sheet of its own.
+            const expandedSize = sheetGap != null ? this.#sheetsDrawn(height + sheetGap, margin) * (height + sheetGap) - sheetGap : contentSize
+            // Haligtree: cut into sheets, the margins are inside each sheet (the page's own padding and row gaps).
+            const padding = this.#vertical ? `0 ${gap}px` : sheetGap != null ? '0' : `${margin}px 0`
             this.#element.style.padding = padding
-            this.#iframe.style[side] = `${expandedSize}px`
+            this.#iframe.style[side] = `${Math.max(expandedSize, contentSize)}px`
             this.#element.style[side] = `${expandedSize}px`
             this.#iframe.style[otherSide] = '100%'
             this.#element.style[otherSide] = '100%'
@@ -408,6 +428,24 @@ class View {
             }
         }
         this.onExpand()
+    }
+    /** Haligtree, scrolled into sheets: how many sheets hold a box that is drawn (a width and a height), to the last. */
+    #sheetsDrawn(pitch, margin) {
+        // Only what is drawn counts: words and pictures, never the box around them, whose end (a picture's line
+        // running a few pixels past the sheet, a closing margin) was carried onto a sheet of its own and left it blank.
+        const doc = this.document
+        const top = doc.documentElement.getBoundingClientRect().top
+        let last = 0
+        const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: node =>
+            node.nodeType === 3 ? (node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
+            : /^(img|svg|video|canvas|hr|math)$/i.test(node.localName) ? NodeFilter.FILTER_ACCEPT
+            : /^(script|style)$/i.test(node.localName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP })
+        const range = doc.createRange()
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const rects = node.nodeType === 3 ? (range.selectNodeContents(node), range.getClientRects()) : node.getClientRects()
+            for (const rect of rects) if (rect.width > 0 && rect.height > 0) last = Math.max(last, rect.top - top)
+        }
+        return Math.max(1, Math.floor(Math.max(0, last - margin + 1) / pitch) + 1)
     }
     /** Haligtree: how many columns (pages) the section fills, its blank first one included, as it is laid out now. */
     get slots() {
@@ -493,6 +531,10 @@ export class Paginator extends HTMLElement {
     #above = null
     #below = null
     #baseWas = 0
+    // Haligtree, scrolled: the desk's inset round the sheets, each sheet's height, and the gap between two.
+    #inset = 0
+    #sheet = 0
+    #sheetGap = 12
     #flowAsked = 0
     #spreadWas = ''
     #gliding = false
@@ -560,6 +602,11 @@ export class Paginator extends HTMLElement {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
             overflow: auto;
+            /* Haligtree: the sheets lie on the desk as the PDF reader's pages do (pdf.css .pdf-reader-scroll): the
+               reader's own inset round them, and room for the scrollbar kept from the start. */
+            box-sizing: border-box;
+            padding: var(--mf-reader-inset, 24px);
+            scrollbar-gutter: stable;
             /* Haligtree: the chapters laid out above keep the page read still by one hand only (#neighbourGrew):
                the browser's own anchoring corrected the same growth a second time and the page jumped. */
             overflow-anchor: none;
@@ -720,7 +767,8 @@ export class Paginator extends HTMLElement {
             // into a blank one of its own.
             const page = this.#container.getBoundingClientRect()
             const w = page.width ? page.width / (this.columnCount || 1) : innerWidth
-            const h = page.height || innerHeight
+            // Scrolled into sheets, a page is a sheet's words: its height less its margins.
+            const h = this.scrolled && this.#sheet ? this.#sheet - this.#margin * 2 : page.height || innerHeight
             detail.data = Promise.resolve(detail.data).then(data => data
                 // unprefix as most of the props are (only) supported unprefixed
                 .replace(/(?<=[{\s;])-epub-/gi, '')
@@ -815,11 +863,21 @@ export class Paginator extends HTMLElement {
 
             this.heads = null
             this.feet = null
+            // Haligtree: the desk shows between the sheets, never the page's colour laid behind a paged layout.
+            this.#background.replaceChildren()
             this.#header.replaceChildren()
             this.#footer.replaceChildren()
 
+            // Haligtree: each sheet the desk's height less the inset above and below it, so a sheet at rest fills the
+            // screen with the desk's inset round it, as a PDF's page at "Fit height"; the gap between two is the PDF's.
+            const inset = vertical ? 0 : parseFloat(getComputedStyle(this.#container).paddingTop) || 0
+            this.#inset = inset
+            this.#sheet = vertical ? 0 : Math.max(0, height - inset * 2)
+            // The gap between two sheets is the PDF reader's between its pages (pdf-pages.tsx GAP, pdf.css .pdf-pages).
+            const sheetGap = 12
+            this.#sheetGap = sheetGap
             // Kept as the paged layout is: the chapters laid out above and below are laid out the same way.
-            this.#layoutNow = { flow, margin, gap, columnWidth }
+            this.#layoutNow = vertical ? { flow, margin, gap, columnWidth } : { flow, margin, gap, columnWidth, height: this.#sheet, sheetGap }
             return this.#layoutNow
         }
 
@@ -892,12 +950,12 @@ export class Paginator extends HTMLElement {
         if (this.scrolled) {
             // A chapter's pages are a screen tall each, from its top (its margin is the first page's), so a page down
             // from the top lands on page 2 exactly.
-            const size = this.size || 1
+            const size = this.pitch || 1
             const slots = this.#slotsOf(view?.element)
             // The page at the top of the screen, as a place is kept and opened again by its first line there: a book
             // left on p. 2 opens on p. 2, and a highlight gone to (put at the top) is on its own page.
             // (Every page's top reaches the screen's: the book's last chapter has room after it, see #markPages.)
-            const page = Math.max(1, Math.min(slots, Math.floor((this.start + 1 - this.#base()) / size) + 1))
+            const page = Math.max(1, Math.min(slots, Math.floor((this.#line() - this.#base()) / size) + 1))
             return { index: this.#index, page, spreads: slots, columns: 1, lead: 0, slots, side: null, flow: 'scrolled' }
         }
         return {
@@ -1012,7 +1070,8 @@ export class Paginator extends HTMLElement {
             // What was above goes: the page read stays where it was on screen. The scroll moves first (in the same
             // frame, so nothing is drawn between): removed first, the long page shrank under the scroll, which the
             // browser cut to the new end, and near the book's end the reader was thrown back a page.
-            if (key === 'above') this.#container.scrollTop -= one.view.element.offsetHeight
+            // Its gap after it (the desk's, between two sheets) goes with it.
+            if (key === 'above') this.#container.scrollTop -= one.view.element.offsetHeight + (parseFloat(one.view.element.style.marginBottom) || 0)
             one.view.destroy()
             one.view.element.remove()
             this.#letGo(one.index)
@@ -1074,7 +1133,7 @@ export class Paginator extends HTMLElement {
     #promote() {
         if (!this.scrolled || !this.#view || this.#gliding) return
         // The same line the page is read at (the top of the screen): the bar never names a chapter's page the top is not on.
-        const line = this.start + 1
+        const line = this.#line()
         // Only to a chapter already laid out: one still loading has no page yet to read a place from.
         const down = this.#below?.view.document && line >= this.#below.view.element.offsetTop
         const up = !down && this.#above?.view.document && line < this.#view.element.offsetTop
@@ -1096,36 +1155,51 @@ export class Paginator extends HTMLElement {
     /** Each page's number at its foot down the long page, in the margin beside the words: `pageMarks(index)` says the first. */
     pageMarks = null
     #markPages() {
+        const views = [this.#above, { view: this.#view, index: this.#index }, this.#below]
         if (!this.scrolled) {
             if (this.#view?.element) this.#view.element.style.marginBottom = ''
+            for (const one of views) for (const old of one?.view?.element?.querySelectorAll(':scope > :is([part="foot"], [part="sheet"])') ?? []) old.remove()
             return
         }
-        const size = this.size
-        // The book's last chapter has room after it, so its last page's top reaches the screen's top as every other
-        // page's does: Space stops on it, and a chapter opened near the end has its first page at the top (and the bar
-        // names it), where the long page ended and the place read was the end, not that page.
-        const views = [this.#above, { view: this.#view, index: this.#index }, this.#below]
+        const sheet = this.#sheet
+        const size = sheet ? this.pitch : this.size
         for (const one of views) {
             const element = one?.view?.element
             if (!element) continue
             const last = one.index != null && this.#adjacentIndex(1, one.index) == null
-            const room = last && size ? Math.max(0, this.#slotsOf(element) * size - element.offsetHeight) : 0
+            // Cut into sheets: the desk's gap after each chapter's last sheet, as between any two sheets; the book's
+            // last sheet rests at the top as every other does (a sheet is the screen's height less the inset round it).
+            // Otherwise the book's last chapter has room after it, so its last page's top reaches the screen's top as
+            // every other page's does: Space stops on it, and a chapter opened near the end has its first page at the
+            // top (and the bar names it), where the long page ended and the place read was the end, not that page.
+            const room = sheet ? (last ? 0 : this.#sheetGap) : last && size ? Math.max(0, this.#slotsOf(element) * size - element.offsetHeight) : 0
             element.style.marginBottom = `${room}px`
+            // The sheets lie behind the words, in the chapter's own layer (above the desk, under the page).
+            element.style.isolation = sheet ? 'isolate' : ''
         }
-        for (const one of [this.#above, { view: this.#view, index: this.#index }, this.#below]) {
+        for (const one of views) {
             const element = one?.view?.element
             if (!element) continue
-            for (const old of element.querySelectorAll(':scope > [part="foot"]')) old.remove()
-            const first = this.pageMarks?.(one.index)
-            if (!first || !size) continue
+            for (const old of element.querySelectorAll(':scope > :is([part="foot"], [part="sheet"])')) old.remove()
+            if (!size) continue
             const height = element.offsetHeight
             const count = this.#slotsOf(element)
+            if (sheet) for (let k = 0; k < count; k++) {
+                const paper = document.createElement('div')
+                paper.setAttribute('part', 'sheet')
+                Object.assign(paper.style, { position: 'absolute', left: '0', right: '0', top: `${k * size}px`, height: `${sheet}px`, zIndex: '-1', pointerEvents: 'none' })
+                element.prepend(paper)
+            }
+            const first = this.pageMarks?.(one.index)
+            if (!first) continue
             for (let k = 0; k < count; k++) {
                 const mark = document.createElement('div')
                 mark.setAttribute('part', 'foot')
                 mark.textContent = String(first + k)
+                // At each sheet's foot, in its margin; otherwise at the foot of each screen-tall page.
+                const foot = sheet ? k * size + sheet : k === count - 1 ? Math.max(height, (k + 1) * size) : (k + 1) * size
                 Object.assign(mark.style, {
-                    position: 'absolute', right: '24px', top: `${(k === count - 1 ? Math.max(height, (k + 1) * size) : (k + 1) * size) - 28}px`,
+                    position: 'absolute', right: '24px', top: `${foot - 28}px`,
                     fontSize: '.75em', opacity: '.6', pointerEvents: 'none',
                 })
                 element.append(mark)
@@ -1147,6 +1221,23 @@ export class Paginator extends HTMLElement {
     }
     get viewSize() {
         return this.#view.element.getBoundingClientRect()[this.sideProp]
+    }
+    /** Haligtree: how far one page reaches down the long page, scrolled (a sheet and the gap after it); paged, `size`. */
+    get pitch() {
+        return this.scrolled && this.#sheet ? this.#sheet + this.#sheetGap : this.size
+    }
+    /** Haligtree, scrolled: the sheets on screen, where the window draws them (for the reader's probe). */
+    get sheetsShown() {
+        const box = this.#container.getBoundingClientRect()
+        const feet = [...this.#container.querySelectorAll('[part="foot"]')].map(one => [one.getBoundingClientRect().top, one.textContent])
+        return [...this.#container.querySelectorAll('[part="sheet"]')].map(one => one.getBoundingClientRect())
+            .filter(r => r.bottom > box.top && r.top < box.bottom)
+            .sort((a, b) => a.top - b.top)
+            .map(({ left, top, width, height }) => ({ left, top, width, height, page: Number(feet.find(([y]) => y > top && y < top + height)?.[1]) || null }))
+    }
+    /** Haligtree, scrolled: where a sheet rests, the inset below the top of the screen: the line the page is read at. */
+    #line() {
+        return this.start + (this.scrolled ? this.#inset : 0) + 1
     }
     get start() {
         return Math.abs(this.#container[this.scrollProp])
@@ -1270,7 +1361,8 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            const offset = this.#getRectMapper()(rect).left - this.#margin + this.#base()
+            // Cut into sheets, a sheet's first line puts the sheet at rest (the inset below the top of the screen).
+            const offset = this.#getRectMapper()(rect).left - this.#margin + this.#base() - (this.#sheet ? this.#margin + this.#inset : 0)
             return this.#scrollTo(offset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
@@ -1325,6 +1417,12 @@ export class Paginator extends HTMLElement {
         }
         // if anchor is a fraction
         if (this.scrolled) {
+            // Cut into sheets: to the sheet the share falls on, at rest, as the PDF reader goes to a page.
+            if (this.#sheet) {
+                const k = Math.max(0, Math.min(this.#slotsOf(this.#view?.element) - 1, Math.floor((anchor * this.viewSize + 1) / this.pitch)))
+                await this.#scrollTo(Math.max(0, this.#base() + k * this.pitch - this.#inset), reason)
+                return
+            }
             await this.#scrollTo(anchor * this.viewSize + this.#base(), reason)
             return
         }
@@ -1336,7 +1434,7 @@ export class Paginator extends HTMLElement {
     }
     #getVisibleRange() {
         if (this.scrolled) return getVisibleRange(this.#view.document,
-            this.start - this.#base() + this.#margin, this.end - this.#base() - this.#margin, this.#getRectMapper())
+            this.start - this.#base() + this.#margin + (this.#sheet ? this.#inset : 0), this.end - this.#base() - (this.#sheet ? -this.#margin : this.#margin), this.#getRectMapper())
         const size = this.#rtl ? -this.size : this.size
         return getVisibleRange(this.#view.document,
             this.start - size, this.end - size, this.#getRectMapper())
@@ -1430,19 +1528,23 @@ export class Paginator extends HTMLElement {
      * above and below them never make a page of their own: a picture a screen tall was counted as two pages). The last
      * page runs on by what is left. */
     #slotsOf(element) {
+        if (!element) return 1
+        // Cut into sheets: as many as were drawn (each a sheet, a gap after all but the last).
+        if (this.#sheet) return Math.max(1, Math.round((element.offsetHeight + this.#sheetGap) / this.pitch))
         const size = this.size
-        if (!element || !size) return 1
+        if (!size) return 1
         return Math.max(1, Math.ceil((element.offsetHeight - this.#margin * 2) / size - 0.01))
     }
     /** Haligtree, scrolled: where each page laid out now starts down the long page, top to bottom. */
     #pageTops() {
-        const size = this.size
+        const size = this.pitch
         if (!size) return []
         return [this.#above, { view: this.#view }, this.#below].flatMap(one => {
             const element = one?.view?.element
             if (!element) return []
             const slots = this.#slotsOf(element)
-            return Array.from({ length: slots }, (_, k) => element.offsetTop + k * size)
+            // Each sheet's resting place: its top the inset below the screen's.
+            return Array.from({ length: slots }, (_, k) => Math.max(0, element.offsetTop + k * size - this.#inset))
         })
     }
     #scrollPrev(distance) {

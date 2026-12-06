@@ -3178,6 +3178,12 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   transition: opacity 200ms var(--mf-ease);
+  /* The page's own scheme, as the book's page is set (epub-reader.tsx bookCss): a page frame whose scheme differs from
+     the window's is painted solid white by the browser, which covered the sheets and the desk between them in dark. */
+  color-scheme: light;
+}
+.epub-reader.is-dark .epub-reader-view {
+  color-scheme: dark;
 }
 /* The book laid out out of sight to count its contents' pages: the reader's own size, never seen or reached. */
 .epub-reader-quiet {
@@ -3213,9 +3219,19 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   margin-left: 0.75rem;
   white-space: nowrap;
 }
-/* Scrolled, the book is one long sheet down the desk, as wide as a PDF's page and centred, its words one column. */
+/* Scrolled, the book is a stack of sheets down the desk, as a PDF's pages are (.pdf-reader-scroll, .pdf-page): the desk
+   runs to the pane's edges, the reader's inset round the sheets (the paginator's container), each sheet as wide as the
+   pane less that inset, 12px between two, with the PDF page's corner and shadow. Its words run in one column. */
+.epub-reader.is-scrolled .epub-reader-main {
+  padding: 0;
+}
 .epub-reader.is-scrolled .epub-reader-pages {
-  width: 100%;
-  max-width: 880px;
-  align-self: center;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.epub-reader.is-scrolled .epub-reader-view::part(sheet) {
+  border-radius: 0.25rem;
+  background: var(--epub-paper);
+  box-shadow: 0 0 0 1px var(--tt-border-color), 0 2px 8px -4px rgb(0 0 0 / 0.18);
 }
