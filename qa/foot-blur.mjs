@@ -46,13 +46,17 @@ const toEnd = (scrollSel, lastSel, bar) => h.evaluate(async ([scrollSel, lastSel
 }, [scrollSel, lastSel, bar])
 
 /** Words under the bar's top while scrolled part way: they pass under it rather than stop at a band. */
-const under = (scrollSel, lastSel, bar) => h.evaluate(([scrollSel, lastSel, bar]) => {
+// `onWords`: a page whose words are only part of it (the Journal's day, its record and the rest below): scrolled so its
+// last line meets the bar, as it does when you scroll back up through what you wrote. Its middle can be all record.
+const under = (scrollSel, lastSel, bar, onWords = false) => h.evaluate(([scrollSel, lastSel, bar, onWords]) => {
   const box = document.querySelector(scrollSel)
-  box.scrollTop = Math.max(0, (box.scrollHeight - box.clientHeight) / 2)
+  const last = onWords && [...document.querySelectorAll(lastSel)].at(-1)
+  if (last) box.scrollTop += last.getBoundingClientRect().bottom - document.querySelector(bar).getBoundingClientRect().top - 20
+  else box.scrollTop = Math.max(0, (box.scrollHeight - box.clientHeight) / 2)
   const top = document.querySelector(bar).getBoundingClientRect().top
   const r = document.querySelector(bar).getBoundingClientRect()
   return [...document.querySelectorAll(lastSel)].some((one) => { const b = one.getBoundingClientRect(); return b.height && b.top < r.bottom && b.bottom > top + 4 })
-}, [scrollSel, lastSel, bar])
+}, [scrollSel, lastSel, bar, onWords])
 
 /**
  * What shows at the bar's own height with the bar itself taken away, the words scrolled under it: the widest step
@@ -196,7 +200,7 @@ try {
     await h.mouse.move(600, 400); await h.mouse.move(640, 430); await wait(900)
     const SCROLL = '[data-pane-card] .overflow-y-auto[data-day-path]'
     const seen = await look('[data-writer-line]')
-    const passing = await under(SCROLL, '[data-day-write] .ProseMirror p', '[data-writer-line]')
+    const passing = await under(SCROLL, '[data-day-write] .ProseMirror p', '[data-writer-line]', true)
     const flat = await flats('[data-writer-line]')
     await wait(400)
     await shot('day')

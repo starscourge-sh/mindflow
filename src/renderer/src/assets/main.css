@@ -2130,6 +2130,9 @@ html[data-card-focus] [data-cursor] {
   animation-timeline: scroll(self);
 }
 @keyframes mf-fade-float { from { --mf-fade-end: 8rem; } to { --mf-fade-end: 0px; } }
+/* Writing on the day's page, the switch has faded with everything else, so there is nothing for the foot to clear: the
+   page is never masked then, and the words reach the writer's line and pass under its own blur (qa/foot-blur.mjs). */
+:root[data-float-room][data-day-writing] [data-page-scroll] { mask-image: none; animation: none; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {

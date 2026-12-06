@@ -55,7 +55,10 @@ try {
   check('the title is the day\'s own name, no “Report”', top.title === dayName && !/Report/.test(top.page), `${top.title} vs ${dayName}`)
   // Offline (or the weather off) the line is simply empty; when it says something, it is the weather as a diary notes it.
   check('under it the weather only, in diary words (“19°C, patchy rain”): no time, no days left', top.weather === null || top.weather === '' || (/^-?\d+°C(, [a-z][a-z ]*)?$/.test(top.weather) && !/nearby|possible/.test(top.weather)), JSON.stringify(top.weather))
-  check('nothing about the app: no greeting, no “days left”, no notes waiting to be tidied', !top.greeting && !/days left|waiting to be tidied|morning is open/i.test(top.page), top.page.slice(0, 300))
+  // What the old banner said about the app: "26 days left in 2026", "Your morning is open…", "…notes are waiting to be
+  // tidied". A goal's own "11 days left" further down is the person's deadline, not the app's year count.
+  const status = top.page.match(/[^\n]*(days left in \d{4}|waiting to be tidied|morning is open)[^\n]*/i)?.[0]
+  check('nothing about the app: no greeting, no days left in the year, no notes waiting to be tidied', !top.greeting && !status, status ?? 'a greeting line')
   check('one prompt: no “Morning pages: …” line over the question', !top.caption && !/(Morning|Afternoon|Evening|Night) pages:/.test(top.page))
   check('the bar holds the day\'s arrows, “Today” and one ⋯; no “Speak”, no “Quiet room”', /Today/.test(top.bar) && top.more && !/Speak|Quiet room|Mark looked back/.test(top.bar), top.bar)
   await h.click('[data-page] header [data-day-more]'); await wait(300)
