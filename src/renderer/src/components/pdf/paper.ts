@@ -3,13 +3,8 @@ import { useEffect, useState } from "react"
 /** Told when "Paper pages" is turned on or off, so every reader and every PDF in a note follows at once. */
 const CHANGED = "haligtree:pdf-paper"
 
-// Said on the page itself too, for covers drawn outside any reader (the library,
-// Continue reading, a PDF's card in a note): they are pages as well.
-const mark = (): void => void document.documentElement.classList.toggle("paper-pages", localStorage.getItem("pdf-paper") !== "0")
-mark()
-window.addEventListener(CHANGED, mark)
-window.addEventListener("storage", mark)
-// "Dark pages" is never said on the page: it darkens the pages inside a reader, never a cover anywhere else.
+// Neither "Paper pages" nor "Dark pages" is said on the page: they change the pages inside a reader (and a PDF open in
+// a note), never a book's cover anywhere else (the owner, 6 Dec).
 
 /**
  * "Paper pages", on unless turned off: PDF pages in the app's warm paper rather than white, one

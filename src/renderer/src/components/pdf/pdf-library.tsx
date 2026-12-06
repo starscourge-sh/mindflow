@@ -6,7 +6,7 @@ import { BookOpen } from "lucide-react"
 import { call, useLive } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
 import { openPdf } from "./pdf-reader"
-import { coverOnPaper, pdfCover, usePdfCover } from "./pdf-cover"
+import { pdfCover, usePdfCover } from "./pdf-cover"
 import { scrubbedPage } from "./pdf-peek"
 import { PictureRow } from "@/components/haligtree/picture-row"
 import { BookMap, InYourNotes, PageBar, inNotes, useCitedRead } from "./book-links"
@@ -302,7 +302,7 @@ export function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
   // A book whose printed numbers differ from the file's says which is which: "p. 29 · 53 of 535 in the file", never a
   // bare second number beside "p. 247 of 423" (3 Dec pass).
   const items = useMemo(
-    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover && coverOnPaper(cover.image)), title: titleOf(one), noteLead: pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!).lead, note: `${((p) => `${p.lead}${p.rest.startsWith('of') ? ' ' : ' · '}${p.rest}${p.rest.startsWith('of') ? '' : ' in the file'}`)(pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!))}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
+    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover?.image ?? null), title: titleOf(one), noteLead: pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!).lead, note: `${((p) => `${p.lead}${p.rest.startsWith('of') ? ' ' : ' · '}${p.rest}${p.rest.startsWith('of') ? '' : ' in the file'}`)(pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!))}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
     [going]
   )
   return (

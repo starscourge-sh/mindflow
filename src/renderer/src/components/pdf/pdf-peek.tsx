@@ -6,7 +6,6 @@ import { FLOAT } from "@/lib/float"
 import { cn } from "@/lib/cn"
 import { hideForMenus, menuShowing } from "@/lib/menu-showing"
 import { pdfCover } from "./pdf-cover"
-import { usePaperPages } from "./paper"
 import { loadPdf } from "./pdf-pages"
 import { openPdf } from "./pdf-reader"
 
@@ -40,8 +39,8 @@ let drawing = false
 /**
  * One page drawn small, as it is printed: white paper and its own colours, whatever "Dark pages" is set to in the
  * reader. A small picture is for finding a page, not for reading it, and drawing it dark took a second pass over
- * every picture on the page (the user, 12 Nov: "you can show the pages as they are"). "Paper pages" still tints it,
- * in CSS, at no cost. Only ever one at a time: pdf.js would otherwise queue every page the pointer passed. */
+ * every picture on the page (the user, 12 Nov: "you can show the pages as they are"). "Paper pages" never tints it
+ * either: it starts on the cover, which is always the book's real one, so the pages turned after it are real pages too. Only ever one at a time: pdf.js would otherwise queue every page the pointer passed. */
 async function draw(src: string, page: number): Promise<string | null> {
   const began = performance.now()
   try {
@@ -176,10 +175,6 @@ type Peek = { src: string; name: string; x: number; top: number; bottom: number;
  */
 export function PdfPeek(): React.JSX.Element | null {
   const [peek, setPeek] = React.useState<Peek | null>(null)
-  // "Paper pages" tints the preview as it does the pages and covers, so a page reads one way everywhere. "Dark pages" never
-  // reaches it: it starts on the cover, which is always the book's real one outside the reader.
-  const [paperKept] = usePaperPages()
-  const paper = paperKept
   const card = React.useRef<HTMLDivElement>(null)
   const on = React.useRef<Element | null>(null)
   const wanted = React.useRef(0)
@@ -348,7 +343,7 @@ export function PdfPeek(): React.JSX.Element | null {
   // Only once there is a page to show: before that nothing is put over the cover, no blank sheet and no number.
   const inPlace = scrub?.moved && scrub.image
     ? createPortal(
-        <span data-pdf-scrub className={cn("pdf-scrub", paper && "is-paper")} aria-hidden>
+        <span data-pdf-scrub className="pdf-scrub" aria-hidden>
           <img src={scrub.image} alt="" draggable={false} />
           <span data-pdf-scrub-page className="pdf-scrub-page">
             {/* Named as the reader names it: the book's own number first, then its place in the file ("203 · 227 / 535").
@@ -379,9 +374,7 @@ export function PdfPeek(): React.JSX.Element | null {
         aria-label={`Open ${peek.name || "the PDF"} at page ${labelFor(peek.src, peek.page)}`}
         // In by `mf-pop` (main.css), as a popover is: grown out of the link's side by a short fade and grow.
         data-state="open" data-side={above ? "top" : "bottom"}
-        className={cn(FLOAT, "pdf-peek-face", paper && "is-paper !bg-[#f4ecdb]", "mf-pop relative size-full cursor-pointer overflow-hidden rounded-float")}
-        // A page is paper, never frosted glass: the frost's see-through fill would show through it.
-        data-frost-off={paper ? "" : undefined}
+        className={cn(FLOAT, "pdf-peek-face", "mf-pop relative size-full cursor-pointer overflow-hidden rounded-float")}
         onPointerMove={(event) => {
           const r = event.currentTarget.getBoundingClientRect()
           const page = Math.min(peek.count, Math.max(1, Math.floor(((event.clientX - r.left) / r.width) * peek.count) + 1))
@@ -389,7 +382,7 @@ export function PdfPeek(): React.JSX.Element | null {
         }}
         onClick={() => (openPdf(peek.src, peek.name, peek.page), (on.current = null), setPeek(null))}
       >
-        {peek.image ? <img src={peek.image} alt="" draggable={false} className={cn("block size-full object-cover object-top", !paper && "bg-white")} /> : <div className={cn("size-full", !paper && "bg-white")} />}
+        {peek.image ? <img src={peek.image} alt="" draggable={false} className="block size-full bg-white object-cover object-top" /> : <div className="size-full bg-white" />}
         <span data-pdf-peek-page className="absolute right-1.5 bottom-1.5 rounded bg-background px-1.5 py-0.5 text-[0.6875rem] font-medium tabular-nums text-foreground shadow-sm">
           {peek.page} / {peek.count}
         </span>

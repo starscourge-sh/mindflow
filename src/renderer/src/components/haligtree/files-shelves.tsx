@@ -108,7 +108,7 @@ export function FileFace({ one, face, tiny = false }: { one: Media; face: { imag
           square face (the icon Quick Look draws for a ZIP) shows whole. */}
       <img src={face.image} alt="" draggable={false} decoding="async"
         onLoad={(event) => { const img = event.currentTarget; if (one.kind === 'document' && img.naturalHeight > img.naturalWidth * 1.15) img.dataset.page = ''; if (one.kind === 'video' && img.naturalHeight > img.naturalWidth) img.dataset.upright = '' }}
-        className={`size-full ${one.kind === 'video' ? 'object-cover' : 'bg-[var(--pdf-paper,#fff)] object-contain data-[page]:object-cover data-[page]:object-top'}`} />
+        className={`size-full ${one.kind === 'video' ? 'object-cover' : 'bg-white object-contain data-[page]:object-cover data-[page]:object-top'}`} />
       {one.kind === 'video' && !tiny && (
         <span aria-hidden className="absolute inset-0 m-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-black/55 text-white"><Play className="size-4 translate-x-px fill-current" /></span>
       )}
@@ -134,7 +134,7 @@ export function Cover({ one, className = '', tiny = false }: { one: Media; class
   const image = one.kind === 'pdf' ? book?.image : thumb
   return (
     <span data-cover={one.kind} className={`${one.kind === 'audio' ? 'flex items-center px-[8%] ' : 'block '}overflow-hidden bg-accent ${one.private ? 'private-text' : ''} ${className}`}>
-      {one.kind === 'audio' ? <TapeFace one={one} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-[var(--pdf-paper,#fff)] object-contain' : 'object-cover'}`} /> : null}
+      {one.kind === 'audio' ? <TapeFace one={one} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-white object-contain' : 'object-cover'}`} /> : null}
     </span>
   )
 }

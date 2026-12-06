@@ -406,33 +406,25 @@
 /* Paper pages: the white of the page becomes the app's own warm paper, the
    ink stays ink, and a picture only takes the faint warmth a printed one would. */
 /* The same in the reader and in a PDF shown in a note, so one page never reads two ways. */
-/* The pages in the side strip too, and the hover preview (pdf-peek.tsx), so a page is never white beside its paper self. */
+/* The pages in the side strip too, so a page is never white beside its paper self. The hover preview over a cover
+   (pdf-peek.tsx) is never tinted: it starts on the cover, which is always the book's real one. */
 :is(.pdf-reader, .tiptap-attachment.is-pdf).is-paper :is(.pdf-page, .pdf-thumb-sheet),
-.pdf-peek-face.is-paper,
 .book-thumb-sheet.is-paper {
   background: #f4ecdb;
   isolation: isolate;
 }
 
 :is(.pdf-reader, .tiptap-attachment.is-pdf).is-paper :is(.pdf-canvas, .pdf-thumb-sheet canvas),
-.pdf-peek-face.is-paper img,
 .book-thumb-sheet.is-paper :is(img, canvas) {
   mix-blend-mode: multiply;
 }
 
-/* Covers are pages too: wherever one is drawn, it takes the same paper. A cover in a box of its
-   own shape (a Files tile, a Recent icon, the All page's piles and Recent row) is white like a page, and paper with "Paper pages" on,
-   so the pages scrubbed over it (.pdf-scrub) are the same sheet turning, never a new colour. */
+/* A cover outside the reader is exactly the book's cover, whatever the reader's page settings ("Paper pages", "Dark
+   pages") or the app's look (the owner, 6 Dec). A cover in a box of its own shape (a Files tile, a Recent icon, the All
+   page's piles and Recent row) sits on white, as its page does, so the real pages scrubbed over it (.pdf-scrub) are the
+   same sheet turning. */
 .pdf-face-cover {
-  background-color: var(--pdf-paper, #fff);
-}
-.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) {
-  background-color: #f4ecdb;
-  background-blend-mode: multiply;
-  isolation: isolate;
-}
-.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) img {
-  mix-blend-mode: multiply;
+  background-color: #fff;
 }
 /* A book's cover has square corners, as a real book's do (the owner, 3 Dec: "border radius 0"), wherever one is drawn:
    Reading's shelf, Files' covers and their fanned pile, a book's head, a PDF in a note, Home's Continue reading. The box
@@ -449,7 +441,7 @@
    Only here: Reading's shelf and Files' tiles are plain covers (.pdf-book-cover, below), the bound book kept for the
    one row of books you are part way through (the owner, 5 Dec: "keep the book look only on continue reading"). */
 [data-book-face] {
-  --mf-leaf: var(--pdf-paper, #f4ecdb);
+  --mf-leaf: #f4ecdb;
   --mf-leaf-dark: color-mix(in srgb, var(--mf-leaf) 72%, #4a3a24);
   --mf-leaf-mid: color-mix(in srgb, var(--mf-leaf) 86%, #4a3a24);
   /* The block of pages: leaf on leaf out past the fore-edge, set in from the board top and foot (a hardcover's boards
@@ -2494,7 +2486,7 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   display: block;
   overflow: hidden;
   border-radius: 0.1875rem;
-  background: var(--pdf-paper, #fff);
+  background: #fff;
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
@@ -2757,21 +2749,12 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   pointer-events: none;
 }
 
-.pdf-scrub.is-paper {
-  background-color: #f4ecdb;
-  isolation: isolate;
-}
-
 .pdf-scrub img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: top;
-}
-
-.pdf-scrub.is-paper img {
-  mix-blend-mode: multiply;
 }
 
 /* Over a cover that sits in the middle of its box (a Files tile), the pages sit where it sat. */
