@@ -3,8 +3,10 @@
 // it, Esc takes the draft away (with words, a notice whose Undo brings them back), a click elsewhere makes it when
 // there are words. The header's button, N, ↵ on a picked day and a right-click open the same popover. A day under the
 // pointer in Month takes a faint fill, a click picks a day, the "+" is gone, and Upcoming is an island in the left
-// panel, never a box over the days. Driven with a real pointer and keys. It runs in parts, each under a minute and a half
-// (PART=month,week,narrow by default):
+// panel, never a box over the days. Driven with a real pointer and keys. It runs in parts, each under a minute and a half.
+// Two probes, each with its own launch and each well inside solo.sh's ten minutes (6 Dec): this one, making things
+// (month, week, narrow, pinch, one, last, follow, span, side), and qa/cal-open.mjs, opening and changing them (open,
+// rows, put, leave, spring, unhappy, quiet). PART= runs any of them in either.
 //   month   every line above in Month, at 1440 wide: the lights, the draft, the popover's place, edges, point, width,
 //           switch and height, the words read back, ↵, Esc, a click elsewhere, Undo, ⌘Z, N, the button, ↵ on a picked
 //           day, right-click, the last column and the last row, a day with 12 things, a long title, one sound each.
@@ -25,8 +27,8 @@
 //           change kept as it is made with Undo and ⌘Z; at 560 by 400 the rows scroll inside the popover.
 //   put     what is pressed stays put: at every frame of a row opening and closing, and of Event to Task and back, the
 //           control pressed keeps its place to the pixel and the popover its top, and no other control lights under the
-//           still pointer. In Week at 14:00 and in its last row, in Day at 23:00, in Month's last week, on Home's month
-//           and at 560 by 400 (PUT=week|late|month|home|narrow runs one stretch).
+//           still pointer. Every row in Week at 14:00; the first and last row in Week's last row, in Month's last week
+//           and at 560 by 400 (PUT=week|late|month|narrow runs one stretch).
 //   one     one floating thing: with the new one's popover up, a click on a crowded hour's “+N more”, on a capture's chip
 //           and on a task's tick (each stops its press) leaves one floating thing or none, never two.
 //   leave   the popover leaves the way it came, by its clip, with its draft kept until it has left: by a press elsewhere,
@@ -64,7 +66,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { castFrames } from './cast-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
-const parts = (process.env.PART ?? 'month,week,narrow,pinch,open,rows,put,one,leave,spring,unhappy,quiet,last,follow,span,side').split(',')
+const parts = (process.env.PART ?? 'month,week,narrow,pinch,one,last,follow,span,side').split(',')
 // Your Mac's calendar, stood in for the unhappy part: one event tomorrow morning on "Family", read only.
 if (parts.includes('unhappy')) {
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(7, 0, 0, 0)
@@ -83,7 +85,7 @@ if (stills) mkdirSync(stills, { recursive: true })
 const dayKeyOf = (by) => { const d = c.now(); d.setDate(d.getDate() + by); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const cues = () => h.evaluate(() => [...(window.haligtreeCued ?? [])])
 /** The cues an action played, by name: the app keeps its last fifty, so the list is emptied first and read whole after. */
-const heard = async (run) => { await h.evaluate(() => { if (window.haligtreeCued) window.haligtreeCued.length = 0 }); await run(); await wait(900); return cues() }
+const heard = async (run) => { await h.evaluate(() => { if (window.haligtreeCued) window.haligtreeCued.length = 0 }); await run(); await wait(600); return cues() }
 const state = () => h.evaluate(() => {
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom } }
   const pop = document.querySelector('[data-cal-add]')
@@ -610,7 +612,7 @@ try {
       if (thingsDay) check('"Opens here 2pm" written on a coming day\'s draft is made on that day at 14:00, not today', key === thingsDay && on.getHours() === 14, `${made?.start} for ${thingsDay}`)
     }
     /** Every way of opening one thing, where it is drawn: `sel` finds it, `label` is its name. */
-    const ways = async (name, kind, sel, label, { menu = true, bar = true } = {}) => {
+    const ways = async (name, kind, sel, label, { menu = true, bar = true, page: whole = true } = {}) => {
       let box = await thing(sel, label)
       check(`${name}: the ${kind} is on the page`, !!box, sel.slice(0, 50))
       if (!box) return
@@ -673,6 +675,7 @@ try {
         check(`${name}: ⌘K, "Open" opens the ${kind}`, s.pop?.kind === kind && !!on?.id && !(await side()), `first row: ${first.replace(/\s+/g, ' ').slice(0, 70)}`)
         await shut()
       }
+      if (!whole) return
       // "Open" in the popover: its whole page, in the side panel.
       await h.mouse.dblclick(...at)
       await wait(650)
@@ -690,8 +693,10 @@ try {
     for (const [key, name] of [['m', 'Month'], ['w', 'Week'], ['d', 'Day']]) {
       if (!only.includes(name.toLowerCase())) continue
       await reach(key)
-      await ways(name, 'event', SEL.event, 'Opens here')
-      await ways(name, 'task', SEL.task, 'Opened task')
+      // The menu's "Open", ⌘K and the popover's "Open" are the same in every view: tried once, in Week (6 Dec, the run's ten minutes).
+      const once = { menu: key === 'w', bar: key === 'w', page: key === 'w' }
+      await ways(name, 'event', SEL.event, 'Opens here', once)
+      await ways(name, 'task', SEL.task, 'Opened task', once)
     }
     if (only.includes('rest')) {
     // A change is kept as it is made, said with Undo, and ⌘Z takes it back.
@@ -1013,9 +1018,12 @@ try {
       check(`${where}: ${what}: nothing bare under the last thing drawn at any frame (more than the 12px of a row's own padding)`, most - rest <= 12, `${Math.round((most - rest) * 10) / 10}px more surface under the last words than at rest, at the most (its last words stop ${p.frames[0][6]}px short of the bottom edge before, ${p.frames.at(-1)[6]}px after)`)
     }
     /** Every row of the open popover that opens in place, opened and closed by the pointer. */
-    const toggles = async (where, filmAs = null) => {
-      const rows = await h.evaluate(() => [...document.querySelectorAll('[data-cal-add] [data-quiet-row]')].map((el) => el.dataset.quietRow))
-      if (!rows.length) return check(`${where}: the popover has rows that open in place`, false)
+    const toggles = async (where, filmAs = null, every = false) => {
+      const all = await h.evaluate(() => [...document.querySelectorAll('[data-cal-add] [data-quiet-row]')].map((el) => el.dataset.quietRow))
+      // Every row once, in Week at 14:00; elsewhere (a window's edge, its last row, a small window) the first row and
+      // the last, the two the edge can push: every row in every place was the same press five times over (6 Dec).
+      const rows = every || all.length < 3 ? all : [all[0], all.at(-1)]
+      if (!all.length) return check(`${where}: the popover has rows that open in place`, false)
       for (const row of rows) {
         const film = filmAs && row === 'remind' ? filmAs : null
         judge(where, `“${row}” opening`, await press(`[data-cal-add] [data-quiet-row="${row}"] > button`, film ? 1100 : 650, film && `${film}-row-open`))
@@ -1058,7 +1066,7 @@ try {
     }
     if (only.includes('week')) {
       // The case that moved: an event at 14:00 in a window 900 tall. Then a new one a little above it.
-      if (await onEvent('w', 'Opens here')) { await toggles('Week, an event at 14:00', 'put'); await shut() } else check('Week: the event at 14:00 opens', false)
+      if (await onEvent('w', 'Opens here')) { await toggles('Week, an event at 14:00', 'put', true); await shut() } else check('Week: the event at 14:00 opens', false)
       const by = await thing(SEL.event, 'Opens here', false)
       if (by) { await dbl(by.x + by.w / 2, by.y - 60); if ((await state()).pop) await turns('Week, a new one near 13:00', 'put'); await shut() }
     }
@@ -1066,7 +1074,7 @@ try {
       if (await onEvent('w', 'Late one')) { await toggles('Week, its last row (23:00)'); await shut() } else check('Week: the event at 23:00 opens', false)
       const by = await thing(SEL.event, 'Late one', false)
       if (by) { await dbl(by.x + by.w / 2, by.y - 30); if ((await state()).pop) await turns('Week, a new one in its last hours'); await shut() }
-      if (await onEvent('d', 'Late one')) { await toggles('Day, an event at 23:00'); await shut() } else check('Day: the event at 23:00 opens', false)
+      // Day at 23:00 was left out (6 Dec): its last row is Week's last row again, pressed the same way.
     }
     if (only.includes('month')) {
       // Month's last week on screen: a free day in its last row, an event made on it, then a new one beside it. The

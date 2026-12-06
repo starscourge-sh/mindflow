@@ -15,6 +15,10 @@ other probe went on 18 Nov 2026, is in `REMOVED-18nov.md`. Several probes run
 in one launch of the app with `batch.mjs`:
 `node qa/batch.mjs --from <data to copy> --copies <folder> <probe> <probe> ...`.
 
+Every probe stays well inside the ten minutes `solo.sh` allows (about five at a load of 5). The Calendar's grew past
+it and is two probes since 6 Dec: `cal-add` (making things) and `cal-open` (opening and changing them), the same
+parts, each with its own launch; each part prints `NOTE  time: <part> took Ns`.
+
 `harness.mjs` opens the app and gives each case a few verbs: `reset`, `type`,
 `line` (click the nth line), `press`, `shape` (the document as indented text),
 `caretLine`, and `drain` (console output, for debugging a failure).

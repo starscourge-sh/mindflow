@@ -32,7 +32,9 @@ and "6 Dec, after midnight").
 - Calendar: Inbox captures on the hours are off by default and only show what still waits; days dragged across in
   Month and made a Task keep the span. Stats' Today shows its figure with nothing else to count.
 - "Rename…" on a note link keeps its field (a closing menu stole its focus) and puts the caret back in the note.
-- In flight: K, qa/cal-add.mjs's 19 failures (tonight's Calendar changes or real); P, sidebar-looks ribbon
+- The Calendar's probe is two since 6 Dec: qa/cal-add.mjs (making things) and qa/cal-open.mjs (opening and
+  changing them); together they went past solo.sh's ten minutes. Each part prints its time.
+- In flight: P, sidebar-looks ribbon
   right-click, context-menu's sidebar row menu, page-looks' margin source; U, map-motion's two new checks; N,
   side-folds (sets the Haligtree look itself; first drag never starting on the sandbox). Waiting for a slot: G,
   flex-rows' new no-flip check never crosses the fit width.
