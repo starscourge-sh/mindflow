@@ -40,7 +40,8 @@ import { reword } from './questions-view'
 import { Term } from './term'
 import { CollectionHeader, MenuButton, useTint } from './collection-header'
 import { DatePicker } from './date-picker'
-import { ago, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
+import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
+import { taskName } from '@/lib/tasks'
 import { LINE_INK, ProgressBar } from './progress-bar'
 import { inkOf, useMilestones, type Milestone } from '@/lib/milestones'
 import { stickOnDesktop } from './sticky-note'
@@ -223,10 +224,10 @@ const stepsSaid = (n: number): string => (n ? `${plural(n, 'step')} logged` : 'n
 export const warmth = (left: number): string =>
   left > 30 ? 'var(--muted-foreground)' : left > 7 ? ACCENT : 'var(--tt-color-text-red)'
 
-/** A new goal, asked for (its name, its day, why), then opened. Undoable. */
-export async function startGoal(open: (type: string, id: string) => void, title = ''): Promise<string | null> {
+/** A new goal, asked for (its name, its day, why), then opened. Undoable. `target`: a day to start the asker on ("2026-12-31"). */
+export async function startGoal(open: (type: string, id: string) => void, title = '', target?: string): Promise<string | null> {
   const asked = await new Promise<{ title: string; target: string | null; why: string } | null>((answer) =>
-    window.dispatchEvent(new CustomEvent('haligtree:new-goal', { detail: { answer, title } })))
+    window.dispatchEvent(new CustomEvent('haligtree:new-goal', { detail: { answer, title, target } })))
   if (!asked) return null
   const id = await haligtree.newGoal(asked.title, asked.target, null, asked.why)
   if (!id) return null
@@ -313,7 +314,9 @@ export function GoalAsker(): React.JSX.Element | null {
       setMissing(null)
       // Made from something already written (an Inbox capture's "Make it a goal"): its words are the name to start.
       setTitle((event as CustomEvent).detail.title ?? '')
-      setTarget(null)
+      // Made from a task over many days: its last day is the day to start on.
+      const day = (event as CustomEvent).detail.target as string | undefined
+      setTarget(day ? noon(day).toISOString() : null)
       setDateless(false)
       setWhy('')
       setAsked((event as CustomEvent).detail)
@@ -898,6 +901,8 @@ function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): R
   const left = daysLeft(target, today)
   const logs = [...item.glosses].reverse()
   const [picked, setPicked] = useState<Dot | null>(null)
+  // The tasks that are steps toward it (a task's "Part of", the Week digest's last page): on the road and listed under it.
+  const steps = useLive(() => haligtree.goalSteps(item.id), [] as Step[], [item.id])
   const why = useRef<PlainHandle>(null)
   const ink = onIce(item) ? ICE : item.closedAt ? 'var(--muted-foreground)' : dateless ? goalInk(item) : warmth(Math.max(left, 0))
   const tint = useTint(null, ink)
@@ -996,7 +1001,8 @@ function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): R
               <strong className="font-semibold">On your someday list.</strong> No countdown: log each step you take toward it. When it draws near, “Give it a day” and it counts down under “Goals”.
             </p>
           )}
-          {!dateless && <RoadCard item={item} from={from} target={target} today={today} picked={picked} onPick={setPicked} />}
+          {!dateless && <RoadCard item={item} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} />}
+          {steps.length > 0 && <GoalSteps steps={steps} />}
           {dateless && item.closedHow === 'made it' && <CrossedOff id={item.id} day={item.closedAt!} />}
           <Logs item={item} picked={picked} onClear={() => setPicked(null)} />
         </div>
@@ -1124,6 +1130,32 @@ const logsIn = (days: Map<string, Gloss[]>, dot: Dot): Gloss[] => {
   return out
 }
 
+/** A task that is a step toward a goal (`goal:steps`). */
+type Step = { id: string; title: string; status: 'open' | 'done'; dueAt: string | null; spanEnd: string | null }
+
+/** The steps toward a goal, under its road: each task's name and its days, struck through once done; a press opens it. */
+function GoalSteps({ steps }: { steps: Step[] }): React.JSX.Element {
+  const when = (one: Step): string => {
+    if (!one.dueAt) return 'No day yet'
+    const first = dayjs(one.dueAt)
+    if (!one.spanEnd) return first.format('ddd D MMM')
+    const last = dayjs(one.spanEnd)
+    return `${first.format(first.isSame(last, 'month') ? 'ddd D' : 'ddd D MMM')} to ${last.format('ddd D MMM')}`
+  }
+  return (
+    <Island title="Steps" className="mt-0" group="Steps">
+      {steps.map((one) => (
+        <button key={one.id} type="button" data-goal-step={one.id} data-goal-step-done={one.status === 'done' || undefined}
+          onClick={() => (chime('open'), window.api.openInHome('task', one.id))}
+          className="flex w-full cursor-pointer items-baseline justify-between gap-4 px-4 py-2.5 text-left transition-colors hover:bg-accent/60">
+          <span className={cn('min-w-0 truncate text-body', one.status === 'done' ? 'text-muted-foreground line-through' : 'text-foreground')}>{taskName(one.title).text}</span>
+          <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{when(one)}</span>
+        </button>
+      ))}
+    </Island>
+  )
+}
+
 /** What a road needs to draw itself, on the page or on the beacon. */
 type RoadProps = {
   /** The goal whose road it is: only the days marked for it show on it. */
@@ -1236,7 +1268,7 @@ const monthOf = (day: string, year = false): string => { const [, m] = dayMonth(
  * cool ink; ended, on the day it ended. Pointed at, a dot says its day and its
  * logs; clicked, the logs below show only that day.
  */
-function RoadCard({ item, from, target, today: now, picked, onPick }: { item: ItemFull; from: string; target: string; today: string; picked: Dot | null; onPick: (dot: Dot | null) => void }): React.JSX.Element {
+function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }: { item: ItemFull; from: string; target: string; today: string; picked: Dot | null; onPick: (dot: Dot | null) => void; /** Tasks toward it: each named on the road at its first day. */ steps?: Step[] }): React.JSX.Element {
   const iced = onIce(item)
   // Frozen where it stopped: on ice since, or ended on, that day.
   const today = item.closedAt ? (dayKey(item.closedAt) < now ? dayKey(item.closedAt) : now) : now
@@ -1290,6 +1322,10 @@ function RoadCard({ item, from, target, today: now, picked, onPick }: { item: It
     const near = weeks && daysBetween(milestoneDay(dot) ?? dot.day, target) < 45
     if (milestone && !dot.target && !near) out.push({ day: dot.day, on: milestoneDay(dot) ?? dot.day, word: milestone[0].toUpperCase() + milestone.slice(1), ink: 'var(--foreground)' })
     for (const one of marksIn(dot)) out.push({ day: dot.day, on: one.day, word: clip(one.title, 28), ink: inkOf(one) })
+    for (const one of steps) {
+      const first = one.dueAt ? dayKey(one.dueAt) : null
+      if (first && first >= dot.day && first <= dot.last && !dot.target) out.push({ day: dot.day, on: first, word: clip(taskName(one.title).text, 28), ink: lit })
+    }
     if (dot.target) out.push({ day: dot.day, on: target, word: 'The day', ink: ACCENT })
     return out
   })

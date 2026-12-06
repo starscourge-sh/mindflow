@@ -102,6 +102,7 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - Stats' Today opening to a bare line (screenshots): fixed (4e514f765). Done 6 Dec.
 - Map hover and grain (6aeb31422, b510ae484). Done 6 Dec.
 - Toast floating up (7f5d89fea) done 6 Dec.
+- "friction: goal vs multi-day task? what shall we do here?" (the Week digest's last card), then "finish": "Keep it" makes a task across next week (Mon to Sun), one bar on the Calendar; the line says "It goes to Tasks, across next week, Mon 7 to Sun 13 Dec."; "Part of:" (only with goals under way) makes it a step on a goal, listed under the goal's road as "Steps" and named on the road; a task's date picker offers "Make it a goal" once its days pass two weeks. Month and year digests still keep a goal (longer than two weeks). Probe step in qa/wrap-book. Helper W, done 6 Dec, waiting to merge.
 - "what does that mean? they were named in the items archived?" (Sources' "Named, nothing kept yet"): answered: a person with a page whose notes are all archived, binned or no longer credit them. Heading may want plainer words; owner to say.
 
 ## Tonight (26 Nov)

@@ -45,8 +45,9 @@ and "6 Dec, after midnight").
   default layout; "One page" and "Two pages" turned stay, packed like Apple Books). No turn on edge clicks; Space
   stops at every page; p. N names the page at the top of the screen; the book's own type and colours; contents rows
   open on the page they say; Details' "Last page read" follows. epub-reader 19/0.
-- Open question to the owner: the Week digest's "Your one goal for next week?" makes a Goal due in a week; proposed
-  instead a task across next week (one bar on the Calendar), linkable as a step of an existing goal. Not built.
+- The Week digest's "Your one goal for next week?" makes a task across next week (one bar on the Calendar), with an
+  optional "Part of:" goal (tasks.goal_id; the goal's page lists its "Steps"); month and year digests still make a goal.
+  A task's date picker offers "Make it a goal" past two weeks. Helper W, 6 Dec; qa/wrap-book has the step, not yet run.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
@@ -73,6 +74,7 @@ Everything below is on main (no side branches held back except the list toolbar)
 - Date pickers look and work as shadcn's calendar (month straight in the popover, dark chip, soft band, Time under a
   hairline). A task's days: one click, then a click on a later day, or a drag. No mode switch, no preset rows.
 - Every digest ends with "Your one goal for <next span>?", kept in Goals due that span's last day (qa/wrap-first 54/0).
+  Since 6 Dec the week's answer is a task across next week instead (see 6 Dec above).
 - Not checked against the build before it: qa/one-floating-thing's 6 failures (it cannot find a folder icon in the sidebar).
 - Known failure: qa/task-span "in Today's list once" and "Day 3 of 5": the check's moved clock reads "monday to friday"
   as next week while the list counts from today. Not caused by the picker; not fixed.

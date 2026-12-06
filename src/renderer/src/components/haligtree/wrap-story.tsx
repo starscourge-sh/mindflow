@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
-import { call, useLive, haligtree, type Counts, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
+import { call, useLive, haligtree, type Counts, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
@@ -21,14 +21,16 @@ import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { refuse, Tip, toast } from './ui'
+import { ISLAND, refuse, Tip, toast } from './ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/cn'
 import { Copy, Download, X } from 'lucide-react'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
 import { issueOf, shareAsCard } from '@/lib/share-card'
-import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
+import { ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { pictureOfElement } from '@/lib/offscreen-picture'
@@ -397,25 +399,57 @@ const kindsOf = (f: Facts): Kind[] => {
   return ORDER.filter((one) => one === 'intro' || one === 'figures' || (one === 'next' && nextOf(f).end >= dayKey()) || kept.has(one))
 }
 
-/** The span after this digest's: its last day and its name ("next week", "January", "2027"). */
-function nextOf(f: Pick<Facts, 'period' | 'to'>): { end: string; name: string } {
+/** The span after this digest's: its first and last day and its name ("next week", "January", "2027"). */
+function nextOf(f: Pick<Facts, 'period' | 'to'>): { start: string; end: string; name: string } {
   const start = dayjs(f.to).add(1, 'day')
-  return { end: start.endOf(f.period).format('YYYY-MM-DD'), name: f.period === 'week' ? 'next week' : f.period === 'month' ? start.format('MMMM') : start.format('YYYY') }
+  // A week is the seven days after this one, by the app's week start, as the digest's own week is.
+  const end = f.period === 'week' ? start.add(6, 'day') : start.endOf(f.period)
+  return { start: start.format('YYYY-MM-DD'), end: end.format('YYYY-MM-DD'), name: f.period === 'week' ? 'next week' : f.period === 'month' ? start.format('MMMM') : start.format('YYYY') }
 }
 
-/** The last page: one goal for the next span, written in place and kept in Goals, due the span's last day. */
+/** A run of days in words, as a task's own span notice says it: "Mon 7 to Sun 13 Dec", or "Mon 28 Dec to Sun 3 Jan". */
+const daysSaid = (from: string, to: string): string => {
+  const [a, b] = [dayjs(from), dayjs(to)]
+  return `${a.format(a.isSame(b, 'month') ? 'ddd D' : 'ddd D MMM')} to ${b.format('ddd D MMM')}`
+}
+
+/**
+ * The last page: one thing for the next span, written in place. A week's answer is a task across next week, one bar on
+ * the Calendar, and may be a step toward a goal you have (the owner, 6 Dec: "goal vs multi-day task?"); a month's or a
+ * year's is longer than two weeks, so it stays a goal, due the span's last day.
+ */
 function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const next = nextOf(f)
+  const week = f.period === 'week'
   const [title, setTitle] = useState('')
-  const [kept, setKept] = useState<string | null>(null)
+  const [kept, setKept] = useState<{ name: string; part: string | null } | null>(null)
+  // The goals still under way, for "Part of": none chosen until one is picked.
+  const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
+  const open = week ? goals.filter((one) => !one.closedAt) : []
+  const [part, setPart] = useState<string | null>(null)
+  const partOf = open.find((one) => one.id === part) ?? null
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
+  const span = daysSaid(next.start, next.end)
+  const keepTask = async (name: string): Promise<void> => {
+    // Read as words only: "Finish chapter three" is never a date.
+    const made = await haligtree.addTask(name, undefined, false, [{ from: 0, to: name.length }]).catch(() => null)
+    if (!made?.id) return (chime('nope'), void toast('The task was not saved: try again'))
+    // One with the same name already open is that task, given next week; its Undo puts back what it had.
+    const was = made.existed ? await haligtree.task(made.id) : null
+    await haligtree.saveTask(made.id, { due: dayjs(next.start).hour(9).startOf('hour').toISOString(), allDay: 1, spanEnd: next.end, goal: partOf?.id ?? null })
+    chime('saved')
+    setKept({ name, part: partOf?.title ?? null })
+    toast(partOf ? `Across next week, a step on ${quoted(partOf.title, 40)}` : 'Across next week: it is in Tasks', () =>
+      void (was ? haligtree.saveTask(made.id, { due: was.dueAt, allDay: was.allDay, spanEnd: was.spanEnd ?? null, goal: was.goal ?? null }) : haligtree.unmakeTask(made.id, false, [], [])).then(() => setKept(null)))
+  }
   const keep = async (): Promise<void> => {
     const name = title.trim()
     if (!name) return chime('nope')
+    if (week) return keepTask(name)
     const id = await haligtree.newGoal(name, next.end, null, `Set at the end of ${f.name}'s digest`)
     if (!id) return (chime('nope'), void toast('The goal was not saved: try again'))
     chime('saved')
-    setKept(name)
+    setKept({ name, part: null })
     toast(`A goal for ${next.name}: it is in Goals`, () => void haligtree.dropGoal(id).then(() => setKept(null)))
   }
   const due = dayjs(next.end).format('D MMMM')
@@ -426,8 +460,8 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one goal for {next.name}?</p>
         {kept ? (
           <div data-wrap-next-kept>
-            <Hand text={kept} className="text-[2em] leading-[1.2] text-pretty" />
-            <div className="mt-[0.8em]"><Note>Kept in Goals, due {due}. Log a step whenever you take one.</Note></div>
+            <Hand text={kept.name} className="text-[2em] leading-[1.2] text-pretty" />
+            <div className="mt-[0.8em]"><Note>{week ? <>Kept in Tasks, across next week, {span}.{kept.part && <> A step on {quoted(kept.part, 60)}.</>}</> : <>Kept in Goals, due {due}. Log a step whenever you take one.</>}</Note></div>
           </div>
         ) : (
           <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
@@ -438,9 +472,39 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
               style={{ background: 'var(--wp-red)' }}>Keep it</button>
           </form>
         )}
-        {!kept && <div className="mt-[1em]"><Note>It goes to Goals, due {due}.</Note></div>}
+        {!kept && open.length > 0 && <PartOf goals={open} part={partOf} onPick={setPart} />}
+        {!kept && <div className="mt-[1em]"><Note>{week ? `It goes to Tasks, across next week, ${span}.` : `It goes to Goals, due ${due}.`}</Note></div>}
       </div>
     </>
+  )
+}
+
+/** "Part of:" under the week's answer: one of your goals under way, picked in an island menu, or none (the default). */
+function PartOf({ goals, part, onPick }: { goals: Item[]; part: Item | null; onPick: (id: string | null) => void }): React.JSX.Element {
+  return (
+    <div data-wrap-part className="mt-[0.9em] flex min-w-0 items-center gap-[0.3em]" style={ROLE.small}>
+      <span className="shrink-0">Part of:</span>
+      <DropdownMenu modal={false} onOpenChange={(on) => on && chime('open')}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" data-wrap-part-pick className="inline-flex min-w-0 cursor-pointer items-center gap-[0.25em] rounded-[0.3em] px-[0.3em] py-[0.1em] underline decoration-current/30 underline-offset-[0.2em] transition-colors hover:bg-current/[0.07] hover:decoration-current/60 data-[state=open]:bg-current/[0.07]"
+            style={{ font: 'inherit', color: 'inherit' }}>
+            <span className="truncate">{part ? part.title : 'No goal'}</span>
+            <ChevronDown className="size-[0.9em] shrink-0 opacity-60" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent data-wrap-part-menu align="start" className="w-72">
+          <DropdownMenuRadioGroup value={part?.id ?? ''} onValueChange={(id) => (chime('tap'), onPick(id || null))}>
+            <div role="group" aria-label="Part of a goal" data-menu-group="Part of a goal">
+              <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">Part of a goal</DropdownMenuLabel>
+              <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
+                <DropdownMenuRadioItem value=""><span className="truncate">No goal</span></DropdownMenuRadioItem>
+                {goals.map((one) => <DropdownMenuRadioItem key={one.id} value={one.id} data-wrap-part-goal={one.id}><span className="truncate">{one.title}</span></DropdownMenuRadioItem>)}
+              </div>
+            </div>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 
@@ -689,6 +753,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       // A sheet open over the pages (Share as picture) has the keys: its Esc closes it, never the digest under it (the
       // 2 Dec run: Esc on the share sheet closed both).
       if (document.querySelector('[data-share-card]')) return
+      // So does an open menu (the last page's "Part of"): its arrows and Esc are its own.
+      if (document.querySelector('[data-wrap-part-menu]')) return
       // Keys typed into a field (a description box, a search) are the field's, never a page turn (the owner, 22 Nov: "i am
       // pressing shift enter but instead creating description box, it iss paginating through the wrapped").
       const field = event.target as HTMLElement | null

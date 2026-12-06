@@ -58,7 +58,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   tip?: ReactNode
   /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), picked on the calendar itself:
    *  "Several days", then the first day and the last (the owner, 4 Dec: "this should not be this complicated"). */
-  span?: { last: string | null; onLast: (day: string | null, first?: string) => void }
+  span?: { last: string | null; onLast: (day: string | null, first?: string) => void; /** Offered as one quiet row once the days run past two weeks. */ goal?: () => void }
 }): React.JSX.Element {
   const [open, setOpen] = useState(startOpen)
   const [words, setWords] = useState('')
@@ -79,6 +79,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   const last = span?.last ? dayjs(span.last).toDate() : undefined
   const shown = date ? (last ? `${dayMonth(date)} to ${dayMonth(last)}` : `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}`) : placeholder
   const key = (day: Date): string => dayjs(day).format('YYYY-MM-DD')
+  /** More than 14 days, the first and last counted: bigger than a task, so a goal is offered. */
+  const longer = (first: Date, end: Date): boolean => dayjs(end).startOf('day').diff(dayjs(first).startOf('day'), 'day') + 1 > 14
   const [over, setOver] = useState<Date | null>(null)
   const dayAt = (target: EventTarget | null): Date | null => {
     const iso = (target as HTMLElement | null)?.closest?.('td[data-day]')?.getAttribute('data-day')
@@ -98,7 +100,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     if (key(first) === key(end)) return pickOne(first)
     span?.onLast(key(end), key(first))
     setAnchor(null)
-    setOpen(false)
+    // Past two weeks with a goal to offer: left open, so "Make it a goal" is seen under the month.
+    if (!(span?.goal && longer(first, end))) setOpen(false)
   }
   const range = !picking && anchor && over && over > anchor ? { from: anchor, to: over } : picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
   return (
@@ -247,6 +250,16 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         )}
         </div>
         </div>
+        {/* Days past two weeks: one quiet row offers a goal (the owner, 6 Dec: goals stay for bigger things). Never by itself. */}
+        {span?.goal && date && last && longer(date, last) && (
+          <div className="-mx-2 mt-2 border-t border-border px-1 pt-2">
+            <button type="button" data-span-goal onClick={() => (setOpen(false), span.goal?.())}
+              className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
+              <span>Make it a goal</span>
+              <span className="text-xs text-muted-foreground">More than two weeks</span>
+            </button>
+          </div>
+        )}
         {/* A task over several days runs whole days: no hour to set. */}
         {time && !last && (
           // Under a hairline, its name over its field, a clock in the field: shadcn's date and time picker.

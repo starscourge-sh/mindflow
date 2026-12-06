@@ -7,7 +7,8 @@
 // Then last month's digest: the window behind is frosted (still Haligtree, soft), the month is lit by Grainient on
 // its title and last pages and each page between by its own chapter's light, the figures page shows their book from
 // Settings bound in the month's cloth, and the goal page ends it. They close it, open the week's and the year's (each
-// its own cloth and its own background), and open the month again: the same cloth and the same lights as the first time.
+// its own cloth and its own background; the week's last page answered and kept is a task across next week, one bar on
+// the Calendar, no new goal), and open the month again: the same cloth and the same lights as the first time.
 // Each page is read once it has come to rest (about 4 s), so the whole walk takes about four minutes:
 //   SOLO_MAX=600 qa/run-one.sh out-x wrap-book [QA_SHOTS=/some/folder]
 import { mkdirSync } from 'node:fs'
@@ -275,6 +276,45 @@ try {
   const weekLooks = await walk()
   const week = bound ?? {}
   await shot('04-week-last')
+  // The week's last page asks for one goal for next week. An everyday person types theirs and keeps it: it is a task
+  // across next week, Monday to Sunday, one bar on the Calendar, and no new goal (the owner, 6 Dec: "goal vs multi-day task?").
+  const goalsBefore = (await v('items', 'goal')).length
+  const nextWeek = await h.evaluate(() => {
+    const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+    const d = new Date()
+    return { mon: key(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)), sun: key(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)) }
+  })
+  const answer = h.locator('[data-wrap-next] input')
+  const line = await h.locator('[data-wrap-next]').locator('xpath=..').textContent().catch(() => '')
+  if (await answer.count()) {
+    await answer.click()
+    await h.keyboard.type('Finish chapter three', { delay: 20 })
+    await h.keyboard.press('Enter')
+    await wait(1200)
+  }
+  const kept = (await h.locator('[data-wrap-next-kept]').textContent().catch(() => '')) ?? ''
+  const madeTask = (await v('tasks')).find((one) => one.title === 'Finish chapter three' && one.status === 'open')
+  const dayOf = (iso) => { const x = new Date(iso); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+  check(`the week's last page says it goes to Tasks across next week, and kept, it is a task from ${nextWeek.mon} to ${nextWeek.sun}, no new goal`,
+    /It goes to Tasks, across next week/.test(line ?? '') && /Kept in Tasks, across next week/.test(kept) && !!madeTask?.dueAt && dayOf(madeTask.dueAt) === nextWeek.mon && madeTask.spanEnd === nextWeek.sun && (await v('items', 'goal')).length === goalsBefore,
+    JSON.stringify({ line: (line ?? '').replace(/\s+/g, ' ').slice(0, 160), kept, task: madeTask && { due: madeTask.dueAt, to: madeTask.spanEnd }, goals: [goalsBefore, (await v('items', 'goal')).length] }))
+  await closeIt()
+  // On the Calendar's Month: one bar from next Monday's left edge to next Sunday's right edge.
+  if (madeTask) {
+    await c.go('calendar')
+    await wait(1200)
+    await h.mouse.click(700, 30).catch(() => {})
+    await h.keyboard.press('m')
+    await wait(1200)
+    const bar = await h.evaluate(({ id, mon, sun }) => {
+      const pieces = [...document.querySelectorAll(`[data-cal-level] [data-cal-task-bar="${id}"]`)].map((el) => el.getBoundingClientRect())
+      const [a, b] = [mon, sun].map((day) => document.querySelector(`[data-cal-level] [data-day="${day}"]`)?.getBoundingClientRect())
+      if (!a || !b) return { pieces: pieces.length, cells: false }
+      return { pieces: pieces.length, cells: true, starts: pieces.some((r) => Math.abs(r.left - a.left) < 10 && r.top >= a.top && r.bottom <= a.bottom), ends: pieces.some((r) => Math.abs(r.right - b.right) < 10 && r.top >= b.top && r.bottom <= b.bottom) }
+    }, { id: madeTask.id, ...nextWeek })
+    await shot('04b-week-task-on-calendar')
+    check('the Calendar\'s Month draws it as one bar across next week, Monday to Sunday', bar.pieces >= 1 && bar.starts && bar.ends, JSON.stringify(bar))
+  }
   await closeIt()
   await open(`year:${span.year}`)
   const yearLooks = await walk()

@@ -139,8 +139,8 @@ Code: a row in `glosses` on a question; `addClue`, `cutClue`.
 _Avoid_: note, evidence, gloss
 
 **Goal**:
-A day you are aiming for and the road of days to it, kept in sight by a goal card on the desktop.
-Code: tier `goal`.
+A day you are aiming for and the road of days to it, kept in sight by a goal card on the desktop. For bigger things than a task: anything two weeks or shorter is a task over days (the Week digest's answer is one), and a task may be a step on a goal ("Part of:"), listed under the goal's road as its Steps.
+Code: tier `goal`; a task's step link is `tasks.goal_id` (`goal:steps`).
 _Avoid_: target, objective, milestone (a milestone is a step on a goal's road)
 
 **Log**:

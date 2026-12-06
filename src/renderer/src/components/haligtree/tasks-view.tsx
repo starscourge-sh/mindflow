@@ -334,8 +334,11 @@ export function TaskDate({ task, tip, children, className }: { task: Pick<Task, 
 
 /** A one-off with a day can run over days (item 307): every picker of its day offers where it ends (the owner, 4 Dec:
  *  the open task's "Scheduled" had no way to). */
-export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence'>>): { last: string | null; onLast: (day: string | null, first?: string) => void } | undefined {
-  return !task.recurrence ? { last: task.spanEnd ?? null, onLast: (day, first) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day, first) } : undefined
+export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pick<Task, 'spanEnd' | 'recurrence' | 'title' | 'status'>>): { last: string | null; onLast: (day: string | null, first?: string) => void; goal?: () => void } | undefined {
+  if (task.recurrence) return undefined
+  // A task that runs longer than two weeks is offered "Make it a goal" (turnIntoGoal), never made one by itself.
+  const goal = task.title !== undefined && task.status === 'open' ? () => void turnIntoGoal(task as Task) : undefined
+  return { last: task.spanEnd ?? null, onLast: (day, first) => setSpan({ ...task, allDay: task.allDay ?? 1 }, day, first), goal }
 }
 
 /**
@@ -581,7 +584,8 @@ const SKIP_ASK = 3
 
 /** A task grown into a goal: the New goal sheet with its name, then the task out of Tasks; one Undo takes both back. */
 async function turnIntoGoal(task: Task): Promise<void> {
-  const id = await startGoal((type, which) => window.api.openInHome(type, which), splitTags(task.title).text || task.title)
+  // A task over days starts the goal on its last day.
+  const id = await startGoal((type, which) => window.api.openInHome(type, which), splitTags(task.title).text || task.title, task.spanEnd ?? undefined)
   if (!id) return
   await haligtree.saveTask(task.id, { status: 'dropped' })
   toast('Now a goal: the task left Tasks', () => void Promise.all([haligtree.dropGoal(id), haligtree.saveTask(task.id, { status: 'open' })]))

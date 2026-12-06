@@ -1489,6 +1489,8 @@ export function registerHaligtree(): void {
   // touched on the way are a JSON list of days. It is on Today every day between, never late until this day has gone.
   column('tasks', 'span_end text')
   column('tasks', 'touched text')
+  // The goal a task is a step toward (the Week digest's "Part of", 6 Dec): the goal's page lists it under its road.
+  column('tasks', 'goal_id text')
   // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
   // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
   {
@@ -3403,6 +3405,8 @@ export function registerHaligtree(): void {
     goalsTold()
     return write(done)
   })
+  // The tasks that are steps toward it (a task's `goal_id`), out of the Bin, by their first day.
+  handle('goal:steps', (id: string) => db.prepare("select id, title, status, due_at as dueAt, span_end as spanEnd from tasks where goal_id = ? and status != 'dropped' order by due_at is null, due_at, created_at").all(String(id)))
   // Its colour, one of GOAL_COLORS.
   handle('goal:color:set', (id: string, color: string) => {
     if (!GOAL_COLORS.includes(color)) return write(false)
@@ -3419,6 +3423,7 @@ export function registerHaligtree(): void {
       db.prepare("update captures set status = 'open' where id = ?").run(log.source_id)
     db.prepare('delete from glosses where item_id = ?').run(id)
     db.prepare('delete from nuggets where id = ?').run(id)
+    db.prepare('update tasks set goal_id = null where goal_id = ?').run(id)
     goalsTold()
     return write(true)
   })
@@ -4717,7 +4722,7 @@ export function registerHaligtree(): void {
   // --- tasks
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
-    important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched,
+    important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal,
     link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
     case when ${LIGHT} then 1 else 0 end as light`
   // Light (item 286): a subtask with no day, priority or project of its own. It is listed only under its task; given
@@ -4799,8 +4804,8 @@ export function registerHaligtree(): void {
     db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(task.id, itemId)
     return write(task)
   })
-  const TASK_COLUMNS = { stepOf: 'step_of', title: 'title', allDay: 'all_day', recurrence: 'recurrence', waitingOn: 'waiting_on', estimate: 'estimate', sortOrder: 'sort_order', important: 'important', deadline: 'deadline_at', deadlineTimed: 'deadline_timed', blocker: 'blocker', blockedBy: 'blocked_by', reschedules: 'reschedules', notify: 'notify', priority: 'priority', plan: 'plan_for', until: 'repeat_until', snoozedUntil: 'snoozed_until', getReady: 'get_ready', rollovers: 'rollovers', skips: 'skips', spanEnd: 'span_end', touched: 'touched' } as const
-  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null }) => {
+  const TASK_COLUMNS = { stepOf: 'step_of', title: 'title', allDay: 'all_day', recurrence: 'recurrence', waitingOn: 'waiting_on', estimate: 'estimate', sortOrder: 'sort_order', important: 'important', deadline: 'deadline_at', deadlineTimed: 'deadline_timed', blocker: 'blocker', blockedBy: 'blocked_by', reschedules: 'reschedules', notify: 'notify', priority: 'priority', plan: 'plan_for', until: 'repeat_until', snoozedUntil: 'snoozed_until', getReady: 'get_ready', rollovers: 'rollovers', skips: 'skips', spanEnd: 'span_end', touched: 'touched', goal: 'goal_id' } as const
+  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; goal?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null }) => {
     // What a move changes on its own (the reschedule count, whether it was told
     // about), given back so its undo can put both back exactly.
     const before = db.prepare('select reschedules, notified_at as notifiedAt from tasks where id = ?').get(id) as { reschedules: number; notifiedAt: string | null } | undefined
