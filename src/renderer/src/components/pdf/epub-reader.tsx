@@ -518,6 +518,36 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (changed) setContents(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, contents])
+  /**
+   * A swipe of two fingers turns the page once. The Mac keeps sending the wheel's stream for up to a second after the
+   * fingers lift (its momentum), dying away; a second swipe made inside that tail shows as the deltas rising again, so
+   * that rise starts a new swipe, as a pause or a swipe the other way does. Timed by the reader's own clock: each
+   * chapter's page is a frame with a clock of its own. The same for a swipe over the book's frame and over its margins.
+   */
+  const swipe = useRef({ sum: 0, last: -1e9, turned: false, peak: 0, low: Infinity, sign: 0 })
+  const swipeNow = useRef<(event: WheelEvent) => void>(() => undefined)
+  swipeNow.current = (event: WheelEvent): void => {
+    if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
+    const one = swipe.current
+    const now = performance.now()
+    const size = Math.abs(event.deltaX)
+    const sign = Math.sign(event.deltaX)
+    const again = now - one.last > 220 || (sign && one.sign && sign !== one.sign && size > 4) || (one.turned && one.low <= one.peak / 2 && size >= one.low * 2 + 4)
+    if (again) Object.assign(one, { sum: 0, turned: false, peak: 0, low: Infinity })
+    one.last = now
+    if (sign) one.sign = sign
+    // The deltas' highest point, then their lowest since: momentum only falls, a new swipe rises out of it.
+    if (size >= one.peak && one.low === Infinity) one.peak = size
+    else one.low = Math.min(one.low, size)
+    one.sum += event.deltaX
+    if (!one.turned && Math.abs(one.sum) > 50) (one.turned = true), turn(one.sum > 0 ? 1 : -1)
+  }
+  useEffect(() => {
+    const box = host.current
+    const on = (event: WheelEvent): void => swipeNow.current(event)
+    box?.addEventListener("wheel", on, { passive: true })
+    return () => box?.removeEventListener("wheel", on)
+  }, [])
   /** Each chapter's page, as it is laid out: its words picked, its keys, its right click, a swipe and the edges' clicks. */
   const wire = ({ doc, index }: { doc: Document; index: number }): void => {
     doc.addEventListener("selectionchange", () => {
@@ -547,17 +577,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       setPicked({ quote, cfi: v.getCFI(index, range), index, start, end, share: markupShare(doc, range.startContainer, range.startOffset), page: livePage(doc, index, range), x: top.x, y: top.y, bottom: fromFrame(doc, 0, rect.bottom).y, sentence })
     })
     doc.addEventListener("keydown", (event) => keyNow.current(event))
-    // A swipe of two fingers turns the page once per swipe: a new swipe starts after a pause in the wheel's stream.
-    let sum = 0
-    let last = 0
-    let turned = false
-    doc.addEventListener("wheel", (event) => {
-      if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
-      if (event.timeStamp - last > 220) (sum = 0), (turned = false)
-      last = event.timeStamp
-      sum += event.deltaX
-      if (!turned && Math.abs(sum) > 50) (turned = true), turn(sum > 0 ? 1 : -1)
-    }, { passive: true })
+    doc.addEventListener("wheel", (event) => swipeNow.current(event), { passive: true })
     // A click in the outer fifth of the pages turns them, as a printed page's edge would; anywhere else picks words.
     doc.addEventListener("click", (event) => {
       if ((event.target as Element).closest?.("a[href]") || !doc.getSelection()?.isCollapsed) return
