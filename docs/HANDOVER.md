@@ -188,6 +188,7 @@ Everything below is on main (no side branches held back except the list toolbar)
   by design). foot-blur 5 (a note wide and narrow, and read mode: the last line not clear of the bar at the end).
   day-breath 3 (mf-dot-ring and mf-ticket-float never stop; the floating "New" stays at opacity 1 while writing).
   room-snip-goals' frame-time check fails under load. folders: "with a page open, the folder's list stands beside it".
+- 6 Dec: `qa/citations.mjs` times out at its 17th step waiting for the “Who said it?” field (`[data-ask] input`, line 76); the probe is untouched since 27 Nov, not traced.
 - Lesson (6 Dec): a `while pgrep -f "out-gate"` wait matches its own shell's command line and never ends; queue runs
   through qa/solo.sh instead.
 

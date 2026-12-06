@@ -118,6 +118,9 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - "doesnt normal pdf reader support gg and G navigation?" (in an EPUB): G and g g in the EPUB reader, also mid page turn (a65b77966, 22e58350f). Done 6 Dec.
 - [images] "im guessing you still have not completed the epub issue i complained about": each EPUB page its own sheet in Scroll, contents rows open on their page, PDF picking one band like the EPUB (helper B, merged 373fda41f). Done 6 Dec.
 - [image] "including the calendar glitch after clicking 'more' what the heck have you been doing this whole time: nothing is done": “More…” opens the date picker once beside the row; "Day 1 of 2" no clip; fling bounce; the list keeps the pill's width; slow carries show each place (helper T, merged 5a1271e36). Done 6 Dec.
+- [image of Home, "4 selected"] "'shift+opt+click'...?": ⇧⌥-click picked cards (⇧ picks) and Home sent them to the side; it opens over the page now, swept (b5199390d). Done 6 Dec.
+- [image of Sources] "i asked about these recently, i want to know why i see these sources?", then "yes go": a person whose notes are all archived goes into the Archive with them (35 to 2 on the owner's copy). Done 6 Dec.
+- [images of the digest] "you animated paper backgrounds where only meant for the lead-in background because lead ins are dry right now", "they also dont look good and realistic enough", "and they are movin gway too quickly", then a Vecteezy crumpled paper as the look: helper P, in flight. If the owner downloads the licensed file it goes in Studio/research.
 - Confetti licence: the file names LottieFiles as author, no licence line. **Open for the owner.**
 
 ## Tonight (26 Nov)
