@@ -968,7 +968,9 @@ export type Places = { drop: (id: string, place: string) => void; said: (place: 
   /** Told the place aimed at as it changes (null: none, and at the drop), and what is carried: a place may draw the carried one in itself. */ aimed?: (place: string | null, id: string | null) => void
   /** A row let go on a place leaves this list (a place moved to another home): it is held out until the list comes back without it, so it never shows in its old place first. */ leaves?: boolean
   /** Told the row lifted, and null when it is let go: a place that is empty now can open to take it. */ lifted?: (id: string | null) => void
-  /** Why a place cannot take this row now (the top full), said on the card and again if let go there; null: it can. */ refuses?: (place: string, id: string) => string | null }
+  /** Why a place cannot take this row now (the top full), said on the card and again if let go there; null: it can. */ refuses?: (place: string, id: string) => string | null
+  /** What the carried thing turns into once over a place, as that place draws its things: an icon (the ribbon, the top) or a row (the sidebar). Unset: a row. */
+  shape?: (place: string) => 'icon' | 'row' }
 /**
  * Rows standing in parts under a heading each (Overdue, Today; a goal's day), where a rule of the part's own says
  * what is in it. Carried over another part's rows, nothing opens: that part's heading (`data-row-part`) lights and

@@ -6,6 +6,8 @@ import { toast } from './ui'
 import type { MenuItem } from './row-menu'
 import type { Places } from './carry'
 import { quoted } from '../../../../main/clip'
+import { AnimatePresence, motion } from 'motion/react'
+import { spring, still } from '@/lib/motion'
 
 /**
  * Every place has one of three homes: the ribbon (a column of icons on the sidebar's outer edge), the sidebar (rows
@@ -59,10 +61,17 @@ export const homeOf = (settings: Settings | null, id: string): Home => settings?
 /** The places in one home, in that home's own order (dragged), else the usual one. */
 export function placesIn(settings: Settings | null, home: Home): Place[] {
   const order = home === 'ribbon' ? settings?.ribbonOrder : home === 'top' ? settings?.topOrder : undefined
-  // The ribbon: the daily places first, then Library's, then the rest, as the sidebar runs them.
-  const usual = home === 'top' && lookOf(settings) === 'notes' ? inOrder(HOMED, NOTES_TOP, (one) => one.id)
+  return inOrder(usualIn(settings, home), order ?? [], (one) => one.id).filter((one) => homeOf(settings, one.id) === home)
+}
+
+/**
+ * A home's usual order, before any is dragged: the ribbon runs the daily places first, then Library's, then the rest,
+ * as the sidebar runs them. A drag saves its order against this one (home.tsx `dropOrder`): saved against HOMED's own
+ * order, the first drag in the ribbon pulled Questions and Gems up beside Inbox (6 Dec, helper D's frames).
+ */
+export function usualIn(settings: Settings | null, home: Home): Place[] {
+  return home === 'top' && lookOf(settings) === 'notes' ? inOrder(HOMED, NOTES_TOP, (one) => one.id)
     : home === 'ribbon' ? [...HOMED.filter((one) => one.group === 'Write'), ...HOMED.filter((one) => one.group === 'Library'), ...HOMED.filter((one) => !one.group)] : HOMED
-  return inOrder(usual, order ?? [], (one) => one.id).filter((one) => homeOf(settings, one.id) === home)
 }
 
 const WHERE: Record<Home, string> = { ribbon: 'the ribbon', sidebar: 'the sidebar', top: 'the top' }
@@ -115,11 +124,15 @@ export async function pickLook(look: Look, quiet = false): Promise<void> {
  * name): letting go there moves it, the card saying where, or that the top is full. The home it is in takes nothing.
  * `lifted` is told what is carried, so an empty home can open while it is.
  */
-export function homePlaces(settings: Settings | null, lifted?: (id: string | null) => void): Places {
+export function homePlaces(settings: Settings | null, lifted?: (id: string | null) => void, aimed?: (home: string | null) => void): Places {
   const place = (id: string): Place | undefined => HOMED.find((one) => one.id === id)
   return {
     leaves: true,
     lifted,
+    // The home aimed at opens a place of its own shape at its end (home.tsx): an icon's in the ribbon or the top.
+    aimed: aimed && ((home, id) => aimed(home && id && place(id) && homeOf(settings, id) !== home ? home : null)),
+    // Carried over the ribbon or the top it is an icon, as they draw it; over the sidebar, a row.
+    shape: (home) => (home === 'sidebar' ? 'row' : 'icon'),
     said: (home, id) => (!(home in WHERE) || !place(id) || homeOf(settings, id) === home ? null : MOVE[home as Home]),
     refuses: (home, id) => (home === 'top' && full(settings, id) ? FULL : null),
     drop: (id, home) => {
@@ -127,4 +140,24 @@ export function homePlaces(settings: Settings | null, lifted?: (id: string | nul
       if (one) void moveHome(one, home as Home)
     }
   }
+}
+
+/**
+ * Where a place carried in from another home will go, in this home's own shape: a gap the size of one of its icons
+ * at its end (an icon tile down the ribbon, a tab along the top), opening and shutting with a glide of its length.
+ * Lit while the hand is over the home, so the home itself says it takes it. No dashed outline: a soft tile, as the
+ * place it stands for is drawn.
+ */
+export function HomeSlot({ home, open, lit }: { home: 'ribbon' | 'top'; open: boolean; lit: boolean }): React.JSX.Element {
+  const down = home === 'ribbon'
+  const [shut, full] = down ? [{ height: 0, marginTop: 0 }, { height: 32, marginTop: 2 }] : [{ width: 0 }, { width: 28 }]
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.span key="slot" data-home-slot={home} data-lit={lit ? '' : undefined} aria-hidden
+          className={`block shrink-0 rounded-lg transition-colors duration-150 ${down ? 'w-8' : 'h-6 rounded-md'} ${lit ? 'bg-accent' : 'bg-foreground/[0.06]'}`}
+          initial={still() ? false : shut} animate={full} exit={still() ? undefined : shut} transition={still() ? { duration: 0 } : spring.moderate} />
+      )}
+    </AnimatePresence>
+  )
 }

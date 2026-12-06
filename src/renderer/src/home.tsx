@@ -138,7 +138,7 @@ import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { homeOf, homePlaces, placesIn, moveItems, HOME_GROUPS, HOMED, NOTES_ICONS, lookOf, type Home } from '@/components/haligtree/place-homes'
+import { homeOf, homePlaces, placesIn, usualIn, moveItems, HomeSlot, HOME_GROUPS, HOMED, NOTES_ICONS, lookOf, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
@@ -1620,7 +1620,9 @@ export function Home(): React.JSX.Element {
   // ribbon or top opens while it is carried, so there is somewhere to put it.
   const [carried, setCarried] = useState<string | null>(null)
   const carriedHome = carried && HOMED.some((one) => one.id === carried) ? homeOf(settings, carried) : null
-  const homeDrops = homePlaces(settings, setCarried)
+  // The home it is over just now: the ribbon or the top opens a gap of its own icon's shape at its end, where it will go.
+  const [aimedHome, setAimedHome] = useState<string | null>(null)
+  const homeDrops = homePlaces(settings, (id) => (setCarried(id), id === null && setAimedHome(null)), setAimedHome)
   const ribbonOpen = ribbon.length > 0 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'ribbon')
   // One tab alone (Writing's tree, Notes first's usual) is the sidebar itself, never a group of one tab over it.
   const topOpen = tops.length > 1 || (!narrow && !quiet && !!carriedHome && carriedHome !== 'top')
@@ -2362,7 +2364,6 @@ export function Home(): React.JSX.Element {
   // The ribbon (place-homes.tsx): the places living there as icons on the sidebar's outer edge, each named on pointing,
   // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;
   // Recent opens its page, everything you opened. Dragged into your own order; right-clicked to move elsewhere.
-  const homedIds = HOMED.map((one) => one.id)
   const nameOfHomed = (id: string): string | undefined => HOMED.find((one) => one.id === id)?.label
   const placeNow = litRow(view.id, shown)
   const libraryPages = ordered.filter((one) => inLibrary(one) && shown.includes(one.id))
@@ -2456,13 +2457,17 @@ export function Home(): React.JSX.Element {
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
     <div data-ribbon data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
-      className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width,background-color] duration-200 ease-(--mf-ease) motion-reduce:transition-none data-[drop-hot]:bg-accent/60 ${ribbonOpen ? 'w-11' : 'w-0'}`}>
+      className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${ribbonOpen ? 'w-11' : 'w-0'}`}>
       <div className={`flex w-11 shrink-0 flex-col items-center pb-3 ${rowsLead ? 'pt-1' : favoritesLead ? 'pt-2.5' : 'pt-3'}`}>
-        {ribbon.length > 0 ? (
-          <SortableList items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', homedIds, nameOfHomed)} places={homeDrops}>
+        {/* Dragged as icons, as a Dock's are: the one carried lifts, the others glide apart (sortable.tsx `icons`). */}
+        {ribbon.length > 0 && (
+          <SortableList icons items={ribbon} keyOf={(one) => one.id} onMove={dropOrder('ribbonOrder', usualIn(settings, 'ribbon').map((one) => one.id), nameOfHomed)} places={homeDrops}>
             {(items) => items.map((one) => <SortableRow key={one.id} id={one.id} grip={false} glide={`ribbon-${one.id}`}>{ribbonIcon(one)}</SortableRow>)}
           </SortableList>
-        ) : ribbonOpen && <span data-home-slot="ribbon" aria-hidden className="size-8 rounded-lg border border-dashed border-foreground/25" />}
+        )}
+        {/* A place carried in from the sidebar or the top: a gap of an icon's shape opens at the ribbon's end, where it
+            will go, lit once the hand is over the ribbon. Empty, the ribbon holds this alone while a place is carried. */}
+        <HomeSlot home="ribbon" open={ribbonOpen && (ribbon.length === 0 || aimedHome === 'ribbon')} lit={aimedHome === 'ribbon'} />
       </div>
     </div>
     </RowMenu>
@@ -2470,11 +2475,9 @@ export function Home(): React.JSX.Element {
   // The top: icon tabs beside the window's buttons, on the app's boxed track, the one picked on its raised tile. A tab
   // switches what the sidebar shows under it; it never opens a page.
   const topTabs = topOpen && (
-    <motion.div key="top-tabs" data-top-tabs data-row-drop="top" role="tablist" aria-label="What the sidebar shows" className={`flex shrink-0 items-center ${SEG_TRACK} data-[drop-hot]:bg-accent`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
+    <motion.div key="top-tabs" data-top-tabs data-row-drop="top" role="tablist" aria-label="What the sidebar shows" className={`flex shrink-0 items-center ${SEG_TRACK}`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}
       initial={byKeys() ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.2, ease: EASE }}>
-      {/* Empty while a place is carried: one waiting tile, a place to let it go. */}
-      {tops.length === 0 && <span data-home-slot="top" aria-hidden className="h-6 w-7 rounded-md border border-dashed border-foreground/25" />}
-      <SortableList axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', homedIds, nameOfHomed)} places={homeDrops}>
+      <SortableList icons axis="x" items={tops} keyOf={(one) => one.id} onMove={dropOrder('topOrder', usualIn(settings, 'top').map((one) => one.id), nameOfHomed)} places={homeDrops}>
         {(items) => items.map((one) => {
           const page = PAGE_TABS.includes(one.id)
           const on = page ? view.id === one.id : one.id === sideTab
@@ -2495,6 +2498,7 @@ export function Home(): React.JSX.Element {
           )
         })}
       </SortableList>
+      <HomeSlot home="top" open={tops.length === 0 || aimedHome === 'top'} lit={aimedHome === 'top'} />
     </motion.div>
   )
 

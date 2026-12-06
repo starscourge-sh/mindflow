@@ -2,7 +2,8 @@
 // working: in Settings they pick “Notes first” by its drawn tile, and find every place an icon in the ribbon (the daily
 // ones, Library's pages, Files, Recent and Tags) and the sidebar given to Favorites over Writing's tree, with no Writing row and
 // no tabs over it. They right-click the empty space under the tree for “New folder”; Library's pages are icons of their
-// own, and Sources', Tags', Files' and Recent's open their pages. They move Calendar to the top from its menu (the top is drawn
+// own, and Sources', Tags', Files' and Recent's open their pages. They drag Day's icon down the ribbon past Goals, as on
+// a Dock (the icon itself in the hand, the others gliding apart, nothing over the tree). They move Calendar to the top from its menu (the top is drawn
 // as tabs only once it holds two), drag it back to the ribbon, and drag Review up to the top. They quit and open the
 // app again and find it all where they left it; then they pick “Haligtree” again and every place is a row once more.
 //   qa/run-one.sh out-x sidebar-looks
@@ -148,6 +149,46 @@ try {
   check('pointing at a ribbon icon names it', /Calendar/.test(await h.locator('[role="tooltip"]').first().innerText().catch(() => '')))
   check('every ribbon icon shows the hand', (await h.$$eval(RIBBON, (all) => all.filter((one) => getComputedStyle(one).cursor !== 'pointer').length)) === 0)
 
+  // A power user reorders the ribbon by dragging an icon, as on a Mac's Dock (the owner, 6 Dec: "ribbon dnd needs to be
+  // made more thoughtful and fitting to the situation"; it carried a full sidebar row with "Move here" over the tree,
+  // and a line with a ring). Day's icon is taken down past Goals': in the hand it is the icon itself, a little bigger,
+  // kept to the ribbon's line; the icons between glide up to open its gap; no line, nothing over the tree. Let go, the
+  // order sticks, and is still so after quitting (checked below, after the reopen).
+  const box = (sel) => h.locator(sel).first().boundingBox()
+  await h.mouse.move(0, 0)
+  await h.waitForTimeout(300)
+  const from = await box('[data-ribbon-place="day"]')
+  const to = await box('[data-ribbon-place="goals"]')
+  const between = await box('[data-ribbon-place="today"]')
+  const [x0, y0] = [from.x + from.width / 2, from.y + from.height / 2]
+  await h.mouse.move(x0, y0)
+  await h.mouse.down()
+  for (let i = 1; i <= 4; i++) (await h.mouse.move(x0 + 1, y0 + i * 3), await h.waitForTimeout(16))
+  // The hand drifts a little sideways on the way down, as a real one does: the icon stays on the ribbon's line.
+  const y1 = to.y + to.height / 2 + 4
+  for (let i = 1; i <= 12; i++) (await h.mouse.move(x0 + (i % 3) * 4, y0 + ((y1 - y0) * i) / 12), await h.waitForTimeout(30))
+  await h.waitForTimeout(400)
+  const mid = await h.evaluate(() => {
+    const rect = (el) => el?.getBoundingClientRect()
+    const held = rect(document.querySelector('.mf-drag-picture [data-lifted]'))
+    const strip = rect(document.querySelector('[data-ribbon]'))
+    return {
+      icon: !!document.querySelector('.mf-drag-picture [data-lifted-icon]'),
+      held: held && { w: Math.round(held.width), left: Math.round(held.left), right: Math.round(held.right) },
+      strip: strip && { left: Math.round(strip.left), right: Math.round(strip.right) },
+      words: document.querySelector('.mf-drag-picture')?.innerText.trim() ?? '',
+      lines: document.querySelectorAll('[data-drop-line]').length,
+      today: Math.round(rect(document.querySelector('[data-ribbon-place="today"]')).top)
+    }
+  })
+  check('carried, Day is its own icon in the hand, no wider than the ribbon, saying nothing', mid.icon && mid.held?.w <= 44 && mid.words === '', JSON.stringify(mid))
+  check('it keeps to the ribbon\'s line: nothing of it over the tree', !!mid.held && !!mid.strip && mid.held.right <= mid.strip.right + 4 && mid.held.left >= mid.strip.left - 4, JSON.stringify(mid))
+  check('the icons it passed glide up to open its gap; no line is drawn', mid.today < between.y - 12 && mid.lines === 0, `Today's icon ${Math.round(between.y)} → ${mid.today}, lines ${mid.lines}`)
+  await h.mouse.up()
+  await h.waitForTimeout(900)
+  const reordered = await ids(h, RIBBON)
+  check('let go, Day sits just after Goals in the ribbon', reordered.indexOf('day') === reordered.indexOf('goals') + 1, reordered.join())
+
   // A person who wants Calendar a click away over the sidebar: its menu's “Move to top”. With Writing there, the top
   // holds two, and only now is it drawn as a group of tabs; Writing's tab is the sidebar's tree.
   await h.click('[data-ribbon-place="calendar"]', { button: 'right' })
@@ -174,6 +215,8 @@ try {
   ;({ h, v } = c)
   await h.waitForTimeout(1200)
   check('reopened: Review still at the top beside Writing, Calendar in the ribbon', (await ids(h, TABS)).join() === 'articles,review' && (await ids(h, RIBBON)).includes('calendar'), (await ids(h, TABS)).join())
+  const kept = await ids(h, RIBBON)
+  check('reopened: Day still just after Goals in the ribbon, where it was dragged', kept.indexOf('day') === kept.indexOf('goals') + 1, kept.join())
 
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.
   await c.go('settings')

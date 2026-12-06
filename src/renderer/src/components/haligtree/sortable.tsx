@@ -1,12 +1,12 @@
 import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { dragWords } from '@/lib/drag-words'
 import { createPortal, flushSync } from 'react-dom'
-import { DndContext, DragOverlay, type AutoScrollOptions, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
+import { DndContext, DragOverlay, type AutoScrollOptions, defaultDropAnimationSideEffects, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
-import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, type SortingStrategy } from '@dnd-kit/sortable'
-import { cubicBezier, motion } from 'motion/react'
+import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
+import { AnimatePresence, cubicBezier, motion } from 'motion/react'
 import { EASE, EASING, spring, still } from '@/lib/motion'
-import { CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
+import { CARD, CarriedCard, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse, refuse as sayNo } from './ui'
@@ -163,12 +163,80 @@ const marksOf = (node: HTMLElement): string | undefined => {
 }
 type Lift = { id: string; title: string; icon?: string; /** Its row's own small marks, drawn after its title on the card (marksOf). */ marks?: string; grab: number; from: number; /** How far down the row it was taken, how tall the row was then, and how tall it is folded in the hand. */ top: number; tall: number; folded: number; within: HTMLElement | null }
 
-function Lifted({ shot, axis = 'y', words, refused, at }: { shot: Lift; axis?: 'x' | 'y'; /** What letting go here does. */ words?: string | null; refused?: boolean; at?: number }): React.JSX.Element {
+function Lifted({ shot, axis = 'y', words, refused, at, shape = 'row', own = false, wide }: { shot: Lift; axis?: 'x' | 'y'; /** What letting go here does. */ words?: string | null; refused?: boolean; at?: number
+  /** As wide as the rows of the place it is over (an icon turned into a sidebar row): never wider than that place. */ wide?: number
+  /** What it is drawn as in the hand: its row's card, or an icon (over the ribbon or the top, places.shape). */ shape?: 'icon' | 'row'
+  /** It is an icon where it was taken (the ribbon, the top): the picture in the hand is that icon itself, lifted where it stood. */ own?: boolean }): React.JSX.Element {
+  const icon = shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: shot.icon }} /> : undefined
+  // An icon taken from its own column or row of icons stays one in the hand until it is over a place that draws rows:
+  // there it turns into that place's row, and back again once it leaves (a Dock's icon over a folder of the Finder).
+  if (own) {
+    return (
+      <div className="relative size-full">
+        <AnimatePresence initial={false}>
+          {shape === 'icon' ? (
+            <motion.div key="icon" className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+              <IconInHand icon={icon} words={words} refused={refused} />
+            </motion.div>
+          ) : (
+            <motion.div key="row" className="absolute top-1/2 left-0 -translate-y-1/2" style={{ width: wide }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+              <CarriedCard attrs={{ 'data-lifted': '' }} className={wide ? 'w-full max-w-none' : undefined} title={shot.title} words={words} refused={refused} icon={icon} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    )
+  }
   return (
     <Hand grab={shot.grab} from={axis === 'x' ? null : shot.from} at={at}>
-      <CarriedCard attrs={{ 'data-lifted': '' }} title={shot.title} marks={<Marks shot={shot} />} words={words} refused={refused} icon={shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: shot.icon }} /> : undefined} />
+      {shape === 'icon'
+        ? <div className="relative size-8"><IconInHand icon={icon} words={words} refused={refused} /></div>
+        : <CarriedCard attrs={{ 'data-lifted': '' }} title={shot.title} marks={<Marks shot={shot} />} words={words} refused={refused} icon={icon} />}
     </Hand>
   )
+}
+
+/** How much bigger an icon is in the hand than in its place. */
+const ICON_LIFT = 1.15
+/**
+ * An icon in the hand: itself on a tile of the float material, a little bigger, its shadow soft under it, and what
+ * letting go would do (another home's name) on a small label beside it. Reordered among its own, it says nothing.
+ */
+function IconInHand({ icon, words, refused }: { icon?: ReactNode; words?: string | null; refused?: boolean }): React.JSX.Element {
+  const calm = still()
+  return (
+    <div data-lifted="" data-lifted-icon="" className="relative size-full">
+      <motion.div data-icon-tile="" className="flex size-full cursor-grabbing items-center justify-center rounded-lg bg-popover text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10"
+        initial={calm ? false : { scale: 1 }} animate={{ scale: ICON_LIFT }} transition={calm ? { duration: 0 } : spring.moderate}>
+        {icon}
+      </motion.div>
+      <AnimatePresence initial={false}>
+        {words && (
+          <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined}
+            className={`absolute top-1/2 left-full ml-3 flex -translate-y-1/2 items-center gap-1.5 whitespace-nowrap ${CARD} px-2.5 py-1 text-xs ${refused ? 'text-foreground' : 'text-muted-foreground'}`}
+            initial={calm ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={calm ? { duration: 0 } : spring.fast}>
+            <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />{words}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/**
+ * An icon let go settles into its place: the glide to it, and its lift easing back to its own size on the way, so it
+ * lands the size it stands (dnd-kit's own settle moves the picture alone, and the tile shrank in one frame at the end).
+ */
+const ICON_SETTLE: DropAnimation = {
+  ...SETTLE,
+  sideEffects: (args) => {
+    const undo = defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } } })(args)
+    const tile = args.dragOverlay.node.querySelector<HTMLElement>('[data-icon-tile]')
+    const shrink = tile?.animate([{ scale: String(ICON_LIFT) }, { scale: '1' }], { duration: SETTLE.duration, easing: SETTLE.easing, fill: 'forwards' })
+    // Put back (Esc, or let go nowhere) from over another home, its name goes as it glides home: it is going nowhere new.
+    const quiet = [...args.dragOverlay.node.querySelectorAll<HTMLElement>('[data-drag-label]')].map((one) => one.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' }))
+    return () => (undo?.(), shrink?.cancel(), quiet.forEach((one) => one.cancel()))
+  }
 }
 
 /** The row's marks on its card, in the card's quiet small type. */
@@ -261,6 +329,12 @@ type ListProps<T> = {
   nestRight?: number
   /** Down a list (the usual), or along a row (tabs). */
   axis?: 'y' | 'x'
+  /**
+   * Its things are icons (the ribbon down the sidebar's edge, the top's tabs along it): each is carried as itself, a
+   * little bigger, and the others glide apart to open its gap, as a Mac's Dock does; no card, no line. Over a place that
+   * draws its things another way (places.shape) it turns into that place's shape.
+   */
+  icons?: boolean
   keyOf: (item: T) => string
   /** A row dropped onto another lands before it (going up) or after it (going down). */
   onMove?: (id: string, target: string, after: boolean, /** The row it goes under, where `moveSays` decided one (null: the top level). */ into?: string | null) => void
@@ -307,7 +381,7 @@ type ListProps<T> = {
  * row never jumps back to where it was while the save is on its way.
  */
 export function SortableList<T>(props: ListProps<T>): React.JSX.Element {
-  return props.axis === 'x' ? <TabRow {...props} /> : <Rows {...props} />
+  return props.axis === 'x' || props.icons ? <TabRow {...props} /> : <Rows {...props} />
 }
 
 /** The new order, held from the drop until the saved one arrives, and the lift's own state. */
@@ -712,7 +786,21 @@ function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
 /** The nearest tab to the one carried; none out of the window, so a tab let go there goes back (quick capture's small window). */
 const inWindow: CollisionDetection = (args) => (offWindow() ? [] : closestCenter(args))
 
-function TabRow<T>({ items, keyOf, onMove, places, children }: ListProps<T>): React.JSX.Element {
+/** How far either side of a row of icons the hand may stray and still be among them; past it, it eases out over EASE_OUT. */
+const BAND = 14
+const EASE_OUT = 48
+/** How far out of its row of icons the pointer is, across the row (0 inside its band). */
+const outOf = (band: DOMRect | null, axis: 'x' | 'y'): number => {
+  if (!band) return 0
+  const { x, y } = pointerAt()
+  return axis === 'y' ? Math.max(0, band.left - BAND - x, x - band.right - BAND) : Math.max(0, band.top - BAND - y, y - band.bottom - BAND)
+}
+
+/** The icons are tabs too: Tab draws no quiet room for an icon, whose gap is the place itself. */
+const Icons = createContext(false)
+
+function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, children }: ListProps<T>): React.JSX.Element {
+  const axis = icons ? along ?? 'y' : 'x'
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
@@ -725,16 +813,44 @@ function TabRow<T>({ items, keyOf, onMove, places, children }: ListProps<T>): Re
   const read = useRef((): void => undefined)
   const targets = useTargets(places, undefined, !!shot, () => read.current())
   const [spot, setSpot] = useState<Aim | null>(null)
+  // The width of the place lit just now, read once as it is reached: an icon turned into its row is drawn that wide.
+  const [wide, setWide] = useState<number | undefined>(undefined)
   const away = useRef<Aim | null>(null)
   read.current = (): void => {
     if (!shot) return
     const next = offWindow() ? null : targets.place(shot.id)
     if (!next) targets.dim()
-    if ((next?.target ?? null) !== (away.current?.target ?? null)) (setSpot(next), places?.aimed?.(next?.target ?? null, next ? shot.id : null))
+    if ((next?.target ?? null) !== (away.current?.target ?? null)) {
+      setSpot(next)
+      places?.aimed?.(next?.target ?? null, next ? shot.id : null)
+      const lit = icons && next ? document.querySelector<HTMLElement>('[data-drop-hot]') : null
+      setWide(lit ? lit.clientWidth - 16 : undefined)
+    }
     away.current = next
   }
   const [land, setLand] = useState<Land | null>(null)
-  const collide: CollisionDetection = (args) => (away.current ? [] : inWindow(args))
+  // Icons: the row's own box, read at the lift. Among them the one carried keeps to their line, following the pointer
+  // along it alone; carried out across it, it eases off the line over a short way and then follows the hand anywhere,
+  // never a jump. Out of the band nothing among them is aimed at: let go there, it glides back to its place.
+  const band = useRef<DOMRect | null>(null)
+  const keepToLine: Modifier = ({ transform }) => {
+    const free = Math.min(1, outOf(band.current, axis) / EASE_OUT)
+    return axis === 'y' ? { ...transform, x: transform.x * free } : { ...transform, y: transform.y * free }
+  }
+  const amongIcons: CollisionDetection = (args) => {
+    if (offWindow() || outOf(band.current, axis) > 0) return []
+    // The icon whose middle is nearest the pointer along the line, read from where each stood at the lift.
+    const at = pointerAt()[axis]
+    let best: { id: string | number; far: number } | null = null
+    for (const one of args.droppableContainers) {
+      const box = args.droppableRects.get(one.id)
+      if (!box) continue
+      const far = Math.abs((axis === 'y' ? box.top + box.height / 2 : box.left + box.width / 2) - at)
+      if (!best || far < best.far) best = { id: one.id, far }
+    }
+    return best ? [{ id: best.id, data: { value: best.far } }] : []
+  }
+  const collide: CollisionDetection = (args) => (away.current ? [] : icons ? amongIcons(args) : inWindow(args))
   if (!onMove) return <>{children(items)}</>
   const finish = (): void => (setShot(null), setOnto(false), setSpot(null), targets.dim(), (away.current = null), places?.lifted?.(null), places?.aimed?.(null, null), landed())
   const onDragEnd = ({ active, over }: DragEndEvent): void => {
@@ -755,14 +871,24 @@ function TabRow<T>({ items, keyOf, onMove, places, children }: ListProps<T>): Re
     onMove(id, String(over.id), to > from)
   }
   return (
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={collide} modifiers={places ? [] : [sideways]}
-      onDragStart={({ active, activatorEvent }) => (chime('lift'), lifting(), setLand(null), ticks.start(String(active.id)), setShot(carriedOf(String(active.id), activatorEvent)), places?.lifted?.(String(active.id)))}
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={collide} modifiers={icons ? [keepToLine] : places ? [] : [sideways]} autoScroll={icons ? OWN_SCROLL : undefined}
+      onDragStart={({ active, activatorEvent }) => {
+        chime('lift'); lifting(); setLand(null); ticks.start(String(active.id))
+        const lift = carriedOf(String(active.id), activatorEvent)
+        band.current = lift?.within?.getBoundingClientRect() ?? null
+        setShot(lift); places?.lifted?.(String(active.id))
+      }}
       onDragMove={() => read.current()}
       onDragOver={({ active, over }) => (ticks(over?.id), setOnto(!!over && over.id !== active.id))} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (finish(), chime('stay'))}>
-      <SortableContext items={keys} strategy={horizontalListSortingStrategy}>
-        <Axis.Provider value="x"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
+      <SortableContext items={keys} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
+        <Icons.Provider value={icons}><Axis.Provider value={icons ? axis : 'x'}><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider></Icons.Provider>
       </SortableContext>
-      <Overlay dropAnimation={still() || land ? null : SETTLE}>{shot && <Lifted shot={shot} axis="x" words={spot ? spot.label : onto ? 'Move here' : null} refused={!!spot?.refused} />}</Overlay>
+      <Overlay dropAnimation={still() || land ? null : icons ? ICON_SETTLE : SETTLE}>
+        {shot && (icons
+          // An icon among its own says nothing: the gap they open is where it goes. Over another home, that home's name.
+          ? <Lifted shot={shot} own wide={wide} shape={spot ? places?.shape?.(spot.target) ?? 'row' : 'icon'} words={spot ? spot.label : null} refused={!!spot?.refused} />
+          : <Lifted shot={shot} axis="x" words={spot ? spot.label : onto ? 'Move here' : null} refused={!!spot?.refused} />)}
+      </Overlay>
       {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
   )
@@ -784,7 +910,8 @@ export function SortableRow({ id, glide, grip = true, className, children }: { i
   // Folding a group of rows above it (the sidebar's folders) moves it at once, in the same frame: only a change of order glides.
   const order = useContext(Order)
   // Down a list, the row every list carries (carry.tsx), with its grip.
-  const row = !on ? <div className={className}>{children}</div> : axis === 'x' ? <Tab id={id} className={className}>{children}</Tab> : <CarryRow id={id} grip={grip}>{children}</CarryRow>
+  const icons = useContext(Icons)
+  const row = !on ? <div className={className}>{children}</div> : axis === 'x' || icons ? <Tab id={id} className={className}>{children}</Tab> : <CarryRow id={id} grip={grip}>{children}</CarryRow>
   if (!glide) return row
   // While sorting (from the lift until just after the drop) it has no layoutId either: a layoutId glides on any change of
   // place, `layout` off or not, so a row let go in a folder list slid from where it stood before the lift, up to a
@@ -794,20 +921,24 @@ export function SortableRow({ id, glide, grip = true, className, children }: { i
 
 function Tab({ id, className, children }: { id: string; className?: string; children: ReactNode }): React.JSX.Element {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, transition: still() ? null : { duration: 220, easing: EASING } })
+  const icons = useContext(Icons)
+  const down = useContext(Axis) === 'y'
   return (
     <div
       ref={setNodeRef}
       data-sortable-id={id}
+      data-icon-held={icons && isDragging ? '' : undefined}
       {...attributes}
       {...listeners}
       // The tab's own button keeps the focus and the keys; this is only the grip.
       tabIndex={-1}
       role={undefined}
       className={`${className ?? ''} ${isDragging ? HELD : ''} rounded-md`}
-      style={{ transform: transform ? `translate3d(${Math.round(transform.x)}px, 0, 0)` : undefined, transition }}
+      style={{ transform: transform ? (down ? `translate3d(0, ${Math.round(transform.y)}px, 0)` : `translate3d(${Math.round(transform.x)}px, 0, 0)`) : undefined, transition }}
     >
-      {/* Its own place slides along to where it will land: the quiet band every list draws there (carry.tsx). */}
-      {isDragging && <OwnRoom />}
+      {/* Its own place slides along to where it will land: the quiet band every list draws there (carry.tsx). An icon's
+          is the gap the others leave, with nothing in it, as a Dock's. */}
+      {isDragging && !icons && <OwnRoom />}
       {children}
     </div>
   )
@@ -1021,7 +1152,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
       {/* Where it will land: the rows make way and the room opens there, the line every list draws through it, in whichever block that is. */}
       {slot && moves && room && <RoomAt at={room} how={`${slot.block}:${slot.before ?? ''}`} />}
       <Overlay dropAnimation={still() || refused || land ? null : SETTLE}>
-        {shot && <Lifted shot={shot} words={spot ? spot.label : refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused || !!spot?.refused} />}
+        {shot && <Lifted shot={shot} shape={spot ? places?.shape?.(spot.target) ?? 'row' : 'row'} words={spot ? spot.label : refused && refuse ? refuse.said : moves ? 'Move here' : null} refused={refused || !!spot?.refused} />}
       </Overlay>
       {land && <Landing key={land.shot.id + land.box.top} land={land} done={() => setLand(null)} />}
     </DndContext>
