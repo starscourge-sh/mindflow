@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, drawnBoxes, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
@@ -359,7 +359,9 @@ function find(at: string, words?: string): Element | null {
   // The page, then the floating switch over it (Journal's scales, Tasks' Today and Later, Review's tabs): the switch is
   // drawn outside the page and fixed, so it has no offsetParent; being drawn at all is what counts.
   const places = [page(), document.querySelector('[data-float-switch]')]
-  const all = places.flatMap((place) => [...(place?.querySelectorAll(at) ?? [])]).filter((one) => one.getClientRects().length > 0)
+  // A wrapper drawn as `display: contents` (Review's card) has no box of its own: pointed at by its first drawn child,
+  // where it was never found and the tour fell back to the sandbox's example.
+  const all = places.flatMap((place) => [...(place?.querySelectorAll(at) ?? [])].map((one) => drawnBoxes(one)[0])).filter((one) => !!one && one.getClientRects().length > 0)
   if (!words) return all[0] ?? null
   const word = words.replace(/^#/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const test = new RegExp(`(^|[^\\w])${words.startsWith('#') && at === 'p' ? '#' : ''}${word}([^\\w]|$)`, 'i')

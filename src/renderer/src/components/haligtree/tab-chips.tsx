@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { chime } from '@/lib/sound'
@@ -80,6 +80,10 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
  */
 export function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
+  // Its own pill, measured as itself: the first pill in the document was another pane's beside a split.
+  const pill = useRef<HTMLDivElement>(null)
+  // Its spot in the line names its pill, so the line can count the pill's width (Page keeps its list as wide as it).
+  const id = useId()
   const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
   // Drawn into the app's own top element, not the document's: there the sheets that cover the whole window (Close the
   // day, the sandbox's cover, the tour) stand over it by their own layer, where from the document it showed through them
@@ -96,10 +100,9 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const column = list?.hasAttribute('data-chrome') ? list.getBoundingClientRect() : null
       const whole = pane.getBoundingClientRect()
       const r = column && column.width ? column : whole
-      const wide = document.querySelector<HTMLElement>('[data-float-switch]')?.offsetWidth ?? 0
+      const wide = pill.current?.offsetWidth ?? 0
       const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
-      // A list column narrower than the switch: it keeps inside its pane, never out over the sidebar.
-      const left = Math.min(Math.max(r.left + r.width / 2, whole.left + wide / 2 + 8), whole.right - wide / 2 - 8)
+      const left = r.left + r.width / 2
       let bottom = window.innerHeight - r.bottom + 20
       // Where it would run into "New" (a narrow pane, a long switch like Goals'), it stands just above New instead.
       if (fresh && fresh.width && fresh.left < r.right && left + wide / 2 > fresh.left - 12) bottom = window.innerHeight - fresh.top + 10
@@ -121,9 +124,19 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       if (!document.querySelector('[data-float-switch]')) document.documentElement.removeAttribute('data-float-room')
     }
   }, [])
+  // Its pill is drawn a beat after its line is laid out, and grows with its counts: each size is told to the line it
+  // stands for (Page keeps its list as wide as the pill, ui.tsx), as an event that bubbles from its spot.
+  const drawn = !!(at && layer)
+  useLayoutEffect(() => {
+    const own = pill.current
+    if (!drawn || !own) return
+    const told = new ResizeObserver(() => mark.current?.dispatchEvent(new Event('haligtree:float-size', { bubbles: true })))
+    told.observe(own)
+    return () => told.disconnect()
+  }, [drawn])
   return (
-    <span ref={mark} className="contents">
-      {at && layer && createPortal(<div data-float-switch className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+    <span ref={mark} data-float-for={id} className="contents">
+      {at && layer && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }

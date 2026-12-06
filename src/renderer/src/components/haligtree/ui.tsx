@@ -366,6 +366,16 @@ export function FitActions({ children, menu, keep, room, spare, always = false }
 }
 
 /** A view's frame: title, a muted count, actions on the right, then the body. */
+/** The boxes an element is drawn as: itself, or, where it is `display: contents` (no box of its own), its children's. */
+export const drawnBoxes = (el: Element): HTMLElement[] =>
+  getComputedStyle(el).display === 'contents' ? [...el.children].flatMap(drawnBoxes) : [el as HTMLElement]
+
+/** How wide an element is drawn, across its children's boxes where it has none of its own (`display: contents`). */
+export const drawnWidth = (el: Element): number => {
+  const boxes = drawnBoxes(el).map((one) => one.getBoundingClientRect()).filter((one) => one.width)
+  return boxes.length ? Math.max(...boxes.map((one) => one.right)) - Math.min(...boxes.map((one) => one.left)) : 0
+}
+
 export function Page({ title, lead, count, unit = ['item', 'items'], more, actions, search, main, tools, children, aside = false, wide = false, fit = false, beside, waiting = false, apart = false, dock = false }: {
   title: ReactNode
   /** The body takes the whole width and height under the line, for a panel docked at the page's right edge (Media's PDFs): the line keeps its column, and the body's parts scroll inside themselves. */
@@ -417,13 +427,27 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   // A list beside an open item is never narrower than its tabs: dragged in, or kept from a wider list, a tab was cut to "Goa".
   const leadBox = useRef<HTMLSpanElement>(null)
   const [leadNeed, setLeadNeed] = useState(0)
+  const column = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    const node = leadBox.current?.querySelector<HTMLElement>('[data-list-tabs]')
-    if (!aside || !node) return setLeadNeed(0)
+    const node = leadBox.current?.querySelector<HTMLElement>('[data-list-tabs]') ?? null
+    const own = column.current
+    if (!aside || !own) return setLeadNeed(0)
     // The tabs whole, and the count beside them whole too ("5 open", never "5 oper"). The count's room is held
     // from the first frame, at its widest (three figures, or more once there are more): a list sent here for one
     // note comes in a beat after it, and taking the count's room then moved the note over (a question, 39px).
+    // Its tabs as drawn: a `contents` wrapper has no box of its own (its offsetWidth is 0), so its children's are read.
+    // Tabs that float at the list's foot (FloatingSwitch) are not on the line at all, and most lists put them in their
+    // content, not in `lead` (Tasks, Goals): wherever they stand in this column, the list is kept as wide as their pill.
+    // Read through `lead` alone, the need was 0 and the pill hung past the list on both sides (6 Dec).
+    const floating = (): HTMLElement | null => {
+      const spot = own.querySelector('[data-float-for]')?.getAttribute('data-float-for')
+      return spot ? document.querySelector<HTMLElement>(`[data-float-switch="${CSS.escape(spot)}"]`) : null
+    }
     const measure = (): void => {
+      const pill = floating()
+      const floats = pill ? pill.offsetWidth + 16 - 48 : 0
+      if (!node) return setLeadNeed(Math.max(0, floats))
+      const tabs = drawnWidth(node)
       const header = node.closest('header')
       const count = header?.querySelector<HTMLElement>('[data-list-count]')
       const room = header?.querySelector<HTMLElement>('[data-count-room]')
@@ -438,13 +462,16 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
       // A list's toolbar beside a note is drawn short (Page's `short` rule: no count, the main action its icon), so the list
       // keeps about the width it had before and the note its room: each control counted at an icon's width, never as it
       // is drawn now (measured while the line is still wide, it held the list wide, 3 Dec: a title took three lines).
-      if (group) return setLeadNeed(node.offsetWidth + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 32, 40) + 10, 0) + 48)
-      setLeadNeed(node.offsetWidth + (said ? said + 30 : 0) + more)
+      if (group) return setLeadNeed(Math.max(floats, tabs + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 32, 40) + 10, 0) + 48))
+      setLeadNeed(Math.max(floats, tabs + (said ? said + 30 : 0) + more))
     }
     const watch = new ResizeObserver(measure)
-    watch.observe(node)
+    // A `contents` element is never resized itself: its children are watched.
+    for (const one of node ? drawnBoxes(node) : []) watch.observe(one)
+    // The floating pill tells its size as it is drawn and as its counts change (FloatingSwitch); its spot is in this column.
+    own.addEventListener('haligtree:float-size', measure)
     measure()
-    return () => watch.disconnect()
+    return () => (own.removeEventListener('haligtree:float-size', measure), watch.disconnect())
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
   // A list's toolbar (`tools` or `main` given): one shape in every state.
   const bar = tools !== undefined || main !== undefined
@@ -452,7 +479,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
     className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   return provide(
-    <section data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
+    <section ref={column} data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
       style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
       {aside && grip}
       {/* The window's toolbar already names the section, so this line only
