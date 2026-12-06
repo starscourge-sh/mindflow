@@ -79,11 +79,17 @@ const walk = async () => {
       moodPage = await h.evaluate(() => ({ lines: document.querySelector('[data-wrap-mood-lines]')?.textContent ?? '', dots: document.querySelectorAll('[data-wrap-moods] span[title]').length }))
       if (SHOTS) await shot('03b-month-moods')
     }
+    // A page at rest is plain paper: the crumpled paper is the lead-in's alone (the owner, 6 Dec).
+    paper.pages += await h.locator('[data-wrap-crumple]').count()
     if (await h.locator('button[aria-label="Next page"]').isDisabled()) break
     await h.locator('button[aria-label="Next page"]').click({ force: true })
+    // The page's name alone on the crumpled paper, just after the turn (once drawn: the first opening draws it).
+    if (i === 0) paper.lead = await h.locator('[data-wrap-lead-in] [data-wrap-crumple]').waitFor({ timeout: 1500 }).then(() => true, () => false)
   }
   return pages
 }
+/** The crumpled paper: on the first lead-in of a walk, and how often it was found on a page at rest (never, it should be). */
+const paper = { lead: false, pages: 0 }
 /**
  * The rule since work list 151: the title page and the last page wear the span's own light (the week Gradient Blinds,
  * the month Grainient, the year Silk, the week Grainient); every page between wears its own kind's (wrap-backdrop.tsx KIND_LOOK), so two
@@ -260,6 +266,7 @@ try {
   await h.keyboard.press('ArrowLeft')
   await wait(1500)
   check('the month is lit by Grainient on its title and last pages, each page between by its own kind', monthLooks.length > 2 && !litWrong(monthLooks, 'grain').length, monthLooks.join(' '))
+  check('a page turned on starts with its name on crumpled paper; the pages themselves are plain paper', paper.lead && paper.pages === 0, JSON.stringify(paper))
   check('the month\'s digest has "How the days felt": Sundays read lower than Saturdays, with the figures, a dot a day', !!moodPage && /Sundays read lower than Saturdays: 2\.0 against 5\.0 out of 5/.test(moodPage.lines) && moodPage.dots >= 28, JSON.stringify(moodPage))
   check('the figures page shows the book from Settings, bound for the month, before the goal page ends it',month1.book === 'month' && month1.card && !!month1.cloth, JSON.stringify(month1))
   // It tips toward the pointer, as in Settings.

@@ -5203,11 +5203,12 @@ aside[data-side-on='window'][data-book-tint] {
 .wrap-card :is([data-series-spine], [data-wrap-line]) { animation-duration: 0.66s; animation-delay: -0.47s; }
 .wrap-card :is([data-wrap-drawing], [data-wrap-lines-art], [data-wrap-brief]) { animation-duration: 0.9s; animation-delay: -0.2s; }
 .wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
-/* The crumpled paper under every page (wrap-story.tsx Crumple, lib/crumple.ts): five sheets, one shown at a time for a
-   tenth of a second each, stepped, never morphed, as stop motion is. Only their opacity changes, which the compositor
-   does on its own: nothing is drawn again while it plays. With Reduce motion or Motion off, the first sheet alone. */
+/* The crumpled paper under each lead-in (wrap-story.tsx Crumple, lib/crumple.ts): five frames of one sheet, one shown at
+   a time for a quarter second each (CRUMPLE_STEP), stepped, never morphed, as stop motion is. Only their opacity changes,
+   which the compositor does on its own: nothing is drawn again while it plays. With Reduce motion or Motion off, the
+   first frame alone. */
 @keyframes crumple-step { 0% { opacity: 1; } 20%, 100% { opacity: 0; } }
-.wrap-card [data-crumple-frame] { opacity: 0; will-change: opacity; animation: crumple-step 0.5s steps(1, end) infinite; }
+.wrap-card [data-crumple-frame] { opacity: 0; will-change: opacity; animation: crumple-step 1.25s steps(1, end) infinite; }
 .wrap-card [data-crumple-frame='0'] { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .wrap-card [data-crumple-frame] { animation: none; } }
 :root[data-motion='off'] .wrap-card [data-crumple-frame] { animation: none; }

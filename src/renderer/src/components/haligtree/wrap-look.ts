@@ -13,7 +13,7 @@ export const PAPER = { page: '#f4eee1', edge: '#e6dcc6', ink: '#2b2622', quiet: 
  */
 export const PAGES = {
   light: { desk: '#e6dfd1', page: '#f7f2e7', tray: '#ebe4d5', ink: PAPER.ink, quiet: PAPER.quiet, rule: PAPER.rule, red: PAPER.red, blend: 'multiply', grain: 'var(--wrap-paper-grain)', grainBlend: 'multiply', grainOpacity: 0.55, crumple: 0.9 },
-  dark: { desk: '#1a1815', page: '#27231e', tray: '#1f1c18', ink: '#efe7d8', quiet: '#b0a595', rule: '#5a5248', red: '#e08a70', blend: 'normal', grain: 'var(--frame-grain)', grainBlend: 'normal', grainOpacity: 0.7, crumple: 0.3 }
+  dark: { desk: '#1a1815', page: '#27231e', tray: '#1f1c18', ink: '#efe7d8', quiet: '#b0a595', rule: '#5a5248', red: '#e08a70', blend: 'normal', grain: 'var(--frame-grain)', grainBlend: 'normal', grainOpacity: 0.7, crumple: 0.5 }
 } as const
 export type PageInk = (typeof PAGES)[keyof typeof PAGES]
 

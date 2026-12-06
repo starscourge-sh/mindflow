@@ -8,7 +8,7 @@ import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
-import { crumpleFrames, crumpleKept } from '@/lib/crumple'
+import { CRUMPLE_STEP, crumpleFrames, crumpleKept } from '@/lib/crumple'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
@@ -642,7 +642,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const ink = PAGES[useSurface()]
   // While the pages are open, the corner's cards wait (main's showNudge), so nothing sits over them.
   useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
-  // The crumpled paper is drawn while the arrival plays, so the first page has it from its first frame.
+  // The crumpled paper is drawn while the arrival plays, so the first lead-in has it from its first frame.
   useEffect(() => void crumpleFrames().catch(() => undefined), [])
 
   // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in
@@ -1066,14 +1066,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
                 transition={{ duration: TURN.fade, ease: EASE }}>
                 {/* The lead-in: the page's name alone on the paper, then the page fades up under it as it goes. */}
-                {inter > 0 && <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
-                  initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: inter - 0.5 }}>
-                  <motion.p className="m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
-                    // Written on, left to right, as the cover's hand is (the owner, 4 Dec: "write animation on lead ins").
-                    initial={{ clipPath: 'inset(-20% 100% -20% 0%)' }} animate={{ clipPath: 'inset(-20% 0% -20% 0%)' }} transition={{ duration: 1.1, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 }}>
-                    {LABEL[kind]}
-                  </motion.p>
-                </motion.div>}
+                {inter > 0 && <LeadIn label={LABEL[kind]} ink={ink} seconds={inter} />}
                 <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
@@ -1265,9 +1258,10 @@ type SheetProps = {
   thump?: number
 }
 /**
- * The page's paper, crumpled and breathing in stop motion (the owner, 6 Dec, Vox's crumpled paper; lib/crumple.ts): our
- * own five sheets, laid in "soft light" so their folds crease the page's own colour, light or dark, quietly under the
- * words. Comes in with a fade once drawn; goes with the page.
+ * The lead-in's paper, crumpled and re-crumpled in stop motion (the owner, 6 Dec, Vox's crumpled paper; lib/crumple.ts):
+ * one sheet of our own in five frames, laid in "soft light" so its creases crease the page's own colour, light or dark,
+ * under the page's name. Only on the lead-ins (the owner, 6 Dec: "only meant for the lead-in background because lead ins
+ * are dry"): the pages themselves keep their plain paper. Comes in with a fade once drawn; goes with the lead-in.
  */
 function Crumple(): React.JSX.Element | null {
   const [frames, setFrames] = useState(crumpleKept)
@@ -1280,8 +1274,28 @@ function Crumple(): React.JSX.Element | null {
   if (!frames) return null
   return (
     <div aria-hidden data-wrap-crumple className="pointer-events-none absolute inset-0 animate-in fade-in duration-500" style={{ mixBlendMode: 'soft-light', opacity: 'var(--wp-crumple)' as unknown as number }}>
-      {frames.map((src, n) => <div key={n} data-crumple-frame={n} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${src})`, animationDelay: `${-n * 0.1}s` }} />)}
+      {frames.map((src, n) => <div key={n} data-crumple-frame={n} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${src})`, animationDelay: `${-n * CRUMPLE_STEP}s` }} />)}
     </div>
+  )
+}
+/**
+ * The lead-in: the page's name alone on the paper, written on, then the page fades up under it as it goes. The one page
+ * on crumpled paper, alive in stop motion; the pages themselves stay still. Once faded it leaves the page, its paper with
+ * it, so nothing steps on under a page being read.
+ */
+function LeadIn({ label, ink, seconds }: { label: string; ink: PageInk; seconds: number }): React.JSX.Element | null {
+  const [over, setOver] = useState(false)
+  if (over) return null
+  return (
+    <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
+      initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: seconds - 0.5 }} onAnimationComplete={() => setOver(true)}>
+      <Crumple />
+      <motion.p className="relative m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
+        // Written on, left to right, as the cover's hand is (the owner, 4 Dec: "write animation on lead ins").
+        initial={{ clipPath: 'inset(-20% 100% -20% 0%)' }} animate={{ clipPath: 'inset(-20% 0% -20% 0%)' }} transition={{ duration: 1.1, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 }}>
+        {label}
+      </motion.p>
+    </motion.div>
   )
 }
 function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump }: SheetProps): React.JSX.Element {
@@ -1294,7 +1308,6 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
     <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
       {/* The notebook page is the card itself, edge to edge: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
       <div data-wrap-paper className="absolute inset-0 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)' }}>
-        <Crumple />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
         <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
