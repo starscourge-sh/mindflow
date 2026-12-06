@@ -678,6 +678,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const VIEW_SAYS: Record<string, string> = {
     'Quiet room': 'The page alone, full screen, to write',
     'Leave the quiet room': 'Back to the page as it was',
+    'Open over the page': 'Floating over the page you are on',
     'Open to the side': 'Beside what is open now',
     'Open in a new window': 'A window of its own',
     'Open in a small window': 'Keeps writing there while quick capture stays free'
@@ -690,7 +691,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   type Nest = { label: string; items: RowItem[] }
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
-  const OPEN_IN = ['Open in a new tab', 'Open to the side', 'Open in a new window', 'Open in a small window', 'Stick on the desktop']
+  const OPEN_IN = ['Open over the page', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Open in a small window', 'Stick on the desktop']
   const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details|Scrapbook look|Plain look)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, item 183): dealing
   // with it (a capture's ways out of the Inbox, filing and hiding it among them; a question's answer), keeping it in

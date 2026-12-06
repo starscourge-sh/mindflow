@@ -7,7 +7,7 @@ import {
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
-  ShieldCheck, Smile, Snowflake, Sparkles, Sprout, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
+  ShieldCheck, Smile, Snowflake, Sparkles, Sprout, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, Frame, type LucideIcon
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
@@ -304,6 +304,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // side shared the two columns): the line that holds them is the window and its parts, a new tab is a pane under
   // its tab strip, the side is the two columns, a new window is the window (below), "Read" the open book.
   [/^open in…$|^open in\.\.\.$/i, PanelsTopLeft],
+  [/over the page/i, SquareSquare],
   [/in a new tab/i, PanelTop],
   [/to the side|as split|^split|beside it|^add (left|right) split|pane to the (left|right)|^move to (the split|a new split)|^end the split|^open this split/i, Columns2],
   [/^separate|^ungroup/i, Ungroup],

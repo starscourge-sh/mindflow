@@ -329,6 +329,12 @@ Code: view id `home`.
 The main window's list of pages, in four parts: those at the top, the **Tasks** group, the **Saved** group, and those at the bottom. A page switched off is not in the sidebar at all; G and its letter or ⌘K still opens it.
 Code: `SECTIONS`, `sidebarParts`, settings `sidebarShown`, `sidebarOrder`.
 
+**Open over the page**:
+One thing (a note, a quote, a task, a goal, a question, a source, a PDF, a web page, an event) opened in a large panel that floats over the page you are on, as Arc and Dia open a link: live and editable, drawn by the same parts as its own tab, the page still in sight around it and never dimmed. Its bar has Back and Forward for links followed inside it, then “Open to the side”, “Open in a new tab” and Close. Esc, a click on the page, or Space on a list puts it away. Reached from “Open in…” on any thing's right click, ⇧⌥-click on a row, card or link, and Space on the row the keys are on. Pages of the app (Home, Writing, Gems, Tasks, Settings) never open over the page.
+Code: `OverPage`, `over-page.tsx`, `lib/over-page.ts` (`openOver`, `fitsOver`).
+Not: “Open in a small window” (a window of its own on the desktop); the hover card a link shows (`PeekCard`, `page-peeks.tsx`, read only).
+_Avoid_: peek, popup, preview, modal, overlay
+
 **Recent (in the sidebar)**:
 The last five notes you opened, under Pinned, today's first. "Show all" opens the Recent panel (⇧⌘Y) beside the page; the sidebar never grows past five. It can be hidden in Customize or from its heading's right click.
 Code: `OpenToday`, `lib/open-today.ts`, setting `sidebarRecent`.

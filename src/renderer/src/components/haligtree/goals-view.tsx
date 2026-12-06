@@ -890,7 +890,7 @@ export function Answers({ item, small = false, onPick }: { item: { id: string; g
  * the road (a dot a day), then the logs, newest first. Down the right, its
  * dates, the beacon and the ways it can end.
  */
-function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): React.JSX.Element {
+export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): React.JSX.Element {
   // Read here, so its "…" menu knows whether its sessions are on the Calendar.
   useCalendars()
   const today = useToday()

@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import { fitsOver, openOver } from './over-page'
 
 /**
  * Split view: the main window's page as panes side by side, each with its own
@@ -68,13 +69,16 @@ export const asideItem = (type: string, id: string): false | { label: string; ke
   canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => openAside(type, id) }
 
 
-/** Open something in a new tab of the pane in front. */
-export const openNewTab = (type: string, id: string): void =>
-  void window.dispatchEvent(new CustomEvent('haligtree:new-tab', { detail: { type, id } }))
+/** Open something in a new tab of the pane in front; `at`, a PDF's page or an EPUB's place. */
+export const openNewTab = (type: string, id: string, at?: string): void =>
+  void window.dispatchEvent(new CustomEvent('haligtree:new-tab', { detail: { type, id, at } }))
 
-/** Open something in a pane beside the one in front (or beside `from`). */
-export const openAside = (type: string, id: string, from?: string | null): void =>
-  void window.dispatchEvent(new CustomEvent('haligtree:aside', { detail: { type, id, from } }))
+/** Open something in a pane beside the one in front (or beside `from`); `at` as for a new tab. */
+export function openAside(type: string, id: string, from?: string | null, at?: string): void {
+  const pressed = fitsOver(type) ? takeOver() : null
+  if (pressed) return openOver(type, id, pressed.closest('[data-id], [data-note], a, button, [role="button"]') ?? pressed, at)
+  window.dispatchEvent(new CustomEvent('haligtree:aside', { detail: { type, id, from, at } }))
+}
 
 /**
  * How the click that opens something asked for it, held from the press until
@@ -84,20 +88,35 @@ export const openAside = (type: string, id: string, from?: string | null): void 
  */
 let armed: 'aside' | 'tab' | null = null
 let disarm: ReturnType<typeof setTimeout> | undefined
+/**
+ * ⇧⌥-click: over the page (lib/over-page.ts). Asked as ⌥-click is, so every row, card and link that opens to the
+ * side on ⌥-click opens over the page on ⇧⌥-click, through `openAside` below; what was pressed is where it grows from.
+ */
+let over: Element | null = null
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (event) => {
     const plain = event.button === 0 && !event.ctrlKey && !event.shiftKey
-    armed = plain && event.altKey && !event.metaKey ? 'aside' : plain && event.metaKey && !event.altKey && canSplit() ? 'tab' : null
+    over = event.button === 0 && event.shiftKey && event.altKey && !event.metaKey && !event.ctrlKey && canSplit() && event.target instanceof Element ? event.target : null
+    armed = over || (plain && event.altKey && !event.metaKey) ? 'aside' : plain && event.metaKey && !event.altKey && canSplit() ? 'tab' : null
     clearTimeout(disarm)
-    if (armed) disarm = setTimeout(() => void (armed = null), 1500)
+    if (armed) disarm = setTimeout(() => void ((armed = null), (over = null)), 1500)
   }, true)
   window.addEventListener('click', () => {
+    // Kept a moment longer than the click, for a link whose note is looked up first (capture-links.tsx follow).
+    const was = over
+    if (was) setTimeout(() => void (over === was && (over = null)), 1500)
     if (!armed) return
     clearTimeout(disarm)
     disarm = setTimeout(() => void (armed = null), 0)
   }, true)
 }
 export const asideClick = (): boolean => armed === 'aside'
+/** The press of a ⇧⌥-click now being answered, used up in the asking: it opens over the page, not to the side. */
+export const takeOver = (): Element | null => {
+  const was = over
+  over = null
+  return was
+}
 /** Taken: the click that armed it has been used, so nothing else opens that way too. */
 export const spendAsideClick = (): void => void (armed = null)
 /**

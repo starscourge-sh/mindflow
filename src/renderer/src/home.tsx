@@ -156,11 +156,13 @@ import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts
 import type { TabActions } from '@/components/haligtree/tab-row'
 import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
 import type { RowItem } from '@/components/haligtree/row-menu'
-import { keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, titleOf, type PaneWidth } from '@/lib/split'
+import { keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
 import { PdfReader, articlePlaceLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
+import { OverPage } from '@/components/haligtree/over-page'
+import { openOver, overTakes } from '@/lib/over-page'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
@@ -1127,6 +1129,8 @@ export function Home(): React.JSX.Element {
   useEffect(() => {
     // ⌥-clicked, beside the page it was asked from.
     const onSource = (event: Event): void => {
+      const pressed = takeOver()
+      if (pressed || overTakes('source', (event as CustomEvent<string>).detail)) return void (pressed && openOver('source', (event as CustomEvent<string>).detail, pressed))
       placed({ id: 'source', focus: (event as CustomEvent<string>).detail }, takeClick())
     }
     window.addEventListener('haligtree:source', onSource)
@@ -1164,6 +1168,10 @@ export function Home(): React.JSX.Element {
       const step: View = { id: 'pdf', focus: pdfFocus(src, name), tab: cfi ?? (page ? String(page) : undefined) }
       // "Open to the side" from a right-click asks for the side as ⌥-click does.
       const how = takeClick()
+      // Asked from inside "Open over the page": a step on there, unless asked for a tab or the side.
+      const pressed = takeOver()
+      if (pressed) return openOver('pdf', pdfFocus(src, name), pressed, cfi ?? (page ? String(page) : undefined))
+      if (!aside && !how && overTakes('pdf', pdfFocus(src, name), cfi ?? (page ? String(page) : undefined))) return
       chime('page')
       placed(step, aside ? 'aside' : how)
     }
@@ -1176,6 +1184,9 @@ export function Home(): React.JSX.Element {
     const onWeb = (event: Event): void => {
       const { href, how: asked, from } = (event as CustomEvent<{ href: string; how?: 'aside' | 'tab'; from?: string | null }>).detail
       const how = takeClick()
+      const pressed = takeOver()
+      if (pressed) return openOver('web', href, pressed)
+      if (!(asked ?? how) && overTakes('web', href)) return
       chime('page')
       placed({ id: 'web', focus: href }, asked ?? how, from && splitRef.current.panes.some((one) => one.key === from) ? from : undefined)
     }
@@ -1202,6 +1213,7 @@ export function Home(): React.JSX.Element {
   useEffect(() => {
     const onOpen = (event: Event): void => {
       const { type, id } = (event as CustomEvent<{ type: string; id: string }>).detail
+      if (overTakes(type, id)) return
       open(type, id)
     }
     window.addEventListener('haligtree:open', onOpen)
@@ -1210,8 +1222,8 @@ export function Home(): React.JSX.Element {
   // Opened to the side from anywhere in the window: a row's menu, a note's ⋯, an @ link's card.
   useEffect(() => {
     const onAside = (event: Event): void => {
-      const { type, id, from } = (event as CustomEvent<{ type: string; id: string; from?: string | null }>).detail
-      asideRef.current(stepOf(type, id), from ?? undefined)
+      const { type, id, from, at } = (event as CustomEvent<{ type: string; id: string; from?: string | null; at?: string }>).detail
+      asideRef.current({ ...stepOf(type, id), ...(at ? { tab: at } : {}) }, from ?? undefined)
     }
     window.addEventListener('haligtree:aside', onAside)
     return () => window.removeEventListener('haligtree:aside', onAside)
@@ -1219,9 +1231,9 @@ export function Home(): React.JSX.Element {
   // "Open in a new tab" from anywhere in the window (a row's menu, a list that has no picking to keep ⌘-click for).
   useEffect(() => {
     const onTab = (event: Event): void => {
-      const { type, id } = (event as CustomEvent<{ type: string; id: string }>).detail
+      const { type, id, at } = (event as CustomEvent<{ type: string; id: string; at?: string }>).detail
       spendAsideClick()
-      openTab(stepOf(type, id))
+      openTab({ ...stepOf(type, id), ...(at ? { tab: at } : {}) })
     }
     window.addEventListener('haligtree:new-tab', onTab)
     return () => window.removeEventListener('haligtree:new-tab', onTab)
@@ -3756,6 +3768,8 @@ export function Home(): React.JSX.Element {
           }
         })}
       />
+      {/* "Open over the page": one thing in a panel over the panes, the page still in sight around it. */}
+      <OverPage nameOf={(type, id) => paneName(stepOf(type, id))} openMain={(type, id) => open(type, id)} />
       <SwipeBack front={() => frontRef.current} nameOf={swipeName} go={(key, to) => { const pane = splitRef.current.panes.find((one) => one.key === key); step(to - (pane ? activeTab(pane).trail.at : to), key); toFront(key) }}
         trailOf={(key) => { const pane = splitRef.current.panes.find((one) => one.key === key); return pane ? activeTab(pane).trail : null }} />
       {/* "New", the one thing the window is for, floating at its bottom right as Notion's and Todoist's: it glides in, a
