@@ -181,7 +181,11 @@ try {
   // ---- An everyday reader points at a hub (the owner, 6 Dec: "too abrupt ... connections snappily grow from your
   // current node"): its links draw out from it, partly drawn early and whole by 400ms, hub side first; then straight on
   // to a second hub the rest of the map stays dimmed (no flash back to full) while the new links draw; leaving, it all
-  // comes back. Read from the canvas's pixels every frame, against the map at rest.
+  // comes back. Read from the canvas's pixels every frame, as they show over the page: only the few pixels asked about
+  // (a whole canvas read each frame took longer than a frame). A link counts as drawn where the accent's warm light is
+  // on it now and was not before: any change counted, the grey lines round a hub dimming read as a link drawn at 29ms.
+  // A dot is read by how far its strongest pixel stands from the page, round it, since each dot breathes a pixel or two
+  // and sits on a disc of the page's own colour (read at its middle, or by opacity, it never seemed to dim).
   await h.mouse.move(5, 5); await h.waitForTimeout(800)
   const hover = await h.evaluate(() => new Promise((resolve) => {
     const canvas = document.querySelector('[data-page=map] canvas[data-dots]')
@@ -189,49 +193,77 @@ try {
     const dots = canvas.mapDots(), lines = canvas.mapLines(), byId = new Map(dots.map((d) => [d.id, d]))
     const inView = (d) => d.screen[0] > 40 && d.screen[0] < rect.width - 40 && d.screen[1] > 40 && d.screen[1] < rect.height - 40
     const around = (id) => lines.filter((l) => l.includes(id)).map((l) => [l[0], l[1]])
+    const long = (l) => Math.hypot(l.t.screen[0] - l.s.screen[0], l.t.screen[1] - l.s.screen[1])
     const hubs = dots.filter(inView).sort((a, b) => around(b.id).length - around(a.id).length)
     const [one, two] = hubs
-    // Its longest link in view, and a dot touching neither hub, far from both, to read how dim the rest is.
-    const link = around(one.id).map(([s, t]) => ({ s: byId.get(s), t: byId.get(t) })).filter((l) => inView(l.s) && inView(l.t)).sort((a, b) => Math.hypot(b.t.screen[0] - b.s.screen[0], b.t.screen[1] - b.s.screen[1]) - Math.hypot(a.t.screen[0] - a.s.screen[0], a.t.screen[1] - a.s.screen[1]))[0]
+    // Its longest link in view (drawn last, the stagger's far end: partly drawn from 70ms to about 290ms), and a dot
+    // touching neither hub to read how dim the rest is, clear of both hubs' links: one of them lit across it read as the
+    // dot itself coming back to full.
+    const link = around(one.id).map(([s, t]) => ({ s: byId.get(s), t: byId.get(t) })).filter((l) => inView(l.s) && inView(l.t)).sort((a, b) => long(b) - long(a))[0]
     const touched = new Set([one.id, two.id, ...around(one.id).flat(), ...around(two.id).flat()])
-    const rest = dots.filter((d) => inView(d) && !touched.has(d.id) && d.screen[2] >= 2).sort((a, b) => b.screen[2] - a.screen[2])[0]
-    const snap = () => ink.getImageData(0, 0, canvas.width, canvas.height)
-    const px = (img, x, y) => { const i = (Math.round(y * k) * canvas.width + Math.round(x * k)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]] }
-    const diff = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3])
-    // Points along the link's curve, from the hub out, past both dots' edges; each read as the most changed pixel within 3px of it.
+    const curveOf = (s, t) => Array.from({ length: 48 }, (_, n) => n / 47).map((u) => { const [p, q] = [s.screen, t.screen], mx = (p[0] + q[0]) / 2 - (q[1] - p[1]) * 0.12, my = (p[1] + q[1]) / 2 + (q[0] - p[0]) * 0.12; return [(1 - u) ** 2 * p[0] + 2 * (1 - u) * u * mx + u * u * q[0], (1 - u) ** 2 * p[1] + 2 * (1 - u) * u * my + u * u * q[1]] })
+    const lit = [...around(one.id), ...around(two.id)].flatMap(([s, t]) => curveOf(byId.get(s), byId.get(t)))
+    const clear = (d) => lit.every(([x, y]) => Math.hypot(x - d.screen[0], y - d.screen[1]) > d.screen[2] + 12)
+    const rest = dots.filter((d) => inView(d) && !touched.has(d.id) && d.screen[2] >= 2 && clear(d)).sort((a, b) => b.screen[2] - a.screen[2])[0]
+    const read = (x, y, r) => { const left = Math.round((x - r) * k), top = Math.round((y - r) * k), side = Math.round(2 * r * k); return { left, top, side, data: ink.getImageData(left, top, side, side).data } }
+    // The page's colour, as the canvas paints it, for what shows where the canvas is clear.
+    const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    swatch.fillStyle = getComputedStyle(canvas.closest('[data-page=map]')).getPropertyValue('--background').trim() || '#fff'
+    swatch.fillRect(0, 0, 1, 1)
+    const page = swatch.getImageData(0, 0, 1, 1).data
+    // A pixel as it shows: the canvas over the page.
+    const pixel = (img, x, y) => { const cx = Math.round(x * k) - img.left, cy = Math.round(y * k) - img.top; if (cx < 0 || cy < 0 || cx >= img.side || cy >= img.side) return [page[0], page[1], page[2]]; const i = (cy * img.side + cx) * 4, a = img.data[i + 3] / 255; return [0, 1, 2].map((c) => img.data[i + c] * a + page[c] * (1 - a)) }
+    const warm = (rgb) => rgb[0] - rgb[2] > 45
+    // Points along the link's curve, from the hub out, past both dots' edges; each drawn when a pixel within 3px of it
+    // is warm now and was not in the frame just before the pointing.
     const [a, b] = [link.s.screen, link.t.screen]
     const cx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.12, cy = (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.12
     const at = (t) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * cx + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * cy + t * t * b[1]]
     const fromHub = link.s.id === one.id
-    const ts = Array.from({ length: 16 }, (_, i) => 0.2 + (0.6 * i) / 15).map((t) => (fromHub ? t : 1 - t))
-    const base = snap()
-    const drawnShare = (img) => ts.map((t) => { const [x, y] = at(t); let most = 0; for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) most = Math.max(most, diff(px(img, x + dx, y + dy), px(base, x + dx, y + dy))); return most > 90 })
-    const restDim = (img) => diff(px(img, rest.screen[0], rest.screen[1]), px(base, rest.screen[0], rest.screen[1]))
+    const points = Array.from({ length: 16 }, (_, i) => 0.2 + (0.6 * i) / 15).map((t) => at(fromHub ? t : 1 - t))
+    const reads = () => points.map(([x, y]) => read(x, y, 4))
+    const base = reads()
+    const drawnAlong = () => reads().map((img, n) => { const [x, y] = points[n]; for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (warm(pixel(img, x + dx, y + dy)) && !warm(pixel(base[n], x + dx, y + dy))) return true; return false })
+    // How strongly the resting dot shows: its pixel furthest from the page's colour, within its reach.
+    const strength = () => {
+      const r = rest.screen[2] + 3, img = read(rest.screen[0], rest.screen[1], r)
+      let most = 0
+      for (let y = rest.screen[1] - r; y < rest.screen[1] + r; y += 1 / k) for (let x = rest.screen[0] - r; x < rest.screen[0] + r; x += 1 / k) { const rgb = pixel(img, x, y); most = Math.max(most, Math.abs(rgb[0] - page[0]) + Math.abs(rgb[1] - page[1]) + Math.abs(rgb[2] - page[2])) }
+      return most
+    }
+    const atRest = strength()
     const point = (d) => canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: rect.left + d.screen[0], clientY: rect.top + d.screen[1], bubbles: true, pointerType: 'mouse' }))
     const frames = []
     let phase = 'in', t0 = performance.now()
     point(one)
     const step = () => {
-      const now = performance.now() - t0, img = snap()
-      frames.push({ phase, t: Math.round(now), drawn: phase === 'in' ? drawnShare(img) : null, dim: restDim(img) })
+      const now = performance.now() - t0
+      frames.push({ phase, t: Math.round(now), drawn: phase === 'in' ? drawnAlong() : null, dim: Math.round((1 - strength() / atRest) * 100) / 100, lit: canvas.dataset.lit })
       if (phase === 'in' && now > 600) ((phase = 'switch'), (t0 = performance.now()), point(two))
       else if (phase === 'switch' && now > 600) ((phase = 'out'), (t0 = performance.now()), canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' })))
-      else if (phase === 'out' && now > 500) return resolve({ frames, hub: one.title, second: two.title, rest: rest?.title })
+      else if (phase === 'out' && now > 500) return resolve({ frames, hub: one.title, second: two.title, rest: rest?.title, length: Math.round(long(link)) })
       requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
   }))
   const ins = hover.frames.filter((f) => f.phase === 'in')
-  const early = ins.find((f) => f.t >= 30 && f.t <= 160 && f.drawn.some(Boolean) && !f.drawn.every(Boolean))
-  const prefix = (drawn) => drawn.indexOf(false) === -1 || !drawn.slice(drawn.indexOf(false)).some(Boolean)
+  // The longest link starts up to 70ms in and draws for 220ms: anywhere from 20ms to 260ms it should be part way.
+  const early = ins.find((f) => f.t >= 20 && f.t <= 260 && f.drawn.some(Boolean) && !f.drawn.every(Boolean))
+  // From the hub outward: the points reached lie nearer the hub than those not yet reached (a dot sitting on the link
+  // can hide a point of it, so not strictly one run from the hub).
+  const mean = (list) => list.reduce((sum, one) => sum + one, 0) / list.length
+  const prefix = (drawn) => mean(drawn.flatMap((on, n) => (on ? [n] : []))) < mean(drawn.flatMap((on, n) => (on ? [] : [n])))
   const whole = ins.filter((f) => f.t >= 400)
-  check('pointing at a hub, its link is partly drawn early, from the hub outward', !!early && prefix(early.drawn), JSON.stringify({ hub: hover.hub, early: early && { t: early.t, drawn: early.drawn.filter(Boolean).length } }))
-  check('...and whole by 400ms', whole.length > 0 && whole.every((f) => f.drawn.filter(Boolean).length >= 14), JSON.stringify(whole.slice(0, 2).map((f) => ({ t: f.t, drawn: f.drawn.filter(Boolean).length }))))
-  const lit = Math.max(...ins.filter((f) => f.t >= 400).map((f) => f.dim))
+  const said = (list) => list.map((f) => `${f.t}:${f.drawn.filter(Boolean).length}`).join(' ')
+  check('pointing at a hub, its link is partly drawn early, from the hub outward', !!early && prefix(early.drawn), JSON.stringify({ hub: hover.hub, length: hover.length, frames: said(ins.filter((f) => f.t <= 320)) }))
+  check('...and whole by 400ms', whole.length > 0 && whole.every((f) => f.drawn.filter(Boolean).length >= 14), said(whole.slice(0, 3)))
+  // `dim`: how far the resting dot has stepped back, 0 at rest; lit, the rest shows at 0.45 of itself (0.55 dimmer).
+  const lit = Math.min(...whole.map((f) => f.dim))
   const switching = hover.frames.filter((f) => f.phase === 'switch')
   const out = hover.frames.filter((f) => f.phase === 'out')
-  check('straight on to a second hub, the rest of the map stays dimmed: no flash back to full', lit > 20 && Math.min(...switching.map((f) => f.dim)) > lit * 0.5, JSON.stringify({ second: hover.second, rest: hover.rest, lit, lowest: Math.min(...switching.map((f) => f.dim)) }))
-  check('leaving, the map comes back to rest within 400ms', out.filter((f) => f.t >= 400).every((f) => f.dim < lit * 0.15), JSON.stringify(out.filter((f) => f.t >= 400).map((f) => f.dim)))
+  check('straight on to a second hub, the rest of the map stays dimmed: no flash back to full', lit > 0.3 && Math.min(...switching.map((f) => f.dim)) > lit * 0.7, JSON.stringify({ second: hover.second, rest: hover.rest, lit, frames: switching.filter((f) => f.t <= 400).map((f) => `${f.t}:${f.dim}:${f.lit}`).join(' ') }))
+  // Leaving fades the light out in 160ms (graph-canvas.tsx `fade`), so two frames past that it is back.
+  check('leaving, the map comes back to rest once the 160ms fade out is over', out.filter((f) => f.t >= 200).every((f) => f.dim < 0.05), out.map((f) => `${f.t}:${f.dim}`).join(' '))
 
   // ---- Reduce motion: names and growth still fade, nothing springs or travels.
   await h.emulateMedia({ reducedMotion: 'reduce' })
