@@ -115,24 +115,23 @@ try {
   // A window just wide enough for the covers: the row picks still or moving once and keeps it. It flipped between the
   // two many times a second there (the moving row's box was 16px wider than the still one's, so each made the other
   // fit), a new drawing surface each time and the covers fetched again: blank cards (the owner, 6 Dec, on their book).
-  const edge = await h.evaluate(() => {
+  // Where it stops fitting is found as a person finds it, narrowing the window by its edge (Home's column has a cap,
+  // so sums from the window's width miss it); then that edge is crossed in 3px steps, each held 700ms and watched for
+  // any change of mode.
+  const hold = (w, ms) => c.size(w, 900).then(() => h.evaluate((ms) => new Promise((done) => {
     const box = document.querySelector('[data-continue-reading] [data-picture-row]')
-    const cards = [...box.querySelectorAll('[data-still-picture]')].map((one) => one.getBoundingClientRect())
-    return { box: box.getBoundingClientRect().width, need: Math.max(...cards.map((r) => r.right)) - Math.min(...cards.map((r) => r.left)) + 16 }
-  })
+    let n = 0
+    const seen = new MutationObserver(() => n++)
+    seen.observe(box, { attributes: true, attributeFilter: ['data-picture-row'] })
+    setTimeout(() => (seen.disconnect(), done({ box: Math.round(box.getBoundingClientRect().width), mode: box.dataset.pictureRow, n })), ms)
+  }), ms)).then((one) => ({ w, ...one }))
+  let edge = 0
+  for (let w = 1300; w >= 400 && !edge; w -= 40) if ((await hold(w, 300)).mode === 'moving') edge = w
   const flips = []
-  for (let k = -12; k <= 12; k += 3) {
-    await c.size(Math.round(1300 - (edge.box - edge.need) + k), 900)
-    flips.push(await h.evaluate(() => new Promise((done) => {
-      const box = document.querySelector('[data-continue-reading] [data-picture-row]')
-      let n = 0
-      const seen = new MutationObserver(() => n++)
-      seen.observe(box, { attributes: true, attributeFilter: ['data-picture-row'] })
-      setTimeout(() => (seen.disconnect(), done(`${Math.round(box.getBoundingClientRect().width)}px ${box.dataset.pictureRow} ${n}`)), 700)
-    })))
-  }
-  const modes = new Set(flips.map((one) => one.split(' ')[1]))
-  check('on the edge of fitting, the covers row keeps one mode at each width (both modes met on the way)', flips.every((one) => one.endsWith(' 0')) && modes.size === 2, flips.join(' | '))
+  if (edge) for (let w = edge - 6; w <= edge + 45; w += 3) flips.push(await hold(w, 700))
+  check('on the edge of fitting, the covers row keeps one mode at each width (both modes met on the way)',
+    edge && flips.every((one) => one.n === 0) && new Set(flips.map((one) => one.mode)).size === 2,
+    edge ? flips.map((one) => `${one.w}:${one.box}px ${one.mode} ${one.n}`).join(' | ') : 'never left the still row down to a 400px window')
   await c.size(1300, 900); await wait(800)
 
   // A click on a cover opens it at once; right-click is the book's own menu; the hand shows.
