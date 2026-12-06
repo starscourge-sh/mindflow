@@ -1,5 +1,6 @@
-// Flex Carousel rows (React Bits): Continue reading's covers on Home and on
-// Media's Reading shelf ("p. 134 of 336", a click opens the book at that page).
+// Flex Carousel rows (React Bits): Continue reading's covers on Home ("p. 134
+// of 336", a click opens the book at that page); its "Show all" lands on
+// Media's Reading shelf with the books in sight.
 // The row keeps its room from the first paint (nothing below moves as it
 // loads), never flips between still and moving at the width where it stops
 // fitting, takes ↵ from the keyboard, and with Motion off is a still row.
@@ -154,14 +155,16 @@ try {
   const SRC = { Meditations: books[0], Walden: books[1], Middlemarch: books[2] }
   check('↵ on a focused cover opens that book', !!picked && opened?.src === SRC[picked], JSON.stringify({ picked, opened }))
 
-  // The PDF shelf: the same row at its top.
+  // The Reading shelf with three books: each shows once, on the shelf, and no Continue reading row repeats them over
+  // it (the owner's rule, 10 Nov, 653a88d16: "Continue reading waits until the shelf is too long to see at once";
+  // pdf-library.tsx draws it past FEW, 4 books).
   await go('media'); await wait(800)
   await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click(); await wait(4500)
-  const shelf = await row('[data-shelf-continue]')
+  const onShelf = await h.evaluate(() => ({ row: !!document.querySelector('[data-shelf-continue]'), books: document.querySelectorAll('[data-library] [data-book]').length }))
   await h.locator('[data-library] [data-book]').first().click({ button: 'right' })
   const shelfMenu = await menuLines()
   check('the shelf\'s book card has the same menu', shelfMenu.some((l) => /^Continue at p\./.test(l)) && !shelfMenu.some((l) => /Finder/.test(l)), JSON.stringify(shelfMenu))
-  check('Media\'s PDF shelf opens on the same covers row', shelf && (shelf.canvas || shelf.still > 0) && shelf.words.some((w) => /^p\. /.test(w)), JSON.stringify(shelf))
+  check('Media\'s Reading shelf with three books: each once, no covers row over them', !onShelf.row && onShelf.books === 3, JSON.stringify(onShelf))
   await shot('media-pdf-shelf')
 
   // (Wrapped's pictures page is checked in qa/wrap-first.mjs.)
@@ -187,7 +190,8 @@ try {
   await reset()
   await go('media'); await go('home'); await wait(1200); await see('[data-continue-reading]')
   await h.locator('[data-continue-reading] button', { hasText: 'Show all' }).first().click(); await wait(1200)
-  const landed = await h.evaluate(() => { const shelf = document.querySelector('[data-page=media] [data-shelf-continue]'); const r = shelf?.getBoundingClientRect(); return { media: !!document.querySelector('[data-page=media]'), pdfs: !!document.querySelector('[data-library]'), inView: !!r && r.top >= 0 && r.top < innerHeight } })
+  // With three books they are the shelf itself (no row over it, see above): every one must be in sight as Media opens.
+  const landed = await h.evaluate(() => { const tops = [...document.querySelectorAll('[data-page=media] [data-library] [data-book]')].map((one) => Math.round(one.getBoundingClientRect().top)); return { media: !!document.querySelector('[data-page=media]'), pdfs: !!document.querySelector('[data-library]'), tops, inView: tops.length === 3 && tops.every((top) => top >= 0 && top < innerHeight - 100) } })
   check('Continue reading\'s "Show all" opens Media on the PDF shelf, its books in progress in view', landed.media && landed.pdfs && landed.inView, JSON.stringify(landed))
   await shot('show-all-media')
 
