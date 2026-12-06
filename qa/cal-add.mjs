@@ -55,7 +55,7 @@
 //   side    the left panel never takes room from the days (25 Nov): pointed at the left edge it slides out over them,
 //           frosted (a real blur, never turned off), the days where they were; the pointer gone, it slides back; on keys,
 //           its button brings it out with the keys inside it, Tab stays in it, Esc puts it away and the keys go back to
-//           the button; clicked out, a press on the days puts it away. With FRAMES=dir, the slide out and back filmed.
+//           the button; clicked out, it stays through a press on the days until its button puts it away. With FRAMES=dir, the slide out and back filmed.
 //   frames  with FRAMES=dir: a picture every 50ms through the popover growing, Event to Task, adding, and a pinch with its
 //           lit block, light and dark; and the popover beside two of the app's own (the small month, an event's card).
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/cal-add.mjs
@@ -551,8 +551,9 @@ try {
     await wait(700)
     await toMode('m')
     if ((await eventsNamed('Opens here')).length) return
-    // On the first of the coming days with nothing on it, so the month has room to name both.
-    const free = await h.evaluate((keys) => keys.find((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); return el && !el.querySelector('[data-plan-task], [data-cal-event-chip], [data-plan-more], [data-plan-more-events], [data-mark-flag]') }) ?? keys[0], [1, 2, 3, 4, 5, 6, 7, 8, 9].map(dayKeyOf))
+    // On the first of the coming days with nothing on it, so the month has room to name both. Looked for over three
+    // weeks: a fresh example book fills every one of the next nine days, and both then hid under the day's "+5 more" (6 Dec).
+    const free = await h.evaluate((keys) => keys.find((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); return el && !el.querySelector('[data-plan-task], [data-cal-event-chip], [data-plan-more], [data-plan-more-events], [data-mark-flag]') }) ?? keys[0], Array.from({ length: 20 }, (_, n) => n + 1).map(dayKeyOf))
     console.log(`NOTE  the event and the task are made on ${free}`)
     thingsDay = free
     // A free day near the month's end can sit below the fold; double-clicking its
@@ -572,7 +573,7 @@ try {
     await toMode(key)
     await h.keyboard.press('t')
     await wait(600)
-    for (let n = 0; key !== 'm' && n < 12 && !(await thing(sel, label)); n++) { await h.keyboard.press('ArrowRight'); await wait(700) }
+    for (let n = 0; key !== 'm' && n < 31 && !(await thing(sel, label)); n++) { await h.keyboard.press('ArrowRight'); await wait(700) }
   }
   /** The popover opened on a thing in the week, by a double-click clear of a task's tick. */
   const openIn = async (kind, label) => {
@@ -629,14 +630,17 @@ try {
       if (menu) {
         await h.mouse.click(...at, { button: 'right' })
         await wait(500)
-        const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Open/ }).first()
+        // The line "Open" itself (↵ beside it), never "Open in…", the task menu's submenu of places.
+        const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Open(↵)?$/ }).first()
         const there = await line.count()
         if (there) await line.click()
         else await h.keyboard.press('Escape')
         await wait(700)
         s = await state()
         on = await openOn()
-        check(`${name}: right-click, "Open" opens the ${kind}`, !!there && s.pop?.kind === kind && !!on?.id && !(await side()), `${there} line; ${s.pop?.kind}`)
+        // A task's menu has no "Open" since 1 Dec, a click opens it (the owner: "do we really need an 'open'").
+        if (kind === 'task') check(`${name}: right-click on the task offers no "Open" (a click opens it)`, !there && !s.pop, `${there} line`)
+        else check(`${name}: right-click, "Open" opens the ${kind}`, !!there && s.pop?.kind === kind && !!on?.id && !(await side()), `${there} line; ${s.pop?.kind}`)
         await shut()
       }
       if (bar) {
@@ -718,10 +722,13 @@ try {
       } else check('"9am" typed after an event\'s name: it is on the page', false)
     }
     // Upcoming, in the left panel: a row opens the same popover, tied to the row.
-    for (const [kind, label] of [['event', 'Opens here'], ['task', 'Opened task']]) {
+    for (const [kind, own] of [['event', 'Opens here'], ['task', 'Opened task']]) {
       // The panel slides out over the days when the pointer comes to the calendar's left edge (since 25 Nov).
       const edge = await h.locator('[data-cal-side-edge]').first().boundingBox().catch(() => null)
       if (edge) { await h.mouse.move(edge.x + 2, edge.y + edge.height / 2); await wait(500); await h.mouse.move(edge.x + 40, edge.y + edge.height / 2); await wait(400) }
+      // Upcoming holds the next seven days; when a full book left no free day in them for the probe's own two (things()),
+      // another event's or task's row there stands in.
+      const label = await h.evaluate(([own, kind]) => { const rows = [...document.querySelectorAll('[data-cal-upcoming-row]')]; if (rows.some((one) => one.textContent.includes(own))) return own; const other = rows.find((one) => /· Task/.test(one.textContent) === (kind === 'task')); return other?.textContent.trim().slice(0, 12) || own }, [own, kind])
       const row = await thing('[data-cal-upcoming-row]', label)
       if (!row) { check(`Upcoming: the ${kind}'s row is there`, false); continue }
       await wait(300)
@@ -839,7 +846,8 @@ try {
       await h.keyboard.press('Meta+z')
       await wait(900)
       check('  and ⌘Z takes the place away again', !(await theEvent())?.place, `${(await theEvent())?.place}`)
-      // The calendar: its chips under its line; another one picked moves it there.
+      // The calendar: its chips under its line; another one picked moves it there. Calendars are projects since 4 Dec, so
+      // the notice says "In Reading now" (calendar-events.tsx), as a task's project does.
       await h.click('[data-cal-add] [data-quiet-row="calendar"] > button')
       await wait(600)
       const was = (await theEvent())?.calendarId
@@ -848,7 +856,7 @@ try {
         await other.click()
         await wait(900)
         s = await state()
-        check('another calendar picked in its row moves the event there at once, said with Undo', (await theEvent())?.calendarId !== was && /On .* now/.test(s.toast) && /Undo/.test(s.toast), `${was} to ${(await theEvent())?.calendarId}; ${s.toast.slice(0, 50)}`)
+        check('another calendar picked in its row moves the event there at once, said with Undo', (await theEvent())?.calendarId !== was && /(On|In) .* now/.test(s.toast) && /Undo/.test(s.toast), `${was} to ${(await theEvent())?.calendarId}; ${s.toast.slice(0, 50)}`)
         await h.keyboard.press('Meta+z')
         await wait(900)
         check('  and ⌘Z puts it back on its calendar', (await theEvent())?.calendarId === was)
@@ -897,7 +905,9 @@ try {
     // Gems' Display: the Inbox's own now holds so many filters that it comes in as a sheet at this size (display.tsx fit),
     // whose islands keep their page corners; Gems' is the same panel as a popover.
     await go('nuggets')
-    await h.locator('[data-display]').first().click().catch(() => {})
+    // Display sits behind the list's ⋯ since its one toolbar (3 Dec, “Display…”, F): opened by its key, as a person on keys does.
+    await h.evaluate(() => document.activeElement?.blur?.())
+    await h.keyboard.press('f')
     await wait(700)
     const star = await islandOf('[data-slot="popover-content"] [role="menu"][aria-label="Sort by"]')
     await h.keyboard.press('Escape')
@@ -916,7 +926,10 @@ try {
     const press = async (sel, ms = 650, filmed = null) => {
       // Brought into sight first, as a person scrolls the popover to a row under its fading edge: at 560 by 400 "Reminder"
       // sits below the popover's foot (and the window's), and a press there lands outside it, which rightly closes it.
-      const at = await h.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 110), y: r.top + r.height / 2 } }, sel)
+      // Only when it is out of sight: a row in view near the foot sits inside the scroller's padding for its fading edge
+      // (main.css .mf-more), and scrolled "nearest" it was moved up 28px first, a scroll no person made, which the row's
+      // closing then gave back under the pointer (6 Dec, Day at 23:00).
+      const at = await h.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const box = el.closest('[data-cal-add-sized]')?.getBoundingClientRect(); const own = el.getBoundingClientRect(); if (!box || own.top < box.top || own.bottom > box.bottom) el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: r.left + Math.min(r.width / 2, 110), y: r.top + r.height / 2 } }, sel)
       if (!at) return null
       // Once the popover is where it will stay: a page still scrolling its day into view carries the popover with it.
       await h.waitForFunction(() => new Promise((done) => { const top = () => document.querySelector('[data-cal-add]')?.getBoundingClientRect().top; const first = top(); setTimeout(() => done(first !== undefined && top() === first), 250) }), null, { timeout: 5000 }).catch(() => {})
@@ -1447,13 +1460,18 @@ try {
         return { w: box.width, side: pop.closest('[data-cal-hold]')?.dataset.side ?? null, past, what, saidCut: said ? said.scrollWidth > said.clientWidth + 1 : null, scrolls: sized.scrollHeight > sized.clientHeight + 1, sideways: sized.scrollWidth > sized.clientWidth + 1, place: (pop.querySelector('[data-event-rows] input[placeholder="Place"]')?.value ?? '').length, people: pop.querySelectorAll('[data-event-people] span.rounded-full').length, nameWhole: (() => { const name = pop.querySelector('[data-new-event-words]'); return !!name && name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && name.clientHeight > 30 })() }
       })
       await shot(`unhappy-worst-${w}`)
-      check(`${w} by ${hh}, a long name with an unbreakable word, a long place and three people: the popover keeps its width, inside the window, nothing past its edge, the name and the reading wrapped not cut, and no sideways scroll`, Math.abs(worst.w - Math.min(320, w - 24)) < 1 && inside(s) && worst.past === 0 && worst.saidCut === false && worst.nameWhole && !worst.sideways && worst.place > 60 && worst.people === 3, JSON.stringify(worst))
+      // Its one width, or less where the room beside the event is less (a first column at 560 wide: cal-add.tsx caps it
+      // at the room Radix gives, 24 Nov); long words never make it wider.
+      check(`${w} by ${hh}, a long name with an unbreakable word, a long place and three people: the popover keeps its width, inside the window, nothing past its edge, the name and the reading wrapped not cut, and no sideways scroll`, worst.w <= Math.min(320, w - 24) + 0.5 && worst.w >= Math.min(240, w - 24) && inside(s) && worst.past === 0 && worst.saidCut === false && worst.nameWhole && !worst.sideways && worst.place > 60 && worst.people === 3, JSON.stringify(worst))
       await shut()
     }
     await c.size(1440, 900)
     await wait(500)
     // 6. A task with no day (a row of Unscheduled): the same popover tied to the row, saying so.
     await reach('w')
+    // Unscheduled lives in the left panel, which slides out over the days since 25 Nov: brought out by its button first,
+    // as a person does (a click on its row while it was put away landed on the days under it).
+    if (!(await h.evaluate(() => document.querySelector('[data-cal-side]')?.hasAttribute('data-cal-side-out')))) { await h.click('[data-cal-left-toggle]'); await wait(500) }
     const loose = h.locator('[data-cal-loose]').first()
     if (await loose.count()) {
       await loose.scrollIntoViewIfNeeded()
@@ -1463,6 +1481,7 @@ try {
       await shot('unhappy-no-day')
       check('a click on an Unscheduled row opens the same popover tied to the row, with one sound and no side panel, saying it has no day yet', s.pop?.kind === 'task' && !!(await openOn())?.id && /No day yet/.test(s.pop.said) && inside(s) && clear(s, await h.evaluate(() => { const r = document.querySelector('[data-cal-loose]').getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom } })) && cuesLoose.filter((cue) => cue === 'open').length === 1 && !(await side()), `${s.pop?.said}; side ${s.pop?.side}; cues ${cuesLoose.join()}`)
       await shut()
+      if (await h.evaluate(() => document.querySelector('[data-cal-side]')?.hasAttribute('data-cal-side-out'))) { await h.click('[data-cal-left-toggle]'); await wait(450) }
     } else console.log('NOTE  no Unscheduled row to open')
   }
 
@@ -1472,7 +1491,8 @@ try {
     // An event whose name the month has to cut short: a chip that is cut always has a tip to give its name whole.
     if (!(await eventsNamed('Quiet as a long name the month has to cut short')).length) {
       const spare = await h.evaluate((keys) => keys.find((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); return el && !el.querySelector('[data-plan-task], [data-cal-event-chip], [data-plan-more], [data-plan-more-events], [data-mark-flag]') }) ?? keys[0], [4, 5, 6, 7, 8, 9, 10, 11].map(dayKeyOf))
-      await dbl(...corner(await cell(spare)))
+      // Scrolled into sight first (cellSeen): a day below the month's fold took a double-click on nothing (6 Dec).
+      await dbl(...corner(await cellSeen(spare)))
       await h.keyboard.type('Quiet as a long name the month has to cut short 5pm', { delay: 4 })
       await h.keyboard.press('Enter')
       await wait(1000)
@@ -1680,7 +1700,11 @@ try {
     const home = dayKeyOf(1)
     const there = dayKeyOf(3)
     const word = dayName(there).toLowerCase()
-    await dbl(...corner(await cell(home)))
+    // The month turned to today's first (T): a part before may have left it scrolled so that November is the month
+    // shown, and the draft's move to Wednesday then turned the grid to December instead of flying there.
+    await h.keyboard.press('t')
+    await wait(600)
+    await dbl(...corner(await cellSeen(home)))
     await h.keyboard.type('Lunch with Sam ', { delay: 8 })
     await wait(200)
     await track(1100)
@@ -1746,11 +1770,18 @@ try {
     await wait(600)
     // Week: a time alone moves it down its day; another week's day turns the week to it.
     await toMode('w')
+    // Turned to today's week (T): Week opens on the week of the day picked in Month (tomorrow), which on a Sunday is
+    // the next week, without today's column (6 Dec).
+    await h.keyboard.press('t')
+    await wait(600)
     const today = dayKeyOf(0)
     const col = await h.evaluate((key) => { const el = document.querySelector(`[data-cal-level] [data-cal-col="${key}"]`); const scroller = el?.closest('[data-cal-scroll]'); if (!el || !scroller) return null; scroller.scrollTop = (el.getBoundingClientRect().height / 24) * 9; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top } }, today)
     if (col) {
       const hour = await h.evaluate(() => { const el = document.querySelector('[data-cal-level] [data-cal-col]'); const scroller = el.closest('[data-cal-scroll]'); return { top: el.getBoundingClientRect().top, hour: el.getBoundingClientRect().height / 24, view: scroller.getBoundingClientRect() } })
-      await dbl(col.x, hour.top + 10.25 * hour.hour)
+      // An empty place of today's column from 10:15 on, as a person double-clicks where nothing is: today's own events
+      // in a full book sat at 10:15, and the double-click opened one of them instead.
+      const free = await h.evaluate(({ key, top, hour }) => { const el = document.querySelector(`[data-cal-level] [data-cal-col="${key}"]`); const view = el.closest('[data-cal-scroll]').getBoundingClientRect(); const x = el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2; for (let at = 10.25; at < 15; at += 0.25) { const y = top + at * hour; if (y > view.top + 8 && y < view.bottom - 8 && [0, hour / 2].every((dy) => document.elementFromPoint(x, y + dy) === el)) return y } return top + 10.25 * hour }, { key: today, top: hour.top, hour: hour.hour })
+      await dbl(col.x, free)
       await h.keyboard.type('Standup ', { delay: 8 })
       await wait(200)
       const was = await state()
@@ -1985,6 +2016,29 @@ try {
         if (due && keyOf(new Date(due)) === goal) (await h.keyboard.press('Meta+z'), await wait(800))
       } else check('span: a task in view to carry was found', false, JSON.stringify(chip))
     } else for (const name of ['drawn the same way in Month', 'its end dragged', '⌘Z puts its end back', 'its start dragged', 'its middle carried in the one card', 'Esc mid-carry', 'let go, it moves', '⌘Z puts it back', 'in Week across its days']) check(`span: ${name}`, false, 'no event was made from days drawn across')
+    // Days drawn across and made a task keep their span (the owner, 6 Dec: "remember that we have multi day tasks now"):
+    // the task runs from the first day to the last, and Month draws it across them.
+    {
+      await toMode('m')
+      // Two weeks on, where the example book leaves days free: a full day hides its tasks under "+N".
+      const [p, q] = [dayKeyOf(14), dayKeyOf(17)]
+      await toDay(p, 4)
+      await h.mouse.down()
+      await walk(p, q)
+      await h.mouse.up()
+      await wait(700)
+      if ((await state()).pop) {
+        await h.click('[data-cal-add] [data-day-side-kind="task"]')
+        await wait(400)
+        await h.keyboard.type('Packing for the trip', { delay: 8 })
+        await h.keyboard.press('Enter')
+        await wait(900)
+      }
+      const packing = (await tasksNamed('Packing for the trip'))[0]
+      const drawn = packing ? await h.evaluate(({ id, days }) => days.filter((day) => document.querySelector(`[data-cal-level] [data-day="${day}"] [data-plan-task="${id}"], [data-cal-level] [data-plan-task="${id}"][data-day="${day}"]`)).length, { id: packing.id, days: Array.from({ length: 4 }, (_, n) => dayKeyOf(14 + n)) }) : 0
+      check(`span: picked as a Task, the days drawn across are kept: it runs from ${p} to ${q}, and Month draws it on each of them`, !!packing?.dueAt && keyOf(new Date(packing.dueAt)) === p && packing.spanEnd === q && drawn === 4, packing ? `due ${packing.dueAt}; to ${packing.spanEnd}; drawn on ${drawn} of 4 days` : 'not made')
+      if (packing) (await h.keyboard.press('Meta+z'), await wait(700))
+    }
   }
 
   if (parts.includes('side')) {
@@ -2016,9 +2070,14 @@ try {
     await h.click('[data-cal-left-toggle]')
     await wait(450)
     const clicked = (await read()).out
+    // Opened by its button it stays out until the button or Esc puts it away (the owner, 3 Dec: "if the sidebar is opened
+    // via the button, most people would expect it to stay open"): a press on the days leaves it out.
     await h.mouse.click(edge.x + 900, edge.y + edge.height / 2)
     await wait(450)
-    check('clicked out, it stays with the pointer away; a press on the days puts it away', clicked && !(await read()).out)
+    const stayed = (await read()).out
+    await h.click('[data-cal-left-toggle]')
+    await wait(450)
+    check('clicked out, it stays with the pointer away and through a press on the days; its button puts it away', clicked && stayed && !(await read()).out, JSON.stringify({ clicked, stayed }))
     await h.keyboard.press('Escape')
   }
 
