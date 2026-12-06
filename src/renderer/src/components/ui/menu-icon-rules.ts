@@ -180,6 +180,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^only this page in colour$/i, Palette],
   [/^captures\b/i, Inbox],
   [/^no deck$/i, CircleOff],
+  // A task that is a step on no goal (task-goal.tsx).
+  [/^no goal$/i, CircleOff],
   [/^a landscape sketch/i, Mountain],
   [/^its colou?r$/i, PaintBucket],
   [/^backdrop/i, Mountain],
