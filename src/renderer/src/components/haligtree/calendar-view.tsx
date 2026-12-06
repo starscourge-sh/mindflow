@@ -993,7 +993,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                         // Tasks over days, the same way, after the events' bars.
                         ...shownTaskBars.map((one) => {
                           const [from, to] = firstLast(one)
-                          return { key: one.key, from, to, render: (day: string) => <TaskBar one={one} day={day} month named={day === from} ends={{ start: day === from, end: sameWeek(day, to) }} onOpen={openTask} onCarry={carryEvent} menu={() => taskMenu(one.task, { open: () => openTask(one.task.id), now: taskNow })} /> }
+                          return { key: one.key, from, to, render: (day: string) => <TaskBar one={one} day={day} month named ends={{ start: day === from, end: sameWeek(day, to) }} onOpen={openTask} onCarry={carryEvent} menu={() => taskMenu(one.task, { open: () => openTask(one.task.id), now: taskNow })} /> }
                         }),
                         ...(top && draftBar ? [{ key: 'draft', from: draftBar[0], to: draftBar[1], render: (day: string) => <DraftMark shape="line" kind="event" color={draftColor} bar={{ start: day === draftBar[0], end: sameWeek(day, draftBar[1]) }} /> }] : [])
                       ]}
@@ -2016,7 +2016,11 @@ function TaskBar({ one, day, ends, named, month = false, span: across, onOpen, o
         onPointerDown={(event) => !(event.target as Element).closest('[data-cal-bar-end], [data-cal-tick]') && onCarry(event, one, 'move', day)}
         onClick={(event) => clickOpens(event) && onOpen(task.id, event.currentTarget)}
         onDoubleClick={(event) => event.stopPropagation()}
-        className={`group/rule relative flex ${month ? 'mt-0.5 h-[calc(1.25rem-2px)]' : 'h-6'} min-w-0 shrink-0 cursor-grab touch-none items-center gap-1.5 rounded-[5px] text-left text-control text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring ${ends.start ? 'pl-1' : ''} ${ends.end ? 'pr-0.5' : ''}`}
+        // A soft band in the page's own ink across its days, as an all-day event's bar lies but never in a calendar's
+        // colour, so a task never reads as an event: rounded only where the task starts and ends, square where a week
+        // cuts it, its name in every week (the owner, 7 Dec: "the display of multi-day tasks looks quite hideous", a bare
+        // hairline and a dot, named only in its first week).
+        className={`group/rule relative flex ${month ? 'mt-0.5 h-[calc(1.25rem-2px)]' : 'h-6'} min-w-0 shrink-0 cursor-grab touch-none items-center gap-1.5 bg-foreground/[0.08] text-left text-control text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.13] focus-visible:bg-foreground/[0.13] ${ends.start ? 'rounded-l-[5px] pl-1' : 'rounded-l-none pl-1.5'} ${ends.end ? 'rounded-r-[5px]' : 'rounded-r-none'}`}
         style={across}>
         {ends.start && (
           <span role="button" tabIndex={-1} data-cal-tick aria-label={`Mark ${quoted(one.title, 80)} done`}
@@ -2026,12 +2030,13 @@ function TaskBar({ one, day, ends, named, month = false, span: across, onOpen, o
             <Check aria-hidden strokeWidth={3.5} className="size-2.5 opacity-0 group-hover/tick:opacity-100" style={{ color: tickOf(task) }} />
           </span>
         )}
-        {named && <span dir="auto" data-text={one.title} data-cal-task-bar-name className={`min-w-0 shrink truncate font-semibold ${running(task) ? 'mf-shimmer' : ''}`}>{one.title}</span>}
-        <span aria-hidden data-cal-task-rule className="h-px min-w-3 flex-1 rounded-full bg-foreground/70 transition-[height,background-color] duration-150 group-hover/rule:h-[5px] group-hover/rule:bg-foreground/35 motion-reduce:transition-none" />
+        {named && <span dir="auto" data-text={one.title} data-cal-task-bar-name className={`min-w-0 flex-1 truncate font-medium ${ends.start ? '' : 'text-muted-foreground'} ${running(task) ? 'mf-shimmer' : ''}`}>{one.title}</span>}
+        {!named && <span className="flex-1" />}
         {ends.end && (
+          // Its last day's edge stretches it: a small grip, shown only while the pointer is on the band.
           <span aria-hidden data-cal-bar-end="end" onPointerDown={(event) => onCarry(event, one, 'end', day)}
-            className="flex h-full w-3 shrink-0 items-center justify-center" style={{ cursor: 'ew-resize' }}>
-            <span className="size-[7px] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45] motion-reduce:transition-none" />
+            className="flex h-full w-2.5 shrink-0 items-center justify-center" style={{ cursor: 'ew-resize' }}>
+            <span className="h-2.5 w-[3px] rounded-full bg-foreground/50 opacity-0 transition-opacity duration-150 group-hover/rule:opacity-100 motion-reduce:transition-none" />
           </span>
         )}
       </button>

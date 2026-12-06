@@ -172,7 +172,7 @@ export const BOX_TABS: Place[] = [
 type Shown = 'sidebarShown' | 'boxTabs'
 const SHOWN: Record<Shown, string[]> = {
   sidebarShown: SHAPE,
-  boxTabs: ['inbox', 'today', 'review', 'kept']
+  boxTabs: ['inbox', 'today', 'review', 'kept', 'recent']
 }
 
 /** The pages the sidebar shows, in its order (yours, if you moved them): what "Open Haligtree to" may offer. */

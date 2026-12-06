@@ -70,6 +70,16 @@ try {
   await c.go('goals')
   await waitFor(async () => (await bars()).length > 0, 4000)
   check('"Lightsaber" reaches Goals', (await bars()).every((one) => one.style === 'saber'), JSON.stringify((await bars()).map((one) => one.style)))
+  // The owner, 7 Dec: "makes a sound when hovered over, it should only be when clicked". Rested on, the blade does
+  // nothing (no hum, no glow); pressed, it glows (its hum plays with the glow).
+  const blade = h.locator('.pb-saber').first()
+  const glows = () => h.evaluate(() => document.querySelector('.pb-saber .pb-core')?.getAnimations().length ?? 0)
+  await blade.hover(); await h.waitForTimeout(1000)
+  const rested = await glows()
+  await blade.click(); await h.waitForTimeout(150)
+  const pressed = await glows()
+  await h.mouse.move(2, 2); await h.waitForTimeout(300)
+  check('the blade rested on stays quiet; pressed, it glows', rested === 0 && pressed > 0, JSON.stringify({ rested, pressed }))
 
   // The setting itself: four choices, each a live sample; picking one in place changes the bars.
   await v('settings:set', { progressBars: 'line' })

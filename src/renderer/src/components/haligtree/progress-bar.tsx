@@ -39,7 +39,6 @@ root.addEventListener('pointerleave', () => ((over = false), wake()))
 wake()
 
 /** How long the pointer rests on a blade before it answers. */
-const HOLD_MS = 600
 const OFFERED = 'saber-offered'
 
 /**
@@ -164,8 +163,6 @@ export function ProgressBar({
   const grew = at - was.current >= 0.01 && !byKeys()
   useEffect(() => void (was.current = at), [at])
   const shown = phase === 'dark' ? 0 : at
-  const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(resting.current), [])
   const quick = phase === 'lit' || grew
   // Full just now, not opened full: the flare, once (above), when the blade
   // has slid all the way out, not as it starts to.
@@ -195,14 +192,11 @@ export function ProgressBar({
     const core = Math.max(thick, 3)
     const hilt = core * 2 + 3
     return (
-      <span {...bar} ref={self} data-charged={at >= CHARGE_FROM ? '' : undefined} className={`pb-saber relative flex items-center ${className}`}
+      <span {...bar} ref={self} data-charged={at >= CHARGE_FROM ? '' : undefined} className={`pb-saber relative flex cursor-pointer items-center ${className}`}
         style={{ height: edge ? core : hilt, '--blade': blade, '--charge': charge(at) } as CSSProperties}
-        onPointerEnter={(event) => {
-          const held = event.currentTarget
-          clearTimeout(resting.current)
-          resting.current = setTimeout(() => touched(held, !as), HOLD_MS)
-        }}
-        onPointerLeave={() => clearTimeout(resting.current)}>
+        // Its hum and glow on a press, never on a pointer only passing (the owner, 7 Dec: "makes a sound when hovered over,
+        // it should only be when clicked").
+        onClick={(event) => touched(event.currentTarget, !as)}>
         {!edge && <Hilt height={hilt} />}
         <span aria-hidden className="relative h-full flex-1">
           {/* Unlit, the rest of the way: a faint line to say where it ends. */}

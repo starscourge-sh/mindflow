@@ -105,6 +105,19 @@ try {
   rows = await boxRows()
   check('the box’s “Maybe” lists the task put off to Maybe, and only there', rows.some((one) => one.title === 'Learn the banjo'), JSON.stringify(rows.map((one) => one.title)))
   await pickChip('No date')
+  // A power user on keys (the owner, 7 Dec: "confusing that its still on the task when i reopen but it says im on
+  // 'inbox'"): a task opened, the panel moved to Inbox, then ⌘[ back to the note and ⌘] forward to the task: the panel
+  // lights Tasks again, never Inbox beside an open task.
+  await page.locator('[data-box-tab="today"] [data-task-title]', { hasText: 'Return the library books' }).first().click(); await page.waitForTimeout(800)
+  await page.click('[data-box-tab-id="inbox"]'); await page.waitForTimeout(400)
+  await page.keyboard.press('Meta+BracketLeft'); await page.waitForTimeout(600)
+  await page.keyboard.press('Meta+BracketRight'); await page.waitForTimeout(800)
+  const lit = await page.evaluate(() => ({ tab: document.querySelector('[data-box-tab-id][aria-selected="true"]')?.getAttribute('data-box-tab-id'), open: !!document.querySelector('[data-box-reading], [aria-label="Reading"]') }))
+  check('a task come back to by ⌘] lights Tasks in the panel, not Inbox', lit.tab === 'today', JSON.stringify(lit))
+  // Back to the note, for writing in the box again.
+  await page.keyboard.press('Meta+BracketLeft'); await page.waitForTimeout(600)
+  await page.click('[data-box-tab-id="today"]'); await page.waitForTimeout(400)
+  await pickChip('No date')
   const fold = page.locator(`[data-box-tab="today"] [data-kids-fold="${parent.id}"]`)
   check('the task shows its subtasks’ count as a fold', (await fold.count()) === 1, await fold.textContent().catch(() => ''))
   if (await fold.count()) {
@@ -135,6 +148,32 @@ try {
   check('a task is made for each written task', made.length === 2, JSON.stringify(made.map((one) => one.title)))
   check('none is named after the place', !after.some((one) => one.title.trim().startsWith('>')), JSON.stringify(after.filter((one) => one.title.includes('>')).map((one) => one.title)))
   check('both are filed in Errands', made.length === 2 && made.every((one) => one.projectId === project), JSON.stringify(made.map((one) => one.projectId)))
+
+  // 4. The owner, 7 Dec ("i coudnt find the note any where on the prompt ... i eventually found the note, under
+  // 'recents'"): a note kept straight into a folder (">reading-list") is out of the Inbox, and the box's Recent tab,
+  // shown from the start, has it at the top.
+  await v('folders:make', 'Reading list')
+  await page.evaluate(() => window.api.showPrompt()); await wait(900)
+  await page.click('[data-box-tab-id="inbox"]').catch(() => {})
+  await page.click(EDITOR)
+  await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace')
+  await page.keyboard.type('A thought on filing to come back to >reading-list', { delay: 20 })
+  await page.waitForTimeout(1200)
+  await page.keyboard.press('Escape').catch(() => {})
+  await page.keyboard.press('Meta+Enter')
+  await wait(1800)
+  await page.evaluate(() => window.api.showPrompt()); await wait(900)
+  const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-box-tab-id]')].map((one) => ({ id: one.getAttribute('data-box-tab-id'), cut: one.scrollWidth > one.clientWidth + 1 })))
+  check('the box shows Recent as a tab from the start, every tab’s words whole', tabs.some((one) => one.id === 'recent') && tabs.every((one) => !one.cut), JSON.stringify(tabs))
+  const inInbox = await page.evaluate(() => document.querySelector('[data-box-tab="inbox"]')?.textContent?.includes('A thought on filing') ?? false)
+  await page.click('[data-box-tab-id="recent"]'); await wait(900)
+  const first = await page.evaluate(() => document.querySelector('[data-box-tab="recent"]')?.textContent ?? '')
+  check('kept in Reading list: not in the Inbox, and in Recent', !inInbox && first.includes('A thought on filing'), JSON.stringify({ inInbox, recent: first.slice(0, 160) }))
+  if (shots) await both(join(shots, 'box-recent'), page)
+  // And Home, in the main window, lists it with what you had lately: kept in a folder is not settled.
+  await go('home'); await wait(1500)
+  const onHome = await h.evaluate(() => document.querySelector('[role="main"]')?.textContent?.includes('A thought on filing') ?? false)
+  check('Home lists the note kept in a folder with what you had lately', onHome)
 } finally {
   await close()
 }

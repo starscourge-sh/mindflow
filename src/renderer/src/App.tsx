@@ -1149,6 +1149,10 @@ export default function App(): React.JSX.Element {
     const step = `${type}:${id}`
     if (!travelling) setTrail((now) => (now.stack[now.at] === step ? now : { stack: [...now.stack.slice(0, now.at + 1), step], at: now.at + 1 }))
     setReading({ type, id })
+    // A task on the left lights the list it lives in, however it came (the glance, search, ⌘[, a small window), so the
+    // panel never says Inbox beside an open task (the owner, 7 Dec: "confusing that its still on the task when i reopen
+    // but it says im on 'inbox'"). Recent lists it too, so Recent stays.
+    if (type === 'task') setTab((now) => (now === 'recent' ? now : 'today'))
   }
   // Escape in one of its fields lets go of the field, before it hides the
   // window. It never goes back to the note: that is ⌘[, as everywhere.

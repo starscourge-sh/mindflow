@@ -220,6 +220,16 @@ try {
   const there = await weeks.locator('[data-span-task]', { hasText: NAME }).count()
   check('Upcoming shows four weeks with the task\'s rule', wide === 28 && there === 1, JSON.stringify({ wide, there }))
   if (shots) await c.both(`${shots}/span-upcoming`)
+  // The Calendar's Month: the task a band across its days, named in each week it crosses, rounded only at its ends.
+  await go('calendar'); await h.waitForTimeout(1200)
+  await h.keyboard.press('m'); await h.waitForTimeout(1200)
+  // Stretched into next week, so its band is cut by the week's end.
+  const spanId = (await v('tasks')).find((one) => one.title === NAME)?.id
+  const nextTue = (() => { const d = new Date(friday); d.setDate(d.getDate() + 4); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+  await v('task:save', spanId, { spanEnd: nextTue }); await h.waitForTimeout(1200)
+  const pieces = await h.evaluate((id) => [...document.querySelectorAll(`[data-cal-task-bar="${id}"]`)].map((one) => ({ named: !!one.querySelector('[data-cal-task-bar-name]'), tick: !!one.querySelector('[data-cal-tick]') })), spanId)
+  check('on the Month, a task over two weeks is two pieces, each named, its tick on the first only', pieces.length === 2 && pieces.every((one) => one.named) && pieces[0].tick && !pieces[1].tick, JSON.stringify(pieces))
+  if (shots) await c.both(`${shots}/span-month`)
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
