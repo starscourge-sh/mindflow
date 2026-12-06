@@ -289,8 +289,24 @@ class View {
         if (!layout || !this.document?.body) return
         this.#column = layout.flow !== 'scrolled'
         this.#layout = layout
+        this.#pageUnits(layout)
         if (this.#column) this.columnize(layout)
         else this.scrolled(layout)
+    }
+    /**
+     * Haligtree: a book's vw and vh are its page's, as they are on a reader's screen: the book's style reads them
+     * from `--hal-vw` and `--hal-vh` (Paginator.open), set here with every layout. Cut into sheets, a page is a sheet's
+     * words (its height less its margins); paged, a column. Baked in as pixels when the style was first read, a cover
+     * set 98vh tall took the size of whatever was laid out then (the whole desk before the first sheet was measured)
+     * and stayed so: taller than its sheet, it ran on into a second, and the picture was drawn cut off at its top.
+     */
+    #pageUnits({ flow, width, height, margin, columnWidth, divisor, sheetGap }) {
+        const doc = this.document
+        const sheets = flow === 'scrolled' && sheetGap != null && height > margin * 2
+        const w = flow === 'scrolled' ? columnWidth : width / (divisor || 1)
+        const h = sheets ? height - margin * 2 : flow === 'scrolled' ? innerHeight : height
+        if (w > 0) doc.documentElement.style.setProperty('--hal-vw', `${w / 100}px`)
+        if (h > 0) doc.documentElement.style.setProperty('--hal-vh', `${h / 100}px`)
     }
     scrolled({ margin, gap, columnWidth, height, sheetGap }) {
         const vertical = this.#vertical
@@ -415,6 +431,10 @@ class View {
             // Haligtree: cut into sheets, the margins are inside each sheet (the page's own padding and row gaps).
             const padding = this.#vertical ? `0 ${gap}px` : sheetGap != null ? '0' : `${margin}px 0`
             this.#element.style.padding = padding
+            // Haligtree: the page sits at the top of its chapter. Taller than the chapter's sheets (room below the
+            // last thing drawn, cut off by the chapter's edge), it was centred in it and drawn that much too high:
+            // a cover's top went above its sheet and the room under it left an empty page.
+            this.#element.style.alignItems = sheetGap != null ? 'flex-start' : 'center'
             this.#iframe.style[side] = `${Math.max(expandedSize, contentSize)}px`
             this.#element.style[side] = `${expandedSize}px`
             this.#iframe.style[otherSide] = '100%'
@@ -762,19 +782,29 @@ export class Paginator extends HTMLElement {
         this.bookDir = book.dir
         this.sections = book.sections
         book.transformTarget?.addEventListener('data', ({ detail }) => {
-            if (detail.type !== 'text/css') return
-            // Haligtree: a book's vw and vh are its page's, not the window's: a cover set 98vh tall ran past the page
-            // into a blank one of its own.
+            const html = /^(application\/xhtml\+xml|text\/html)$/.test(detail.type)
+            if (detail.type !== 'text/css' && !html) return
+            // Haligtree: a book's vw and vh are its page's, not the window's or the frame's (a frame as tall as its
+            // chapter made a 98vh cover taller than itself). They follow the page as it is laid out now, through the
+            // sizes View sets with each layout (`#pageUnits`); a media query cannot read those, so there they are
+            // the page's size at the time.
             const page = this.#container.getBoundingClientRect()
             const w = page.width ? page.width / (this.columnCount || 1) : innerWidth
-            // Scrolled into sheets, a page is a sheet's words: its height less its margins.
             const h = this.scrolled && this.#sheet ? this.#sheet - this.#margin * 2 : page.height || innerHeight
-            detail.data = Promise.resolve(detail.data).then(data => data
+            const units = (css, px) => css
+                .replace(/(\d*\.?\d+)vw\b/gi, (_, d) => px ? parseFloat(d) * w / 100 + 'px' : `calc(${d} * var(--hal-vw, 1vw))`)
+                .replace(/(\d*\.?\d+)vh\b/gi, (_, d) => px ? parseFloat(d) * h / 100 + 'px' : `calc(${d} * var(--hal-vh, 1vh))`)
+            const sheet = css => units(css.replace(/@(media|container)[^{]*/gi, query => units(query, true)))
+            // A chapter's own styles too (a style attribute, a <style> in its head), where a cover is often sized.
+            if (html) {
+                detail.data = Promise.resolve(detail.data).then(data => typeof data !== 'string' || !/\dv[wh]\b/i.test(data) ? data : data
+                    .replace(/(\sstyle\s*=\s*)(["'])(.*?)\2/gis, (_, at, q, css) => at + q + units(css) + q)
+                    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + sheet(css) + close))
+                return
+            }
+            detail.data = Promise.resolve(detail.data).then(data => sheet(data
                 // unprefix as most of the props are (only) supported unprefixed
-                .replace(/(?<=[{\s;])-epub-/gi, '')
-                // replace vw and vh as they cause problems with layout
-                .replace(/(\d*\.?\d+)vw/gi, (_, d) => parseFloat(d) * w / 100 + 'px')
-                .replace(/(\d*\.?\d+)vh/gi, (_, d) => parseFloat(d) * h / 100 + 'px')
+                .replace(/(?<=[{\s;])-epub-/gi, ''))
                 // `page-break-*` unsupported in columns; replace with `column-break-*`
                 .replace(/page-break-(after|before|inside)\s*:/gi, (_, x) =>
                     `-webkit-column-break-${x}:`)

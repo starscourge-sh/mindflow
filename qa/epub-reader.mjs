@@ -8,7 +8,7 @@
 // place (as a note keeps one) opens the book on its page again. Real pointer and keys throughout; the book's own page
 // lives in a frame, found by its blob: address.
 // In Scroll (the layout a book opens in), the cover and the page after it are two sheets with the desk between them, as
-// a PDF's pages are, and one throw of the wheel past the cover lands the bar on p. 2.
+// a PDF's pages are; the whole cover shows on its sheet, fitted and centred; and one throw of the wheel past the cover lands the bar on p. 2.
 // The book is made here: a cover and three short chapters of Aesop's fables (public domain), zipped as an EPUB 3 with fflate.
 //   qa/run-one.sh out-x epub-reader            QA_SHOTS=/tmp/shots for light and dark frames
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,9 +31,12 @@ function makeBook(path) {
   const files = {
     mimetype: [strToU8('application/epub+zip'), { level: 0 }],
     'META-INF/container.xml': strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
-    'OEBPS/content.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">aesop-qa</dc:identifier><dc:title>Fables of Aesop</dc:title><dc:creator>Aesop</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-05T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" properties="svg"/>${FABLES.map((_, n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="cover"/>${FABLES.map((_, n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`),
-    // A cover as a shop's book has one: a picture set to fill the screen's height (98vh), alone in its file.
-    'OEBPS/cover.xhtml': strToU8('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Cover</title></head><body style="margin:0;text-align:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" style="height:98vh"><rect width="600" height="900" fill="#7a4a1c"/><text x="300" y="450" font-size="64" text-anchor="middle" fill="#f4ecdb">AESOP</text></svg></body></html>'),
+    'OEBPS/content.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">aesop-qa</dc:identifier><dc:title>Fables of Aesop</dc:title><dc:creator>Aesop</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-05T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/><item id="cover-css" href="cover.css" media-type="text/css"/><item id="cover-art" href="cover.svg" media-type="image/svg+xml" properties="cover-image"/>${FABLES.map((_, n) => `<item id="c${n}" href="c${n}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="cover"/>${FABLES.map((_, n) => `<itemref idref="c${n}"/>`).join('')}</spine></package>`),
+    // A cover as a shop's book has one (Ten Caesars, Simon & Schuster): a box set 98vh tall in the book's own style, its
+    // picture 100% of that, alone in its file. The picture's title is at its top, as a real cover's is.
+    'OEBPS/cover.css': strToU8('.fp { margin: 0; height: 98vh; text-align: center; } .fp img { margin: 0; height: 100%; }'),
+    'OEBPS/cover.svg': strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><rect width="600" height="900" fill="#7a4a1c"/><text x="300" y="130" font-size="72" text-anchor="middle" fill="#f4ecdb">AESOP</text><text x="300" y="820" font-size="40" text-anchor="middle" fill="#f4ecdb">Fables</text></svg>'),
+    'OEBPS/cover.xhtml': strToU8('<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Cover</title><link href="cover.css" rel="stylesheet" type="text/css"/></head><body><div class="fp"><img class="cover" alt="Cover" src="cover.svg"/></div></body></html>'),
     'OEBPS/nav.xhtml': strToU8(`<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>${FABLES.map(([title], n) => `<li><a href="c${n}.xhtml">${title}</a></li>`).join('')}</ol></nav></body></html>`),
     ...Object.fromEntries(FABLES.map((one, n) => [`OEBPS/c${n}.xhtml`, strToU8(chapter(one, n))])),
   }
@@ -86,6 +89,22 @@ try {
   await h.waitForFunction(() => (document.querySelector('[data-epub-pages] foliate-view:not(.epub-reader-quiet)')?.renderer?.sheetsShown ?? []).filter((one) => one.page).length >= 2, null, { timeout: 10000 }).catch(() => {})
   const two = await sheetsNow()
   check('in Scroll, the cover and the next page are two sheets, the desk between them', opened === 1 && two.length >= 2 && two[0].page === 1 && two[1].page === 2 && two[1].top - (two[0].top + two[0].height) >= 8, JSON.stringify(two))
+  // An everyday reader opens a new book and sees its whole cover (the owner, 6 Dec, Ten Caesars: only the cover's lower
+  // half showed, its title gone above the sheet, and an empty page under it). The picture lies inside the cover's
+  // sheet, top to bottom, fitted to it (most of its height) and centred across it, as Apple Books shows a cover.
+  let art = null
+  for (const one of h.frames()) {
+    if (!one.url().startsWith('blob:') || !(await one.locator('img.cover').count().catch(() => 0))) continue
+    const at = await (await one.frameElement()).boundingBox()
+    const img = await one.locator('img.cover').evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height } })
+    art = { top: at.y + img.y, bottom: at.y + img.y + img.height, middle: at.x + img.x + img.width / 2 }
+  }
+  const coverSheet = two.find((one) => one.page === 1)
+  check('the whole cover shows on its sheet, fitted and centred, nothing cut off and no empty page under it',
+    !!art && !!coverSheet && art.top >= coverSheet.top - 1 && art.bottom <= coverSheet.top + coverSheet.height + 1
+      && art.bottom - art.top >= coverSheet.height * 0.8 && Math.abs(art.middle - (coverSheet.left + coverSheet.width / 2)) < 4,
+    JSON.stringify({ art, coverSheet }))
+  if (SHOTS) await c.both(`${SHOTS}/epub-cover`)
   const desk = await h.locator('[data-epub-pages]').boundingBox()
   await h.mouse.move(desk.x + desk.width / 2, desk.y + desk.height / 2)
   for (const d of [10, 30, 60, 90, 110, 120, 110, 90, 70, 50, 35, 25, 15, 10, 6, 3]) (await h.mouse.wheel(0, d), await h.waitForTimeout(16))
