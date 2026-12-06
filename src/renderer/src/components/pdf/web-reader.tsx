@@ -1,4 +1,5 @@
 import { BLANK } from '@/lib/blanks'
+import { Marquee } from '@/components/haligtree/marquee'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useToolKeys } from '@/lib/tool-keys'
 import {
@@ -863,7 +864,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
         {/* As the PDF reader's bar: the title takes the free room, so the tools never move as it changes, and the
             section you are in stands beside it as a PDF's chapter does. */}
         <span className="pdf-reader-heading" title={outline[sectionHere] ? `${title}: ${outline[sectionHere].title}` : title}>
-          <span className="pdf-reader-title">{title}</span>
+          <Marquee className="pdf-reader-title">{title}</Marquee>
           {outline[sectionHere] && <span data-pdf-chapter className="pdf-reader-chapter">{outline[sectionHere].title}</span>}
         </span>
         <span className="pdf-reader-tools">

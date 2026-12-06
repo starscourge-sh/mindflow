@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Marquee } from "@/components/haligtree/marquee"
 import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Sparkles, Type, X } from "lucide-react"
 import type { Relocated, Spread, View } from "@/vendor/foliate/view.js"
 import { Button } from "@/components/tiptap-ui-primitive/button"
@@ -974,7 +975,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       style={{ "--epub-paper": PAGE_COLOURS[look].background, "--epub-ink": PAGE_COLOURS[look].foreground } as React.CSSProperties}>
       <div className="pdf-reader-bar">
         <span className="pdf-reader-heading" title={chapter ? `${title}: ${chapter}` : title}>
-          <span className="pdf-reader-title">{title}</span>
+          <Marquee className="pdf-reader-title">{title}</Marquee>
           {chapter && <span data-pdf-chapter className="pdf-reader-chapter">{chapter}</span>}
         </span>
         <span className="pdf-reader-page epub-reader-page" data-epub-page={page || undefined} title="Pages counted by the words in the book, the same at any window size">

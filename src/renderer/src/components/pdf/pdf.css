@@ -262,20 +262,16 @@
 
 .pdf-reader-title {
   /* The book's name wins the room: the chapter beside it gives way first, down to nothing. Past the room it has, it
-     goes on to a second line (two fit the bar's 3rem) before it is ever cut (1 Dec: "Computer Systems: A
-     Programme…" with half the bar empty); the whole name is on the heading's hover. */
-  display: -webkit-box;
-  flex: 0 0 auto;
+     stays one line and glides to its end and back (a marquee, components/haligtree/marquee.tsx), never cut with "…"
+     or set on two lines (the owner, 6 Dec: "Ten Caesars : Roman Emperors from Augustus to Constantine..." cut on two
+     lines; "use a marquee"). The whole name is on the heading's hover. */
+  display: block;
+  flex: 0 1 auto;
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.25;
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 /* The title takes its own width first (up to two thirds of the bar): the tools
@@ -284,7 +280,7 @@
   display: flex;
   /* The book's own width first (the chapter counts for nothing here, contain below, so the page field never moves as
      you read or scrub), then a share of what is left; the tools fold into "More" before the name is cut. Up to two
-     thirds of the bar; past that the name takes a second line. */
+     thirds of the bar; past that the name glides. */
   flex: 1 1 auto;
   max-width: 66%;
   /* The book, then the chapter on the same line, each cut short with "…" before it could wrap. */
@@ -338,7 +334,7 @@
 .pdf-reader-page {
   display: flex;
   /* Never squeezed: in a narrow pane "p. 66 of 296" stood one word a line and its "p." went under the tab (the owner,
-     6 Dec). The book's name gives way instead, to two lines and then cut, its whole name on hover. */
+     6 Dec). The book's name gives way instead, gliding as a marquee, its whole name on hover. */
   flex: none;
   white-space: nowrap;
   align-items: center;

@@ -1,4 +1,5 @@
 import { BLANK } from "@/lib/blanks"
+import { Marquee } from "@/components/haligtree/marquee"
 import { openReader } from "@/lib/reader-here"
 import { markOpened } from '@/lib/media-opened'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -1306,7 +1307,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     <div className={`pdf-reader${paper && !dark ? " is-paper" : ""}${dark ? " is-dark" : ""}`} data-zoom={zoom} data-layout={layout}>
       <div className="pdf-reader-bar">
         <span className="pdf-reader-heading" title={chapter ? `${title}: ${chapter}` : title}>
-          <span className="pdf-reader-title">{title}</span>
+          <Marquee className="pdf-reader-title">{title}</Marquee>
           {chapter && <span data-pdf-chapter className="pdf-reader-chapter">{chapter}</span>}
         </span>
         {/* As wide as the book's widest page needs ("2614", "xviii"), never touching its box's edges (1 Dec, item 295). */}
