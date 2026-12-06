@@ -257,8 +257,12 @@ export function OverPage({ nameOf, openMain }: {
     let down: ReturnType<typeof rowThing> = null
     let claimed = false
     let forced = false
+    let pressedOn = ''
     const plain = (event: PointerEvent): void => {
       forced = false
+      // FORCE-DIAG (6 Dec, to remove): what the press went down on, for the log main keeps.
+      const at = event.target instanceof Element ? event.target : null
+      pressedOn = at ? `${at.tagName.toLowerCase()}${at.className && typeof at.className === 'string' ? '.' + at.className.split(' ').slice(0, 3).join('.') : ''} in ${[...(at.closest('[data-page]')?.getAttributeNames() ?? [])].filter((n) => n.startsWith('data-')).map((n) => `${n}=${at.closest('[data-page]')?.getAttribute(n)}`).join(' ')}` : 'nothing'
       down = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey ? rowThing(event.target) : null
       if (!!down !== claimed) window.api.claimForce?.((claimed = !!down))
     }
@@ -270,6 +274,7 @@ export function OverPage({ nameOf, openMain }: {
     }
     const off = window.api.onForceClick?.(() => {
       const found = down
+      console.info(`FORCE-DIAG page heard it: ${found ? `${found.type}:${found.id} connected=${found.row.isConnected}` : 'no thing found'}; pressed on ${pressedOn}`)
       if (!found || !found.row.isConnected) return
       forced = true
       if (found.link && found.type === 'capture') return follow(found.id, (type, id) => openOver(type, id, found.row))
@@ -368,8 +373,10 @@ export function OverPage({ nameOf, openMain }: {
               onClick={ask}
               onPointerLeave={() => asking && (letGo.current && clearTimeout(letGo.current), (letGo.current = setTimeout(() => setAsking(false), 600)))}
               className={asking
-                ? 'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-destructive px-2.5 text-[0.8125rem] font-medium text-white transition-[background-color,scale] duration-150 active:scale-[0.96] [&_svg]:size-3.5'
+                ? 'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[0.8125rem] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] transition-[filter,scale] duration-150 hover:brightness-110 active:scale-[0.96] [&_svg]:size-3.5'
                 : BAR_TOOL}
+              // One deep red in both themes (the dark theme's own red is a pale pink: "why so pale"), with the frame's grain.
+              style={asking ? { backgroundColor: 'oklch(0.55 0.19 25)', backgroundImage: 'var(--frame-grain)', backgroundSize: '160px', backgroundBlendMode: 'overlay' } : undefined}
             >
               {asking && <span>Confirm</span>}
               <X />

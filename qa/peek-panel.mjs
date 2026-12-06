@@ -111,7 +111,14 @@ try {
   // The × and ⌘W ask once first, as Arc's does: a red “Confirm”, then the second press closes.
   await h.click(`${PANEL} [data-over-close]`); await wait(300)
   const asked = (await open()) === 1 && (await h.locator(`${PANEL} [data-over-close][data-asking]`).count()) === 1
-  if (shots) await h.locator(PANEL).screenshot({ path: `${shots}/peek-confirm.png`, clip: undefined })
+  if (shots) {
+    await h.locator(PANEL).screenshot({ path: `${shots}/peek-confirm.png` })
+    // The same corner on the plain dark theme: the classes and the light mark put back after.
+    const was = await h.evaluate(() => { const root = document.documentElement; const keep = [root.className, root.hasAttribute('data-light')]; root.className = 'dark'; root.removeAttribute('data-light'); return keep })
+    await wait(300)
+    await h.locator(PANEL).screenshot({ path: `${shots}/peek-confirm-other.png` })
+    await h.evaluate(([name, light]) => { document.documentElement.className = name; if (light) document.documentElement.setAttribute('data-light', '') }, was)
+  }
   await h.click(`${PANEL} [data-over-close]`); await wait(500)
   check('The × turns red and asks “Confirm” first; the second press closes the panel', asked && (await open()) === 0, JSON.stringify({ asked, open: await open() }))
   const tabsAfterX = await h.locator('[data-tab]').count()

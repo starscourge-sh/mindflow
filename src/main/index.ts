@@ -2925,6 +2925,7 @@ function makeHome(): BrowserWindow {
   forceLog(`watching the main window, number ${number}, native watcher ${forceReady() ? 'loaded' : 'MISSING'}`)
   // Sent when the press is in this window: by its number, or, when the Mac gives a pressure event no window (0), by
   // this window being the one in front, so a missing number never drops the press.
+  sideways.webContents.on('console-message', (details) => { if (details.message.startsWith('FORCE-DIAG')) forceLog(details.message) })
   watchForce((windowNumber) => {
     const here = !sideways.isDestroyed() && (windowNumber === number || (!windowNumber && sideways.isFocused()))
     forceLog(`force click in window ${windowNumber} (main window ${number}, in front: ${!sideways.isDestroyed() && sideways.isFocused()}): ${here ? 'sent to the page' : 'not sent'}`)
