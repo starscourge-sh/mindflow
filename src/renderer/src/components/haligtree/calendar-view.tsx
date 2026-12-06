@@ -463,6 +463,13 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const allEvents: Shown[] = [...own.filter((one) => layers.shown(one.calendarId)).map((one) => ({ ...one, color: colorFor(one, layers.colorOf(one.calendarId)) })), ...macShown(layers.macEvents)]
   // A bar taken by an end is drawn over the days letting go would give it, in Month and in the all-day lane alike; one
   // let go of is drawn where it was put (`placed`) until the event saved there comes back, so it never flashes back first.
+  // What was just made or put on a day (an event's key, a task's id), and the month it was in: Month keeps it in sight
+  // in its day, first, until another month is shown (month-plan.tsx `fresh`).
+  // Newest first: one just put down keeps the one before in its line until it is drawn there itself.
+  const [fresh, setFresh] = useState<{ ids: string[]; month: string } | null>(null)
+  const freshHere = fresh && fresh.month === anchor.format('YYYY-MM') ? fresh.ids : null
+  useEffect(() => void (fresh && !freshHere && setFresh(null)), [fresh, freshHere])
+  const isFreshNow = (id: string): void => setFresh((was) => ({ ids: [id, ...(was?.month === anchor.format('YYYY-MM') ? was.ids.filter((one) => one !== id) : [])], month: anchor.format('YYYY-MM') }))
   const [placed, setPlaced] = useState<{ key: string; start: string; end: string } | null>(null)
   const stretch = carry?.kind === 'span' && carry.edge !== 'move' && carry.to ? { key: carry.one.key, days: stretched(carry.one, carry.edge, carry.to) } : null
   const putAt = stretch ? { key: stretch.key, start: dayStart(stretch.days[0]), end: dayjs(stretch.days[1]).add(1, 'day').startOf('day').toISOString() } : placed
@@ -695,6 +702,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
         const time = task.dueAt ? dayjs(task.dueAt) : dayjs().hour(9).minute(0)
         const due = dayjs(to.day).hour(time.hour()).minute(time.minute()).startOf('minute').toISOString()
         settle(task.id, due)
+        isFreshNow(task.id)
         return placeTask(task, { due, allDay: 1, estimate: task.estimate }, `Moved to ${whenInLine(due, true)}`)
       }
       const due = atMinute(to.day, to.minute)
@@ -726,7 +734,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       // Drawn where it was put at once, kept so until the saved event comes back (or let go of if the change was not made).
       const put = (start: string, end: string, said: string, patch: { allDay?: boolean } = {}): void => {
         setPlaced({ key: one.key, start, end })
-        void changeOne(one, { start, end, ...patch }, said).then((key) => void (key !== one.key && setPlaced(null)))
+        isFreshNow(one.key)
+        void changeOne(one, { start, end, ...patch }, said).then((key) => void (key !== one.key && (setPlaced(null), key && isFreshNow(key))))
       }
       if (edge === 'move') {
         const by = dayjs(to).diff(dayjs(grab), 'day')
@@ -962,7 +971,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} extraSaid={[eventsSaid, barsSaid, study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, freshHere?.join(), study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
@@ -1001,7 +1010,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             when it is closed. Nothing rests there: Upcoming is in the left panel, and a new one is written beside its draft. */}
         <DaySide inline ask={panel} width={`${editorRem}rem`} grip={editorGrip} onClose={() => setPanel(null)} onOpen={onOpen} />
       </div>
-      {drawn && <AddPopover key={`${leftAdd.turn}|${drawn.day}|${drawn.minute}|${drawn.until ?? ''}|${drawn.words ?? ''}`} add={drawn} level={level} onChange={changeAdd} onClose={() => setAdd(null)} onAgain={openAdd} onGone={leftAdd.gone} leaving={!add} />}
+      {drawn && <AddPopover key={`${leftAdd.turn}|${drawn.day}|${drawn.minute}|${drawn.until ?? ''}|${drawn.words ?? ''}`} add={drawn} level={level} onChange={changeAdd} onClose={() => setAdd(null)} onAgain={openAdd} onGone={leftAdd.gone} leaving={!add} onMade={isFreshNow} />}
       {drawnOpen && <OpenPopover key={`${leftOpen.turn}|${drawnOpen.kind === 'event' ? drawnOpen.key : drawnOpen.id}|${drawnOpen.words ?? ''}`} opened={drawnOpen} onAgain={(words) => (drawnOpen.kind === 'event' ? openEvent(drawnOpen.key, drawnOpen.at, words) : openTask(drawnOpen.id, drawnOpen.at, words))} event={drawnEvent ?? undefined} task={drawnTask ?? undefined} level={level} onClose={() => setOpened(null)} onGone={leftOpen.gone} leaving={!openNow}
         onPage={() => toPage(drawnOpen.kind === 'event' ? { event: drawnOpen.key } : { task: drawnOpen.id })} onKey={(key) => setOpened((was) => (was?.kind === 'event' ? { ...was, key } : was))} />}
       {/* The bar in hand: the one card every carry rides in (carry.tsx), saying what letting go does there. */}

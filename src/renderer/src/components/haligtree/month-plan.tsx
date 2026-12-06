@@ -136,7 +136,11 @@ export function MonthShowMenu({ children }: { /** More lines under the switches:
  * the month named above changing as a month's first week reaches the top.
  * Sideways swipes are never the month's: they are Back and Forward.
  */
-export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures }: {
+export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWeek, onMonth, onShown, month: held, bare = false, dayExtra, extraSaid = [], bars = [], onPickDay, dayMenu, onDrawDays, pictures, fresh, onPut }: {
+  /** A task carried onto a day here: its id, for that day to keep it in sight (`fresh`). */
+  onPut?: (id: string) => void
+  /** What was just made or put on a day here (an event's key or a task's id), newest first: in its day, the newest of them keeps a line in sight, first. Told in `extraSaid` too. */
+  fresh?: string[] | null
   /** A picture a day earned (the Calendar's, calendar-view.tsx `useDayPictures`): drawn under its date and things, in the room they leave. */
   pictures?: Map<string, DayPicture>
   /** A press on a day's empty part, which dragged across days draws one event over them (the Calendar's). */
@@ -347,7 +351,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
         </Tip>
         {weekDays.map((day) => {
           const key = dayKey(day)
-          return <Cell key={key} wide={wide} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} flags={marksOn(marks, key)}
+          return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} flags={marksOn(marks, key)}
             room={room - laid.lanes} reserve={laid.lanes} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
             // The draft of what is being made here leads the day's things, and the popover is tied to it.
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
@@ -431,6 +435,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
           if (!line) return
           if (!over || line.kind === 'back' || line.kind === 'ready') return chime('stay')
           moveToDay(line.task, String(over.id), line.kind)
+          onPut?.(line.task.id)
         }}>
       <div className={`flex flex-col overflow-hidden rounded-xl border bg-border ${bare ? 'min-h-0 flex-1' : ''}`}>
         <MonthNames cal={bare} />
@@ -830,7 +835,8 @@ function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.El
   )
 }
 
-function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture }: {
+function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture, fresh: made }: {
+  fresh?: string[] | null
   /** The picture the day earned, under its date and things. */
   picture?: DayPicture
   /** A press on the day's empty part, which may become a drag across days. */
@@ -874,22 +880,37 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
   // narrow day, beside its date; wide, first, never folded into "+N more". Left out, N in a small window's month opened a
   // popover tied to no day (item 60).
   const draft = given.find((one) => isValidElement(one) && one.key === 'draft')
-  const extra = draft ? given.filter((one) => one !== draft) : given
-  const roomy = Math.max(1, room - flags.length - (draft ? 1 : 0))
-  const total = extra.length + lines.length + flags.length
+  // What was just made or put here keeps its line, first, whatever the day holds: never folded at once into "+N more"
+  // the moment it is made (each time of a repeating one). While a draft is still there (its own, leaving), the draft holds that line.
+  const named = (one: React.ReactNode, id: string): boolean => isValidElement(one) && typeof one.key === 'string' && (one.key === id || one.key.startsWith(`${id}@`))
+  const fresh = made?.find((id) => given.some((one) => named(one, id)) || all0.some((line) => line.kind !== 'back' && line.task.id === id))
+  const ours = (one: React.ReactNode): boolean => !!fresh && named(one, fresh)
+  const freshEvent = draft ? undefined : given.find(ours)
+  const freshTask = fresh ? all0.find((line) => line.kind !== 'back' && line.task.id === fresh) : undefined
+  const freshLine = draft ? undefined : freshTask
+  const lines = freshTask ? all0.filter((line) => line !== freshTask) : all0
+  // Saved while its draft is still leaving, it is not counted in "+N more" for that moment: the draft is it.
+  const extra = given.filter((one) => one !== draft && !ours(one))
+  const held = !!(freshEvent || freshLine)
+  const roomy = Math.max(1, room - flags.length - (draft || held ? 1 : 0))
+  // Come in where no draft stood, it makes its own line: it opens and the day's other things glide down.
+  // Where another just-made one stood (one put down after it), it takes that line by fading in, as where a draft stood.
+  const drafted = useRef(false)
+  useEffect(() => void (drafted.current = !!draft || held))
+  const total = given.length - (draft ? 1 : 0) + all0.length + flags.length
   const all = extra.length + lines.length <= roomy
   const events = all ? extra : extra.slice(0, Math.max(0, roomy - 1))
   const shown = all ? lines.length : Math.max(0, roomy - 1 - events.length)
   const hiddenCount = extra.length - events.length + lines.length - shown
   const weekend = day.day() === 0 || day.day() === 6
   const gone = key < today
-  const late = gone && lines.some((line) => line.kind === 'planned' || line.kind === 'due')
+  const late = gone && all0.some((line) => line.kind === 'planned' || line.kind === 'due')
   // The day's empty part: anywhere in it that is not one of its things (each a button of its own) nor the draft being written.
   const empty = (event: React.MouseEvent): boolean => !(event.target as Element).closest('button, a, [role="button"], [data-cal-draft]')
   // Under the pointer a day takes a very faint fill (2 to 3% of the ink over what it rests at), so it is plain which day a click or a double-click is about.
   const rest = weekend && !outside ? 'bg-[color-mix(in_oklab,var(--background)_98%,var(--foreground))] hover:bg-[color-mix(in_oklab,var(--background)_95.5%,var(--foreground))]' : 'bg-background hover:bg-[color-mix(in_oklab,var(--background)_97.5%,var(--foreground))]'
   const cell = (
-    <div ref={setNodeRef} data-day={key} data-outside={outside || undefined} data-shown={shown} data-planned={lines.length || undefined} data-opened={count ? openedLevel(count) : undefined} data-captured={caught === undefined ? undefined : caught && caughtLevel(caught)} data-late={late || undefined} data-weekend={weekend || undefined}
+    <div ref={setNodeRef} data-day={key} data-outside={outside || undefined} data-shown={shown} data-planned={all0.length || undefined} data-opened={count ? openedLevel(count) : undefined} data-captured={caught === undefined ? undefined : caught && caughtLevel(caught)} data-late={late || undefined} data-weekend={weekend || undefined}
       onPointerDown={onPress && ((event) => empty(event) && onPress(event))}
       onClick={(event) => empty(event) && (onPick ? onPick() : (chime('tap'), onAdd()))}
       onDoubleClick={onPick ? (event) => empty(event) && onAdd() : undefined}
@@ -915,6 +936,7 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       {/* Wide enough, each thing by name; narrow (a small window), a dot for each and the count, never words cut to a letter. */}
       {wide && <div className={`flex min-h-0 flex-col overflow-hidden ${picture && !outside ? 'shrink' : 'flex-1'}`}>
         {draft}
+        {held && (<FreshLine key={`fresh:${fresh}`} grow={!drafted.current}>{freshEvent ?? <LineChip line={freshLine!} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />}</FreshLine>)}
         {flags.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
         {events}
         {lines.slice(0, shown).map((line) => <LineChip key={lineKey(line)} line={line} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />)}
@@ -927,7 +949,7 @@ function Cell({ wide, day, lines, today, outside, count, caught, flags, adding, 
       {total > 0 && !wide && (
         <button type="button" data-month-dots={total} aria-label={`Open ${day.format('dddd D MMMM')}: ${plural(total, 'thing')}`} onClick={() => (chime('open'), onDay(key))}
           className="flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1 text-meta text-(--mf-muted-strong) tabular-nums hover:bg-accent">
-          <span aria-hidden className="flex gap-0.5">{Array.from({ length: Math.min(3, total) }, (_, at) => <span key={at} className={`size-1.5 rounded-full ${gone && lines.length ? 'bg-[var(--tt-color-text-orange)]' : 'bg-foreground/55'}`} />)}</span>
+          <span aria-hidden className="flex gap-0.5">{Array.from({ length: Math.min(3, total) }, (_, at) => <span key={at} className={`size-1.5 rounded-full ${gone && all0.length ? 'bg-[var(--tt-color-text-orange)]' : 'bg-foreground/55'}`} />)}</span>
           {num(total)}
         </button>
       )}
@@ -947,6 +969,13 @@ function MarkLine({ one, onItem, onDay }: { one: Milestone; onItem: (type: strin
 
 /** Something across several days, drawn as one bar per week it touches; `render` gets the first day shown of it in that week. */
 export type Bar = { key: string; from: string; to: string; render: (day: string) => React.ReactNode }
+
+/** A day's thing just made or put there, coming into its line: by fading in where its draft stood, otherwise by opening
+ * a line's height as it fades in, so the things under it glide down (main.css `mf-fresh`). */
+function FreshLine({ grow, children }: { grow: boolean; children: React.ReactNode }): React.JSX.Element {
+  const [opens] = useState(grow)
+  return <div data-cal-fresh className={`grid shrink-0 ${opens ? 'mf-fresh-grow' : 'mf-fresh'}`}>{children}</div>
+}
 
 /** The bars that touch a week (from Monday to Sunday), each in the first lane where it fits. */
 function layBars(bars: Bar[], monday: string, sunday: string): { placed: { bar: Bar; from: number; to: number; lane: number }[]; lanes: number } {

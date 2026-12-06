@@ -1097,6 +1097,22 @@ try {
     if (!(await eventsNamed('Crowd 6')).length) {
       await toMode('m')
       for (let n = 1; n <= 6; n++) { await dbl(...corner(await cell(thingsDay ?? dayKeyOf(1)))); await h.keyboard.type(`Crowd ${n} 9am`, { delay: 5 }); await h.keyboard.press('Enter'); await wait(800) }
+      // An everyday person adds a 5pm event to the day now full: the moment ↵ is pressed it is in sight in its day, its
+      // first line, the rest counted in "+N more", never folded away at once under it (6 Dec).
+      const full = thingsDay ?? dayKeyOf(1)
+      await dbl(...corner(await cellSeen(full)))
+      await h.keyboard.type('Late on a full day 5pm', { delay: 5 })
+      await h.keyboard.press('Enter')
+      await wait(900)
+      const seen = await h.evaluate((day) => {
+        const el = document.querySelector(`[data-cal-level] [data-day="${day}"]`)
+        const lines = el ? [...el.querySelectorAll('[data-cal-event-chip], [data-plan-task], [data-cal-fresh] > *')].filter((one) => one.getClientRects().length) : []
+        const box = el?.getBoundingClientRect()
+        const mine = lines.find((one) => one.textContent.includes('Late on a full day'))
+        const r = mine?.getBoundingClientRect()
+        return { first: lines[0]?.textContent.includes('Late on a full day') ?? false, inside: !!r && !!box && r.top >= box.top && r.bottom <= box.bottom + 0.5 && r.height > 8, more: el?.querySelector('[data-plan-more-events], [data-plan-more]')?.textContent ?? null }
+      }, full)
+      check('on a full day, an event just made is in sight in its day, first, the rest under "+N more"', seen.first && seen.inside && !!seen.more, JSON.stringify(seen))
     }
     // Each of the three stops its press where it is (a button: it takes the focus, and the popover closes because focus
     // leaves it). With the new one's popover up, a real click on each leaves one floating thing or none, never two.

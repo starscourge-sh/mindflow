@@ -432,7 +432,9 @@ function Shell({ kind, label, side, opened, head, children, tied, onEscape, onKe
  * notice whose Undo brings them back); a click anywhere else makes it when
  * there are words, and takes the draft away when there are none.
  */
-export function AddPopover({ add, level, onChange, onClose, onAgain, onGone, leaving }: {
+export function AddPopover({ add, level, onChange, onClose, onAgain, onGone, leaving, onMade }: {
+  /** Made: the new event's key or task's id, for its day to keep it in sight. */
+  onMade?: (id: string) => void
   /** It has left and been taken off the page (`useLeaving`). */
   onGone?: () => void
   /** It has been let go and is leaving: it answers nothing more. */
@@ -548,8 +550,8 @@ export function AddPopover({ add, level, onChange, onClose, onAgain, onGone, lea
         tied={() => tiedNow.current()}
         head={<KindSwitch kind={add.kind} onKind={(kind) => onChange({ kind })} />}>
         {add.kind === 'event'
-          ? <NewEvent ask={add} held={held} words={words} picked={[add.calendar ?? null, (calendar) => onChange({ calendar })]} onMade={onClose} onName={say} onPlace={onPlace} />
-          : <NewTask ask={add} held={held} words={words} first="" onMade={onClose} onBack={(_id, typed) => onAgain({ ...add, words: typed })} onName={say} onPlace={onPlace} />}
+          ? <NewEvent ask={add} held={held} words={words} picked={[add.calendar ?? null, (calendar) => onChange({ calendar })]} onMade={(key) => (onMade?.(key), onClose())} onName={say} onPlace={onPlace} />
+          : <NewTask ask={add} held={held} words={words} first="" onMade={(id) => (onMade?.(id), onClose())} onBack={(_id, typed) => onAgain({ ...add, words: typed })} onName={say} onPlace={onPlace} />}
       </Shell>
     </>
   )

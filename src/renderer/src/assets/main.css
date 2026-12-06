@@ -2218,6 +2218,15 @@ html[data-card-focus] [data-cursor] {
   .mf-arrive { animation-name: mf-fade; }
 }
 :root[data-motion='off'] .mf-arrive { animation: none; }
+/* A thing just made on a Month day (month-plan.tsx FreshLine): it fades in where its draft stood; where none stood it
+   opens a line's height as it fades, so the day's other things glide down a line instead of jumping. */
+.mf-fresh { animation: mf-fade 200ms var(--mf-ease) both; }
+.mf-fresh-grow { overflow: hidden; animation: mf-fresh-grow 240ms var(--mf-ease) both; }
+@keyframes mf-fresh-grow { from { height: 0; opacity: 0; } to { height: 1.25rem; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .mf-fresh-grow { animation: mf-fade 200ms var(--mf-ease) both; }
+}
+:root[data-motion='off'] :is(.mf-fresh, .mf-fresh-grow) { animation: none; }
 
 /* A task ticked off: a line draws through its name in one stroke, left to
    right, as the circle fills, and the words dim. With motion reduced or off
