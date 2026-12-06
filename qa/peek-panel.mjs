@@ -57,8 +57,10 @@ try {
   }, PANEL)
   check('it is large and inset, the page showing round it, never blurred behind', look.share >= 60 && look.inset.every((one) => one >= 6) && (!look.blur || look.blur === 'none'), JSON.stringify(look))
   if (shots) await c.both(`${shots}/peek-open`)
-  const editor = `${PANEL} .ProseMirror[contenteditable="true"]`
-  await h.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), editor)
+  // The page's words, not its title (a one-line editor of its own) nor the thought box under it.
+  const editor = `${PANEL} .ProseMirror[contenteditable="true"]:not(.is-line):not(.is-plain)`
+  // A click in its first line and End, as a person puts the caret there.
+  await h.locator(editor).getByText('Walton writes home', { exact: false }).first().click({ position: { x: 6, y: 8 } }); await h.keyboard.press('End'); await wait(200)
   await h.keyboard.type(' lanternfish', { delay: 20 }); await wait(1400)
   await h.locator(`${editor} .tiptap-note-link`, { hasText: 'Arctic letters' }).first().click(); await wait(1300)
   check('a link followed inside stays inside, the page under it as it was', (await inPanel()) === second && !(await inPage()).includes(second), JSON.stringify({ panel: await inPanel(), page: await inPage() }))
