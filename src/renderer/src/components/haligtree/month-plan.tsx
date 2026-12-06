@@ -943,7 +943,9 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, ad
       </div>}
       {/* "+N more" sits outside the clipped list, so it is never cut. */}
       {wide && <div className="shrink-0">
-        {events.length < extra.length && <button type="button" data-plan-more-events onClick={() => (chime('open'), onDay(key))} className="mf-hit relative h-5 w-full shrink-0 truncate rounded-sm px-1 text-left text-control font-medium text-foreground hover:bg-accent">+{num(hiddenCount)} more</button>}
+        {/* One count, in one look and the same words, whatever it hides (only tasks, or events too): it changing its words
+            under a drop read as two different controls (6 Dec). */}
+        {events.length < extra.length && <button type="button" data-plan-more-events onClick={() => (chime('open'), onDay(key))} aria-label={`${num(hiddenCount)} more on ${day.format('dddd D MMMM')}`} className={MORE_LOOK}>+{num(hiddenCount)} more</button>}
         {lines.length > shown && events.length === extra.length && <More day={day} lines={lines} hidden={lines.length - shown} gone={gone} onDay={onDay} onLine={onLine} />}
       </div>}
       {total > 0 && !wide && (
@@ -1032,6 +1034,9 @@ function LineChip({ line, late, onOpen, onPick, menu, drag = true }: { line: Lin
 }
 
 /** "+N more": click it, or rest the pointer on it, to see everything the day holds; its date there opens the day's page. */
+/** A Month day's count of what it has no room to name, the one look for it ("+N more", quiet). */
+const MORE_LOOK = 'mf-hit relative h-5 shrink-0 cursor-pointer truncate rounded-sm px-1 text-left text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground'
+
 function More({ day, lines, hidden, gone, onDay, onLine }: { day: Dayjs; lines: Line[]; hidden: number; gone: boolean; onDay: (day: string) => void; onLine: (line: Line) => void }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -1041,11 +1046,11 @@ function More({ day, lines, hidden, gone, onDay, onLine }: { day: Dayjs; lines: 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <button type="button" data-plan-more {...hover} onClick={() => (chime('open'), window.clearTimeout(timer.current), setOpen(true))} aria-label={`${hidden} more on ${day.format('dddd D MMMM')}`}
+        <button type="button" data-plan-more {...hover} onClick={() => (chime('open'), window.clearTimeout(timer.current), setOpen(true))} aria-label={`${num(hidden)} more on ${day.format('dddd D MMMM')}`}
           // Quiet, as a count of what is under the fold: "+26 more" in full ink on today was the loudest thing in the
           // month, beside days that held one line each (3 Dec pass).
-          className="mf-hit relative h-5 shrink-0 cursor-pointer rounded-sm px-1 text-left text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground">
-          +{hidden}
+          className={MORE_LOOK}>
+          +{num(hidden)} more
         </button>
       </PopoverAnchor>
       {/* The islanded popover's frame (the marked-day popover, milestones.tsx): the day as its heading, which opens the
