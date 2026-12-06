@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Columns2, PanelTop, RotateCw, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, Maximize2, RotateCw, X } from 'lucide-react'
 
 import { chime } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
@@ -332,8 +332,9 @@ export function OverPage({ nameOf, openMain }: {
           <Tip label="Open to the side">
             <button type="button" aria-label="Open to the side" data-over-aside className={BAR_TOOL} onClick={() => handOn('aside')}><Columns2 /></button>
           </Tip>
+          {/* The panel grows into a page of its own: the expand arrows, as Little Arc's bar has them (the owner, 6 Dec). */}
           <Tip label="Open in a new tab">
-            <button type="button" aria-label="Open in a new tab" data-over-tab className={BAR_TOOL} onClick={() => handOn('tab')}><PanelTop /></button>
+            <button type="button" aria-label="Open in a new tab" data-over-tab className={BAR_TOOL} onClick={() => handOn('tab')}><Maximize2 /></button>
           </Tip>
           <Tip label={<span className="flex items-center gap-1.5">Close <Pressed keys="Esc" /></span>}>
             <button type="button" aria-label="Close" data-over-close className={BAR_TOOL} onClick={() => close()}><X /></button>
