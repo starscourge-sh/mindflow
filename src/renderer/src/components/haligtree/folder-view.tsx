@@ -95,7 +95,9 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
   const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
-  if (showing?.id !== id || showing.on !== on) setShowing({ id, on })
+  // Only once its list has come in: while it loads every kind counts 0, so the tab on show is the empty Pages, and
+  // keeping that held an empty "Pages" open over a folder of notes, hit or miss with how fast the list came (6 Dec).
+  if (items !== null && (showing?.id !== id || showing.on !== on)) setShowing({ id, on })
   const kinds = tabs.length > 1 ? (
     <div data-list-tabs data-folder-kinds="" className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       {/* At Writing's top level the tabs hold only what is in no folder (folders.ts, 'unfiled'), while the sidebar's

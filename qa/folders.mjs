@@ -382,6 +382,17 @@ try {
   const tabsLater = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => one.textContent?.trim()))
   check('come back later, the emptied Pages tab is gone and its gem shows', !tabsLater.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
 
+  // The owner, 6 Dec ("clicking into a folder with notes seems to be hit or miss when it comes to showing the notes
+  // inside"): from Writing's Pages, a folder never opened before, holding only gems, opened from the sidebar. While its
+  // list loaded every kind counted 0, so the empty Pages was taken as the tab on show and kept. Its gems show, no Pages.
+  const fresh = await c.v('folders:make', 'Wisdom')
+  if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], fresh)
+  await c.go('articles'); await wait(800)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(400)
+  await h.locator(`[data-side-folder="${fresh}"]`).click(); await wait(1000)
+  const freshTabs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => `${one.textContent?.trim()}${one.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
+  check('a folder of gems, opened from Writing\'s Pages, shows its gems, never an empty Pages', !freshTabs.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
+
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups' line for the move.
   await c.go('nuggets')
   await shot('gems')
