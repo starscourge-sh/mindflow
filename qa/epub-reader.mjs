@@ -76,16 +76,25 @@ try {
   await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) < was, turned, { timeout: 5000 }).catch(() => {})
   check('← turns it back', (await pageNow()) < turned, `p. ${await pageNow()}`)
   // The owner, 6 Dec: "keep consistency with pdf reader". The book is one long page, scrolled as a PDF is: two quick
-  // swipes of two fingers (the second starting inside the first one's momentum, as a trackpad sends it) move down the
-  // book, across a chapter's end with no stop. Each page's number at its foot is read from data-feet.
+  // swipes of two fingers (the second starting inside the first one's momentum, as a trackpad sends it) move the words
+  // up the screen by as much as the fingers moved, where a swipe used to turn a page or do nothing. The first fable's
+  // page is the frame that holds its title (the chapters before and after are frames too).
   const box = await h.locator('[data-epub-pages]').boundingBox()
   await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  const before = await pageNow()
+  const fableTop = async () => {
+    for (const one of h.frames()) {
+      if (!one.url().startsWith('blob:') || !(await one.locator('#c0').count().catch(() => 0))) continue
+      return (await (await one.frameElement()).boundingBox())?.y ?? NaN
+    }
+    return NaN
+  }
+  const before = await fableTop()
   const swipe = async (deltas) => { for (const d of deltas) (await h.mouse.wheel(0, d), await h.waitForTimeout(16)) }
   await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7])
   await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7, 5, 3, 2, 1, 1])
-  await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) > was, before, { timeout: 5000 }).catch(() => {})
-  check('two quick swipes scroll on down the book', (await pageNow()) > before, `p. ${before} to p. ${await pageNow()}`)
+  await h.waitForTimeout(600)
+  const after = await fableTop()
+  check('two quick swipes scroll on down the book', before - after > 400, `the words moved up ${Math.round(before - after)}px`)
   // A first-timer clicks near a page's edge, maybe to start picking words there: nothing moves.
   const sheetNow = await h.locator('[data-epub-pages]').boundingBox()
   const stay = await pageNow()
