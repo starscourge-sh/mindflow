@@ -337,6 +337,10 @@
 
 .pdf-reader-page {
   display: flex;
+  /* Never squeezed: in a narrow pane "p. 66 of 296" stood one word a line and its "p." went under the tab (the owner,
+     6 Dec). The book's name gives way instead, to two lines and then cut, its whole name on hover. */
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   /* The page field and its count a step smaller than the title, as the chapter is (the owner, 29 Nov: "reduce the font size"). */
   font-size: 0.75rem;

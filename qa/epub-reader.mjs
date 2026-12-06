@@ -191,6 +191,16 @@ try {
     await c.both(`${SHOTS}/epub-settings`)
     await h.keyboard.press('Escape')
   }
+  // The owner, 6 Dec: a book in a narrow pane showed "p. 66 of 296" one word a line, its "p." under the tab. Read in a
+  // narrow window, the count stays on one line inside the bar; the book's name gives way instead.
+  await c.size(760, 800); await h.waitForTimeout(900)
+  const count = await h.evaluate(() => {
+    const of = document.querySelector('[data-epub-reader] .pdf-reader-page .pdf-reader-of')?.getBoundingClientRect()
+    const bar = document.querySelector('[data-epub-reader] .pdf-reader-bar')?.getBoundingClientRect()
+    return of && bar ? { h: Math.round(of.height), top: Math.round(of.top - bar.top), bottom: Math.round(bar.bottom - of.bottom) } : null
+  })
+  check('in a narrow window the page count stays on one line, inside the bar', !!count && count.h < 24 && count.top >= 0 && count.bottom >= 0, JSON.stringify(count))
+  if (SHOTS) await c.both(`${SHOTS}/epub-narrow`)
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
