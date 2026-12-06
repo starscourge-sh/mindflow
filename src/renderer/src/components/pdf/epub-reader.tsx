@@ -203,7 +203,8 @@ const leadsOf = (count: Count): ((index: number) => number) => {
   const starts = startsOf(count)
   return (index) => (count.columns === 2 ? (starts[index] ?? 0) % 2 : 0)
 }
-const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
+// "scroll2": a scrolled page counts from the chapter's very top (its margin in its first page); counts kept the old way are not reused.
+const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll2" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
 const COUNTS = "epub-counts"
 const keptCount = (key: string): Count | null => {
   try {
@@ -669,7 +670,12 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (!r || !count || !starts || starts[index] === undefined || !r.size) return 0
     const box = range.getBoundingClientRect()
     // Scrolled, a page is the sheet's height down the chapter; paged, a column across it.
-    if (r.spread.flow === "scrolled") return Math.max(1, Math.min(pages, starts[index] + Math.max(0, Math.floor(box.top / r.size))))
+    if (r.spread.flow === "scrolled") {
+      // Measured from the chapter's top, its margin above the words included, as the renderer counts its pages.
+      const frame = doc.defaultView?.frameElement
+      const above = frame ? frame.getBoundingClientRect().top - (frame.parentElement?.getBoundingClientRect().top ?? 0) : 0
+      return Math.max(1, Math.min(pages, starts[index] + Math.max(0, Math.floor((box.top + above) / r.size))))
+    }
     const column = r.size / Math.max(1, r.spread.columns)
     const slot = Math.max(0, Math.floor((box.left + 1) / column))
     const lead = doc.documentElement.hasAttribute("data-foliate-lead") ? 1 : 0

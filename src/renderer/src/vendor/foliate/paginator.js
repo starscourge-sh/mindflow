@@ -488,13 +488,14 @@ export class Paginator extends HTMLElement {
     #side = null
     #sideAsked = 0
     // Haligtree: scrolled, the book reads as one long page, as a PDF scrolls: the chapters before and after the open
-    // one are laid out above and below it (`#above`, `#below`), and the one read becomes the open one as it passes a
-    // third of the way down, so nothing ever stops at a chapter's end. Each holds { view, index }.
+    // one are laid out above and below it (`#above`, `#below`), and the one read becomes the open one as it reaches the
+    // top of the screen, so nothing ever stops at a chapter's end. Each holds { view, index }.
     #above = null
     #below = null
     #baseWas = 0
     #flowAsked = 0
     #spreadWas = ''
+    #gliding = false
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -616,7 +617,8 @@ export class Paginator extends HTMLElement {
             }
         })
         this.#container.addEventListener('scroll', debounce(() => {
-            if (this.scrolled) {
+            // A scroll that settles after the book is closed (its chapter let go) has no place left to tell.
+            if (this.scrolled && this.#view) {
                 // Haligtree: only the echo of a scroll made to a place is let pass; a scroll the reader made since (the
                 // place left behind) moves the anchor, so a chapter that grows keeps the reader where they are now, not
                 // where they were sent to.
@@ -887,10 +889,15 @@ export class Paginator extends HTMLElement {
     get spread() {
         const view = this.#view
         if (this.scrolled) {
-            const height = (view?.element.offsetHeight ?? 0) - this.#margin * 2
+            // A chapter's pages are a screen tall each, from its top (its margin is the first page's), so a page down
+            // from the top lands on page 2 exactly.
             const size = this.size || 1
-            const slots = Math.max(1, Math.ceil(height / size - 0.01))
-            const page = Math.max(1, Math.min(slots, Math.floor((this.start + size / 3 - this.#base() - this.#margin) / size) + 1))
+            const slots = Math.max(1, Math.ceil((view?.element.offsetHeight ?? 0) / size - 0.01))
+            // The page at the top of the screen, as a place is kept and opened again by its first line there: a book
+            // left on p. 2 opens on p. 2, and a highlight gone to (put at the top) is on its own page.
+            // Scrolled to the book's very end, its last page is the one read (its top may never reach the screen's).
+            const end = this.#adjacentIndex(1) == null && this.#container.scrollTop + this.#container.clientHeight >= this.#container.scrollHeight - 2
+            const page = end ? slots : Math.max(1, Math.min(slots, Math.floor((this.start + 1 - this.#base()) / size) + 1))
             return { index: this.#index, page, spreads: slots, columns: 1, lead: 0, slots, side: null, flow: 'scrolled' }
         }
         return {
@@ -995,12 +1002,13 @@ export class Paginator extends HTMLElement {
             if (!one) continue
             if (key === 'above') this.#above = null
             else this.#below = null
-            const height = key === 'above' ? one.view.element.offsetHeight : 0
+            // What was above goes: the page read stays where it was on screen. The scroll moves first (in the same
+            // frame, so nothing is drawn between): removed first, the long page shrank under the scroll, which the
+            // browser cut to the new end, and near the book's end the reader was thrown back a page.
+            if (key === 'above') this.#container.scrollTop -= one.view.element.offsetHeight
             one.view.destroy()
             one.view.element.remove()
             this.sections[one.index]?.unload?.()
-            // What was above is gone: the page read stays where it was on screen.
-            if (height) this.#container.scrollTop -= height
         }
         this.#baseWas = this.#base()
     }
@@ -1053,10 +1061,11 @@ export class Paginator extends HTMLElement {
             this.dispatchEvent(new CustomEvent('load', { detail: { doc: view.document, index, side: true } }))
         }
     }
-    /** The chapter read passes a third of the way down the long page: it becomes the open one. */
+    /** The chapter read reaches the top of the screen: it becomes the open one. */
     #promote() {
-        if (!this.scrolled || !this.#view) return
-        const line = this.start + this.size / 3
+        if (!this.scrolled || !this.#view || this.#gliding) return
+        // The same line the page is read at (the top of the screen): the bar never names a chapter's page the top is not on.
+        const line = this.start + 1
         const down = this.#below && line >= this.#below.view.element.offsetTop
         const up = !down && this.#above && line < this.#view.element.offsetTop
         if (!down && !up) return
@@ -1085,14 +1094,14 @@ export class Paginator extends HTMLElement {
             for (const old of element.querySelectorAll(':scope > [part="foot"]')) old.remove()
             const first = this.pageMarks?.(one.index)
             if (!first || !size) continue
-            const height = element.offsetHeight - this.#margin * 2
+            const height = element.offsetHeight
             const count = Math.max(1, Math.ceil(height / size - 0.01))
             for (let k = 0; k < count; k++) {
                 const mark = document.createElement('div')
                 mark.setAttribute('part', 'foot')
                 mark.textContent = String(first + k)
                 Object.assign(mark.style, {
-                    position: 'absolute', right: '24px', top: `${this.#margin + Math.min(height, (k + 1) * size) - 28}px`,
+                    position: 'absolute', right: '24px', top: `${Math.min(height, (k + 1) * size) - 28}px`,
                     fontSize: '.75em', opacity: '.6', pointerEvents: 'none',
                 })
                 element.append(mark)
@@ -1252,10 +1261,14 @@ export class Paginator extends HTMLElement {
         }
         // FIXME: vertical-rl only, not -lr
         if (this.scrolled && this.#vertical) offset = -offset
-        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
+        // Haligtree: a glide sets the place frame by frame from where it began: no chapter is let go of (which moves
+        // what is below up) until it ends, or Space ran on past the end of the book.
+        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return (this.#gliding = true, animate(
             this.containerPosition, offset, 300, easeOutQuad,
             x => this.containerPosition = x,
-        ).then(() => {
+        )).then(() => {
+            this.#gliding = false
+            this.#promote()
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
         })
