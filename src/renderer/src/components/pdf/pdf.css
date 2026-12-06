@@ -81,6 +81,9 @@
   --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
   contain: strict;
+  /* Words picked are laid on the page as a highlighter is: the picked colour is solid in this layer, so two runs
+     that touch never paint the same pixel twice, and it darkens the page under it, so the words drawn there show. */
+  mix-blend-mode: multiply;
 }
 
 .pdf-page .textLayer :is(span, br) {
@@ -113,10 +116,19 @@
 }
 
 .pdf-page .textLayer ::selection {
-  /* The EPUB reader's own (epub-reader.tsx bookCss): the two readers pick words the same way (the owner, 6 Dec: "why
-     does highlighting feel and look better and smoother for the epub files?"). */
-  background: color-mix(in srgb, var(--tt-brand-color-500) 30%, transparent);
+  /* The EPUB reader's own (epub-reader.tsx bookCss), made solid and laid on as the layer blends (above): the two
+     readers pick words the same way (the owner, 6 Dec: "why does highlighting feel and look better and smoother for
+     the epub files?"). */
+  background: color-mix(in srgb, var(--tt-brand-color-500) 30%, white);
   color: transparent;
+}
+
+/* On a dark page the same, lightening it: a highlighter's colour laid on dark paper. */
+:is(.pdf-reader, .tiptap-attachment.is-pdf).is-dark .pdf-page .textLayer {
+  mix-blend-mode: screen;
+}
+:is(.pdf-reader, .tiptap-attachment.is-pdf).is-dark .pdf-page .textLayer ::selection {
+  background: color-mix(in srgb, var(--tt-brand-color-500) 30%, black);
 }
 
 /* A PDF block picked as a whole in a note: the editor hides the browser's

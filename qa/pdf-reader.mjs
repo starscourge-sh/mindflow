@@ -359,11 +359,16 @@ try {
   check('words picked across a line end keep their space', across === 'book A quiet', String(across))
   // The owner, 6 Dec: "why does highlighting feel and look better and smoother for the epub files?" A reader drags
   // across a line that mixes a code word and a bold figure name: what is picked is one even band, as in an EPUB. The
-  // boxes the selection paints share one top and one height, and each meets the next (no gap, no overlap).
-  const mixedRuns = () => h.evaluate(() => [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span[role="presentation"]')]
-    .filter((one) => /Then run|make all|and see|Figure 7\.14/.test(one.textContent))
-    .map((one) => { const r = one.getBoundingClientRect(); return { t: one.textContent, top: r.top, h: r.height, l: r.left, r: r.right } })
-    .sort((a, b) => a.l - b.l))
+  // boxes the selection paints share one top and one height, and each meets the next: no gap, and over it by no more
+  // than the pixel each reaches into the next so no pale seam shows between two.
+  // Every run on that line, the spaces between words too (pdf.js lays a word and each space as runs of their own).
+  const mixedRuns = () => h.evaluate(() => {
+    const all = [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span[role="presentation"]')]
+      .map((one) => { const r = one.getBoundingClientRect(); return { t: one.textContent, top: r.top, h: r.height, l: r.left, r: r.right } })
+    const first = all.find((one) => one.t.startsWith('Then run'))
+    if (!first) return []
+    return all.filter((one) => Math.abs(one.top + one.h / 2 - (first.top + first.h / 2)) < first.h / 2).sort((a, b) => a.l - b.l)
+  })
   const runs = await mixedRuns()
   if (runs.length) {
     await h.mouse.move(runs[0].l + 1, runs[0].top + runs[0].h / 2)
@@ -373,7 +378,7 @@ try {
     await wait(300)
   }
   const mixedPicked = await h.evaluate(() => getSelection().toString())
-  const oneBand = runs.length >= 3 && runs.every((one) => Math.abs(one.top - runs[0].top) < 0.5 && Math.abs(one.h - runs[0].h) < 0.5) && runs.every((one, n) => !n || Math.abs(one.l - runs[n - 1].r) < 0.5)
+  const oneBand = runs.length >= 3 && runs.every((one) => Math.abs(one.top - runs[0].top) < 0.5 && Math.abs(one.h - runs[0].h) < 0.5) && runs.every((one, n) => !n || (one.l <= runs[n - 1].r + 0.5 && runs[n - 1].r - one.l <= 1.5))
   check('a line with a code word, picked, is one band: its boxes share one top and one height, and meet', oneBand && /make all/.test(mixedPicked), JSON.stringify({ mixedPicked, runs }))
   await h.evaluate(() => getSelection().removeAllRanges())
   // Highlight to gem: words picked on page 3 offer "Keep"; Keep makes a gem with the quote, the book and the page.

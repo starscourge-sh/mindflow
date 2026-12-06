@@ -209,6 +209,9 @@ function evenLines(layer: HTMLElement): void {
     if (line) line.push(run)
     else lines.push([run])
   }
+  // Each run reaches a hair (a pixel of the screen) into the next: two edges that only met left a pale seam where
+  // each painted the pixel between them part-way. The picked colour is solid, so the hair is never darker (pdf.css).
+  const hair = 1 / (window.devicePixelRatio || 1)
   for (const line of lines) {
     const top = Math.min(...line.map((r) => r.top))
     const height = Math.max(...line.map((r) => r.bottom)) - top
@@ -217,13 +220,14 @@ function evenLines(layer: HTMLElement): void {
       if (!run.font) return
       run.el.style.top = `${(100 * top) / box.height}%`
       run.el.style.lineHeight = String(height / run.tall / run.font)
+      // It reaches the next run on the line when the room between is a word space or so (never across a gutter to
+      // another column), or stops at the next when the two overlap (a space pdf.js laid in the code face's width,
+      // wider than the plain face's that follows it).
       const next = line[n + 1]
       if (!next) return
-      // The room to the next run on the line, a word space or so (never across a gutter to another column), or an
-      // overlap, taken up by this run's own width.
       const width = run.right - run.left
       const room = next.left - run.right
-      if ((room > 0 && room <= height) || (room < 0 && -room < width / 2)) run.el.style.setProperty("--scale-x", String((run.scale * (width + room)) / width))
+      if ((room >= 0 && room <= height) || (room < 0 && next.left > run.left)) run.el.style.setProperty("--scale-x", String((run.scale * (width + room + hair)) / width))
     })
   }
 }
