@@ -1016,6 +1016,8 @@ export function Home(): React.JSX.Element {
     const onClose = (event: Event): void => {
       // A pinned tab's "Close this pinned tab?" up: a second ⌘W says yes.
       if (pinAsked()) return event.preventDefault()
+      // The panel over the page takes ⌘W itself, asking first (over-page.tsx): left to it, never closed as a dialog.
+      if (document.querySelector('[data-over-page]')) return
       if (document.querySelector('[role="dialog"], [data-radix-popper-content-wrapper], [role="menu"]')) {
         event.preventDefault()
         // As Esc pressed where the keys are: a field's own Esc (search's) hears it, and it rises to the page's panels.

@@ -108,9 +108,20 @@ try {
   check('⇧⌥-click on a card on Home opens it over the page, and picks nothing', (await inPanel()) === tileId && pickedNow === 0, JSON.stringify({ inPanel: await inPanel(), tileId, pickedNow }))
   // ⌘W (File › Close, as the menu sends it) puts the panel away, and only the panel: the tab under it stays (the owner, 6 Dec).
   const tabsBefore = await h.locator('[data-tab]').count()
-  await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('menu:close'))
-  await wait(500)
-  check('⌘W closes the panel and leaves the tab under it open', (await open()) === 0 && (await h.locator('[data-tab]').count()) === tabsBefore, JSON.stringify({ open: await open(), tabsBefore, tabs: await h.locator('[data-tab]').count() }))
+  // The × and ⌘W ask once first, as Arc's does: a red “Confirm”, then the second press closes.
+  await h.click(`${PANEL} [data-over-close]`); await wait(300)
+  const asked = (await open()) === 1 && (await h.locator(`${PANEL} [data-over-close][data-asking]`).count()) === 1
+  if (shots) await h.locator(PANEL).screenshot({ path: `${shots}/peek-confirm.png`, clip: undefined })
+  await h.click(`${PANEL} [data-over-close]`); await wait(500)
+  check('The × turns red and asks “Confirm” first; the second press closes the panel', asked && (await open()) === 0, JSON.stringify({ asked, open: await open() }))
+  const tabsAfterX = await h.locator('[data-tab]').count()
+  await tile.click({ modifiers: ['Shift', 'Alt'] }); await wait(1200)
+  const reopened = await open()
+  const menuClose = () => c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('menu:close'))
+  await menuClose(); await wait(300)
+  const askedW = (await open()) === 1 && (await h.locator(`${PANEL} [data-over-close][data-asking]`).count()) === 1
+  await menuClose(); await wait(500)
+  check('⌘W asks first, then closes the panel and leaves the tab under it open', askedW && (await open()) === 0 && (await h.locator('[data-tab]').count()) === tabsBefore, JSON.stringify({ askedW, reopened, tabsAfterX, open: await open(), tabsBefore, tabs: await h.locator('[data-tab]').count() }))
 
   check('no page errors', !errors.filter((one) => !/ResizeObserver|net::|ERR_/.test(one)).length, errors.slice(0, 3).join(' | '))
 } catch (error) {

@@ -90,6 +90,21 @@ export function OverPage({ nameOf, openMain }: {
   openMain: (type: string, id: string) => void
 }): React.JSX.Element | null {
   const [trail, setTrail] = useState<Trail | null>(null)
+  // The × asks once before it closes, as Arc's does (the owner, 6 Dec: "i want to be able to confirm, dont just close
+  // it"): the first press turns it into a red “Confirm”, the second closes. It lets go after a moment or when the
+  // pointer leaves it. ⌘W goes the same way; Esc closes at once.
+  const [asking, setAsking] = useState(false)
+  const letGo = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const ask = (): void => {
+    if (letGo.current) clearTimeout(letGo.current)
+    if (asking) return (setAsking(false), close())
+    setAsking(true)
+    letGo.current = setTimeout(() => setAsking(false), 3000)
+  }
+  const askRef = useRef(ask)
+  askRef.current = ask
+  useEffect(() => () => void (letGo.current && clearTimeout(letGo.current)), [])
+  useEffect(() => { if (!trail) setAsking(false) }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
   const from = useRef<DOMRect | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const going = useRef(false)
@@ -207,11 +222,11 @@ export function OverPage({ nameOf, openMain }: {
       close()
     }
     // ⌘W (File › Close) puts the panel away first, before the tab under it (the owner, 6 Dec: "shoudnt we support
-    // cdm+w to close here"): taken in the capture phase, ahead of the page's own close.
+    // cdm+w to close here"). Home's own close stands aside while the panel is up (home.tsx).
     const shut = (event: Event): void => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      close()
+      askRef.current()
     }
     window.addEventListener('keydown', before, true)
     window.addEventListener('keydown', after)
@@ -345,7 +360,20 @@ export function OverPage({ nameOf, openMain }: {
             <button type="button" aria-label="Open in a new tab" data-over-tab className={BAR_TOOL} onClick={() => handOn('tab')}><Maximize2 /></button>
           </Tip>
           <Tip label={<span className="flex items-center gap-1.5">Close <Pressed keys="Esc" /></span>}>
-            <button type="button" aria-label="Close" data-over-close className={BAR_TOOL} onClick={() => close()}><X /></button>
+            <button
+              type="button"
+              aria-label={asking ? 'Confirm close' : 'Close'}
+              data-over-close
+              data-asking={asking || undefined}
+              onClick={ask}
+              onPointerLeave={() => asking && (letGo.current && clearTimeout(letGo.current), (letGo.current = setTimeout(() => setAsking(false), 600)))}
+              className={asking
+                ? 'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-destructive px-2.5 text-[0.8125rem] font-medium text-white transition-[background-color,scale] duration-150 active:scale-[0.96] [&_svg]:size-3.5'
+                : BAR_TOOL}
+            >
+              {asking && <span>Confirm</span>}
+              <X />
+            </button>
           </Tip>
         </div>
         <div className="@container/page relative flex min-h-0 min-w-0 flex-1 overflow-hidden [&_.note-pane]:border-l-0">
