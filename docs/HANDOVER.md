@@ -153,7 +153,7 @@ Everything below is on main (no side branches held back except the list toolbar)
 - 29 Nov: `qa/back-nav.mjs` 3 of 37 ("Home scrolled, a card opened", "Everything: a task open, then a section", "Today's page: a row of the day's brief"): Back lands on the right page each time, the restored scroll differs. Seen in every run today; not traced whether older than today.
 - 29 Nov: `qa/every-screen.mjs` 9: the calendar's day heads touch (0px apart) at every size. Not touched today.
 - `qa/code-table.mjs` (28 Nov): "the block menu's Copy, Duplicate and Delete carry icons" found no lines because each row's text carries its keys (Copy⌘C); the probe now reads the row's title (2 Dec, item 111, not yet run).
-- `qa/flex-rows.mjs` ("Media's PDF shelf opens on the same covers row", "Continue reading's Show all… in view", then a click timeout) and `qa/first-week.mjs` (8 s timeout on `[data-now-more]`, line 69): fail the same on main before and after the 26 Nov Wrapped work. Not traced.
+- `qa/first-week.mjs` (8 s timeout on `[data-now-more]`, line 69): fails the same on main before and after the 26 Nov Wrapped work. Not traced. (flex-rows' four old failures were stale checks, fixed 6 Dec: the picture carousel gone 8 Nov, and the shelf's Continue reading row held back under 5 books since 10 Nov.)
 
 
 - `qa/one-drag.mjs` (25 Nov): 19 of 216 checks fail on main, all older than 25 Nov (this morning's a0a501fb9 failed 24): a group last in the list, sidebar pins and section headings carried (no card shows; the pin sits below the fold at y 1362), "sidebar: past its folder's edge", queue row Esc, and Tasks/Inbox Undo after a drop (a "#tags moved out of the names of 66 notes" notice from the sandbox's own tidy-up shows at the same time and takes the Undo).
