@@ -19,7 +19,8 @@
   outline-offset: 4px;
   border-radius: 8px;
 }
-.dark :is(.files-print, .files-pile-cover, .files-sheaf) {
+/* A book's cover is never dimmed: it is always the book's real cover (the owner, 6 Dec). */
+.dark :is(.files-print, .files-sheaf) {
   filter: brightness(0.9) saturate(0.92);
 }
 /* The tray's shade on the page under it. */

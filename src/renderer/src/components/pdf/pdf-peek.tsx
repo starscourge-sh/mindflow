@@ -6,7 +6,7 @@ import { FLOAT } from "@/lib/float"
 import { cn } from "@/lib/cn"
 import { hideForMenus, menuShowing } from "@/lib/menu-showing"
 import { pdfCover } from "./pdf-cover"
-import { useDarkPages, usePaperPages } from "./paper"
+import { usePaperPages } from "./paper"
 import { loadPdf } from "./pdf-pages"
 import { openPdf } from "./pdf-reader"
 
@@ -176,10 +176,10 @@ type Peek = { src: string; name: string; x: number; top: number; bottom: number;
  */
 export function PdfPeek(): React.JSX.Element | null {
   const [peek, setPeek] = React.useState<Peek | null>(null)
-  // "Paper pages" tints the preview as it does the pages, so a page reads one way everywhere.
+  // "Paper pages" tints the preview as it does the pages and covers, so a page reads one way everywhere. "Dark pages" never
+  // reaches it: it starts on the cover, which is always the book's real one outside the reader.
   const [paperKept] = usePaperPages()
-  const [dark] = useDarkPages()
-  const paper = paperKept && !dark
+  const paper = paperKept
   const card = React.useRef<HTMLDivElement>(null)
   const on = React.useRef<Element | null>(null)
   const wanted = React.useRef(0)

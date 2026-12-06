@@ -426,13 +426,6 @@
 .pdf-face-cover {
   background-color: var(--pdf-paper, #fff);
 }
-/* "Dark pages" wins over paper, as in the reader: the cover is drawn as a dark page (pdf-cover.ts), on the dark page's backing. */
-html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) {
-  background-color: var(--pdf-paper);
-}
-html.dark-pages.paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) img {
-  mix-blend-mode: normal;
-}
 .paper-pages :is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) {
   background-color: #f4ecdb;
   background-blend-mode: multiply;
@@ -2840,11 +2833,6 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
 }
 .chapter-cards-error-lead { margin-bottom: -0.125rem; font-size: 0.9375rem; font-weight: 600; color: var(--tt-color-text-orange); }
 .chapter-cards-moved + .chapter-cards-error { margin-top: 0.75rem; }
-
-/* "Dark pages": a cover's backing is the dark page, as the pages are (paper.ts marks the page). */
-html.dark-pages {
-  --pdf-paper: #1c1a17;
-}
 
 /* "Read it again" on the reader's own page: a real button, with a hairline
    round it, not a word floating under the message. */
