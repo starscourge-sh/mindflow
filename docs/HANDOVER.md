@@ -9,6 +9,18 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 6 Dec 2026 (afternoon)
+
+Merged today after the morning: goals (e4d56927f), the Journal as a page about your day (f1ffa73f4), reader titles
+as a marquee (50d8c0a91), the folder tab fix (7c4008f02), readers (EPUB sheets, contents jump, PDF picking band,
+gg/G in a book: 373fda41f, 22e58350f), Tasks (More… picker, spans, fling bounce, pill width, slow carry: 5a1271e36).
+In flight: the peek panel ("Open over the page", force click), branch `over-page` in worktree agent-a7047f7347584964e,
+rebased; its row now lives in lib/open-ways.ts. peek-panel fails 3 (typed word not saved, click outside, a timeout);
+helper L is on it. The owner must try force click by hand. Open owner questions: the Hamlet countdown under the
+Journal's painting, Home or stay; the confetti licence.
+- VirtualList rows are `flow-root` now (a row's margins stay inside the measured box); sortable treats a hand slower
+  than 140 px/s as resting, so places open while carrying slowly.
+
 ## State on 6 Dec 2026 (after midnight)
 
 All on main; the owner's asks from 5 and 6 Dec are listed with commits in `docs/product/work-waiting.md` ("5 Dec, late"
@@ -170,6 +182,15 @@ Everything below is on main (no side branches held back except the list toolbar)
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures
+
+- 6 Dec (afternoon), on main before the day's merges (baseline e4d56927f): every-screen 139 (115 after Journal and
+  Tasks), nearly all rows on Tasks, Upcoming, Routines, Goals, Month and project pages read as under the floating tab
+  chips at rest (the probe cannot see the masked foot); Settings › Keys' segments touch (a joined segmented control,
+  by design). foot-blur 5 (a note wide and narrow, and read mode: the last line not clear of the bar at the end).
+  day-breath 3 (mf-dot-ring and mf-ticket-float never stop; the floating "New" stays at opacity 1 while writing).
+  room-snip-goals' frame-time check fails under load. folders: "with a page open, the folder's list stands beside it".
+- Lesson (6 Dec): a `while pgrep -f "out-gate"` wait matches its own shell's command line and never ends; queue runs
+  through qa/solo.sh instead.
 
 - 5 Dec: `page-edges` fails 18 checks, every one a page's toolbar row ("44 files / Add", "Study now", "New goal") read as off the column; untouched by the 5 Dec batch, not yet compared with an older build. `place-steps` fails 2 (Review's click times out; Journal's scales). The owner's "Map, Files, Reading, Back lands on Map" was not reproduced on a built, a dev-mode or the owner-master book (Back steps Reading, All, Map); asked which Back they used.
 - 5 Dec (evening), after helper F: the older failures (folder-tree-drag, ten-asks, sidebar-drag, task-span, pdf-reader G and its timeouts, media-add, book-panel, welcome-read) were mostly probes left behind by the app and are fixed; app faults fixed on the way: G stopping 103px short, one picture stored twice, line numbers half a line low, Excalidraw's font worker dying (eval under the CSP), no line over an empty sidebar block.
