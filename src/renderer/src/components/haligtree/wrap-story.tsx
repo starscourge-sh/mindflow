@@ -516,20 +516,28 @@ type Ask = { id: string; worst?: Partial<Facts>; from?: WrapFrom }
 /** The pages, over the window, when asked for (openWrap). */
 export function WrapSheet(): React.JSX.Element | null {
   const [ask, setAsk] = useState<(Ask & { n: number }) | null>(null)
+  // Where the pages never covered the window (Reduce motion, an arrival skipped early), a digest is seen once they have
+  // gone, after their fade out: never in an effect's cleanup, which React's development mode runs as the pages open.
+  const opened = useRef(new Set<string>())
+  const gone = (): void => {
+    for (const id of opened.current) if (id !== ask?.id) (opened.current.delete(id), dueWraps().includes(id) && void markWrapSeen(id))
+  }
   useEffect(() => {
     let n = 0
     const listen = (event: Event): void => {
       const detail = (event as CustomEvent<string | Ask>).detail
       const one = typeof detail === 'string' ? { id: detail } : detail
       chime('slide')
-      // A digest out now, opened by any way in (Home's cover, the corner, ⌘K, the Sunday notification), is seen.
-      if (dueWraps().includes(one.id)) void markWrapSeen(one.id)
+      // Seen only once the pages cover what announced it (Story's `tell`): its cover on Home and its corner stamp stay
+      // drawn under the frost while the arrival comes in (the owner, 6 Dec: "keep it there and unmount it when its no
+      // longer visible").
+      opened.current.add(one.id)
       setAsk({ ...one, n: ++n })
     }
     window.addEventListener('haligtree:wrap', listen)
     return () => window.removeEventListener('haligtree:wrap', listen)
   }, [])
-  return <AnimatePresence>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} origin={ask.from} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
+  return <AnimatePresence onExitComplete={gone}>{ask && <Story key={`${ask.id}:${ask.n}`} id={ask.id} origin={ask.from} worst={window.api.quiet ? ask.worst : undefined} onClose={() => (chime('fold'), setAsk(null))} />}</AnimatePresence>
 }
 
 function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
@@ -621,6 +629,15 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // page in it once its facts are read. `stage`: 'room' while only the room changes, 'card' once the slider is on its
   // way (it never changes size or place again), 'set' once it has come to rest.
   const [stage, setStage] = useState<'room' | 'card' | 'set'>('room')
+  // A digest out now, opened by any way in (Home's cover, the corner, ⌘K, the Sunday notification), is seen once
+  // nothing of the window shows: the full arrival's light done over the whole window, or, where the card never covered
+  // it (Reduce motion, a skip before it had), once the pages are gone (WrapSheet's `gone`).
+  const told = useRef(false)
+  const tell = (): void => {
+    if (told.current || !dueWraps().includes(id)) return
+    told.current = true
+    void markWrapSeen(id)
+  }
   // The room's lead, then the card's longest wait for its facts: past that it comes with the orb.
   const [led, setLed] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -860,6 +877,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         {/* The light comes as the page dissolves into it: dim to full. */}
         <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})` }}
+          // Its light done unskipped is past the cover's end (ARRIVAL.light ends after ARRIVAL.cover): the window is all card.
+          onAnimationComplete={() => void (full && !skipped && stage !== 'room' && tell())}
           transition={skipped ? { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
           <WrapBackdrop period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>

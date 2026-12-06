@@ -1,8 +1,9 @@
 import type { DigestCall } from './wrap-story'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { RowMenu, type RowItem } from './row-menu'
-import { SectionHead, Tip, toast } from './ui'
+import { Grows, SectionHead, Tip, toast } from './ui'
 import { X } from 'lucide-react'
+import { cn } from '@/lib/cn'
 import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
@@ -68,6 +69,11 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const first = ordered.tasks.find((task) => task.status === 'open')
   const reviews = due ?? 0
   const [away, setAway] = useState(() => { try { return localStorage.getItem(AWAY) === dayKey(new Date()) } catch { return false } })
+  // The digest's card handing back to the day's own (or arriving) while Home is on show fades in place and its height
+  // glides (Grows), never a swap in one frame. Opened, the hand-back happens unseen under the pages' full cover; this is
+  // for where they never covered Home (Reduce motion, an arrival skipped early: wrap-story.tsx Story's `tell`).
+  const drawnWith = useRef(digest?.id ?? null)
+  const swapped = (digest?.id ?? null) !== drawnWith.current
   const call: Call = reviews
     ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review', ':today') }
     : inbox
@@ -96,10 +102,12 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
     <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-6">
       {/* The day's one thing, with its sticker: the page's one accent. */}
       {/* While a digest has the card, nothing here hides it: it stays until it is opened, so neither offer is made. */}
+      {/* Clipped only past the section's own padding: the ticket's tilt and shadow stay whole. */}
+      <Grows className="[overflow-clip-margin:12px]">
       <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       {/* Wide, the heading and its sticker take only their own width and the day's lines the rest: two fifths for them
           left about 400px of bare card between the sticker and the words (3 Dec pass). */}
-      <div data-brief-call className="group/card relative grid gap-x-12 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[auto_minmax(0,1fr)]">
+      <div key={digest?.id ?? 'day'} data-brief-call className={cn(swapped && 'animate-in fade-in duration-300', 'group/card relative grid gap-x-12 gap-y-3 rounded-xl bg-foreground/[0.04] px-5 pt-4 pb-5 @[44rem]/page:grid-cols-[auto_minmax(0,1fr)]')}>
         {/* Narrow (a split), the sticker sits top right: kept clear of the × that shows there on pointing (the owner, 29 Nov). */}
         <div className="flex items-start justify-between gap-4 pr-9 @[44rem]/page:flex-col @[44rem]/page:pr-0">
           <SectionHead title="Start here" />
@@ -152,6 +160,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
         )}
       </div>
       </MenuUnless>
+      </Grows>
     </section>
   )
 }
