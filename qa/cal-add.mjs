@@ -1490,7 +1490,9 @@ try {
     await toMode('m')
     // An event whose name the month has to cut short: a chip that is cut always has a tip to give its name whole.
     if (!(await eventsNamed('Quiet as a long name the month has to cut short')).length) {
-      const spare = await h.evaluate((keys) => keys.find((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); return el && !el.querySelector('[data-plan-task], [data-cal-event-chip], [data-plan-more], [data-plan-more-events], [data-mark-flag]') }) ?? keys[0], [4, 5, 6, 7, 8, 9, 10, 11].map(dayKeyOf))
+      // Looked for over three weeks, as things() looks: the example book fills every day of the next fortnight, and the
+      // first of them then was the day things() had crowded (six 9am events), where a 5pm one sorts under "+N more" (6 Dec).
+      const spare = await h.evaluate((keys) => keys.find((key) => { const el = document.querySelector(`[data-cal-level] [data-day="${key}"]`); return el && !el.querySelector('[data-plan-task], [data-cal-event-chip], [data-plan-more], [data-plan-more-events], [data-mark-flag]') }) ?? keys[0], Array.from({ length: 20 }, (_, n) => n + 4).map(dayKeyOf))
       // Scrolled into sight first (cellSeen): a day below the month's fold took a double-click on nothing (6 Dec).
       await dbl(...corner(await cellSeen(spare)))
       await h.keyboard.type('Quiet as a long name the month has to cut short 5pm', { delay: 4 })
