@@ -206,9 +206,17 @@ export function OverPage({ nameOf, openMain }: {
       event.preventDefault()
       close()
     }
+    // ⌘W (File › Close) puts the panel away first, before the tab under it (the owner, 6 Dec: "shoudnt we support
+    // cdm+w to close here"): taken in the capture phase, ahead of the page's own close.
+    const shut = (event: Event): void => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      close()
+    }
     window.addEventListener('keydown', before, true)
     window.addEventListener('keydown', after)
-    return () => (window.removeEventListener('keydown', before, true), window.removeEventListener('keydown', after))
+    window.addEventListener('haligtree:close-front', shut, true)
+    return () => (window.removeEventListener('keydown', before, true), window.removeEventListener('keydown', after), window.removeEventListener('haligtree:close-front', shut, true))
   }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A press anywhere outside it puts it away: the sidebar and the tab bar too, which the catcher over the page does

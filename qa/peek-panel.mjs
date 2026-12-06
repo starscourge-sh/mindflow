@@ -106,7 +106,11 @@ try {
   await tile.click({ modifiers: ['Shift', 'Alt'] }); await wait(1200)
   const pickedNow = await h.locator('[data-picked]').count()
   check('⇧⌥-click on a card on Home opens it over the page, and picks nothing', (await inPanel()) === tileId && pickedNow === 0, JSON.stringify({ inPanel: await inPanel(), tileId, pickedNow }))
-  await h.keyboard.press('Escape'); await wait(400)
+  // ⌘W (File › Close, as the menu sends it) puts the panel away, and only the panel: the tab under it stays (the owner, 6 Dec).
+  const tabsBefore = await h.locator('[data-tab]').count()
+  await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('menu:close'))
+  await wait(500)
+  check('⌘W closes the panel and leaves the tab under it open', (await open()) === 0 && (await h.locator('[data-tab]').count()) === tabsBefore, JSON.stringify({ open: await open(), tabsBefore, tabs: await h.locator('[data-tab]').count() }))
 
   check('no page errors', !errors.filter((one) => !/ResizeObserver|net::|ERR_/.test(one)).length, errors.slice(0, 3).join(' | '))
 } catch (error) {
