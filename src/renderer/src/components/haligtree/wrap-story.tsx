@@ -362,8 +362,11 @@ const LABEL: Record<Kind, string> = {
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt',
   hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next'
 }
-/** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
-const MOST = 12
+/**
+ * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
+ * more since "Your goals" came (6 Dec), so it adds its page rather than taking "How the days felt" out of a full month.
+ */
+const MOST = 13
 /** The order pages are read in. */
 const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'hours', 'focus', 'sites', 'plan', 'goals', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
