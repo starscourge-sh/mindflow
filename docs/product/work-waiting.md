@@ -95,8 +95,13 @@ Helpers on 26 Nov night: H1 the four leftovers · H2 editor · H3 files, reader,
 - "remove the amount bars, they add nothing" (Tags page): gone (e7e602c53). Done 6 Dec.
 - "there are some options here that should be here too e.g moving sidebar position or changing accent color ... if not all" (book menu lines in the empty-space menu): all of them (c588e95b2). Done 6 Dec.
 - Year strip: a hairline a day again (7a1648619). Done 6 Dec, build check waiting.
-- Toast floating up (7f5d89fea) done 6 Dec. Blank covers: the ticket's per-frame redraw stopped (853db6bb9); owner to confirm.
-- "too abrupt. obsidians versions feels more premium and connections feel like they snappily grow from your current node" (Map hover) and "can we add some grain to those islands?": Helper U.
+- "glitching why?" / "nope, use my book if you have to" (blank Continue reading covers): fixed, proven on a copy of their book (ac8f564e6). Done 6 Dec; owner to confirm in the dev app.
+- "make this [the week's subject] something controlled by something in a 3 dot menu ... i dont want to keep the eye sore for people who did not want it at all": Week page ⋯ (d7fafcd22). Done 6 Dec.
+- "not sure this would make sense to everyone. im not even sure what im looking at and why it took me to inbox" (Calendar capture pills): off by default, only what still waits (379215853). Done 6 Dec.
+- "remember that we have multi day tasks now" (Month drag made a Task): keeps the days (afaf48e8a). Done 6 Dec.
+- Stats' Today opening to a bare line (screenshots): fixed (4e514f765). Done 6 Dec.
+- Map hover and grain (6aeb31422, b510ae484). Done 6 Dec.
+- Toast floating up (7f5d89fea) done 6 Dec.
 - "what does that mean? they were named in the items archived?" (Sources' "Named, nothing kept yet"): answered: a person with a page whose notes are all archived, binned or no longer credit them. Heading may want plainer words; owner to say.
 
 ## Tonight (26 Nov)

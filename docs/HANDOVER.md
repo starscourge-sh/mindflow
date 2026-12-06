@@ -22,10 +22,21 @@ and "6 Dec, after midnight").
   Week and Month cell, the digest's "How the days felt"; no made-up sample day on an empty Today; the Year strip is a
   hairline a day again with a gap between months.
 - Toasts no longer jump to a small chip high on the page; the Vim mode word sits over the pane's soft foot.
-- The digest ticket's foil no longer redraws every frame (suspected cause of blank "Continue reading" covers and the
-  dev terminal's "non-existent mailbox" GPU lines; not proven, the owner to confirm).
-- In flight: Helper U, the Map's hover (links grow from the hovered note, as Obsidian's) and grain on its cluster
-  washes; Helper N, the side-folds drag landing.
+- Blank "Continue reading" covers and the dev terminal's "non-existent mailbox" lines: the row flipped between its
+  moving and still forms ~25 times a second at a window just wide enough (the moving form's box was 16px wider), each
+  flip a new WebGL canvas (ac8f564e6). Proven on a copy of the owner's book: 571 contexts in 48 s before, 12 in 2 min
+  after, 0 mailbox lines. Also: WebGL parts hand back their context once off the page (c537cc2ab).
+- Map: links draw outward from the hovered note, names fade in after; the cluster islands wear the page grain.
+- Week page: a ⋯ beside "Recent" with switches (The week's subject, off unless the book used it; Goals due; tasks;
+  Hal AI's read; mood) and the digest; "Put away" gone. Settings › In the Journal lists the same.
+- Calendar: Inbox captures on the hours are off by default and only show what still waits; days dragged across in
+  Month and made a Task keep the span. Stats' Today shows its figure with nothing else to count.
+- "Rename…" on a note link keeps its field (a closing menu stole its focus) and puts the caret back in the note.
+- In flight: K, qa/cal-add.mjs's 19 failures (tonight's Calendar changes or real); P, sidebar-looks ribbon
+  right-click, context-menu's sidebar row menu, page-looks' margin source; U, map-motion's two new checks; N,
+  side-folds (sets the Haligtree look itself; first drag never starting on the sandbox). Waiting for a slot: G,
+  flex-rows' new no-flip check never crosses the fit width.
+- A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
 
 ## State on 4 Dec 2026 (morning)
 
