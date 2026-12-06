@@ -34,6 +34,7 @@ import "./pdf.css"
 /** How a book set in type reads: its face, its size, the room between its lines, and one page or two side by side. */
 type Reading = { font: "app" | "classic" | "plain" | "book"; size: number; spacing: "tight" | "normal" | "loose"; pages: 1 | 2 }
 const READING_KEY = "epub-reading"
+const FONT_KEY = "epub-font"
 const FONTS: { id: Reading["font"]; label: string; family: string | null }[] = [
   { id: "book", label: "The book's", family: null },
   { id: "app", label: "Haligtree", family: null },
@@ -54,8 +55,10 @@ const readingNow = (): Reading => {
       return {}
     }
   })()
-  // A book never set reads in its own type, as a printed book and Apple Books have it.
-  return { font: kept.font ?? "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
+  // A book never set reads in its own type, as a printed book and Apple Books have it. The face is kept by itself, only
+  // once picked: kept with the rest, any other change wrote the old default (the app's face) as if chosen.
+  const font = localStorage.getItem(FONT_KEY) as Reading["font"] | null
+  return { font: FONTS.some((one) => one.id === font) ? font! : "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
 }
 
 /** The app's own face for the book's pages: its family as the app resolves it, and its @font-face rules, whose files the page inside the frame cannot see otherwise. */
@@ -191,7 +194,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const setReading = (to: Partial<Reading>): void =>
     setReadingState((was) => {
       const next = { ...was, ...to }
-      localStorage.setItem(READING_KEY, JSON.stringify(next))
+      const { font, ...rest } = next
+      localStorage.setItem(READING_KEY, JSON.stringify(rest))
+      if (to.font) localStorage.setItem(FONT_KEY, font)
       return next
     })
   const pages = here?.location?.total ?? 0
