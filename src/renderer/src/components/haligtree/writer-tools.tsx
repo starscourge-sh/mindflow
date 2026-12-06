@@ -217,7 +217,7 @@ export function WriterTools({ editor, proof = false, live = proof, reads = true 
         <PopoverContent data-room-tools-panel side="top" align="end" className={`z-[70] w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} onCloseAutoFocus={(event) => (event.preventDefault(), !document.querySelector('[data-ask]') && editor?.commands.focus())}>
           {/* Each says what it does; pressed again, it is off. */}
           <Island compact name="Focus on" title={<span data-focus-label>Focus on</span>}>
-            <div className="grid grid-cols-3 gap-1 p-1">
+            <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               {([['off', 'Whole page'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([to, label]) => (
                 <button key={to} type="button" data-focus={to} data-on={focus === to || undefined} aria-pressed={focus === to} className={tile} onClick={() => setFocus(to === 'off' || focus === to ? 'off' : to)}>{label}</button>
               ))}

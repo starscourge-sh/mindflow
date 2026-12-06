@@ -1,18 +1,19 @@
 import { chime } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
 import { clock } from '@/lib/clock'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { datesIn } from '../../../../main/task-words'
 import { CalendarDays, Clock } from 'lucide-react'
 
 import { Calendar } from '@/components/ui/calendar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Island, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { Chips } from './display'
 import { TimeField } from './time-field'
 import { dayMonth, dayjs } from '../../../../main/dates'
+import { spanWords } from '@/lib/tasks'
 
 /** What it holds, worked out only when it is drawn: inside a closed popover, never. */
 function Later({ children }: { children: () => ReactNode }): ReactNode {
@@ -29,7 +30,7 @@ const said = (words: string): Date | null =>
  * it. The value goes in and out as an ISO string, or null for none. With
  * `suggest`, it can be said in words too, and those ways are offered first.
  */
-export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, tip, span }: {
+export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, tip, span, place, onClose }: {
   value: string | null
   /** `timed`: the time was set, so the day now has an hour (no longer all day). */
   onChange: (iso: string | null, timed?: boolean) => void
@@ -59,8 +60,15 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), picked on the calendar itself:
    *  "Several days", then the first day and the last (the owner, 4 Dec: "this should not be this complicated"). */
   span?: { last: string | null; onLast: (day: string | null, first?: string) => void; /** Offered as one quiet row once the days run past two weeks. */ goal?: () => void }
+  /** No button of its own: open at once, stood beside this place (picker-at.tsx `placeFor`), as "More…" in a task's
+   *  menu asks for it on the row (the owner, 6 Dec: it opened the task and its calendar flashed). Gone once shut. */
+  place?: DOMRect
+  onClose?: () => void
 }): React.JSX.Element {
-  const [open, setOpen] = useState(startOpen)
+  const [open, setOpen] = useState(startOpen || !!place)
+  const placed = useMemo(() => (place ? { current: { getBoundingClientRect: () => place } } : null), [place])
+  // Shut by a choice or a press away: a picker stood at a place (`place`) is gone with it.
+  const close = (): void => (setOpen(false), onClose?.())
   const [words, setWords] = useState('')
   // With words to say when, they and the month are two tabs of one small panel: side by side they took twice the room.
   const [pane, setPane] = useState<'say' | 'day'>('say')
@@ -77,7 +85,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     return dayjs(day).startOf('day').hour(time ? hours : 12).minute(time ? minutes : 0).toISOString()
   }
   const last = span?.last ? dayjs(span.last).toDate() : undefined
-  const shown = date ? (last ? `${dayMonth(date)} to ${dayMonth(last)}` : `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}`) : placeholder
+  const shown = date ? (last ? spanWords(date, last) : `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}`) : placeholder
   const key = (day: Date): string => dayjs(day).format('YYYY-MM-DD')
   /** More than 14 days, the first and last counted: bigger than a task, so a goal is offered. */
   const longer = (first: Date, end: Date): boolean => dayjs(end).startOf('day').diff(dayjs(first).startOf('day'), 'day') + 1 > 14
@@ -101,12 +109,12 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     span?.onLast(key(end), key(first))
     setAnchor(null)
     // Past two weeks with a goal to offer: left open, so "Make it a goal" is seen under the month.
-    if (!(span?.goal && longer(first, end))) setOpen(false)
+    if (!(span?.goal && longer(first, end))) close()
   }
   const range = !picking && anchor && over && over > anchor ? { from: anchor, to: over } : picking ? { from: over && over < picking ? over : picking, to: over && over > picking ? over : picking } : date ? { from: date, to: last ?? date } : undefined
   return (
-    <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setAnchor(null), setOver(null), setOpen(next))}>
-      {chip ? (
+    <Popover open={open} onOpenChange={(next) => (chip && next && chime('open'), setAnchor(null), setOver(null), next ? setOpen(true) : close())}>
+      {placed ? <PopoverAnchor virtualRef={placed} /> : chip ? (
         <Tip label={open ? '' : tip ?? ''}>
           <PopoverTrigger asChild>
             {/* A span, not a button: it sits inside rows that are buttons. Held to itself, so the row never opens or starts a drag under it. */}
@@ -140,7 +148,11 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
       </PopoverTrigger>
       )}
       {/* The day and the time each an island, the way Settings groups its rows. */}
-      <PopoverContent align="start" onOpenAutoFocus={(event) => { if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      <PopoverContent align="start" {...(place ? {
+        // Beside the row, as every picker asked from a menu stands (picker-at.tsx `PickerAt`); the menu handing its keys
+        // back to the row as it shuts is no leaving.
+        side: 'right' as const, sideOffset: 10, onFocusOutside: (event: Event) => event.preventDefault(), onCloseAutoFocus: (event: Event) => event.preventDefault()
+      } : {})} onOpenAutoFocus={(event) => { if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         {quick && (
           // The usual moves first, one press each, the way Todoist puts them over its calendar.
           // Plain rows over the month and a hairline under them, as the Time below it: one look in one popover, never a boxed
@@ -150,7 +162,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             {([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => {
               const day = dayjs().add(days, 'day').toDate()
               return (
-                <button key={label} type="button" data-quick={label} onClick={() => { chime('tap'); onChange(at(day)); setOpen(false) }}
+                <button key={label} type="button" data-quick={label} onClick={() => { chime('tap'); onChange(at(day)); close() }}
                   className="flex w-full items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
                   <span>{label}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">{label === 'Next week' ? dayjs(day).format('ddd D MMM') : dayjs(day).format('ddd')}</span>
@@ -158,7 +170,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
               )
             })}
             {value && (
-              <button type="button" data-quick="No date" onClick={() => { chime('off'); onChange(null); setOpen(false) }}
+              <button type="button" data-quick="No date" onClick={() => { chime('off'); onChange(null); close() }}
                 className="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
                 No date
               </button>
@@ -180,7 +192,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
                 chime('tap')
                 onChange(at(typed))
                 setWords('')
-                setOpen(false)
+                close()
               }}
               placeholder="Try: in 3 months, next friday…"
               aria-label="When, in words"
@@ -188,7 +200,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             />
             {/* Worked out only once it is open: read from the words on every draw of a closed picker, they held up the page it is on. */}
             <Later>{() => (words.trim() ? (typed ? [[words.trim(), typed] as const] : []) : suggest.flatMap((one) => { const day = said(one); return day ? [[one, day] as const] : [] })).map(([label, day]) => (
-              <button key={label} type="button" onClick={() => { chime('tap'); onChange(at(day)); setWords(''); setOpen(false) }}
+              <button key={label} type="button" onClick={() => { chime('tap'); onChange(at(day)); setWords(''); close() }}
                 className="flex w-full items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent">
                 <span className="first-letter:uppercase">{label}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{dayMonth(day)}</span>
@@ -244,7 +256,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             if (!day) return
             chime('tap')
             onChange(at(day))
-            if (!time) setOpen(false)
+            if (!time) close()
           }}
         />
         )}
@@ -272,7 +284,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             </Button>
           )}
           {value && (
-            <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => { chime('off'); onChange(null); setOpen(false) }}>
+            <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => { chime('off'); onChange(null); close() }}>
               Clear
             </Button>
           )}
@@ -282,7 +294,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             Last, under its own hairline, as the quick moves sit over theirs: never pressed against Today and Clear. */}
         {span?.goal && date && last && longer(date, last) && (
           <div data-span-goal-row className="-mx-2 mt-2 border-t border-border px-2 pt-2">
-            <button type="button" data-span-goal onClick={() => (setOpen(false), span.goal?.())}
+            <button type="button" data-span-goal onClick={() => (close(), span.goal?.())}
               className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
               <span>Make it a goal</span>
               <span className="text-xs text-muted-foreground">More than two weeks</span>

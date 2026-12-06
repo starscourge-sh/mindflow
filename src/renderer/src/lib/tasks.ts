@@ -370,6 +370,15 @@ export const running = (task: Spanning, day = dayKey()): boolean => {
   const span = spanOf(task)
   return !!span && span.first <= day && day <= span.last
 }
+/**
+ * A task's days said one way wherever they show (its row before it starts, its menu's Date line, its page's Scheduled
+ * picker, the strip's tip): "6 to 7 Dec", "30 Nov to 2 Dec" (the owner, 6 Dec: "something feels off here", where the
+ * row, the menu and the page each said it differently).
+ */
+export const spanWords = (first: string | Date, last: string | Date): string => {
+  const [from, to] = [dayjs(first), dayjs(last)]
+  return from.month() === to.month() && from.year() === to.year() ? `${from.format('D')} to ${to.format('D MMM')}` : `${from.format('D MMM')} to ${to.format('D MMM')}`
+}
 /** "Day 2 of 5" on a running task's row, or null on any other day or task. */
 export const spanSaid = (task: Spanning, day = dayKey()): string | null => {
   const span = spanOf(task)
@@ -412,7 +421,7 @@ export function setSpan(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Spanning, 
   chime('move')
   void haligtree.saveTask(task.id, { spanEnd: last, ...(due ? { due, allDay: 1 } : {}) }).then(() => {
     then?.()
-    toast(last ? `Runs ${dayjs(start).format('ddd D MMM')} to ${dayjs(last).format('ddd D MMM')}` : 'One day again', () =>
+    toast(last ? `Runs ${spanWords(start, last)}` : 'One day again', () =>
       void haligtree.saveTask(task.id, { spanEnd: was.spanEnd, ...(due ? { due: was.due, allDay: was.allDay } : {}) }).then(() => then?.()))
   })
 }

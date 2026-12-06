@@ -33,7 +33,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
@@ -52,6 +52,7 @@ import { type AtLink } from './at-notes'
 import { MatrixView } from './matrix-view'
 import { readLines, tasksOf, tasksSaid } from '../../../../main/day-lines'
 import { DatePicker } from './date-picker'
+import { placeFor } from './picker-at'
 import { Lineage } from './lineage'
 import { TaskRemindBefore } from './calendar-events'
 import { TomorrowBox } from './tomorrow-lines'
@@ -122,10 +123,10 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
   return (
     <>
       {span && (runs || span.first > dayKey()) ? (
-        <TaskDate task={task} tip={runs ? `Runs ${dayjs(span.first).format('ddd D MMM')} to ${dayjs(span.last).format('ddd D MMM')}: on Today each of its days` : 'The days it runs over'}>
+        <TaskDate task={task} tip={runs ? `Runs ${spanWords(span.first, span.last)}: on Today each of its days` : 'The days it runs over'}>
           <span data-task-when data-task-span={runs ?? 'ahead'} {...loud(runs ? 'today' : undefined, 'flex items-center gap-1')}>
             <CalendarRange className="size-3" />
-            {runs ?? `${dayjs(span.first).format('ddd D')} to ${dayjs(span.last).format('ddd D MMM')}`}
+            {runs ?? spanWords(span.first, span.last)}
           </span>
         </TaskDate>
       ) : task.dueAt && (
@@ -484,14 +485,28 @@ export const askDate = (id: string): void => {
 }
 const dateWanted = (id: string): boolean => !!dateAsked && dateAsked.id === id && Date.now() - dateAsked.at < 4000
 /**
- * "Pick a date…" chosen anywhere: in the main window the task opens where the
- * list opens it; from the desktop sticky, a note's window or quick capture, the
- * main window comes up on the task with its calendar already open there.
+ * "Pick a date…" chosen anywhere: in the main window from a list (`open` given), the whole picker beside the row it was
+ * asked from, the task left closed (`TaskDateAt`; the owner, 6 Dec: "it opens the task and the tasks calendar glitches
+ * open and close"); on the task's own page, its Scheduled picker in place. From the desktop sticky, a note's window or
+ * quick capture, the main window comes up on the task with its calendar already open there.
  */
-export const pickDate = (id: string, open: () => void): void => {
-  if (new URLSearchParams(location.search).get('view') === 'home') return void (askDate(id), open())
+export const pickDate = (id: string, open?: () => void): void => {
+  if (new URLSearchParams(location.search).get('view') === 'home') return void (open ? window.dispatchEvent(new CustomEvent('haligtree:task-date-at', { detail: id })) : askDate(id))
   chime('open')
   window.api.openInHome('task-date', id)
+}
+/** The picker "More…" and "Pick a date…" ask for from a list: mounted once in the main window, as `SubtaskPicker` is. */
+export function TaskDateAt(): React.JSX.Element | null {
+  const [asked, setAsked] = useState<{ id: string; at: DOMRect; n: number } | null>(null)
+  const tasks = useLive(haligtree.tasks, null as Task[] | null)
+  useEffect(() => {
+    const ask = (event: Event): void => (chime('open'), setAsked((was) => ({ id: (event as CustomEvent<string>).detail, at: placeFor(), n: (was?.n ?? 0) + 1 })))
+    window.addEventListener('haligtree:task-date-at', ask)
+    return () => window.removeEventListener('haligtree:task-date-at', ask)
+  }, [])
+  const task = asked && tasks?.find((one) => one.id === asked.id)
+  if (!asked || !task) return null
+  return <DatePicker key={asked.n} place={asked.at} onClose={() => setAsked(null)} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} />
 }
 
 /**
@@ -739,7 +754,8 @@ const spreadOver = (task: Task, days: number): void => {
  */
 const lengthMenu = (task: Task): RowItem => {
   const span = spanOf(task)
-  const said = span ? `${daysSaid(span.days)}${task.estimate ? `, ~${hoursSaid(task.estimate)} a day` : ''}` : task.estimate ? `~${hoursSaid(task.estimate)}` : ''
+  // Its days are said once, on the Date line ("Date: 6 to 7 Dec"): here only the time it takes on each of them.
+  const said = span ? (task.estimate ? `~${hoursSaid(task.estimate)} a day` : '') : task.estimate ? `~${hoursSaid(task.estimate)}` : ''
   return { label: said ? `How long it takes: ${said}` : 'How long it takes', items: [
     { heading: span ? 'Each day' : 'In one go' },
     ...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })),
@@ -803,12 +819,13 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     open_ && !!task.recurrence && { label: 'Skip this time', hint: 'On to the next date, not counted as done', run: () => skipTask(task) }
   ]
   // Every way of giving it a day in one line, as its date chip has them: the menu stays short, and T, M and W still work with it open.
-  const date: RowItem[] = [open_ && { label: task.dueAt ? `Date: ${when(task.dueAt, !!task.allDay)}` : 'Date', items: [
+  const spanned = spanOf(task)
+  const date: RowItem[] = [open_ && { label: spanned ? `Date: ${spanWords(spanned.first, spanned.last)}` : task.dueAt ? `Date: ${when(task.dueAt, !!task.allDay)}` : 'Date', items: [
     first !== undefined && { label: first === task.id ? 'No longer first today' : 'Do this first today', run: () => void (first === task.id ? markFrog(null, task.id) : ((placed(task) ?? Infinity) >= startOfDay(1) && move(task, 0), markFrog(task.id, first ?? null))) },
     { label: 'Do it today', keys: 'T', run: () => move(task, 0) },
     { label: 'Do it tomorrow', keys: 'M', run: () => move(task, 1) },
     { label: 'Do it next week', keys: 'W', run: () => move(task, 7) },
-    { label: 'Pick a date…', run: () => pickDate(task.id, opened) },
+    { label: 'Pick a date…', run: () => pickDate(task.id, open) },
     'separator' as const,
     { heading: 'No day yet, for' },
     ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: () => planFor(task, which) })),
@@ -820,11 +837,11 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   const day = placed(task)
   const quick: RowItem[] = open_ ? [
     { name: 'Its date', swatches: [
-      { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
-      { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
+      { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: !spanned && day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
+      { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: !spanned && day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
       { label: 'Next week  W', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
       { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: !!task.heldAt, closes: true, run: () => planFor(task, 'someday') },
-      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, opened) }
+      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
     ] },
   ] : []
   const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) }] : []
@@ -2816,12 +2833,14 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
               One look for every choice here, a day or a later list; the one it is on now is lit. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 p-1">
             {([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => (
-              <Button variant={days < 7 && when(task.dueAt) === label ? 'secondary' : 'ghost'} size="sm" key={label} onClick={() => moveTo(task, days)} className={plan}>
+              // A task over days is on its days, never on "Today" alone: its days' row below is the one lit.
+              <Button variant={days < 7 && !spanOf(task) && when(task.dueAt) === label ? 'secondary' : 'ghost'} size="sm" key={label} onClick={() => moveTo(task, days)} className={plan}>
                 {label}
               </Button>
             ))}
           </div>
-          <DatePicker key={dating} startOpen={dating > 0} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled" />
+          <DatePicker key={dating} startOpen={dating > 0} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled"
+            className={spanOf(task) ? 'mx-1 bg-secondary text-foreground' : undefined} />
           {/* Or no day yet: one of the later lists, two by two. */}
           <div className="grid grid-cols-2 gap-1 p-1">
             {(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => (
@@ -2837,7 +2856,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           {/* How long before it to start: it comes up on Today with its steps, "Get ready: due Friday". */}
           {task.deadline && <p className="px-2 pt-1.5 text-xs">Get ready before it</p>}
           {task.deadline && (
-            <div data-get-ready-leads className="grid grid-cols-4 gap-1 p-1">
+            <div data-get-ready-leads className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
               {[null, ...READY_LEADS].map((days) => (
                 <Tip key={days ?? 0} label={days ? `On Today ${readySaid(days)} it is due, with its subtasks` : 'No get-ready day'}>
                   <Button variant={(task.getReady ?? null) === days ? 'secondary' : 'ghost'} size="sm" className={plan} onClick={() => setReady(task, days)}>
@@ -2852,10 +2871,11 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         {/* Linear's four, each with its key; important is High or Urgent. */}
         {/* The chosen level said in words beside the heading: the five marks alone are a code to learn. */}
         <Island compact title="Priority" actions={<span data-priority-said className="text-control font-medium text-foreground">{PRIORITY_NAMES[task.priority ?? 0]}</span>}>
-          <div className="grid grid-cols-5 gap-1 p-1">
+          {/* Each cell at least as wide as its word: "Medium" ran out of its lit cell in a narrow panel (the owner, 6 Dec). */}
+          <div className="grid grid-cols-[repeat(5,minmax(min-content,1fr))] gap-1 p-1">
             {[1, 2, 3, 4, 0].map((level) => (
               <Tip key={level} label={<>{PRIORITY_NAMES[level]} <Kbd>{level}</Kbd></>}>
-                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-0 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
+                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
                   <PriorityRing level={level} />
                   <span className="text-[11px] leading-none text-muted-foreground">{level ? PRIORITY_NAMES[level] : 'None'}</span>
                 </Button>

@@ -5121,6 +5121,11 @@ aside[data-side-on='window'][data-book-tint] {
 /* A page with a floating switch (tab-chips.tsx FloatingSwitch): its list keeps room under the last row for the switch,
    with or without "New", so nothing ends under it. */
 :root[data-float-room] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 5.5rem; pointer-events: none; }
+/* An open task beside its list (tasks-view.tsx, [data-open]): its words and subtasks, and its details, end clear of the
+   floating switch and "New" (the owner, 6 Dec: the tabs sat over "Add a subtask"). Its words' column ends on its subtasks
+   rather than scrolling to them, so it is given the room as padding, never a spacer met on a first scroll. */
+:root[data-float-room] [data-open] > [data-grow] { padding-bottom: 5rem; }
+:root[data-float-room] [data-open] > aside::after { content: ''; display: block; flex-shrink: 0; min-height: 3.5rem; pointer-events: none; }
 
 /* A panel's names in one column across its islands (Display, display.tsx): the panel is a grid of two columns (the
    widest name, never under 4.75rem, then what each sets), and each island, its body and each PanelRow borrow those
@@ -5160,6 +5165,9 @@ aside[data-side-on='window'][data-book-tint] {
   clip-path: inset(0 max(0px, var(--mf-band)) 0 max(0px, -1 * var(--mf-band))) !important;
 }
 [data-band^='back'] { transition: --mf-band 300ms cubic-bezier(0.42, 0, 0.58, 1); }
+/* Stretching, it follows the pushes through a short ease: a throw's pushes come 16 ms apart and tens of px each, and
+   set straight, the list leapt by each one as it arrived at its end (6 Dec). */
+[data-band='y'], [data-band='x'] { transition: --mf-band 90ms cubic-bezier(0.2, 0, 0, 1); }
 
 /* A Calendar month day's picture (month-plan.tsx DaySticker) takes only the room under the day's date and things;
    with less than a small print's height left there, the day shows none rather than a crumb or a picture over words. */

@@ -83,7 +83,7 @@ import { groups, isFolder, useGroups } from '@/lib/groups'
 import { SourcePageView, SourcesView } from './components/haligtree/source-page'
 import { prefetchTag, tagLines } from './components/haligtree/tag-read'
 import { SubtaskPicker } from './components/haligtree/subtask-picker'
-import { TasksView, askDate, askParent, askSessions, askSubtask } from './components/haligtree/tasks-view'
+import { TaskDateAt, TasksView, askDate, askParent, askSessions, askSubtask } from './components/haligtree/tasks-view'
 import { CalendarView } from './components/haligtree/calendar-view'
 import { MatrixView } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
@@ -2490,6 +2490,7 @@ export function Home(): React.JSX.Element {
       <WordNetSheet />
       <FolderPicker onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
       <SubtaskPicker />
+      <TaskDateAt />
       <PracticeAsked onHome={split.panes.some((one) => onShow(one).id === 'home')} />
       <PickDays />
       {/* A note opened from a sticky grows out of where the sticky is (main/grow.ts). */}

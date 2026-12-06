@@ -15,14 +15,13 @@ import { CalendarDays, Timer, X } from 'lucide-react'
 
 import { chime, step } from '@/lib/sound'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
-import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey } from '@/lib/tasks'
+import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey, spanWords } from '@/lib/tasks'
 import { hoursSaid } from '@/lib/day-plan'
 import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { PRIORITY_NAMES, TAG_HERE, bucketOf, readTask, readySaid, type ReadTask, type Span } from '../../../../main/task-words'
 import { Rolling, toast, quietly } from './ui'
 import type { BlockColor } from '@/extensions/block-color'
 import { short } from '@/lib/clock'
-import { dayjs } from '../../../../main/dates'
 import { Bell, Timer as CalendarClock, Repeat, Bookmark as Telescope } from '@/components/ui/icons'
 
 export { short }
@@ -121,8 +120,8 @@ function TaskChips({ read, value, onKeep }: { read: ReadTask | null; value: stri
   const guess = (kind: string): string | undefined => read?.spans.find((one) => one.kind === kind && one.guess)?.guess
   const week = read?.spans.find((one) => one.kind === 'deadline' && one.week)?.week
   if (read?.due)
-    // A task that runs over days (item 307) says both ends: "Mon 30 Nov to Fri 4 Dec".
-    chips.push({ key: 'date', icon: <CalendarDays className="size-3" />, label: read.spanEnd ? `${short(read.due, true)} to ${short(dayjs(read.spanEnd).hour(9).toISOString(), true)}` : short(read.due, read.allDay), tint: TINT.date, guess: guess('date') })
+    // A task that runs over days (item 307) says both ends, as everywhere: "30 Nov to 4 Dec".
+    chips.push({ key: 'date', icon: <CalendarDays className="size-3" />, label: read.spanEnd ? spanWords(read.due, read.spanEnd) : short(read.due, read.allDay), tint: TINT.date, guess: guess('date') })
   if (read?.deadline) chips.push({ key: 'deadline', icon: <CalendarClock className="size-3" />, label: week ? `Due ${week}` : `Due by ${short(read.deadline, !read.deadlineTimed)}`, tint: TINT.deadline, guess: guess('deadline') })
   if (read?.recurrence) chips.push({ key: 'repeat', icon: <Repeat className="size-3" />, label: read.recurrence.replace(/^every!?\s*/i, 'Every '), tint: TINT.repeat })
   if (read?.plan) chips.push({ key: 'plan', icon: <Telescope className="size-3" />, label: BUCKETS[bucketOf(read.plan)!], tint: TINT.plan })

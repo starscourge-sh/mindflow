@@ -95,6 +95,71 @@ try {
   await h.waitForTimeout(700)
   check('Undo puts its last day back on Friday', (await v('tasks')).find((one) => one.title === NAME)?.spanEnd === friday)
 
+  // An everyday user wants another day from the row's menu: "More…" (the owner, 6 Dec: "it opens the task and the tasks
+  // calendar glitches open and close"). The whole picker opens beside the row, once, and the task stays closed; its days
+  // are one band, its ends square on the inside, rounded only at its first and last day (two days were two chips side by side).
+  await go('today'); await h.waitForTimeout(900)
+  for (let i = 0; i < 20 && !(await rows.first().isVisible().catch(() => false)); i++) { await h.mouse.move(700, 600); await h.mouse.wheel(0, 400); await h.waitForTimeout(150) }
+  await rows.first().scrollIntoViewIfNeeded()
+  await rows.first().click({ button: 'right', position: { x: 160, y: 12 } })
+  await h.waitForTimeout(400)
+  await h.getByRole('menuitemradio', { name: 'Pick a date…' }).click()
+  const frames = []
+  for (let n = 0; n < 12; n++) {
+    frames.push(await h.evaluate(() => `${document.querySelectorAll('[data-slot="calendar"]').length}/${document.querySelectorAll('div[data-open]').length}`))
+    await h.waitForTimeout(50)
+  }
+  check('"More…" opens the picker once, beside the row, and the task stays closed (calendars/open task each 50 ms)', frames.slice(2).every((one) => one === '1/0') && !frames.some((one) => one.startsWith('2')), frames.join(' '))
+  const band = await h.evaluate(() => [...document.querySelectorAll('[data-slot="calendar"] [data-range-start="true"], [data-slot="calendar"] [data-range-end="true"]')].map((one) => { const b = one.getBoundingClientRect(); const cs = getComputedStyle(one); return { left: b.left, right: b.right, l: cs.borderTopLeftRadius, r: cs.borderTopRightRadius } }))
+  check('its days are one joined band, rounded only at its ends', band.length === 2 && band[0].r === '0px' && band[1].l === '0px' && band[0].l !== '0px' && band[1].r !== '0px', JSON.stringify(band))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  check('Esc puts the picker away', (await h.locator('[data-slot="calendar"]').count()) === 0)
+
+  // Opened, its Scheduled says the span is chosen: "Today" is not lit for a task over days, its days' row is, in the
+  // same words as everywhere ("2 to 6 Dec").
+  await rows.first().click({ position: { x: 160, y: 12 } })
+  await h.waitForTimeout(1200)
+  const scheduled = await h.evaluate(() => {
+    const island = [...document.querySelectorAll('div[data-open] *')].find((one) => one.textContent === 'Scheduled')?.closest('[data-island], section, div')?.parentElement
+    const today = [...(island?.querySelectorAll('button') ?? [])].find((one) => one.textContent.trim() === 'Today')
+    const days = island?.querySelector('[data-date-picker]')
+    return { today: today?.getAttribute('data-variant'), days: days?.className.includes('bg-secondary'), said: days?.textContent.trim() }
+  })
+  check('Scheduled does not light "Today" for a task over days; its days\' row is lit, said "D to D MMM"', scheduled.today !== 'secondary' && scheduled.days && /^\d+ to \d+ \w{3}$|^\d+ \w{3} to \d+ \w{3}$/.test(scheduled.said ?? ''), JSON.stringify(scheduled))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(600)
+
+  // A first-timer throws Today's list to the bottom and back, as a trackpad fling does: no row ever moves against the
+  // scroll, and none moves on the page while the list is still (the owner, 6 Dec: "its glitching when i scroll to the very
+  // bottom"). Sampled every frame in the page, at most 400 frames.
+  await h.evaluate(() => {
+    let sc = document.querySelector('[data-task-row]')?.parentElement
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
+    const id = [...document.querySelectorAll('[data-task-row]')].at(0)?.dataset.id
+    window.__fling = []
+    const tick = () => {
+      const row = [...document.querySelectorAll('[data-task-row]')].find((one) => one.dataset.id === id) ?? document.querySelector('[data-task-row]')
+      window.__fling.push({ top: sc.scrollTop, row: row?.dataset.id, y: row ? row.getBoundingClientRect().top : null })
+      if (window.__fling.length < 400) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await h.mouse.move(700, 500)
+  for (let n = 0; n < 40; n++) await h.mouse.wheel(0, Math.max(4, 160 * 0.9 ** n))
+  await h.waitForTimeout(500)
+  for (let n = 0; n < 40; n++) await h.mouse.wheel(0, -Math.max(4, 160 * 0.9 ** n))
+  await h.waitForTimeout(700)
+  const fling = await h.evaluate(() => window.__fling)
+  const against = []
+  for (let i = 1; i < fling.length; i++) {
+    const [a, b] = [fling[i - 1], fling[i]]
+    if (a.row !== b.row || a.y === null || b.y === null) continue
+    const scrolled = b.top - a.top
+    const moved = b.y - a.y
+    // A row moves by exactly what the list scrolled, the other way: anything else is a jump under the reader.
+    if (Math.abs(moved + scrolled) > 1.5) against.push(`${i}: scrolled ${scrolled.toFixed(1)}, row moved ${moved.toFixed(1)}`)
+  }
+  check('flung to the bottom and back, every row moves only with the scroll (no jump at the end)', fling.length > 60 && against.length === 0, `${fling.length} frames; ${against.slice(0, 6).join(' | ')}`)
+
   // Upcoming: the fuller timeline, four weeks across, the same rule.
   await go('upcoming'); await h.waitForTimeout(900)
   const weeks = h.locator('[data-span-strip="weeks"]')

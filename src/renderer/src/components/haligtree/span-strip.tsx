@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayjs, dayKey } from '../../../../main/dates'
-import { setSpan, spanOf, spanSaid, taskName, touchToday, touchedDays } from '@/lib/tasks'
+import { setSpan, spanOf, spanSaid, spanWords, taskName, touchToday, touchedDays } from '@/lib/tasks'
 import { still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
@@ -52,6 +52,8 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
   const at = (day: string): number => days.indexOf(day)
   // A day's middle, as a share of the strip's width.
   const middle = (index: number): string => `${((index + 0.5) / days.length) * 100}%`
+  /** How far along the strip a rule's words start, 0 to 1. */
+  const lean = (index: number, openStart: boolean): number => (openStart ? 0 : (index + 0.5) / days.length)
   const dayUnder = (x: number): string => {
     const box = strip.current!.getBoundingClientRect()
     const index = Math.max(0, Math.min(days.length - 1, Math.floor(((x - box.left) / box.width) * days.length)))
@@ -177,14 +179,17 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                   </Tip>
                 )}
                 {/* Its name under the rule, from where it starts in view, and how far through it is. */}
+                {/* Near the strip's right end the words lean back over the days before it, by the square of how far along it
+                    starts, so they never run off the edge ("Day 1 of" on a Sunday, the owner, 6 Dec) and a rule that starts
+                    early keeps its words at its start. Width at most 1/(1 + x) of the strip: with that lean it always fits. */}
                 <button type="button" data-span-name={task.id} onClick={() => (chime('open'), onPick(task.id))}
-                  className={`absolute top-3 flex max-w-full min-w-0 cursor-pointer items-baseline gap-2 text-left text-[13px] leading-5 ${glide}`}
-                  style={{ left: openStart ? '0%' : `calc(${middle(from)} - 3px)`, maxWidth: `calc(100% - ${openStart ? '0%' : middle(from)})` }}>
+                  className={`absolute top-3 flex min-w-0 cursor-pointer items-baseline gap-2 text-left text-[13px] leading-5 ${still() ? '' : 'transition-[left,transform] duration-200 ease-in-out'}`}
+                  style={{ left: openStart ? '0%' : `calc(${middle(from)} - 3px)`, transform: `translateX(-${lean(from, openStart) ** 2 * 100}%)`, maxWidth: `${100 / (1 + lean(from, openStart))}%` }}>
                   {/* Under way, so its name shimmers as the app's own waits do (the owner, 4 Dec: "add the text shimmer/thinking
                       animation to the labels of the tasks here"); still with Motion off or Reduce motion. */}
                   <span data-text={name} className="private-text mf-shimmer truncate hover:underline hover:decoration-foreground/30 hover:underline-offset-2">{name}</span>
                   <span data-span-said className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {held ? `Runs ${dayjs(begin).format('ddd D')} to ${dayjs(end).format('ddd D')} · ${dayjs(end).diff(dayjs(begin), 'day') + 1} days`
+                    {held ? `Runs ${spanWords(begin, end)} · ${dayjs(end).diff(dayjs(begin), 'day') + 1} days`
                       : said ?? (span.first > today ? `from ${dayjs(span.first).format('ddd D')}` : `${span.days} days`)}
                   </span>
                 </button>

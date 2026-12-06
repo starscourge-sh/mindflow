@@ -791,7 +791,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
       {!prop.tag && (
         <Island compact title="Kind of value">
           {/* Tiles, as Display's "View as": each kind its picture and its name under it. */}
-          <div role="group" aria-label="Kind of value" className="grid grid-cols-3 gap-1 p-1">
+          <div role="group" aria-label="Kind of value" className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
             {PROP_TYPES.map((one) => {
               const KindIcon = ICONS[one.id] ?? Text
               const on = one.id === prop.type

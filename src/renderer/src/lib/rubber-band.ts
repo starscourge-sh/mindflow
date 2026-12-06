@@ -12,6 +12,15 @@ const PULL = 0.35 // how much of the push shows, before the stretch stiffens
 const LET_GO = 60 // ms with no push before it springs back
 const QUIET = 140 // ms of no wheel at all that ends one gesture, so its glide can't stretch the list again
 
+/**
+ * Where a box that eases its own scroll (ui.tsx `useSmooth`, Lenis) is heading. A fling there arrives easing to a stop,
+ * so by the time the box itself stood at its end the throw had no speed left: the push that came after twitched it a
+ * few px and back, the list jumping at its foot instead of bouncing (the owner, 6 Dec: "its glitching when i scroll to
+ * the very bottom ... where i throw it down and its supposed to just bounce"). Read by where it is heading, a throw
+ * that will end there stretches as it arrives, carrying on the way it was going, and springs back.
+ */
+export const heading = new WeakMap<HTMLElement, () => number>()
+
 const stretch = (push: number): number => Math.sign(push) * MOST * (1 - Math.exp((-Math.abs(push) * PULL) / MOST))
 
 function scrollerAt(from: Element | null, axis: 'x' | 'y', delta: number): HTMLElement | null {
@@ -21,7 +30,7 @@ function scrollerAt(from: Element | null, axis: 'x' | 'y', delta: number): HTMLE
     const overflow = axis === 'y' ? style.overflowY : style.overflowX
     const room = axis === 'y' ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth
     if (!/auto|scroll/.test(overflow) || room < 2) continue
-    const at = axis === 'y' ? el.scrollTop : el.scrollLeft
+    const at = axis === 'y' ? heading.get(el)?.() ?? el.scrollTop : el.scrollLeft
     // A scroller that can still move this way takes the push itself; only one at its end stretches.
     if (delta < 0 ? at > 0.5 : at < room - 0.5) return null
     return el

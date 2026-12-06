@@ -1196,7 +1196,7 @@ function RemindChoices({ value, onSave, allDay = false, start, task = false }: {
   const custom = value !== null && !choices.some(([minutes]) => minutes === value)
   return (
     <>
-      <div data-remind-choices className="grid grid-cols-4 gap-1 p-1">
+      <div data-remind-choices className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
         {choices.map(([minutes, label]) => (
           <Button key={label} variant={value === minutes ? 'secondary' : 'ghost'} size="sm" className={plan} data-remind={minutes ?? 'none'} onClick={() => value !== minutes && onSave(minutes)}>{label}</Button>
         ))}

@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
-import { PRIORITY_TINT, running, setSpan, spanOf, standsIn, taskName } from '@/lib/tasks'
+import { PRIORITY_TINT, running, setSpan, spanOf, spanWords, standsIn, taskName } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -2011,7 +2011,7 @@ function TaskBar({ one, day, ends, named, month = false, span: across, onOpen, o
   const [first, last] = firstLast(one)
   return (
     <RowMenu items={menu}>
-      <Tip label={`${one.title}, ${dayjs(first).format('ddd D MMM')} to ${dayjs(last).format('ddd D MMM')}`}>
+      <Tip label={`${one.title}, ${spanWords(first, last)}`}>
       <button type="button" data-cal-task-bar={task.id} data-cal-bar-first={first} data-cal-bar-last={last}
         onPointerDown={(event) => !(event.target as Element).closest('[data-cal-bar-end], [data-cal-tick]') && onCarry(event, one, 'move', day)}
         onClick={(event) => clickOpens(event) && onOpen(task.id, event.currentTarget)}

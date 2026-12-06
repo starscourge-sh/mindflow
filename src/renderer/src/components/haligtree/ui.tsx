@@ -11,6 +11,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
 import { byKeys, EASE, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
+import { heading as bandHeading } from '@/lib/rubber-band'
 import { stepTap } from '@/lib/haptics'
 import { detent, slotTicker } from '@/lib/proximity'
 import { Arrow } from './marks'
@@ -2285,6 +2286,8 @@ export function useSmooth(box: HTMLElement | null): void {
       virtualScroll: () => wrapper.style.overflowY !== 'hidden' })
     // Anything that moves this box itself goes through Lenis, or the two fight.
     smooth.set(wrapper, lenis)
+    // The rubber band at its ends reads where it is heading, not where it has eased to so far (lib/rubber-band.ts).
+    bandHeading.set(wrapper, () => lenis.targetScroll)
     // Ticks only while a glide is under way. The box and the glow keep running
     // while hidden (they never throttle), so a loop that never stops would
     // spend every frame of the day on a window nobody can see.
@@ -2309,6 +2312,7 @@ export function useSmooth(box: HTMLElement | null): void {
       off()
       cancelAnimationFrame(frame)
       smooth.delete(wrapper)
+      bandHeading.delete(wrapper)
       lenis.destroy()
     }
   }, [box, plain])

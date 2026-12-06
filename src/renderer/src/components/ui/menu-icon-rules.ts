@@ -7,7 +7,7 @@ import {
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
   Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
-  ShieldCheck, Smile, Snowflake, Sparkles, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
+  ShieldCheck, Smile, Snowflake, Sparkles, Sprout, SquareCheck, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, Frame, type LucideIcon
 } from 'lucide-react'
 /** The projects' own cabinet, named here and drawn by menu-icon.tsx: its drawing (components/ui/icons.tsx) is not
@@ -21,6 +21,15 @@ export const CABINET = 'cabinet'
  * first rule that fits wins, so the narrow ones come before the broad.
  */
 const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
+  // Folding, in every menu, the sidebar's own two (home.tsx's "Fold everything in the sidebar"): chevrons drawn together to
+  // fold, apart to unfold. First, so the thing folded ("all subtasks", "every card") never lends its own drawing (the
+  // owner, 6 Dec: "the app needs to be consistent please").
+  [/^(fold|collapse)\b/i, ChevronsDownUp],
+  [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
+  // "Folder" as a way to group a list: the folder, never the fold's chevrons its first letters once matched.
+  [/^folder$/i, Folder],
+  // Tasks' "Fresh start: every open task into Maybe": a new start growing, never a task's tick.
+  [/^fresh start/i, Sprout],
   [/^painted$/i, Brush],
   // A sticker's own menu (extensions/stickers.tsx): raised over its neighbours, peeled off the note, or its shelf row removed.
   [/^bring forward$/i, ArrowUp],
@@ -443,9 +452,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^take it down$/i, PinOff],
   [/^all stickies$/i, Layers],
   [/^put stickies back/i, Undo2],
-  [/^fold every card/i, Minimize2],
   [/^keep open$/i, Pin],
-  [/^open the cards it folded/i, Maximize2],
   [/card/i, StickyNote],
   [/sticky|desktop|^stick all/i, StickyNote],
   // Pages and places.
@@ -479,8 +486,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/compact|shrink/i, Minimize2],
   [/^board|board view|as a board/i, SquareKanban],
   [/page width|width/i, ChevronsUpDown],
-  [/^fold|^collapse/i, ChevronsDownUp],
-  [/^unfold|^expand/i, ChevronsUpDown],
   [/^search|^find/i, Search],
   [/^tidy|^sweep/i, WandSparkles],
   [/^two at random|random|shuffle/i, Dice5],

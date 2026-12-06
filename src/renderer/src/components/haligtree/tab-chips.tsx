@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
+import { still } from '@/lib/motion'
 import { num } from '../../../../main/dates'
 import { DROP_LIT } from './sortable'
 import { Rolling, Tip } from './ui'
@@ -86,13 +87,19 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const [layer, setLayer] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
+    // Its list's own column: beside an open item (Page's `aside`, data-chrome) the switch belongs to the list and stands
+    // over it, never over the item's page, where it covered "Add a subtask" (the owner, 6 Dec).
+    const list = mark.current?.closest<HTMLElement>('section') ?? null
     setLayer(mark.current?.closest<HTMLElement>('[data-tab-look]') ?? document.body)
     // Centred on its pane.
     const place = (): void => {
-      const r = pane.getBoundingClientRect()
+      const column = list?.hasAttribute('data-chrome') ? list.getBoundingClientRect() : null
+      const whole = pane.getBoundingClientRect()
+      const r = column && column.width ? column : whole
       const wide = document.querySelector<HTMLElement>('[data-float-switch]')?.offsetWidth ?? 0
       const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
-      const left = r.left + r.width / 2
+      // A list column narrower than the switch: it keeps inside its pane, never out over the sidebar.
+      const left = Math.min(Math.max(r.left + r.width / 2, whole.left + wide / 2 + 8), whole.right - wide / 2 - 8)
       let bottom = window.innerHeight - r.bottom + 20
       // Where it would run into "New" (a narrow pane, a long switch like Goals'), it stands just above New instead.
       if (fresh && fresh.width && fresh.left < r.right && left + wide / 2 > fresh.left - 12) bottom = window.innerHeight - fresh.top + 10
@@ -106,6 +113,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     document.documentElement.setAttribute('data-float-room', '')
     const seen = new ResizeObserver(place)
     seen.observe(pane)
+    if (list) seen.observe(list)
     window.addEventListener('resize', place)
     return () => {
       seen.disconnect()
@@ -115,7 +123,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   }, [])
   return (
     <span ref={mark} className="contents">
-      {at && layer && createPortal(<div data-float-switch className="fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)" style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+      {at && layer && createPortal(<div data-float-switch className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }

@@ -1088,7 +1088,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
       <PopoverContent align="end" sideOffset={6} className={`w-80 gap-0 p-2 ${POP_ISLANDS}`} data-reading-panel>
         <div className="mf-panel-names">
           <Island compact title="Page">
-            <div className="grid grid-cols-3 gap-1 p-1">
+            <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               {LOOKS.map((one) => (
                 <button key={one.id} type="button" aria-pressed={look === one.id} data-reading-look={one.id} className={tile(look === one.id)} onClick={() => pick(() => onLook(one.id))}>
                   <span aria-hidden className="grid h-7 w-10 place-items-center rounded-sm border text-[13px] font-medium" style={{ background: PAGE_COLOURS[one.id].background, color: PAGE_COLOURS[one.id].foreground }}>Aa</span>
@@ -1098,7 +1098,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
             </div>
           </Island>
           <Island compact title="Type">
-            <div className="grid grid-cols-4 gap-1 p-1">
+            <div className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
               {FONTS.map((one) => (
                 <button key={one.id} type="button" aria-pressed={reading.font === one.id} data-reading-font={one.id} className={tile(reading.font === one.id)} onClick={() => pick(() => onReading({ font: one.id }))}>
                   <span aria-hidden className="text-[17px] leading-6" style={{ fontFamily: one.id === "app" ? app : one.family ?? undefined, fontStyle: one.id === "book" ? "italic" : undefined }}>Aa</span>
@@ -1114,7 +1114,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
               </div>
             </PanelRow>
             <PanelRow label="Lines">
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1">
                 {SPACINGS.map((one) => (
                   <button key={one.id} type="button" aria-pressed={reading.spacing === one.id} className={tile(reading.spacing === one.id)} onClick={() => pick(() => onReading({ spacing: one.id }))}>
                     <span className="text-[12px] leading-none whitespace-nowrap">{one.label}</span>
@@ -1125,7 +1125,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
           </Island>
           {/* The PDF reader's own three: one long page scrolled, or pages turned one or two at a time. */}
           <Island compact title="Layout">
-            <div className="grid grid-cols-3 gap-1 p-1">
+            <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               <button type="button" aria-pressed={reading.scroll} data-reading-scroll="" className={tile(reading.scroll)} onClick={() => pick(() => onReading({ scroll: true }))}>
                 <span aria-hidden className="flex h-6 flex-col items-center gap-0.5 overflow-hidden">
                   <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
