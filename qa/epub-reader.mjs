@@ -88,12 +88,23 @@ try {
     }
     return NaN
   }
-  const before = await fableTop()
+  // Read once the page rests: ← glides back for a moment after the bar has already changed, and a read taken mid-glide
+  // counted that glide against the swipes (149px where they moved 630).
+  const resting = async () => {
+    let was = await fableTop()
+    for (let n = 0; n < 30; n++) {
+      await h.waitForTimeout(100)
+      const now = await fableTop()
+      if (Math.abs(now - was) < 1) return now
+      was = now
+    }
+    return was
+  }
+  const before = await resting()
   const swipe = async (deltas) => { for (const d of deltas) (await h.mouse.wheel(0, d), await h.waitForTimeout(16)) }
   await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7])
   await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7, 5, 3, 2, 1, 1])
-  await h.waitForTimeout(600)
-  const after = await fableTop()
+  const after = await resting()
   check('two quick swipes scroll on down the book', before - after > 400, `the words moved up ${Math.round(before - after)}px`)
   // A first-timer clicks near a page's edge, maybe to start picking words there: nothing moves.
   const sheetNow = await h.locator('[data-epub-pages]').boundingBox()
