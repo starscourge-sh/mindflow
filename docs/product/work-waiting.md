@@ -30,6 +30,28 @@ work) · **needs your OK** · **on ice**.
    left the Inbox; Home hid it because it hid every note not 'open', and a note in a folder is 'filed'. **Done 7 Dec**:
    Home keeps filed notes; quick capture shows its Recent tab from the start; box-task-parity steps.
 
+## From the other session, 7 Dec (bugs that slip through, and its loose ends)
+
+Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
+second of typing", "⇧ plus ⌥ on a click"); the box's draft is saved or cleared from 10 places in App.tsx; the baseline
+is red (the every-screen sweep fails 115 checks, citations times out), so a new failure looks like noise; and things
+were called done before the owner tried them (force click, gg/G, the EPUB fix; item 215 left on "waiting" once fixed).
+
+Hardening round (proposed, waiting on the owner's go):
+1. Stop new features for one round.
+2. Get the baseline all green: fix each red test or delete it.
+3. A few rule tests that hammer timing and keys: "kept once" (send at 0, 100 and 500 ms after typing), "every modifier
+   on every click", "every archived thing leaves every list".
+4. The owner tries each fix before it is marked done.
+
+Loose ends:
+- Sources: people whose notes are all archived vanish from Sources, and the Archive page has no people, so "goes into
+  the Archive with them" overstates it. They come back when a quote is restored (tested).
+- The box's draft check was never run without the fix, so it is not proven to catch the bug.
+- Citations probe times out waiting for the "Who said it?" field; not traced.
+- "Keep as a quote · Hal AI" took the owner's own thought for someone else's quote; not looked at.
+- Identical words in the box say "Similar to …" where they could say "You kept this already"; not built.
+
 ## Carried from before (never given a go; pick from here)
 
 - A pass over every menu and popover for relevance.
