@@ -804,6 +804,15 @@ const api = {
     return () => heard.off('swipe:phase', relay)
   },
 
+  /** In the main window: a force click (the trackpad's hard press), which a page never hears itself (native/glass.mm). */
+  onForceClick: (listen: () => void): (() => void) => {
+    const relay = (): void => listen()
+    heard.on('force:click', relay)
+    return () => heard.off('force:click', relay)
+  },
+  /** Whether this press is on a thing a force click opens, so the Mac's Look Up keeps away from it. */
+  claimForce: (on: boolean): void => ipcRenderer.send('force:claim', on),
+
   /** Put the window away. It keeps its contents and its place on screen. */
   hideWindow: (): void => ipcRenderer.send('window:hide'),
 

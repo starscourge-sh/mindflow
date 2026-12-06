@@ -111,7 +111,7 @@ import { registerStudyAi, registerUnderstand } from './understand'
 import { registerServices, whenFilesSent } from './services'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { glassShapes, nonActivating, registerGlass, stationary, watchScroll } from './glass'
+import { glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
@@ -2916,6 +2916,11 @@ function makeHome(): BrowserWindow {
   const number = Number(sideways.getMediaSourceId().split(':')[1])
   watchScroll((kind, windowNumber) => {
     if (!sideways.isDestroyed() && windowNumber === number) sideways.webContents.send('swipe:phase', kind)
+  })
+  // A force click on a thing opens it over the page (over-page.tsx), as Safari's opens a link's preview. The page
+  // hears no force click, so the Mac's pressure events say it (native/glass.mm).
+  watchForce((windowNumber) => {
+    if (!sideways.isDestroyed() && windowNumber === number) sideways.webContents.send('force:click')
   })
   // Its place said again once made: a window made before it is shown can be
   // put in the middle of the screen instead of where it was asked to be.
@@ -5851,6 +5856,8 @@ const twelveHour = (): boolean => (twelve ??= macTwelveHour())
 // for a window whose process was somehow started without them. (A test run's quiet is read from its own flags.)
 process.env.HALIGTREE_BOOK_HERE = here()
 ipcMain.on('clock:twelve', (event) => void (event.returnValue = twelveHour()))
+// The main window's press is on a thing a force click opens (over-page.tsx): its force click is kept from Look Up.
+ipcMain.on('force:claim', (event, on: boolean) => void (event.sender === home?.webContents && claimForce(!!on)))
 ipcMain.on('book:here', (event) => void (event.returnValue = here()))
 // The welcome's first sound plays as it arrives, before anything has been clicked (renderer's lib/sound.ts, ambience).
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')

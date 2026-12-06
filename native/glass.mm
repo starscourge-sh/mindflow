@@ -165,6 +165,62 @@ static napi_value WatchScroll(napi_env env, napi_callback_info info) {
   return nothing;
 }
 
+// A force click (the trackpad's hard press, as Finder and Safari use it): Chromium gives a page no word of it, only
+// the Mac's own Look Up. The pressure NSEvent's stage goes to 2 when a click turns into a force click.
+//   watchForce(listen)   listen(windowNumber): once per force click, before the button is let go.
+//   claimForce(on)       true while the press is on a thing a force click opens (the renderer says so on pointerdown):
+//                        that press's force click is kept from the Mac's Look Up, so the two never open together. On
+//                        words anywhere else Look Up stays as it was.
+static napi_threadsafe_function forceListener = NULL;
+static id forceMonitor = nil;
+static NSInteger forceStage = 0;
+static BOOL forceClaimed = NO;
+
+static void CallForce(napi_env env, napi_value js, void *context, void *data) {
+  NSNumber *number = (__bridge_transfer NSNumber *)data;
+  if (!env) return;
+  napi_value arg, global;
+  napi_create_double(env, number.doubleValue, &arg);
+  napi_get_global(env, &global);
+  napi_call_function(env, global, js, 1, &arg, NULL);
+}
+
+// As StopScroll: the monitor goes before Node frees the function it calls.
+static void StopForce(void *) {
+  if (forceMonitor) [NSEvent removeMonitor:forceMonitor];
+  forceMonitor = nil;
+  forceListener = NULL;
+}
+
+static napi_value WatchForce(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], nothing, name;
+  napi_get_undefined(env, &nothing);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1 || forceMonitor) return nothing;
+  napi_create_string_utf8(env, "force", NAPI_AUTO_LENGTH, &name);
+  if (napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, CallForce, &forceListener) != napi_ok) return nothing;
+  napi_unref_threadsafe_function(env, forceListener);
+  forceMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskPressure handler:^NSEvent *(NSEvent *event) {
+    NSInteger was = forceStage;
+    forceStage = event.stage;
+    if (was < 2 && event.stage >= 2 && forceListener) napi_call_threadsafe_function(forceListener, (__bridge_retained void *)@(event.windowNumber), napi_tsfn_nonblocking);
+    // Look Up runs from the stage going to 2 (Chromium's pressureChangeWithEvent:): a claimed press keeps it away.
+    return forceClaimed && event.stage >= 2 ? nil : event;
+  }];
+  napi_add_env_cleanup_hook(env, StopForce, NULL);
+  return nothing;
+}
+
+static napi_value ClaimForce(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], nothing;
+  bool on = false;
+  napi_get_undefined(env, &nothing);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) == napi_ok && argc > 0) napi_get_value_bool(env, argv[0], &on);
+  forceClaimed = on;
+  return nothing;
+}
+
 // Electron's panel (type: 'panel') only says it is non-activating: its styleMask getter adds
 // NSWindowStyleMaskNonactivatingPanel, but its setter never passes the mask on to NSPanel, and NSPanel tells the window
 // server through that setter alone. So the window server was never told (_preventsActivation read NO), and quick capture
@@ -481,6 +537,8 @@ NAPI_MODULE_INIT() {
   if (napi_create_function(env, "watchInUse", NAPI_AUTO_LENGTH, WatchInUse, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "watchInUse", fn);
   if (napi_create_function(env, "ours", NAPI_AUTO_LENGTH, IsOurs, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "ours", fn);
   if (napi_create_function(env, "watchScroll", NAPI_AUTO_LENGTH, WatchScroll, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "watchScroll", fn);
+  if (napi_create_function(env, "watchForce", NAPI_AUTO_LENGTH, WatchForce, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "watchForce", fn);
+  if (napi_create_function(env, "claimForce", NAPI_AUTO_LENGTH, ClaimForce, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "claimForce", fn);
   if (napi_create_function(env, "glass", NAPI_AUTO_LENGTH, Glass, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glass", fn);
   if (napi_create_function(env, "nonActivating", NAPI_AUTO_LENGTH, NonActivating, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "nonActivating", fn);
   if (napi_create_function(env, "stationary", NAPI_AUTO_LENGTH, Stationary, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "stationary", fn);

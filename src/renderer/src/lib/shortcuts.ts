@@ -53,7 +53,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌥⌘\\', does: 'Split: a new side to the right, searching for what to open (Esc closes it while empty)', where: 'Main window' },
   { group: 'Getting around', keys: '⌘', does: 'A link, tag, time or page in a note opens on a plain click; ⌘-click opens it in a new tab, in a note’s own window a window of its own (to edit a link, click beside it, arrow in, or right-click and “Edit link”)', where: 'Both windows' },
   { group: 'Getting around', keys: '⌥', does: '⌥-click a link, row or card: open it to the side, as a new tab in the split to the right', where: 'Main window' },
-  { group: 'Getting around', keys: '⇧⌥', does: '⇧⌥-click a row, card or link: open it over the page, in a panel with the page still around it (Esc or a click outside puts it away)', where: 'Main window' },
+  { group: 'Getting around', keys: '⇧⌥', does: '⇧⌥-click, or force click on the trackpad, a row, card or link: open it over the page, in a panel with the page still around it (Esc or a click outside puts it away)', where: 'Main window' },
   { group: 'Getting around', keys: 'Space', does: 'On a list: open the row the keys are on over the page, as Quick Look does; Space again puts it away', where: 'Main window' },
   { group: 'Getting around', keys: '⌥↵', does: 'In search: open the result to the side', where: 'Main window' },
   { group: 'Getting around', keys: '⇧↵', does: 'In search: open the top result, wherever the highlight is', where: 'Both windows' },

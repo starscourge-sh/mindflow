@@ -11,6 +11,9 @@ import glassFile from '../../resources/glass.node?asset&asarUnpack'
 let glassy: ((handle: Buffer, dark: boolean, shapes: number[][]) => void) | null | undefined
 type Watch = (listen: (kind: 'began' | 'ended', windowNumber: number) => void) => void
 let watcher: Watch | null = null
+type Force = (listen: (windowNumber: number) => void) => void
+let forcer: Force | null = null
+let claimer: ((on: boolean) => void) | null = null
 let stayBehind: ((handle: Buffer) => boolean) | null = null
 let stayPut: ((handle: Buffer) => boolean) | null = null
 /** What the Mac's own spellchecker says of a word where it stands in its text (native/glass.mm `spell`). */
@@ -25,7 +28,7 @@ let mirroring: (() => boolean) | null = null
 function load(): typeof glassy {
   if (glassy !== undefined || process.platform !== 'darwin') return glassy ?? null
   try {
-    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean } }
+    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void } }
     process.dlopen(module, glassFile)
     speller = module.exports.spell ?? null
     learner = module.exports.learn ?? null
@@ -33,6 +36,8 @@ function load(): typeof glassy {
     mirroring = module.exports.mirrored ?? null
     glassy = module.exports.glass ?? null
     watcher = module.exports.watchScroll ?? null
+    forcer = module.exports.watchForce ?? null
+    claimer = module.exports.claimForce ?? null
     stayBehind = module.exports.nonActivating ?? null
     stayPut = module.exports.stationary ?? null
   } catch {
@@ -48,6 +53,23 @@ export function watchScroll(listen: Parameters<Watch>[0]): void {
   if (!watcher) return
   if (!scrollListeners.length) watcher((kind, number) => scrollListeners.forEach((one) => one(kind, number)))
   scrollListeners.push(listen)
+}
+
+/**
+ * A force click (the trackpad's hard press) in a window of this app, from the Mac's pressure events (native/glass.mm):
+ * Chromium tells a page nothing of it. `claimForce` says the press is on a thing a force click opens, so the Mac's
+ * Look Up stays away from that one press.
+ */
+const forceListeners: Parameters<Force>[0][] = []
+export function watchForce(listen: (windowNumber: number) => void): void {
+  load()
+  if (!forcer) return
+  if (!forceListeners.length) forcer((number) => forceListeners.forEach((one) => one(number)))
+  forceListeners.push(listen)
+}
+export function claimForce(on: boolean): void {
+  load()
+  claimer?.(on)
 }
 
 /**
