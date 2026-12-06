@@ -137,10 +137,62 @@ try {
   await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await h.mouse.down()
   await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('force:click'))
-  await wait(150)
+  // Held past 700 ms, as a person's hard press is: no menu comes up (a press the page read as a finger on a touch
+  // screen opened the card's menu after 700 ms, which then made the next click close the panel).
+  await wait(1000)
+  const menus = await h.locator('[role="menu"]').count()
   await h.mouse.up(); await wait(1200)
   const homeStill = await h.locator('[data-page="home"]').count()
   check('A force click on a Home card opens it over the page, and Home stays under it', (await inPanel()) === tileId && homeStill > 0, JSON.stringify({ inPanel: await inPanel(), tileId, homeStill }))
+  check('A held force click opens no menu over the panel', menus === 0, JSON.stringify({ menus }))
+  // And a click inside the panel then leaves it open.
+  await h.locator(`${PANEL} .ProseMirror`).first().click().catch(() => {}); await wait(500)
+  check('A click inside the panel after a force click leaves it open', (await open()) === 1, JSON.stringify({ open: await open() }))
+  // The owner, 6 Dec ("should keep being able to open a book a specific seeked pages"): a force click on a book's cover
+  // in Continue reading opens it at the very page ⇧⌥-click does (the cover's own page, as it shows under the pointer).
+  // A book of 5 pages, read to page 3, so Continue reading shows it.
+  const pages = 5
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i * 2} 0 R`).join(' ')}] /Count ${pages} >>`]
+  for (let i = 0; i < pages; i++) {
+    const stream = `BT /F1 40 Tf 60 300 Td (Page ${i + 1}) Tj ET`
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 420] /Contents ${4 + i * 2} 0 R /Resources << /Font << /F1 ${3 + pages * 2} 0 R >> >> >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
+  }
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+  let pdf = '%PDF-1.4\n'
+  const offsets = []
+  objects.forEach((body, i) => (offsets.push(pdf.length), (pdf += `${i + 1} 0 obj\n${body}\nendobj\n`)))
+  const xref = pdf.length
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  const bookSrc = await h.evaluate((bytes) => window.api.saveFile('Five Pages.pdf', new Uint8Array(bytes)), [...Buffer.from(pdf)])
+  await h.evaluate((src) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Reading Five Pages' }] }, { type: 'attachment', attrs: { src, name: 'Five Pages.pdf', size: 900 } }] } }), bookSrc)
+  await v('pdf:read', bookSrc, 3, pages)
+  if (await open()) { await h.keyboard.press('Escape'); await wait(400) }
+  await c.go('media'); await c.go('home'); await wait(2000)
+  const cover = h.locator('[data-reading-row] [data-drag-open^="pdf:"]').first()
+  check('The book read to page 3 shows in Continue reading', (await cover.count()) > 0)
+  if (await cover.count()) {
+    // The page the panel's reader is on: its page box (the book's own page number), once the book is drawn.
+    const herePage = async () => {
+      await h.waitForSelector(`${PANEL} .pdf-reader-page input`, { timeout: 15000 }).catch(() => {})
+      await wait(800)
+      return h.evaluate((p) => document.querySelector(`${p} .pdf-reader-page input`)?.value ?? null, PANEL)
+    }
+    await cover.scrollIntoViewIfNeeded()
+    const cb = await cover.boundingBox()
+    const mid = { x: cb.x + cb.width / 2, y: cb.y + cb.height / 3 }
+    await h.mouse.move(mid.x, mid.y); await wait(400)
+    await h.keyboard.down('Shift'); await h.keyboard.down('Alt'); await h.mouse.click(mid.x, mid.y); await h.keyboard.up('Alt'); await h.keyboard.up('Shift')
+    const byKeys = await herePage()
+    await h.keyboard.press('Escape'); await wait(600)
+    await h.mouse.move(mid.x, mid.y); await wait(400)
+    await h.mouse.down()
+    await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('force:click'))
+    await wait(1000)
+    const coverMenus = await h.locator('[role="menu"]').count()
+    await h.mouse.up()
+    const byForce = await herePage()
+    check('A force click on a book cover opens it over the page at the page ⇧⌥-click does, with no menu', (await open()) === 1 && byKeys !== null && byKeys === byForce && coverMenus === 0, JSON.stringify({ byKeys, byForce, coverMenus, open: await open() }))
+  }
   await h.keyboard.press('Escape'); await wait(400)
 
   check('no page errors', !errors.filter((one) => !/ResizeObserver|net::|ERR_/.test(one)).length, errors.slice(0, 3).join(' | '))

@@ -112,6 +112,18 @@ if (typeof window !== 'undefined') {
 }
 export const asideClick = (): boolean => armed === 'aside'
 /** The press of a ⇧⌥-click now being answered, used up in the asking: it opens over the page, not to the side. */
+/**
+ * The next open asked for goes over the page, from `at`, as a ⇧⌥ press on it says: for a force click on a card
+ * (over-page.tsx), which then activates the card so it opens its thing in its own way (a book at the page it shows).
+ */
+export function armOver(at: Element): void {
+  over = at
+  armed = 'aside'
+  clearTimeout(disarm)
+  disarm = setTimeout(() => void ((armed = null), (over = null)), 1500)
+}
+/** Whether the open now being answered was asked to go somewhere else (over the page, to the side, a new tab). */
+export const goingElsewhere = (): boolean => armed !== null
 export const takeOver = (): Element | null => {
   const was = over
   over = null

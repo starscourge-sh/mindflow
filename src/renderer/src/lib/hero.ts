@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
 import { byKeys, still } from './motion'
+import { goingElsewhere } from './split'
 
 /**
  * Something clicked grows into what it opens, and shrinks back into its place
@@ -227,7 +228,9 @@ export function heroOpen(from: HeroFrom, run: () => void, to: () => Element | nu
   const click = from && !(from instanceof Element) && !(from instanceof DOMRect) ? from : null
   const el = from instanceof Element ? from : click?.currentTarget instanceof Element ? click.currentTarget : null
   const rect = from instanceof DOMRect ? from : null
-  const plain = !may() || (click && (click.metaKey || click.altKey || click.shiftKey || click.ctrlKey)) || (!rect && !(el?.isConnected && seen(el)))
+  // Not grown into this page when it is going somewhere else: a click with ⌘ or ⌥ says so itself; a force click asks
+  // through split.ts (armOver) with no keys held, and the grow then outlived the ask, so it opened here instead.
+  const plain = !may() || goingElsewhere() || (click && (click.metaKey || click.altKey || click.shiftKey || click.ctrlKey)) || (!rect && !(el?.isConnected && seen(el)))
   if (plain) return void ((opened = null), flying?.skip(), run())
   const small = rect ?? el!.getBoundingClientRect()
   opened = { key: el ? keyOf(el) : null, rect: small }

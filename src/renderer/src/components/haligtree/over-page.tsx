@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Columns2, Maximize2, RotateCw, X } from 'luc
 import { chime } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
 import { OVER, fitsOver, openOver, overTake, type OverAsk } from '@/lib/over-page'
-import { openAside, openNewTab, takeOver } from '@/lib/split'
+import { armOver, openAside, openNewTab, takeOver } from '@/lib/split'
 import { follow } from '@/lib/capture-links'
 import { haligtree, useLive, type ItemFull } from '@/lib/haligtree'
 import { TASK_PAGES } from './places'
@@ -257,55 +257,33 @@ export function OverPage({ nameOf, openMain }: {
   // is let go, is then kept from opening it in the pane as well.
   useEffect(() => {
     let down: ReturnType<typeof rowThing> = null
+    // A card that opens its thing in its own way (data-drag-open: Home's tiles, a book's cover, which opens at the page
+    // it shows as you hover). A force click on it does what ⇧⌥-click does: the next open is asked to go over the page
+    // (split.ts armOver, as a ⇧⌥ press arms it), and the card is activated, as Enter on it would, to open itself.
+    let card: HTMLElement | null = null
     let claimed = false
     let forced = false
-    // A card that opens its thing in its own way (Home's tiles and covers, a shelf's book: data-drag-open) and opens
-    // over the page on ⇧⌥-click: a force click on it is that ⇧⌥-click, so the two never differ (the owner, 6 Dec: "why
-    // do i have to keep complaininng about the inability to open little hali on the home page").
-    let card: Element | null = null
-    let at = { clientX: 0, clientY: 0 }
     const plain = (event: PointerEvent): void => {
-      if (!event.isTrusted) return
       forced = false
-      pressing = true
       const bare = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
       down = bare ? rowThing(event.target) : null
-      card = bare && !down && event.target instanceof Element && !event.target.closest('[role="dialog"]') ? event.target.closest('[data-drag-open]') : null
-      if (card && !fitsOver(card.getAttribute('data-drag-open')?.split(':')[0] ?? '')) card = null
-      at = { clientX: event.clientX, clientY: event.clientY }
-      const claim = !!down || !!card
-      if (claim !== claimed) window.api.claimForce?.((claimed = claim))
+      card = bare && !down && event.target instanceof Element ? event.target.closest<HTMLElement>('[data-drag-open]') : null
+      if (card && !fitsOver(card.dataset.dragOpen?.split(':')[0] ?? '')) card = null
+      if (!!(down || card) !== claimed) window.api.claimForce?.((claimed = !!(down || card)))
     }
-    // One force press opens one thing: its own click when the button comes up, and any menu the Mac asks for on the
-    // same press (a hard press can come with a right-click), are kept from opening something else as well.
-    let pressing = false
     const eat = (event: MouseEvent): void => {
+      // Only the press's own click, when the button comes up; never the card's activation below.
       if (!forced || !event.isTrusted) return
-      if (event.type === 'click') forced = pressing
+      forced = false
       event.preventDefault()
       event.stopPropagation()
-    }
-    // The press over: the claim let go a moment later (Look Up elsewhere is the Mac's again), and so is the guard.
-    const up = (event: PointerEvent): void => {
-      if (!event.isTrusted) return
-      pressing = false
-      setTimeout(() => {
-        if (pressing) return
-        forced = false
-        if (claimed) window.api.claimForce?.((claimed = false))
-      }, 300)
     }
     const off = window.api.onForceClick?.(() => {
       const found = down
       if (!found && card?.isConnected) {
-        const press = { bubbles: true, cancelable: true, composed: true, button: 0, shiftKey: true, altKey: true, ...at }
-        const on = card
-        on.dispatchEvent(new PointerEvent('pointerdown', press))
-        on.dispatchEvent(new MouseEvent('mousedown', press))
-        on.dispatchEvent(new MouseEvent('mouseup', press))
-        on.dispatchEvent(new MouseEvent('click', press))
         forced = true
-        return
+        armOver(card)
+        return card.click()
       }
       if (!found || !found.row.isConnected) return
       forced = true
@@ -313,10 +291,8 @@ export function OverPage({ nameOf, openMain }: {
       openOver(found.type, found.id, found.row)
     })
     window.addEventListener('pointerdown', plain, true)
-    window.addEventListener('pointerup', up, true)
     window.addEventListener('click', eat, true)
-    window.addEventListener('contextmenu', eat, true)
-    return () => (off?.(), window.removeEventListener('pointerdown', plain, true), window.removeEventListener('pointerup', up, true), window.removeEventListener('click', eat, true), window.removeEventListener('contextmenu', eat, true))
+    return () => (off?.(), window.removeEventListener('pointerdown', plain, true), window.removeEventListener('click', eat, true))
   }, [])
 
   useEffect(() => {
