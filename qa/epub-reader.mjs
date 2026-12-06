@@ -102,6 +102,15 @@ try {
   await h.keyboard.press('ArrowLeft')
   await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) < was, turned, { timeout: 5000 }).catch(() => {})
   check('← turns it back', (await pageNow()) < turned, `p. ${await pageNow()}`)
+  // A power user on keys (the owner, 6 Dec: "doesnt normal pdf reader support gg and G navigation?"): G to the book's
+  // last page, g g back to its first, as in the PDF reader. The last page is the bar's count as it is now.
+  const last = await h.evaluate(() => Number((/of ([\d,]+)/.exec(document.querySelector('.epub-reader-page')?.textContent ?? '')?.[1] ?? '0').replace(/,/g, '')))
+  await h.keyboard.press('Shift+G')
+  await h.waitForFunction((to) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) >= to, last, { timeout: 5000 }).catch(() => {})
+  check('G goes to the book\'s last page', last > 1 && (await pageNow()) === last, `p. ${await pageNow()} of ${last}`)
+  await h.keyboard.press('g'); await h.keyboard.press('g')
+  await h.waitForFunction(() => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) === 1, null, { timeout: 5000 }).catch(() => {})
+  check('g g goes back to its first', (await pageNow()) === 1, `p. ${await pageNow()}`)
   // The owner, 6 Dec: "keep consistency with pdf reader". The book is one long page, scrolled as a PDF is: two quick
   // swipes of two fingers (the second starting inside the first one's momentum, as a trackpad sends it) move the words
   // up the screen by as much as the fingers moved, where a swipe used to turn a page or do nothing. The first fable's

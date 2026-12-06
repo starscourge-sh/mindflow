@@ -6,7 +6,7 @@ import { Button } from "@/components/tiptap-ui-primitive/button"
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { FitActions, Island, POP_ISLANDS, PanelRow } from "@/components/haligtree/ui"
+import { FitActions, Island, POP_ISLANDS, PanelRow, listEnd } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
 import { chapterTitle } from "@/lib/clean-title"
@@ -930,11 +930,24 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   // The keys, wherever the focus is (the book's own page, or the reader round it): the page turns, Find, and the picked words' keys.
   const keyNow = useRef<(event: KeyboardEvent) => void>(() => undefined)
   keyNow.current = (event: KeyboardEvent): void => {
+    // Asked before anything turns the key away, so the first g of a pair is heard (ui.tsx listEnd).
+    const end = listEnd(event)
     if (event.defaultPrevented || !keysHere(pane)) return
     if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return
     if (event.metaKey && !event.shiftKey && event.key === "f") return void (event.preventDefault(), openFind())
     if (pickedNow.current && readKey(event, actions)) return void event.preventDefault()
     if (event.metaKey || event.ctrlKey || event.altKey) return
+    // g g and G: the book's first page and its last, as in the PDF reader, a web page and every list (the owner, 6 Dec:
+    // "doesnt normal pdf reader support gg and G navigation?", asked in a book).
+    // Before the book's pages are counted (the first seconds a book is open at a size), by its share: its very start
+    // or end. Asked only once counted, G did nothing in those seconds, the bar still showing foliate's guess.
+    if (end) {
+      event.preventDefault()
+      if (!pages) return void view.current?.goToFraction(end === "first" ? 0 : 1)
+      const to = end === "first" ? 1 : pages
+      if (to === page) return chime("nope")
+      return goToPage(to)
+    }
     const way = event.key === "ArrowRight" || event.key === "PageDown" || (event.key === " " && !event.shiftKey) ? 1 : event.key === "ArrowLeft" || event.key === "PageUp" || (event.key === " " && event.shiftKey) ? -1 : 0
     // Scrolled, ↓ and ↑ move a few lines, as in any page that scrolls.
     const line = reading.scroll && (event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0)
