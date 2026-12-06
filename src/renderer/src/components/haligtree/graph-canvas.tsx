@@ -614,10 +614,10 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
     let reach = 1
     // Each name at rest as it is drawn: how far shown (0 to 1) and whether it is wanted, and its box beside its dot
     // in screen pixels, where it is drawn (`rel`) and where it is going (`goal`). Kept from frame to frame, so a
-    // name fades in and out and glides, never blinks or hops. `leaving`: the boxes of names on their way out.
+    // name fades in and out and glides, never blinks or hops. `standing`: the boxes of every name on the map last frame.
     const sayings = new Map<Dot, Saying>()
     let saidAt = 0, namesMoving = false
-    let leaving: { dot: Dot; box: number[] }[] = []
+    let standing: { dot: Dot; box: number[] }[] = []
     // How far the replay has come, in dots, and each dot's place in it.
     let cut = replayAt.current
     const rank = new Map(replayOrder(dots).map((dot, at) => [dot as Dot, at]))
@@ -1117,8 +1117,10 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           const free = (blocks: (other: Dot) => boolean) => (full: number[]): boolean => {
             const box = slack ? [full[0] + slack, full[1] + slack, full[2] - slack, full[3] - slack] : full
             return !taken.some((one) => one.dot !== dot && (!lead || one.dot === shown) && overlaps(box, one.box)) &&
-            // A name on its way out still holds its place until it has gone: one coming in waits, never overlaps it.
-            (!!shown || lead || dot.type === 'tag' || !leaving.some((one) => one.dot !== dot && overlaps(box, one.box))) &&
+            // A name on the map holds its place, on its way out until it has gone: one coming in, or one moving off its
+            // own spot, waits rather than landing on it. A name placed later in the frame was pushed off by a busier one
+            // moving onto it, and came back as that one moved home: n080 came, went and came again in one slow zoom.
+            (!!shown || lead || dot.type === 'tag' || !standing.some((one) => one.dot !== dot && overlaps(box, one.box))) &&
             !lines.some((one) => one.dot !== dot && crosses(one.line, box)) &&
             // A name cut off by the frame's edge is left out on a small map.
             !(small && (box[0] < frame[0] || box[2] > frame[2] || box[1] < frame[1] || box[3] > frame[3])) &&
@@ -1230,7 +1232,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
             const box = one.rel.map((value, i) => (i % 2 ? dot.y! : dot.x!) + (value + (i % 2 ? drift : 0)) / view.k)
             paintName(dot, box, one.words, one.leader, one.pill, strength * shade * (growing ? seen(dot, now) : 1) * got(dot), false)
           }
-          leaving = [...sayings].filter(([, one]) => !one.want || one.misses > 0).map(([dot, one]) => ({ dot, box: one.rel.map((value, i) => (i % 2 ? dot.y! : dot.x!) + value / view.k) }))
+          standing = [...sayings].map(([dot, one]) => ({ dot, box: one.rel.map((value, i) => (i % 2 ? dot.y! : dot.x!) + value / view.k) }))
           shownNames.current = Object.fromEntries([...sayings].map(([dot, one]) => [dot.id, Math.round((1 - (1 - one.v) ** 2) * 1000) / 1000]))
         }
         if (!shown) crossedAtRest.current = lines.flatMap((one) => taken.slice(firstName).filter((other) => other.dot !== one.dot && crosses(one.line, other.box)).map((other) => `${titleOf(one.dot)} > ${titleOf(other.dot)}`))
