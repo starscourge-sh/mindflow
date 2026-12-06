@@ -174,7 +174,11 @@ function tameColours(doc: Document, look: keyof typeof PAGE_COLOURS): void {
 /** The reader's page layout, the same for the open book and the one laid out out of sight to count the contents. */
 function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_COLOURS): void {
   r.setAttribute("max-column-count", String(reading.pages))
-  r.setAttribute("max-inline-size", "640px")
+  // Each page fills its half of the sheet, as Apple Books lays it: a line kept to a comfortable length only once a
+  // page would pass 1,000px (a very wide window), where 640px left a third of a wide sheet empty.
+  r.setAttribute("max-inline-size", "1000px")
+  // Two pages side by side (when asked for) once each can be 440px wide.
+  r.setAttribute("min-inline-size", "440px")
   r.setAttribute("gap", "6%")
   r.setAttribute("margin", "44px")
   r.setStyles(bookCss(reading, look))

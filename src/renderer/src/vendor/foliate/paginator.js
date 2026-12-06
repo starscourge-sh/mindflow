@@ -417,7 +417,7 @@ class View {
 export class Paginator extends HTMLElement {
     static observedAttributes = [
         'flow', 'gap', 'margin',
-        'max-inline-size', 'max-block-size', 'max-column-count',
+        'max-inline-size', 'max-block-size', 'max-column-count', 'min-inline-size',
     ]
     #root = this.attachShadow({ mode: 'closed' })
     #observer = new ResizeObserver(() => this.render())
@@ -631,6 +631,7 @@ export class Paginator extends HTMLElement {
                 this.render()
                 break
             case 'max-inline-size':
+            case 'min-inline-size':
                 // needs explicit `render()` as it doesn't necessarily resize
                 this.#top.style.setProperty('--_' + name, value)
                 this.render()
@@ -742,7 +743,10 @@ export class Paginator extends HTMLElement {
             return { flow, margin, gap, columnWidth }
         }
 
-        const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
+        // Haligtree: wide pages, yet two side by side once each can be `min-inline-size` wide: a cap of 1,000px alone
+        // would set one page 1,900px wide.
+        const minInlineSize = parseFloat(style.getPropertyValue('--_min-inline-size')) || maxInlineSize
+        const divisor = Math.min(maxColumnCount, Math.max(Math.ceil(size / maxInlineSize), Math.floor(size / minInlineSize), 1))
         const columnWidth = vertical ? (size / divisor - margin) : (size / divisor - gap)
         this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
 
