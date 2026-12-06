@@ -34,10 +34,11 @@ and "6 Dec, after midnight").
 - "Rename…" on a note link keeps its field (a closing menu stole its focus) and puts the caret back in the note.
 - The Calendar's probe is two since 6 Dec: qa/cal-add.mjs (making things) and qa/cal-open.mjs (opening and
   changing them); together they went past solo.sh's ten minutes. Each part prints its time.
-- In flight: P, sidebar-looks ribbon
-  right-click, context-menu's sidebar row menu, page-looks' margin source; U, map-motion's two new checks; N,
-  side-folds (sets the Haligtree look itself; first drag never starting on the sandbox). Waiting for a slot: G,
-  flex-rows' new no-flip check never crosses the fit width.
+- Calendar, 6 Dec late: a task over days is one bar across them in Month and the Week/Day all-day lane (drag
+  its middle or its end dot, with Undo); what you just made or dropped on a full Month day takes its first line
+  until you leave the month; every Month count reads "+N more". The Map keeps a name in place while you zoom.
+- Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
+  flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. Nothing in flight.
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
 
 ## State on 4 Dec 2026 (morning)
@@ -173,7 +174,7 @@ Everything below is on main (no side branches held back except the list toolbar)
 - `qa/ctrl-l-stall.mjs` dark typed-* checks and one deck-count check in `qa/deck-counts.mjs`: failing on main for a while.
 
 - 26 Nov: `qa/wrap-book.mjs` "covers no control or notice": at 21:00 on the Journal the month's offer postcard lands over the practice reminder notice when both are up at once (the room between "Versions" and the notice is too short for it). Rare (the offer comes once a month); fix would move notices left of the card while it shows (`--toast-right`).
-- 27 Nov: `qa/side-folds.mjs` on the sandbox (not `+book`): 1 of 5 section drags never starts ("pinned over tags: line none, dragging false"); passes 9/9 on `+book`. `qa/cal-add.mjs`: 1 to 4 fail when the day it picks sits below the month view (probe; a fix that scrolls is on branch a8c8-with-calendar with a calendar change that broke 15 more checks).
+- 27 Nov: `qa/side-folds.mjs` on the sandbox (not `+book`): 1 of 5 section drags never starts ("pinned over tags: line none, dragging false"); passes 9/9 on `+book`.
 - 30 Nov: `qa/powers-claims-c.mjs` stops at its checkback part (Home's “Your answer” field for “Did I sleep better?” never becomes clickable: locator.click timeout); not traced, and not touched by the Maybe change (its later part was updated for Maybe and does not run). `qa/one-drag.mjs` was updated for Maybe but not run this round (it is long).
 - 26 Nov baselines on main: `qa/one-drag.mjs` 10 fail from the Matrix part on (one state left in the window; not traced); `qa/gestures.mjs` 2 Today-page checks; `qa/no-flash.mjs` "open:task" (the Today bar's find field drawn then gone); `qa/tasks-new-top.mjs` "out: … no row of the three lies on it" counted the carried row itself; the probe now leaves the row in the hand out (2 Dec, item 111, not yet run).
 
