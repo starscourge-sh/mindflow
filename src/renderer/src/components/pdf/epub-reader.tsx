@@ -203,8 +203,9 @@ const leadsOf = (count: Count): ((index: number) => number) => {
   const starts = startsOf(count)
   return (index) => (count.columns === 2 ? (starts[index] ?? 0) % 2 : 0)
 }
-// "scroll2": a scrolled page counts from the chapter's very top (its margin in its first page); counts kept the old way are not reused.
-const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll2" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
+// "scroll3": a scrolled chapter's pages are counted by its words (its margins never a page of their own), from its very
+// top; counts kept the old ways are not reused.
+const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll3" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
 const COUNTS = "epub-counts"
 const keptCount = (key: string): Count | null => {
   try {

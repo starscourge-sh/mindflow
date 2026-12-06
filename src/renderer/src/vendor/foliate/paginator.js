@@ -892,7 +892,7 @@ export class Paginator extends HTMLElement {
             // A chapter's pages are a screen tall each, from its top (its margin is the first page's), so a page down
             // from the top lands on page 2 exactly.
             const size = this.size || 1
-            const slots = Math.max(1, Math.ceil((view?.element.offsetHeight ?? 0) / size - 0.01))
+            const slots = this.#slotsOf(view?.element)
             // The page at the top of the screen, as a place is kept and opened again by its first line there: a book
             // left on p. 2 opens on p. 2, and a highlight gone to (put at the top) is on its own page.
             // Scrolled to the book's very end, its last page is the one read (its top may never reach the screen's).
@@ -921,13 +921,20 @@ export class Paginator extends HTMLElement {
         }
         return null
     }
+    /** Haligtree: a chapter's file let go, unless a page still draws it. The book hands each chapter's file out once, to
+     * every page that asks: let go by one, it was gone from all, and a chapter opened from the contents while it was laid
+     * out above or beside the page read came up blank (its file let go as the old page was put away). */
+    #letGo(index) {
+        if (index === this.#index || [this.#side, this.#above, this.#below].some(one => one?.index === index)) return
+        this.sections[index]?.unload?.()
+    }
     #dropSide() {
         const side = this.#side
         if (!side) return
         this.#side = null
         side.view.destroy()
         side.wrap.remove()
-        this.sections[side.index]?.unload?.()
+        this.#letGo(side.index)
         this.dispatchEvent(new CustomEvent('spread'))
     }
     /** The neighbour's page put where it shows: over the empty half of the spread at its page, its own page scrolled to it. */
@@ -960,7 +967,7 @@ export class Paginator extends HTMLElement {
         const section = this.sections[want.index]
         const src = await Promise.resolve(section?.load?.()).catch(() => null)
         if (asked !== this.#sideAsked || !src || !this.#layoutNow) {
-            if (src) section.unload?.()
+            if (src) this.#letGo(want.index)
             return
         }
         const wrap = document.createElement('div')
@@ -1008,7 +1015,7 @@ export class Paginator extends HTMLElement {
             if (key === 'above') this.#container.scrollTop -= one.view.element.offsetHeight
             one.view.destroy()
             one.view.element.remove()
-            this.sections[one.index]?.unload?.()
+            this.#letGo(one.index)
         }
         this.#baseWas = this.#base()
     }
@@ -1031,7 +1038,7 @@ export class Paginator extends HTMLElement {
             const src = await Promise.resolve(section?.load?.()).catch(() => null)
             if (!src) continue
             if (asked !== this.#flowAsked || !this.scrolled || (key === 'above' ? this.#above : this.#below) || !this.#view) {
-                section.unload?.()
+                this.#letGo(index)
                 continue
             }
             const view = new View({ container: this, onExpand: () => this.#neighbourGrew() })
@@ -1095,13 +1102,13 @@ export class Paginator extends HTMLElement {
             const first = this.pageMarks?.(one.index)
             if (!first || !size) continue
             const height = element.offsetHeight
-            const count = Math.max(1, Math.ceil(height / size - 0.01))
+            const count = this.#slotsOf(element)
             for (let k = 0; k < count; k++) {
                 const mark = document.createElement('div')
                 mark.setAttribute('part', 'foot')
                 mark.textContent = String(first + k)
                 Object.assign(mark.style, {
-                    position: 'absolute', right: '24px', top: `${Math.min(height, (k + 1) * size) - 28}px`,
+                    position: 'absolute', right: '24px', top: `${(k === count - 1 ? height : (k + 1) * size) - 28}px`,
                     fontSize: '.75em', opacity: '.6', pointerEvents: 'none',
                 })
                 element.append(mark)
@@ -1384,7 +1391,7 @@ export class Paginator extends HTMLElement {
         else {
             const oldIndex = this.#index
             const onLoad = detail => {
-                this.sections[oldIndex]?.unload?.()
+                this.#letGo(oldIndex)
                 this.setStyles(this.#styles)
                 this.dispatchEvent(new CustomEvent('load', { detail }))
             }
@@ -1402,11 +1409,31 @@ export class Paginator extends HTMLElement {
         const resolved = await target
         if (this.#canGoToIndex(resolved.index)) return this.#goTo(resolved)
     }
+    /** Haligtree, scrolled: a chapter's pages, a screen tall each from its top; its words decide how many (the margins
+     * above and below them never make a page of their own: a picture a screen tall was counted as two pages). The last
+     * page runs on by what is left. */
+    #slotsOf(element) {
+        const size = this.size
+        if (!element || !size) return 1
+        return Math.max(1, Math.ceil((element.offsetHeight - this.#margin * 2) / size - 0.01))
+    }
+    /** Haligtree, scrolled: where each page laid out now starts down the long page, top to bottom. */
+    #pageTops() {
+        const size = this.size
+        if (!size) return []
+        return [this.#above, { view: this.#view }, this.#below].flatMap(one => {
+            const element = one?.view?.element
+            if (!element) return []
+            const slots = this.#slotsOf(element)
+            return Array.from({ length: slots }, (_, k) => element.offsetTop + k * size)
+        })
+    }
     #scrollPrev(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.start > 0) return this.#scrollTo(
-                Math.max(0, this.start - (distance ?? this.size)), null, true)
+            // Up a page: to the top of the page above, as counted (a few lines when a distance is asked).
+            const to = distance ? this.start - distance : this.#pageTops().findLast(top => top < this.start - 1) ?? 0
+            if (this.start > 0) return this.#scrollTo(Math.max(0, to), null, true)
             return !this.atStart
         }
         if (this.atStart) return
@@ -1416,10 +1443,12 @@ export class Paginator extends HTMLElement {
     #scrollNext(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            // The long page: down by a page (or the distance asked), across chapters as one.
-            const height = this.#container.scrollHeight
-            if (height - this.end > 2) return this.#scrollTo(
-                Math.min(height - this.size, distance ? this.start + distance : this.end), null, true)
+            // The long page, across chapters as one: down to the top of the next page as counted, so every page is a
+            // stop and the bar never skips one (a chapter's short last page too, as a PDF's page would be); a few
+            // lines when a distance is asked. Past the last page's top, to the book's end.
+            const bottom = this.#container.scrollHeight - this.#container.clientHeight
+            const to = distance ? this.start + distance : this.#pageTops().find(top => top > this.start + 1) ?? bottom
+            if (bottom - this.start > 2) return this.#scrollTo(Math.min(bottom, to), null, true)
             return !this.atEnd
         }
         if (this.atEnd) return
