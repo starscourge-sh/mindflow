@@ -9,7 +9,7 @@ import { ask, refuse, sayNow, toast, typing } from './ui'
 import { SortableList, SortableRow } from './sortable'
 import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 

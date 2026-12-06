@@ -17,7 +17,7 @@ import { TabChips } from './tab-chips'
 import { FolderIcon } from './kept-groups'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { cn } from '@/lib/cn'
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { chime } from '@/lib/sound'
 import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
 import { moveOneToBookItem } from '@/lib/books'
@@ -84,11 +84,18 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   const counted = KIND_TABS.map((kind) => ({ ...kind, n: shown.filter((one) => kind.types.includes(one.type)).length }))
   // Only the kinds it holds are tabs ("Pages 0" offered nothing); holding nothing, its list is Pages', where "New page"
   // is. Writing's top level always has Recent last: every page and gem, wherever it is kept.
-  const islands = counted.filter((one) => one.n)
+  // The kind on show stays a tab while you are on it, emptied or not (the owner, 6 Dec: the last page in Writing put in
+  // the Bin, and the page under "Writing" turned into its Gems, the Pages tab gone): it goes once you leave it.
+  const [showing, setShowing] = useState<{ id: string; on: string } | null>(null)
+  // Only what was on show in this visit: the tab kept from an earlier one (`tab`) brought back an empty "Notes" with
+  // "Nothing here yet" under Writing's folders (the owner, 6 Dec: "why do you keep doing half jobs").
+  const stay = showing?.id === id ? showing.on : null
+  const islands = counted.filter((one) => one.n || one.id === stay)
   const tabs = [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [{ id: 'recent' as const, label: 'Recent', types: [] as FolderKind[], n: undefined }] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
   const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
+  if (showing?.id !== id || showing.on !== on) setShowing({ id, on })
   const kinds = tabs.length > 1 ? (
     <div data-list-tabs data-folder-kinds="" className="flex shrink-0" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>
       {/* At Writing's top level the tabs hold only what is in no folder (folders.ts, 'unfiled'), while the sidebar's
@@ -191,6 +198,9 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   const menu = folder && <>
     <Act group="folder" icon={PenLine} label="Write from this folder" tip="A new page with what this folder keeps beside it to quote from" onSelect={() => void writeFrom(folder)} />
     {project && <Act group="folder" icon={ListTodo} label={project.label} tip={project.hint} onSelect={project.run} />}
+    {/* Also here, not only as the quiet button seen while the folder's name is pointed at (the owner, 6 Dec, looking in
+        this menu: "wherent there a feature to give a folder a notion style banner?"). */}
+    <Act group="folder" icon={ImagePlus} label={folder.cover ? 'Change the cover…' : 'Add a cover…'} tip="A picture across the top of this folder, as a Notion page has" onSelect={() => pickCover(folder)} />
   </>
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
@@ -297,6 +307,23 @@ function setCover(folder: Folder, src: string | null): void {
   const was = folder.cover
   chime(src ? 'promote' : 'separate')
   sayNow(folders.set(folder.id, { cover: src }), src ? `${folder.name} has a cover` : `Took ${folder.name}'s cover away`, () => void folders.set(folder.id, { cover: was }))
+}
+
+/** The Mac's file sheet from a menu line, for the same cover the head's button sets. */
+function pickCover(folder: Folder): void {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/png,image/jpeg,image/gif,image/webp,image/avif'
+  input.dataset.folderCoverPick = ''
+  input.style.display = 'none'
+  input.onchange = () => {
+    const file = input.files?.[0]
+    input.remove()
+    if (file) void saveImage(file).then((src) => src && setCover(folder, src), () => chime('nope'))
+  }
+  input.oncancel = () => input.remove()
+  document.body.append(input)
+  input.click()
 }
 
 /** The folder icon's own upload (kept-groups.tsx `IconChoice`): the Mac's file sheet, the picture kept as a page's is. */

@@ -33,7 +33,7 @@ export function MoodRead({ day, className = '' }: { day: string; className?: str
               <Tip key={ink} label={on && !mood?.own ? `Hal AI read it as ${MOOD_WORD[at]}` : `Set it yourself: ${MOOD_WORD[at]}`}>
                 <button type="button" role="radio" aria-checked={on} aria-label={MOOD_WORD[at]} data-mood-step={at + 1}
                   onClick={() => set(on && mood?.own ? null : at + 1)}
-                  className="grid size-6 cursor-pointer place-items-center rounded-full transition-transform duration-100 active:scale-90">
+                  className="grid size-6 cursor-pointer place-items-center shrink-0 rounded-full transition-transform duration-100 active:scale-90">
                   <span className="block rounded-full transition-[width,height,background-color] duration-200"
                     style={{ width: on ? 14 : 8, height: on ? 14 : 8, background: on ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />
                 </button>

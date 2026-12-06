@@ -159,7 +159,7 @@ export function writerMenu(editor: Editor | null, report: (text: string) => void
 const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`, () => proseReport(editor))
 
 /** The tools in the quiet room's foot: Focus (off, sentence, paragraph), Aim, and the report over the foot. */
-export function WriterTools({ editor, proof = false, live = proof }: { editor: Editor | null; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {
+export function WriterTools({ editor, proof = false, live = proof, reads = true }: { editor: Editor | null; /** "How it reads": Writing's, never the Journal's (the owner, 6 Dec: "remoive 'how it reads' from journal"); a day's pages are not marked for style. */ reads?: boolean; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {
   const focus = useFocus()
   const [report, setReport] = useState<string | null>(null)
   const [checking, setChecking] = useState(checkingLive)
@@ -205,7 +205,7 @@ export function WriterTools({ editor, proof = false, live = proof }: { editor: E
           {proof && grammar !== '' && <span data-grammar-line className={`block min-h-[1lh] transition-opacity duration-300 ${grammar === null ? 'text-muted-foreground' : 'mf-report-in'}`}>{grammar ?? 'Reading it through for grammar…'}</span>}
         </span>
       )}
-      <button type="button" data-report-ask data-on={!!report || undefined} className={quiet} onClick={ask}>How it reads</button>
+      {reads && <button type="button" data-report-ask data-on={!!report || undefined} className={quiet} onClick={ask}>How it reads</button>}
       {/* Proofread at work stays in sight with its count, where it is clicked again to stop, never hidden in Tools. */}
       {proof && found !== null && <button type="button" data-proofread-ask data-on className={quiet} onClick={() => (setReport(null), askProofread())}>Proofread<span data-proof-count className="tabular-nums"> · {found}</span></button>}
       <Popover modal={false} open={open} onOpenChange={setOpen}>

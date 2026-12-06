@@ -67,10 +67,6 @@ export const canSplit = (): boolean => typeof location !== 'undefined' && new UR
 export const asideItem = (type: string, id: string): false | { label: string; keys: string; run: () => void } =>
   canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => openAside(type, id) }
 
-/** "Open in a new tab" and "Open to the side", as a row's menu offers them, in the main window only. */
-export const openItems = (type: string, id: string): (false | { label: string; keys?: string; run: () => void })[] => canSplit()
-  ? [{ label: 'Open in a new tab', run: () => openNewTab(type, id) }, asideItem(type, id)]
-  : []
 
 /** Open something in a new tab of the pane in front. */
 export const openNewTab = (type: string, id: string): void =>

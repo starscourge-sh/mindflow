@@ -19,8 +19,7 @@ import { backOf } from '../../../../main/come-back'
 import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, saveAttachments, useOpenNote } from '@/lib/notes'
-import { openApart, openSmall } from '@/lib/apart'
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
@@ -398,9 +397,7 @@ export const questionRowMenu = (item: Item, shown: boolean, { open, onOpen, pick
     { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) }
   ] },
   { island: 'Open', rows: [
-    { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('question', item.id) },
-    { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('question', item.id) },
-    ...openItems('question', item.id),
+    ...openItems('question', item.id, true),
     ...queueItems(item.id)
   ] },
   { island: 'Share', rows: [
@@ -415,9 +412,7 @@ export const questionRowMenu = (item: Item, shown: boolean, { open, onOpen, pick
 
 /** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
 export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
-  { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('question', item.id) },
-  { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('question', item.id) },
-  ...openItems('question', item.id),
+  ...openItems('question', item.id, true),
   ...queueItems(item.id),
   'separator',
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),

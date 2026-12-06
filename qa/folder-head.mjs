@@ -44,6 +44,9 @@ try {
   // An everyday user: the lists' first-visit drag tips were seen on an earlier day (a first visit draws one over the
   // first row, once; qa/groups.mjs checks that it shows).
   await h.evaluate(() => { for (const name of ['own-order', 'sorted-drag', 'grouped-drag']) localStorage.setItem(`hint:${name}`, '1') })
+  // and the folder page's once-only "Folders keep your notes" tip, which a first visit shows above the rows, once.
+  const seen = await c.v('onboarding:state')
+  await c.v('onboarding:set', { hintsSeen: [...new Set([...seen.hintsSeen, 'projects-folders'])] })
   // Films and books holds a folder and a page; Letters holds only a page, so its first row is the list's own.
   const films = await c.v('folders:make', 'Films and books')
   await c.v('folders:make', 'Westerns', films)
@@ -90,6 +93,24 @@ try {
     if (back.row === null || Math.abs(back.row - home.row) > 1) drift.push(`out ${round}: first row ${back.row} vs ${home.row}`)
   }
   check('in and out three times, the path row and the first row never move (within 1px, every 50 ms frame)', drift.length === 0, drift.join(' | '))
+  // Last, as a cover moves the rows down: into Letters, then its ⋯.
+  await h.locator(`[data-page="articles"] [data-folder-open="${letters}"]`).click(); await wait(600)
+  // The owner, 6 Dec, looking for the cover in the folder's ⋯: "wherent there a feature to give a folder a notion
+  // style banner?". It is in that menu too: picked, the Mac's file sheet opens, and the picture is the cover.
+  await h.locator('header [data-list-more] [data-fit-more]:visible').first().click(); await wait(400)
+  const coverLine = h.getByRole('menuitem', { name: /^Add a cover…/ })
+  check('the folder\'s ⋯ has “Add a cover…”', (await coverLine.count()) === 1)
+  if (await coverLine.count()) {
+    const sheet = h.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null)
+    await coverLine.first().click()
+    const chooser = await sheet
+    check('it opens the file sheet', !!chooser)
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+    if (chooser) await chooser.setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png })
+    const covered = await h.waitForFunction(() => !!document.querySelector('[data-folder-cover]'), null, { timeout: 6000 }).then(() => true, () => false)
+    check('and the picture is the folder\'s cover', covered)
+    await shot('folder-cover-from-menu')
+  }
 } finally {
   await c.close()
 }

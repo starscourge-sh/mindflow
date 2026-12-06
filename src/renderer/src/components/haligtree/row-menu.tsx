@@ -83,8 +83,33 @@ const NESTS: [string, RegExp][] = [
 ]
 const labelOf = (item: RowItem): string => (item && item !== 'separator' && 'run' in item ? item.label : '')
 export function nest(items: RowItem[]): RowItem[] {
+  const out = nestIn(items)
+  twice(out)
+  return out
+}
+
+/**
+ * A line said twice in one menu, or twice in one submenu, is a bug: two builders fed the same menu (the owner, 6 Dec,
+ * a gem's menu with “Keep in folder…”, “Copy link” and both window lines twice each). Said as an error, so every probe
+ * that opens a menu fails on it ("no errors on the page"), not only the one that looks.
+ */
+function twice(items: RowItem[]): void {
+  const level = (list: RowItem[]): void => {
+    const flat = list.flatMap((item) => (item && item !== 'separator' && 'island' in item ? item.rows : [item]))
+    const seen = new Set<string>()
+    for (const item of flat) {
+      if (!item || item === 'separator' || !('label' in item)) continue
+      if (seen.has(item.label)) console.error(`A menu has “${item.label}” twice`)
+      seen.add(item.label)
+      if ('items' in item) level(item.items)
+    }
+  }
+  level(items)
+}
+
+function nestIn(items: RowItem[]): RowItem[] {
   // An island's lines are folded among themselves: its copies stay in its own island.
-  let out: RowItem[] = items.map((item) => (item && item !== 'separator' && 'island' in item ? { ...item, rows: nest(item.rows) } : item))
+  let out: RowItem[] = items.map((item) => (item && item !== 'separator' && 'island' in item ? { ...item, rows: nestIn(item.rows) } : item))
   for (const [label, rule] of NESTS) {
     const fits = (item: RowItem): boolean => rule.test(labelOf(item))
     const found = out.filter(fits)

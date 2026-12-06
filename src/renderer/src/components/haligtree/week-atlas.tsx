@@ -89,7 +89,7 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
               chime('away')
               toast('Picture taken off', () => onChange({ picture: before }))
             }}
-            className="mf-over absolute -top-1.5 -right-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground">
+            className="mf-over absolute -top-1.5 -right-1.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-background text-muted-foreground hover:text-foreground">
             <X className="size-3" />
           </button>
         )}

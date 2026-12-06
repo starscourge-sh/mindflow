@@ -156,7 +156,8 @@ import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts
 import type { TabActions } from '@/components/haligtree/tab-row'
 import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
 import type { RowItem } from '@/components/haligtree/row-menu'
-import { keepTitle, openItems, setPaneNotes, setPanes, spendAsideClick, takeClick, titleOf, type PaneWidth } from '@/lib/split'
+import { keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, titleOf, type PaneWidth } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
 import { PdfReader, articlePlaceLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
@@ -2358,7 +2359,7 @@ export function Home(): React.JSX.Element {
       <span className="relative flex"><PlaceIcon place={place} full={lit} /></span>
       {/* The same dot the Home row wears when a digest is ready: in the ribbon it was missing (the owner, 6 Dec: "got a
           new digest but home button has no pulse thingy on it all of a sudden?"). */}
-      {place.id === 'home' && wrapReady && <span data-side-dot="wrap" aria-label={`${wrapReady.title}, ready on Home`} className="absolute top-1 right-1 size-2 rounded-full bg-primary" />}
+      {place.id === 'home' && wrapReady && <span data-side-dot="wrap" aria-label={`${wrapReady.title}, ready on Home`} className="absolute top-1 right-1 size-2 shrink-0 rounded-full bg-primary" />}
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (

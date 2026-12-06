@@ -70,7 +70,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shown, parts, grouped, foldKey],
   )
-  const used = MARK_COLORS.map((one) => ({ ...one, count: marks.filter((mark) => (mark.color ?? null) === one.id).length })).filter((one) => one.count)
+  const used = MARK_COLORS.map((one) => ({ ...one, count: marks.filter((mark) => (mark.color ?? null) === one.id).length })).filter((one) => one.count || one.id === colour)
   const filtering = !!look || colour !== undefined
   const stacked = useMemo(() => stackedOf(marks), [marks])
   const book = useLive(readLibrary, [] as Book[]).find((one) => one.src === src)
@@ -123,7 +123,9 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
               <input type="text" placeholder="Find in highlights" aria-label="Find in highlights" value={words} onChange={(event) => setWords(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setWords("")} />
               {filtering && <span className="read-details-found">{shown.length.toLocaleString()} of {marks.length.toLocaleString()}</span>}
             </label>
-            {used.length > 1 && (
+            {/* The colour picked stays a chip (and the row stays) when its last highlight goes, so it can be unpicked (6 Dec,
+                the same cause as Writing's Pages tab leaving with its last page). */}
+            {(used.length > 1 || colour !== undefined) && (
               <div className="read-details-colours" role="group" aria-label="Show one colour">
                 {used.map((one) => (
                   <button key={one.label} type="button" aria-label={one.label} aria-pressed={colour === one.id} className="read-details-colour" onClick={() => setColour(colour === one.id ? undefined : one.id)}>

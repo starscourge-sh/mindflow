@@ -86,7 +86,6 @@ import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
-import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -104,7 +103,8 @@ import { DEPTH, dropMany, flatten, gather, groupId, groupOf, isGroup, KEY, layou
 import type { Cue } from '@/lib/sound'
 import { SECTIONS } from './places'
 import { FolderIcon, GroupIcon, SectionHeads, type Bundle, type Folds, type GroupView, type Part as KeptPart } from './kept-groups'
-import { openItems, useHere } from '@/lib/split'
+import { useHere } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
 import { loud } from '@/lib/loud'
@@ -1013,9 +1013,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
 const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] })[] => [
   // A Word kept as a gem is one word and its meaning, as in the Inbox: nothing to read through or queue up.
   item.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(`${item.tier}:${item.id}`) },
-  { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart(item.tier, item.id) },
-  ...(smallHolds(item.tier) ? [{ label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall(item.tier, item.id) }] : []),
-  ...openItems(item.tier, item.id),
+  ...openItems(item.tier, item.id, true),
   { label: 'Stick on the desktop', run: () => stickOnDesktop('nugget', item.id) },
   item.kind !== 'word' && queueMenu(item.id)
 ]
@@ -2389,7 +2387,8 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     if (kind) return groupLines
     return [
       ...groupLines,
-      { label: n > 1 ? `Keep ${num(n)} in folder…` : 'Keep in folder…', keys: '⇧⌘M', run: () => gatherNew(these) },
+      // One row's own menu (gemMenu) already has “Keep in folder…” and its “Copy link”: these are for several picked.
+      n > 1 && { label: `Keep ${num(n)} in folder…`, keys: '⇧⌘M', run: () => gatherNew(these) },
       kept.length > 0 && {
         label: kept.length === 1 ? `Take out of ${keptName}` : 'Take out of their folders',
         hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems',
@@ -2400,8 +2399,8 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
         label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
         run: () => void noteGroupsApi.clone(tier, these).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void noteGroupsApi.unclone(made))))
       },
-      {
-        label: n > 1 ? `Copy ${num(n)} links` : 'Copy link',
+      n > 1 && {
+        label: `Copy ${num(n)} links`,
         run: () => void noteGroupsApi.links(these).then((links) => (links.length ? copy(links.join('\n'), `Copied ${links.length === 1 ? 'one link' : `${num(links.length)} links`}`) : refuse(n > 1 ? 'No web links in these notes' : 'No web link in this note')))
       },
       n > 1 && moveToBookItem(these.map((id) => ({ table: 'nuggets' as const, id })), these.map((id) => ({ type: tier === 'question' ? 'question' : tier === 'article' ? 'article' : 'nugget', id }))),

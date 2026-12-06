@@ -3,7 +3,7 @@ import { BookOpen, Flag } from 'lucide-react'
 
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { call, unloaded, useLive } from '@/lib/haligtree'
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { clock } from '@/lib/clock'
 import { FileText, Gem, History, Orbit } from '@/components/ui/icons'
 import { dayName, daysFromToday } from '../../../../main/dates'

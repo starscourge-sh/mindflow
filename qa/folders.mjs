@@ -362,6 +362,26 @@ try {
   await h.keyboard.press('Meta+z')
   check('⌘Z takes it back out', await until(async () => !(await c.v('folders')).find((one) => one.id === reading.id)?.parent))
 
+  // The owner, 6 Dec ("does this sequence of events make sense to you"): on Writing's Pages, the last page put in the
+  // Bin, and the page under "Writing" turned into its Gems, the Pages tab gone. A person with a folder of two pages and
+  // a gem, on its Pages, bins both pages: Pages stays the tab on show, empty, and no gem row takes its place.
+  const aGem = (await c.v('items', 'nugget'))[0]?.id
+  if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], thesis.id)
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click(); await wait(1000)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  for (const one of await ids()) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
+  const tabNow = await h.evaluate(() => document.querySelector('[data-folder-kinds] [role="tab"][aria-selected="true"]')?.textContent?.trim() ?? 'none')
+  check('its last page binned, Pages is still the tab on show', /^Pages/.test(tabNow), tabNow)
+  check('and no gem row has taken its place', !(await ids()).includes(aGem), JSON.stringify(await ids()))
+  check('the title is still the folder\'s', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim() === 'Thesis')
+  await shot('folder-pages-emptied')
+  // And once left, the empty tab is gone: the owner, the same day, found an empty "Notes" tab, kept from an earlier
+  // visit, open on Writing with "Nothing here yet". Back in the folder later, its gem is what shows.
+  await c.go('home')
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click(); await wait(1000)
+  const tabsLater = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => one.textContent?.trim()))
+  check('come back later, the emptied Pages tab is gone and its gem shows', !tabsLater.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
+
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups' line for the move.
   await c.go('nuggets')
   await shot('gems')

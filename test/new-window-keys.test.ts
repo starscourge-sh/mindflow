@@ -10,10 +10,11 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
 test('every "Open in a new window" that names a click names ⌥⌘-click', () => {
   const said: string[] = []
   for (const file of files('src/renderer/src')) {
-    for (const found of readFileSync(file, 'utf8').matchAll(/label: 'Open in a new window', keys: '([^']+)'/g)) {
+    for (const found of readFileSync(file, 'utf8').matchAll(/label: 'Open in a new window',[^}\n]*?keys: '([^']+)'/g)) {
       if (/click/.test(found[1])) said.push(`${file.replace(/^src\/renderer\/src\//, '')}: ${found[1]}`)
     }
   }
-  assert.ok(said.length >= 4, `found only ${said.length}`)
+  // Said once, in lib/open-ways.ts, for every list's row (6 Dec): it was hand-written in four menus.
+  assert.ok(said.length >= 1, `found only ${said.length}`)
   assert.deepEqual(said.filter((one) => !one.endsWith(': ⌥⌘-click')), [])
 })

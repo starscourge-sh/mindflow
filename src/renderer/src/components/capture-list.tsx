@@ -17,8 +17,7 @@ import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
 import { archive, changeKind, notes, publishSite, saveAttachments } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
-import { openApart, openSmall } from '@/lib/apart'
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { FileText } from 'lucide-react'
 import { isFolder, type NoteGroup } from '@/lib/groups'
@@ -295,9 +294,7 @@ export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void)
     { island: 'Open', rows: [
       // A Word is one word and its meaning: nothing to read through or queue up.
       capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
-      { label: 'Open in a new window', keys: '⌥⌘-click', run: () => openApart('capture', capture.id) },
-      { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall('capture', capture.id) },
-      ...openItems('capture', capture.id),
+      ...openItems('capture', capture.id, true),
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
       capture.kind !== 'word' && queueMenu(capture.id)
     ] },

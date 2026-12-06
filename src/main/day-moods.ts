@@ -4,7 +4,7 @@ import { ipcMain } from 'electron'
 import { changed, database } from './captures'
 import { linesIn } from './blocks'
 import { shaped } from './understand'
-import { dayjs } from './dates'
+import { dayjs, num, plural } from './dates'
 
 /**
  * A mood for each Journal day (the owner, 5 Dec: "wouldnt a journaler want to see a summary of that kind of info e.g in a
@@ -117,7 +117,7 @@ export function patterns(moods: Mood[]): { days: number; lines: string[]; words:
     const sorted = [...byDay].sort((a, b) => average(a.list) - average(b.list))
     const [low, high] = [sorted[0], sorted[sorted.length - 1]]
     if (average(high.list) - average(low.list) >= 0.5)
-      lines.push(`${low.name} read lower than ${high.name}: ${said(average(low.list))} against ${said(average(high.list))} out of 5, over ${low.list.length} ${low.name} and ${high.list.length} ${high.name}.`)
+      lines.push(`${low.name} read lower than ${high.name}: ${said(average(low.list))} against ${said(average(high.list))} out of 5, over ${plural(low.list.length, low.name)} and ${plural(high.list.length, high.name)}.`)
   }
   // By month: at least five days in each.
   const months = new Map<string, number[]>()
@@ -128,13 +128,13 @@ export function patterns(moods: Mood[]): { days: number; lines: string[]; words:
     const [low, high] = [sorted[0], sorted[sorted.length - 1]]
     const name = (month: string): string => dayjs(`${month}-01`).format('MMMM YYYY')
     if (average(high[1]) - average(low[1]) >= 0.5)
-      lines.push(`${name(high[0])} read brightest and ${name(low[0])} lowest: ${said(average(high[1]))} against ${said(average(low[1]))} out of 5, over ${high[1].length} and ${low[1].length} days.`)
+      lines.push(`${name(high[0])} read brightest and ${name(low[0])} lowest: ${said(average(high[1]))} against ${said(average(low[1]))} out of 5, over ${num(high[1].length)} and ${plural(low[1].length, 'day')}.`)
   }
   // The last fortnight against the rest, with a week or more in each.
   const cut = dayjs(moods[moods.length - 1].day).subtract(14, 'day').format('YYYY-MM-DD')
   const [late, early] = [moods.filter((one) => one.day > cut).map((one) => one.mood), moods.filter((one) => one.day <= cut).map((one) => one.mood)]
   if (late.length >= 7 && early.length >= 7 && Math.abs(average(late) - average(early)) >= 0.5)
-    lines.push(`The last two weeks read ${average(late) > average(early) ? 'brighter' : 'lower'} than before: ${said(average(late))} against ${said(average(early))} out of 5, over ${late.length} and ${early.length} days.`)
+    lines.push(`The last two weeks read ${average(late) > average(early) ? 'brighter' : 'lower'} than before: ${said(average(late))} against ${said(average(early))} out of 5, over ${num(late.length)} and ${plural(early.length, 'day')}.`)
   const counts = new Map<string, number>()
   for (const one of moods) if (one.word && one.word !== 'stand-in') counts.set(one.word, (counts.get(one.word) ?? 0) + 1)
   const words = [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([word, n]) => ({ word, n }))

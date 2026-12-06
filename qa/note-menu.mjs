@@ -66,7 +66,7 @@ try {
   const deal = await lineNames('Deal with it')
   check('a capture’s ⋯ has “Deal with it”: Resolve, Turn it into, Keep in folder…, Hide until…', ['Resolve', 'Turn it into', 'Keep in folder…', 'Hide until…'].every((one) => deal.includes(one)), deal.join(', '))
   const keep = await lineNames('Keep')
-  check('“Make it private” and “Change kind…” are in Keep, as on its row', keep.includes('Make it private') && keep.includes('Change kind…'), keep.join(', '))
+  check('“Make it private” and “Change kind…” are in Keep, as on its row', keep.some((one) => /^Make it (not )?private$/.test(one)) && keep.includes('Change kind…'), keep.join(', '))
   await h.locator(`${MENU} [data-slot="dropdown-menu-sub-trigger"]`, { hasText: 'Turn it into' }).first().hover(); await wait(450)
   const into = await names(`${SUB}[data-state="open"]`)
   check('“Turn it into” names Quote and Term, and not “Change kind…”', into.includes('Make it a quote') && into.includes('Make it a term') && !into.includes('Change kind…'), into.join(', '))
@@ -74,6 +74,24 @@ try {
   await h.locator(`${SUB}[data-state="open"] [role="menuitem"]`, { hasText: 'Make it a quote' }).first().click(); await wait(800)
   const after = await h.evaluate((id) => window.api.captures.get(id), note.id)
   check('picked, the note is a quote, still in the Inbox', after?.kind === 'quote' && after?.status === 'open', JSON.stringify({ kind: after?.kind, status: after?.status }))
+  await h.keyboard.press('Escape'); await wait(300)
+
+  // The owner, 6 Dec, right-clicking a quote in Gems: "what the fuck is happening here": “Keep in folder…” twice,
+  // “Copy link” twice, and “Open in a new window” and “Open in a small window” twice each under “Open in…”. A person
+  // right-clicks one gem's row and opens “Open in…”: no line is there twice.
+  await c.go('nuggets'); await wait(800)
+  const gemRow = h.locator('[data-row]:visible').first()
+  await gemRow.click({ button: 'right' }); await wait(500)
+  const lineTexts = (sel) => h.evaluate((sel) => [...(document.querySelector(sel)?.querySelectorAll('[role^="menuitem"]') ?? [])]
+    .filter((one) => !one.closest('[data-slot="context-menu-sub-content"]') || sel.includes('sub-content'))
+    .map((one) => one.innerText.split('\n')[0].trim()), sel)
+  const rowLines = await lineTexts('[data-slot="context-menu-content"]')
+  await h.locator('[data-slot="context-menu-content"] [data-slot="context-menu-sub-trigger"]', { hasText: 'Open in…' }).first().hover(); await wait(450)
+  const openLines = await lineTexts('[data-slot="context-menu-sub-content"][data-state="open"]')
+  const twice = (list) => list.filter((one, at) => one && list.indexOf(one) !== at)
+  check('a gem row’s menu has no line twice', rowLines.length > 5 && !twice(rowLines).length, twice(rowLines).join(', ') || rowLines.join(', '))
+  check('nor does its “Open in…”', openLines.length > 2 && !twice(openLines).length, twice(openLines).join(', ') || openLines.join(', '))
+  await h.keyboard.press('Escape'); await wait(200); await h.keyboard.press('Escape')
 } catch (error) {
   check('the walk ran to its end', false, String(error?.stack ?? error).slice(0, 400))
 } finally {

@@ -124,10 +124,14 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   const pdf = useMemo(() => pdfIn(body), [body])
   const sourced = !!(who?.trim() || where?.trim() || pdf)
   // Inside a quote's caption, right under it in the page (items-view.tsx): the page it is on, inline, with no column of its own.
-  if (part === 'caption' && sourced) return cite && (quote || gem) ? <PageNumber {...cite} inline /> : null
+  // The page it is on only where its source has pages: a book, a paper, a PDF. A website has none (the owner, 6 Dec, on a
+  // quote from docs.aws.amazon.com: "whats that?" of its "Add page"). One already given always shows, to be changed.
+  const web = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(where?.trim() ?? '')
+  const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web))
+  if (part === 'caption' && sourced) return paged && cite ? <PageNumber {...cite} inline /> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
-      {cite && (quote || gem) && <PageNumber {...cite} />}
+      {paged && cite && <PageNumber {...cite} />}
       {part !== 'facts' && <SourceLinks who={who} where={where} pdf={pdf} />}
     </div>
   )
@@ -178,7 +182,7 @@ function PageNumber({ table, id, fields, inline = false }: { table: NoteTable; i
     <p data-page-number className={inline ? 'flex items-baseline text-control text-muted-foreground' : 'flex items-baseline px-1.5 pt-1 text-body text-foreground'}>
       {isPage(page) && <span aria-hidden>p.</span>}
       {/* Esc puts back what was there, as a page's name does. */}
-      <input aria-label="Page or place in its source" defaultValue={page} key={page} placeholder={inline ? 'Add page' : 'Add the page it is on'} maxLength={40}
+      <input aria-label="Page or place in its source" defaultValue={page} key={page} placeholder={inline ? 'Page number' : 'Add the page it is on'} maxLength={40}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = page, event.currentTarget.blur())

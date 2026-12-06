@@ -180,7 +180,7 @@ export function SpeakFoot(): React.JSX.Element {
 }
 
 /** The room's foot: the writer's tools, then what it is, its words, and the time spent writing, in a quiet line. */
-export function RoomFoot({ editor, title, spent, proof, live = proof }: { editor: Editor | null; title: string; spent?: number; /** Proofread and the grammar line: Writing and the Journal. */ proof?: boolean; /** "Check as I write": Writing only. */ live?: boolean }): React.JSX.Element {
+export function RoomFoot({ editor, title, spent, proof, live = proof, reads = true }: { editor: Editor | null; title: string; spent?: number; /** "How it reads": not on the Journal's pages. */ reads?: boolean; /** Proofread and the grammar line: Writing and the Journal. */ proof?: boolean; /** "Check as I write": Writing only. */ live?: boolean }): React.JSX.Element {
   const counts = useCounts(editor)
   const [since] = useState(Date.now)
   const [, tick] = useState(0)
@@ -230,7 +230,7 @@ export function RoomFoot({ editor, title, spent, proof, live = proof }: { editor
           <span className="hidden shrink-0 sm:inline">{minutes ? `${plural(minutes, 'minute')}` : 'under a minute'}</span>
         </span>
         <span className="flex-1" />
-        <WriterTools editor={editor} proof={proof} live={live} />
+        <WriterTools editor={editor} proof={proof} live={live} reads={reads} />
         <span className="flex shrink-0 items-center gap-1.5 pl-1"><Kbd>Esc</Kbd> to leave</span>
       </div>
     </div>

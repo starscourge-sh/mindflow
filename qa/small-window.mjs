@@ -155,7 +155,7 @@ try {
     const openIn = h.getByRole('menuitem', { name: /^Open in…/ })
     if (await openIn.count()) { await openIn.first().hover(); await wait(400) }
     const line = h.getByRole('menuitem', { name: 'Open in a small window' })
-    check('a capture row\'s menu says “Open in a small window”', (await line.count()) > 0)
+    check('a capture row\'s menu says “Open in a small window”, once', (await line.count()) === 1)
     check('the hand on that line', (await cursorAt(h, '[role="menuitem"]:has-text("Open in a small window")')) === 'pointer')
     if (await line.count()) await line.first().click()
     const second = await until(() => smalls().length >= 2 && smalls().find((one) => one !== first))
@@ -172,6 +172,22 @@ try {
     if (putDown) await second.locator('[data-apart-back]').click()
     check('“Bring it back” there closes that window', !!(await until(() => !electron.windows().some((one) => /[?&]note=/.test(one.url())))))
     check('and the small window has its note again', !!second && !!(await until(async () => (await second.locator('[data-apart-trace]').count()) === 0 && (await second.locator(EDITOR).count()) > 0)))
+    // 4c. A task's row menu offers every way to open it that a note's does (6 Dec: a task's "Open in…" had only a new
+    // tab and to the side). A person opens one of today's tasks in a small window from its right-click.
+    await c.go('today')
+    const task = h.locator('[data-task-row]:visible').first()
+    await task.waitFor({ timeout: 15000 }).catch(() => {})
+    const taskId = await task.getAttribute('data-id').catch(() => null)
+    await task.click({ button: 'right' }); await wait(500)
+    if (await openIn.count()) { await openIn.first().hover(); await wait(400) }
+    check('a task\'s “Open in…” has “Open in a new window” too, once', (await h.getByRole('menuitem', { name: 'Open in a new window' }).count()) === 1)
+    const taskLine = h.getByRole('menuitem', { name: 'Open in a small window' })
+    check('and “Open in a small window”, once', (await taskLine.count()) === 1)
+    const smallsBefore = smalls()
+    if (await taskLine.count()) await taskLine.first().click()
+    const taskSmall = await until(() => smalls().find((one) => !smallsBefore.includes(one)))
+    check('it opens that task in a small window of its own', !!taskSmall && (await holds(taskSmall)) === `task:${taskId}`, taskSmall ? await holds(taskSmall) : 'none')
+    if (taskSmall) { await taskSmall.click('.mf-dots button[aria-label="Close"]', { force: true }).catch(() => {}); await until(async () => !smalls().includes(taskSmall)) }
     // 5. The key from anywhere: a new note, saved as it is written; quick capture untouched.
     await electron.evaluate(() => globalThis.haligtreeChords.get('⌥⌘.')())
     const fresh = await until(() => smalls().find((one) => one !== first && one !== second))

@@ -13,7 +13,6 @@ import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
-import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { backSaid, placed, standsIn, taskName, todayInOrder } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { useTodayHeard } from './day-list'
@@ -60,7 +59,8 @@ import { PracticeNow } from './practice-now'
 import { WrapTiles, useDigestCall, useWrapsOut } from './wrap-story'
 import { Tilt } from './tilt'
 import { LeavingPicture, useLeaving } from './picture-leaving'
-import { openItems, useHere } from '@/lib/split'
+import { useHere } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { usePickMixed, type Pickable } from './pick-mixed'
 import { heroOpen } from '@/lib/hero'
@@ -206,8 +206,6 @@ const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Ca
   const table = card.type === 'capture' ? 'captures' : card.type === 'nugget' || card.type === 'article' ? 'nuggets' : null
   const own: MenuItem[] = [
     { label: 'Open', run: () => open(card) },
-    card.type !== 'task' && { label: 'Open in a new window', run: () => openApart(card.type, card.id) },
-    card.type !== 'task' && smallHolds(card.type) && { label: 'Open in a small window', hint: 'Keeps writing there while quick capture stays free', run: () => openSmall(card.type, card.id) },
     ...openItems(card.type, card.id),
     ...(card.type === 'task' ? [] : queueItems(card.id)),
     readable(card) && { label: 'Read it, full screen', run: () => read(list, at) },

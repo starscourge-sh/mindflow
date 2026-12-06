@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { labelFor, pageAndCount, pageParts } from "./pdf-labels"
 import { ChevronRight } from "lucide-react"
 import { chime } from "@/lib/sound"
-import { openApart, openSmall, smallHolds } from "@/lib/apart"
-import { openItems } from "@/lib/split"
+import { openItems } from "@/lib/open-ways"
 import { scrollerOf } from "@/lib/note-place"
 import { RowMenu, copyLinkItem, type RowItem } from "@/components/haligtree/row-menu"
 import { VirtualList } from "@/components/haligtree/ui"
@@ -151,8 +150,6 @@ export function InYourNotes({ cited, empty, parts = [], here, src = "" }: { /** 
     const items: RowItem[] = [
       { label: "Open", run: () => open(one, false) },
       ...openItems(one.type, one.id),
-      { label: "Open in a new window", run: () => openApart(one.type, one.id) },
-      ...(smallHolds(one.type) ? [{ label: "Open in a small window", hint: "Keeps writing there while quick capture stays free", run: () => openSmall(one.type, one.id) }] : []),
       "separator",
       copyLinkItem(one.type === "capture" ? one.id : `${one.type}:${one.id}`, one.title),
     ]

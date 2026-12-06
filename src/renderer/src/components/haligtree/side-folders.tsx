@@ -1,4 +1,4 @@
-import { openItems } from '@/lib/split'
+import { openItems } from '@/lib/open-ways'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NameInPlace } from './name-in-place'
 import { newFolderHere } from './side-folder-section'

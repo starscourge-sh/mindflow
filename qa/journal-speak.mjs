@@ -45,6 +45,8 @@ try {
   await h.keyboard.type('The house was quiet before anyone woke. ', { delay: 12 }); await wait(400)
   await h.mouse.move(700, 500); await h.mouse.move(760, 560); await wait(500)
   await c.both(`${SHOTS}/2-room-writing`)
+  // The owner, 6 Dec: "remoive 'how it reads' from journal". A day's pages are not read for style; the tools and Esc stay.
+  check('the Journal\'s room has no “How it reads”, its tools still there', !(await shown('[data-report-ask]')) && (await shown('[data-writer-tools]')))
   await h.keyboard.press('Escape'); await wait(400)
   check('Esc leaves the room, the words on the page', !(await shown('[data-room]')) && (await h.textContent(page)).includes('house was quiet'))
   // Wrong way round for today: they take the line back off to speak instead.

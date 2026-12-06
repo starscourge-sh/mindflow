@@ -220,7 +220,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           {day === today && <DayBreath editor={writer} day={day} />}
           {!ahead && !room.on && <WaysIn editor={writer} write={() => room.open('write')} speak={speak} />}
           {room.on && room.way === 'speak' && <SpeakFoot />}
-          {room.on && room.way === 'write' && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} />}
+          {room.on && room.way === 'write' && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} reads={false} />}
           {/* Proofread when asked, for a day worth keeping; never checking as you write. */}
           <Proofread editor={writer} ask />
           {spoken?.day === day && <SpokenThemes editor={writer} words={spoken.words} onDone={() => setSpoken(null)} />}

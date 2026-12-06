@@ -778,7 +778,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       )}
       <motion.div
         {...(inPane ? {} : sheet.panel)}
-        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm' : `flex h-[70vh] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
+        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm' : `flex h-[max(49vh,24rem)] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
         {/* The box's row sits under the window's drag strip along the top of quick capture's card: here a press is the
             box's, never a move of the window (the Mac's drag region, and Haligtree's own carry, lib/carry.ts). */}
         <label className="flex items-center gap-3 border-b px-4 py-3" style={{ WebkitAppRegion: 'no-drag', '--mf-drag': 0 } as CSSProperties}>

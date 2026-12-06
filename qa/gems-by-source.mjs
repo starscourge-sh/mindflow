@@ -157,6 +157,21 @@ try {
     check(`${total} gems: drawn with their sections in ${took} ms, "One gem each" and "No source" last`, now.length > 3 && took < 8000 && now.at(-1) === 'No source' && now.at(-2) === 'One gem each', `${now.length} sections: ${now.slice(0, 3).join(', ')} … ${now.slice(-2).join(', ')}`)
     if (shots) await c.both(join(shots, `gems-by-source-${total}`))
   }
+  // The owner, 6 Dec, on a quote from docs.aws.amazon.com: "whats that?" of the "Add page" under its title. Asking
+  // which page a website is on means nothing: a gem from a book is asked its page, one from a website is not.
+  const pageField = async (text) => {
+    // Opened as a link to it opens it (the long list draws only what is in view); the probe checks the page, not the list.
+    const id = (await v('items', 'nugget')).find((one) => JSON.stringify(one).includes(text))?.id
+    await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: 'nugget', id } })), id)
+    await h.waitForTimeout(1200)
+    return h.locator('[data-open] [aria-label="Page or place in its source"]:visible').count()
+  }
+  check('a gem from a book offers the page it is on', (await pageField('The obstacle is the way')) === 1)
+  check('a gem from a website does not', (await pageField('A one-off from a website')) === 0)
+  if (shots) await c.both(join(shots, 'gem-from-website'))
+  // Closed again, as a person would leave it, so the list below is the whole list.
+  for (let i = 0; i < 3 && (await h.locator('[data-open]:visible').count()); i++) { await h.keyboard.press('Escape'); await h.waitForTimeout(400) }
+
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

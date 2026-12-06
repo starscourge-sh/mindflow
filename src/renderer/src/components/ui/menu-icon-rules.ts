@@ -47,6 +47,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A sort's own ways, each its own drawing: "Newest" took "New…"'s plus and the rest fell to the dot (the user, 22 Nov).
   [/^newest( first)?$/i, CalendarArrowDown],
   [/^oldest( first)?$/i, CalendarArrowUp],
+  // The Recent page, as the sidebar draws it.
+  [/^recent$/i, History],
   [/^recently (changed|edited|opened)$/i, ClockArrowDown],
   [/^longest unchanged$|^least recently/i, ClockArrowUp],
   [/^a to z$|^alphabetical|^by name$/i, ArrowDownAZ],
