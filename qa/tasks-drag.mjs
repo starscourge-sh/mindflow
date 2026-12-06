@@ -236,7 +236,9 @@ check('Esc in the list closes it', !(await h.$('[data-close-beside]')))
 // Esc in the task's words only leaves the editor.
 await pickRow('analyse claims')
 await h.waitForTimeout(900)
-const ed = h.locator('[data-open] .ProseMirror').first()
+// Its words, the description: not the name's own line (.is-line), whose middle took the typing once the list beside it
+// was kept as wide as its tab pill, and "analyse claims" came out "analyse claima lines".
+const ed = h.locator('[data-open] .ProseMirror:not(.is-line)').first()
 if (await ed.count()) {
   await ed.click()
   await h.keyboard.type('a line')

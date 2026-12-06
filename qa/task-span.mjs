@@ -138,7 +138,7 @@ try {
     window.__fling = []
     const tick = () => {
       const row = [...document.querySelectorAll('[data-task-row]')].find((one) => one.dataset.id === id) ?? document.querySelector('[data-task-row]')
-      window.__fling.push({ top: sc.scrollTop, row: row?.dataset.id, y: row ? row.getBoundingClientRect().top : null })
+      window.__fling.push({ top: sc.scrollTop, room: sc.scrollHeight - sc.clientHeight, sheet: sc.getBoundingClientRect().top, row: row?.dataset.id, y: row ? row.getBoundingClientRect().top : null })
       if (window.__fling.length < 400) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
@@ -149,16 +149,27 @@ try {
   for (let n = 0; n < 40; n++) await h.mouse.wheel(0, -Math.max(4, 160 * 0.9 ** n))
   await h.waitForTimeout(700)
   const fling = await h.evaluate(() => window.__fling)
-  const against = []
+  // Three ways the list can jump under the reader, each its own rule. The list's sheet (its scroller's box) stands
+  // still while it scrolls, and stretches only as the bounce at an end: where it rests is its first frame's place.
+  const rest = fling[0]?.sheet ?? 0
+  const against = [], early = [], leaps = []
   for (let i = 1; i < fling.length; i++) {
     const [a, b] = [fling[i - 1], fling[i]]
-    if (a.row !== b.row || a.y === null || b.y === null) continue
-    const scrolled = b.top - a.top
-    const moved = b.y - a.y
-    // A row moves by exactly what the list scrolled, the other way: anything else is a jump under the reader.
-    if (Math.abs(moved + scrolled) > 1.5) against.push(`${i}: scrolled ${scrolled.toFixed(1)}, row moved ${moved.toFixed(1)}`)
+    const band = b.sheet - rest
+    // 1. A row moves within the sheet by exactly what the list scrolled, the other way.
+    if (a.row === b.row && a.y !== null && b.y !== null) {
+      const scrolled = b.top - a.top
+      const moved = (b.y - b.sheet) - (a.y - a.sheet)
+      if (Math.abs(moved + scrolled) > 1.5) against.push(`${i}: scrolled ${scrolled.toFixed(1)}, row moved ${moved.toFixed(1)} in the sheet`)
+    }
+    // 2. The sheet stretches only while the list stands at an end, never while it still glides towards one.
+    if (Math.abs(band) > 1 && b.top > 2 && b.top < b.room - 2) early.push(`${i}: stretched ${band.toFixed(1)} at ${b.top.toFixed(1)} of ${b.room}`)
+    // 3. The stretch glides: a few px a frame, never a leap.
+    if (Math.abs(b.sheet - a.sheet) > 12) leaps.push(`${i}: the sheet leapt ${(b.sheet - a.sheet).toFixed(1)}`)
   }
-  check('flung to the bottom and back, every row moves only with the scroll (no jump at the end)', fling.length > 60 && against.length === 0, `${fling.length} frames; ${against.slice(0, 6).join(' | ')}`)
+  check('flung to the bottom and back, every row moves only with the scroll', fling.length > 60 && against.length === 0, `${fling.length} frames; ${against.slice(0, 6).join(' | ')}`)
+  check('…the list stretches only once it stands at its end, never mid-way while it still glides', early.length === 0, early.slice(0, 6).join(' | '))
+  check('…and at the end it bounces: the stretch glides a few px a frame and springs back to rest', leaps.length === 0 && Math.abs((fling.at(-1)?.sheet ?? rest) - rest) <= 1, `${leaps.slice(0, 6).join(' | ')}; rests ${((fling.at(-1)?.sheet ?? rest) - rest).toFixed(1)} px off`)
 
   // Upcoming: the fuller timeline, four weeks across, the same rule.
   await go('upcoming'); await h.waitForTimeout(900)
