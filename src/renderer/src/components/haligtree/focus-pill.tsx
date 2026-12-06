@@ -1,3 +1,4 @@
+import { Confetti } from './confetti'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Grabber } from './grabber'
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue, type Transition } from 'motion/react'
@@ -82,16 +83,19 @@ export function ScreenGlow(): React.JSX.Element | null {
   const [glow, setGlow] = useState<{ tone: string; key: number; rounded: boolean } | null>(null)
   // A break's sparks, at the pill's ring, drawn here over the whole screen so they fly out past the pill.
   const [sparks, setSparks] = useState<{ x: number; y: number; key: number } | null>(null)
+  // A goal reached (main: haligtree:goal-made): confetti over the screen until it has fallen, then the window is put away.
+  const [confetti, setConfetti] = useState<number | null>(null)
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
-    return window.api.onGlow((tone, at, rounded) => (tone === 'break' ? at && !still() && setSparks({ ...at, key: Date.now() }) : setGlow({ tone, key: Date.now(), rounded: !!rounded })))
+    return window.api.onGlow((tone, at, rounded) => (tone === 'break' ? at && !still() && setSparks({ ...at, key: Date.now() }) : tone === 'confetti' ? setConfetti(Date.now()) : setGlow({ tone, key: Date.now(), rounded: !!rounded })))
   }, [])
   return (
     <>
       {/* On a Mac's own screen, set in from the edge and rounded as its corners are, so no corner cuts the light off. */}
       {glow && <div key={glow.key} aria-hidden data-rounded={glow.rounded || undefined} className={`mf-glow mf-glow-${glow.tone}`} />}
       {sparks && <><style>{BREAK_CSS}</style><Sparks key={sparks.key} x={sparks.x} y={sparks.y} /></>}
+      {confetti && <Confetti key={confetti} onOver={() => (setConfetti(null), window.api.glowOver())} />}
     </>
   )
 }

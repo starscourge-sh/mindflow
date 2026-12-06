@@ -3387,6 +3387,9 @@ export function registerHaligtree(): void {
     const done = db.prepare("update nuggets set closed_at = ?, closed_how = ? where id = ? and tier = 'goal'").run(at || now(), how, id).changes > 0
     goalLog('close', id, `${how}${done ? '' : ' (no row changed)'}`)
     goalsTold()
+    // Reached, from any way in (its page, its card on the desktop, a menu): confetti over the whole screen (index.ts),
+    // never for an undo putting back how it was settled (`at`).
+    if (done && how === 'made it' && !at) app.emit('haligtree:goal-made')
     return write(done)
   })
   // Off ice: open again, its day moved out by the days it was on ice, so the

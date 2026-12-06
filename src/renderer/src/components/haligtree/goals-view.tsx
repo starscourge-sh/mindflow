@@ -244,7 +244,8 @@ export function settle(item: { id: string; goalAt?: string | null }, how: 'made 
   if (crossed) crossing = item.id
   void haligtree.closeGoal(item.id, how).then(() => {
     // Crossed off a life list: a ticked box's ta-da, and the stamp's thud on its page.
-    chime(crossed ? 'done' : how === 'made it' ? 'answered' : how === 'missed' ? 'called' : how === 'on ice' ? 'unstick' : 'release')
+    // Reached (crossed off too): the confetti over the screen plays the done sound with it (confetti.tsx), never a second.
+    if (how !== 'made it') chime(how === 'missed' ? 'called' : how === 'on ice' ? 'unstick' : 'release')
     toast(crossed ? 'Crossed off your list. It rests under “Ended”, logs and all' : how === 'made it' ? 'Made it. It moves to “Ended”' : how === 'missed' ? 'Missed: kept under “Ended”, with its logs'
       : how === 'on ice' ? ('goalAt' in item && !item.goalAt ? 'On ice: it waits under “On ice” until you take it off' : 'On ice: its countdown stops, and it waits under “On ice”') : 'Gave it up: kept under “Ended”, with its logs',
       () => void haligtree.reopenGoal(item.id))

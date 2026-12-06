@@ -1383,8 +1383,13 @@ function showGlow(tone: string, at?: { x: number; y: number }): void {
   if (win.webContents.isLoading()) glowWaiting = at ? null : { tone, rounded }
   else win.webContents.send('glow', tone, at && { x: at.x - display.bounds.x, y: at.y - display.bounds.y }, rounded)
   clearTimeout(glowHide)
-  glowHide = setTimeout(() => glow?.hide(), 2200)
+  // Confetti runs its own length: the page says when it has fallen (glow:over) and the window is put away then.
+  if (tone !== 'confetti') glowHide = setTimeout(() => glow?.hide(), 2200)
 }
+// A goal reached (haligtree.ts goal:close): confetti over the screen you are on, from the glow's see-through window, which
+// takes no clicks. Never in a test run (HALIGTREE_QA_AWAY): its window is parked off screen and nothing should play.
+app.on('haligtree:goal-made' as 'ready', () => void (!process.env.HALIGTREE_QA_AWAY && showGlow('confetti')))
+ipcMain.on('glow:over', () => void (glow && !glow.isDestroyed() && glow.hide()))
 
 /**
  * The nudge card: Haligtree's own small card at the top right of the screen you

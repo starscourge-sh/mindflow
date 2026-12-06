@@ -333,12 +333,15 @@ const api = {
   restart: (): void => ipcRenderer.send('app:restart'),
   /** Light around the edge of the screen: a session or timer finished, or called off. */
   glow: (tone: 'done' | 'cancel' | 'break'): void => ipcRenderer.send('glow', tone),
+  /** The glow's window has nothing more to show (the confetti has fallen): main puts it away. */
+  glowOver: (): void => ipcRenderer.send('glow:over'),
   /** In the glow's own window: each glow, including one asked for while it loaded. */
   /** `rounded`: the screen is a Mac's own, with rounded corners and a notch, which the light follows. */
-  onGlow: (listen: (tone: 'done' | 'cancel' | 'break', at?: { x: number; y: number } | null, rounded?: boolean) => void): (() => void) => {
-    const relay = (_event: unknown, tone: 'done' | 'cancel' | 'break', at?: { x: number; y: number } | null, rounded?: boolean): void => listen(tone, at, rounded)
+  /** `confetti`: a goal reached, played over the whole screen; `glowOver` puts the window away once it has fallen. */
+  onGlow: (listen: (tone: 'done' | 'cancel' | 'break' | 'confetti', at?: { x: number; y: number } | null, rounded?: boolean) => void): (() => void) => {
+    const relay = (_event: unknown, tone: 'done' | 'cancel' | 'break' | 'confetti', at?: { x: number; y: number } | null, rounded?: boolean): void => listen(tone, at, rounded)
     heard.on('glow', relay)
-    void (ipcRenderer.invoke('glow:waiting') as Promise<{ tone: 'done' | 'cancel'; rounded: boolean } | null>).then((was) => was && listen(was.tone, null, was.rounded))
+    void (ipcRenderer.invoke('glow:waiting') as Promise<{ tone: 'done' | 'cancel' | 'confetti'; rounded: boolean } | null>).then((was) => was && listen(was.tone, null, was.rounded))
     return () => heard.off('glow', relay)
   },
   /** In the meeting card's own window (and any window that cares): the meeting as it goes, and how loud each side is. */
