@@ -102,8 +102,12 @@ try {
   await h.waitForTimeout(300)
   // A little to the left, under the ribbon's last icon, is still the sidebar: the same plain menu (the owner, 6 Dec: "its
   // a bit trippy that right clicking on the sidebar gives me options but right clicking slightly to the left does not");
-  // an icon keeps its own.
-  const under = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); const last = icons.at(-1); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 8, (last?.bottom ?? strip.top) + 40) } })
+  // an icon keeps its own. With every place an icon, seventeen of them run past the ribbon's foot in this 800-high
+  // window and it scrolls, so 40px under the last icon was the Map icon, whose own menu opened. Like the tree, the
+  // ribbon is scrolled to its end first and the click goes in the empty strip it keeps under its last icon (pb-3).
+  await h.evaluate(() => { const strip = document.querySelector('[data-ribbon]'); strip.scrollTop = strip.scrollHeight })
+  await h.waitForTimeout(300)
+  const under = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); const last = icons.at(-1); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 4, (last?.bottom ?? strip.top) + 40) } })
   // The last menu fades out first: a right click while it is still up goes to it, not to the ribbon.
   await h.waitForFunction(() => !document.querySelector('[role="menu"]'), null, { timeout: 3000 }).catch(() => undefined)
   await h.mouse.click(under.x, under.y, { button: 'right' })
