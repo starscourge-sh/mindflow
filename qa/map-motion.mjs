@@ -198,13 +198,15 @@ try {
     const [one, two] = hubs
     // Its longest link in view (drawn last, the stagger's far end: partly drawn from 70ms to about 290ms), and a dot
     // touching neither hub to read how dim the rest is, clear of both hubs' links: one of them lit across it read as the
-    // dot itself coming back to full.
+    // dot itself coming back to full. Five such dots, none of them named, read by the middle one: one dot alone
+    // wanders by 0.1 or more after the hover (breathing, a name laid again near it) and once read 0.12 as left dimmed.
     const link = around(one.id).map(([s, t]) => ({ s: byId.get(s), t: byId.get(t) })).filter((l) => inView(l.s) && inView(l.t)).sort((a, b) => long(b) - long(a))[0]
     const touched = new Set([one.id, two.id, ...around(one.id).flat(), ...around(two.id).flat()])
     const curveOf = (s, t) => Array.from({ length: 48 }, (_, n) => n / 47).map((u) => { const [p, q] = [s.screen, t.screen], mx = (p[0] + q[0]) / 2 - (q[1] - p[1]) * 0.12, my = (p[1] + q[1]) / 2 + (q[0] - p[0]) * 0.12; return [(1 - u) ** 2 * p[0] + 2 * (1 - u) * u * mx + u * u * q[0], (1 - u) ** 2 * p[1] + 2 * (1 - u) * u * my + u * u * q[1]] })
     const lit = [...around(one.id), ...around(two.id)].flatMap(([s, t]) => curveOf(byId.get(s), byId.get(t)))
     const clear = (d) => lit.every(([x, y]) => Math.hypot(x - d.screen[0], y - d.screen[1]) > d.screen[2] + 12)
-    const rest = dots.filter((d) => inView(d) && !touched.has(d.id) && d.screen[2] >= 2 && clear(d)).sort((a, b) => b.screen[2] - a.screen[2])[0]
+    const named = new Set(canvas.mapNamed?.() ?? [])
+    const rests = dots.filter((d) => inView(d) && !touched.has(d.id) && !named.has(d.id) && d.screen[2] >= 2 && clear(d)).sort((a, b) => b.screen[2] - a.screen[2]).slice(0, 5)
     const read = (x, y, r) => { const left = Math.round((x - r) * k), top = Math.round((y - r) * k), side = Math.round(2 * r * k); return { left, top, side, data: ink.getImageData(left, top, side, side).data } }
     // The page's colour, as the canvas paints it, for what shows where the canvas is clear.
     const swatch = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
@@ -224,24 +226,25 @@ try {
     const reads = () => points.map(([x, y]) => read(x, y, 4))
     const base = reads()
     const drawnAlong = () => reads().map((img, n) => { const [x, y] = points[n]; for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (warm(pixel(img, x + dx, y + dy)) && !warm(pixel(base[n], x + dx, y + dy))) return true; return false })
-    // How strongly the resting dot shows: its pixel furthest from the page's colour, within its reach.
-    const strength = () => {
+    // How strongly a resting dot shows: its pixel furthest from the page's colour, within its reach.
+    const strength = (rest) => {
       const r = rest.screen[2] + 3, img = read(rest.screen[0], rest.screen[1], r)
       let most = 0
       for (let y = rest.screen[1] - r; y < rest.screen[1] + r; y += 1 / k) for (let x = rest.screen[0] - r; x < rest.screen[0] + r; x += 1 / k) { const rgb = pixel(img, x, y); most = Math.max(most, Math.abs(rgb[0] - page[0]) + Math.abs(rgb[1] - page[1]) + Math.abs(rgb[2] - page[2])) }
       return most
     }
-    const atRest = strength()
+    const atRest = rests.map(strength)
+    const dimNow = () => { const all = rests.map((rest, n) => 1 - strength(rest) / atRest[n]).sort((a, b) => a - b); return Math.round(all[Math.floor(all.length / 2)] * 100) / 100 }
     const point = (d) => canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: rect.left + d.screen[0], clientY: rect.top + d.screen[1], bubbles: true, pointerType: 'mouse' }))
     const frames = []
     let phase = 'in', t0 = performance.now()
     point(one)
     const step = () => {
       const now = performance.now() - t0
-      frames.push({ phase, t: Math.round(now), drawn: phase === 'in' ? drawnAlong() : null, dim: Math.round((1 - strength() / atRest) * 100) / 100, lit: canvas.dataset.lit })
+      frames.push({ phase, t: Math.round(now), drawn: phase === 'in' ? drawnAlong() : null, dim: dimNow(), lit: canvas.dataset.lit })
       if (phase === 'in' && now > 600) ((phase = 'switch'), (t0 = performance.now()), point(two))
       else if (phase === 'switch' && now > 600) ((phase = 'out'), (t0 = performance.now()), canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' })))
-      else if (phase === 'out' && now > 500) return resolve({ frames, hub: one.title, second: two.title, rest: rest?.title, length: Math.round(long(link)) })
+      else if (phase === 'out' && now > 500) return resolve({ frames, hub: one.title, second: two.title, rest: rests.map((one) => one.title).join(', '), length: Math.round(long(link)) })
       requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
@@ -249,21 +252,24 @@ try {
   const ins = hover.frames.filter((f) => f.phase === 'in')
   // The longest link starts up to 70ms in and draws for 220ms: anywhere from 20ms to 260ms it should be part way.
   const early = ins.find((f) => f.t >= 20 && f.t <= 260 && f.drawn.some(Boolean) && !f.drawn.every(Boolean))
-  // From the hub outward: the points reached lie nearer the hub than those not yet reached (a dot sitting on the link
-  // can hide a point of it, so not strictly one run from the hub).
+  // From the hub outward: the hub's half of the points is reached sooner, on average, than the far half. Not each point
+  // in turn, nor one early frame's points: where another of the hub's links or dots crosses this one, a point warms as
+  // that one lights (a short link across the far end, whole at 26ms, read as the far end drawn first).
   const mean = (list) => list.reduce((sum, one) => sum + one, 0) / list.length
-  const prefix = (drawn) => mean(drawn.flatMap((on, n) => (on ? [n] : []))) < mean(drawn.flatMap((on, n) => (on ? [] : [n])))
+  const reached = (n) => ins.find((f) => f.drawn[n])?.t ?? Infinity
+  const halves = [0, 8].map((from) => mean(Array.from({ length: 8 }, (_, n) => reached(from + n))))
   const whole = ins.filter((f) => f.t >= 400)
   const said = (list) => list.map((f) => `${f.t}:${f.drawn.filter(Boolean).length}`).join(' ')
-  check('pointing at a hub, its link is partly drawn early, from the hub outward', !!early && prefix(early.drawn), JSON.stringify({ hub: hover.hub, length: hover.length, frames: said(ins.filter((f) => f.t <= 320)) }))
+  check('pointing at a hub, its link is partly drawn early, from the hub outward', !!early && halves[0] < halves[1], JSON.stringify({ hub: hover.hub, length: hover.length, halves: halves.map(Math.round), frames: said(ins.filter((f) => f.t <= 320)) }))
   check('...and whole by 400ms', whole.length > 0 && whole.every((f) => f.drawn.filter(Boolean).length >= 14), said(whole.slice(0, 3)))
   // `dim`: how far the resting dot has stepped back, 0 at rest; lit, the rest shows at 0.45 of itself (0.55 dimmer).
   const lit = Math.min(...whole.map((f) => f.dim))
   const switching = hover.frames.filter((f) => f.phase === 'switch')
   const out = hover.frames.filter((f) => f.phase === 'out')
   check('straight on to a second hub, the rest of the map stays dimmed: no flash back to full', lit > 0.3 && Math.min(...switching.map((f) => f.dim)) > lit * 0.7, JSON.stringify({ second: hover.second, rest: hover.rest, lit, frames: switching.filter((f) => f.t <= 400).map((f) => `${f.t}:${f.dim}:${f.lit}`).join(' ') }))
-  // Leaving fades the light out in 160ms (graph-canvas.tsx `fade`), so two frames past that it is back.
-  check('leaving, the map comes back to rest once the 160ms fade out is over', out.filter((f) => f.t >= 200).every((f) => f.dim < 0.05), out.map((f) => `${f.t}:${f.dim}`).join(' '))
+  // Leaving fades the light out in 160ms (graph-canvas.tsx `fade`), so two frames past that it is back: within a tenth
+  // (a dot breathing moves its reading by up to 0.05 either way; lit, it stands 0.55 down).
+  check('leaving, the map comes back to rest once the 160ms fade out is over', out.filter((f) => f.t >= 200).every((f) => f.dim < 0.1), out.map((f) => `${f.t}:${f.dim}`).join(' '))
 
   // ---- Reduce motion: names and growth still fade, nothing springs or travels.
   await h.emulateMedia({ reducedMotion: 'reduce' })
