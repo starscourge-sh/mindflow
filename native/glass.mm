@@ -200,7 +200,11 @@ static napi_value WatchForce(napi_env env, napi_callback_info info) {
   napi_create_string_utf8(env, "force", NAPI_AUTO_LENGTH, &name);
   if (napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, CallForce, &forceListener) != napi_ok) return nothing;
   napi_unref_threadsafe_function(env, forceListener);
-  forceMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskPressure handler:^NSEvent *(NSEvent *event) {
+  // The Mac's Look Up comes as an event of its own (NSEventTypeQuickLook, sent to quickLookWithEvent:), not only from
+  // the pressure's stage: a claimed press keeps that one away too, or the picture under it opened full screen over
+  // the panel (the owner, 6 Dec: "almost like multiple things are being triggered").
+  forceMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskPressure | NSEventMaskFromType(NSEventTypeQuickLook)) handler:^NSEvent *(NSEvent *event) {
+    if (event.type == NSEventTypeQuickLook) return forceClaimed ? nil : event;
     NSInteger was = forceStage;
     forceStage = event.stage;
     if (was < 2 && event.stage >= 2 && forceListener) napi_call_threadsafe_function(forceListener, (__bridge_retained void *)@(event.windowNumber), napi_tsfn_nonblocking);

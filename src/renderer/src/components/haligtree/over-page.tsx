@@ -267,6 +267,7 @@ export function OverPage({ nameOf, openMain }: {
     const plain = (event: PointerEvent): void => {
       if (!event.isTrusted) return
       forced = false
+      pressing = true
       const bare = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
       down = bare ? rowThing(event.target) : null
       card = bare && !down && event.target instanceof Element && !event.target.closest('[role="dialog"]') ? event.target.closest('[data-drag-open]') : null
@@ -275,11 +276,24 @@ export function OverPage({ nameOf, openMain }: {
       const claim = !!down || !!card
       if (claim !== claimed) window.api.claimForce?.((claimed = claim))
     }
+    // One force press opens one thing: its own click when the button comes up, and any menu the Mac asks for on the
+    // same press (a hard press can come with a right-click), are kept from opening something else as well.
+    let pressing = false
     const eat = (event: MouseEvent): void => {
       if (!forced || !event.isTrusted) return
-      forced = false
+      if (event.type === 'click') forced = pressing
       event.preventDefault()
       event.stopPropagation()
+    }
+    // The press over: the claim let go a moment later (Look Up elsewhere is the Mac's again), and so is the guard.
+    const up = (event: PointerEvent): void => {
+      if (!event.isTrusted) return
+      pressing = false
+      setTimeout(() => {
+        if (pressing) return
+        forced = false
+        if (claimed) window.api.claimForce?.((claimed = false))
+      }, 300)
     }
     const off = window.api.onForceClick?.(() => {
       const found = down
@@ -299,8 +313,10 @@ export function OverPage({ nameOf, openMain }: {
       openOver(found.type, found.id, found.row)
     })
     window.addEventListener('pointerdown', plain, true)
+    window.addEventListener('pointerup', up, true)
     window.addEventListener('click', eat, true)
-    return () => (off?.(), window.removeEventListener('pointerdown', plain, true), window.removeEventListener('click', eat, true))
+    window.addEventListener('contextmenu', eat, true)
+    return () => (off?.(), window.removeEventListener('pointerdown', plain, true), window.removeEventListener('pointerup', up, true), window.removeEventListener('click', eat, true), window.removeEventListener('contextmenu', eat, true))
   }, [])
 
   useEffect(() => {
