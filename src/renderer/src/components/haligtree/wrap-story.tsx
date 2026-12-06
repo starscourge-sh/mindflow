@@ -355,7 +355,7 @@ const TAB: Record<Kind, string> = {
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures', next: 'A goal for next time'
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures', next: 'What comes next'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
@@ -430,6 +430,8 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const partOf = open.find((one) => one.id === part) ?? null
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
   const span = daysSaid(next.start, next.end)
+  // A week's answer is a task, so the page never calls it a goal (the coordinator, 6 Dec).
+  const ask = week ? 'thing' : 'goal'
   const keepTask = async (name: string): Promise<void> => {
     // Read as words only: "Finish chapter three" is never a date.
     const made = await haligtree.addTask(name, undefined, false, [{ from: 0, to: name.length }]).catch(() => null)
@@ -457,7 +459,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
     <>
       <Label>Next</Label>
       <div className="my-auto max-w-[30em]">
-        <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one goal for {next.name}?</p>
+        <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
         {kept ? (
           <div data-wrap-next-kept>
             <Hand text={kept.name} className="text-[2em] leading-[1.2] text-pretty" />
@@ -465,7 +467,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
           </div>
         ) : (
           <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one goal for ${next.name}`}
+            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`}
               className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-35 focus:border-current/70"
               style={{ ...ROLE.lead, fontSize: '1.5em', transition: 'border-color 200ms var(--mf-ease)' }} />
             <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35"

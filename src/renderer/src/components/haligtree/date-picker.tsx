@@ -250,16 +250,6 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         )}
         </div>
         </div>
-        {/* Days past two weeks: one quiet row offers a goal (the owner, 6 Dec: goals stay for bigger things). Never by itself. */}
-        {span?.goal && date && last && longer(date, last) && (
-          <div className="-mx-2 mt-2 border-t border-border px-1 pt-2">
-            <button type="button" data-span-goal onClick={() => (setOpen(false), span.goal?.())}
-              className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
-              <span>Make it a goal</span>
-              <span className="text-xs text-muted-foreground">More than two weeks</span>
-            </button>
-          </div>
-        )}
         {/* A task over several days runs whole days: no hour to set. */}
         {time && !last && (
           // Under a hairline, its name over its field, a clock in the field: shadcn's date and time picker.
@@ -287,6 +277,17 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             </Button>
           )}
         </div>
+        )}
+        {/* Days past two weeks: one quiet row offers a goal (the owner, 6 Dec: goals stay for bigger things). Never by itself.
+            Last, under its own hairline, as the quick moves sit over theirs: never pressed against Today and Clear. */}
+        {span?.goal && date && last && longer(date, last) && (
+          <div data-span-goal-row className="-mx-2 mt-2 border-t border-border px-2 pt-2">
+            <button type="button" data-span-goal onClick={() => (setOpen(false), span.goal?.())}
+              className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
+              <span>Make it a goal</span>
+              <span className="text-xs text-muted-foreground">More than two weeks</span>
+            </button>
+          </div>
         )}
       </PopoverContent>
     </Popover>
