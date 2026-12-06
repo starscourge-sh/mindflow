@@ -67,7 +67,7 @@ import { LateMenu } from './late-tasks'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Rest } from './scenery'
 import { OptionsMenu } from './options-menu'
-import { deadlineLoud, loud, loudOf } from '@/lib/loud'
+import { deadlineLoud, deadlineSaid, loud, loudOf } from '@/lib/loud'
 import { stickOnDesktop } from './sticky-note'
 import { TaskLog } from './task-log'
 import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
@@ -142,7 +142,7 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
         <TaskDeadline task={task}>
           <span data-task-deadline {...loud(deadlineLoud(task.deadline), 'flex items-center gap-1')}>
             <CalendarClock className="size-3" />
-            Due by {whenInLine(task.deadline, !task.deadlineTimed)}
+            {deadlineSaid(task.deadline, !task.deadlineTimed)}
           </span>
         </TaskDeadline>
       )}
@@ -2684,8 +2684,13 @@ export function TaskRows({ task }: { task: Task }): React.JSX.Element {
     // the rows in an island, each row's name on the left and its value in a field on the right.
     <div data-task-rows className="flex flex-col px-3 pb-3">
       <Island compact title="Details">
-        <PanelRow label="When">
-          <DatePicker time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled"
+        {/* The same pair as the open task's "When": the day to do it, and the day it is due, twin rows. */}
+        <PanelRow label="Do it">
+          <DatePicker time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not planned"
+            className={cn(PANEL_FIELD, 'justify-start py-1 hover:bg-accent/50 data-[state=open]:border-ring')} />
+        </PanelRow>
+        <PanelRow label="Due">
+          <DatePicker time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} placeholder="No due day"
             className={cn(PANEL_FIELD, 'justify-start py-1 hover:bg-accent/50 data-[state=open]:border-ring')} />
         </PanelRow>
         {/* Its tags in a field shaped as an event's people are, the tags it offers listed under the field; a press anywhere
@@ -2835,32 +2840,19 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         <TaskProject task={task} />
         {/* The goal it is a step toward (task-goal.tsx): its work is that goal's log. */}
         <TaskGoal task={task} />
-        {/* When you mean to do it, Todoist's date: the day it shows on. */}
-        <Island compact title="Scheduled">
-          {/* Equal columns that may shrink: a narrow panel squeezes the words rather than pushing a button past its edge.
-              One look for every choice here, a day or a later list; the one it is on now is lit. */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 p-1">
-            {([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => (
-              // A task over days is on its days, never on "Today" alone: its days' row below is the one lit.
-              <Button variant={days < 7 && !spanOf(task) && when(task.dueAt) === label ? 'secondary' : 'ghost'} size="sm" key={label} onClick={() => moveTo(task, days)} className={plan}>
-                {label}
-              </Button>
-            ))}
-          </div>
-          <DatePicker key={dating} startOpen={dating > 0} time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)} placeholder="Not scheduled"
-            className={spanOf(task) ? 'mx-1 bg-secondary text-foreground' : undefined} />
-          {/* Or no day yet: one of the later lists, two by two. */}
-          <div className="grid grid-cols-2 gap-1 p-1">
-            {(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => (
-              <Button variant={bucket(task) === which ? 'secondary' : 'ghost'} size="sm" key={which} onClick={() => planFor(task, which)} className={plan}>
-                {BUCKETS[which]}
-              </Button>
-            ))}
-          </div>
-        </Island>
-        {/* When it must be done by, apart from when you mean to do it: Todoist's deadline. */}
-        <Island compact title="Due by">
-          <DatePicker time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} placeholder="No due date" />
+        {/* When: the day you mean to do it, and the day it must be done by, two rows of one look (the owner, 6 Dec, on
+            "Scheduled" and "Due by": eight buttons over one thin row read as if the due day were an afterthought). The
+            quick moves and the later lists are in the day's own picker. A due day before the day to do it is said. */}
+        <Island compact title="When">
+          <DatePicker key={dating} startOpen={dating > 0} quick time allDay={!!task.allDay} value={task.dueAt} onChange={(due, timed) => setDue(task, due, timed)} span={spanFor(task)}
+            // Maybe is a hold, not a later list (main: "someday is maybe"), so it is read from the hold.
+            lead="Do it" placeholder={task.heldAt ? BUCKETS.someday : bucket(task) ? BUCKETS[bucket(task)!] : 'Not planned'}
+            later={(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], on: which === 'someday' ? !!task.heldAt : !task.heldAt && bucket(task) === which, pick: () => planFor(task, which) }))}
+            className={spanOf(task) ? 'bg-secondary text-foreground' : undefined} />
+          <DatePicker time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} lead="Due" placeholder="No due day" />
+          {task.deadline && task.dueAt && dayKey(task.deadline) < dayKey(task.dueAt) && (
+            <p data-due-before {...loud('warn', 'px-2 pb-1')}>Due before you plan to do it</p>
+          )}
           {/* How long before it to start: it comes up on Today with its steps, "Get ready: due Friday". */}
           {task.deadline && <p className="px-2 pt-1.5 text-xs">Get ready before it</p>}
           {task.deadline && (

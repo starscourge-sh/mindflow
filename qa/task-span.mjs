@@ -115,17 +115,41 @@ try {
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc puts the picker away', (await h.locator('[data-slot="calendar"]').count()) === 0)
 
-  // Opened, its Scheduled says the span is chosen: "Today" is not lit for a task over days, its days' row is, in the
-  // same words as everywhere ("2 to 6 Dec").
+  // Opened, its "When" says the span is chosen: the "Do it" row is lit and says its days in the same words as
+  // everywhere ("2 to 6 Dec"); "Due" is its twin row under it (the owner, 6 Dec, on "Scheduled" and "Due by").
   await rows.first().click({ position: { x: 160, y: 12 } })
   await h.waitForTimeout(1200)
   const scheduled = await h.evaluate(() => {
-    const island = [...document.querySelectorAll('div[data-open] *')].find((one) => one.textContent === 'Scheduled')?.closest('[data-island], section, div')?.parentElement
-    const today = [...(island?.querySelectorAll('button') ?? [])].find((one) => one.textContent.trim() === 'Today')
-    const days = island?.querySelector('[data-date-picker]')
-    return { today: today?.getAttribute('data-variant'), days: days?.className.includes('bg-secondary'), said: days?.textContent.trim() }
+    const island = [...document.querySelectorAll('div[data-open] *')].find((one) => one.textContent === 'When')?.closest('[data-island], section, div')?.parentElement
+    const [doIt, due] = [...(island?.querySelectorAll('[data-date-picker]') ?? [])]
+    return { days: doIt?.className.includes('bg-secondary'), said: doIt?.textContent.trim(), due: due?.textContent.trim() }
   })
-  check('Scheduled does not light "Today" for a task over days; its days\' row is lit, said "D to D MMM"', scheduled.today !== 'secondary' && scheduled.days && /^\d+ to \d+ \w{3}$|^\d+ \w{3} to \d+ \w{3}$/.test(scheduled.said ?? ''), JSON.stringify(scheduled))
+  check('"When" has two twin rows: "Do it" lit with its days ("Do it 2 to 6 Dec"), and "Due" under it', scheduled.days && /^Do it\s*(\d+ to \d+ \w{3}|\d+ \w{3} to \d+ \w{3})$/.test(scheduled.said ?? '') && /^Due\s*No due day$/.test(scheduled.due ?? ''), JSON.stringify(scheduled))
+  // An everyday user parks it for later from the "Do it" picker, then gives it a due day before the day it is planned:
+  // the later lists sit in the picker, and the panel says the due day comes first, on its own line.
+  const before = (await v('tasks')).find((one) => one.title === NAME)
+  await h.locator('div[data-open] [data-date-picker]').first().click(); await h.waitForTimeout(500)
+  await h.locator('[data-quick-moves] button[aria-label="Maybe"]').click(); await h.waitForTimeout(900)
+  const parked = await h.evaluate(() => document.querySelector('div[data-open] [data-date-picker]')?.textContent.trim())
+  check('"Maybe" from the picker parks it: the row says "Do it Maybe"', /^Do it\s*Maybe$/.test(parked ?? ''), parked)
+  const id = (await v('tasks:held')).find((one) => one.title === NAME)?.id
+  const at = (days) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(12, 0, 0, 0); return d.toISOString() }
+  await v('task:save', id, { due: at(5), deadline: at(2), plan: null }); await h.waitForTimeout(1200)
+  const warned = await h.evaluate(() => ({ warn: document.querySelector('div[data-open] [data-due-before]')?.textContent, due: [...document.querySelectorAll('div[data-open] [data-date-picker]')][1]?.textContent.trim() }))
+  if (shots) {
+    await h.evaluate(() => [...document.querySelectorAll('div[data-open] *')].find((one) => one.textContent === 'When')?.closest('[data-island], section, div')?.parentElement?.setAttribute('data-shot-when', ''))
+    const props = h.locator('[data-shot-when]')
+    await props.screenshot({ path: `${shots}/when-dark.png` })
+    await h.evaluate(() => (document.documentElement.className = '')); await h.waitForTimeout(400)
+    await props.screenshot({ path: `${shots}/when-light.png` })
+    await h.evaluate(() => (document.documentElement.className = 'dark')); await h.waitForTimeout(400)
+    await h.locator('div[data-open] [data-date-picker]').first().click(); await h.waitForTimeout(600)
+    await h.locator('[data-radix-popper-content-wrapper]').last().screenshot({ path: `${shots}/when-picker.png` })
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  }
+  check('due before the day to do it: one plain warning line, and the row reads the due day', /Due before you plan to do it/.test(warned.warn ?? '') && /^Due\s*\S/.test(warned.due ?? '') && !/No due day/.test(warned.due ?? ''), JSON.stringify(warned))
+  // Its days back as they were, for the steps after.
+  await v('task:save', id, { due: before.dueAt, spanEnd: before.spanEnd, deadline: null }); await h.waitForTimeout(600)
   await h.keyboard.press('Escape'); await h.waitForTimeout(600)
 
   // A first-timer throws Today's list to the bottom and back, as a trackpad fling does: no row ever moves against the

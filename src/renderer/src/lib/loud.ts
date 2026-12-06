@@ -1,4 +1,13 @@
-import { startOfDay } from '../../../main/dates'
+import { daysFromToday, startOfDay, whenInLine } from '../../../main/dates'
+
+/** A deadline in words: "Due today", "Due tomorrow", "Due in 3 days" while it is close, else "Due by Fri 12 Dec". */
+export const deadlineSaid = (iso: string, allDay = true): string => {
+  const days = daysFromToday(iso)
+  if (days === 0) return 'Due today'
+  if (days === 1) return 'Due tomorrow'
+  if (days > 1 && days <= 3) return `Due in ${days} days`
+  return `Due by ${whenInLine(iso, allDay)}`
+}
 
 /**
  * What is important enough to read at a glance, never small and grey: a day

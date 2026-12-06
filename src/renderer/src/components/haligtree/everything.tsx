@@ -13,7 +13,7 @@ import type { Entry } from './note-list'
 import type { RowItem } from './row-menu'
 import { Count, Rolling, Tip, toast, quietly } from './ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { deadlineLoud, loudOf } from '@/lib/loud'
+import { deadlineLoud, deadlineSaid, loudOf } from '@/lib/loud'
 import { clipMiddle, quoted } from '../../../../main/clip'
 import { Check, ListTodo as Checked, ChevronDown as Down, Link as Linked } from '@/components/ui/icons'
 
@@ -294,7 +294,7 @@ export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }
     ageTint: finished ? undefined : spanSaid(task) ? dayTone(new Date().toISOString()) : dayTone(task.dueAt),
     ageLoud: finished ? undefined : spanSaid(task) ? 'today' : loudOf(task.dueAt),
     ageEdit: finished || !task.dueAt ? undefined : (age) => <TaskDate task={task} tip={loudOf(task.dueAt) === 'late' ? 'Late: the day you meant to do it has passed' : 'When you mean to do it'} className="shrink-0">{age}</TaskDate>,
-    alert: !finished && task.deadline ? { text: `Due by ${whenInLine(task.deadline, !task.deadlineTimed)}`, kind: deadlineLoud(task.deadline)! } : undefined,
+    alert: !finished && task.deadline ? { text: deadlineSaid(task.deadline, !task.deadlineTimed), kind: deadlineLoud(task.deadline)! } : undefined,
     sub: (() => {
       const said = finished ? '' : [
         later && BUCKETS[later],

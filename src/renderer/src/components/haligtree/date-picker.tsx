@@ -30,7 +30,7 @@ const said = (words: string): Date | null =>
  * it. The value goes in and out as an ISO string, or null for none. With
  * `suggest`, it can be said in words too, and those ways are offered first.
  */
-export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, tip, span, place, onClose }: {
+export function DatePicker({ value, onChange, time = false, allDay = false, placeholder = 'Pick a date', suggest, children, lead, className = '', startOpen = false, chip = false, quick = false, later, tip, span, place, onClose }: {
   value: string | null
   /** `timed`: the time was set, so the day now has an hour (no longer all day). */
   onChange: (iso: string | null, timed?: boolean) => void
@@ -55,6 +55,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
   chip?: boolean
   /** Today, Tomorrow, Next week and No date on top, one press each. */
   quick?: boolean
+  /** With `quick`: no day yet, one of the later lists (This month, Maybe…), two by two under the moves; `on` is lit. */
+  later?: { label: string; on: boolean; pick: () => void }[]
   /** Said on hover, over the date. */
   tip?: ReactNode
   /** A task's days (item 307): from its day to `last` ("2026-12-11", or null for one day), picked on the calendar itself:
@@ -84,7 +86,8 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
     const [hours, minutes] = hhmm.split(':').map(Number)
     return dayjs(day).startOf('day').hour(time ? hours : 12).minute(time ? minutes : 0).toISOString()
   }
-  const last = span?.last ? dayjs(span.last).toDate() : undefined
+  // A last day on or before the first is one day, as lib/tasks.ts spanOf reads it: never "11 to 11 Dec".
+  const last = span?.last && date && dayjs(span.last).isAfter(date, 'day') ? dayjs(span.last).toDate() : undefined
   const shown = date ? (last ? spanWords(date, last) : `${dayMonth(date)}${time && !allDay ? `, ${clock(date)}` : ''}`) : placeholder
   const key = (day: Date): string => dayjs(day).format('YYYY-MM-DD')
   /** More than 14 days, the first and last counted: bigger than a task, so a goal is offered. */
@@ -154,26 +157,22 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         side: 'right' as const, sideOffset: 10, onFocusOutside: (event: Event) => event.preventDefault(), onCloseAutoFocus: (event: Event) => event.preventDefault()
       } : {})} onOpenAutoFocus={(event) => { if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         {quick && (
-          // The usual moves first, one press each, the way Todoist puts them over its calendar.
-          // Plain rows over the month and a hairline under them, as the Time below it: one look in one popover, never a boxed
-          // island over a bare month (the UI pass, 5 Dec).
-          <div data-quick-moves className="-mx-2 mb-2 border-b border-border px-1 pb-2">
-            <p className="px-2.5 pt-1 pb-1.5 text-sm font-medium">Move to</p>
-            {([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => {
-              const day = dayjs().add(days, 'day').toDate()
-              return (
-                <button key={label} type="button" data-quick={label} onClick={() => { chime('tap'); onChange(at(day)); close() }}
-                  className="flex w-full items-center justify-between gap-4 rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
-                  <span>{label}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{label === 'Next week' ? dayjs(day).format('ddd D MMM') : dayjs(day).format('ddd')}</span>
-                </button>
-              )
-            })}
-            {value && (
-              <button type="button" data-quick="No date" onClick={() => { chime('off'); onChange(null); close() }}
-                className="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-control hover:bg-accent focus-visible:bg-accent">
-                No date
-              </button>
+          // The usual moves first, one press each, the way Todoist puts them over its calendar: chips in labelled islands,
+          // as every menu here groups its rows and as "Time" sits below (the owner, 6 Dec: loose rows looked first draft).
+          // Each chip's tip says the day it lands on.
+          <div data-quick-moves className="mb-2">
+            <Island compact title="Move to">
+              <Chips className="p-1" options={[
+                ...([['Today', 0], ['Tomorrow', 1], ['Next week', 7]] as const).map(([label, days]) => ({ id: label, label, tip: dayjs().add(days, 'day').format('ddd D MMM') })),
+                ...(value ? [{ id: 'No date', label: 'No date' }] : [])
+              ]} on={(id) => !!date && !last && id !== 'No date' && dayjs(date).isSame(dayjs().add(id === 'Today' ? 0 : id === 'Tomorrow' ? 1 : 7, 'day'), 'day')}
+                pick={(id) => { onChange(id === 'No date' ? null : at(dayjs().add(id === 'Today' ? 0 : id === 'Tomorrow' ? 1 : 7, 'day').toDate())); close() }} />
+            </Island>
+            {later && (
+              <Island compact title="Later">
+                <Chips className="p-1" options={later.map((one) => ({ id: one.label, label: one.label }))} on={(id) => !!later.find((one) => one.label === id)?.on}
+                  pick={(id) => { later.find((one) => one.label === id)?.pick(); close() }} />
+              </Island>
             )}
           </div>
         )}
