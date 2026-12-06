@@ -279,7 +279,8 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
     })
     chime('noted')
     const undo = (): void => (void haligtree.unmakeTask(made.id, made.existed, [], []), onBack(made.id, words))
-    toast(`Added for ${whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}${last ? ` to ${dayjs(last).format('ddd D MMM')}` : ''}${made.filed ? ` in ${made.filed.name}` : ''}`, undo)
+    // Over days, both ends say their weekday ("Sun 20 Dec to Wed 23 Dec"): the first read "20 Dec" beside "Wed 23 Dec".
+    toast(`Added for ${last ? `${dayjs(due).format('ddd D MMM')} to ${dayjs(last).format('ddd D MMM')}` : whenInLine(own ? got!.dueAt! : due, own ? !!got!.allDay : allDay)}${made.filed ? ` in ${made.filed.name}` : ''}`, undo)
     if (stay) onMade(made.id, undo)
   }
   return (

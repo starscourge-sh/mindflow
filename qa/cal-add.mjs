@@ -2035,8 +2035,16 @@ try {
         await wait(900)
       }
       const packing = (await tasksNamed('Packing for the trip'))[0]
-      const drawn = packing ? await h.evaluate(({ id, days }) => days.filter((day) => document.querySelector(`[data-cal-level] [data-day="${day}"] [data-plan-task="${id}"], [data-cal-level] [data-plan-task="${id}"][data-day="${day}"]`)).length, { id: packing.id, days: Array.from({ length: 4 }, (_, n) => dayKeyOf(14 + n)) }) : 0
-      check(`span: picked as a Task, the days drawn across are kept: it runs from ${p} to ${q}, and Month draws it on each of them`, !!packing?.dueAt && keyOf(new Date(packing.dueAt)) === p && packing.spanEnd === q && drawn === 4, packing ? `due ${packing.dueAt}; to ${packing.spanEnd}; drawn on ${drawn} of 4 days` : 'not made')
+      // Its bar: one piece or more across the days, from the first day's left edge to the last day's right edge.
+      const drawn = packing ? await h.evaluate(({ id, p, q }) => {
+        const pieces = [...document.querySelectorAll(`[data-cal-level] [data-cal-task-bar="${id}"]`)].map((el) => el.getBoundingClientRect())
+        const [a, b] = [p, q].map((day) => document.querySelector(`[data-cal-level] [data-day="${day}"]`)?.getBoundingClientRect())
+        if (!pieces.length || !a || !b) return 0
+        const starts = pieces.some((r) => Math.abs(r.left - a.left) < 10 && r.top >= a.top && r.bottom <= a.bottom)
+        const ends = pieces.some((r) => Math.abs(r.right - b.right) < 10 && r.top >= b.top && r.bottom <= b.bottom)
+        return starts && ends ? 4 : starts || ends ? 1 : 0
+      }, { id: packing.id, p, q }) : 0
+      check(`span: picked as a Task, the days drawn across are kept: it runs from ${p} to ${q}, and Month draws it as one bar across them`, !!packing?.dueAt && keyOf(new Date(packing.dueAt)) === p && packing.spanEnd === q && drawn === 4, packing ? `due ${packing.dueAt}; to ${packing.spanEnd}; ${drawn === 4 ? 'one bar from its first day to its last' : drawn ? 'a bar at one end only' : 'no bar'}` : 'not made')
       if (packing) (await h.keyboard.press('Meta+z'), await wait(700))
     }
   }

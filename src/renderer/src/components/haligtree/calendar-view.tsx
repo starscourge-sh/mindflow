@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
-import { PRIORITY_TINT, standsIn, taskName } from '@/lib/tasks'
+import { PRIORITY_TINT, running, setSpan, spanOf, standsIn, taskName } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -169,6 +169,18 @@ const stretched = (one: Shown, edge: 'start' | 'end', to: string): [string, stri
 const dayStart = (day: string): string => dayjs(day).startOf('day').toISOString()
 /** Whether two days are in the same week of the month (a bar's piece holds its last day). */
 const sameWeek = (a: string, b: string): boolean => dayjs(a).startOf('week').isSame(dayjs(b).startOf('week'), 'day')
+/**
+ * A task that runs over days (lib/tasks.ts spanOf), as a bar across them: drawn where an all-day event's bar is and
+ * carried, stretched and drawn while it moves by the same hands, so it stands in as one with its task beside it.
+ */
+type TaskShown = Shown & { task: Task }
+const taskBar = (task: Task): TaskShown | null => {
+  const span = task.status === 'open' ? spanOf(task) : null
+  if (!span) return null
+  return { key: `task:${task.id}`, title: taskName(task.title).text || task.title, start: dayStart(span.first), end: dayjs(span.last).add(1, 'day').startOf('day').toISOString(),
+    allDay: true, calendarId: '', color: ACCENT, readOnly: false, task } as unknown as TaskShown
+}
+const isTaskBar = (one: Shown): one is TaskShown => 'task' in one
 
 /**
  * The Calendar, the way Notion Calendar and Google Calendar have it: a day,
@@ -455,8 +467,13 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const stretch = carry?.kind === 'span' && carry.edge !== 'move' && carry.to ? { key: carry.one.key, days: stretched(carry.one, carry.edge, carry.to) } : null
   const putAt = stretch ? { key: stretch.key, start: dayStart(stretch.days[0]), end: dayjs(stretch.days[1]).add(1, 'day').startOf('day').toISOString() } : placed
   const shownEvents = putAt ? allEvents.map((one) => (one.key !== putAt.key ? one : { ...one, ...(stretch && { allDay: true }), start: putAt.start, end: putAt.end })) : allEvents
-  useEffect(() => void (placed && !allEvents.some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
   const shownTasks = layers.tasks ? tasks : []
+  const taskBars = shownTasks.flatMap((task) => taskBar(task) ?? [])
+  const shownTaskBars = putAt ? taskBars.map((one) => (one.key !== putAt.key ? one : { ...one, start: putAt.start, end: putAt.end })) : taskBars
+  useEffect(() => void (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
+  const barsSaid = shownTaskBars.map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n')
+  // Its days drawn as a bar, a running task is not drawn again as a line on its first day.
+  const dayTasks = taskBars.length ? shownTasks.filter((task) => !taskBars.some((one) => one.task.id === task.id)) : shownTasks
   const dayPictures = useDayPictures()
   // Month's events by day, sorted once a draw rather than sought again for each day: a fling draws a new week every few frames.
   // A single day's all-day event sits on its day; those over several days are the month's bars.
@@ -697,6 +714,15 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       const { one, edge, grab, to } = now
       if (!to) return chime('stay')
       const [first, last] = firstLast(one)
+      // A task's days: moved whole or stretched by an end, kept with Undo (lib/tasks.ts setSpan), drawn where it was put
+      // until the task comes back with them. Down to one day, it is a one-day task again.
+      if (isTaskBar(one)) {
+        const by = edge === 'move' ? dayjs(to).diff(dayjs(grab), 'day') : 0
+        const [from, until] = edge === 'move' ? [dayKey(dayjs(first).add(by, 'day')), dayKey(dayjs(last).add(by, 'day'))] : stretched(one, edge, to)
+        if (from === first && until === last) return chime('stay')
+        setPlaced({ key: one.key, start: dayStart(from), end: dayjs(until).add(1, 'day').startOf('day').toISOString() })
+        return setSpan(one.task, until > from ? until : null, from !== first ? from : undefined)
+      }
       // Drawn where it was put at once, kept so until the saved event comes back (or let go of if the change was not made).
       const put = (start: string, end: string, said: string, patch: { allDay?: boolean } = {}): void => {
         setPlaced({ key: one.key, start, end })
@@ -834,7 +860,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       {/* While something is being made on a day, the day stays lit (a slot's draft is its own light). */}
       {draftAt && draftAt.minute === null && <style>{`[data-cal-level] :is(${daysOf(draftAt).map((day) => `[data-day="${day}"], [data-cal-allday="${day}"]`).join(', ')}) { background: color-mix(in oklab, var(--foreground) 7%, var(--background)) }`}</style>}
       {/* A bar carried by its middle waits faded in its place. The days letting go would give it (or a task carried onto a day) light, as a day lights for a task carried onto it in the month (month-plan.tsx). */}
-      {shift && <style>{`[data-cal-event-chip="${CSS.escape(shift.one.key)}"] { opacity: 0.4 }`}</style>}
+      {shift && <style>{`:is([data-cal-event-chip="${CSS.escape(shift.one.key)}"]${isTaskBar(shift.one) ? `, [data-cal-task-bar="${CSS.escape(shift.one.task.id)}"]` : ''}) { opacity: 0.4 }`}</style>}
       {litDays.length > 0 && <style>{`[data-cal-level] :is(${litDays.map((day) => `[data-day="${day}"], [data-cal-allday="${day}"]`).join(', ')}) { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 25%, transparent) }`}</style>}
       {/* One row at every width: the title gives way first, then the panel buttons fold into ⋯. As wide as the grid under
           it, never a centred column over a full-width grid (the owner, 27 Nov: controls centred on a page like this feel
@@ -936,7 +962,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={shownTasks} onOpen={onOpen} pictures={dayPictures} extraSaid={[eventsSaid, study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} extraSaid={[eventsSaid, barsSaid, study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
@@ -951,6 +977,11 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                           const [from, to] = firstLast(one)
                           return { key: one.key, from, to, render: (day: string) => <EventChip one={one} day={day} month calendars={layers.calendars} onOpen={openEvent} onNote={onOpen} onCarry={carryEvent} ends={{ start: day === from, end: sameWeek(day, to) }} /> }
                         }),
+                        // Tasks over days, the same way, after the events' bars.
+                        ...shownTaskBars.map((one) => {
+                          const [from, to] = firstLast(one)
+                          return { key: one.key, from, to, render: (day: string) => <TaskBar one={one} day={day} month named={day === from} ends={{ start: day === from, end: sameWeek(day, to) }} onOpen={openTask} onCarry={carryEvent} menu={() => taskMenu(one.task, { open: () => openTask(one.task.id), now: taskNow })} /> }
+                        }),
                         ...(top && draftBar ? [{ key: 'draft', from: draftBar[0], to: draftBar[1], render: (day: string) => <DraftMark shape="line" kind="event" color={draftColor} bar={{ start: day === draftBar[0], end: sameWeek(day, draftBar[1]) }} /> }] : [])
                       ]}
                       onDrawDays={drawDays}
@@ -958,7 +989,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                       onDay={(day) => (setAnchor(dayjs(day)), setMode('day'))} onWeek={(monday) => (setAnchor(dayjs(monday)), setMode('week'))} />
                   </div>
                 ) : (
-                  <Grid days={levelDays(one)} wide={paneWide} startTop={top ? undefined : (one as Shadow).top} tasks={shownTasks} marks={marked ? captures : undefined} study={study} onHead={(day) => (setAnchor(day), setMode('day'))} onPoint={(at) => void (pointed.current = at)} calendars={layers.calendars} {...blockProps} draft={top ? draftAt : null} events={eventsOn(levelDays(one))}
+                  <Grid days={levelDays(one)} wide={paneWide} startTop={top ? undefined : (one as Shadow).top} tasks={dayTasks} taskBars={shownTaskBars} marks={marked ? captures : undefined} study={study} onHead={(day) => (setAnchor(day), setMode('day'))} onPoint={(at) => void (pointed.current = at)} calendars={layers.calendars} {...blockProps} draft={top ? draftAt : null} events={eventsOn(levelDays(one))}
                     menuAt={(day, timed) => addLines(day, !timed ? null : pointed.current?.day === day && pointed.current.minute !== null ? Math.max(0, Math.min(23 * 60, Math.floor(pointed.current.minute / 30) * 30)) : 9 * 60)} />
                 )}
                 </Kept>
@@ -1499,7 +1530,7 @@ const Kept = memo(function Kept({ children }: { still: boolean; /** Which level 
 const ALLDAY_ROWS = 5
 
 /** The day or the week by the hour: an untimed line on top, then the hours with the tasks at theirs. */
-function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, calendars, menuAt, ...props }: { /** A day's own right-click lines, on its empty part: `timed` at the hour pointed at, otherwise for the whole day. */ menuAt: (day: string, timed: boolean) => RowItem[]; days: Dayjs[]; /** The pane's width, for the blocks a day fits side by side to be right from the first draw. */ wide: number; /** The hours it opens on, when it comes in beside another level showing them. */ startTop?: number; tasks: Task[]; /** Captures, drawn as marks at the minute each was caught. */ marks?: CaptureMeta[]; /** The study plan, a day's chips in the all-day lane. */ study: Map<string, StudyDay>; onHead: (day: Dayjs) => void; onPoint: (at: Spot | null) => void; calendars: { id: string; name: string; color: string }[] } & BlockProps): React.JSX.Element {
+function Grid({ days, wide, startTop, tasks, taskBars, marks, study, onHead, onPoint, calendars, menuAt, ...props }: { /** Tasks over days, bars in the all-day lane. */ taskBars: TaskShown[]; /** A day's own right-click lines, on its empty part: `timed` at the hour pointed at, otherwise for the whole day. */ menuAt: (day: string, timed: boolean) => RowItem[]; days: Dayjs[]; /** The pane's width, for the blocks a day fits side by side to be right from the first draw. */ wide: number; /** The hours it opens on, when it comes in beside another level showing them. */ startTop?: number; tasks: Task[]; /** Captures, drawn as marks at the minute each was caught. */ marks?: CaptureMeta[]; /** The study plan, a day's chips in the all-day lane. */ study: Map<string, StudyDay>; onHead: (day: Dayjs) => void; onPoint: (at: Spot | null) => void; calendars: { id: string; name: string; color: string }[] } & BlockProps): React.JSX.Element {
   const { carry, start, draft, draftColor, onAdd, onPickDay, events, onEvent, onCarryEvent, onOpen, taskNow } = props
   // The all-day lane folds to one line with its chevron, and stays so.
   const [folded, setFolded] = useState(() => stored('vigil.calendar.allday', 'open', ['open', 'folded'] as const) === 'folded')
@@ -1632,6 +1663,14 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
               return <EventChip key={one.key} one={one} day={keys[from]} calendars={calendars} span={{ gridColumn: `${from + 1} / ${to + 2}`, pointerEvents: 'auto' }} onOpen={onEvent} onNote={onOpen}
                 onCarry={onCarryEvent} ends={{ start: dayKey(one.start) >= keys[0], end: lastKey <= keys[keys.length - 1] }} />
             })}
+            {/* Tasks over days, under the events' bars, in the strip's look (TaskBar). */}
+            {taskBars.filter((one) => dayKey(one.start) <= keys[keys.length - 1] && firstLast(one)[1] >= keys[0]).map((one) => {
+              const [first, lastKey] = firstLast(one)
+              const from = Math.max(0, keys.indexOf(first))
+              const to = keys.indexOf(lastKey) < 0 ? keys.length - 1 : keys.indexOf(lastKey)
+              return <TaskBar key={one.key} one={one} day={keys[from]} span={{ gridColumn: `${from + 1} / ${to + 2}`, pointerEvents: 'auto' }} named ends={{ start: first >= keys[0], end: lastKey <= keys[keys.length - 1] }}
+                onOpen={props.onPick} onCarry={onCarryEvent} menu={() => taskMenu(one.task, { open: () => props.onPick(one.task.id), now: taskNow })} />
+            })}
             {/* The study plan: each day's reviews and the book you finish then, in the lane before its tasks. */}
             {keys.flatMap((key, at) => studyChips(study.get(key), { gridColumn: at + 1 }, key))}
             {keys.flatMap((key, at) => {
@@ -1641,7 +1680,7 @@ function Grid({ days, wide, startTop, tasks, marks, study, onHead, onPoint, cale
               const all = [...own.map((one) => ({ one })), ...(untimed.get(key) ?? [])]
               // The lane shows ALLDAY_ROWS whole rows; bars over many days and the study chips on this day take theirs first,
               // so "+N more" always lands in sight.
-              const taken = events.filter((one) => one.allDay && manyDays(one) && dayKey(one.start) <= key && dayKey(dayjs(one.end).subtract(1, 'minute')) >= key).length + studyChips(study.get(key)).length
+              const taken = [...events.filter((one) => one.allDay && manyDays(one)), ...taskBars].filter((one) => dayKey(one.start) <= key && dayKey(dayjs(one.end).subtract(1, 'minute')) >= key).length + studyChips(study.get(key)).length
               // One day has the room a week shares: up to ten rows before "+N more" (a crowded day opened from a week's "+N more"),
               // in a lane twice as tall (276px), so no row is cut.
               const cap = Math.max(2, (days.length === 1 ? 10 : ALLDAY_ROWS) - taken)
@@ -1934,6 +1973,52 @@ function Untimed({ task, due, carry, start, onPick, taskNow, landed }: { task: T
         <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
         <TaskSite task={task} tip={false} className="size-3" />
         <span dir="auto" className="truncate">{due && <span className="font-semibold">Due: </span>}{name}</span>
+      </button>
+      </Tip>
+    </RowMenu>
+  )
+}
+
+/**
+ * A task over days on the Calendar, drawn as the Tasks page's span strip draws it (span-strip.tsx): its round tick at
+ * its first day, its name once, then a fine rule to a dot on its last day, the rule thickening under the pointer. In
+ * the room an all-day event's bar takes, in Month's weeks and the all-day lane; a piece carried on from the week before
+ * is the rule alone. Its middle carried moves its days, its last day's dot stretches it, a click opens it. A name
+ * under way shimmers, as on the strip.
+ */
+function TaskBar({ one, day, ends, named, month = false, span: across, onOpen, onCarry, menu }: {
+  one: TaskShown; day: string; ends: { start: boolean; end: boolean }; named: boolean; month?: boolean; span?: React.CSSProperties
+  onOpen: (id: string, at?: HTMLElement | null) => void
+  onCarry: (event: React.PointerEvent, one: Shown, edge: 'start' | 'end' | 'move', day: string) => void
+  menu: () => RowItem[]
+}): React.JSX.Element {
+  const { task } = one
+  const [first, last] = firstLast(one)
+  return (
+    <RowMenu items={menu}>
+      <Tip label={`${one.title}, ${dayjs(first).format('ddd D MMM')} to ${dayjs(last).format('ddd D MMM')}`}>
+      <button type="button" data-cal-task-bar={task.id} data-cal-bar-first={first} data-cal-bar-last={last}
+        onPointerDown={(event) => !(event.target as Element).closest('[data-cal-bar-end], [data-cal-tick]') && onCarry(event, one, 'move', day)}
+        onClick={(event) => clickOpens(event) && onOpen(task.id, event.currentTarget)}
+        onDoubleClick={(event) => event.stopPropagation()}
+        className={`group/rule relative flex ${month ? 'mt-0.5 h-[calc(1.25rem-2px)]' : 'h-6'} min-w-0 shrink-0 cursor-grab touch-none items-center gap-1.5 rounded-[5px] text-left text-control text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring ${ends.start ? 'pl-1' : ''} ${ends.end ? 'pr-0.5' : ''}`}
+        style={across}>
+        {ends.start && (
+          <span role="button" tabIndex={-1} data-cal-tick aria-label={`Mark ${quoted(one.title, 80)} done`}
+            onPointerDown={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), void completeTask(task))}
+            className="group/tick flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] bg-background"
+            style={{ borderColor: tickOf(task) }}>
+            <Check aria-hidden strokeWidth={3.5} className="size-2.5 opacity-0 group-hover/tick:opacity-100" style={{ color: tickOf(task) }} />
+          </span>
+        )}
+        {named && <span dir="auto" data-text={one.title} data-cal-task-bar-name className={`min-w-0 shrink truncate font-semibold ${running(task) ? 'mf-shimmer' : ''}`}>{one.title}</span>}
+        <span aria-hidden data-cal-task-rule className="h-px min-w-3 flex-1 rounded-full bg-foreground/70 transition-[height,background-color] duration-150 group-hover/rule:h-[5px] group-hover/rule:bg-foreground/35 motion-reduce:transition-none" />
+        {ends.end && (
+          <span aria-hidden data-cal-bar-end="end" onPointerDown={(event) => onCarry(event, one, 'end', day)}
+            className="flex h-full w-3 shrink-0 items-center justify-center" style={{ cursor: 'ew-resize' }}>
+            <span className="size-[7px] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45] motion-reduce:transition-none" />
+          </span>
+        )}
       </button>
       </Tip>
     </RowMenu>
