@@ -461,11 +461,21 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     }
   }, [ready, rail, pages, reading, look, contentsIn]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A turn asked for while one still glides waits for it (foliate drops a turn asked mid-glide): two quick swipes, two turns.
+  const turning = useRef<Promise<void> | null>(null)
+  const queued = useRef(0)
   const turn = (way: 1 | -1): void => {
     const v = view.current
     if (!v) return
+    if (turning.current) return void (queued.current = Math.max(-2, Math.min(2, queued.current + way)))
     pageTurn(true)
-    void (way > 0 ? v.next() : v.prev())
+    turning.current = (way > 0 ? v.next() : v.prev()).finally(() => {
+      turning.current = null
+      const next = queued.current
+      queued.current = 0
+      if (next) turn(next > 0 ? 1 : -1)
+      if (Math.abs(next) > 1) queued.current = next - Math.sign(next)
+    })
   }
   const goToPage = (to: number): void => void (pages && view.current?.goToFraction(Math.max(0, Math.min(1, (to - 1) / pages))))
   const goTo = (target: string): void => void view.current?.goTo(target)
