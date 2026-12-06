@@ -233,7 +233,11 @@ export function registerSources(): void {
         const work = all.find((one) => one.field === field && one.key === key)?.work || (field === 'attribution' && inWork(name) ? characterOf(undefined, name, items, all)?.work : undefined) || undefined
         out.push({ field, name, count: list.length, quotes: list.filter((one) => one.voice === 'theirs').length, first: times[0], last: times.at(-1)!, work })
       }
-      for (const page of all) if (page.field === field && !groups.has(page.key)) out.push({ field, name: page.name, count: 0, quotes: 0, first: page.updated_at, last: page.updated_at, work: page.work || undefined })
+      // A person whose notes are all archived went with them, into the Archive: never "Named, nothing kept yet" (the
+      // owner, 6 Dec: 30 of 35 there had every quote archived at once). Back on Sources when one of them is restored.
+      const archived = new Set((db.prepare(`select ${field} as name from nuggets where binned_at is null and archived_at is not null and coalesce(trim(${field}), '') != ''
+        union select ${field} from captures where status != 'discarded' and archived_at is not null and coalesce(trim(${field}), '') != ''`).all() as { name: string }[]).map((one) => personKey(one.name)))
+      for (const page of all) if (page.field === field && !groups.has(page.key) && !archived.has(page.key)) out.push({ field, name: page.name, count: 0, quotes: 0, first: page.updated_at, last: page.updated_at, work: page.work || undefined })
     }
     return out.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
   })
