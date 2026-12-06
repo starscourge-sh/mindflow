@@ -315,8 +315,13 @@ try {
   const ours = await h.evaluate((menu) => { const row = document.querySelector(`${menu} [data-clicked]`); const s = getComputedStyle(row); const m = getComputedStyle(document.querySelector(menu)); return { row: row.getBoundingClientRect().height, font: s.fontSize, radius: m.borderRadius, bg: m.backgroundColor } }, MENU)
   await h.screenshot({ path: `${SHOTS}/note-link-dark.png` })
   await escape()
-  const side = await h.evaluate(() => { const one = [...document.querySelectorAll("a, button, [data-row], div, span")].find((el) => el.textContent.trim() === "Start here" && el.getBoundingClientRect().left < 300 && el.getBoundingClientRect().height > 0); const r = one?.getBoundingClientRect(); return r ? { x: r.left + 20, y: r.top + r.height / 2 } : null })
-  if (side) await h.mouse.click(side.x, side.y, { button: "right" })
+  // “Start here” in Writing's tree, scrolled to first: every fold shows all it holds now (a17e17d41), so the tree runs
+  // past the sidebar's foot and the row sat under it, where a right click finds nothing, as it would for a person.
+  const startHere = h.locator('aside nav').getByText('Start here', { exact: true }).first()
+  await startHere.scrollIntoViewIfNeeded().catch(() => undefined)
+  await wait(400)
+  const side = await startHere.boundingBox().catch(() => null)
+  if (side) await h.mouse.click(side.x + 20, side.y + side.height / 2, { button: "right" })
   await wait(500)
   const theirs = await h.evaluate(() => { const menu = document.querySelector('[role="menu"]'); const row = menu?.querySelector('[role="menuitem"]'); if (!menu || !row) return null; const s = getComputedStyle(row); const m = getComputedStyle(menu); return { row: row.getBoundingClientRect().height, font: s.fontSize, radius: m.borderRadius, bg: m.backgroundColor } })
   await h.screenshot({ path: `${SHOTS}/sidebar-menu-dark.png` })
