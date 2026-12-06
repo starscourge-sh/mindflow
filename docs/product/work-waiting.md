@@ -30,6 +30,13 @@ work) · **needs your OK** · **on ice**.
    left the Inbox; Home hid it because it hid every note not 'open', and a note in a folder is 'filed'. **Done 7 Dec**:
    Home keeps filed notes; quick capture shows its Recent tab from the start; box-task-parity steps.
 
+## Caught while paused (7 Dec on; the owner's words)
+
+1. The install window (the .dmg, beta.230): "tacky and spacing is fucked up". Seen: the content sits in the left two
+   thirds with a wide empty right side; the title, icons and "Then open it from your Applications folder" are not
+   centred on one axis; the red ribbon labels under each icon and the "INSTALL" side label with its rule read as
+   decoration; the window is taller than its content. Screenshot 7 Dec.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
