@@ -18,7 +18,7 @@ import { useStepped } from '@/lib/nav'
 import { clock, useMinute } from '@/lib/clock'
 import { placeTask } from '@/lib/calendar'
 import { CALM, land as landOn, type Landing } from '@/lib/snap'
-import { call, unloaded, useLive, haligtree, whenInLine, type Task } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, whenInLine, type Item, type Task } from '@/lib/haligtree'
 import { lengthSaid } from '../../../../main/day-load'
 import { dayjs, dayKey, num, plural, type Dayjs } from '../../../../main/dates'
 import { Island, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
@@ -48,7 +48,7 @@ import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { splitTags } from '@/lib/haligtree'
 import { quoted } from '../../../../main/clip'
-import { studyChips, useStudy, type StudyDay } from './study-days'
+import { goalChips, goalDays, studyChips, useStudy, type StudyDay } from './study-days'
 import '@/lib/carry-cursor'
 
 type Mode = 'day' | 'week' | 'month'
@@ -490,6 +490,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   if (monthUp) for (const one of shownEvents) if (!manyDays(one)) (eventsByDay.get(dayKey(one.start)) ?? (eventsByDay.set(dayKey(one.start), []), eventsByDay.get(dayKey(one.start))!)).push(one)
   // The study plan for the days shown: cards due and books' finishing days ("Study" in My calendars).
   const study = useStudy(dayKey(span[0]), dayKey(span[1].subtract(1, 'minute')), layers.study)
+  // Goals on their due days: a mark each, never a bar.
+  const goalItems = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'cal-goals')
+  const goalsOn = useMemo(() => goalDays(goalItems), [goalItems])
   // Drawn once every read it is made of has answered: drawn before, the calendars' list comes in above the
   // unscheduled tasks and pushes them down, and the late count and the blocks fill in a beat apart.
   const ready = !unloaded(tasks) && !unloaded(held) && !unloaded(captures) && !unloaded(own) && layers.ready
@@ -971,12 +974,13 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, freshHere?.join(), study, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
                       dayExtra={(day) => [
                         ...(top && draftAt && !draftAt.until && draftAt.day === day ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />] : []),
+                        ...goalChips(goalsOn.get(day), MONTH_CHIP, day),
                         ...studyChips(study.get(day), MONTH_CHIP),
                         ...(eventsByDay.get(day) ?? []).map((one) => <EventChip key={one.key} one={one} day={day} month calendars={layers.calendars} onOpen={openEvent} onNote={onOpen} onCarry={carryEvent} ends={{ start: true, end: true }} />)
                       ]}
@@ -998,7 +1002,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                       onDay={(day) => (setAnchor(dayjs(day)), setMode('day'))} onWeek={(monday) => (setAnchor(dayjs(monday)), setMode('week'))} />
                   </div>
                 ) : (
-                  <Grid days={levelDays(one)} wide={paneWide} startTop={top ? undefined : (one as Shadow).top} tasks={dayTasks} taskBars={shownTaskBars} marks={marked ? captures : undefined} study={study} onHead={(day) => (setAnchor(day), setMode('day'))} onPoint={(at) => void (pointed.current = at)} calendars={layers.calendars} {...blockProps} draft={top ? draftAt : null} events={eventsOn(levelDays(one))}
+                  <Grid days={levelDays(one)} wide={paneWide} startTop={top ? undefined : (one as Shadow).top} tasks={dayTasks} taskBars={shownTaskBars} marks={marked ? captures : undefined} study={study} goals={goalsOn} onHead={(day) => (setAnchor(day), setMode('day'))} onPoint={(at) => void (pointed.current = at)} calendars={layers.calendars} {...blockProps} draft={top ? draftAt : null} events={eventsOn(levelDays(one))}
                     menuAt={(day, timed) => addLines(day, !timed ? null : pointed.current?.day === day && pointed.current.minute !== null ? Math.max(0, Math.min(23 * 60, Math.floor(pointed.current.minute / 30) * 30)) : 9 * 60)} />
                 )}
                 </Kept>
@@ -1539,7 +1543,7 @@ const Kept = memo(function Kept({ children }: { still: boolean; /** Which level 
 const ALLDAY_ROWS = 5
 
 /** The day or the week by the hour: an untimed line on top, then the hours with the tasks at theirs. */
-function Grid({ days, wide, startTop, tasks, taskBars, marks, study, onHead, onPoint, calendars, menuAt, ...props }: { /** Tasks over days, bars in the all-day lane. */ taskBars: TaskShown[]; /** A day's own right-click lines, on its empty part: `timed` at the hour pointed at, otherwise for the whole day. */ menuAt: (day: string, timed: boolean) => RowItem[]; days: Dayjs[]; /** The pane's width, for the blocks a day fits side by side to be right from the first draw. */ wide: number; /** The hours it opens on, when it comes in beside another level showing them. */ startTop?: number; tasks: Task[]; /** Captures, drawn as marks at the minute each was caught. */ marks?: CaptureMeta[]; /** The study plan, a day's chips in the all-day lane. */ study: Map<string, StudyDay>; onHead: (day: Dayjs) => void; onPoint: (at: Spot | null) => void; calendars: { id: string; name: string; color: string }[] } & BlockProps): React.JSX.Element {
+function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHead, onPoint, calendars, menuAt, ...props }: { /** Tasks over days, bars in the all-day lane. */ taskBars: TaskShown[]; /** A day's own right-click lines, on its empty part: `timed` at the hour pointed at, otherwise for the whole day. */ menuAt: (day: string, timed: boolean) => RowItem[]; days: Dayjs[]; /** The pane's width, for the blocks a day fits side by side to be right from the first draw. */ wide: number; /** The hours it opens on, when it comes in beside another level showing them. */ startTop?: number; tasks: Task[]; /** Captures, drawn as marks at the minute each was caught. */ marks?: CaptureMeta[]; /** The study plan, a day's chips in the all-day lane. */ study: Map<string, StudyDay>; /** Goals on their due days, a mark each in the all-day lane. */ goals: Map<string, Item[]>; onHead: (day: Dayjs) => void; onPoint: (at: Spot | null) => void; calendars: { id: string; name: string; color: string }[] } & BlockProps): React.JSX.Element {
   const { carry, start, draft, draftColor, onAdd, onPickDay, events, onEvent, onCarryEvent, onOpen, taskNow } = props
   // The all-day lane folds to one line with its chevron, and stays so.
   const [folded, setFolded] = useState(() => stored('vigil.calendar.allday', 'open', ['open', 'folded'] as const) === 'folded')
@@ -1681,6 +1685,8 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, onHead, onP
                 onOpen={props.onPick} onCarry={onCarryEvent} menu={() => taskMenu(one.task, { open: () => props.onPick(one.task.id), now: taskNow })} />
             })}
             {/* The study plan: each day's reviews and the book you finish then, in the lane before its tasks. */}
+            {/* Goals on their due days, a mark each before the study plan (never a bar). */}
+            {keys.flatMap((key, at) => goalChips(goals.get(key), { gridColumn: at + 1 }, key))}
             {keys.flatMap((key, at) => studyChips(study.get(key), { gridColumn: at + 1 }, key))}
             {keys.flatMap((key, at) => {
               // A Mac calendar's way with a crowded day: a few rows, then "+N more", which opens the day's own page with its whole
@@ -1689,7 +1695,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, onHead, onP
               const all = [...own.map((one) => ({ one })), ...(untimed.get(key) ?? [])]
               // The lane shows ALLDAY_ROWS whole rows; bars over many days and the study chips on this day take theirs first,
               // so "+N more" always lands in sight.
-              const taken = [...events.filter((one) => one.allDay && manyDays(one)), ...taskBars].filter((one) => dayKey(one.start) <= key && dayKey(dayjs(one.end).subtract(1, 'minute')) >= key).length + studyChips(study.get(key)).length
+              const taken = [...events.filter((one) => one.allDay && manyDays(one)), ...taskBars].filter((one) => dayKey(one.start) <= key && dayKey(dayjs(one.end).subtract(1, 'minute')) >= key).length + studyChips(study.get(key)).length + (goals.get(key)?.length ?? 0)
               // One day has the room a week shares: up to ten rows before "+N more" (a crowded day opened from a week's "+N more"),
               // in a lane twice as tall (276px), so no row is cut.
               const cap = Math.max(2, (days.length === 1 ? 10 : ALLDAY_ROWS) - taken)

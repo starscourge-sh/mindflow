@@ -7,6 +7,9 @@ import { readLibrary, type Book } from '@/components/pdf/book-head'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { num, plural } from '../../../../main/dates'
 import { STUDY_INK } from './calendar-events'
+import { GoalMark, goalInk } from './goals-view'
+import { Tip } from './ui'
+import type { Item } from '@/lib/haligtree'
 
 /**
  * The study plan on the Calendar, from what is already kept and nothing
@@ -72,3 +75,36 @@ export const studyChips = (day: StudyDay | undefined, style?: React.CSSPropertie
   ...(day.reviews ? [<ReviewChip key={`review:${on}`} n={day.reviews} style={style} />] : []),
   ...day.books.map((book) => <BookChip key={`${on}:${book.src}`} book={book} style={style} />)
 ]
+
+/**
+ * A goal on its due day: a mark, never a bar (the owner liked it, 6 Dec: "a goal shows on the Calendar only as a mark
+ * on its due day, never a bar"). Its flag and name in the goal's own colour on the bare lane, as the reviews' line is;
+ * a click opens the goal. Reached ones stay, quiet; given up and on ice ones are not shown.
+ */
+export function GoalChip({ goal, style }: { goal: Item; style?: React.CSSProperties }): React.JSX.Element {
+  const ink = goal.closedAt ? 'var(--muted-foreground)' : goalInk(goal)
+  return (
+    <Tip label={`Goal: ${goal.title}`}>
+      <button type="button" data-cal-goal={goal.id} aria-label={`Goal: ${goal.title}, due this day`}
+        onClick={(event) => (event.stopPropagation(), chime('open'), window.api.openInHome('goal', goal.id))}
+        className={`${CHIP} font-medium hover:bg-foreground/[0.05]`} style={{ color: ink, ...style }}>
+        <GoalMark item={goal} style={{ color: ink }} />
+        <span className="min-w-0 truncate">{goal.title}</span>
+      </button>
+    </Tip>
+  )
+}
+
+/** The goals due each day ("YYYY-MM-DD"): under way or reached, not given up, on ice or archived. */
+export const goalDays = (goals: Item[]): Map<string, Item[]> => {
+  const days = new Map<string, Item[]>()
+  for (const goal of goals) {
+    if (!goal.goalAt || goal.archivedAt || (goal.closedAt && goal.closedHow !== 'made it')) continue
+    days.set(goal.goalAt, [...(days.get(goal.goalAt) ?? []), goal])
+  }
+  return days
+}
+
+/** A day's goal marks. `on` (the day's key) keeps their keys apart when several days share one list. */
+export const goalChips = (goals: Item[] | undefined, style?: React.CSSProperties, on = ''): React.JSX.Element[] =>
+  (goals ?? []).map((goal) => <GoalChip key={`goal:${on}:${goal.id}`} goal={goal} style={style} />)

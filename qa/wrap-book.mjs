@@ -275,9 +275,10 @@ try {
   // person makes a goal, makes two tasks steps on it (one from the task's “Goal” row), ticks one done, and finds both
   // on the goal's page: "2 steps, 1 done", the step done in its log. The week's digest then lists that goal among the
   // ones that got time, and a goal set with nothing done on it among the untouched, with “Keep it” and “Give it up”.
-  const aMonthOut = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 30); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  const worked = await v('goal:new', 'Write the conference talk', aMonthOut)
-  const idle = await v('goal:new', 'Learn to juggle three balls', aMonthOut)
+  // Due in three days, so the Calendar's month shows its day (a goal is a mark on that day, never a bar).
+  const dueSoon = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+  const worked = await v('goal:new', 'Write the conference talk', dueSoon)
+  const idle = await v('goal:new', 'Learn to juggle three balls', dueSoon)
   const first = await v('task:add', 'Outline the talk', undefined, true)
   const second = await v('task:add', 'Pick three examples for the talk', undefined, true)
   await c.go('tasks')
@@ -358,6 +359,14 @@ try {
     }, { id: madeTask.id, ...nextWeek })
     await shot('04b-week-task-on-calendar')
     check('the Calendar\'s Month draws it as one bar across next week, Monday to Sunday', bar.pieces >= 1 && bar.starts && bar.ends, JSON.stringify(bar))
+    // The goal from the journey above: one mark on its due day, inside that day's box, and no bar anywhere.
+    const mark = await h.evaluate(({ id, day }) => {
+      const marks = [...document.querySelectorAll(`[data-cal-level] [data-cal-goal="${id}"]`)].map((el) => el.getBoundingClientRect())
+      const cell = document.querySelector(`[data-cal-level] [data-day="${day}"]`)?.getBoundingClientRect()
+      return { marks: marks.length, inDay: !!cell && marks.every((r) => r.left >= cell.left - 1 && r.right <= cell.right + 1 && r.top >= cell.top - 1 && r.bottom <= cell.bottom + 1), bars: document.querySelectorAll(`[data-cal-level] [data-cal-task-bar="${id}"]`).length, hand: marks.length ? getComputedStyle(document.querySelector(`[data-cal-goal="${id}"]`)).cursor : '' }
+    }, { id: worked, day: dueSoon })
+    await shot('04c-goal-mark-on-calendar')
+    check('a goal shows on the Calendar\'s Month as one mark on its due day, inside that day, with the hand, and never as a bar', mark.marks === 1 && mark.inDay && !mark.bars && mark.hand === 'pointer', JSON.stringify(mark))
   }
   await closeIt()
   await open(`year:${span.year}`)
