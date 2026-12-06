@@ -36,6 +36,20 @@ const folds = () => h.evaluate(() => {
 const button = () => h.locator('aside [data-side-fold-all]')
 try {
   console.log(`load ${loadavg()[0].toFixed(1)}`)
+  // A book not opened for a week or more opens quiet, "Welcome back", the sidebar just the Inbox, Journal and Tasks (a
+  // copied book ages as the days pass): a person back after a break presses “Show everything” first.
+  await wait(1500)
+  const everything = h.locator('[data-quiet-return] button', { hasText: 'Show everything' })
+  if (await everything.isVisible().catch(() => false)) (await everything.click(), await wait(900))
+  // The sections live in the Haligtree look's sidebar (in “Notes first” they are ribbon icons): picked first, as a person
+  // would in Settings › Appearance › “Sidebar look”, so the walk is the same on any book.
+  await c.go('settings')
+  await h.getByRole('button', { name: 'Appearance' }).first().click()
+  await wait(600)
+  const look = h.locator('[data-choices="Sidebar look"] [data-choice="haligtree"]')
+  await look.scrollIntoViewIfNeeded()
+  if ((await look.getAttribute('aria-checked')) !== 'true') await look.click()
+  await wait(900)
   await c.go('day')
   await wait(1500)
 
