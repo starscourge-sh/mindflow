@@ -9,6 +9,15 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 6 Dec 2026 (night)
+
+Since the evening: the digest paper's creases softened and grained (e38d1adcb); the panel over the page closes on
+⌘W before the tab (b3e98172e) and asks first, as Arc's: its × turns into a deep red grained "Confirm", a second press
+closes, Esc still closes at once (9bd05077a, bca67629b). In flight: force click opens nothing in the owner's app. The
+Mac hears it and main sends it to the page (force-click.log in ~/Library/Logs/Haligtree), so the page finds no thing
+under the press. Code marked FORCE-DIAG in src/main/index.ts, src/main/glass.ts and over-page.tsx logs what the press
+was on; read the log after the owner's next force click, fix, then remove every FORCE-DIAG line (grep to prove it).
+
 ## State on 6 Dec 2026 (evening)
 
 Merged since the afternoon: ⇧⌥-click on Home (b5199390d), archived people off Sources (d27289cae), the peek panel's

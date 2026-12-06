@@ -226,6 +226,8 @@ export function OverPage({ nameOf, openMain }: {
     const shut = (event: Event): void => {
       event.preventDefault()
       event.stopImmediatePropagation()
+      // A menu or field over it (its own Esc) goes first, as Home's ⌘W does for them.
+      if (document.querySelector(layer)) return void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
       askRef.current()
     }
     window.addEventListener('keydown', before, true)
