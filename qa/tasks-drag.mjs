@@ -286,17 +286,32 @@ const end = await h.evaluate(() => {
   return !!sc
 })
 await h.waitForTimeout(600)
-const kidRow = await row('write the captions')
+// Read where the row is once the list has come to rest: read while the scroll still glided, the press landed on "check the
+// links" under it, which then had no other place going down and only came up one row higher on the way back.
+const at = (title) => h.evaluate((title) => {
+  const r = [...document.querySelectorAll('[data-pane] [data-task-row] [data-row]')].find((one) => one.textContent.includes(title))?.getBoundingClientRect()
+  return r && { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2 }
+}, title)
+let kidRow = await row('write the captions')
+for (let n = 0; n < 12; n++) {
+  await h.waitForTimeout(150)
+  const still = await at('write the captions')
+  if (still && kidRow && Math.abs(still.y - kidRow.y) < 1) break
+  kidRow = still
+}
 const places = []
 if (end && kidRow) {
   await h.mouse.move(kidRow.x, kidRow.y); await h.mouse.down()
   await h.mouse.move(kidRow.x, kidRow.y + 6, { steps: 3 })
   const look = () => h.evaluate(() => {
     const line = document.querySelector('[data-drop-line]')?.getBoundingClientRect()
-    const words = document.querySelector('.mf-drag-picture [data-carried-card] [data-drag-label]')?.parentElement?.textContent ?? ''
+    // The card's words roll: the old line fades out beside the new, so only the newest is read (both together read
+    // "Make it a task of its ownMove here", counted as the wrong place).
+    const words = [...document.querySelectorAll('.mf-drag-picture [data-carried-card] [data-drag-label]')].at(-1)?.textContent ?? ''
+    const card = document.querySelector('.mf-drag-picture [data-carried-card]')?.textContent ?? ''
     let sc = document.querySelector('[data-task-row]')?.parentElement
     while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement
-    return { place: line ? `${Math.round(line.left)} ${/task of its own/.test(words) ? 'own' : 'subtask'}` : 'none', tall: sc?.scrollHeight ?? 0 }
+    return { place: line ? `${Math.round(line.left)} ${/task of its own/.test(words) ? 'own' : 'subtask'}` : 'none', tall: sc?.scrollHeight ?? 0, carried: card.includes('write the captions') }
   })
   for (let dy = 6; dy <= 150; dy += 4) (await h.mouse.move(kidRow.x - 6, kidRow.y + dy), await h.waitForTimeout(40), places.push({ way: 'down', ...(await look()) }))
   for (let dy = 150; dy >= 6; dy -= 4) (await h.mouse.move(kidRow.x - 6, kidRow.y + dy), await h.waitForTimeout(40), places.push({ way: 'up', ...(await look()) }))
@@ -304,7 +319,7 @@ if (end && kidRow) {
 }
 const changes = (way) => places.filter((one) => one.way === way && one.place !== 'none').map((one) => one.place).filter((one, i, all) => i === 0 || one !== all[i - 1])
 const downs = changes('down'), ups = changes('up')
-check('carried slowly past the list\'s end and back, the place changes at most once each way: the last subtask, then a task of its own', downs.length === 2 && downs[0].endsWith('subtask') && downs[1].endsWith('own') && ups.length <= 2 && Number(downs[1].split(' ')[0]) < Number(downs[0].split(' ')[0]), JSON.stringify({ downs, ups }))
+check('carried slowly past the list\'s end and back, the place changes at most once each way: the last subtask, then a task of its own', places.some((one) => one.carried) && downs.length === 2 && downs[0].endsWith('subtask') && downs[1].endsWith('own') && ups.length <= 2 && Number(downs[1].split(' ')[0]) < Number(downs[0].split(' ')[0]), JSON.stringify({ carried: places.some((one) => one.carried), downs, ups }))
 check('…and the list never grows under the hand while it is carried', new Set(places.map((one) => one.tall)).size <= 2, JSON.stringify([...new Set(places.map((one) => one.tall))]))
 await qa.app?.close?.().catch(() => {})
 done()
