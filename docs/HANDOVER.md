@@ -9,6 +9,15 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 6 Dec 2026 (evening)
+
+Merged since the afternoon: ⇧⌥-click on Home (b5199390d), archived people off Sources (d27289cae), the peek panel's
+expand arrows (61d5d40f5), a sent note never back as a draft (7dde78407), the painting's name under the banner
+(fbb9ecf8a), the Journal's today only writing on a larger sheet, past days' "What happened" folded, no line numbers there
+(6b420f14b), the digest's paper on lead-ins only (35771c51b), the EPUB cover (2e2f7d6d8..86b4e2e86), one full book menu
+(34f7ee246), the ribbon's Dock-like drag (0a402d10f, cf383d588). The owner's rule from tonight: features keep going;
+finish what is in flight, then ask them what is next. Nothing is in flight.
+
 ## State on 6 Dec 2026 (afternoon)
 
 Merged today after the morning: goals (e4d56927f), the Journal as a page about your day (f1ffa73f4), reader titles
@@ -188,6 +197,14 @@ Everything below is on main (no side branches held back except the list toolbar)
   by design). foot-blur 5 (a note wide and narrow, and read mode: the last line not clear of the bar at the end).
   day-breath 3 (mf-dot-ring and mf-ticket-float never stop; the floating "New" stays at opacity 1 while writing).
   room-snip-goals' frame-time check fails under load. folders: "with a page open, the folder's list stands beside it".
+- 6 Dec evening: `qa/citations.mjs` waits 4 s for the "Who said it?" ask (line 76); at load 18 and over it times out
+  there (3 runs in 4); at normal load it passed and stopped later. Its Word export now goes through ⋯ › Export (937e72f1d);
+  that step has not run to the end yet. Rerun on a quiet Mac.
+- 6 Dec: files-walk on a sandbox WITH books (HALIGTREE_QA_LIBRARY=1, fresh data, not run-one's seed): "under Continue
+  reading, the page and the day to finish by never run together" fails, and Files' header words start at 572 px (54
+  to 63 elsewhere); not checked against main. Seeds: sidebar-looks' Recent check fails on any seed made today after
+  14:10, because the probe's clock is 14:10 and the seed's opens are newer (Helper D, 6 Dec).
+- 6 Dec: `qa/day-scale.mjs` deleted: it measured the Journal's lists, which are gone.
 - 6 Dec: `qa/citations.mjs` times out at its 17th step waiting for the “Who said it?” field (`[data-ask] input`, line 76); the probe is untouched since 27 Nov, not traced.
 - Lesson (6 Dec): a `while pgrep -f "out-gate"` wait matches its own shell's command line and never ends; queue runs
   through qa/solo.sh instead.
