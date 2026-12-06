@@ -1,11 +1,9 @@
-// Flex Carousel rows (React Bits): Continue reading's covers on Home and at
-// the top of Media's PDF shelf ("p. 134 of 336", a click opens the book at that
-// page), and Media's "Recent pictures" over the grid ("01 / 12", a click opens
-// the picture's note as a tile does). Each keeps its room from the first paint
-// (nothing below moves as it loads), fetches only the pictures near the view,
-// stops at its ends when short, takes ← → ↵ from the keyboard, and with Motion
-// off is a still row drawing only what is in view. 0, 1, 3, 12 and 5,000
-// pictures; phone width. Frames with QA_SHOTS.
+// Flex Carousel rows (React Bits): Continue reading's covers on Home and on
+// Media's Reading shelf ("p. 134 of 336", a click opens the book at that page).
+// The row keeps its room from the first paint (nothing below moves as it
+// loads), never flips between still and moving at the width where it stops
+// fitting, takes ↵ from the keyboard, and with Motion off is a still row.
+// 0, 1 and 3 books; phone width. Frames with QA_SHOTS.
 //
 //   npx electron-vite build --outDir out-r
 //   QA_ARGS=--sandbox QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-r/main/index.js HALIGTREE_QA_AWAY=1 node qa/flex-rows.mjs
@@ -37,14 +35,6 @@ const PDF = (word) => {
 }
 const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const make = (body) => h.evaluate((b) => window.api.captures.create({ kind: 'note', body: b }), { type: 'doc', content: body })
-/** A picture of one colour with its number on it. */
-const picture = (n) => h.evaluate(async (n) => {
-  const canvas = document.createElement('canvas'); canvas.width = 400; canvas.height = 300
-  const pen = canvas.getContext('2d'); pen.fillStyle = `hsl(${(n * 47) % 360} 55% 55%)`; pen.fillRect(0, 0, 400, 300)
-  pen.fillStyle = '#fff'; pen.font = 'bold 120px sans-serif'; pen.fillText(String(n), 60, 200)
-  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'))
-  return window.api.saveImage('image/png', new Uint8Array(await blob.arrayBuffer()))
-}, n)
 const row = (where) => h.evaluate((where) => {
   const box = document.querySelector(`${where} [data-picture-row]`)
   if (!box) return null
@@ -174,9 +164,6 @@ try {
   check('Media\'s PDF shelf opens on the same covers row', shelf && (shelf.canvas || shelf.still > 0) && shelf.words.some((w) => /^p\. /.test(w)), JSON.stringify(shelf))
   await shot('media-pdf-shelf')
 
-  // (Media's "Recent pictures" row is gone: Files keeps pictures by month, checked in qa/files-piles.mjs.)
-  for (let n = 1; n <= 12; n++) await make([para(`Picture note ${n}`), { type: 'image', attrs: { src: await picture(n) } }])
-
   // (Wrapped's pictures page is checked in qa/wrap-first.mjs.)
 
   // --- Dark: every row, and the grain on the Journal banner.
@@ -187,8 +174,6 @@ try {
     await go('media'); await go('home'); await wait(1000); await see('[data-continue-reading]')
     await shot('dark-home-continue')
     await go('media'); await wait(800)
-    await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Pictures' }).first().click(); await wait(2500)
-    await shot('dark-media-recent')
     await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click(); await wait(3500)
     await shot('dark-media-pdf-shelf')
     await go('day'); await wait(2500)
@@ -206,19 +191,12 @@ try {
   check('Continue reading\'s "Show all" opens Media on the PDF shelf, its books in progress in view', landed.media && landed.pdfs && landed.inView, JSON.stringify(landed))
   await shot('show-all-media')
 
-  // --- Motion off: still rows of the same height, only those in view drawn.
+  // --- Motion off: a still row of the same height. (Media's picture carousel and its Motion-off and 5,000-picture
+  // checks went with it on 8 Nov, cb7198140: "Pictures go by month as Photos keeps them... the picture carousel is
+  // gone"; months at 5,000 are checked in qa/files-piles.mjs.)
   await reset()
   await v('settings:set', { motion: false })
-  await go('media'); await wait(1500)
-  // "Show all" left Media on the PDFs: back to the pictures.
-  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Pictures' }).first().click(); await wait(1500)
-  const still = await row('[data-recent-pictures]')
-  check('Motion off: a still row, the same 250px, no WebGL', still?.mode === 'still' && still.height === 250 && !still.canvas, JSON.stringify(still))
-  await shot('media-recent-still')
-  await h.locator('[data-recent-pictures] [data-still-picture="0"]').click({ button: 'right' })
-  const stillMenu = await menuLines()
-  check('Motion off: right-click on a still picture gives its menu too', stillMenu.some((l) => l.startsWith('Open note')) && !stillMenu.some((l) => /Finder/.test(l)), JSON.stringify(stillMenu))
-  await go('home'); await wait(1200)
+  await go('media'); await go('home'); await wait(1200)
   await see('[data-continue-reading]')
   const homeStill = await row('[data-continue-reading]')
   await shot('home-still')
@@ -230,38 +208,6 @@ try {
   const stillOpened = await h.evaluate(() => window.__opened)
   check('a still cover opens its book at its page too', !!stillOpened && firstStill.includes(`p. ${stillOpened.page} of`), JSON.stringify([firstStill, stillOpened]))
   await h.keyboard.press('Escape'); await wait(600)
-  await v('settings:set', { motion: true })
-
-  // --- 5,000 pictures: one note each, each its own file (Media is one tile a file, however many notes hold it).
-  const srcs = await h.evaluate(() => [...document.querySelectorAll('img')].length) // warm
-  void srcs
-  const files = []
-  for (let n = 1; n <= 12; n++) files.push(await picture(n))
-  await h.evaluate(async (files) => {
-    // One small PNG, each copy made its own file by a few bytes after its end.
-    const canvas = document.createElement('canvas'); canvas.width = 40; canvas.height = 30
-    const pen = canvas.getContext('2d'); pen.fillStyle = '#7a8b5c'; pen.fillRect(0, 0, 40, 30)
-    const base = new Uint8Array(await (await new Promise((ok) => canvas.toBlob(ok, 'image/png'))).arrayBuffer())
-    const own = (n) => { const bytes = new Uint8Array(base.length + 4); bytes.set(base); new DataView(bytes.buffer).setUint32(base.length, n); return window.api.saveImage('image/png', bytes) }
-    for (let at = 0; at < 4988; at += 100) {
-      await Promise.all(Array.from({ length: Math.min(100, 4988 - at) }, async (_, k) => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `Many ${at + k + 1}` }] }, { type: 'image', attrs: { src: await own(at + k + 1) } }] } })))
-    }
-  }, files)
-  await go('home'); await go('media'); await wait(2000)
-  await h.locator('[data-page=media] [data-media-kinds] button', { hasText: 'Pictures' }).first().click(); await wait(3000)
-  const many = await row('[data-recent-pictures]')
-  check('5,000 pictures: the row is there, its counter out of 5,000', many?.canvas && many.words.some((w) => /^01 \/ 5,\d{3}$/.test(w)), JSON.stringify(many))
-  check('and it fetched only those near the view (under 40 of 5,000)', many && many.fetched > 0 && many.fetched < 40, `${many?.fetched}`)
-  await shot('media-recent-5000')
-  await h.focus('[data-recent-pictures] [data-flex-carousel]')
-  for (let i = 0; i < 6; i++) await h.keyboard.press('ArrowLeft')
-  await wait(1200)
-  const back = await row('[data-recent-pictures]')
-  check('turning back past the first goes round to the end (a long row is endless)', back.words.some((w) => /^(4,9|5,0)\d\d \/ 5,\d{3}$/.test(w)), JSON.stringify(back.words))
-  await v('settings:set', { motion: false })
-  await wait(800)
-  const manyStill = await row('[data-recent-pictures]')
-  check('5,000 with Motion off: a still row drawing only those in view', manyStill?.mode === 'still' && manyStill.still > 0 && manyStill.still < 30, `${manyStill?.still} drawn`)
   await v('settings:set', { motion: true })
 
   // --- Phone width.
