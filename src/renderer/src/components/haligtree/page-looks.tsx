@@ -214,7 +214,7 @@ export function Gutters(): React.JSX.Element {
       box.style.setProperty('--mf-bleed-width', `${Math.max(0, words.clientWidth - 2 * rem)}px`)
       box.style.setProperty('--mf-bleed-left', `${Math.min(0, rem - parseFloat(style.paddingLeft))}px`)
       // Where the margin rule starts: under the title, past the Properties strip (page-looks.css).
-      box.style.setProperty('--mf-rule-top', `${bodyStart(words)?.offsetTop ?? 0}px`)
+      box.style.setProperty('--mf-rule-top', `${underTitle(words)}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)
@@ -229,6 +229,18 @@ export function bodyStart(words: HTMLElement): HTMLElement | undefined {
   const blocks = [...words.children] as HTMLElement[]
   const titled = /^(P|H1|H2|H3)$/.test(blocks[0]?.tagName ?? '')
   return blocks.slice(titled ? 1 : 0).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))
+}
+
+/**
+ * How far down the words the body starts: its first line after the title, or, for a quote that is only its words (no
+ * line after a title that spans the page over the margin), the title's foot. The source and the margin rule start
+ * there, never over the words (the source lay across Walden's line, 6 Dec).
+ */
+function underTitle(words: HTMLElement): number {
+  const first = bodyStart(words)
+  if (first) return first.offsetTop
+  const title = words.firstElementChild as HTMLElement | null
+  return title ? title.offsetTop + title.offsetHeight : 0
 }
 
 /**
@@ -251,11 +263,10 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       // The margin column and the gap after it (where the block handle stands), in rem (page-looks.css).
       const column = ((parseFloat(style.getPropertyValue('--mf-margin-col')) || 0) + (parseFloat(style.getPropertyValue('--mf-margin-gap')) || 0)) * rem
-      const first = bodyStart(words)
-      const top = words.offsetTop + (first?.offsetTop ?? 0)
-      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top })
+      const from = underTitle(words)
+      setAt({ left: words.offsetLeft + parseFloat(style.paddingLeft) - column, top: words.offsetTop + from })
       // The margin rule starts there, under the title, never through it.
-      box.style.setProperty('--mf-rule-top', `${first?.offsetTop ?? 0}px`)
+      box.style.setProperty('--mf-rule-top', `${from}px`)
     }
     const watch = new ResizeObserver(measure)
     watch.observe(words)

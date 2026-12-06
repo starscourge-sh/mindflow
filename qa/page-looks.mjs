@@ -46,9 +46,15 @@ try {
     // The body's first line: past the title (which spans the page) and the Properties strip under it.
     const all = [...(document.querySelector('[data-open].note-pane .tiptap.ProseMirror')?.children ?? [])]
     const words = all.slice(1).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))?.getBoundingClientRect()
-    return aside && words ? { asideRight: Math.round(aside.right), wordsLeft: Math.round(words.left), asideTop: Math.round(aside.top), wordsTop: Math.round(words.top), text: document.querySelector('[data-margin-source]').textContent } : null
+    // A quote that is only its words (the sandbox's Walden line since cb4fb2382) has no line under its title: its
+    // source then starts under the title, never over the words, left of where the body would be.
+    const title = all[0]?.getBoundingClientRect()
+    const pm = document.querySelector('[data-open].note-pane .tiptap.ProseMirror')
+    const bodyLeft = pm ? pm.getBoundingClientRect().left + parseFloat(getComputedStyle(pm).paddingLeft) : null
+    const to = words ? { left: words.left, top: words.top } : title && bodyLeft != null ? { left: bodyLeft, top: title.bottom } : null
+    return aside && to ? { asideRight: Math.round(aside.right), wordsLeft: Math.round(to.left), asideTop: Math.round(aside.top), wordsTop: Math.round(to.top), body: !!words, text: document.querySelector('[data-margin-source]').textContent } : null
   })
-  check('its source sits in the margin, left of the body and level with its first line', !!margin && margin.asideRight < margin.wordsLeft && Math.abs(margin.asideTop - margin.wordsTop) < 24, JSON.stringify(margin))
+  check('its source sits in the margin, left of the body and level with its first line (under the title when the quote is only its words)', !!margin && margin.asideRight < margin.wordsLeft && Math.abs(margin.asideTop - margin.wordsTop) < 24, JSON.stringify(margin))
   await field(quote.id, '_form', true)
   await field(quote.id, '_palette', 'sepia')
   await wait(1200)
