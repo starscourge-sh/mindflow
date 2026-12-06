@@ -11,7 +11,6 @@ import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
-import { NextMark } from './milestones'
 import { Branches } from './branches'
 import { useTaskTime } from './task-time'
 import { useMacEvents } from '@/lib/mac-calendar'
@@ -195,8 +194,6 @@ export function DayBrief({ day, onOpen, between }: {
       </div>
       {/* The painting's name, under the banner, always there (the owner, 6 Dec: "i liked the attributation under the banner"). */}
       {named && <p data-day-credit className="m-0 mt-1.5 flex justify-end"><PictureCredit className="text-right">{named}</PictureCredit></p>}
-      {/* The next marked day, counted down: a click changes it. */}
-      <NextMark className="mt-3 -mx-1 px-1 py-1 hover:bg-foreground/[0.035]" />
       {/* The day's events from your Mac's calendar, read only, and the day's focus sessions, by the hour. */}
       {lined && (
         <DayTimeline events={mac.events} tasks={[]} sessions={sessions} now={now} done={() => false} pen={() => false} onTick={() => undefined} time={taskTime} />

@@ -223,7 +223,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   let frame = 0
   let total = 0
 
-  const shown = (): boolean => on && view.editable
+  // Never on a journal's page or in the quiet room: writing, not code, and with Vim's relative count the lines read
+  // 7, 6, 5 ... 1, 8 down the page (the owner, 6 Dec, "...?").
+  const shown = (): boolean => on && view.editable && !view.dom.closest("[data-day-write], [data-room]")
 
   /** Which blocks are numbered and with what, from the note and what is drawn of it: nothing is measured here. */
   const collect = (): void => {

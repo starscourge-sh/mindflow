@@ -35,6 +35,8 @@ function dayLog(day: Day, only?: What[]): LogRow[] {
   const all: LogRow[] = (['captured', 'resolved', 'studied', 'done', 'dated'] as What[])
     .filter((what) => !only || only.includes(what))
     .flatMap((what) => ((day[what] ?? []) as DayEntry[]).map((entry) => ({ ...entry, what })))
+    // Caught and settled the same day, it stands once, as settled: two rows of the same words read as a fault.
+    .filter((row, _, rows) => row.what !== 'captured' || !rows.some((other) => other.what === 'resolved' && other.id === row.id && other.type === row.type))
     // A task done that day already shows as done: not again as planned.
     .filter((row, _, rows) => row.what !== 'dated' || !rows.some((other) => other.what === 'done' && other.id === row.id))
     // A task dated for the day with no hour is a plan, not something that happened at a time: the day's own task list
@@ -47,7 +49,9 @@ function dayLog(day: Day, only?: What[]): LogRow[] {
 /** How many of a day's lines show before "Show all N". */
 const FEW = 12
 
-export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, hour by hour', empty, className = '' }: {
+export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, hour by hour', empty, shut = false, className = '' }: {
+  /** Folded until opened (a past day's "What happened", under its writing): its fold kept apart from the rest. */
+  shut?: boolean
   day: string
   /** The day already read by the page it is on: not read a second time (each write reads every page's day again, and two at once held up the next page). */
   given?: Day | null
@@ -67,7 +71,7 @@ export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, ho
   // The time on the day's tasks and the session running on one (task-time.tsx).
   const time = useTaskTime()
   // Folded by whoever would rather not see the day's hours here (the owner, 27 Nov), kept from day to day.
-  const [folded, fold] = useFolded('journal-hours')
+  const [folded, fold] = useFolded(shut ? 'journal-happened' : 'journal-hours', shut)
   if (!read || read.day !== day) return null
   const every = dayLog(read, only)
   const rows = all ? every : every.slice(-FEW)

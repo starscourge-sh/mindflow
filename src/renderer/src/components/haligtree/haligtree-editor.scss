@@ -5876,3 +5876,16 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 :root {
   --mf-video-black: rgb(0 0 0);
 }
+
+// The Journal's day: the page to write on is plainly the place to start (the owner, 6 Dec: "make the text/input area
+// of the journal larger so its obvious to journalers that this is you area to start"). Its words a step larger than a
+// note's, and room for a third of the window under the prompt, every bit of it taking the caret.
+[data-day-write] .tiptap.ProseMirror.haligtree-editor {
+  min-height: clamp(11rem, 32vh, 20rem);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+// In the quiet room the room is the page: no sheet behind the words, and no band where the room's foot fades.
+:root[data-in-room] [data-day-write] {
+  background: transparent;
+}

@@ -6,24 +6,20 @@ import type { JSONContent } from '@tiptap/core'
 import { MeetingItems } from './meeting-items'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
-import { findCaptures, findHeadings, follow, statusSaid } from '@/lib/capture-links'
-import { dayOf, notes, type Day, type DayEntry } from '@/lib/notes'
+import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
+import { dayOf, notes, type Day } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type DaySession, type Pin, type Settings, type Task } from '@/lib/haligtree'
-import { RowMenu, copyLink } from './row-menu'
+import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
-import { sideMenu, useFullMenu } from './side-menu'
 import { useKept } from '@/lib/nav'
 import { showIn } from '@/lib/same-words'
-import { FoldItem, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tags, Tip, typing, quietly } from './ui'
+import { FoldItem, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import { PICKED_MARK, usePickMixed } from './pick-mixed'
-import { itemName } from '@/lib/tasks'
 import { DayBanner } from './scenery'
 import { DayBrief } from './day-brief'
 import { DayEvents } from './calendar-events'
@@ -37,19 +33,16 @@ import { markDay } from '@/lib/milestones'
 import { FlagTriangleRight, Link2 } from 'lucide-react'
 import { SpokenThemes, speakEntry } from './spoken-entry'
 import { GoalStrip } from './goals-view'
-import { GlossButton, GlossLine } from './gloss-line'
 import { DaySessions } from './session-timeline'
 import { DayLog } from './day-log'
 import { DayAhead } from './day-ahead'
-import { DOT_IN_ROOM, SessionDot, TaskSpent, useTaskTime } from './task-time'
 import { DayMoments } from './day-moments'
 import { useSeen } from '@/lib/reads-in'
 import { Versions } from './note-extras'
 import { PeriodSteps, type Scale } from './periods-view'
-import { MORE_STEP, ShowMore } from './show-more'
 import { dayKey, dayName, noon } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
-import { Brain, CheckCircle2, Gem, Inbox, ListTodo } from '@/components/ui/icons'
+import { CheckCircle2 } from '@/components/ui/icons'
 import { awakeFrames, useStill } from '@/lib/motion'
 import { dayPrompt } from '../../../../main/journal-words'
 
@@ -88,10 +81,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const pins = useLive(haligtree.pins, [] as Pin[])
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const fullMenu = useFullMenu()
   const taskNow = useTaskNow()
-  // The time on the day's tasks and the session running on one, for every list of what the day held (task-time.tsx).
-  const taskTime = useTaskTime()
   // Each task's length, so every list on the page says its time as Tasks does (“40 min of 1 h”): one lookup, not a search a row.
   const lengths = useMemo(() => new Map(tasks.map((one) => [one.id, one.estimate])), [tasks])
   const data = read?.day === day ? read : null
@@ -100,7 +90,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const ahead = day > today
   // The row a thought is being written under: one at a time, by its section,
   // since the same note can be both captured and dealt with in a day.
-  const [glossing, setGlossing] = useState<string | null>(null)
   // An earlier version shown in place of the page; and the words read again
   // after one is restored, with a new key so the editor opens on them.
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
@@ -154,21 +143,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
     void notes.saveDay(day, { reviewed: on }).then(() =>
       quietly(() => void notes.saveDay(day, { reviewed: !on })))
   }
-  // A first day with nothing in it: what the page gathers, shown with a made-up day under your own words.
-  // An empty day shows no pretend one: the owner chose a quiet day page (6 Dec), and a sample in a real book read as real rows.
-  const held = data
-  const sections: [string, typeof Inbox, DayEntry[]][] = held
-    // One caught and settled the same day stands once, under "Resolved": it stood under both, struck through in one (UI pass, 3 Dec).
-    ? [['Captured', Inbox, held.captured.filter((entry) => !held.resolved.some((one) => one.id === entry.id && one.type === entry.type))], ['Resolved', CheckCircle2, held.resolved], ['Studied', Brain, held.studied],
-      ['Done', ListTodo, held.done]]
-    : []
-  // A day's long lists open at their first 50 rows, "Show more" bringing the next lot: a day of 5,000 notes drew every
-  // row (each with its menu worked out) before the page showed, and its tasks took 40 seconds to appear (qa/day-scale.mjs).
-  const [shownOf, setShownOf] = useState<Record<string, number>>({})
-  useEffect(() => setShownOf({}), [day])
-  // Every row on the page picks as every list does: ⇧- or ⌘-click, x, ⌘A, ⌫ to the Bin with Undo, Esc.
-  const several = usePickMixed(ahead ? [] : sections.flatMap(([, , list]) => list).map((entry) => ({ type: entry.type, id: entry.id, title: entry.title, private: entry.private, status: entry.status })), { here })
-
   const writing = (<>
         {/* Only once this day's words are in: a page that opened on the day
             before's would save them here. */}
@@ -185,9 +159,10 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
         )}
         {data?.day === day && !past && (
-          // The words on the page itself, no box: today a still caption over them for the hour, a click anywhere under them puts the caret in.
+          // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
+          // start (the owner, 6 Dec). A click anywhere on it puts the caret in.
           <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
-            className="relative mt-2 min-h-24 cursor-text [--mf-padding:0.25rem_0]">
+            className="relative mt-3 min-h-24 cursor-text rounded-2xl bg-foreground/[0.035] px-5 pt-3 pb-2 [--mf-padding:0.25rem_0]">
           {room.on && <RoomFirst way={room.way} />}
           {/* One prompt: the question for the hour that types into the empty page (DayBreath). The still caption over it
               ("Morning pages: whatever is on your mind.") asked the same thing twice (the owner, 6 Dec). */}
@@ -233,58 +208,10 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const record = !ahead && (
       <div data-day-record className="[--mf-padding:0.5rem_0]">
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
-        <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />
-        {/* Only what the day has: four headings over nothing say less than one line. */}
-        {held && sections.every(([, , list]) => !list.length) && (
-          <p data-day-nothing className="mt-6 text-body text-muted-foreground">{day === today ? 'What you capture, finish and study today gathers here.' : 'Nothing was captured, finished or studied that day.'}</p>
-        )}
-        {several.bar && <div data-pick-bar className="sticky top-0 z-20 mt-4 flex min-h-11 items-center border-b bg-background py-1.5">{several.bar}</div>}
-        {sections.filter(([, , list]) => list.length).map(([title, Icon, list]) => (
-          <Island key={title} className="list-out mt-6 first:mt-6" title={
-            <span className="flex items-center gap-2">
-              <Icon className="size-4 text-muted-foreground" /> {title} <span className="font-normal text-muted-foreground tabular-nums"><Rolling text={list.length} /></span>
-            </span>
-          }>
-            {list.length ? list.slice(0, shownOf[title] ?? DAY_FEW).map((entry) => {
-              const kind = CAPTURE_TYPES.find((type) => type.id === entry.kind)
-              const Mark = entry.type === 'task' ? ListTodo : entry.type === 'capture' ? kind?.icon ?? Inbox : Gem
-              // A task takes no gloss: what you wrote does, captures and kept things alike.
-              const glossable = entry.type !== 'task'
-              return (
-                <div key={`${title}-${entry.id}`} className="group/item relative">
-                <RowMenu items={!onOpen ? [] : several.menu(entry) ?? [...(entry.type === 'task'
-                  ? (() => { const task = tasks.find((one) => one.id === entry.id); return task ? taskMenu(task, { open: () => onOpen(entry.type, entry.id), now: taskNow }) : [] })()
-                  : fullMenu(entry.type, entry.id, () => onOpen(entry.type, entry.id)) ?? sideMenu(entry.type, entry.id, entry.title, { onOpen, pinned: pins.some((one) => one.id === entry.id), kind: entry.kind, status: entry.status })), ...several.rowItems(entry)]}>
-                <button type="button" data-private={entry.private ? '' : undefined}
-                  data-pick={`${entry.type}:${entry.id}`} data-picked={several.picked(entry) || undefined}
-                  onClick={(event) => several.click(event, entry) || onOpen?.(entry.type, entry.id)}
-                  className={`relative flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-accent/50 ${PICKED_MARK}`}>
-                  {/* A focus session running on it: the dot before its mark, in the room the row's own edge gives (no margin inside an island). */}
-                  {entry.type === 'task' && <SessionDot id={entry.id} time={taskTime} className={`${DOT_IN_ROOM} w-4`} />}
-                  <Mark className="size-4 shrink-0" style={kind && entry.type === 'capture' ? { color: kind.tint } : undefined} />
-                  {/* Dealt with, it stays where it was made, struck through: the page keeps what you meant to do and that you did it. */}
-                  {/* A task reads as it does in every list: its words without the #tags, the tags small and coloured after. */}
-                  <span className={`private-text flex min-w-0 flex-1 items-center gap-1.5 ${title === 'Captured' && entry.status && entry.status !== 'open' ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}>
-                    <span className="truncate">{itemName(entry.type, entry.title).text || 'New note'}</span>
-                    <Tags tags={itemName(entry.type, entry.title).tags} />
-                  </span>
-                  {/* Why a row is struck or where it went, in words: never the stored status. */}
-                  {entry.status && entry.status !== 'open' && entry.status !== 'filed' && !(title === 'Done' && entry.status === 'done') && <span className="text-xs text-muted-foreground">{({ done: 'Done', dropped: 'In the Bin', closed: 'Closed' } as Record<string, string>)[entry.status] ?? statusSaid(entry.status)}</span>}
-                  {/* The time spent on a task, last in its row, where the row's quiet words go. */}
-                  {entry.type === 'task' && <TaskSpent task={{ id: entry.id, estimate: lengths.get(entry.id) ?? null, status: entry.status === 'open' ? 'open' : 'done' }} time={taskTime} className="text-xs text-muted-foreground" />}
-                  {glossable && <span aria-hidden className="w-6 shrink-0" />}
-                </button>
-                </RowMenu>
-                {glossable && <GlossButton className="top-1.5 right-2" onClick={() => setGlossing(`${title}-${entry.id}`)} />}
-                {glossing === `${title}-${entry.id}` && <GlossLine id={entry.id} open onDone={() => setGlossing(null)} className="px-4 pb-2" />}
-                </div>
-              )
-            }) : <p className="px-4 py-2 text-sm text-muted-foreground">{day === today ? 'Nothing here yet today.' : 'Nothing that day.'}</p>}
-            <ShowMore total={list.length} shown={Math.min(list.length, shownOf[title] ?? DAY_FEW)} few={DAY_FEW} className="mx-2 mb-1"
-              onMore={() => (chime('open'), setShownOf((was) => ({ ...was, [title]: (was[title] ?? DAY_FEW) + MORE_STEP })))}
-              onFewer={() => (chime('fold'), setShownOf((was) => ({ ...was, [title]: DAY_FEW })))} />
-          </Island>
-        ))}
+        {/* The one list of the day: the Captured, Resolved, Studied and Done lists under it held the same rows again (the
+            owner, 6 Dec: "whats this still for?"). */}
+        {/* Today, only your writing: you were there (the owner, 6 Dec). A past day keeps what happened, folded shut. */}
+        {day !== today && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} title="What happened" shut className="mt-6" />}
         {/* The focus sessions that ended this day, each with the timeline of what was logged in it. */}
         {<DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />}
       </div>
@@ -391,8 +318,6 @@ function DayMore({ day, reviewed, ahead, onTick }: { day: string; reviewed: bool
   )
 }
 
-/** How many rows each of a day's lists shows before "Show more". */
-const DAY_FEW = 50
 
 /**
  * The caret in the day's writing once its page is on show, so you can just

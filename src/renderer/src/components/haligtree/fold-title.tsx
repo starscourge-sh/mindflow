@@ -3,9 +3,10 @@ import { ChevronRight } from 'lucide-react'
 import { chime } from '@/lib/sound'
 
 /** Folded or not, kept on this Mac by name (a Journal part someone would rather not see, the owner, 27 Nov). */
-export function useFolded(name: string): [boolean, () => void] {
+export function useFolded(name: string, shut = false): [boolean, () => void] {
   const key = `fold:${name}`
-  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(key) === '1' } catch { return false } })
+  // `shut`: folded until opened once, then as it was left.
+  const [folded, setFolded] = useState(() => { try { return (localStorage.getItem(key) ?? (shut ? '1' : '0')) === '1' } catch { return shut } })
   const toggle = (): void => {
     chime('fold')
     setFolded((was) => {

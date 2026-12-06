@@ -274,7 +274,7 @@ try {
     if (now) await v('session:cancel', now.id)
   }
 
-  // --- frog: right-click, Eat the frog; leads Today and the day brief
+  // --- frog: right-click, Eat the frog; leads Today
   {
     const task = await addToday('return the library books')
     await h.keyboard.press('Escape')
@@ -295,13 +295,7 @@ try {
     await wait(300)
     const order = await h.$$eval('[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
     check('frog', 'and leads Today', order[0] === task.id)
-    await c.go('day')
-    await wait(1500)
-    // The brief's tasks (each with its tick), not the day's time log above them.
-    const brief = await text('li:has([data-task-tick])')
-    // Tasks at a time sit in the brief's timeline by the hour, with the day's events; the frog leads the rest, marked “One big thing”.
-    const loose = brief.filter((one) => !/^\d{1,2}:\d\d/.test(one))
-    check('frog', 'and the day brief', (loose[0] ?? '').includes('return the library books') && loose[0].includes('One big thing'), brief.slice(0, 3).join(' | '))
+    // The Journal's day lists no tasks since 5 Dec (they stand on Tasks › Today and Home): it leads Today, checked above.
     await v('settings:set', { frog: null })
   }
 
@@ -416,10 +410,10 @@ try {
     // The menu names it: “Name this day…”, or “Add another name…” on a day already marked.
     check('milestones', 'a right-click on a day offers to mark it', (await h.getByRole('menuitem', { name: /Name this day|Add another name/ }).count()) === 1)
     await h.keyboard.press('Escape')
-    // The card says the Journal counts down: today's page, its brief.
-    await c.go('day')
+    // Counted down on Home, once: the Journal's own copy under its banner said it twice (the owner, 6 Dec).
+    await c.go('home')
     await wait(1200)
-    check('milestones', 'the Journal counts down to the next one', (await text('[data-next-mark]')).some((one) => /\d+ days? to|tomorrow|today/i.test(one)), (await text('[data-next-mark]'))[0])
+    check('milestones', 'Home counts down to the next one', (await text('[data-next-mark]')).some((one) => /\d+ days? to|tomorrow|today/i.test(one)), (await text('[data-next-mark]'))[0])
     const menu = await electron.evaluate(() => typeof globalThis !== 'undefined')
     check('milestones', 'the menu bar counts down too (setting Marked days is there)', menu && (await (async () => { await settingsSection('What comes back to you'); return settingRow('Marked days').count() })()) === 1, '', true)
   }
