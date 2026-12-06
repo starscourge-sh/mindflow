@@ -2923,9 +2923,12 @@ function makeHome(): BrowserWindow {
   // written down, with the window it came from, until the cause is found.
   const forceLog = (line: string): void => { try { appendFileSync(join(app.getPath('logs'), 'force-click.log'), `${new Date().toISOString()} ${line}\n`) } catch { /* only a note */ } }
   forceLog(`watching the main window, number ${number}, native watcher ${forceReady() ? 'loaded' : 'MISSING'}`)
+  // Sent when the press is in this window: by its number, or, when the Mac gives a pressure event no window (0), by
+  // this window being the one in front, so a missing number never drops the press.
   watchForce((windowNumber) => {
-    forceLog(`force click in window ${windowNumber}: ${windowNumber === number ? 'sent to the page' : 'another window, not sent'}`)
-    if (!sideways.isDestroyed() && windowNumber === number) sideways.webContents.send('force:click')
+    const here = !sideways.isDestroyed() && (windowNumber === number || (!windowNumber && sideways.isFocused()))
+    forceLog(`force click in window ${windowNumber} (main window ${number}, in front: ${!sideways.isDestroyed() && sideways.isFocused()}): ${here ? 'sent to the page' : 'not sent'}`)
+    if (here) sideways.webContents.send('force:click')
   })
   // Its place said again once made: a window made before it is shown can be
   // put in the middle of the screen instead of where it was asked to be.
