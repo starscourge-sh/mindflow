@@ -129,7 +129,11 @@ try {
   await wait(800)
   // LOOK=dark: the whole run in the dark look (for pictures of a part other than `frames`, which takes both itself).
   if (process.env.LOOK) { await c.look(process.env.LOOK); await wait(400) }
+  // How long each part took, said as the next begins: the whole run must stay well inside the ten minutes solo.sh allows.
+  let since = Date.now(), part = 'start'
+  const timed = (next) => { console.log(`NOTE  time: ${part} took ${Math.round((Date.now() - since) / 1000)}s`); [since, part] = [Date.now(), next] }
 
+  timed('month')
   if (parts.includes('month')) {
     await toMode('m')
     const a = dayKeyOf(1)
@@ -343,6 +347,7 @@ try {
     await wait(300)
   }
 
+  timed('week')
   if (parts.includes('week')) {
     for (const [key, name] of [['w', 'Week'], ['d', 'Day']]) {
       await toMode(key)
@@ -450,6 +455,7 @@ try {
     check('Upcoming is an island in the left panel (or absent with nothing coming), never a box over the days', !up.floating && !up.toggle && up.anywhere === (up.inLeft ? 1 : 0), JSON.stringify(up))
   }
 
+  timed('narrow')
   if (parts.includes('narrow')) {
     for (const [w, hh] of [[560, 400], [1000, 700]]) {
       await c.size(w, hh)
@@ -483,6 +489,7 @@ try {
   const lights = () => h.evaluate(() => ({ lit: [...document.querySelectorAll('[data-cal-lit]')].map((el) => el.dataset.monthWeek ? `week ${el.dataset.monthWeek}` : el.dataset.calCol ? `col ${el.dataset.calCol}` : el.dataset.calHead ? `head ${el.dataset.calHead}` : `allday ${el.dataset.calAllday}`), wash: (() => { const el = document.querySelector('[data-month-week][data-cal-lit], [data-cal-col][data-cal-lit]'); return el ? getComputedStyle(el, '::after').backgroundColor : '' })(), landed: !!document.querySelector('[data-cal-landed]'), mode: document.querySelector('[data-cal-mode]')?.getAttribute('data-cal-mode') }))
   const weekRow = () => h.evaluate(() => { const frame = document.querySelector('[data-cal-level]').getBoundingClientRect(); const rows = [...document.querySelectorAll('[data-cal-level] [data-month-week]')].filter((el) => { const r = el.getBoundingClientRect(); return r.top >= frame.top && r.bottom <= frame.bottom }); const el = rows[2]; const r = el.getBoundingClientRect(); return { key: el.dataset.monthWeek, x: r.left + r.width / 2, y: r.top + r.height / 2 } })
 
+  timed('pinch')
   if (parts.includes('pinch')) {
     await toMode('m')
     const row = await weekRow()
@@ -568,12 +575,18 @@ try {
       await wait(900)
     }
   }
-  /** A view, turned to the day the things are on: from today, forward a week or a day at a time until one of them is drawn. */
+  /** A view, turned to the day the things are on, as a person gets there: from today a week at a time until one of them
+   * is drawn, and for Day, into it by its heading in the week. (Stepped a day at a time, Day took up to twenty steps of
+   * most of a second each, every time it was reached: the run went past its ten minutes, 6 Dec.) */
   const reach = async (key, sel = SEL.event, label = 'Opens here') => {
-    await toMode(key)
+    await toMode(key === 'd' ? 'w' : key)
     await h.keyboard.press('t')
     await wait(600)
-    for (let n = 0; key !== 'm' && n < 31 && !(await thing(sel, label)); n++) { await h.keyboard.press('ArrowRight'); await wait(700) }
+    if (key === 'm') return
+    for (let n = 0; n < 5 && !(await thing(sel, label, false)); n++) { await h.keyboard.press('ArrowRight'); await wait(700) }
+    if (key !== 'd') return
+    const day = await h.evaluate(([sel, label]) => { const el = [...document.querySelectorAll(sel)].find((one) => one.textContent.includes(label))?.closest('[data-cal-col], [data-cal-allday]'); return el?.dataset.calCol ?? el?.dataset.calAllday ?? null }, [sel, label])
+    if (day) { await h.click(`[data-cal-level] [data-cal-head="${day}"]`); await wait(700) }
   }
   /** The popover opened on a thing in the week, by a double-click clear of a task's tick. */
   const openIn = async (kind, label) => {
@@ -586,6 +599,7 @@ try {
     return true
   }
 
+  timed('open')
   if (parts.includes('open')) {
     await things()
     {
@@ -763,6 +777,7 @@ try {
     }
   }
 
+  timed('rows')
   if (parts.includes('rows')) {
     await things()
     /** The popover's box, the rows it holds, and whether anything in it runs past its own edges. */
@@ -916,6 +931,7 @@ try {
     check('the open event\'s and task\'s rows sit in headed islands, the same island (class, corner, fill, edge) as the Sort and View popover\'s', !!star && ['event', 'task'].every((one) => islands[one]?.every((box) => box.headed && box.rows > 1 && box.look === star[0].look)), JSON.stringify({ star: star?.[0], ...islands }))
   }
 
+  timed('put')
   if (parts.includes('put')) {
     await things()
     /**
@@ -1089,6 +1105,7 @@ try {
     }
   }
 
+  timed('one')
   if (parts.includes('one')) {
     await things()
     /** What floats now: popovers, menus and dialogs, as qa/one-floating-thing.mjs counts them. */
@@ -1140,6 +1157,7 @@ try {
     }
   }
 
+  timed('leave')
   if (parts.includes('leave')) {
     await things()
     /** The popover, its box's state, the card's own animation and the draft, at every frame for `ms` while `run` lets it go. */
@@ -1202,6 +1220,7 @@ try {
     }
   }
 
+  timed('spring')
   if (parts.includes('spring')) {
     await things()
     /**
@@ -1298,6 +1317,7 @@ try {
     } else check('the event is on the week to open', false)
   }
 
+  timed('unhappy')
   if (parts.includes('unhappy')) {
     await things()
     const titleOf = async (kind, id) => kind === 'event' ? (await eventsNamed('Opens here')).find((one) => one.key === id)?.title : (await v('tasks')).find((one) => one.id === id)?.title
@@ -1501,6 +1521,7 @@ try {
     } else console.log('NOTE  no Unscheduled row to open')
   }
 
+  timed('quiet')
   if (parts.includes('quiet')) {
     await things()
     await toMode('m')
@@ -1566,6 +1587,7 @@ try {
     } else check('the event is on the month', false)
   }
 
+  timed('last')
   if (parts.includes('last')) {
     await things()
     const later = dayKeyOf(2)
@@ -1713,6 +1735,7 @@ try {
   // it on the spring, over several frames, its popover beside it at every frame, never over it; a day in another month
   // turns the grid to it, and words that say no day bring it back where it was put; with Motion off it is simply there.
   // In Month for an event and a task (whose line then says the day it reads), and in Week (a time, then another week).
+  timed('follow')
   if (parts.includes('follow')) {
     await toMode('m')
     const home = dayKeyOf(1)
@@ -1826,6 +1849,7 @@ try {
   // opens the popover at the bar's end (its start when there is no room) reading the days. The event is then drawn the
   // same way in Month and across its days in Week's all-day lane; an end dragged changes its days and its middle carried
   // moves it (the card saying where, the days lit), each with Undo and ⌘Z.
+  timed('span')
   if (parts.includes('span')) {
     await toMode('m')
     const a = dayKeyOf(1)
@@ -2067,6 +2091,7 @@ try {
     }
   }
 
+  timed('side')
   if (parts.includes('side')) {
     await toMode('w')
     const read = () => h.evaluate(() => {
@@ -2107,6 +2132,7 @@ try {
     await h.keyboard.press('Escape')
   }
 
+  timed('frames')
   if (parts.includes('frames') && dir) {
     await toMode('m')
     for (const look of ['light', 'dark']) {
@@ -2156,6 +2182,7 @@ try {
     }
     await c.look('light')
   }
+  timed('end')
 } catch (error) {
   check('the probe ran to its end', false, String(error?.stack ?? error).slice(0, 600))
 }
