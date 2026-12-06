@@ -741,7 +741,8 @@ export class Paginator extends HTMLElement {
         }
         this.#view = new View({
             container: this,
-            onExpand: () => this.#scrollToAnchor(this.#anchor),
+            // Haligtree: the page marks (and the room after the book's last page) follow the chapter's new height first.
+            onExpand: () => (this.#markPages(), this.#scrollToAnchor(this.#anchor)),
             lead: () => this.leadOf(index),
         })
         this.#container.append(this.#view.element)
@@ -895,9 +896,8 @@ export class Paginator extends HTMLElement {
             const slots = this.#slotsOf(view?.element)
             // The page at the top of the screen, as a place is kept and opened again by its first line there: a book
             // left on p. 2 opens on p. 2, and a highlight gone to (put at the top) is on its own page.
-            // Scrolled to the book's very end, its last page is the one read (its top may never reach the screen's).
-            const end = this.#adjacentIndex(1) == null && this.#container.scrollTop + this.#container.clientHeight >= this.#container.scrollHeight - 2
-            const page = end ? slots : Math.max(1, Math.min(slots, Math.floor((this.start + 1 - this.#base()) / size) + 1))
+            // (Every page's top reaches the screen's: the book's last chapter has room after it, see #markPages.)
+            const page = Math.max(1, Math.min(slots, Math.floor((this.start + 1 - this.#base()) / size) + 1))
             return { index: this.#index, page, spreads: slots, columns: 1, lead: 0, slots, side: null, flow: 'scrolled' }
         }
         return {
@@ -1062,6 +1062,8 @@ export class Paginator extends HTMLElement {
             }, () => this.#layoutNow)
             if ((key === 'above' ? this.#above : this.#below) !== one) return
             this.#neighbourGrew()
+            // Scrolled into it while it loaded: it becomes the open one now.
+            this.#promote()
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: { doc: view.document, index, attach: overlayer => view.overlayer = overlayer },
             }))
@@ -1073,8 +1075,9 @@ export class Paginator extends HTMLElement {
         if (!this.scrolled || !this.#view || this.#gliding) return
         // The same line the page is read at (the top of the screen): the bar never names a chapter's page the top is not on.
         const line = this.start + 1
-        const down = this.#below && line >= this.#below.view.element.offsetTop
-        const up = !down && this.#above && line < this.#view.element.offsetTop
+        // Only to a chapter already laid out: one still loading has no page yet to read a place from.
+        const down = this.#below?.view.document && line >= this.#below.view.element.offsetTop
+        const up = !down && this.#above?.view.document && line < this.#view.element.offsetTop
         if (!down && !up) return
         this.#dropFlow(down ? 'above' : 'below')
         const was = { view: this.#view, index: this.#index }
@@ -1084,7 +1087,7 @@ export class Paginator extends HTMLElement {
         was.view.onExpand = () => this.#neighbourGrew()
         this.#view = next.view
         this.#index = next.index
-        next.view.onExpand = () => this.#scrollToAnchor(this.#anchor)
+        next.view.onExpand = () => (this.#markPages(), this.#scrollToAnchor(this.#anchor))
         this.#baseWas = this.#base()
         this.#flowAsked++
         this.#afterScroll('scroll')
@@ -1093,8 +1096,22 @@ export class Paginator extends HTMLElement {
     /** Each page's number at its foot down the long page, in the margin beside the words: `pageMarks(index)` says the first. */
     pageMarks = null
     #markPages() {
-        if (!this.scrolled) return
+        if (!this.scrolled) {
+            if (this.#view?.element) this.#view.element.style.marginBottom = ''
+            return
+        }
         const size = this.size
+        // The book's last chapter has room after it, so its last page's top reaches the screen's top as every other
+        // page's does: Space stops on it, and a chapter opened near the end has its first page at the top (and the bar
+        // names it), where the long page ended and the place read was the end, not that page.
+        const views = [this.#above, { view: this.#view, index: this.#index }, this.#below]
+        for (const one of views) {
+            const element = one?.view?.element
+            if (!element) continue
+            const last = one.index != null && this.#adjacentIndex(1, one.index) == null
+            const room = last && size ? Math.max(0, this.#slotsOf(element) * size - element.offsetHeight) : 0
+            element.style.marginBottom = `${room}px`
+        }
         for (const one of [this.#above, { view: this.#view, index: this.#index }, this.#below]) {
             const element = one?.view?.element
             if (!element) continue
@@ -1108,7 +1125,7 @@ export class Paginator extends HTMLElement {
                 mark.setAttribute('part', 'foot')
                 mark.textContent = String(first + k)
                 Object.assign(mark.style, {
-                    position: 'absolute', right: '24px', top: `${(k === count - 1 ? height : (k + 1) * size) - 28}px`,
+                    position: 'absolute', right: '24px', top: `${(k === count - 1 ? Math.max(height, (k + 1) * size) : (k + 1) * size) - 28}px`,
                     fontSize: '.75em', opacity: '.6', pointerEvents: 'none',
                 })
                 element.append(mark)
@@ -1462,8 +1479,8 @@ export class Paginator extends HTMLElement {
     get atEnd() {
         return this.#adjacentIndex(1) == null && this.page >= this.pages - 2
     }
-    #adjacentIndex(dir) {
-        for (let index = this.#index + dir; this.#canGoToIndex(index); index += dir)
+    #adjacentIndex(dir, from = this.#index) {
+        for (let index = from + dir; this.#canGoToIndex(index); index += dir)
             if (this.sections[index]?.linear !== 'no') return index
     }
     async #turnPage(dir, distance) {

@@ -537,8 +537,12 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
             const place = found[n]
             if (!place || place.index !== index || !doc || at[one.href]) return
             const mark = place.anchor(doc) as { getBoundingClientRect?: () => DOMRect } | null
-            const left = typeof mark?.getBoundingClientRect === "function" ? mark.getBoundingClientRect().left : 0
-            at[one.href] = [index, Math.max(0, Math.min(spread.slots - 1, Math.floor((left + 1) / column)))]
+            const box = typeof mark?.getBoundingClientRect === "function" ? mark.getBoundingClientRect() : null
+            // Scrolled, its page down the chapter, counted from the chapter's top as the reader counts it; paged, its column.
+            const frame = doc.defaultView?.frameElement
+            const above = frame ? frame.getBoundingClientRect().top - (frame.parentElement?.getBoundingClientRect().top ?? 0) : 0
+            const slot = spread.flow === "scrolled" ? Math.floor(((box?.top ?? 0) + above) / quiet.renderer.size) : Math.floor(((box?.left ?? 0) + 1) / column)
+            at[one.href] = [index, Math.max(0, Math.min(spread.slots - 1, slot))]
           })
         }
         const counted: Count = { cols, columns: quiet.renderer.spread.columns, at }
