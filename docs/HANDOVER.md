@@ -37,8 +37,15 @@ and "6 Dec, after midnight").
 - Calendar, 6 Dec late: a task over days is one bar across them in Month and the Week/Day all-day lane (drag
   its middle or its end dot, with Undo); what you just made or dropped on a full Month day takes its first line
   until you leave the month; every Month count reads "+N more". The Map keeps a name in place while you zoom.
+- 6 Dec morning, owner asks: a cover is always the book's real cover (Dark pages, Paper pages and the dark look only
+  change pages inside a reader); a word picked in Files' Pictures no longer narrows All; the hidden sidebar slides in
+  whole (Tailwind translate-* was never in the transition list, swept app-wide); top left: the sidebar button with a
+  thin rule replaces the magnifier, 24px from the lights. corner-new 17/0, sidebar-looks 33/0, mac-picture-sight 12/0.
+- In flight: Helper E, the EPUB reader: scroll up and down like the PDF reader (owner: "keep consistecy with pdf
+  reader: users will see it as the same 'reader'"), no page turn on edge clicks, the book's own type and colours,
+  real page numbers, Details' "Last page read" following the page. Not merged.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
-  flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. Nothing in flight.
+  flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
 
 ## State on 4 Dec 2026 (morning)
