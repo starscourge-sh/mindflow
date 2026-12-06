@@ -1079,11 +1079,14 @@ export class Paginator extends HTMLElement {
         this.#baseWas = this.#base()
     }
     #neighbourGrew() {
-        // The chapter above laid out (or its pictures and type came in): the page read stays still on screen.
+        // The chapter above laid out (or its pictures and type came in): the page read stays still on screen. Its
+        // marks first: cut into sheets, they set the desk's gap after it, which moves the page read down too (left to
+        // after, the page read sat a gap low, above the line it is read at, and the chapter above became the one read:
+        // a chapter opened from the contents opened on the one before it).
+        this.#markPages()
         const base = this.#base()
         if (base !== this.#baseWas) this.#container.scrollTop += base - this.#baseWas
         this.#baseWas = base
-        this.#markPages()
     }
     async #fillFlow() {
         // `alone`: a view laid out out of sight to count the pages needs no neighbours.
@@ -1361,8 +1364,11 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            // Cut into sheets, a sheet's first line puts the sheet at rest (the inset below the top of the screen).
-            const offset = this.#getRectMapper()(rect).left - this.#margin + this.#base() - (this.#sheet ? this.#margin + this.#inset : 0)
+            // Cut into sheets, the sheet the place is on comes to rest (the inset below the top of the screen), as the
+            // PDF reader goes to a page: a place below a sheet's top (a title under its space above, a highlight down
+            // the page) set the sheet that far above its rest, its top edge cut off.
+            const y = this.#getRectMapper()(rect).left - this.#margin
+            const offset = this.#sheet ? Math.max(0, this.#base() + Math.floor(Math.max(0, y) / this.pitch) * this.pitch - this.#inset) : y + this.#base()
             return this.#scrollTo(offset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
@@ -1691,7 +1697,9 @@ export class Paginator extends HTMLElement {
         this.#dropSide()
         this.#flowAsked++
         this.#dropFlow()
-        this.#view.destroy()
+        // Haligtree: put away before its first chapter was laid out (the reader closed, or the count's book changed,
+        // while the book was still opening), it has no chapter to put away.
+        this.#view?.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
