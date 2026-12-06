@@ -22,6 +22,8 @@ import '@/lib/carry-cursor'
 
 /** How long the hand rests before the rows make room where it is (the grace while it travels). */
 const REST_MS = 110
+/** A hand slower than this (px a second, about two rows) is reading the places, not travelling past them: rooms open at once. */
+const SLOW_PX_S = 140
 
 /** Up and down only: a list has no sideways. */
 export const upDown: Modifier = ({ transform }) => ({ ...transform, x: 0 })
@@ -587,6 +589,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
   useEffect(() => {
     if (!shot) return
     let at = pointerAt()
+    let since = performance.now()
     let timer = 0
     calm.current = false
     // What folds into it as it lifts (a task's subtasks, its question) glides shut first: no room opens before that, so
@@ -595,11 +598,17 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     const rest = (): number => window.setTimeout(() => ((calm.current = true), read.current()), Math.max(REST_MS, shutBy - performance.now()))
     const look = (): void => {
       const now = pointerAt()
-      if (Math.hypot(now.x - at.x, now.y - at.y) > 4) {
+      const far = Math.hypot(now.x - at.x, now.y - at.y)
+      if (far > 4) {
+        // Carried slowly, a row at a time, the hand never stood still for REST_MS, so no room opened and no line was drawn
+        // until it stopped: past the end of a task's subtasks "Move here" never showed on the way down (6 Dec). Slow is
+        // calm; only a hand travelling fast keeps the rows still.
+        const slow = (far / Math.max(1, performance.now() - since)) * 1000 < SLOW_PX_S && performance.now() >= shutBy
         at = now
-        calm.current = false
+        since = performance.now()
         window.clearTimeout(timer)
-        timer = rest()
+        calm.current = slow
+        if (!slow) timer = rest()
       }
       if (moveSays) read.current()
     }
