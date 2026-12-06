@@ -35,10 +35,10 @@ import "./pdf.css"
 type Reading = { font: "app" | "classic" | "plain" | "book"; size: number; spacing: "tight" | "normal" | "loose"; pages: 1 | 2 }
 const READING_KEY = "epub-reading"
 const FONTS: { id: Reading["font"]; label: string; family: string | null }[] = [
+  { id: "book", label: "The book's", family: null },
   { id: "app", label: "Haligtree", family: null },
   { id: "classic", label: "Classic", family: "'Iowan Old Style', 'Palatino', Georgia, serif" },
   { id: "plain", label: "Plain", family: "-apple-system, system-ui, sans-serif" },
-  { id: "book", label: "The book's", family: null },
 ]
 const SIZES = [0.85, 0.92, 1, 1.1, 1.2, 1.35, 1.5]
 const SPACINGS: { id: Reading["spacing"]; label: string; height: number }[] = [
@@ -54,7 +54,8 @@ const readingNow = (): Reading => {
       return {}
     }
   })()
-  return { font: kept.font ?? "app", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
+  // A book never set reads in its own type, as a printed book and Apple Books have it.
+  return { font: kept.font ?? "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
 }
 
 /** The app's own face for the book's pages: its family as the app resolves it, and its @font-face rules, whose files the page inside the frame cannot see otherwise. */
