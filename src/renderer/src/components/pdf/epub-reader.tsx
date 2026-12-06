@@ -642,6 +642,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   }
   /** To a counted page: its file, and the spread it is drawn on there. */
   const goToPage = (to: number): void => {
+    // After a turn still under way (← gliding back a page): foliate drops a jump asked for while it turns, and G
+    // pressed straight after ← did nothing.
+    if (turning.current) return void turning.current.then(() => goToPage(to), () => goToPage(to))
     const r = view.current?.renderer
     if (!r || !count || !starts) return
     const index = starts.findLastIndex((first, i) => count.cols[i] > 0 && first <= to)
@@ -652,7 +655,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (r.spread.flow === "scrolled") return void r.goTo({ index, anchor: () => Math.min(1, ((to - starts[index]) * r.pitch) / Math.max(1, r.viewSize)) })
     void r.goTo({ index, anchor: () => (r.pages - 2 > 1 ? (spread - 1) / (r.pages - 3) : 0) })
   }
-  const goTo = (target: string): void => void view.current?.goTo(target)
+  // After a turn still under way, as goToPage waits: foliate drops a jump asked for mid-turn (a contents row or a link
+  // clicked as the page glided).
+  const goTo = (target: string): void => void (turning.current ?? Promise.resolve()).catch(() => undefined).then(() => view.current?.goTo(target))
 
   // Picked words in the book: the reader's menus and keys act on them.
   type Pick = { quote: string; cfi: string; index: number; start: number; end: number; share: number; page: number; x: number; y: number; bottom: number; sentence: string }
@@ -943,7 +948,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     // or end. Asked only once counted, G did nothing in those seconds, the bar still showing foliate's guess.
     if (end) {
       event.preventDefault()
-      if (!pages) return void view.current?.goToFraction(end === "first" ? 0 : 1)
+      if (!pages) return void (turning.current ?? Promise.resolve()).catch(() => undefined).then(() => view.current?.goToFraction(end === "first" ? 0 : 1))
       const to = end === "first" ? 1 : pages
       if (to === page) return chime("nope")
       return goToPage(to)

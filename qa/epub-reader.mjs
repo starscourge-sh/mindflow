@@ -75,7 +75,7 @@ try {
   check('it opens in the reader, its title on the bar', /Fables of Aesop/.test(bar), bar.slice(0, 120))
   check('no "Open in its app" in the way', !(await h.locator('[data-file-look-open]').count()))
   const opened = await pageNow()
-  const total = await h.evaluate(() => /of ([\d,]+)/.exec(document.querySelector('.epub-reader-page')?.textContent ?? '')?.[1] ?? '')
+  const total = await h.evaluate(() => /of ([\d,]+)/.exec(document.querySelector('.epub-reader-page .pdf-reader-of')?.textContent ?? '')?.[1] ?? '')
   check('the bar says "p. N of M", counted for the whole book', opened >= 1 && Number(total.replace(/,/g, '')) > opened, `p. ${opened} of ${total}`)
   if (SHOTS) await c.both(`${SHOTS}/epub-open`)
 
@@ -104,7 +104,7 @@ try {
   check('← turns it back', (await pageNow()) < turned, `p. ${await pageNow()}`)
   // A power user on keys (the owner, 6 Dec: "doesnt normal pdf reader support gg and G navigation?"): G to the book's
   // last page, g g back to its first, as in the PDF reader. The last page is the bar's count as it is now.
-  const last = await h.evaluate(() => Number((/of ([\d,]+)/.exec(document.querySelector('.epub-reader-page')?.textContent ?? '')?.[1] ?? '0').replace(/,/g, '')))
+  const last = await h.evaluate(() => Number((/of ([\d,]+)/.exec(document.querySelector('.epub-reader-page .pdf-reader-of')?.textContent ?? '')?.[1] ?? '0').replace(/,/g, '')))
   await h.keyboard.press('Shift+G')
   await h.waitForFunction((to) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) >= to, last, { timeout: 5000 }).catch(() => {})
   check('G goes to the book\'s last page', last > 1 && (await pageNow()) === last, `p. ${await pageNow()} of ${last}`)
