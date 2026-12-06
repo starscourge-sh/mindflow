@@ -13,10 +13,14 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 
 Since the evening: the digest paper's creases softened and grained (e38d1adcb); the panel over the page closes on
 ⌘W before the tab (b3e98172e) and asks first, as Arc's: its × turns into a deep red grained "Confirm", a second press
-closes, Esc still closes at once (9bd05077a, bca67629b). In flight: force click opens nothing in the owner's app. The
-Mac hears it and main sends it to the page (force-click.log in ~/Library/Logs/Haligtree), so the page finds no thing
-under the press. Code marked FORCE-DIAG in src/main/index.ts, src/main/glass.ts and over-page.tsx logs what the press
-was on; read the log after the owner's next force click, fix, then remove every FORCE-DIAG line (grep to prove it).
+closes, Esc still closes at once (9bd05077a, bca67629b); with a menu open over it, ⌘W closes the menu (7de9a9775).
+Force click: it looked only for rows and links, so Home's cards (data-drag-open) opened nothing; a force click on a
+card is now its ⇧⌥-click (ac635666c). The Mac's Look Up came too (the Home picture full screen) with a right-click menu:
+native/glass.mm now also keeps the Look Up event (NSEventTypeQuickLook) from a claimed press, and the page ignores a
+menu on the same press (3b7ee5071). The temporary force-click log is gone (grep FORCE-DIAG: none). A test can fake the
+force click (main sends force:click) but not Look Up or the menu: **the owner tries it by hand after a restart.**
+Quick capture kept open goes to the far corner on any click that takes its focus, not only a click close by; a key
+taking the focus still leaves it (5bdcb1871). No probe can make that click; box-place 5/0, small-window 61/0.
 
 ## State on 6 Dec 2026 (evening)
 
