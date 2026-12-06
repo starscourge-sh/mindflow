@@ -211,6 +211,21 @@ export function OverPage({ nameOf, openMain }: {
     return () => (window.removeEventListener('keydown', before, true), window.removeEventListener('keydown', after))
   }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A press anywhere outside it puts it away: the sidebar and the tab bar too, which the catcher over the page does
+  // not reach. That press still does its own thing (a sidebar row opens its page), as a click outside Dia's does.
+  // Not a press in a menu, a tip or another dialog over it, nor a ⇧⌥-click (that opens another thing in it).
+  useEffect(() => {
+    if (!trail) return
+    const away = (event: PointerEvent): void => {
+      const at = event.target instanceof Element ? event.target : null
+      if (!at || going.current || (event.shiftKey && event.altKey)) return
+      if (at.closest('[data-over-page], [data-over-away], [role="menu"], [data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"]')) return
+      close()
+    }
+    window.addEventListener('pointerdown', away, true)
+    return () => window.removeEventListener('pointerdown', away, true)
+  }, [!!trail]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ⇧⌥-click on any row, card or link to a thing; Space on the row the keys are on, as Finder's Quick Look, and again to put it away.
   // A force click (the trackpad's hard press) does the same, as Safari's opens a link's preview. The page never hears
   // one: main says it (native/glass.mm), for the thing this press went down on. The press's own click, when the button
