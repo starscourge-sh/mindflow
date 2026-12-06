@@ -18,17 +18,25 @@ const orangePng = () => {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
 }
 
-/** Three pages of real text, each saying which page it is. */
+/** Three pages of real text, each saying which page it is, with a line that mixes plain, code and bold words. */
 const makePdf = async () => {
   const pdf = await PDFDocument.create()
   pdf.setTitle('The Probe Book')
   const font = await pdf.embedFont(StandardFonts.Helvetica)
+  const mono = await pdf.embedFont(StandardFonts.Courier)
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   const picture = await pdf.embedPng(orangePng())
   for (let n = 1; n <= 3; n++) {
     const page = pdf.addPage([400, 560])
     page.drawText(`Page ${n} of the probe book`, { x: 40, y: 500, size: 18, font })
     page.drawText(`A quiet sentence worth keeping on page ${n}.`, { x: 40, y: 460, size: 12, font })
     page.drawImage(picture, { x: 40, y: 300, width: 80, height: 80 })
+    // A line that mixes faces, as a textbook's does: a code word and a bold figure name among plain words.
+    let x = 40
+    for (const [words, face] of [['Then run ', font], ['make all', mono], [' and see ', font], ['Figure 7.14', bold]]) {
+      page.drawText(words, { x, y: 420, size: 12, font: face })
+      x += face.widthOfTextAtSize(words, 12)
+    }
   }
   // An outline, as a book's contents: one entry for each page.
   const { PDFName, PDFNull, PDFNumber, PDFString } = await import('pdf-lib')
@@ -349,6 +357,25 @@ try {
     return said
   })
   check('words picked across a line end keep their space', across === 'book A quiet', String(across))
+  // The owner, 6 Dec: "why does highlighting feel and look better and smoother for the epub files?" A reader drags
+  // across a line that mixes a code word and a bold figure name: what is picked is one even band, as in an EPUB. The
+  // boxes the selection paints share one top and one height, and each meets the next (no gap, no overlap).
+  const mixedRuns = () => h.evaluate(() => [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span[role="presentation"]')]
+    .filter((one) => /Then run|make all|and see|Figure 7\.14/.test(one.textContent))
+    .map((one) => { const r = one.getBoundingClientRect(); return { t: one.textContent, top: r.top, h: r.height, l: r.left, r: r.right } })
+    .sort((a, b) => a.l - b.l))
+  const runs = await mixedRuns()
+  if (runs.length) {
+    await h.mouse.move(runs[0].l + 1, runs[0].top + runs[0].h / 2)
+    await h.mouse.down()
+    await h.mouse.move(runs.at(-1).r - 1, runs.at(-1).top + runs.at(-1).h / 2, { steps: 8 })
+    await h.mouse.up()
+    await wait(300)
+  }
+  const mixedPicked = await h.evaluate(() => getSelection().toString())
+  const oneBand = runs.length >= 3 && runs.every((one) => Math.abs(one.top - runs[0].top) < 0.5 && Math.abs(one.h - runs[0].h) < 0.5) && runs.every((one, n) => !n || Math.abs(one.l - runs[n - 1].r) < 0.5)
+  check('a line with a code word, picked, is one band: its boxes share one top and one height, and meet', oneBand && /make all/.test(mixedPicked), JSON.stringify({ mixedPicked, runs }))
+  await h.evaluate(() => getSelection().removeAllRanges())
   // Highlight to gem: words picked on page 3 offer "Keep"; Keep makes a gem with the quote, the book and the page.
   await h.evaluate(() => {
     const span = [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span')].find((one) => /quiet sentence/.test(one.textContent))

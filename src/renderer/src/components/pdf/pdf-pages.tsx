@@ -176,6 +176,85 @@ function rangeAt(nodes: Text[], start: number, end: number): Range | null {
 }
 
 /**
+ * The page's words laid as a book's lines are, so picking them reads as one even band per line, as in an EPUB.
+ * pdf.js lays one box per run of text, each as tall as its own font and set down from its baseline by that font's
+ * ascent: on a line that mixes fonts (a code word, a bold figure name) the boxes stood at different heights, and the
+ * room between two runs was in no box at all, so a selection was blocks of uneven height with gaps, and darker where
+ * two boxes overlapped. Here the runs on one line share the line's top and height, and each reaches the next run on
+ * its line (or stops where it starts). Only the boxes change: the words, and every highlight's place in them, stay.
+ */
+function evenLines(layer: HTMLElement): void {
+  const box = layer.getBoundingClientRect()
+  if (!box.width || !box.height) return
+  type Run = { el: HTMLElement; top: number; bottom: number; left: number; right: number; font: number; tall: number; scale: number }
+  const runs: Run[] = []
+  for (const el of layer.querySelectorAll<HTMLElement>("span[role='presentation']")) {
+    // Turned text (a rotated label, a vertical line) keeps its own box.
+    if (parseFloat(el.style.getPropertyValue("--rotate") || "0") || !el.textContent) continue
+    const r = el.getBoundingClientRect()
+    // Its own height, unrounded (offsetHeight rounds to whole pixels), against its height on screen: its scale.
+    const style = getComputedStyle(el)
+    const own = parseFloat(style.height)
+    if (!r.width || !r.height || !own) continue
+    runs.push({ el, top: r.top - box.top, bottom: r.bottom - box.top, left: r.left - box.left, right: r.right - box.left, font: parseFloat(style.fontSize) || 0, tall: r.height / own, scale: parseFloat(el.style.getPropertyValue("--scale-x") || "1") || 1 })
+  }
+  // Lines: runs whose boxes share at least half the shorter one's height.
+  runs.sort((a, b) => a.top - b.top || a.left - b.left)
+  const lines: Run[][] = []
+  for (const run of runs) {
+    const line = lines.find((one) => {
+      const top = Math.min(...one.map((r) => r.top)), bottom = Math.max(...one.map((r) => r.bottom))
+      return Math.min(bottom, run.bottom) - Math.max(top, run.top) >= 0.5 * Math.min(bottom - top, run.bottom - run.top)
+    })
+    if (line) line.push(run)
+    else lines.push([run])
+  }
+  for (const line of lines) {
+    const top = Math.min(...line.map((r) => r.top))
+    const height = Math.max(...line.map((r) => r.bottom)) - top
+    line.sort((a, b) => a.left - b.left)
+    line.forEach((run, n) => {
+      if (!run.font) return
+      run.el.style.top = `${(100 * top) / box.height}%`
+      run.el.style.lineHeight = String(height / run.tall / run.font)
+      const next = line[n + 1]
+      if (!next) return
+      // The room to the next run on the line, a word space or so (never across a gutter to another column), or an
+      // overlap, taken up by this run's own width.
+      const width = run.right - run.left
+      const room = next.left - run.right
+      if ((room > 0 && room <= height) || (room < 0 && -room < width / 2)) run.el.style.setProperty("--scale-x", String((run.scale * (width + room)) / width))
+    })
+  }
+}
+
+/** The bands a range of a page's words covers: one per line, the line's own top and height (see evenLines). */
+function lineBands(nodes: Text[], range: Range | null): { left: number; top: number; width: number; height: number }[] {
+  if (!range) return []
+  const parts: { left: number; right: number; top: number; bottom: number }[] = []
+  // Each run's piece of the range: as wide as its words, as tall as the run's box (the line's).
+  for (const node of nodes) {
+    if (!range.intersectsNode(node)) continue
+    const piece = document.createRange()
+    piece.setStart(node, node === range.startContainer ? range.startOffset : 0)
+    piece.setEnd(node, node === range.endContainer ? range.endOffset : node.data.length)
+    const run = node.parentElement?.getBoundingClientRect()
+    for (const r of piece.getClientRects()) {
+      if (!r.width || !r.height) continue
+      parts.push({ left: r.left, right: r.right, top: run?.height ? run.top : r.top, bottom: run?.height ? run.bottom : r.bottom })
+    }
+  }
+  parts.sort((a, b) => a.top - b.top || a.left - b.left)
+  const bands: typeof parts = []
+  for (const part of parts) {
+    const last = bands[bands.length - 1]
+    if (last && Math.abs(last.top - part.top) < 1 && part.left <= last.right + 1) last.right = Math.max(last.right, part.right)
+    else bands.push({ ...part })
+  }
+  return bands.map((one) => ({ left: one.left, top: one.top, width: one.right - one.left, height: one.bottom - one.top }))
+}
+
+/**
  * Where a page's pictures sit, in the page's own units: each picture is drawn
  * into a unit square by the transform in force, so the square carried through
  * that transform is its box.
@@ -512,7 +591,8 @@ function paintMarks(sheet: HTMLElement, marks: PdfMark[], flash: string | null |
       const words = wordsIn(layer, at.start, at.end)
       if (words !== mark.quote && words.replace(/\s+/g, "") === mark.quote.replace(/\s+/g, "")) onWords(mark, words)
     }
-    const rects = bare(index).flatMap((part) => [...(rangeAt(nodes, part.start, part.end)?.getClientRects() ?? [])])
+    // One band per line, the line's own height, as a selection is drawn (evenLines).
+    const rects = bare(index).flatMap((part) => lineBands(nodes, rangeAt(nodes, part.start, part.end)))
     for (const rect of rects) {
       if (!rect.width || !rect.height) continue
       const band = document.createElement("div")
@@ -906,6 +986,7 @@ function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dar
         layer.append(end)
         el.querySelector(".textLayer")?.remove()
         el.append(layer)
+        evenLines(layer)
         setWorded((count) => count + 1)
       })
     }

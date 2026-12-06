@@ -92,6 +92,12 @@
   user-select: text;
 }
 
+/* A run's picked band ends at its own edge: the browser paints the end of each run's line a space wider, which lay
+   over the next run's start and showed as a darker sliver between two runs (see evenLines in pdf-pages.tsx). */
+.pdf-page .textLayer span[role="presentation"] {
+  overflow: clip;
+}
+
 .pdf-page .textLayer > :not(.markedContent),
 .pdf-page .textLayer .markedContent span:not(.markedContent) {
   z-index: 1;
@@ -107,8 +113,9 @@
 }
 
 .pdf-page .textLayer ::selection {
-  /* The Mac's own selection colour, never the book's: words picked never look like words already highlighted. */
-  background: color-mix(in srgb, Highlight 45%, transparent);
+  /* The EPUB reader's own (epub-reader.tsx bookCss): the two readers pick words the same way (the owner, 6 Dec: "why
+     does highlighting feel and look better and smoother for the epub files?"). */
+  background: color-mix(in srgb, var(--tt-brand-color-500) 30%, transparent);
   color: transparent;
 }
 
