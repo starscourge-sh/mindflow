@@ -1074,6 +1074,9 @@ type BlockProps = {
   landed: { id: string; due: string } | null
 }
 
+/** A menu or popover up (drawn outside the panel), which takes Esc first; a control's tip is not one: on keys a tip shows
+ * on the control that has them, and Esc went to the tip while the panel stayed out. */
+const MENU_UP = '[data-radix-popper-content-wrapper]:not(:has([data-slot="tooltip-content"]))'
 /**
  * The left panel (the small month, the calendars, Unscheduled, Upcoming): never a column, always over the days. Pointing
  * at the calendar's left edge slides it out, leaving it slides it back; the header's button, or the line in ⋯, brings it
@@ -1100,7 +1103,7 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, pinned, children }
       shut.current = null
       const el = panel.current
       // Its keys, a menu it opened (drawn outside it), or its edge being dragged keep it out.
-      if (el && (el.contains(document.activeElement) || document.querySelector('[data-radix-popper-content-wrapper]') || 'resizing' in document.documentElement.dataset)) return
+      if (el && (el.contains(document.activeElement) || document.querySelector(MENU_UP) || 'resizing' in document.documentElement.dataset)) return
       onOut(false)
     }, 250)
   }
@@ -1141,7 +1144,7 @@ function SlideSide({ width, grip, over, out, onOut, takeKeys, pinned, children }
       onOut(false)
     }
     const key = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || document.querySelector('[data-radix-popper-content-wrapper], [data-cal-add]')) return
+      if (event.key !== 'Escape' || document.querySelector(`${MENU_UP}, [data-cal-add]`)) return
       event.preventDefault()
       event.stopPropagation()
       away()

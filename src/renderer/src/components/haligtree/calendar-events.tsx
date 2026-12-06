@@ -752,6 +752,7 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
   const calendars = useCalendars()
   const ownCalendar = useState<string | null>(null)
   const [calendar, setCalendar] = picked ?? ownCalendar
+  const [projects, setProjects] = useState(false)
   const slotStart = ask.minute === null ? dayjs(ask.day).startOf('day') : dayjs(ask.day).startOf('day').add(ask.minute, 'minute')
   const slotEnd = ask.minute === null ? (ask.until && ask.until > ask.day ? dayjs(ask.until).startOf('day') : slotStart).add(1, 'day') : slotStart.add(Math.max(SNAP, ask.length || 60), 'minute')
   const read = useMemo(() => readEvent(text, new Date(), known), [text, known])
@@ -823,15 +824,24 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
         {one?.readOnly
           ? <p data-new-event-hint className="text-control text-muted-foreground">From your Mac’s calendar: change it in Calendar.</p>
           : <p data-new-event-hint className="text-control text-muted-foreground [@media(max-height:520px)]:hidden">{one ? 'Type fri 1pm, @Cafe or with Sam to change it.' : 'Reads fri 1pm, @Cafe, with Sam, every week.'}</p>}
-        {/* Which calendar a new one will be on, in an island as Display's rows are; one that exists has it as a row of its own (EventRows). */}
+        {/* Which project a new one will be in, the same row an open one has (EventRows): it says the one picked and opens
+            the projects in place. Laid out whole, the projects took a line each in a narrow popover and ran past a
+            short window's foot. */}
         {!one && (
           <Island compact title="Details" className="mt-0.5">
-            <PanelRow label="Project"><CalendarPick calendars={calendars} on={on} onPick={(cal) => (chime('tap'), setCalendar(cal.id))} /></PanelRow>
+            <QuietRow row="calendar" name="Project" open={projects} onOpen={setProjects} said={<ProjectSaid calendar={calendars.find((cal) => cal.id === on)} />}>
+              <CalendarPick calendars={calendars} on={on} onPick={(cal) => (chime('tap'), setCalendar(cal.id), setProjects(false))} />
+            </QuietRow>
           </Island>
         )}
       </div>
     </form>
   )
+}
+
+/** The project a Project row says it is in: its colour and name, or a quiet None. */
+function ProjectSaid({ calendar }: { calendar?: { name: string; color?: string | null } }): React.JSX.Element {
+  return calendar ? <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: inkOf(calendar.color ?? 'gray') }} />{calendar.name}</span> : <span className="text-muted-foreground">None</span>
 }
 
 /** The calendars, each a chip with its colour, the one it is on lit: for a new event's line, and an open event's Calendar row. */
@@ -874,6 +884,9 @@ function Fold({ open, children }: { open: boolean; children: React.ReactNode }):
     was.current = open
     const full = el.scrollHeight
     if (still() || byKeys()) {
+      // Written now, before this frame is drawn, as `Sized` writes its height (cal-add.tsx): left to Motion, the style
+      // came a frame later, so the row stood open with its choices 0px tall for that frame.
+      el.style.height = open ? 'auto' : '0px'
       height.set(open ? 'auto' : 0)
       if (!open) setHere(false)
       return
@@ -945,7 +958,7 @@ export function EventRows({ one, onKey }: { one: Shown; onKey: (key: string) => 
     <div data-event-rows className="flex flex-col px-3 pb-3">
       <Island compact title="Where and who">
         <QuietRow row="calendar" name="Project" open={open.has('calendar')} onOpen={turn('calendar')}
-          said={on ? <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: inkOf(on.color) }} />{on.name}</span> : <span className="text-muted-foreground">None</span>}>
+          said={<ProjectSaid calendar={on} />}>
           <CalendarPick calendars={calendars} on={one.calendarId} onPick={(cal) => cal.id !== one.calendarId && void save({ calendarId: cal.id }, cal.id ? `In ${cal.name} now` : 'In no project now')} />
         </QuietRow>
         {/* Written in where it is, in the field the row's choices show theirs in; ↵ or leaving keeps it. */}
