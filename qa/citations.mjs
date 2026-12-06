@@ -277,17 +277,18 @@ try {
   for (const name of ['light', 'dark']) { await c.look(name); await h.evaluate(() => document.querySelector('[data-works-cited]')?.scrollIntoView({ block: 'center' })); await wait(300); await shot(`footnotes-${name}`) }
   await c.look('light')
 
-  // 12. "Export as Word" from "/": a .docx whose citations are Word's own footnotes, and the Bibliography at its end.
+  // 12. "Save as Word…" from the note's ⋯ › Export: a .docx whose citations are Word's own footnotes, and the Bibliography at its end.
   const wordFile = join(zoteroDir, 'On monsters.docx')
   await c.electron.evaluate(({ dialog }, path) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: path }) }, wordFile)
-  await ed((editor) => editor.commands.focus('end')); await h.keyboard.press('Enter')
-  await type('/'); await wait(300); await type('export as word'); await wait(400)
-  const exportPicked = await h.evaluate(() => document.querySelector('.tiptap-slash-menu .is-selected')?.textContent ?? '')
-  await h.keyboard.press('Enter'); await wait(1500)
+  // From the note's ⋯ › Export, where saving as a file lives since 5 Dec (the "/" list holds blocks only).
+  await h.locator('[data-open] [aria-label="More"]').last().click(); await wait(300)
+  await h.locator('[data-menu-line="Export"]').last().hover(); await wait(400)
+  const exportPicked = await h.locator('[role="menuitem"]', { hasText: 'Save as Word…' }).last().textContent().catch(() => '')
+  await h.locator('[role="menuitem"]', { hasText: 'Save as Word…' }).last().click(); await wait(1500)
   const word = (() => { try { return unzipSync(readFileSync(wordFile)) } catch { return null } })()
   const xml = (name) => (word?.[name] ? strFromU8(word[name]) : '')
   const refs = (xml('word/document.xml').match(/<w:footnoteReference /g) ?? []).length
-  check('"/" "export as word" picks "Export as Word"', /Export as Word/.test(exportPicked), exportPicked)
+  check('⋯ › Export offers "Save as Word…"', /Save as Word/.test(exportPicked ?? ''), exportPicked)
   check('the .docx has a Word footnote for each citation in the words', refs === numbered.length, `${refs} of ${numbered.length}`)
   check('its footnotes are in Chicago note form', xml('word/footnotes.xml').includes('Mary Shelley, ') && xml('word/footnotes.xml').includes('Modern Prometheus'), xml('word/footnotes.xml').slice(0, 200))
   const entries = (xml('word/document.xml').match(/w:val="Bibliography"/g) ?? []).length
