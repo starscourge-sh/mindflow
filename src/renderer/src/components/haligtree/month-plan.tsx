@@ -889,10 +889,13 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, ad
   const freshTask = fresh ? all0.find((line) => line.kind !== 'back' && line.task.id === fresh) : undefined
   const freshLine = draft ? undefined : freshTask
   const lines = freshTask ? all0.filter((line) => line !== freshTask) : all0
+  // A goal on its due day keeps its line as the day's own marks do (a milestone), never folded into "+N more": a busy
+  // day hid it, and the day it is due is the one thing that day must say (calendar-view.tsx goalChips, keys "goal:…").
+  const pinned = given.filter((one) => isValidElement(one) && typeof one.key === 'string' && one.key.startsWith('goal:'))
   // Saved while its draft is still leaving, it is not counted in "+N more" for that moment: the draft is it.
-  const extra = given.filter((one) => one !== draft && !ours(one))
+  const extra = given.filter((one) => one !== draft && !ours(one) && !pinned.includes(one))
   const held = !!(freshEvent || freshLine)
-  const roomy = Math.max(1, room - flags.length - (draft || held ? 1 : 0))
+  const roomy = Math.max(1, room - flags.length - pinned.length - (draft || held ? 1 : 0))
   // Come in where no draft stood, it makes its own line: it opens and the day's other things glide down.
   // Where another just-made one stood (one put down after it), it takes that line by fading in, as where a draft stood.
   const drafted = useRef(false)
@@ -938,6 +941,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, ad
         {draft}
         {held && (<FreshLine key={`fresh:${fresh}`} grow={!drafted.current}>{freshEvent ?? <LineChip line={freshLine!} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />}</FreshLine>)}
         {flags.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
+        {pinned}
         {events}
         {lines.slice(0, shown).map((line) => <LineChip key={lineKey(line)} line={line} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />)}
       </div>}
