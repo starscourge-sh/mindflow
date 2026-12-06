@@ -185,8 +185,11 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     // Its own words here at once; the words inside it (a picture's, a transcript) as main's index answers, a moment later.
     const within = inside?.query === query.trim() ? inside.keys : null
-    const found = all.filter((one) => !!one.deck === decks && (kind === 'all' || (shelfOf(one) === kind && (kind !== 'picture' || pictureFilterOf(one, pictureFilter)))) && (!unlinkedOnly || isUnlinked(one)) &&
-      (!seeing || !!sight.labels[one.src]?.includes(seeing)) && (!copiesOnly || nearSet.has(one.src)) && (!like || like.srcs.includes(one.src)) &&
+    // Pictures' own chips (what a picture shows, near copies) narrow Pictures alone, where they are drawn: kept for a
+    // return there, never carried out to All or another kind (the owner, 6 Dec: "Diagram" left All showing one pile).
+    const inPictures = kind === 'picture'
+    const found = all.filter((one) => !!one.deck === decks && (kind === 'all' || (shelfOf(one) === kind && (!inPictures || pictureFilterOf(one, pictureFilter)))) && (!unlinkedOnly || isUnlinked(one)) &&
+      (!inPictures || !seeing || !!sight.labels[one.src]?.includes(seeing)) && (!inPictures || !copiesOnly || nearSet.has(one.src)) && (!like || like.srcs.includes(one.src)) &&
       (words.every((word) => `${one.title} ${one.name} ${one.near}`.toLowerCase().includes(word)) || !!within?.has(keyOf(one))))
     // On Unlinked, by the day each was let go, newest first, and in a day pictures, recordings, books, as they are drawn.
     if (unlinkedOnly && !table) return unlinkedOrder(found)
@@ -407,7 +410,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       {like && (
         <span data-media-like="" className="contents"><Chip on onClick={() => (chime('off'), setLike(null))} mark={<X className="size-3.5" />}>Like {quoted(like.title, 40)}</Chip></span>
       )}
-      {copiesOnly && spare > 0 && (
+      {kind === 'picture' && copiesOnly && spare > 0 && (
         <Button variant="ghost" size="sm" data-media-bin-near className="ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binFiles(sight.near.flatMap((group) => newestFirst(group).slice(1)))}>Keep the newest of each, move {num(spare)} to the Bin</Button>
       )}
       {/* What acts on the view sits at the end of the row, on its own: only on Unlinked, and only with something to move. */}

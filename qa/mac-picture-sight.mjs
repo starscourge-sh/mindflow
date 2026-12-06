@@ -41,7 +41,11 @@ try {
   check('the two screenshots of one page are gathered as near copies, and nothing else is', sight.near.length === 1 && sight.near[0].length === 2, JSON.stringify(sight.near))
 
   await c.go('media')
-  await h.getByText('Images', { exact: true }).first().click()
+  await h.waitForTimeout(800)
+  const kindsChip = (name) => h.locator('[data-page=media] [data-media-kinds] button', { hasText: name }).first()
+  const pilesNow = () => h.$$eval('[data-page=media] [data-pile]', (all) => all.map((one) => `${one.getAttribute('data-pile')}:${one.getAttribute('data-count')}`))
+  const pilesBefore = await pilesNow()
+  await kindsChip('Pictures').click()
   await h.waitForTimeout(800)
   const chips = await h.$$eval('[data-media-seeing]', (all) => all.map((one) => one.getAttribute('data-media-seeing')))
   check('Images shows the Mac’s words for its pictures as chips, each held by two or more', chips.length > 0, JSON.stringify(chips))
@@ -53,6 +57,17 @@ try {
     await h.waitForTimeout(600)
     const after = await h.$$eval('[data-media-grid] [data-media][data-src]', (all) => all.length)
     check(`a chip picks the pictures showing it (“${chips[0]}”: ${after} of ${before})`, after > 0 && after < before, `${after} of ${before}`)
+    // The owner, 6 Dec: picked "Diagram" in Pictures, went back to All, and saw only the Pictures pile. Leaving Pictures
+    // leaves its chip there: All shows every pile with its full count; back in Pictures, the chip is still on.
+    await kindsChip('All').click()
+    await h.waitForTimeout(800)
+    const pilesAfter = await pilesNow()
+    check('back on All after picking a word in Pictures, every pile is there with its full count', pilesBefore.length > 1 && JSON.stringify(pilesAfter) === JSON.stringify(pilesBefore), JSON.stringify({ pilesBefore, pilesAfter }))
+    await kindsChip('Pictures').click()
+    await h.waitForTimeout(800)
+    const kept = await h.$eval(`[data-media-seeing="${chips[0]}"] button`, (one) => one.getAttribute('aria-pressed')).catch(() => null)
+    const again = await h.$$eval('[data-media-grid] [data-media][data-src]', (all) => all.length)
+    check('back in Pictures, the word is still picked on its chip and still narrows the grid', kept === 'true' && again === after, JSON.stringify({ kept, again, after }))
     await h.click(`[data-media-seeing="${chips[0]}"] button, [data-media-seeing="${chips[0]}"] > *`)
     await h.waitForTimeout(400)
   }
