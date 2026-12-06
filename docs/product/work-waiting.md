@@ -37,6 +37,17 @@ work) · **needs your OK** · **on ice**.
    centred on one axis; the red ribbon labels under each icon and the "INSTALL" side label with its rule read as
    decoration; the window is taller than its content. Screenshot 7 Dec.
 
+2. Quick capture's screenshot (the camera's "screen" and "area" picks): "it makes no sense that after using [it] to take
+   a screen shot, the cursor is put behind the newly add image, meaning you are always adding backwards". The cursor
+   should land on a line after the picture, ready for the next words.
+3. "do you know why i seeming cannot drag drop a file into a near by app ... but if its far enough it works" (a picture
+   dragged out of quick capture onto Ghostty just beside it). Cause found, not fixed: quick capture's window is larger
+   than the card it draws; the clear room round the card (left for its menus and hints, src/main/index.ts, the prompt
+   window, transparent) is still Haligtree's window, so a drop just beside the card lands on Haligtree, not the app
+   under it. Further out, past the room, the drop reaches the other app.
+4. Quick capture's microphone picks (the new voice-only and screen-audio buttons above the mic): "these options are not
+   working and are producing mute recordings".
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
