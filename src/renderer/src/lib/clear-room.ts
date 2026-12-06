@@ -39,5 +39,18 @@ export function clearRoom(): void {
   let held = false
   window.addEventListener('mousedown', () => void (held = true), true)
   window.addEventListener('mouseup', () => void (held = false), true)
+  // A drag begun on the card (a picture carried out to another app) is the Mac's from here: no move and no let-go reach
+  // the page. Held, the window kept the clear room as its own all the way, so a drop just beside the card landed here,
+  // not on the app under it (the owner, 7 Dec: "cannot drag drop a file into a near by app ... if its far enough it
+  // works"). Main asks where the pointer is all through the drag instead, and the room lets it through.
+  let carrying = false
+  const carry = (on: boolean): void => {
+    if (on === carrying) return
+    carrying = on
+    window.api.dragging?.(on)
+  }
+  window.addEventListener('dragstart', () => (held = false, carry(true)), true)
+  for (const kind of ['dragend', 'drop'] as const) window.addEventListener(kind, () => carry(false), true)
+  window.addEventListener('mousemove', (event) => event.buttons === 0 && carry(false), true)
   window.api.onProbe?.((x, y) => held || say(!clear(document.elementFromPoint(x, y))))
 }

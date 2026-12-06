@@ -149,6 +149,22 @@ try {
   check('none is named after the place', !after.some((one) => one.title.trim().startsWith('>')), JSON.stringify(after.filter((one) => one.title.includes('>')).map((one) => one.title)))
   check('both are filed in Errands', made.length === 2 && made.every((one) => one.projectId === project), JSON.stringify(made.map((one) => one.projectId)))
 
+  // Two screenshots in a row with words between, by ⇧⌘2: each picture lands after what came before it, the caret on a
+  // line after it (the owner, 7 Dec: "the cursor is put behind the newly add image, meaning you are always adding backwards").
+  await page.evaluate(() => window.api.showPrompt()); await wait(900)
+  await page.click('[data-box-tab-id="inbox"]').catch(() => {})
+  await page.click(EDITOR)
+  await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace')
+  await page.keyboard.type('Two shots', { delay: 20 })
+  await page.keyboard.press('Meta+Shift+2'); await wait(1200)
+  await page.keyboard.type('after the first', { delay: 20 })
+  await page.keyboard.press('Meta+Shift+2'); await wait(1200)
+  await page.keyboard.type('after the second', { delay: 20 })
+  const order = await page.evaluate((sel) => [...document.querySelector(sel).children].map((one) => one.querySelector('img') || /^Screen, /.test(one.textContent.trim()) ? 'picture' : one.textContent.trim()).filter(Boolean), EDITOR)
+  check('screenshots land in the order taken, the words after each', JSON.stringify(order) === JSON.stringify(['Two shots', 'picture', 'after the first', 'picture', 'after the second']), JSON.stringify(order))
+  if (shots) await both(join(shots, 'box-shots'), page)
+  await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace')
+
   // 4. The owner, 7 Dec ("i coudnt find the note any where on the prompt ... i eventually found the note, under
   // 'recents'"): a note kept straight into a folder (">reading-list") is out of the Inbox, and the box's Recent tab,
   // shown from the start, has it at the top.

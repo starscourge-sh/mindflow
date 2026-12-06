@@ -1610,14 +1610,24 @@ export default function App(): React.JSX.Element {
     const now = new Date()
     const caption = `${area ? 'Area' : 'Screen'}, ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clock(now)}${shot.app ? ` · ${shot.app}` : ''}`
     const picture = { type: 'image', attrs: { src: shot.url, caption } }
-    // The line you write on stays where it is, with the caret: the picture goes under it (under the block the caret is
-    // in). An empty box keeps its first line for your words, the note's title, with the picture beneath (the owner,
-    // 5 Dec: "image is on the first line").
+    // The picture goes under the line you write on, and the caret onto a line after it, so the next words or the next
+    // shot follow it in the order they were made (the owner, 7 Dec: with the caret left above, "you are always adding
+    // backwards"). An empty box keeps its first line, the note's title, above the picture (the owner, 5 Dec: "image is
+    // on the first line"). On an empty line, the picture goes in above it and the caret stays on it, so shots in a row
+    // leave no blank line between them.
     // The caret is put back by hand: focus() after the insert left the new picture picked, its bar over the line.
-    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [{ type: 'paragraph' }, picture] }, { emitUpdate: true }).setTextSelection(1).focus().run()
+    const line = { type: 'paragraph' }
+    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [line, picture, line] }, { emitUpdate: true }).focus().setTextSelection(editor.state.doc.content.size - 1).run()
     else {
-      const { $to, to, from } = editor.state.selection
-      editor.chain().insertContentAt($to.depth ? $to.after(1) : to, picture).setTextSelection({ from, to }).focus().run()
+      const { $to } = editor.state.selection
+      const block = $to.depth ? $to.node(1) : null
+      if (block?.type.name === 'paragraph' && block.content.size === 0) {
+        const at = $to.before(1)
+        editor.chain().insertContentAt(at, picture).setTextSelection(at + 2).focus().run()
+      } else {
+        const at = $to.depth ? $to.after(1) : $to.pos
+        editor.chain().insertContentAt(at, [picture, line]).setTextSelection(at + 2).focus().run()
+      }
     }
     chime('shutter')
     // The picture is in the note in front of you: no toast to read, ⌘Z still takes it out.
@@ -1699,7 +1709,7 @@ export default function App(): React.JSX.Element {
       cancelAnimationFrame(frame)
     }
   }, [])
-  // ⇧⌘. from anywhere: an area already picked, put in the note under the line you write on, the caret on that line.
+  // ⇧⌘. from anywhere: an area already picked, put in the note under the line you write on, the caret on a line after it.
   const attachRef = useRef(attachScreenshot)
   attachRef.current = attachScreenshot
   // Always a fresh note: an old capture open stays as it was, and words half
@@ -1710,22 +1720,25 @@ export default function App(): React.JSX.Element {
     if ('denied' in shot) return void attachRef.current(true, shot)
     const now = new Date()
     const caption = `Area, ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clock(now)}${shot.app ? ` · ${shot.app}` : ''}`
-    void window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }, { type: 'image', attrs: { src: shot.url, caption } }] } }).then((id) => {
+    void window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }, { type: 'image', attrs: { src: shot.url, caption } }, { type: 'paragraph' }] } }).then((id) => {
       if (!id) return refuse('The screenshot could not be saved. Try again')
       chime('shutter')
       openRef.current(id)
-      // Once the note is in the editor: the caret on the first line, the picture under it (as a shot from the box lands).
+      // Once the note is in the editor: the caret on the line after the picture (as a shot from the box lands).
       // Put there, and kept there for half a second while the opened note settles (its editor can be made again as it loads).
       const caret = (tries = 0, held = 0): void => {
         const editor = editorRef.current
         const ready = !!editor && !!domOf(editor)?.querySelector('img')
         // Saved, a note may lose its empty line: the line to write on is put back above the picture.
         if (ready && editor.state.doc.firstChild?.type.name !== 'paragraph') editor.chain().insertContentAt(0, { type: 'paragraph' }).run()
-        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from <= 1)) editor.chain().setTextSelection(1).focus().run()
+        // Saved, it may lose its empty last line too: the line after the picture is put back.
+        if (ready && editor.state.doc.lastChild?.type.name !== 'paragraph') editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).run()
+        const end = ready ? editor.state.doc.content.size - 1 : 0
+        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from === end)) editor.chain().setTextSelection(end).focus().run()
         if (ready ? held < 30 : tries < 60) setTimeout(() => caret(tries + 1, ready ? held + 1 : 0), 50)
       }
       caret()
-      // The box often gets the keys only after the area pick hands them back: the caret goes to the first line then too.
+      // The box often gets the keys only after the area pick hands them back: the caret goes to the line after the picture then too.
       window.addEventListener('focus', () => caret(0, 20), { once: true })
     })
   }), [])

@@ -1784,11 +1784,19 @@ setInterval(() => {
   pointerSeen = at
   for (const win of watched) {
     if (win.isDestroyed()) { watched.delete(win); continue }
-    if (!through.get(win) || !win.isVisible()) continue
+    // Asked while it lets the pointer through, and all through a drag begun in it: the Mac sends a page no moves while
+    // something is carried, so only this tells it the pointer left the card for the clear room.
+    if ((!through.get(win) && !carrying.has(win)) || !win.isVisible()) continue
     const box = win.getContentBounds()
     if (at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height) win.webContents.send('window:probe', at.x - box.x, at.y - box.y)
   }
 }, 100).unref?.()
+/** Windows a drag began in (a picture carried out of quick capture), asked where the pointer is until it ends. */
+const carrying = new WeakSet<BrowserWindow>()
+ipcMain.on('window:dragging', (event, on: unknown) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (win) on ? carrying.add(win) : carrying.delete(win)
+})
 const passThrough = (win: BrowserWindow, on: boolean): void => {
   through.set(win, on)
   watched.add(win)
@@ -6567,6 +6575,11 @@ app.whenReady().then(() => {
   // The same for quick capture's note: the screen the box is on, and the app
   // in front there, for its caption.
   ipcMain.handle('shots:screen', async (event, area?: unknown) => {
+    // Under test, never the real screen (tests stay off the person's screen): a small grey picture stands in.
+    if (process.env.HALIGTREE_QA_AWAY) {
+      const url = await storeImage('image/png', new Uint8Array(nativeImage.createFromBitmap(Buffer.alloc(64 * 48 * 4, 160), { width: 64, height: 48 }).toPNG()))
+      return url ? { url, app: 'Test' } : null
+    }
     const box = BrowserWindow.fromWebContents(event.sender)
     // The crosshair takes the keys from the box: that is not a click away, so it stays open (like a dialog).
     if (area === true) dialogs += 1
