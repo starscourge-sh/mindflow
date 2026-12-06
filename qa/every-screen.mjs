@@ -496,7 +496,7 @@ if (PARTS.includes('modes')) {
   const MODES = [
     ['A note', async () => (sandboxData.capture ? (await c.send('capture', sandboxData.capture), !!(await settle())) : false)],
     ['A gem', async () => (sandboxData.gem ? (await c.send('nugget', sandboxData.gem), !!(await settle())) : false)],
-    ['Quiet room', async () => { await c.go('day'); await settle('day'); await h.locator('[data-room-open]').first().click(); await wait(700); return h.evaluate(() => !!document.querySelector('[data-room]')) }],
+    ['Quiet room', async () => { await c.go('day'); await settle('day'); await h.locator('[data-way-write]').first().click(); await wait(700); return h.evaluate(() => !!document.querySelector('[data-room]')) }],
     ['Read through', async () => { await h.evaluate((id) => window.dispatchEvent(new CustomEvent('haligtree:read', { detail: id })), sandboxData.capture); await wait(1200); return h.evaluate(() => !!document.querySelector('[role=dialog][aria-label="Reading"]')) }],
     ['Decide', async () => { await c.go('decide'); await wait(1000); return h.evaluate(() => !!document.querySelector('[role=dialog]')) }],
     ['Tidy', async () => { await c.go('tidy'); await wait(1000); return h.evaluate(() => !!document.querySelector('[role=dialog]')) }],

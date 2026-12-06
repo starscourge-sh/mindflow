@@ -52,7 +52,7 @@ import { GettingStarted, LINGER } from './getting-started'
 import { useOnboarding } from '@/lib/onboarding'
 import { PowersLine } from './powers-view'
 import { WhatsNewCard } from './whats-new'
-import { HomeBrief, MadeFrom } from './home-brief'
+import { HomeBrief, HomeGreeting, MadeFrom } from './home-brief'
 import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
@@ -1024,6 +1024,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {opened && <BookOpened opened={opened} />}
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
       {/* A digest out takes Start here's card for the day (wrap-story.tsx useDigestCall). */}
+      {/* The day said to you, and how its time stands (the Journal's greeting, moved here with the rest of the day's status, 6 Dec). */}
+      {!empty && <HomeGreeting />}
       {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><WelcomeBack onOpen={onOpen} onView={onView} /><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}
       <GoalStrip onOpen={(type, id) => (type === 'view' ? onView(id) : onOpen(type, id))} className="page-column relative w-full px-3 pt-3" />

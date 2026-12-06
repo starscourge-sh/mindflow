@@ -1,4 +1,7 @@
-// A first-timer on today's Journal page, which asks "What's on your mind…?". Under the question are two ways in:
+// An everyday person opens today's Journal first: the day's own name over the painting ("Sunday, 6 December", no
+// "Report"), the weather under it in diary words and nothing about the app (no time, no days left, no notes waiting),
+// one prompt, a bar of only the day's arrows, "Today" and one ⋯, and the painting's name only while they point at it.
+// Then a first-timer on the same page, which asks "What's on your mind…?". Under the question are two ways in:
 // "Write in the quiet room" and "Speak instead". They try the room first (a line inside says what it is and that Esc
 // leaves, once), leave with Esc, then press "Speak instead". The same room opens, now listening: its foot has a level
 // line and one Done. They speak (the stand-in for the Mac's speech recognition, talk.tsx `haligtreeDictation`: no
@@ -31,6 +34,46 @@ try {
   // Today's page starts empty for a first-timer: anything the sandbox wrote on it is taken off first.
   await h.waitForSelector(page)
   await empty()
+
+  // 0. An everyday person opens today's Journal: a page about their day, nothing about the app (the owner, 6 Dec).
+  const now = new Date()
+  const part = (o) => now.toLocaleDateString('en-GB', o)
+  const dayName = `${part({ weekday: 'long' })}, ${part({ day: 'numeric' })} ${part({ month: 'long' })}`
+  const top = await h.evaluate(() => {
+    const said = (s) => document.querySelector(`[data-page] ${s}`)?.textContent?.trim() ?? null
+    const bar = document.querySelector('[data-page] header')
+    return {
+      title: said('[data-day-title]'),
+      weather: said('[data-today-line]'),
+      greeting: !!document.querySelector('[data-day-greeting]'),
+      caption: !!document.querySelector('[data-day-caption]'),
+      bar: bar?.innerText ?? '',
+      more: !!bar?.querySelector('[data-day-more]'),
+      page: document.querySelector('[data-page]')?.innerText ?? ''
+    }
+  })
+  check('the title is the day\'s own name, no “Report”', top.title === dayName && !/Report/.test(top.page), `${top.title} vs ${dayName}`)
+  // Offline (or the weather off) the line is simply empty; when it says something, it is the weather as a diary notes it.
+  check('under it the weather only, in diary words (“19°C, patchy rain”): no time, no days left', top.weather === null || top.weather === '' || (/^-?\d+°C(, [a-z][a-z ]*)?$/.test(top.weather) && !/nearby|possible/.test(top.weather)), JSON.stringify(top.weather))
+  check('nothing about the app: no greeting, no “days left”, no notes waiting to be tidied', !top.greeting && !/days left|waiting to be tidied|morning is open/i.test(top.page), top.page.slice(0, 300))
+  check('one prompt: no “Morning pages: …” line over the question', !top.caption && !/(Morning|Afternoon|Evening|Night) pages:/.test(top.page))
+  check('the bar holds the day\'s arrows, “Today” and one ⋯; no “Speak”, no “Quiet room”', /Today/.test(top.bar) && top.more && !/Speak|Quiet room|Mark looked back/.test(top.bar), top.bar)
+  await h.click('[data-page] header [data-day-more]'); await wait(300)
+  const rows = await h.evaluate(() => document.querySelector('[data-day-more-menu]')?.innerText ?? '')
+  check('its ⋯ holds “Copy link”, “Name this day” and “Looked back”', ['Copy link', 'Name this day', 'Looked back'].every((one) => rows.includes(one)), rows)
+  await h.keyboard.press('Escape'); await wait(300)
+  // The painting's name waits until you point at the picture, as a museum label does (it fades: main.css .mf-over).
+  const label = () => h.evaluate(() => { const one = document.querySelector('[data-page] [data-credit-over]'); return one && { o: Number(getComputedStyle(one).opacity), text: one.textContent } })
+  await h.mouse.move(5, 5); await wait(400)
+  const rest = await label()
+  check('the painting\'s name is not shown at rest', !!rest && rest.o === 0, JSON.stringify(rest))
+  await h.hover('[data-page] .mf-over-host'); await wait(500)
+  const pointed = await label()
+  check('pointing at the picture shows its name', !!pointed && pointed.o === 1 && pointed.text.length > 3, JSON.stringify(pointed))
+  await c.both(`${SHOTS}/0-top-pointing-at-painting`)
+  await h.mouse.move(5, 5); await wait(500)
+  check('and it goes again when the pointer leaves', (await label()).o === 0)
+  await c.both(`${SHOTS}/0-top`)
 
   // 1. The two ways in, under the question, as part of the page.
   check('the empty page offers “Write in the quiet room” and “Speak instead” under its question',

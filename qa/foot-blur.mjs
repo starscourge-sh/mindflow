@@ -169,7 +169,7 @@ try {
     const today = new Date().toLocaleDateString('en-CA')
     await v('notes:day:save', today, { body: { type: 'doc', content } })
     await go('day'); await wait(1200)
-    await h.click('[data-room-open]'); await wait(1200)
+    await h.click('[data-way-write]'); await wait(1200)
     const seen = await look('[data-room-foot]')
     await h.mouse.move(600, 400); await h.mouse.move(640, 430); await wait(500)
     const passing = await under('[data-room]', '[data-room] .ProseMirror p', '[data-room-foot]')

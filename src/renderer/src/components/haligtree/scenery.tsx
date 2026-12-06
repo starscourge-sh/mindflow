@@ -554,6 +554,19 @@ export function PictureCredit({ children, className = '' }: { children: ReactNod
   return <span data-picture-credit className={`min-w-0 text-meta leading-snug text-pretty text-muted-foreground italic ${className}`}>{children}</span>
 }
 
+/**
+ * A banner's credit, as a museum label waits until you look: over the picture's lower left corner, shown only while
+ * the picture is pointed at (or holds keyboard focus), fading in with the controls in the other corner (`mf-over`).
+ * Under the card it stood beside the day's words in the same italic, and the two competed (the owner, 6 Dec).
+ */
+export function CreditOver({ named }: { named: string }): React.JSX.Element {
+  return (
+    <span data-credit-over className="mf-over absolute bottom-2 left-2 z-10 max-w-[calc(100%-6.5rem)] rounded-lg bg-popover px-2 py-1 shadow-sm">
+      <PictureCredit className="block">{named}</PictureCredit>
+    </span>
+  )
+}
+
 /** The title over a picture: white, with a soft shadow to lift it off any painting. */
 export const WHITE = 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.25),0_4px_28px_rgb(0_0_0/0.35)]'
 /** The pool under a title over a painting, by how light the painting is (0 black, 1 white): full on a light painting,
@@ -567,7 +580,7 @@ export const pool = (light = 0.5): string => {
 /**
  * A Journal page's banner, one a day (or a week's, a month's, a year's) and the same all that time. One hero for every
  * Journal page, the Day's (UI pass, 3 Dec): the whole painting in a card with its corners, the page's name set over it
- * in the heading face, white on a soft pool, its dates under the name, the credit under the card. The Week's and
+ * in the heading face, white on a soft pool, its dates under the name, the credit over the card only while it is pointed at. The Week's and
  * Month's were a strip fading into the page with the name below it, a second design of the same thing beside the
  * Day's; the Day's won by the owner's board (the Dia "Tuesday Brief" masthead: a painting with the name on it, set as
  * an object, not a wash). With no picture to show (Scenery off) `fallback` stands in its place.
@@ -605,8 +618,8 @@ export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled
       <CoverDrag page={seed} rounded="rounded-2xl" />
       {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx), the owner asking for one way (27 Nov). */}
       {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={seed} /><CoverMenu page={seed} /></span>}
+      {named && <CreditOver named={named} />}
     </div>
-    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit></figcaption>}
     </figure>
   )
 }

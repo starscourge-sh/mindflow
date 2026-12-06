@@ -1,19 +1,17 @@
 import { FoldTitle, useFolded } from './fold-title'
-import { isMorning } from '../../../../main/day-parts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
-import { unloaded, useLive, haligtree, type Item, type Settings, type Task } from '@/lib/haligtree'
-import { Tip, toast } from './ui'
+import { unloaded, useLive, haligtree, type Item, type Settings } from '@/lib/haligtree'
+import { toast } from './ui'
 import { Rule } from './marks'
-import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
+import { AnotherPicture, CoverDrag, CoverMenu, CreditOver, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { NextMark } from './milestones'
-import { onToday } from '@/lib/tasks'
 import { Branches } from './branches'
 import { useTaskTime } from './task-time'
 import { useMacEvents } from '@/lib/mac-calendar'
@@ -22,27 +20,22 @@ import { DayTimeline } from './day-timeline'
 import { useSessionsSpan } from './session-span'
 import { CalendarNote } from './week-fit'
 import { DayEvents } from './calendar-events'
-import { countdown, nextOf, useMilestones } from '@/lib/milestones'
-import { ago, dayjs, dayKey, num } from '../../../../main/dates'
-import { clock, useMinute } from '@/lib/clock'
+import { ago, dayjs, num } from '../../../../main/dates'
+import { useMinute } from '@/lib/clock'
 import { ArrowRight } from '@/components/ui/icons'
 
 /**
- * The top of today's page, read like a morning paper: the day's picture with
- * its name across it and the date and time standing in the margins, one short
- * line on what the day holds (what is due: the tasks themselves are in Tasks › Today),
- * and whatever else has come back. All from what is already here; nothing is
- * asked of anyone. It scrolls away with the page, so writing below is never covered.
+ * The top of today's page, as a diary page opens: the day's painting with the day's name across it ("Sunday,
+ * 6 December") and the weather under the name, as an old diary notes it ("19°C, patchy rain"). Nothing about the app:
+ * the time, the days left in the year and what waits to be tidied are Home's (the owner, 6 Dec: the Journal "can no
+ * longer be defended as any kind of 'report'"). It scrolls away with the page, so writing below is never covered.
  */
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const say = (n: number): string => WORDS[n] ?? 'several'
-const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
-/** "a, b and c"; "a, at noon, and b" when a part has its own comma. */
-const list = (parts: string[]): string => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')}${parts.some((part) => part.includes(',')) ? ',' : ''} and ${parts[parts.length - 1]}`
 
-/** When a task is for: the day it is due, else its deadline's. */
-const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
+/** The weather as a diary notes it: "19°C, patchy rain", never the forecast's "patchy rain nearby" or "possible". */
+const diaryWeather = (said: string): string => said.replace(/\s+(nearby|possible)$/i, '')
 
 /** A row under the tasks: a decision or experiment back, the deciding pass, an idea that keeps coming back, a clue, the review. */
 type Row = { key: string; mark: ReactNode; title: string; text: string; run: () => void; extra?: ReactNode }
@@ -84,10 +77,7 @@ export function DayBrief({ day, onOpen, between }: {
   const grain = useCover(scene === null ? `day:${day}` : null)
   const coversRead = useCoversRead()
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const tasks = useLive(haligtree.tasks, [] as Task[])
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
-  const due = useLive(haligtree.dueCount, null as number | null)
-  const reviews = due ?? 0
   const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
   // Decisions on their look-again day, experiments past their run-until.
   const back = useLive(returning, [] as Returning[], [], ['capture', 'item'])
@@ -97,28 +87,17 @@ export function DayBrief({ day, onOpen, between }: {
     const ids = (await haligtree.recent(14)).filter((one) => one.type === 'capture' && !one.private).map((one) => one.id).slice(0, 80)
     return ids.length ? issues.repeats(ids) : {}
   }, {} as Record<string, Repeat>, [], ['capture', 'item'])
-  // The next marked day, said in the line when it is close.
-  const marks = useMilestones(dayKey(now), dayjs(now).add(14, 'day').format('YYYY-MM-DD'))
-  const coming = nextOf(marks, dayKey(now))
-
-  const today = dayKey(now)
   // Your Mac's calendar for the day, read only, when Settings has it on.
   const dayFrom = dayjs(day).startOf('day')
   const mac = useMacEvents(dayFrom.toDate(), dayFrom.add(1, 'day').toDate())
   // The day's focus sessions, running or done: blocks in the line by the hour, which they bring even with no calendar.
   const sessions = useSessionsSpan(dayFrom.valueOf(), dayFrom.add(1, 'day').valueOf())
   const lined = mac.events.length > 0 || sessions.length > 0
-  // The day's page is drawn once all of these are in (lib/reads-in.tsx): drawn before, the marked day's line, a question's
-  // clue and the review line came in one by one and pushed the tasks down. The weather too, as it ends the centred date
-  // line and moved it; asked of the internet, it is waited for a quarter of a second at most.
+  // The day's page is drawn once all of these are in (lib/reads-in.tsx): drawn before, a question's clue and what comes
+  // back came in one by one and pushed the page down. The weather is waited for a quarter of a second at most, asked of
+  // the internet; its line's room is kept from the first frame, so it fades in late without moving the name.
   // The picture too: the words sit centred over it, or plain with none, so whether there is one is known first.
-  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || (sky === undefined && !skyWaited) || !settings || unloaded(tasks) || unloaded(waiting) || due === null || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(marks) || unloaded(mac) || unloaded(sessions))
-  // On Today by the one rule the sidebar and the Today sticky count by: late ones in, "Waiting on" out.
-  const open = tasks.filter(onToday)
-  const late = open.filter((task) => (dueDay(task) ?? '') < today)
-  const dueToday = open.filter((task) => dueDay(task) === today)
-  const timed = dueToday.filter((task) => task.dueAt && !task.allDay && Date.parse(task.dueAt) > now.getTime())
-    .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))
+  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || (sky === undefined && !skyWaited) || !settings || unloaded(waiting) || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(mac) || unloaded(sessions))
   const deciding = settings?.weeklyReview !== false && now.getDay() === settings?.weeklyDay && waiting.decide > 0
   const repeat = Object.entries(repeats).filter(([, one]) => !one.article).sort((a, b) => b[1].n - a[1].n)[0]
   const week = dayjs(now).subtract(7, 'day').toISOString()
@@ -164,42 +143,11 @@ export function DayBrief({ day, onOpen, between }: {
     // Today's review is Home's call to make, with its count of new cards (home-brief.tsx): the Day said it again in a
     // second look (3 Dec pass), so it is said once, on Home.
   ]
-  // One sentence, calm and short: what lands when, then what else is waiting.
-  const parts: string[] = []
-  // From 4 (main/day-parts.ts): before it, it is still the night before, and "ease into it" reads wrong at 3am.
-  const morning = isMorning(now.getHours())
-  if (dueToday.length && timed.length && morning && dayjs(timed[0].dueAt!).hour() >= 12)
-    parts.push(`your morning is open until ${clock(timed[0].dueAt!)}`)
-  else if (dueToday.length && timed.length) parts.push(`${say(dueToday.length)} ${dueToday.length === 1 ? 'thing is' : 'things are'} due, the next at ${clock(timed[0].dueAt!)}`)
-  else if (dueToday.length) parts.push(`${say(dueToday.length)} ${dueToday.length === 1 ? 'thing is' : 'things are'} due today`)
-  if (late.length) parts.push(`${late.length === 1 ? 'one from before is' : 'a few from before are'} still open`)
-  if (backs.length) parts.push(backs.length === 1 ? 'a Check back asks you something' : 'a few Check backs ask you something')
-  if (deciding) parts.push('it is deciding day')
-  if (prompt?.key === 'clue') parts.push('a question has a new clue')
-  if (waiting.tidy) parts.push('new notes are waiting to be tidied')
-  if (reviews) parts.push('a few things come back for review')
-  // A marked day a week away or nearer leads: it is what the day is counting toward.
-  if (coming && dayjs(coming.day).diff(dayjs(dayKey(now)), 'day') <= 7) parts.unshift(countdown(coming, dayKey(now)))
-  // Two clauses at most, so the line under the picture never runs to three.
-  const said = parts.length
-    ? `${cap(list(parts.slice(0, 2)))}.`
-    : morning ? 'Nothing is due and nothing is waiting, so ease into it.' : 'Nothing is due and nothing is waiting. The rest is yours.'
-  const weekday = dayjs(now).format('dddd')
-  const greeting = `Happy ${weekday}. ${said}`
-  // Everything the greeting speaks of, read: said before, it was typed again a moment later, longer.
-  const heard = ![tasks, waiting, questions, back, repeats, marks].some(unloaded) && due !== null && !!settings
-
   const named = sceneCredit(scene)
   const picture = !!scene || !!grain || looking
-  const time = clock(now)
-  // Where today sits in the year, said in words that need no tip: "Day 302 of 365". In December the count runs down to
-  // the new year instead: "29 days left in 2026" (it said "T-minus 29", which nobody could place, 3 Dec pass).
-  const year = dayjs(now).startOf('year')
-  const left = year.add(1, 'year').diff(dayjs(now).startOf('day'), 'day')
-  const nth = dayjs(now).startOf('day').diff(year, 'day') + 1
-  const count = dayjs(now).month() === 11
-    ? { text: left === 1 ? `The last day of ${year.year()}` : `${left} days left in ${year.year()}`, tip: `Day ${nth} of ${year.add(1, 'year').diff(year, 'day')}` }
-    : { text: `Day ${nth} of ${year.add(1, 'year').diff(year, 'day')}`, tip: `${left} days left in ${year.year()}` }
+  // The weather line keeps its room whenever the weather is asked for, so the name never moves as it comes in.
+  const weather = settings?.weather !== false
+  const skySaid = sky ? diaryWeather(sky) : null
 
   return (
     <div className="pt-5 @min-[66rem]/page:pt-8">
@@ -230,34 +178,21 @@ export function DayBrief({ day, onOpen, between }: {
               the page's own colour until then, never white on the bare page. */}
           <h2 className={`flex size-full flex-col justify-center px-6 leading-[0.92] ${picture ? 'items-center text-center' : 'items-start'} ${grain ? WHITE : 'text-foreground ease-in-out [[data-scene][data-fades]~&]:transition-[color,text-shadow] [[data-scene][data-fades]~&]:duration-[900ms] [[data-scene][data-shown]~&]:text-white [[data-scene][data-shown]~&]:[text-shadow:0_1px_2px_rgb(0_0_0/0.25),0_4px_28px_rgb(0_0_0/0.35)]'}`}
             style={{ fontFamily: 'var(--font-heading)' }}>
-            {/* The title is simply there: the greeting below is the line that speaks (lib/motion.ts). */}
-            <span className="font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance">The {weekday} Report</span>
-            {/* The date, the day of the year, the time (each new minute) and the weather: one calm line under the title. */}
-            <span data-today-line className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em] tabular-nums" style={picture ? undefined : { color: 'var(--muted-foreground)' }}>
-              {/* Four facts, each its own: a quiet dot between them with room either side, and the weather as "20°C clear", no comma to make a fifth stop. */}
-              {[dayjs(now).format('D MMMM'), <Tip key="count" label={count.tip}><span data-report-count>{count.text}</span></Tip>, time, sky?.replace(/,\s*/, ' ')]
-                .filter(Boolean)
-                .map((fact, at) => <span key={at} className="whitespace-nowrap">{at > 0 && <span aria-hidden className="mx-[0.6em] opacity-50">·</span>}{fact}</span>)}
-            </span>
+            {/* The day's own name over its painting, as a diary page is headed: "Sunday, 6 December". */}
+            <span data-day-title className="font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance">{dayjs(day).format('dddd, D MMMM')}</span>
+            {/* Under it, the weather and nothing else, in plain diary words. Its room is kept while it is asked for, so it
+                fades in where it will stand and the name never moves; off or offline, the line stays empty. */}
+            {weather && (
+              <span data-today-line className="mt-2.5 min-h-[1.5em] font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em] tabular-nums" style={picture ? undefined : { color: 'var(--muted-foreground)' }}>
+                {skySaid && <span data-day-weather className="animate-in fade-in-0 duration-500">{skySaid}</span>}
+              </span>
+            )}
           </h2>
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
           {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}
           {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={`day:${day}`} /><CoverMenu page={`day:${day}`} /></span>}
-        </div>
-      </div>
-      <div className="pt-2.5">
-        <div className="flex items-start gap-6">
-          {/* With a painting, or one coming, the greeting keeps to the room its credit leaves: the credit arriving with the
-              painting rewrapped the words beside it. */}
-          <p data-day-greeting className={`relative line-clamp-2 min-h-[2lh] min-w-0 flex-1 text-[0.9375rem] leading-snug text-pretty italic text-(--mf-muted-strong) ${scene || looking ? 'max-w-[calc(65%_-_1.5rem)]' : ''}`} style={{ fontFamily: 'var(--mf-display)' }}>
-            {/* Two lines kept from the first frame, the most it ever shows: a one-line greeting that ran to two as it
-                typed, or as a late read (a review due, a mark coming) made it longer, dropped the page under it 22px.
-                Only once everything it speaks of is read, so it is said once, never changed a moment later. Plain words, not
-                typed in: the Journal's box below types its own hints, and two lines typing at once fought for the eye. */}
-            {/* In the display face's italic, as Home's brief line was (the owner, 27 Nov: the Journal's banner, Home's caption). */}
-            {heard && greeting}
-          </p>
-          {named && <span className="ml-auto flex max-w-[35%] items-start justify-end gap-1"><PictureCredit className="pt-0.5 text-right">{named}</PictureCredit></span>}
+          {/* The painting's name, only while you point at it (the owner, 6 Dec), as a museum label waits until you look. */}
+          {named && <CreditOver named={named} />}
         </div>
       </div>
       {/* The next marked day, counted down: a click changes it. */}

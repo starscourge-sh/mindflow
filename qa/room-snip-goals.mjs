@@ -41,8 +41,7 @@ try {
 
   if (PART.includes('journal')) {
     await c.go('day'); await wait(1500)
-    // As the user did: writing on today's page first (the bar fades a few words in), then "Quiet room" where it sat.
-    const button = await h.locator('[data-room-open]').boundingBox()
+    // As the user did: writing on today's page first (the bar fades a few words in), then “Write in the quiet room” under the words.
     await h.click('[data-day-write] .ProseMirror')
     await h.keyboard.type('A grey evening, the lamps on early and the street quiet. ', { delay: 15 }); await wait(1500)
     check('writing on today\'s page plays the soundscape (its setting)', (await scape())?.kind === 'rain', JSON.stringify(await scape()))
@@ -50,17 +49,17 @@ try {
     await h.keyboard.press('Escape'); await wait(200)
     check('Esc ("Esc to leave") out of writing on today\'s page silences the soundscape', (await scape()) === null, JSON.stringify(await scape()))
     await h.keyboard.type('The rain came on after dark and kept on. ', { delay: 15 }); await wait(1500)
-    console.log('room button while writing:', JSON.stringify(await h.evaluate(() => {
-      const b = document.querySelector('[data-room-open]'); const r = b.getBoundingClientRect()
+    console.log('room way in while writing:', JSON.stringify(await h.evaluate(() => {
+      const b = document.querySelector('[data-way-write]'); const r = b.getBoundingClientRect()
       const faded = []; for (let up = b; up; up = up.parentElement) { const s = getComputedStyle(up); if (Number(s.opacity) < 1 || s.pointerEvents === 'none' || s.visibility === 'hidden') faded.push(`${up.tagName}.${[...up.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join('.')} o=${s.opacity} pe=${s.pointerEvents}`) }
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      return { box: [r.x, r.y, r.width, r.height].map(Math.round), hitsButton: !!hit?.closest('[data-room-open]'), hit: hit?.tagName + '.' + [...(hit?.attributes ?? [])].map((a) => a.name).filter((n) => n.startsWith('data-')).join('.'), faded }
+      return { box: [r.x, r.y, r.width, r.height].map(Math.round), hitsButton: !!hit?.closest('[data-way-write]'), hit: hit?.tagName + '.' + [...(hit?.attributes ?? [])].map((a) => a.name).filter((n) => n.startsWith('data-')).join('.'), faded }
     })))
-    button.x = (await h.locator('[data-room-open]').boundingBox()).x; button.y = (await h.locator('[data-room-open]').boundingBox()).y
+    const button = await h.locator('[data-way-write]').boundingBox()
     await armTimer(h, '[data-room]')
     await h.mouse.click(button.x + button.width / 2, button.y + button.height / 2)
     const ms = await took(h)
-    check(`"Quiet room" opens within 100 ms of the click (${ms} ms; in the page at ${await h.evaluate(() => window.__inDom)} ms)`, ms >= 0 && ms <= 100, String(ms))
+    check(`“Write in the quiet room” opens the room within 100 ms of the click (${ms} ms; in the page at ${await h.evaluate(() => window.__inDom)} ms)`, ms >= 0 && ms <= 100, String(ms))
     await wait(400)
     await c.both(`${SHOTS}/room`)
     await h.keyboard.type('Rain on the window. ', { delay: 20 }); await wait(300)
@@ -69,12 +68,12 @@ try {
     await h.keyboard.press('Escape'); await wait(200)
     check('Esc leaves the room', !(await h.evaluate(() => !!document.querySelector('[data-room]'))))
     check('and the soundscape is silent at once', (await scape()) === null, JSON.stringify(await scape()))
-    // The other ways out: the button and ⇧⌘↵.
-    await h.click('[data-room-open]', { timeout: 5000 }); await wait(300)
+    // The other way out: ⇧⌘↵.
+    await h.click('[data-way-write]', { timeout: 5000 }); await wait(300)
     await h.keyboard.type('More. ', { delay: 20 }); await wait(200)
     await h.keyboard.press('Meta+Shift+Enter'); await wait(200)
     check('⇧⌘↵ leaves the room, the soundscape silent', !(await h.evaluate(() => !!document.querySelector('[data-room]'))) && (await scape()) === null, JSON.stringify(await scape()))
-    await h.click('[data-room-open]', { timeout: 5000 }); await wait(300)
+    await h.click('[data-way-write]', { timeout: 5000 }); await wait(300)
     await h.keyboard.type('Again. ', { delay: 20 }); await wait(200)
     await c.go('home'); await wait(600)
     check('going to another page from the room silences it', (await scape()) === null, JSON.stringify(await scape()))

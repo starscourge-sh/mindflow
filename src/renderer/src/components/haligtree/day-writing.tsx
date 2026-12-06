@@ -1,4 +1,3 @@
-import { dayPart } from '../../../../main/journal-words'
 import { ProgressBar } from './progress-bar'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -19,20 +18,12 @@ import { BlurEdge } from './blur-edge'
 
 
 /**
- * Today's writing as a page rather than a form: a still caption over the
- * words for the time of day, the rest of the page stepping back while you
+ * Today's writing as a page rather than a form: one question for the hour
+ * (day-view.tsx DayBreath), the rest of the page stepping back while you
  * write, a caret that glides, and the count kept in view at the window's
  * foot (WriterLine). The look is main.css, read from `data-day-typing` and
  * `data-day-writing` on the root.
  */
-
-/** The caption over today's words, for the hour the page opened in: the same parts of the day the page's question
- * takes (dayPart), so 4:51 in the morning is late at night for both, never "Morning pages" over "What's keeping you up?". */
-export const dayCaption = (hour = new Date().getHours()): string =>
-  dayPart(hour) === 'late' ? 'Night pages: whatever will not let you sleep.'
-    : hour < 12 ? 'Morning pages: whatever is on your mind.'
-    : hour < 18 ? 'Afternoon pages: wherever the day has got to.'
-      : 'Evening pages: what happened, what stayed with you.'
 
 /** A pause this long and you are no longer typing: the count and the squiggles come back. */
 const TYPING = 1200

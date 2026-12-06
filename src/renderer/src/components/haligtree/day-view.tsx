@@ -7,7 +7,6 @@ import { MeetingItems } from './meeting-items'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
-import { Button } from '@/components/ui/button'
 import { findCaptures, findHeadings, follow, statusSaid } from '@/lib/capture-links'
 import { dayOf, notes, type Day, type DayEntry } from '@/lib/notes'
 import { chime } from '@/lib/sound'
@@ -17,20 +16,25 @@ import { taskMenu, useTaskNow } from './tasks-view'
 import { sideMenu, useFullMenu } from './side-menu'
 import { useKept } from '@/lib/nav'
 import { showIn } from '@/lib/same-words'
-import { FoldItem, MenuRows, Island, Page, Rolling, Tags, Tip, typing, quietly } from './ui'
+import { FoldItem, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tags, Tip, typing, quietly } from './ui'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/ui/button'
+import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
+import { AliveIcon } from '@/components/ui/alive-icon'
 import { PICKED_MARK, usePickMixed } from './pick-mixed'
 import { itemName } from '@/lib/tasks'
 import { DayBanner } from './scenery'
 import { DayBrief } from './day-brief'
 import { DayEvents } from './calendar-events'
-import { LivingCaret, PageCap, WriterLine, dayCaption, useWritingQuiet } from './day-writing'
+import { LivingCaret, PageCap, WriterLine, useWritingQuiet } from './day-writing'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { RoomFirst, RoomFoot, SpeakFoot, useWritingRoom } from './writing-room'
 import { Proofread } from './proofread'
 import { useWritingSound } from './writing-sound'
 import { DayMarks } from './milestones'
 import { markDay } from '@/lib/milestones'
-import { FlagTriangleRight, Link2, Maximize2, Mic } from 'lucide-react'
+import { FlagTriangleRight, Link2 } from 'lucide-react'
 import { SpokenThemes, speakEntry } from './spoken-entry'
 import { GoalStrip } from './goals-view'
 import { GlossButton, GlossLine } from './gloss-line'
@@ -44,8 +48,6 @@ import { Versions } from './note-extras'
 import { PeriodSteps, type Scale } from './periods-view'
 import { MORE_STEP, ShowMore } from './show-more'
 import { dayKey, dayName, noon } from '../../../../main/dates'
-import { AliveIcon } from '@/components/ui/alive-icon'
-import CheckedIcon from '@/components/ui/checked-icon'
 import { useHere } from '@/lib/split'
 import { Brain, CheckCircle2, Gem, Inbox, ListTodo } from '@/components/ui/icons'
 import { awakeFrames, useStill } from '@/lib/motion'
@@ -105,8 +107,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const [restored, setRestored] = useState<{ day: string; body: unknown; rev: number } | null>(null)
   // The day's writing, once its editor is made: the caret goes in it as the page shows (CaretIn).
   const [writer, setWriter] = useState<Editor | null>(null)
-  // The caption for the hour the page opened in: it never changes under your words.
-  const caption = useMemo(() => dayCaption(), [day])
   // The rest of the page steps back while you write; the time spent writing today.
   const spent = useWritingQuiet(writer, day)
   // The quiet room: these words over the whole window (⇧⌘↵, Esc leaves); "Speak" comes into it to speak instead.
@@ -187,9 +187,10 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {data?.day === day && !past && (
           // The words on the page itself, no box: today a still caption over them for the hour, a click anywhere under them puts the caret in.
           <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
-            className="relative mt-2 min-h-36 cursor-text [--mf-padding:0.25rem_0]">
+            className="relative mt-2 min-h-24 cursor-text [--mf-padding:0.25rem_0]">
           {room.on && <RoomFirst way={room.way} />}
-          {day === today && <p data-day-caption className="mb-1 text-sm text-muted-foreground">{caption}</p>}
+          {/* One prompt: the question for the hour that types into the empty page (DayBreath). The still caption over it
+              ("Morning pages: whatever is on your mind.") asked the same thing twice (the owner, 6 Dec). */}
           <HaligtreeEditor
             key={`${day}-${restored?.day === day ? restored.rev : 0}`}
             host={window.api}
@@ -218,7 +219,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <PageCap editor={writer} />
           <WriterLine editor={writer} day={day} spent={spent} today={day === today} />
           {day === today && <DayBreath editor={writer} day={day} />}
-          {!ahead && !room.on && <WaysIn editor={writer} write={() => room.open('write')} speak={speak} />}
+          {!ahead && !room.on && writer && <WaysIn write={() => room.open('write')} speak={speak} />}
           {room.on && room.way === 'speak' && <SpeakFoot />}
           {room.on && room.way === 'write' && <RoomFoot editor={writer} title={day === today ? `Today, ${named(day)}` : named(day)} spent={spent} proof live={false} reads={false} />}
           {/* Proofread when asked, for a day worth keeping; never checking as you write. */}
@@ -227,91 +228,12 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </div>
         )}
   </>)
-  return (
-    <Page
-      // The day's notes, its tasks and pins, and every part of the brief: drawn once all are in.
-      waiting={!data || unloaded(tasks) || unloaded(pins)}
-      title="Journal"
-      // Day · Week · Month · Year, ← →, Today: in the same spot on all four pages (PeriodSteps); the day's own actions on the right.
-      lead={
-        <span className="flex items-center gap-1">
-          <PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />
-        </span>
-      }
-      actions={
-        <span data-period-actions className="flex items-center gap-1">
-          {/* Always here and one width, greyed on a day still to come, so the bar never moves between days. */}
-          <Tip label={ahead ? 'A day still to come: speak about it once it has been' : 'Say it, and your words are written on the page as you speak, in a quiet room of their own. On this Mac'}>
-            <Button data-speak-entry variant="ghost" size="sm" disabled={!writer || ahead} onClick={speak}><Mic className="size-3.5" /> Speak</Button>
-          </Tip>
-          <Tip label="Write with nothing else on screen: only your words, over the whole window  ⇧⌘↵">
-            <Button data-room-open data-day-keep variant="ghost" size="sm" disabled={!writer} onClick={room.toggle}><Maximize2 className="size-3.5" /> Quiet room</Button>
-          </Tip>
-          {/* The two small acts as icons with their tips, so the bar reads as three words, not five (3 Dec pass: "Name"
-              alone said nothing of what it names). */}
-          <Tip label="Copy a link to this day, to paste into any note">
-            <Button data-copy-day-link variant="ghost" size="icon-sm" aria-label="Copy link to this day" onClick={() => copyLink(`day:${day}`, named(day))}><Link2 className="size-3.5" /></Button>
-          </Tip>
-          <Tip label="Name this day: what it is for, like Exam or Launch">
-            <Button data-name-day variant="ghost" size="icon-sm" aria-label="Name this day" onClick={() => void markDay(day)}><FlagTriangleRight className="size-3.5" /></Button>
-          </Tip>
-          {/* Always here and one width, whichever it says; greyed on a day still to come. */}
-          <Tip label={ahead ? 'A day still to come: look back once it has been' : data?.reviewed ? 'You looked back over this day. Click to take the tick off' : 'Tick once you have looked back over this day'}>
-          <Button data-looked-back variant={data?.reviewed ? 'secondary' : 'ghost'} size="sm" disabled={ahead} aria-pressed={!!data?.reviewed} onClick={tick}>
-            <AliveIcon icon={CheckedIcon} size={14} />
-            <span className="grid [&>*]:col-start-1 [&>*]:row-start-1">
-              <span aria-hidden className="invisible">Mark looked back</span>
-              <Rolling text={data?.reviewed ? 'Looked back' : 'Mark looked back'} by="word" />
-            </span>
-          </Button>
-          </Tip>
-          <MenuRows>
-            <FoldItem icon={Mic} label="Speak" disabled={!writer || ahead} onSelect={speak} />
-            <FoldItem icon={Maximize2} label="Quiet room" keys="⇧⌘↵" disabled={!writer} onSelect={room.toggle} />
-            <FoldItem icon={Link2} label="Copy link" onSelect={() => copyLink(`day:${day}`, named(day))} />
-            <FoldItem icon={FlagTriangleRight} label="Name this day" onSelect={() => void markDay(day)} />
-          </MenuRows>
-          <MenuRows group="done"><FoldItem icon={CheckCircle2} label="Looked back" on={!!data?.reviewed} disabled={ahead} onSelect={tick} /></MenuRows>
-        </span>
-      }
-    >
-      {/* Today opens as a brief: the day's picture and name, a line on what
-          it holds, and its tasks. The brief and the page under it share one
-          centred column, so they read as one sheet; the margins either side
-          hold the brief's date and time. Other days keep their strip. */}
-      <div className={day === today ? 'page-sheet mx-auto w-full px-5' : undefined}>
-      {/* Today: the day's name, then its writing, then what came back, then what Home kept for the moment. */}
-      {day === today && <DayBrief day={day} onOpen={onOpen} between={
-        <div className="pt-6">
-          <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
-          <DayMarks key={`marks-${day}`} day={day} />
-          {writing}
-          {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
-          <MoodRead day={day} className="mt-6" />
-          {/* Under the writing, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
-          <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
-        </div>
-      } />}
-      {day === today && <GoalStrip onOpen={onOpen} className="mt-4 -mx-2" />}
-      {/* The last two weeks' meetings: what was promised or asked and is still open. */}
-      {day === today && <MeetingItems since={new Date(Date.now() - 14 * 86400000).toISOString()} onOpen={(type, id) => onOpen?.(type, id)} className="mt-6" />}
-      {day === today && <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>}
-      <div className={`${day === today ? '' : 'page-narrow mx-auto w-full px-5'} pt-6 pb-16 [--mf-padding:0.5rem_0]`}>
-        {day !== today && <DayBanner day={day} className="list-out" />}
-        {/* Today, the brief says the date and its marks sit over the writing above. */}
-        {day !== today && <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>}
-        {/* What the day is marked for, if anything: a chip each, to change it. */}
-        {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
-        {day !== today && writing}
-        {day !== today && !ahead && <MoodRead day={day} className="mt-6" />}
-        {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
-        {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
-        {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
-        {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts); today's stands under its writing. */}
-        {day !== today && <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />}
+  // The day's record, straight after its writing (the owner, 6 Dec: no gap between your page and "The day, hour by
+  // hour"): the time log, then what was captured, settled, studied and done, then the focus sessions. Not for a day to come.
+  const record = !ahead && (
+      <div data-day-record className="[--mf-padding:0.5rem_0]">
         {/* The day as a time log: everything caught, dealt with, studied, done or dated, each at its time. */}
-        {!ahead && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />}
-        {!ahead && <>
+        <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} className="mt-6" />
         {/* Only what the day has: four headings over nothing say less than one line. */}
         {held && sections.every(([, , list]) => !list.length) && (
           <p data-day-nothing className="mt-6 text-body text-muted-foreground">{day === today ? 'What you capture, finish and study today gathers here.' : 'Nothing was captured, finished or studied that day.'}</p>
@@ -365,10 +287,107 @@ export function DayView({ onOpen, start, onScale, onView }: {
         ))}
         {/* The focus sessions that ended this day, each with the timeline of what was logged in it. */}
         {<DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />}
-        </>}
+      </div>
+  )
+  return (
+    <Page
+      // The day's notes, its tasks and pins, and every part of the brief: drawn once all are in.
+      waiting={!data || unloaded(tasks) || unloaded(pins)}
+      title="Journal"
+      // Day · Week · Month · Year, ← →, Today: in the same spot on all four pages (PeriodSteps); the day's own actions on the right.
+      lead={
+        <span className="flex items-center gap-1">
+          <PeriodSteps scale="day" onScale={onScale} atNow={day === today} go={(by) => go(by === 0 ? today : shift(day, by))} />
+        </span>
+      }
+      // The bar holds only the day's arrows and Today (lead), and one ⋯ for the day's own small acts (the owner, 6 Dec: "too
+      // busy"), in the place and the make of the Week page's ⋯. The quiet room and speaking are reached where you write,
+      // under the page (WaysIn), and by ⇧⌘↵.
+      actions={
+        <span data-period-actions className="flex items-center gap-1">
+          <DayMore day={day} reviewed={!!data?.reviewed} ahead={ahead} onTick={tick} />
+        </span>
+      }
+    >
+      {/* Today opens as a brief: the day's picture and name, a line on what
+          it holds, and its tasks. The brief and the page under it share one
+          centred column, so they read as one sheet; the margins either side
+          hold the brief's date and time. Other days keep their strip. */}
+      <div className={day === today ? 'page-sheet mx-auto w-full px-5' : undefined}>
+      {/* Today: the day's name, then its writing, then what came back, then what Home kept for the moment. */}
+      {day === today && <DayBrief day={day} onOpen={onOpen} between={
+        <div className="pt-6">
+          <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
+          <DayMarks key={`marks-${day}`} day={day} />
+          {writing}
+          {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
+          <MoodRead day={day} className="mt-6" />
+          {record}
+          {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
+          <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
+        </div>
+      } />}
+      {day === today && <GoalStrip onOpen={onOpen} className="mt-4 -mx-2" />}
+      {/* The last two weeks' meetings: what was promised or asked and is still open. */}
+      {day === today && <MeetingItems since={new Date(Date.now() - 14 * 86400000).toISOString()} onOpen={(type, id) => onOpen?.(type, id)} className="mt-6" />}
+      {day === today && <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>}
+      <div className={day === today ? 'pb-16' : 'page-narrow mx-auto w-full px-5 pt-6 pb-16'}>
+        {day !== today && <DayBanner day={day} className="list-out" />}
+        {/* Today, the brief says the date and its marks sit over the writing above. */}
+        {day !== today && <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>}
+        {/* What the day is marked for, if anything: a chip each, to change it. */}
+        {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
+        {day !== today && writing}
+        {day !== today && !ahead && <MoodRead day={day} className="mt-6" />}
+        {day !== today && record}
+        {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
+        {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
+        {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
+        {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts); today's stands under its writing. */}
+        {day !== today && <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />}
       </div>
       </div>
     </Page>
+  )
+}
+
+/**
+ * The day's ⋯: a link to the day, its name, and the tick for having looked back over it. Made as the Week page's ⋯ is
+ * (periods-view.tsx WeekShow): a popover of islands, and the same rows behind the page's own ⋯ in a narrow pane.
+ */
+function DayMore({ day, reviewed, ahead, onTick }: { day: string; reviewed: boolean; ahead: boolean; onTick: () => void }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const run = (act: () => void) => (): void => (setOpen(false), act())
+  const link = (): void => copyLink(`day:${day}`, named(day))
+  const name = (): void => void markDay(day)
+  const row = 'flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-accent'
+  return (
+    <>
+      <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+        <Tip label="This day: its link, its name, looked back">
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon-sm" data-day-more aria-label="This day" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
+          </PopoverTrigger>
+        </Tip>
+        <PopoverContent align="end" className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} data-day-more-menu onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+          <div className="mf-panel-names">
+            <Island compact title="This day">
+              <button type="button" data-copy-day-link onClick={run(link)} className={row}><Link2 className="size-3.5 shrink-0 text-muted-foreground" />Copy link</button>
+              <button type="button" data-name-day onClick={run(name)} className={row}><FlagTriangleRight className="size-3.5 shrink-0 text-muted-foreground" />Name this day</button>
+              {/* A switch, as the Week's rows are: on once you have looked back over the day; greyed on a day still to come. */}
+              <PanelRow label="Looked back" data-looked-back>
+                <Switch checked={reviewed} disabled={ahead} onCheckedChange={onTick} aria-label="Looked back" className="justify-self-end" />
+              </PanelRow>
+            </Island>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <MenuRows>
+        <FoldItem icon={Link2} label="Copy link" onSelect={link} />
+        <FoldItem icon={FlagTriangleRight} label="Name this day" onSelect={name} />
+      </MenuRows>
+      <MenuRows group="done"><FoldItem icon={CheckCircle2} label="Looked back" on={reviewed} disabled={ahead} onSelect={onTick} /></MenuRows>
+    </>
   )
 }
 
@@ -400,19 +419,12 @@ function CaretIn({ editor, day }: { editor: Editor | null; day: string }): null 
 }
 
 /**
- * Under the empty page's question, the two other ways in, as part of the page: the quiet room to write in, or
- * speaking instead. In the page's own quiet type, where you would write; gone as soon as the page has words.
+ * Under the page, the two other ways in, as part of the page: the quiet room to write in, or speaking instead. In the
+ * page's own quiet type, where you write. The page's only way to either with the mouse (the owner, 6 Dec: "Speak" and
+ * "Quiet room" left the bar, so they are said once), so it stays under the words once there are some, and stays lit
+ * while you write, as "Quiet room" in the bar did (the user, 20 Nov 2026: a faded way in took a click to bring back).
  */
-function WaysIn({ editor, write, speak }: { editor: Editor | null; write: () => void; speak: () => void }): React.JSX.Element | null {
-  const [empty, setEmpty] = useState(() => !!editor?.isEmpty)
-  useEffect(() => {
-    if (!editor) return
-    const look = (): void => setEmpty(!editor.isDestroyed && editor.isEmpty)
-    look()
-    editor.on('update', look)
-    return () => void editor.off('update', look)
-  }, [editor])
-  if (!editor || !empty) return null
+function WaysIn({ write, speak }: { write: () => void; speak: () => void }): React.JSX.Element {
   const way = 'cursor-pointer rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline active:scale-[0.97]'
   return (
     <p data-ways-in className="mt-3 flex items-center gap-2 text-sm animate-in fade-in-0 duration-300">

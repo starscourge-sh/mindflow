@@ -10,7 +10,9 @@ import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { onToday, todayInOrder } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
-import { dayKey, num } from '../../../../main/dates'
+import { dayjs, dayKey, num } from '../../../../main/dates'
+import { isMorning } from '../../../../main/day-parts'
+import { clock, useMinute } from '@/lib/clock'
 
 /**
  * The top of Home: the day's one thing to do, as a single sticker in the accent. All from what is already in the
@@ -162,6 +164,43 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
       </MenuUnless>
       </Grows>
     </section>
+  )
+}
+
+/** When a task is for: the day it is due, else its deadline's. */
+const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
+
+/**
+ * Home's greeting, over "Start here": the day said to you, and how its time stands. "Happy Sunday. Your morning is free,
+ * the first thing due at 12:00." It stood on the Journal's page with what waits to be tidied, and the owner (6 Dec) moved all of that here:
+ * a journal page is about your day, and status is Home's. What is in the Inbox and the review are said once, by "Start
+ * here" and its Inbox line under it; the greeting says only the day and its tasks' times, which nothing else on Home does.
+ */
+export function HomeGreeting(): React.JSX.Element | null {
+  const now = useMinute()
+  const tasks = useLive(haligtree.tasks, [] as Task[])
+  // Said once everything it speaks of is read, never typed again longer a moment later.
+  useReading(unloaded(tasks))
+  if (unloaded(tasks)) return null
+  const today = dayKey(now)
+  // On Today by the one rule the sidebar and Tasks › Today count by: late ones in, "Waiting on" out.
+  const open = tasks.filter(onToday)
+  const late = open.filter((task) => (dueDay(task) ?? '') < today)
+  const due = open.filter((task) => dueDay(task) === today)
+  const timed = due.filter((task) => task.dueAt && !task.allDay && Date.parse(task.dueAt) > now.getTime())
+    .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!))
+  const parts: string[] = []
+  // From 4 (main/day-parts.ts): before it, it is still the night before.
+  if (due.length && timed.length && isMorning(now.getHours()) && dayjs(timed[0].dueAt!).hour() >= 12) parts.push(`your morning is free, the first thing due at ${clock(timed[0].dueAt!)}`)
+  else if (due.length && timed.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} due, the next at ${clock(timed[0].dueAt!)}`)
+  else if (due.length) parts.push(`${say(due.length)} ${due.length === 1 ? 'thing is' : 'things are'} due today`)
+  if (late.length) parts.push(`${late.length === 1 ? 'one from before is' : 'a few from before are'} still to do`)
+  const said = parts.length ? ` ${cap(parts.join(parts[0].includes(',') ? ', and ' : ' and '))}.` : ''
+  return (
+    // In the display face's italic, as it stood under the Journal's painting: on the card's own text edge below it.
+    <p data-home-greeting className="page-column relative w-full px-8 pt-5 text-[0.9375rem] leading-snug text-pretty text-(--mf-muted-strong) italic" style={{ fontFamily: 'var(--mf-display)' }}>
+      {`Happy ${dayjs(now).format('dddd')}.${said}`}
+    </p>
   )
 }
 

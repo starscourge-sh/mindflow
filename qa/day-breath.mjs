@@ -1,5 +1,5 @@
-// Today's writing sits on the page itself, no box: a still caption for the
-// hour over it, and while empty its placeholder types in a question for the
+// Today's writing sits on the page itself, no box: one prompt, no caption
+// over it (the owner, 6 Dec), and while empty its placeholder types in a question for the
 // hour (DAY_QUESTIONS), holds it, erases it and types the next; a key stops it
 // on the whole question. No beam (the box it went round is gone). Typing a few
 // words fades the rest of the page to near nothing (opacity only), a pointer
@@ -67,7 +67,7 @@ try {
   })
   check('1. no box: no edge, no fill', look.border === '0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(look.fill), JSON.stringify(look))
   check('1. the words a touch larger than a note\'s 16px', look.size > 16, String(look.size))
-  check('1. a still caption for the hour over them', /^(Morning|Afternoon|Evening|Night) pages: /.test(look.caption ?? ''), String(look.caption))
+  check('1. one prompt: no caption over the question (“Morning pages: …” asked it twice)', look.caption === undefined, String(look.caption))
   const typed = await samples(8, 120)
   check('1. the prompt types in, letter by letter', typed.every(isPrefix) && new Set(typed).size >= 5 && typed.at(-1).length > typed[0].length, JSON.stringify(typed))
   await wait(2000)
@@ -104,9 +104,7 @@ try {
   await h.keyboard.press('Backspace')
 
   // 5. Writing: the rest steps back, the caret glides, the count comes back as words and time.
-  const caption = await h.evaluate(() => document.querySelector('[data-day-caption]')?.textContent)
-  // Chrome around the words goes; the page header may keep “Quiet room” (data-day-keep) so that control
-  // stays reachable — everything else in that bar must still be gone.
+  // Chrome around the words goes, the page's bar whole: the way into the quiet room is under the words now.
   const fade = () => h.evaluate(() => {
     const op = (el) => { let o = 1; for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).display !== 'contents') o *= Number(getComputedStyle(at).opacity); return Math.round(o * 100) / 100 }
     const chrome = ['aside[data-chrome]', '[data-today-line]', 'header[data-drag-strip]'].map((sel) => { const el = document.querySelector(sel); return el ? op(el) : null })
@@ -134,11 +132,11 @@ try {
   const line = () => h.evaluate(() => { const one = document.querySelector('[data-writer-line]'); return one && { o: getComputedStyle(one).opacity, text: one.textContent, events: getComputedStyle(one).pointerEvents, bottom: Math.round(innerHeight - one.getBoundingClientRect().bottom) } })
   // Where it is laid out: the calm slide to the window's middle while writing (a translate) taken off.
   const lineAt = () => h.evaluate(() => { const one = document.querySelector('[data-writer-line]'); const r = one?.getBoundingClientRect(); return r && [r.x - (parseFloat(getComputedStyle(one).translate) || 0), r.y, r.width, r.height].map(Math.round).join(',') })
-  // Sizes, and where each sits against the caption: typewriter scrolling may move the page as a whole.
-  // The Report's line of date, time and weather is centred and grows as the weather comes in: its
+  // Sizes, and where each sits against the words' box: typewriter scrolling may move the page as a whole.
+  // The weather line under the day's name is centred and grows as the weather comes in: its
   // middle and top are where it sits, not its width.
   // The words' slide to the middle is a translate, taken off: laid out, nothing moves.
-  const geometry = () => h.evaluate(() => { const top = document.querySelector('[data-day-caption]').getBoundingClientRect().y; const slid = parseFloat(getComputedStyle(document.querySelector('[data-day-write]').closest('[data-pane]')).translate) || 0; return [...document.querySelectorAll('[data-page] header, [data-today-line], [data-day-caption], [data-day-write] .tiptap')].map((el) => { const r = el.getBoundingClientRect(); const x = r.x - (el.closest('[data-pane]') ? slid : 0); const y = el.closest('header') ? 0 : r.y - top; return (el.matches('[data-today-line]') ? [x + r.width / 2, y] : el.matches('.tiptap') ? [x, r.width] : [x, y, r.width, r.height]).map(Math.round).join(',') }).join('|') })
+  const geometry = () => h.evaluate(() => { const top = document.querySelector('[data-day-write]').getBoundingClientRect().y; const slid = parseFloat(getComputedStyle(document.querySelector('[data-day-write]').closest('[data-pane]')).translate) || 0; return [...document.querySelectorAll('[data-page] header, [data-today-line], [data-day-write] .tiptap')].map((el) => { const r = el.getBoundingClientRect(); const x = r.x - (el.closest('[data-pane]') ? slid : 0); const y = el.closest('header') ? 0 : r.y - top; return (el.matches('[data-today-line]') ? [x + r.width / 2, y] : el.matches('.tiptap') ? [x, r.width] : [x, y, r.width, r.height]).map(Math.round).join(',') }).join('|') })
   const shape = await geometry()
   const rested = await fade()
   check('5. the window is in front, the caret in the words', await h.evaluate(() => document.hasFocus() && !!document.activeElement?.closest('[data-day-write]')))
@@ -182,7 +180,6 @@ try {
   check('5. the writer\'s line shows at the foot, words and minutes and the time, then the sound and how to leave, each saying what it does', writer?.o === '1' && writer.events === 'none' && writer.bottom >= 0 && writer.bottom <= 16 && /^\d+ words?(·\d+ minutes?)?·\d{1,2}:\d{2}( [AP]M)?·(No sound|[A-Za-z, ]+) while writing·Esc to leave$/.test(writer.text), JSON.stringify(writer))
   check('5. it says the words so far, on a pause', Number(writer?.text.match(/^\d+/)?.[0]) >= 6, JSON.stringify(writer))
   check('5. nothing moved: opacity only', (await geometry()) === shape, `${shape} vs ${await geometry()}`)
-  check('5. the caption never changed while typing', (await h.evaluate(() => document.querySelector('[data-day-caption]')?.textContent)) === caption)
   check('5. no count under the words: it lives in the writer\'s line', !(await h.evaluate(() => document.querySelector('[data-day-write] [data-day-count]'))))
   await h.mouse.move(400, 400)
   await h.mouse.move(460, 420)

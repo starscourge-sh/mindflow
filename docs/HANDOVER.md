@@ -59,6 +59,12 @@ and "6 Dec, after midnight").
   licence line: confirm its licence before selling.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
+- Journal day page, 6 Dec (Helper J, branch helper-j-journal): a page about your day, status left to Home. Title
+  "Sunday, 6 December" over the painting, the weather under it ("19°C, patchy rain"), no greeting or "Report"; the
+  painting's name only on pointing (every Journal banner, `CreditOver` in scenery.tsx); one prompt; bar = arrows, Today
+  and one ⋯ (`DayMore`, made as the Week's ⋯); "Write in the quiet room · Speak instead" always under the words; the
+  day's record follows the writing. Home's greeting is `HomeGreeting` (home-brief.tsx). Probe step 0 in
+  qa/journal-speak.mjs; day-breath, room-snip-goals, every-screen, foot-blur, painting-first-frame updated.
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
 
 ## State on 4 Dec 2026 (morning)

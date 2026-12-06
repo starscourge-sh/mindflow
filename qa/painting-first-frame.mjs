@@ -24,7 +24,7 @@ const banner = () => h.evaluate(() => {
   if (!scene) return { scene: false }
   const blur = scene.querySelector('canvas[data-scene-blur]')
   const img = scene.querySelector('img')
-  const under = document.querySelector('[data-page] [data-day-greeting], [data-page] figcaption, [data-page] h1')
+  const under = document.querySelector('[data-page] [data-day-write], [data-page] h1:not(.sr-only)')
   return {
     scene: true,
     coloured: scene.hasAttribute('data-shown') && (!!blur || (!!img && img.complete && img.naturalWidth > 0)),
@@ -55,7 +55,7 @@ try {
   // Cold: the app just started, the paintings not yet decoded in this window.
   const cold = await open('day', 'journal-cold-light')
   const first = cold.find((one) => one.scene)
-  check('cold: the Report banner\'s first frame already holds colour, never a bare box', !!first?.coloured, JSON.stringify(first))
+  check('cold: the Journal banner\'s first frame already holds colour, never a bare box', !!first?.coloured, JSON.stringify(first))
   // Warm: the window has had its idle moment to decode today's, the week's and the month's paintings.
   await h.waitForTimeout(3000)
   for (const [view, name] of [['day', 'journal'], ['weekpage', 'week'], ['monthpage', 'month']]) {
