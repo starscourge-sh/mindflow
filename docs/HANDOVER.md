@@ -41,9 +41,12 @@ and "6 Dec, after midnight").
   change pages inside a reader); a word picked in Files' Pictures no longer narrows All; the hidden sidebar slides in
   whole (Tailwind translate-* was never in the transition list, swept app-wide); top left: the sidebar button with a
   thin rule replaces the magnifier, 24px from the lights. corner-new 17/0, sidebar-looks 33/0, mac-picture-sight 12/0.
-- In flight: Helper E, the EPUB reader: scroll up and down like the PDF reader (owner: "keep consistecy with pdf
-  reader: users will see it as the same 'reader'"), no page turn on edge clicks, the book's own type and colours,
-  real page numbers, Details' "Last page read" following the page. Not merged.
+- EPUB reader, 6 Dec: scrolls up and down like the PDF reader, as one sheet across the whole book ("Scroll" is the
+  default layout; "One page" and "Two pages" turned stay, packed like Apple Books). No turn on edge clicks; Space
+  stops at every page; p. N names the page at the top of the screen; the book's own type and colours; contents rows
+  open on the page they say; Details' "Last page read" follows. epub-reader 19/0.
+- Open question to the owner: the Week digest's "Your one goal for next week?" makes a Goal due in a week; proposed
+  instead a task across next week (one bar on the Calendar), linkable as a step of an existing goal. Not built.
 - Probes, 6 Dec late, all green on a quiet Mac: cal-add 139/0, cal-open 237/0, map-motion 18/0, tasks-drag 28/0,
   flex-rows 17/0, wrap-book, sidebar-looks, context-menu, page-looks, side-folds. 
 - A copy of the owner's data for repro is in qa/local.noindex/owner-copy (gitignored; use QA_DATA on a clone of it).
