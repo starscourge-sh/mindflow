@@ -26,7 +26,7 @@ import { giphyFile, giphyList, giphyNow, giphyOne, giphyPick, giphyPinned, giphy
  */
 
 /** The kinds of milestone, each of which can have files of its own to play. */
-export const MOMENTS = ['kept', 'streak', 'inbox', 'tasks', 'year', 'answered', 'goalHalf', 'goal30', 'goal7', 'goalDay', 'goalMade', 'stickyDone', 'started', 'taskDone'] as const
+export const MOMENTS = ['kept', 'streak', 'inbox', 'tasks', 'year', 'answered', 'goalHalf', 'goal30', 'goal7', 'goalDay', 'stickyDone', 'started', 'taskDone'] as const
 export type MomentKind = (typeof MOMENTS)[number]
 /** A milestone, as the window shows it. `rank` decides between two at once. */
 export type Moment = { id: string; kind: MomentKind; rank: number; headline: string; line?: string; mark: string; tint: string
@@ -300,15 +300,6 @@ function goalSteps(): Moment | null {
   return found.sort((a, b) => b.rank - a.rank)[0] ?? null
 }
 
-/** A goal made: once a goal, and not when an undo puts it back. */
-function madeIt(id: unknown): Moment | null {
-  if (typeof id !== 'string' || fired(`goal:${id}:made`)) return null
-  const row = database().prepare("select title, private, goal_at as goalAt from nuggets where id = ? and tier = 'goal' and closed_how = 'made it'").get(id) as { title: string; private: number; goalAt: string | null } | undefined
-  if (!row) return null
-  // A someday goal is a line on a life list: crossed off rather than reached by a day.
-  return { id: `goal:${id}:made`, kind: 'goalMade', rank: 80, headline: row.goalAt ? 'You made it' : 'Crossed off your list', line: named(row), mark: '✓', tint: TINT.green }
-}
-
 /**
  * A goal just set, or its dates moved: the steps it has already passed are
  * marked shown, dated long ago, so a goal set halfway along does not open
@@ -348,7 +339,7 @@ const WATCH: Record<string, (args: unknown[], result: unknown) => (Moment | null
   'question:new': () => [emptied()],
   'capture:toWriting': () => [emptied()],
   'task:done': () => [finished(), goalSteps()],
-  'goal:close': (args) => (args[1] === 'made it' ? [madeIt(args[0])] : []),
+  // A goal reached is not here: its one celebration is the confetti over the screen (index.ts), never a card as well.
   'session:end': () => [finished()],
   'question:close': (args) => (args[1] === 'answered' && !args[2] ? [answered(args[0])] : []),
   'review:grade': (args) => [longAgo(args[0])]
