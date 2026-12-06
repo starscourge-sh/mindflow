@@ -91,7 +91,7 @@ const walk = async () => {
  * span so it stays interesting"; still so in wrap-backdrop.tsx's four chapter lights, 3 Dec). Reads the walk and says
  * what breaks it.
  */
-const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy' }
+const KIND_LOOK = { lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs', reading: 'beams', met: 'beams', journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy', goals: 'galaxy' }
 const litWrong = (pages, own) => pages.filter((one, i) => {
   const [kind, look] = one.split(':')
   const want = i === 0 || i === pages.length - 1 || !KIND_LOOK[kind] ? own : KIND_LOOK[kind]
@@ -269,6 +269,50 @@ try {
   await h.mouse.move(hold.x + hold.width * 0.9, hold.y + hold.height * 0.2, { steps: 6 })
   await wait(500)
   check('the book turns under the pointer', (await pose()) !== before, before)
+  await closeIt()
+
+  // Goals and their steps (the owner, 6 Dec: "what goals got attention this week and which did not"). An everyday
+  // person makes a goal, makes two tasks steps on it (one from the task's “Goal” row), ticks one done, and finds both
+  // on the goal's page: "2 steps, 1 done", the step done in its log. The week's digest then lists that goal among the
+  // ones that got time, and a goal set with nothing done on it among the untouched, with “Keep it” and “Give it up”.
+  const aMonthOut = await h.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 30); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+  const worked = await v('goal:new', 'Write the conference talk', aMonthOut)
+  const idle = await v('goal:new', 'Learn to juggle three balls', aMonthOut)
+  const first = await v('task:add', 'Outline the talk', undefined, true)
+  const second = await v('task:add', 'Pick three examples for the talk', undefined, true)
+  await c.go('tasks')
+  await h.evaluate((id) => window.api.openInHome('task', id), first.id)
+  await h.locator('[data-task-goal-pick]').click({ timeout: 8000 }).catch(() => {})
+  await h.locator(`[data-goal-pick="${worked}"]`).click({ timeout: 4000 }).catch(() => {})
+  await wait(800)
+  await v('task:save', second.id, { goal: worked })
+  const tick = h.locator(`[data-row][data-id="${first.id}"]`).locator('xpath=ancestor-or-self::*[.//button[@data-task-tick]][1]').locator('[data-task-tick]').first()
+  if (await tick.count()) await tick.click()
+  else await v('task:done', first.id)
+  await wait(1200)
+  const linked = (await v('tasks')).filter((one) => one.goal === worked).length
+  await h.evaluate((id) => window.api.openInHome('goal', id), worked)
+  await h.waitForSelector('[data-goal-steps-count]', { timeout: 8000 }).catch(() => {})
+  const page = await h.evaluate(() => ({ count: document.querySelector('[data-goal-steps-count]')?.textContent ?? '', done: [...document.querySelectorAll('[data-goal-trail="done"]')].map((one) => one.textContent ?? '') }))
+  await shot('03b-goal-steps')
+  check('a task picked from its “Goal” row and one set from elsewhere are both steps: the goal\'s page says "2 steps, 1 done" and logs the step done, named by its task',
+    linked === 2 && page.count === '2 steps, 1 done' && page.done.some((one) => /Outline the talk/.test(one)), JSON.stringify({ linked, ...page }))
+  await open(`week:${span.week}`)
+  for (let i = 0; i < 20 && (await h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card'))) !== 'goals'; i++) {
+    await h.keyboard.press('ArrowRight')
+    await wait(700)
+  }
+  await wait(2500)
+  const goalsPage = await h.evaluate(({ a, b }) => ({
+    kind: document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card'),
+    worked: document.querySelector(`[data-wrap-goal="${a}"]`)?.textContent ?? null,
+    idle: document.querySelector(`[data-wrap-goal-untouched="${b}"]`)?.textContent ?? null,
+    idleTouched: !!document.querySelector(`[data-wrap-goal="${b}"]`)
+  }), { a: worked, b: idle })
+  await shot('03c-week-goals')
+  check('the week\'s digest has "Your goals": the worked goal among those that got time (its step done), the idle one set apart as untouched with “Keep it” and “Give it up”',
+    goalsPage.kind === 'goals' && /1 step done/.test(goalsPage.worked ?? '') && /Untouched/.test(goalsPage.idle ?? '') && /Keep it/.test(goalsPage.idle ?? '') && /Give it up/.test(goalsPage.idle ?? '') && !goalsPage.idleTouched,
+    JSON.stringify(goalsPage))
   await closeIt()
 
   // The week and the year: each its own cloth and its own background.

@@ -435,7 +435,8 @@ const untouchedSaid = (one: GoalAttention): string => {
  * steps' tasks (main's goals:attention). The right half has the ones that got nothing.
  */
 function GoalsTouched({ f }: { f: Facts }): React.JSX.Element {
-  const got = f.goals.filter(touchedIn)
+  // Most worked on first: steps done, then time, then everything else.
+  const got = f.goals.filter(touchedIn).sort((a, b) => b.done - a.done || b.ms - a.ms || b.sessions + b.added + b.logs - (a.sessions + a.added + a.logs))
   return (
     <>
       <Heading lead title={got.length ? <>{num(got.length)} of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</> : <>None of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</>}

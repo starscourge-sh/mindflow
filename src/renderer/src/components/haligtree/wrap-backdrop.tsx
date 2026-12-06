@@ -55,14 +55,14 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  * - Who and what you read: Beams, a reading lamp.
  * - The journal and the days (journal, learned, well, habits, days): Particles, dust turning in lamplight (Line Waves
  *   read as diagonal hatching at the card's edge on the 3 Dec run).
- * - Your time (hours, focus, sites kept off, plans): Galaxy, a slow night sky.
+ * - Your time (hours, focus, sites kept off, plans, your goals): Galaxy, a slow night sky.
  * The title page and the last page wear the span's own.
  */
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
   journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk',
-  hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy'
+  hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy', goals: 'galaxy'
 }
 
 /** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
