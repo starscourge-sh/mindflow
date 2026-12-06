@@ -14,9 +14,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 Merged today after the morning: goals (e4d56927f), the Journal as a page about your day (f1ffa73f4), reader titles
 as a marquee (50d8c0a91), the folder tab fix (7c4008f02), readers (EPUB sheets, contents jump, PDF picking band,
 gg/G in a book: 373fda41f, 22e58350f), Tasks (More… picker, spans, fling bounce, pill width, slow carry: 5a1271e36).
-In flight: the peek panel ("Open over the page", force click), branch `over-page` in worktree agent-a7047f7347584964e,
-rebased; its row now lives in lib/open-ways.ts. peek-panel fails 3 (typed word not saved, click outside, a timeout);
-helper L is on it. The owner must try force click by hand. Open owner questions: the Hamlet countdown under the
+Merged too: the peek panel ("Open over the page", force click; over-page), its row in lib/open-ways.ts. peek-panel 14/0.
+Force click needs the dev app restarted (main process and native/glass.mm changed); the owner must try it by hand. Open owner questions: the Hamlet countdown under the
 Journal's painting, Home or stay; the confetti licence.
 - VirtualList rows are `flow-root` now (a row's margins stay inside the measured box); sortable treats a hand slower
   than 140 px/s as resting, so places open while carrying slowly.
