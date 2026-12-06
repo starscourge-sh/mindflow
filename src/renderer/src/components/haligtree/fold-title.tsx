@@ -20,7 +20,7 @@ export function useFolded(name: string): [boolean, () => void] {
 export function FoldTitle({ folded, onToggle, className = '', children }: { folded: boolean; onToggle: () => void; className?: string; children: ReactNode }): React.JSX.Element {
   return (
     <button type="button" data-fold-title aria-expanded={!folded} onClick={onToggle} className={`group/fold -ml-5 inline-flex cursor-pointer items-center gap-1 text-left ${className}`}>
-      <ChevronRight aria-hidden className={`size-4 shrink-0 text-muted-foreground opacity-0 transition-[transform,opacity] duration-150 ease-in-out group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 motion-reduce:transition-none ${folded ? 'opacity-100' : 'rotate-90'}`} />
+      <ChevronRight aria-hidden className={`size-4 shrink-0 text-muted-foreground opacity-0 transition-[rotate,opacity] duration-150 ease-in-out group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100 motion-reduce:transition-none ${folded ? 'opacity-100' : 'rotate-90'}`} />
       {children}
     </button>
   )

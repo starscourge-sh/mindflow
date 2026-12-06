@@ -552,7 +552,7 @@ function PeekSample({ side, on }: { side: 'left' | 'right'; on: boolean }): Reac
     <span data-peek-sample className="group/peek relative block h-12 w-24 shrink-0">
       <Win side={false} tabs className="absolute inset-0"><Words width="80%" /></Win>
       {on && (
-        <span className={`absolute inset-y-[3px] flex w-[30%] flex-col gap-[3px] rounded-[3px] bg-background p-[3px] shadow-md ring-1 ring-foreground/10 transition-[transform,opacity] duration-200 ease-in-out motion-reduce:transition-opacity ${side === 'right' ? 'right-[3px] translate-x-3 group-hover/peek:translate-x-0' : 'left-[3px] -translate-x-3 group-hover/peek:translate-x-0'} opacity-0 group-hover/peek:opacity-100`}>
+        <span className={`absolute inset-y-[3px] flex w-[30%] flex-col gap-[3px] rounded-[3px] bg-background p-[3px] shadow-md ring-1 ring-foreground/10 transition-[translate,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-opacity ${side === 'right' ? 'right-[3px] translate-x-3 group-hover/peek:translate-x-0' : 'left-[3px] -translate-x-3 group-hover/peek:translate-x-0'} opacity-0 group-hover/peek:opacity-100`}>
           <span className="-mx-[1px] block rounded-[2px] bg-foreground/10 px-[1px] py-[1.5px]"><span className="block h-[2px] w-[80%] rounded-full bg-foreground/60" /></span>
           {[70, 85, 60].map((w) => <span key={w} className="block h-[2px] rounded-full bg-foreground/25" style={{ width: `${w}%` }} />)}
         </span>

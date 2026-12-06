@@ -1642,7 +1642,10 @@ export function Home(): React.JSX.Element {
   }, [right])
   const [peek, setPeekState] = useState(false)
   const peekLeave = useRef(0)
+  const peekSoon = useRef(0)
+  const peekShown = useRef(false)
   const setPeek = (on: boolean): void => {
+    clearTimeout(peekSoon.current)
     if (on) return (clearTimeout(peekLeave.current), (peekLeave.current = 0), setPeekState(true))
     // Already on its way back: the pointer moving on does not put that off.
     if (peekLeave.current) return
@@ -1654,6 +1657,13 @@ export function Home(): React.JSX.Element {
     later()
   }
   useEffect(() => void (sidebar && setPeekState(false)), [sidebar])
+  // From the window's edge, a moment's rest first (90ms), so a pointer brushing past on its way to the window's lights
+  // does not throw the sidebar out and back; already out or on its way back, it comes at once.
+  const peekFromEdge = (): void => {
+    clearTimeout(peekSoon.current)
+    if (peekShown.current) return setPeek(true)
+    peekSoon.current = window.setTimeout(() => setPeek(true), 90)
+  }
   // Read from where the pointer is, not only its leaving: a menu opened from the peek takes the pointer's events while it is up.
   useEffect(() => {
     if (!peek) return
@@ -1685,12 +1695,13 @@ export function Home(): React.JSX.Element {
   const [peekIn, setPeekIn] = useState(false)
   useEffect(() => {
     if (peeking) {
+      peekShown.current = true
       setPeekMounted(true)
       const frame = requestAnimationFrame(() => requestAnimationFrame(() => setPeekIn(true)))
       return () => cancelAnimationFrame(frame)
     }
     setPeekIn(false)
-    const gone = setTimeout(() => setPeekMounted(false), 220)
+    const gone = setTimeout(() => ((peekShown.current = false), setPeekMounted(false)), 260)
     return () => clearTimeout(gone)
   }, [peeking])
 
@@ -2794,7 +2805,7 @@ export function Home(): React.JSX.Element {
       )}
       {/* Hidden, the sidebar waits at its edge of the window: point there and it slides out over the page. */}
       {!sidebar && settings?.sidebarPeek !== false && (
-        <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={() => setPeek(true)} onPointerLeave={() => setPeek(false)} />
+        <div data-sidebar-edge aria-hidden className={`absolute inset-y-0 z-40 w-1.5 ${right ? 'right-0' : 'left-0'}`} onPointerEnter={peekFromEdge} onPointerLeave={() => setPeek(false)} />
       )}
       {/* Hidden, a slim handle at the window's edge brings it back (and ⌘B): its middle, over the edge that peeks, so a
           click there docks it rather than peeking. What would fly to the sidebar lands on it (lib/fly-home.ts). */}
@@ -2813,10 +2824,16 @@ export function Home(): React.JSX.Element {
         )}
       </AnimatePresence>
       {(sidebar || peekMounted) && (
-      // Peeking, it slides out over the page and back by a CSS transition (an ease-in-out of its own, 200ms);
-      // with Motion off or Reduce motion it only fades. Docked, the wrapper is not there at all.
+      // Peeking, it slides in whole from beyond the window's edge, solid, as a hidden sidebar does in Dia and the Mac's own
+      // apps: a drawer's ease-out (fast off the mark, settling, never an ease-in), 260ms in and 200ms back. A transition
+      // on transform, so a pointer back while it is on its way turns it round from where it is. It was an ease-in-out on
+      // a fade, and its slide never ran (the class set `translate`, the transition only `transform`): the whole sidebar
+      // jumped into place and faded up over the page, a ghost of it on the page's words (the owner, 6 Dec: "glitchy").
+      // Out of sight, it is hidden, so nothing unseen takes the pointer. With Motion off or Reduce motion it only fades.
+      // Docked, the wrapper is not there at all.
       <div data-sidebar-peek={sidebar ? undefined : peekIn ? 'in' : 'out'}
-        className={sidebar ? 'contents' : `absolute inset-y-2 z-50 flex rounded-xl bg-background shadow-(--mf-panel-shadow) transition-[opacity,transform] duration-200 ease-(--mf-ease) motion-reduce:!transform-none [:root[data-motion=off]_&]:!transform-none ${right ? 'right-2' : 'left-2'} ${peekIn ? 'translate-x-0 opacity-100' : `opacity-0 ${right ? 'translate-x-6' : '-translate-x-6'}`}`}
+        className={sidebar ? 'contents' : `absolute inset-y-2 z-50 flex rounded-xl bg-background shadow-(--mf-panel-shadow) will-change-transform transition-[transform,opacity,visibility] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:!transform-none [:root[data-motion=off]_&]:!transform-none ${right ? 'right-2' : 'left-2'} ${peekIn ? 'visible duration-[260ms]' : 'invisible duration-200 motion-reduce:opacity-0 [:root[data-motion=off]_&]:opacity-0'}`}
+        style={sidebar ? undefined : { transform: peekIn ? 'translateX(0)' : `translateX(${right ? 'calc(100% + 32px)' : 'calc(-100% - 32px)'})` }}
         onPointerEnter={sidebar ? undefined : () => setPeek(true)} onPointerLeave={sidebar ? undefined : () => setPeek(false)}>
       {/* Customize opens beside the whole sidebar, just under the window's top bar, so it never hides the bar nor runs off the window. */}
       <Popover open={customizing} onOpenChange={setCustomizing}>
