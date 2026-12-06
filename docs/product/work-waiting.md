@@ -51,6 +51,14 @@ work) · **needs your OK** · **on ice**.
 4. Quick capture's microphone picks (the new voice-only and screen-audio buttons above the mic): "these options are not
    working and are producing mute recordings".
 
+5. Quick capture out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple patch
+   jobs just to get haligtree to work well with aerospace ... dont want this to become the norm"; "add doing A and B to
+   the list"). Then remove the AeroSpace-only code it makes unneeded.
+   A. A window that never changes its frame: made once at its largest size, never moved or resized by the app; the card
+      grows, glides and opens its side panel inside it, through the clear room it already has.
+   B. Marked as a floating panel the Mac knows (Electron's panel type, a few lines of native code if needed), so AeroSpace,
+      yabai, Amethyst and Rectangle leave it alone, for buyers too.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
