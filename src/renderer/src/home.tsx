@@ -3684,15 +3684,23 @@ export function Home(): React.JSX.Element {
         // New after the last pane's "+ ⌄", New at the very right. Nothing here moves as tabs come and go.
         // A narrow window's sidebar is a slim rail under the lights, narrower than they are: the button keeps the same
         // clear air after the green light as with no sidebar (25 Nov: it sat jammed against it).
-        lead={<span data-on-frame className={`flex shrink-0 items-center gap-1 self-center ${!sidebar || right ? 'pl-[76px] [:root[data-fullscreen]_&]:pl-1' : narrow ? 'pl-5 [:root[data-fullscreen]_&]:pl-1' : 'pl-1'}`}>
-        {/* The sidebar's own button is on the sidebar's top edge (and, hidden, a handle at the window's edge brings it
-            back); with the sidebar away, its search field comes up here as a button. */}
-        {!sidebar && (
-          <Tip label={keyed('Search', '⌘K')}>
-            <button type="button" aria-label="Search" onClick={() => setSearching('all')} className={ROW_TOOL} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
-              <AliveIcon icon={MagnifierIcon} size={16} />
-            </button>
-          </Tip>
+        // Clear of the traffic lights by 24px (they end at 68: index.ts trafficLightPosition), as Dia leaves them air;
+        // in the Mac's full screen there are no lights and the row starts at the edge.
+        lead={<span data-on-frame className={`flex shrink-0 items-center gap-1 self-center ${!sidebar || right ? 'pl-[83px] [:root[data-fullscreen]_&]:pl-1' : narrow ? 'pl-5 [:root[data-fullscreen]_&]:pl-1' : 'pl-1'}`}>
+        {/* The sidebar's own button is on the sidebar's top edge; with the sidebar hidden on the left, it comes up here,
+            first after the window's lights, where people look for it (the owner, 6 Dec: it was Search, which stays on
+            ⌘K, the menu and the sidebar's own field), set off from Back and Forward by a thin rule. Hidden on the
+            right, it waits in the window's top-right corner instead, beside where the sidebar comes out. */}
+        {!sidebar && !right && (
+          <span className="mr-0.5 flex items-center gap-2">
+            <Tip label={keyed('Show the sidebar', '⌘B')}>
+              <button type="button" data-side-toggle aria-label="Show the sidebar" onClick={() => (chime('slide'), setSidebar(true))} className={`${ROW_TOOL} active:scale-[0.94]`} style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
+                {/* itshover draws the panel on the right; a sidebar on the left flips it. */}
+                <AliveIcon icon={LayoutSidebarRightIcon} size={16} className="-scale-x-100" />
+              </button>
+            </Tip>
+            <span aria-hidden data-lead-pipe className="h-4 w-px shrink-0 rounded-full bg-foreground/20" />
+          </span>
         )}
         {/* In the sandbox, always: where you are, and the two ways out. */}
         <SandboxPill />
