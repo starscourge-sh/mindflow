@@ -39,12 +39,17 @@ export type Paginator = HTMLElement & {
   readonly size: number
   readonly page: number
   readonly pages: number
-  next(): Promise<void>
-  prev(): Promise<void>
   goTo(target: { index: number; anchor?: (doc: Document) => unknown }): Promise<void>
   /** Haligtree: which sections start on a spread's right page (the book's pages packed two by two). */
   leadOf: (index: number) => number
   setLeads(leadOf: (index: number) => number): void
+  /** Haligtree, scrolled: the first page's number of each chapter, for the marks at each page's foot; drawn again by remark(). */
+  pageMarks: ((index: number) => number | undefined) | null
+  remark(): void
+  nudge(dy: number): void
+  readonly viewSize: number
+  next(distance?: number): Promise<void>
+  prev(distance?: number): Promise<void>
   /** Haligtree: the spread on screen: its section, its place there, and what each half holds. */
   readonly spread: Spread
 }
@@ -60,6 +65,8 @@ export type Spread = {
   slots: number
   /** The half that shows a neighbouring section's page. */
   side: 'left' | 'right' | null
+  /** The book read as one long page, scrolled. */
+  flow?: 'scrolled'
 }
 
 export type SearchHit = { cfi: string; excerpt: { pre: string; match: string; post: string } }
@@ -76,8 +83,8 @@ export class View extends HTMLElement {
   goToFraction(fraction: number): Promise<void>
   goLeft(): Promise<void>
   goRight(): Promise<void>
-  prev(): Promise<void>
-  next(): Promise<void>
+  prev(distance?: number): Promise<void>
+  next(distance?: number): Promise<void>
   getCFI(index: number, range: Range): string
   addAnnotation(annotation: { value: string; color?: string | null }): Promise<{ index: number; label: string } | undefined>
   deleteAnnotation(annotation: { value: string }): Promise<unknown>

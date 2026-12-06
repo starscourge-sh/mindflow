@@ -1,7 +1,7 @@
 // A first-timer reads an EPUB in Haligtree (the owner, 5 Dec: "go on epub"): they add a book to Files, find it under
 // Reading and open it. The book opens in the reader, set in type on pages, with "p. N of M" counted for the whole book.
-// They press the arrow keys and the page turns (the count goes up, then back), then a swipe of two fingers turns it on,
-// two quick swipes turn two spreads, and a click near a page's edge turns nothing.
+// They press the arrow keys and the page moves on (the count goes up, then back), two quick swipes scroll on down the
+// book, and a click near a page's edge changes nothing.
 // They double-click a word and press H: it is kept as a highlight by its place in the book (a CFI) and drawn.
 // They leave the book and open it again from Files: it opens on the same page, the highlight still drawn there, and
 // Details lists it. The contents take them to the last fable on the page its row says, and a link to the highlight's
@@ -75,31 +75,24 @@ try {
   await h.keyboard.press('ArrowLeft')
   await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) < was, turned, { timeout: 5000 }).catch(() => {})
   check('← turns it back', (await pageNow()) < turned, `p. ${await pageNow()}`)
-  // A swipe of two fingers on the page turns it on once.
+  // The owner, 6 Dec: "keep consistency with pdf reader". The book is one long page, scrolled as a PDF is: two quick
+  // swipes of two fingers (the second starting inside the first one's momentum, as a trackpad sends it) move down the
+  // book, across a chapter's end with no stop. Each page's number at its foot is read from data-feet.
   const box = await h.locator('[data-epub-pages]').boundingBox()
   await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   const before = await pageNow()
-  for (let n = 0; n < 8; n++) await h.mouse.wheel(30, 0)
+  const swipe = async (deltas) => { for (const d of deltas) (await h.mouse.wheel(0, d), await h.waitForTimeout(16)) }
+  await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7])
+  await swipe([6, 18, 34, 42, 48, 44, 38, 30, 22, 15, 10, 7, 5, 3, 2, 1, 1])
   await h.waitForFunction((was) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) > was, before, { timeout: 5000 }).catch(() => {})
-  check('a swipe turns the page on', (await pageNow()) > before, `p. ${before} to p. ${await pageNow()}`)
-  // The owner, 6 Dec: two swipes in a row, the second failed until the pointer was moved. A trackpad's swipe goes on
-  // sending the wheel's stream for a moment after the fingers lift, dying away; here the second swipe starts inside the
-  // first one's tail, and two spreads turn. Each page on the spread wears its number at its foot (data-feet).
-  await h.waitForTimeout(700)
-  const spread = (await h.locator('[data-epub-pages]').getAttribute('data-feet') ?? '').split(',').length
-  const fromTwice = await pageNow()
-  const swipe = async (deltas) => { for (const d of deltas) (await h.mouse.wheel(d, 0), await h.waitForTimeout(16)) }
-  await swipe([6, 18, 34, 42, 30, 22, 15, 10, 7])
-  await swipe([6, 18, 34, 42, 30, 22, 15, 10, 7, 5, 3, 2, 1, 1])
-  await h.waitForFunction(([was, by]) => Number(document.querySelector('[data-epub-page]')?.getAttribute('data-epub-page')) >= was + 2 * by, [fromTwice, spread], { timeout: 5000 }).catch(() => {})
-  check('two quick swipes turn two spreads', (await pageNow()) === fromTwice + 2 * spread, `p. ${fromTwice} to p. ${await pageNow()}, ${spread} pages a spread`)
-  // A first-timer clicks near a page's edge, maybe to start picking words there: nothing turns.
+  check('two quick swipes scroll on down the book', (await pageNow()) > before, `p. ${before} to p. ${await pageNow()}`)
+  // A first-timer clicks near a page's edge, maybe to start picking words there: nothing moves.
   const sheetNow = await h.locator('[data-epub-pages]').boundingBox()
   const stay = await pageNow()
   await h.mouse.click(sheetNow.x + 40, sheetNow.y + sheetNow.height / 2)
   await h.mouse.click(sheetNow.x + sheetNow.width - 40, sheetNow.y + sheetNow.height / 2)
   await h.waitForTimeout(700)
-  check('a click near either edge of the pages turns nothing', (await pageNow()) === stay, `p. ${stay} to p. ${await pageNow()}`)
+  check('a click near either edge of the page changes nothing', (await pageNow()) === stay, `p. ${stay} to p. ${await pageNow()}`)
   await h.keyboard.press('ArrowRight')
   await h.waitForTimeout(700)
   const reading = await pageNow()
@@ -159,7 +152,7 @@ try {
   await h.waitForFunction(() => /\d\s*$/.test(document.querySelector('[data-outline-row][data-outline-title="The Lion and the Mouse"]')?.innerText ?? ''), null, { timeout: 15000 }).catch(() => {})
   const said = Number((await row.innerText()).match(/(\d+)\s*$/)?.[1] ?? 0)
   await row.click()
-  // Its page is one of the spread's two (a chapter can start on the right page, as in a printed book).
+  // Its page is the one drawn there (with two pages side by side, one of the two).
   const feetNow = () => h.evaluate(() => (document.querySelector('[data-epub-pages]')?.getAttribute('data-feet') ?? '').split(',').map(Number))
   await h.waitForFunction((was) => (document.querySelector('[data-epub-pages]')?.getAttribute('data-feet') ?? '').split(',').map(Number).includes(was), said, { timeout: 5000 }).catch(() => {})
   check('a chapter in the contents opens on the page its row says', said > reading && (await feetNow()).includes(said), `row says p. ${said}, opened on pages ${await feetNow()}`)

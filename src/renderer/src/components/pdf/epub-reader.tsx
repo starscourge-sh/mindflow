@@ -32,7 +32,9 @@ import { num, plural } from "../../../../main/dates"
 import "./pdf.css"
 
 /** How a book set in type reads: its face, its size, the room between its lines, and one page or two side by side. */
-type Reading = { font: "app" | "classic" | "plain" | "book"; size: number; spacing: "tight" | "normal" | "loose"; pages: 1 | 2 }
+/** How a book set in type reads: its face, its size, the room between its lines, and its layout: one long page scrolled
+ * (the PDF reader's "Continuous scroll", the default), or pages turned, one or two side by side. */
+type Reading = { font: "app" | "classic" | "plain" | "book"; size: number; spacing: "tight" | "normal" | "loose"; pages: 1 | 2; scroll: boolean }
 const READING_KEY = "epub-reading"
 const FONT_KEY = "epub-font"
 const FONTS: { id: Reading["font"]; label: string; family: string | null }[] = [
@@ -58,7 +60,7 @@ const readingNow = (): Reading => {
   // A book never set reads in its own type, as a printed book and Apple Books have it. The face is kept by itself, only
   // once picked: kept with the rest, any other change wrote the old default (the app's face) as if chosen.
   const font = localStorage.getItem(FONT_KEY) as Reading["font"] | null
-  return { font: FONTS.some((one) => one.id === font) ? font! : "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2 }
+  return { font: FONTS.some((one) => one.id === font) ? font! : "book", size: SIZES.includes(kept.size ?? 1) ? (kept.size ?? 1) : 1, spacing: kept.spacing ?? "normal", pages: kept.pages === 1 ? 1 : 2, scroll: kept.scroll !== false }
 }
 
 /** The app's own face for the book's pages: its family as the app resolves it, and its @font-face rules, whose files the page inside the frame cannot see otherwise. */
@@ -173,10 +175,12 @@ function tameColours(doc: Document, look: keyof typeof PAGE_COLOURS): void {
 
 /** The reader's page layout, the same for the open book and the one laid out out of sight to count the contents. */
 function layOut(r: View["renderer"], reading: Reading, look: keyof typeof PAGE_COLOURS): void {
+  r.setAttribute("flow", reading.scroll ? "scrolled" : "paginated")
   r.setAttribute("max-column-count", String(reading.pages))
   // Each page fills its half of the sheet, as Apple Books lays it: a line kept to a comfortable length only once a
   // page would pass 1,000px (a very wide window), where 640px left a third of a wide sheet empty.
-  r.setAttribute("max-inline-size", "1000px")
+  // Scrolled, the words run in one column of a comfortable length down a sheet as wide as a PDF's page.
+  r.setAttribute("max-inline-size", reading.scroll ? "760px" : "1000px")
   // Two pages side by side (when asked for) once each can be 440px wide.
   r.setAttribute("min-inline-size", "440px")
   r.setAttribute("gap", "6%")
@@ -199,7 +203,7 @@ const leadsOf = (count: Count): ((index: number) => number) => {
   const starts = startsOf(count)
   return (index) => (count.columns === 2 ? (starts[index] ?? 0) % 2 : 0)
 }
-const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
+const countKey = (src: string, sheet: string, reading: Reading): string => `epub-count:${src}|${sheet}|${reading.scroll ? "scroll" : reading.pages}|${reading.font}|${reading.size}|${reading.spacing}`
 const COUNTS = "epub-counts"
 const keptCount = (key: string): Count | null => {
   try {
@@ -273,6 +277,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const marksNow = useRef(marks)
   marksNow.current = marks
   const [reading, setReadingState] = useState(readingNow)
+  const readingNowRef = useRef(reading)
+  readingNowRef.current = reading
   const [look, setLook] = usePageLook()
   const lookNow = useRef(look)
   lookNow.current = look
@@ -499,6 +505,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
       try {
         await quiet.open(new File([await (await fetch(src)).blob()], name || "book.epub", { type: "application/epub+zip" }))
         if (!live) return
+        quiet.renderer.setAttribute("alone", "")
         layOut(quiet.renderer, reading, lookNow.current)
         const book = v.book as unknown as { resolveHref: (href: string) => { index: number; anchor: (doc: Document) => unknown } | null }
         const found = toc.map((one) => {
@@ -552,7 +559,12 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   // Packed by the count: each file that starts on an odd page starts on a spread's right page.
   useEffect(() => {
     const r = view.current?.renderer
-    if (r && ready && count) r.setLeads(leadsOf(count))
+    if (!r || !ready || !count) return
+    r.setLeads(leadsOf(count))
+    // Scrolled, each page's number down the long page.
+    const firsts = startsOf(count)
+    r.pageMarks = (index) => (count.cols[index] ? firsts[index] : undefined)
+    r.remark()
   }, [ready, count])
   const hereAt = useMemo(() => {
     const href = here?.tocItem?.href
@@ -603,12 +615,13 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   // A turn asked for while one still glides waits for it (foliate drops a turn asked mid-glide): two quick swipes, two turns.
   const turning = useRef<Promise<void> | null>(null)
   const queued = useRef(0)
-  const turn = (way: 1 | -1): void => {
+  const turn = (way: 1 | -1, distance?: number): void => {
     const v = view.current
     if (!v) return
-    if (turning.current) return void (queued.current = Math.max(-2, Math.min(2, queued.current + way)))
-    pageTurn(true)
-    turning.current = (way > 0 ? v.next() : v.prev()).finally(() => {
+    if (turning.current) return void (distance || (queued.current = Math.max(-2, Math.min(2, queued.current + way))))
+    // Scrolled, the page glides on by a page, as the PDF reader's Space does: no page-turn sound.
+    if (!reading.scroll) pageTurn(true)
+    turning.current = (way > 0 ? v.renderer.next(distance) : v.renderer.prev(distance)).finally(() => {
       turning.current = null
       const next = queued.current
       queued.current = 0
@@ -624,6 +637,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (index < 0) return
     const slot = Math.min(to - starts[index], count.cols[index] - 1) + leadsOf(count)(index)
     const spread = Math.floor(slot / Math.max(1, count.columns)) + 1
+    // Scrolled, its place down the chapter's long page.
+    if (r.spread.flow === "scrolled") return void r.goTo({ index, anchor: () => Math.min(1, ((to - starts[index]) * r.size) / Math.max(1, r.viewSize)) })
     void r.goTo({ index, anchor: () => (r.pages - 2 > 1 ? (spread - 1) / (r.pages - 3) : 0) })
   }
   const goTo = (target: string): void => void view.current?.goTo(target)
@@ -652,8 +667,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     const r = view.current?.renderer
     const { count, starts, pages } = countNow.current
     if (!r || !count || !starts || starts[index] === undefined || !r.size) return 0
+    const box = range.getBoundingClientRect()
+    // Scrolled, a page is the sheet's height down the chapter; paged, a column across it.
+    if (r.spread.flow === "scrolled") return Math.max(1, Math.min(pages, starts[index] + Math.max(0, Math.floor(box.top / r.size))))
     const column = r.size / Math.max(1, r.spread.columns)
-    const slot = Math.max(0, Math.floor((range.getBoundingClientRect().left + 1) / column))
+    const slot = Math.max(0, Math.floor((box.left + 1) / column))
     const lead = doc.documentElement.hasAttribute("data-foliate-lead") ? 1 : 0
     return Math.max(1, Math.min(pages, starts[index] + slot - lead))
   }
@@ -666,7 +684,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   const swipe = useRef({ sum: 0, last: -1e9, turned: false, peak: 0, low: Infinity, sign: 0 })
   const swipeNow = useRef<(event: WheelEvent) => void>(() => undefined)
   swipeNow.current = (event: WheelEvent): void => {
-    if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
+    // Scrolled, a swipe scrolls the long page as any page scrolls, momentum and all.
+    if (readingNowRef.current.scroll || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return
     const one = swipe.current
     const now = performance.now()
     const size = Math.abs(event.deltaX)
@@ -683,9 +702,16 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   }
   useEffect(() => {
     const box = host.current
+    const desk = main.current
     const on = (event: WheelEvent): void => swipeNow.current(event)
+    // Scrolled, a wheel turned over the desk beside the sheet scrolls the sheet, as over a PDF's.
+    const beside = (event: WheelEvent): void => {
+      if (!readingNowRef.current.scroll || box?.contains(event.target as Node)) return
+      view.current?.renderer.nudge(event.deltaY)
+    }
     box?.addEventListener("wheel", on, { passive: true })
-    return () => box?.removeEventListener("wheel", on)
+    desk?.addEventListener("wheel", beside, { passive: true })
+    return () => (box?.removeEventListener("wheel", on), desk?.removeEventListener("wheel", beside))
   }, [])
   /** Each chapter's page, as it is laid out: its words picked, its keys, its right click and a swipe. */
   const wire = ({ doc, index }: { doc: Document; index: number }): void => {
@@ -894,6 +920,9 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (pickedNow.current && readKey(event, actions)) return void event.preventDefault()
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const way = event.key === "ArrowRight" || event.key === "PageDown" || (event.key === " " && !event.shiftKey) ? 1 : event.key === "ArrowLeft" || event.key === "PageUp" || (event.key === " " && event.shiftKey) ? -1 : 0
+    // Scrolled, ↓ and ↑ move a few lines, as in any page that scrolls.
+    const line = reading.scroll && (event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0)
+    if (line) return void (event.preventDefault(), turn(line, 72))
     if (!way) return
     event.preventDefault()
     turn(way)
@@ -930,7 +959,7 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
   )
 
   return (
-    <div className={`pdf-reader epub-reader${look === "paper" ? " is-paper" : ""}${look === "dark" ? " is-dark" : ""}`} data-epub-reader="" data-ready={ready ? "" : undefined}
+    <div className={`pdf-reader epub-reader${reading.scroll ? " is-scrolled" : ""}${look === "paper" ? " is-paper" : ""}${look === "dark" ? " is-dark" : ""}`} data-epub-reader="" data-ready={ready ? "" : undefined}
       style={{ "--epub-paper": PAGE_COLOURS[look].background, "--epub-ink": PAGE_COLOURS[look].foreground } as React.CSSProperties}>
       <div className="pdf-reader-bar">
         <span className="pdf-reader-heading" title={chapter ? `${title}: ${chapter}` : title}>
@@ -1078,14 +1107,22 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
               </div>
             </PanelRow>
           </Island>
+          {/* The PDF reader's own three: one long page scrolled, or pages turned one or two at a time. */}
           <Island compact title="Layout">
-            <div className="grid grid-cols-2 gap-1 p-1">
+            <div className="grid grid-cols-3 gap-1 p-1">
+              <button type="button" aria-pressed={reading.scroll} data-reading-scroll="" className={tile(reading.scroll)} onClick={() => pick(() => onReading({ scroll: true }))}>
+                <span aria-hidden className="flex h-6 flex-col items-center gap-0.5 overflow-hidden">
+                  <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
+                  <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
+                </span>
+                <span className="text-[11px] leading-none whitespace-nowrap">Scroll</span>
+              </button>
               {([1, 2] as const).map((n) => (
-                <button key={n} type="button" aria-pressed={reading.pages === n} data-reading-pages={n} className={tile(reading.pages === n)} onClick={() => pick(() => onReading({ pages: n }))}>
+                <button key={n} type="button" aria-pressed={!reading.scroll && reading.pages === n} data-reading-pages={n} className={tile(!reading.scroll && reading.pages === n)} onClick={() => pick(() => onReading({ scroll: false, pages: n }))}>
                   <span aria-hidden className="flex h-6 items-center gap-0.5">
                     {Array.from({ length: n }, (_, i) => <span key={i} className="h-6 w-[18px] rounded-[2px] border border-current/40" />)}
                   </span>
-                  <span className="text-[11px] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages, when wide"}</span>
+                  <span className="text-[11px] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages"}</span>
                 </button>
               ))}
             </div>

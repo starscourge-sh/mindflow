@@ -3213,3 +3213,9 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   margin-left: 0.75rem;
   white-space: nowrap;
 }
+/* Scrolled, the book is one long sheet down the desk, as wide as a PDF's page and centred, its words one column. */
+.epub-reader.is-scrolled .epub-reader-pages {
+  width: 100%;
+  max-width: 880px;
+  align-self: center;
+}

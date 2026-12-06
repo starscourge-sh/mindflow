@@ -469,6 +469,7 @@ export class Paginator extends HTMLElement {
     #index = -1
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
     #justAnchored = false
+    #anchoredAt = 0
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
@@ -486,6 +487,14 @@ export class Paginator extends HTMLElement {
     #layoutNow
     #side = null
     #sideAsked = 0
+    // Haligtree: scrolled, the book reads as one long page, as a PDF scrolls: the chapters before and after the open
+    // one are laid out above and below it (`#above`, `#below`), and the one read becomes the open one as it passes a
+    // third of the way down, so nothing ever stops at a chapter's end. Each holds { view, index }.
+    #above = null
+    #below = null
+    #baseWas = 0
+    #flowAsked = 0
+    #spreadWas = ''
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -550,6 +559,9 @@ export class Paginator extends HTMLElement {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
             overflow: auto;
+            /* Haligtree: the chapters laid out above keep the page read still by one hand only (#neighbourGrew):
+               the browser's own anchoring corrected the same growth a second time and the page jumped. */
+            overflow-anchor: none;
         }
         #header {
             grid-column: 3 / 4;
@@ -594,11 +606,23 @@ export class Paginator extends HTMLElement {
         this.#footer = this.#root.getElementById('footer')
 
         this.#observer.observe(this.#container)
-        this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
+        this.#container.addEventListener('scroll', () => {
+            this.#promote()
+            this.dispatchEvent(new Event('scroll'))
+            // Scrolled, the page read is told as it changes (the place itself is told once the scroll rests).
+            if (this.scrolled) {
+                const { index, page } = this.spread
+                if (`${index}:${page}` !== this.#spreadWas) (this.#spreadWas = `${index}:${page}`, this.dispatchEvent(new CustomEvent('spread')))
+            }
+        })
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) {
-                if (this.#justAnchored) this.#justAnchored = false
-                else this.#afterScroll('scroll')
+                // Haligtree: only the echo of a scroll made to a place is let pass; a scroll the reader made since (the
+                // place left behind) moves the anchor, so a chapter that grows keeps the reader where they are now, not
+                // where they were sent to.
+                const echo = this.#justAnchored && Math.abs(this.containerPosition - this.#anchoredAt) < 2
+                this.#justAnchored = false
+                if (!echo) this.#afterScroll('scroll')
             }
         }, 250))
 
@@ -791,7 +815,9 @@ export class Paginator extends HTMLElement {
             this.#header.replaceChildren()
             this.#footer.replaceChildren()
 
-            return { flow, margin, gap, columnWidth }
+            // Kept as the paged layout is: the chapters laid out above and below are laid out the same way.
+            this.#layoutNow = { flow, margin, gap, columnWidth }
+            return this.#layoutNow
         }
 
         // Haligtree: wide pages, yet two side by side once each can be `min-inline-size` wide: a cap of 1,000px alone
@@ -833,7 +859,24 @@ export class Paginator extends HTMLElement {
             rtl: this.#rtl,
         }))
         this.#side?.view.render(this.#layoutNow)
+        if (this.scrolled) {
+            this.#above?.view.render(this.#layoutNow)
+            this.#below?.view.render(this.#layoutNow)
+        } else {
+            this.#flowAsked++
+            this.#dropFlow()
+        }
         this.#scrollToAnchor(this.#anchor)
+        this.#markPages()
+        this.#fillFlow()
+    }
+    /** Haligtree: the long page scrolled by a wheel turned over the desk beside it. */
+    nudge(dy) {
+        if (this.scrolled) this.#container.scrollTop += dy
+    }
+    /** Haligtree: the page marks drawn again (the count changed). */
+    remark() {
+        this.#markPages()
     }
     /** Haligtree: which sections start on a spread's right page, by index; the open one laid out again to suit. */
     setLeads(leadOf) {
@@ -843,6 +886,13 @@ export class Paginator extends HTMLElement {
     /** Haligtree: the spread on screen, for the reader's page numbers: its place in the section and what each half holds. */
     get spread() {
         const view = this.#view
+        if (this.scrolled) {
+            const height = (view?.element.offsetHeight ?? 0) - this.#margin * 2
+            const size = this.size || 1
+            const slots = Math.max(1, Math.ceil(height / size - 0.01))
+            const page = Math.max(1, Math.min(slots, Math.floor((this.start + size / 3 - this.#base() - this.#margin) / size) + 1))
+            return { index: this.#index, page, spreads: slots, columns: 1, lead: 0, slots, side: null, flow: 'scrolled' }
+        }
         return {
             index: this.#index, page: this.page, spreads: this.pages - 2, columns: this.columnCount ?? 1,
             lead: view?.lead ?? 0, slots: view?.slots ?? 0,
@@ -933,6 +983,121 @@ export class Paginator extends HTMLElement {
     }
     get scrolled() {
         return this.getAttribute('flow') === 'scrolled'
+    }
+    /** Haligtree: how far down the long page the open chapter starts (0 when paged). */
+    #base() {
+        return this.scrolled && this.#view ? this.#view.element.offsetTop : 0
+    }
+    /** The neighbouring chapters, laid out above and below the open one, or let go. */
+    #dropFlow(which) {
+        for (const key of which ? [which] : ['above', 'below']) {
+            const one = key === 'above' ? this.#above : this.#below
+            if (!one) continue
+            if (key === 'above') this.#above = null
+            else this.#below = null
+            const height = key === 'above' ? one.view.element.offsetHeight : 0
+            one.view.destroy()
+            one.view.element.remove()
+            this.sections[one.index]?.unload?.()
+            // What was above is gone: the page read stays where it was on screen.
+            if (height) this.#container.scrollTop -= height
+        }
+        this.#baseWas = this.#base()
+    }
+    #neighbourGrew() {
+        // The chapter above laid out (or its pictures and type came in): the page read stays still on screen.
+        const base = this.#base()
+        if (base !== this.#baseWas) this.#container.scrollTop += base - this.#baseWas
+        this.#baseWas = base
+        this.#markPages()
+    }
+    async #fillFlow() {
+        // `alone`: a view laid out out of sight to count the pages needs no neighbours.
+        if (!this.scrolled || !this.#view || this.#vertical || this.#rtl || this.hasAttribute('alone')) return
+        const asked = this.#flowAsked
+        for (const key of ['below', 'above']) {
+            if ((key === 'above' ? this.#above : this.#below) || asked !== this.#flowAsked) continue
+            const index = this.#adjacentIndex(key === 'above' ? -1 : 1)
+            if (index == null) continue
+            const section = this.sections[index]
+            const src = await Promise.resolve(section?.load?.()).catch(() => null)
+            if (!src) continue
+            if (asked !== this.#flowAsked || !this.scrolled || (key === 'above' ? this.#above : this.#below) || !this.#view) {
+                section.unload?.()
+                continue
+            }
+            const view = new View({ container: this, onExpand: () => this.#neighbourGrew() })
+            // Put in empty (a frame's box starts a sheet tall): the page read held still from the first frame.
+            this.#baseWas = this.#base()
+            if (key === 'above') this.#container.insertBefore(view.element, this.#view.element)
+            else this.#container.append(view.element)
+            const one = { view, index }
+            if (key === 'above') this.#above = one
+            else this.#below = one
+            this.#neighbourGrew()
+            await view.load(src, doc => {
+                if (doc.head) {
+                    const $styleBefore = doc.createElement('style')
+                    doc.head.prepend($styleBefore)
+                    const $style = doc.createElement('style')
+                    doc.head.append($style)
+                    this.#styleMap.set(doc, [$styleBefore, $style])
+                    this.#applyStyles(doc)
+                }
+            }, () => this.#layoutNow)
+            if ((key === 'above' ? this.#above : this.#below) !== one) return
+            this.#neighbourGrew()
+            this.dispatchEvent(new CustomEvent('create-overlayer', {
+                detail: { doc: view.document, index, attach: overlayer => view.overlayer = overlayer },
+            }))
+            this.dispatchEvent(new CustomEvent('load', { detail: { doc: view.document, index, side: true } }))
+        }
+    }
+    /** The chapter read passes a third of the way down the long page: it becomes the open one. */
+    #promote() {
+        if (!this.scrolled || !this.#view) return
+        const line = this.start + this.size / 3
+        const down = this.#below && line >= this.#below.view.element.offsetTop
+        const up = !down && this.#above && line < this.#view.element.offsetTop
+        if (!down && !up) return
+        this.#dropFlow(down ? 'above' : 'below')
+        const was = { view: this.#view, index: this.#index }
+        const next = down ? this.#below : this.#above
+        if (down) (this.#below = null, this.#above = was)
+        else (this.#above = null, this.#below = was)
+        was.view.onExpand = () => this.#neighbourGrew()
+        this.#view = next.view
+        this.#index = next.index
+        next.view.onExpand = () => this.#scrollToAnchor(this.#anchor)
+        this.#baseWas = this.#base()
+        this.#flowAsked++
+        this.#afterScroll('scroll')
+        this.#fillFlow()
+    }
+    /** Each page's number at its foot down the long page, in the margin beside the words: `pageMarks(index)` says the first. */
+    pageMarks = null
+    #markPages() {
+        if (!this.scrolled) return
+        const size = this.size
+        for (const one of [this.#above, { view: this.#view, index: this.#index }, this.#below]) {
+            const element = one?.view?.element
+            if (!element) continue
+            for (const old of element.querySelectorAll(':scope > [part="foot"]')) old.remove()
+            const first = this.pageMarks?.(one.index)
+            if (!first || !size) continue
+            const height = element.offsetHeight - this.#margin * 2
+            const count = Math.max(1, Math.ceil(height / size - 0.01))
+            for (let k = 0; k < count; k++) {
+                const mark = document.createElement('div')
+                mark.setAttribute('part', 'foot')
+                mark.textContent = String(first + k)
+                Object.assign(mark.style, {
+                    position: 'absolute', right: '24px', top: `${this.#margin + Math.min(height, (k + 1) * size) - 28}px`,
+                    fontSize: '.75em', opacity: '.6', pointerEvents: 'none',
+                })
+                element.append(mark)
+            }
+        }
     }
     get scrollProp() {
         const { scrolled } = this
@@ -1072,7 +1237,7 @@ export class Paginator extends HTMLElement {
     }
     async #scrollToRect(rect, reason) {
         if (this.scrolled) {
-            const offset = this.#getRectMapper()(rect).left - this.#margin
+            const offset = this.#getRectMapper()(rect).left - this.#margin + this.#base()
             return this.#scrollTo(offset, reason)
         }
         const offset = this.#getRectMapper()(rect).left
@@ -1123,7 +1288,7 @@ export class Paginator extends HTMLElement {
         }
         // if anchor is a fraction
         if (this.scrolled) {
-            await this.#scrollTo(anchor * this.viewSize, reason)
+            await this.#scrollTo(anchor * this.viewSize + this.#base(), reason)
             return
         }
         const { pages } = this
@@ -1134,7 +1299,7 @@ export class Paginator extends HTMLElement {
     }
     #getVisibleRange() {
         if (this.scrolled) return getVisibleRange(this.#view.document,
-            this.start + this.#margin, this.end - this.#margin, this.#getRectMapper())
+            this.start - this.#base() + this.#margin, this.end - this.#base() - this.#margin, this.#getRectMapper())
         const size = this.#rtl ? -this.size : this.size
         return getVisibleRange(this.#view.document,
             this.start - size, this.end - size, this.#getRectMapper())
@@ -1145,11 +1310,14 @@ export class Paginator extends HTMLElement {
         // don't set new anchor if relocation was to scroll to anchor
         if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
             this.#anchor = range
-        else this.#justAnchored = true
+        else (this.#justAnchored = true, this.#anchoredAt = this.containerPosition)
 
         const index = this.#index
         const detail = { reason, range, index }
-        if (this.scrolled) detail.fraction = this.start / this.viewSize
+        if (this.scrolled) {
+            detail.fraction = Math.max(0, Math.min(1, (this.start - this.#base()) / this.viewSize))
+            this.#fillFlow()
+        }
         else if (this.pages > 0) {
             const { page, pages } = this
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
@@ -1166,6 +1334,8 @@ export class Paginator extends HTMLElement {
         if (src) {
             this.#sideAsked++
             this.#dropSide()
+            this.#flowAsked++
+            this.#dropFlow()
             const view = this.#createView(index)
             const afterLoad = doc => {
                 if (doc.head) {
@@ -1189,6 +1359,8 @@ export class Paginator extends HTMLElement {
         }
         await this.scrollToAnchor((typeof anchor === 'function'
             ? anchor(this.#view.document) : anchor) ?? 0, select)
+        this.#markPages()
+        this.#fillFlow()
         if (hasFocus) this.focusView()
     }
     #canGoToIndex(index) {
@@ -1231,8 +1403,10 @@ export class Paginator extends HTMLElement {
     #scrollNext(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.viewSize - this.end > 2) return this.#scrollTo(
-                Math.min(this.viewSize, distance ? this.start + distance : this.end), null, true)
+            // The long page: down by a page (or the distance asked), across chapters as one.
+            const height = this.#container.scrollHeight
+            if (height - this.end > 2) return this.#scrollTo(
+                Math.min(height - this.size, distance ? this.start + distance : this.end), null, true)
             return !this.atEnd
         }
         if (this.atEnd) return
@@ -1307,7 +1481,9 @@ export class Paginator extends HTMLElement {
             index: this.#index,
             overlayer: this.#view.overlayer,
             doc: this.#view.document,
-        }, ...(this.#side?.view.document ? [{
+        }, ...[this.#above, this.#below].flatMap(one => one?.view.document ? [{
+            index: one.index, overlayer: one.view.overlayer, doc: one.view.document, side: true,
+        }] : []), ...(this.#side?.view.document ? [{
             index: this.#side.index,
             overlayer: this.#side.view.overlayer,
             doc: this.#side.view.document,
@@ -1331,6 +1507,10 @@ export class Paginator extends HTMLElement {
         this.#styles = styles
         const side = this.#side?.view
         if (side?.document && this.#applyStyles(side.document)) side.document.fonts?.ready?.then(() => this.#side?.view === side && side.expand())
+        for (const one of [this.#above, this.#below]) {
+            const view = one?.view
+            if (view?.document && this.#applyStyles(view.document)) view.document.fonts?.ready?.then(() => (this.#above?.view === view || this.#below?.view === view) && view.expand())
+        }
         if (!this.#applyStyles(this.#view?.document)) return
 
         // NOTE: needs `requestAnimationFrame` in Chromium
@@ -1348,6 +1528,8 @@ export class Paginator extends HTMLElement {
         // Haligtree: it watches its container, not itself; unobserving itself left a closed view re-laying a page it no longer had.
         this.#observer.disconnect()
         this.#dropSide()
+        this.#flowAsked++
+        this.#dropFlow()
         this.#view.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()
