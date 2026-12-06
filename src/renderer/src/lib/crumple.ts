@@ -96,14 +96,16 @@ function lay(fold: Fold, gx: Float32Array, gy: Float32Array, hair: Float32Array,
       const ua = 1 - along * along * half2
       const uc = 1 - across * across * wide2
       if (ua <= 0 || uc <= 0) continue
-      // Which side of the crease, sharp at the line itself (a pixel of softening, so it never stairsteps).
-      const side = across > 0.8 ? 1 : across < -0.8 ? -1 : across / 0.8
+      // Which side of the crease, turning over a few pixels: a sharp turn drew each facet's edge as a line, and the
+      // sheet read as polygons (the owner, 6 Dec: "fade out the polygon lines of the vox paper").
+      const side = across > SOFT ? 1 : across < -SOFT ? -1 : Math.sin((across / SOFT) * (Math.PI / 2))
       const tilt = fold.strength * ua * ua * uc * side
       gx[i] += tilt * nx
       gy[i] += tilt * ny
-      // The crease's own hairline: light along a ridge, shade along a valley, a pixel and a half wide.
+      // The crease's own hairline: light along a ridge, shade along a valley, faint and soft, fading out toward the
+      // crease's ends.
       const off = across < 0 ? -across : across
-      if (off < 1.5) hair[i] += fold.strength * ua * (1 - off / 1.5)
+      if (off < 2.5) hair[i] += fold.strength * ua * ua * (1 - off / 2.5)
     }
   }
 }
@@ -116,7 +118,9 @@ const LIGHT = (() => {
 })()
 /** How far from middle grey the facets' light and shade go, and the hairlines'. */
 const SPREAD = 110
-const HAIR = 44
+const HAIR = 12
+/** How many pixels a crease takes to turn the paper over: soft enough that no facet edge reads as a drawn line. */
+const SOFT = 6
 
 /** Turns the slopes of rows `top` to `bottom` into grey, middle grey where the sheet lies flat, with the paper's fibre. */
 function light(gx: Float32Array, gy: Float32Array, hair: Float32Array, grain: () => number, out: Uint8ClampedArray, top: number, bottom: number): void {

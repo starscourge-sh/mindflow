@@ -1290,6 +1290,8 @@ function LeadIn({ label, ink, seconds }: { label: string; ink: PageInk; seconds:
     <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
       initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: seconds - 0.5 }} onAnimationComplete={() => setOver(true)}>
       <Crumple />
+      {/* The paper's grain, as every other page of the digest has it (the owner, 6 Dec). */}
+      <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
       <motion.p className="relative m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
         // Written on, left to right, as the cover's hand is (the owner, 4 Dec: "write animation on lead ins").
         initial={{ clipPath: 'inset(-20% 100% -20% 0%)' }} animate={{ clipPath: 'inset(-20% 0% -20% 0%)' }} transition={{ duration: 1.1, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 }}>
