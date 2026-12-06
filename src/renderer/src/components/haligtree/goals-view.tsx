@@ -15,7 +15,7 @@ import { menuIcon } from '@/components/ui/menu-icon'
 
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'
-import { unloaded, useLastAsked, useLive, haligtree, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleGoals } from '@/lib/examples'
 import { Example } from './example'
 import { useKept, useOpened } from '@/lib/nav'
@@ -904,6 +904,10 @@ function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): R
   const [picked, setPicked] = useState<Dot | null>(null)
   // The tasks that are steps toward it (a task's "Part of", the Week digest's last page): on the road and listed under it.
   const steps = useLive(() => haligtree.goalSteps(item.id), [] as Step[], [item.id])
+  // What those steps came to (done, thoughts in their Logs, focus sessions), read from the tasks: its logs too, on the
+  // road's days and in the log under it (the owner, 6 Dec: "task updates are also goal logs").
+  const trail = useLive(() => haligtree.goalTrail(item.id), [] as GoalTrail[], [item.id])
+  const lit = useMemo(() => (trail.length ? { ...item, glosses: [...item.glosses, ...trail.map(trailGloss)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : item), [item, trail])
   const why = useRef<PlainHandle>(null)
   const ink = onIce(item) ? ICE : item.closedAt ? 'var(--muted-foreground)' : dateless ? goalInk(item) : warmth(Math.max(left, 0))
   const tint = useTint(null, ink)
@@ -924,7 +928,7 @@ function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): R
       quietly(() => void haligtree.goalDates(item.id, was))
     })
   }
-  const lastLog = logs[0]?.createdAt
+  const lastLog = [logs[0]?.createdAt, trail[0]?.at].filter(Boolean).sort().pop()
   const iced = onIce(item)
   // The kind, small over the name, with its mark: a goal, a someday goal, on ice, ended.
   const label = <><GoalMark item={item} className="size-3.5 shrink-0" />{iced ? (dateless ? 'Someday goal, on ice' : 'Goal, on ice') : item.closedAt ? (dateless ? (item.closedHow === 'made it' ? 'Someday goal, crossed off' : 'Someday goal, ended') : 'Goal, ended') : dateless ? 'Someday goal' : 'Goal'}</>
@@ -1002,10 +1006,10 @@ function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNode }): R
               <strong className="font-semibold">On your someday list.</strong> No countdown: log each step you take toward it. When it draws near, “Give it a day” and it counts down under “Goals”.
             </p>
           )}
-          {!dateless && <RoadCard item={item} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} />}
+          {!dateless && <RoadCard item={lit} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} />}
           {steps.length > 0 && <GoalSteps steps={steps} />}
           {dateless && item.closedHow === 'made it' && <CrossedOff id={item.id} day={item.closedAt!} />}
-          <Logs item={item} picked={picked} onClear={() => setPicked(null)} />
+          <Logs item={item} trail={trail} picked={picked} onClear={() => setPicked(null)} />
         </div>
       </div>
 
@@ -1144,7 +1148,8 @@ function GoalSteps({ steps }: { steps: Step[] }): React.JSX.Element {
     return `${first.format(first.isSame(last, 'month') ? 'ddd D' : 'ddd D MMM')} to ${last.format('ddd D MMM')}`
   }
   return (
-    <Island title="Steps" className="mt-0" group="Steps">
+    <Island title="Steps" className="mt-0" group="Steps"
+      actions={<span data-goal-steps-count className="text-meta text-muted-foreground tabular-nums">{`${plural(steps.length, 'step')}, ${num(steps.filter((one) => one.status === 'done').length)} done`}</span>}>
       {steps.map((one) => (
         <button key={one.id} type="button" data-goal-step={one.id} data-goal-step-done={one.status === 'done' || undefined}
           onClick={() => (chime('open'), window.api.openInHome('task', one.id))}
@@ -1543,17 +1548,22 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
  * The logs: dated, newest first, one row each. A line at the top takes the
  * next one; a day picked on the road shows that day's alone.
  */
-function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; onClear: () => void }): React.JSX.Element {
+function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its steps' own work, newest first: listed among its logs, each named by its task. */ trail?: GoalTrail[]; picked: Dot | null; onClear: () => void }): React.JSX.Element {
   const [words, setWords] = useState('')
   const logField = useRef<PlainHandle>(null)
   const all = [...item.glosses].reverse()
-  const logs = picked ? all.filter((log) => dayKey(log.createdAt) >= picked.day && dayKey(log.createdAt) <= picked.last) : all
+  const within = (at: string): boolean => !picked || (dayKey(at) >= picked.day && dayKey(at) <= picked.last)
+  const logs = all.filter((log) => within(log.createdAt))
+  // Its own logs and its steps' work in one dated list, newest first: a step's line is the task's, opened from here.
+  const steps = trail.filter((one) => within(one.at))
+  const merged: ({ log: Gloss; at: string } | { step: GoalTrail; at: string })[] = [...logs.map((log) => ({ log, at: log.createdAt })), ...steps.map((step) => ({ step, at: step.at }))]
+    .sort((a, b) => b.at.localeCompare(a.at))
   // Several logs at once: ⇧- or ⌘-click, x, ⌘A, ⌫ removes them with one Undo, Esc lets go.
   const list = useRef<HTMLOListElement>(null)
   const lines = usePickLines(logs.map((log) => log.id), list, { one: 'log', many: 'logs' })
   // The newest few, then more a press at a time, as a task's log has them: a goal kept for years
   // has thousands, and drawing every one held the window for seconds as the goal opened.
-  const few = useShowMore(logs, LOG_FEW, `${item.id} ${picked?.day ?? ''}`)
+  const few = useShowMore(merged, LOG_FEW, `${item.id} ${picked?.day ?? ''}`)
   // Asked for from its row's “log progress”: the field takes the keys, as the page opens or when it is open already.
   useEffect(() => {
     const take = (id: string): void => {
@@ -1611,17 +1621,19 @@ function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; o
       )}
     <section data-chrome className="w-full border-t pt-4 text-body">
       <h3 className="mb-2 flex items-baseline gap-1.5 text-meta text-muted-foreground">
-        <span data-someday-steps={someday(item) || undefined}>{someday(item) ? 'Steps so far' : 'Progress log'}</span> {all.length > 0 && <Rolling text={all.length} className="tabular-nums" />}
+        <span data-someday-steps={someday(item) || undefined}>{someday(item) ? 'Steps so far' : 'Progress log'}</span> {all.length + trail.length > 0 && <Rolling text={all.length + trail.length} className="tabular-nums" />}
         {picked && (
           <button type="button" onClick={() => (chime('tap'), onClear())} className="ml-auto flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-(--mf-muted-strong) hover:bg-accent">
             {picked.day === picked.last ? dayMonth(`${picked.day}T12:00`) : `Week of ${dayMonth(`${picked.day}T12:00`)}`} <X className="size-3" />
           </button>
         )}
       </h3>
-      {logs.length ? (
+      {merged.length ? (
         <ol ref={list} className="-mx-2 flex flex-col">
           <AnimatePresence initial={false}>
-            {few.shown.map((log) => {
+            {few.shown.map((one) => {
+              if ('step' in one) return <TrailLine key={`t-${one.step.kind}-${one.step.id}`} step={one.step} />
+              const log = one.log
               const menu: MenuItem[] = lines.picked(log.id) && lines.count > 1 ? [
                 { label: `Copy ${num(lines.count)} logs`, run: () => copy(logs.filter((one) => lines.picked(one.id)).map((one) => one.body).join('\n')) },
                 'separator',
@@ -1671,7 +1683,7 @@ function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; o
           <span data-log-empty>{picked ? 'No log that day.' : item.closedAt ? 'No logs were kept.' : someday(item) ? 'No steps yet: write the first above.' : 'Nothing logged yet: write the first above.'}</span>
         </p>
       )}
-      <ShowMore total={logs.length} shown={few.shown.length} few={LOG_FEW} onMore={few.onMore} onFewer={few.onFewer} className="-mx-1 mb-1" />
+      <ShowMore total={merged.length} shown={few.shown.length} few={LOG_FEW} onMore={few.onMore} onFewer={few.onFewer} className="-mx-1 mb-1" />
     </section>
     </>
   )
@@ -1679,6 +1691,48 @@ function Logs({ item, picked, onClear }: { item: ItemFull; picked: Dot | null; o
 
 /** How many logs show before "Show more". */
 const LOG_FEW = 50
+
+/** A step's work said as a log: "Step done", the thought's own words, "Focus session, 25 min" and its recap. */
+const trailSaid = (step: GoalTrail): string =>
+  step.kind === 'done' ? 'Step done' : step.kind === 'thought' ? step.body ?? '' : `Focus session, ${minutesSaid(step.ms ?? 0)}${step.body ? `: ${step.body}` : ''}`
+const minutesSaid = (ms: number): string => {
+  const minutes = Math.max(1, Math.round(ms / 60000))
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+}
+/** A step's work as a log on the road's days: its words and its task's name, for a dot's tip. */
+const trailGloss = (step: GoalTrail): Gloss => ({ id: `t-${step.kind}-${step.id}`, body: `${trailSaid(step)} (${taskName(step.title).text})`, author: 'user', createdAt: step.at })
+
+/**
+ * One line of a step's work in a goal's log: dated as a log is, its words, and under them the task it was done on, which
+ * opens it. Read from the task (it is the task's log, done, or session), so it is changed or removed there, never here.
+ */
+function TrailLine({ step }: { step: GoalTrail }): React.JSX.Element {
+  const name = taskName(step.title).text
+  const open = (): void => (chime('open'), window.api.openInHome('task', step.taskId))
+  const menu: MenuItem[] = [
+    { label: `Open ${quoted(name, 60)}`, run: open },
+    { label: 'Copy the line', run: () => copy(`${trailSaid(step)} (${name})`) }
+  ]
+  return (
+    <RowMenu items={menu}>
+      <motion.li layout="position" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.18, ease: EASE }}
+        data-goal-trail={step.kind} data-goal-trail-task={step.taskId}
+        className="group/track relative grid grid-cols-[4.5rem_1fr] items-start gap-2.5 rounded-md px-2 py-1.5 pr-9 hover:bg-foreground/[0.055] has-[[data-state=open]]:bg-foreground/[0.055]">
+        <Tip label={dayName(step.at)}>
+          <span className="pt-px text-xs text-muted-foreground tabular-nums">{dayMonth(step.at)}</span>
+        </Tip>
+        <span className="min-w-0">
+          <span className={cn('block whitespace-pre-line', step.kind === 'thought' ? 'private-text' : 'text-(--mf-muted-strong)')}>
+            {step.kind === 'done' && <Check aria-hidden className="mr-1 inline size-3.5 -translate-y-px" style={{ color: 'var(--tt-color-text-green)' }} />}
+            {trailSaid(step)}
+          </span>
+          <button type="button" onClick={open} className="cursor-pointer text-xs text-muted-foreground underline decoration-current/25 underline-offset-2 hover:text-foreground hover:decoration-current/60">on {name}</button>
+        </span>
+        <span className="absolute top-0.5 right-1 opacity-0 group-focus-within/track:opacity-100 group-hover/track:opacity-100 has-[[data-state=open]]:opacity-100"><MenuButton small items={menu} /></span>
+      </motion.li>
+    </RowMenu>
+  )
+}
 
 /** A goal's road as a bar, one look on Home and the Goals page, in the style Settings picks: its warmth in the last month, plain before. */
 /** Held to itself, as a task row's chips are: a press here never opens the row or starts its drag. */

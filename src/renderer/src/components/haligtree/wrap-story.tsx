@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
-import { call, useLive, haligtree, type Counts, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
+import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
@@ -21,9 +21,9 @@ import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { ISLAND, refuse, Tip, toast } from './ui'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/cn'
+import { refuse, Tip, toast } from './ui'
+import { GoalMenu, useGoalsUnderWay } from './task-goal'
+import { settle } from './goals-view'
 import { Copy, Download, X } from 'lucide-react'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
@@ -231,6 +231,8 @@ type Facts = {
   thin: boolean
   /** The span's day moods, and the patterns in every mood up to its end (null before there are enough to say). */
   moods?: { days: Mood[]; patterns: MoodPatterns | null }
+  /** Every goal under way in the span and what it got there, its own logs and its steps' work (main's goals:attention). */
+  goals: GoalAttention[]
 }
 type MoodPatterns = { days: number; lines: string[]; words: { word: string; n: number }[] }
 
@@ -239,7 +241,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
   const mondays: string[] = []
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
-  const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns] = await Promise.all([
+  const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns, goals] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
     // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
     haligtree.counts({ from: since, to: until }),
@@ -252,7 +254,8 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     window.api.haligtree('read:stats', since) as Promise<{ rows: { title: string; minutes: number; needs: number; finished: boolean; lastAt: string }[] }>,
     // The span's moods, and what all of them up to its end show (main/day-moods.ts): counted there, never the model's words.
     call<Mood[]>('mood:span', from, to),
-    call<MoodPatterns | null>('mood:patterns', to)
+    call<MoodPatterns | null>('mood:patterns', to),
+    haligtree.goalsAttention(since, until)
   ])
   const minutes = new Map<string, number>()
   let total = 0
@@ -286,7 +289,8 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
-    moods: { days: moodDays, patterns: moodPatterns }
+    moods: { days: moodDays, patterns: moodPatterns },
+    goals
   }
 }
 
@@ -345,24 +349,24 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'figures' | 'next'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', figures: 'Figures', next: 'Next'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next'
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', figures: 'In figures', next: 'What comes next'
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next'
 }
 /** At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. */
 const MOST = 12
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'hours', 'focus', 'sites', 'plan', 'figures', 'next']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'hours', 'focus', 'sites', 'plan', 'goals', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -391,7 +395,9 @@ const kindsOf = (f: Facts): Kind[] => {
     well: f.well.length + b.nights.well.length > 0,
     focus: f.minutes >= 1,
     sites: f.sites.length > 0,
-    plan: f.planRows.length > 0
+    plan: f.planRows.length > 0,
+    // Your goals, which got your time and which did not (the owner, 6 Dec: "this is guilt i actually want"): whenever any is under way.
+    goals: f.goals.length > 0
   }
   const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
   // The last page asks for one goal for the span after this one, as a bank's year in review asks for next year's
@@ -405,6 +411,88 @@ function nextOf(f: Pick<Facts, 'period' | 'to'>): { start: string; end: string; 
   // A week is the seven days after this one, by the app's week start, as the digest's own week is.
   const end = f.period === 'week' ? start.add(6, 'day') : start.endOf(f.period)
   return { start: start.format('YYYY-MM-DD'), end: end.format('YYYY-MM-DD'), name: f.period === 'week' ? 'next week' : f.period === 'month' ? start.format('MMMM') : start.format('YYYY') }
+}
+
+/** A goal got something in the span: a step done or added, a focus session, a log of its own or on a step. */
+const touchedIn = (one: GoalAttention): boolean => one.done + one.added + one.sessions + one.logs > 0
+/** What a goal got, in a line: "2 steps done · 1 added · 3 focus sessions, 1 h 20 min · 2 logs"; only what is not nought. */
+const gotSaid = (one: GoalAttention): string => [
+  one.closedHow === 'made it' && 'Reached',
+  one.done && `${plural(one.done, 'step')} done`,
+  one.added && `${num(one.added)} added`,
+  one.sessions && `${plural(one.sessions, 'focus session')}, ${howLong(Math.max(1, Math.round(one.ms / 60000)))}`,
+  one.logs && plural(one.logs, 'log')
+].filter(Boolean).join(' · ')
+/** How long a goal has gone untouched, to today: "Untouched for 3 weeks"; never touched, since it was set. */
+const untouchedSaid = (one: GoalAttention): string => {
+  const days = Math.max(1, dayjs().startOf('day').diff(dayjs(one.touched ?? one.createdAt).startOf('day'), 'day'))
+  const long = days < 14 ? plural(days, 'day') : days < 60 ? plural(Math.floor(days / 7), 'week') : plural(Math.floor(days / 30), 'month')
+  return one.touched ? `Untouched for ${long}` : `Untouched since you set it, ${long} ago`
+}
+
+/**
+ * Your goals over the span, the left half: the ones that got your time and what each got, from its own logs and its
+ * steps' tasks (main's goals:attention). The right half has the ones that got nothing.
+ */
+function GoalsTouched({ f }: { f: Facts }): React.JSX.Element {
+  const got = f.goals.filter(touchedIn)
+  return (
+    <>
+      <Heading lead title={got.length ? <>{num(got.length)} of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</> : <>None of your {plural(f.goals.length, 'goal')} got your time {spanWord(f)}</>}
+        note="Steps done and added, focus sessions and logs, from each goal and the tasks that are its steps." />
+      {got.length ? (
+        <ol data-wrap-goals-touched className="m-0 my-auto list-none space-y-[0.9em] p-0">
+          {got.slice(0, 5).map((one) => (
+            <li key={one.id} data-wrap-goal={one.id}>
+              <p className="m-0 text-balance" style={ROLE.lead}>{cut(one.title, 70)}</p>
+              <p className="m-0 mt-[0.15em] tabular-nums" style={ROLE.small}>{gotSaid(one)}</p>
+            </li>
+          ))}
+          {got.length > 5 && <li><Note>And {plural(got.length - 5, 'more goal')}.</Note></li>}
+        </ol>
+      ) : <div className="my-auto"><Note>Not a step, a session or a log on any of them.</Note></div>}
+    </>
+  )
+}
+
+/**
+ * The goals that got nothing in the span, set apart and plain, each with how long it has gone untouched and the choice
+ * it asks for (the owner, 6 Dec: "it would force me to decide whether the goal is even worth it"): keep it, or give it up
+ * (Goals' own “Give it up”, with its Undo).
+ */
+function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
+  const none = f.goals.filter((one) => !touchedIn(one))
+  // How each stands now, read live: given up here (or undone from its notice) shows as it is.
+  const live = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'], 'wrap-goals')
+  const [kept, setKept] = useState<string[]>([])
+  const button = 'h-[2em] shrink-0 cursor-pointer rounded-full px-[0.95em] text-[0.8em] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97]'
+  if (!none.length) return <div className="my-auto"><Note>Every goal under way got something {spanWord(f)}.</Note></div>
+  return (
+    <div data-wrap-goals-untouched className="my-auto border-t-[1.5px] pt-[0.9em]" style={{ borderColor: 'var(--wp-rule)' }}>
+      <Label>Untouched {spanWord(f)}</Label>
+      <ol className="m-0 mt-[0.7em] list-none space-y-[1em] p-0">
+        {none.slice(0, 4).map((one) => {
+          const now = live.find((goal) => goal.id === one.id)
+          const gaveUp = now?.closedHow === 'let go'
+          return (
+            <li key={one.id} data-wrap-goal-untouched={one.id}>
+              <p className="m-0 text-balance" style={{ ...ROLE.body, ...(gaveUp ? { color: 'var(--wp-quiet)', textDecoration: 'line-through' } : {}) }}>{cut(one.title, 70)}</p>
+              <p className="m-0 mt-[0.1em]" style={ROLE.small}>{untouchedSaid(one)}</p>
+              <div className="mt-[0.45em] flex items-center gap-[0.5em]">
+                {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : kept.includes(one.id) ? <Note>Kept: still under way.</Note> : <>
+                  <button type="button" data-wrap-goal-keep className={button} style={{ background: 'var(--wp-red)', color: 'white' }}
+                    onClick={() => (chime('tap'), setKept((was) => [...was, one.id]))}>Keep it</button>
+                  <button type="button" data-wrap-goal-give-up className={`${button} border-[1.5px]`} style={{ borderColor: 'var(--wp-rule)' }}
+                    onClick={() => settle(one, 'let go')}>Give it up</button>
+                </>}
+              </div>
+            </li>
+          )
+        })}
+        {none.length > 4 && <li><Note>And {num(none.length - 4)} more, in Goals.</Note></li>}
+      </ol>
+    </div>
+  )
 }
 
 /** A run of days in words, as a task's own span notice says it: "Mon 7 to Sun 13 Dec", or "Mon 28 Dec to Sun 3 Jan". */
@@ -424,8 +512,9 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const [title, setTitle] = useState('')
   const [kept, setKept] = useState<{ name: string; part: string | null } | null>(null)
   // The goals still under way, for "Part of": none chosen until one is picked.
-  const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
-  const open = week ? goals.filter((one) => !one.closedAt) : []
+  // The month's and the year's digest goals first (task-goal.tsx goalsUnderWay): year goal, month goal, week task.
+  const goals = useGoalsUnderWay()
+  const open = week ? goals : []
   const [part, setPart] = useState<string | null>(null)
   const partOf = open.find((one) => one.id === part) ?? null
   const example = f.period === 'week' ? 'Finish chapter three' : f.period === 'month' ? 'Read two books, start to end' : 'Learn to draw a face'
@@ -481,31 +570,18 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   )
 }
 
-/** "Part of:" under the week's answer: one of your goals under way, picked in an island menu, or none (the default). */
+/** "Part of:" under the week's answer: one of your goals under way, picked in the goals' island menu, or none (the default). */
 function PartOf({ goals, part, onPick }: { goals: Item[]; part: Item | null; onPick: (id: string | null) => void }): React.JSX.Element {
   return (
     <div data-wrap-part className="mt-[0.9em] flex min-w-0 items-center gap-[0.3em]" style={ROLE.small}>
       <span className="shrink-0">Part of:</span>
-      <DropdownMenu modal={false} onOpenChange={(on) => on && chime('open')}>
-        <DropdownMenuTrigger asChild>
-          <button type="button" data-wrap-part-pick className="inline-flex min-w-0 cursor-pointer items-center gap-[0.25em] rounded-[0.3em] px-[0.3em] py-[0.1em] underline decoration-current/30 underline-offset-[0.2em] transition-colors hover:bg-current/[0.07] hover:decoration-current/60 data-[state=open]:bg-current/[0.07]"
-            style={{ font: 'inherit', color: 'inherit' }}>
-            <span className="truncate">{part ? part.title : 'No goal'}</span>
-            <ChevronDown className="size-[0.9em] shrink-0 opacity-60" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent data-wrap-part-menu align="start" className="w-72">
-          <DropdownMenuRadioGroup value={part?.id ?? ''} onValueChange={(id) => (chime('tap'), onPick(id || null))}>
-            <div role="group" aria-label="Part of a goal" data-menu-group="Part of a goal">
-              <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">Part of a goal</DropdownMenuLabel>
-              <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
-                <DropdownMenuRadioItem value=""><span className="truncate">No goal</span></DropdownMenuRadioItem>
-                {goals.map((one) => <DropdownMenuRadioItem key={one.id} value={one.id} data-wrap-part-goal={one.id}><span className="truncate">{one.title}</span></DropdownMenuRadioItem>)}
-              </div>
-            </div>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <GoalMenu goals={goals} value={part?.id ?? null} onPick={(goal) => (chime('tap'), onPick(goal?.id ?? null))} tag="wrap-part-menu">
+        <button type="button" data-wrap-part-pick className="inline-flex min-w-0 cursor-pointer items-center gap-[0.25em] rounded-[0.3em] px-[0.3em] py-[0.1em] underline decoration-current/30 underline-offset-[0.2em] transition-colors hover:bg-current/[0.07] hover:decoration-current/60 data-[state=open]:bg-current/[0.07]"
+          style={{ font: 'inherit', color: 'inherit' }}>
+          <span className="truncate">{part ? part.title : 'No goal'}</span>
+          <ChevronDown className="size-[0.9em] shrink-0 opacity-60" />
+        </button>
+      </GoalMenu>
     </div>
   )
 }
@@ -1798,6 +1874,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           rows={rows.map((row) => ({ name: cut(row.name, 60), said: row.did ? `${howLong(row.did)} / ${howLong(row.planned)}` : `0 / ${howLong(row.planned)}` }))} /></Held></div>
       })
     }
+    case 'goals':
+      return sheet({ a: <GoalsTouched f={f} />, b: <GoalsUntouched f={f} /> })
     case 'next':
       return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })
     case 'own':

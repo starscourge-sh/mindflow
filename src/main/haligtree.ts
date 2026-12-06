@@ -1491,6 +1491,9 @@ export function registerHaligtree(): void {
   column('tasks', 'touched text')
   // The goal a task is a step toward (the Week digest's "Part of", 6 Dec): the goal's page lists it under its road.
   column('tasks', 'goal_id text')
+  // When it was made a step on that goal (a digest counts the steps added in its span), and the goal's own reads by it.
+  column('tasks', 'goal_linked_at text')
+  db.exec('create index if not exists tasks_by_goal on tasks(goal_id) where goal_id is not null')
   // One kind of subtask (item 286): every task's steps become light subtasks under it, words, ticks and order kept, and
   // its steps are cleared, in one write. Safe every start: a task whose steps are gone is never read again.
   {
@@ -2487,7 +2490,7 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, (select max(created_at) from glosses where item_id = nuggets.id) as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy`
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy`
   // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
   // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
   const answerOf = (body: string | null, title: string): string =>
@@ -3406,6 +3409,31 @@ export function registerHaligtree(): void {
     return write(done)
   })
   // The tasks that are steps toward it (a task's `goal_id`), out of the Bin, by their first day.
+  // What its steps came to, read from the tasks themselves (no copies kept): each step ticked done, each thought in a
+  // step's Log and each focus session ended on one, newest first, every line named by its task. The goal's page lists
+  // them in its log beside its own logs (the owner, 6 Dec: "task updates are also goal logs").
+  handle('goal:trail', (id: string) => db.prepare(`select * from (
+      select 'done' as kind, t.id || ':done' as id, t.id as taskId, t.title, t.completed_at as at, null as body, null as ms
+        from tasks t where t.goal_id = ?1 and t.status = 'done' and t.completed_at is not null
+      union all select 'thought', g.id, t.id, t.title, g.created_at, g.body, null
+        from glosses g join tasks t on t.id = g.item_id where t.goal_id = ?1 and t.status != 'dropped'
+      union all select 'session', s.id, t.id, t.title, s.ended_at, nullif(trim(coalesce(s.recap, '')), ''), ${sessionMs('s.')}
+        from sessions s join tasks t on t.id = s.task_id where t.goal_id = ?1 and t.status != 'dropped' and s.ended_at is not null and s.abandoned_at is null
+    ) order by at desc limit 500`).all(String(id)))
+  // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it, its own logs and its
+  // steps' work alike, and when it was last touched at all. Under way: not settled, or reached within the span.
+  handle('goals:attention', (from: string, to: string) => db.prepare(`select n.id, n.title, n.goal_at as goalAt, n.created_at as createdAt, n.closed_how as closedHow,
+      (select count(*) from tasks t where t.goal_id = n.id and t.status = 'done' and t.completed_at between ?1 and ?2) as done,
+      (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped' and coalesce(t.goal_linked_at, t.created_at) between ?1 and ?2) as added,
+      (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped') as steps,
+      (select count(*) from sessions s join tasks t on t.id = s.task_id where t.goal_id = n.id and t.status != 'dropped' and s.abandoned_at is null and s.ended_at between ?1 and ?2) as sessions,
+      (select coalesce(sum(${sessionMs('s.')}), 0) from sessions s join tasks t on t.id = s.task_id where t.goal_id = n.id and t.status != 'dropped' and s.abandoned_at is null and s.ended_at between ?1 and ?2) as ms,
+      (select count(*) from glosses g where g.item_id = n.id and g.created_at between ?1 and ?2)
+        + (select count(*) from glosses g join tasks t on t.id = g.item_id where t.goal_id = n.id and t.status != 'dropped' and g.created_at between ?1 and ?2) as logs,
+      ${goalTouched('n.id')} as touched
+    from nuggets n where n.tier = 'goal' and n.archived_at is null and n.created_at <= ?2
+      and (n.closed_at is null or (n.closed_how = 'made it' and n.closed_at between ?1 and ?2))
+    order by n.goal_at is null, n.goal_at, n.created_at`).all(String(from), String(to)))
   handle('goal:steps', (id: string) => db.prepare("select id, title, status, due_at as dueAt, span_end as spanEnd from tasks where goal_id = ? and status != 'dropped' order by due_at is null, due_at, created_at").all(String(id)))
   // Its colour, one of GOAL_COLORS.
   handle('goal:color:set', (id: string, color: string) => {
@@ -4848,6 +4876,9 @@ export function registerHaligtree(): void {
     // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
     const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
     if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) linkTaskPeople(id, patch.title, [], nameWas)
+    // Made a step on another goal: from now (a digest's "steps added"); taken off, no time.
+    if (patch.goal !== undefined && (db.prepare('select goal_id from tasks where id = ?').get(id) as { goal_id: string | null } | undefined)?.goal_id !== patch.goal)
+      db.prepare('update tasks set goal_linked_at = ? where id = ?').run(patch.goal ? now() : null, id)
     for (const [key, column] of Object.entries(TASK_COLUMNS))
       if (patch[key as keyof typeof patch] !== undefined) db.prepare(`update tasks set ${column} = ? where id = ?`).run(patch[key as keyof typeof patch] as string | number | null, id)
     // Important and priority are one thing said two ways: Urgent and High are
@@ -5995,12 +6026,24 @@ function freeGoalColor(): string {
   return [...GOAL_COLORS].sort((a, b) => count(a) - count(b))[0]
 }
 
+/**
+ * When a goal was last worked on, as SQL for the goal whose id is `id`: its own newest log, or the newest thing done on a
+ * task that is a step toward it (made a step, a thought in its log, a focus session ended on it, ticked done). Its
+ * tasks' updates are its logs (the owner, 6 Dec), so a goal worked on only through its tasks is never called untouched.
+ */
+export const goalTouched = (id: string): string => `nullif(max(
+    coalesce((select max(created_at) from glosses where item_id = ${id}), ''),
+    coalesce((select max(coalesce(goal_linked_at, created_at)) from tasks where goal_id = ${id} and status != 'dropped'), ''),
+    coalesce((select max(completed_at) from tasks where goal_id = ${id} and status = 'done'), ''),
+    coalesce((select max(g.created_at) from glosses g join tasks t on t.id = g.item_id where t.goal_id = ${id} and t.status != 'dropped'), ''),
+    coalesce((select max(s.ended_at) from sessions s join tasks t on t.id = s.task_id where t.goal_id = ${id} and t.status != 'dropped' and s.abandoned_at is null), '')), '')`
+
 /** An open goal, as the menu bar, nudges and milestones read it. */
 export type OpenGoal = { id: string; title: string; goalAt: string; goalFrom: string; private: number; createdAt: string; lastLog: string | null; beacon: 'always' | 'sometimes' | 'off' | null }
 /** The goals still open (not settled, not archived), nearest first. */
 export function openGoals(): OpenGoal[] {
   return database().prepare(`select id, title, goal_at as goalAt, goal_from as goalFrom, private, created_at as createdAt, goal_beacon as beacon,
-      (select max(created_at) from glosses where item_id = nuggets.id) as lastLog
+      ${goalTouched('nuggets.id')} as lastLog
     from nuggets where tier = 'goal' and closed_at is null and archived_at is null and goal_at is not null order by goal_at, created_at`).all() as OpenGoal[]
 }
 

@@ -312,6 +312,11 @@ export async function askTaskLinks(): Promise<void> {
   }
 }
 
+/** One thing done on a step toward a goal, named by its task: ticked done, a thought in its Log, a focus session (`ms`, its recap in `body`). */
+export type GoalTrail = { kind: 'done' | 'thought' | 'session'; id: string; taskId: string; title: string; at: string; body: string | null; ms: number | null }
+/** A goal under way in a span and what it got there: steps done and added, sessions and their time, logs; `touched` is its last touch ever. */
+export type GoalAttention = { id: string; title: string; goalAt: string | null; createdAt: string; closedHow: string | null; done: number; added: number; steps: number; sessions: number; ms: number; logs: number; touched: string | null }
+
 /** What a task's save may change. */
 export type TaskPatch = Partial<{ /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
@@ -432,6 +437,10 @@ export const haligtree = {
   reopenQuestion: (id: string, article?: string | null) => call('question:reopen', id, article),
   /** A goal: its name, the day it is for, the day it was set (today if not said) and why it matters. `dropGoal` takes it back. */
   /** The tasks that are steps toward a goal, by their first day. */
+  /** What a goal's steps came to, newest first: each ticked done, each thought in its Log, each focus session (main's `goal:trail`). */
+  goalTrail: (id: string) => call<GoalTrail[]>('goal:trail', id),
+  /** Every goal under way in a span, with what it got in it and when it was last touched (a digest's goals page). */
+  goalsAttention: (from: string, to: string) => call<GoalAttention[]>('goals:attention', from, to),
   goalSteps: (id: string) => call<{ id: string; title: string; status: 'open' | 'done'; dueAt: string | null; spanEnd: string | null }[]>('goal:steps', id),
   newGoal: (title: string, target: string | null, from?: string | null, why?: string | null) => call<string | null>('goal:new', title, target, from, why),
   goalDates: (id: string, dates: { target?: string | null; from?: string }) => call<boolean | null>('goal:dates', id, dates),

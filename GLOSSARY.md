@@ -139,9 +139,16 @@ Code: a row in `glosses` on a question; `addClue`, `cutClue`.
 _Avoid_: note, evidence, gloss
 
 **Goal**:
-A day you are aiming for and the road of days to it, kept in sight by a goal card on the desktop. For bigger things than a task: anything two weeks or shorter is a task over days (the Week digest's answer is one), and a task may be a step on a goal ("Part of:"), listed under the goal's road as its Steps.
-Code: tier `goal`; a task's step link is `tasks.goal_id` (`goal:steps`).
+A day you are aiming for and the road of days to it, kept in sight by a goal card on the desktop. For bigger things than a task: anything two weeks or shorter is a task over days (the Week digest's answer is one). Month and year digests keep a goal for the next span, so a year goal leads to month goals and a month goal to the week's task.
+Reached ("Made it", "Cross it off") from anywhere, confetti falls over the screen once.
+Code: tier `goal`; confetti `confetti.tsx`, played in the glow window on main's `haligtree:goal-made`.
 _Avoid_: target, objective, milestone (a milestone is a step on a goal's road)
+
+**Step** (on a goal):
+A task that is part of a goal, picked in the task's "Goal" row, its menu's "Part of a goal", or the Week digest's "Part of:". Listed under the goal's road as its Steps ("3 steps, 1 done"). What is done on a step (ticked done, a thought in its Log, a focus session) is one of the goal's logs too, named by its task, and counts as the goal being touched; a digest's "Your goals" page counts it ("2 steps done · 1 added").
+Untouched: a goal with nothing done on it or its steps in a span; the page says for how long ("Untouched for 3 weeks") and asks "Keep it" or "Give it up".
+Code: `tasks.goal_id`, `goal_linked_at`; `goal:steps`, `goal:trail`, `goals:attention`; `task-goal.tsx`.
+Not: a subtask (a step is a whole task of its own), nor the old checklist steps inside a task.
 
 **Log**:
 One dated line kept against a goal or a task: what you did, where it stands, what you think. All of them are its logs ("2 logs", "kept with its logs"); one is taken off with "Remove the log".
@@ -202,7 +209,7 @@ _Avoid_: flashcard, item
 ## Tasks
 
 **Task**:
-Something to do, with an optional day, time, length, priority and steps. Made in quick capture, in Today, from a note's line, or from captures. One not done yet is Open (Everything's chips: Open, Done, Both); counts say "6 open · 1 done".
+Something to do, with an optional day, time, length, priority and subtasks; it may be a Step on a goal. Made in quick capture, in Today, from a note's line, or from captures. One not done yet is Open (Everything's chips: Open, Done, Both); counts say "6 open · 1 done".
 Code: `tasks` table.
 _Avoid_: todo, to-do, action, "To do" (as the state or a count)
 

@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
 import { FloatingSwitch, TabChips } from './tab-chips'
+import { TaskGoal, goalMenuItem } from './task-goal'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
@@ -875,7 +876,7 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
-    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
+    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), goalMenuItem(task), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
     ...leaving
   ]
 }
@@ -2807,6 +2808,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         <TaskLog taskId={task.id} />
         {/* Where it lives, Todoist's project: a press opens the one picker to move it. */}
         <TaskProject task={task} />
+        {/* The goal it is a step toward (task-goal.tsx): its work is that goal's log. */}
+        <TaskGoal task={task} />
         {/* When you mean to do it, Todoist's date: the day it shows on. */}
         <Island compact title="Scheduled">
           {/* Equal columns that may shrink: a narrow panel squeezes the words rather than pushing a button past its edge.
