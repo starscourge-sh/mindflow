@@ -151,7 +151,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   }
   // Picked with others: a press with ⌘ or ⇧ picks rather than opens.
   const pick = (id: string, event: React.MouseEvent): boolean => {
-    if (!event.metaKey && !event.shiftKey) return (picked.length > 0 && setPicked([]), false)
+    if ((!event.metaKey && !event.shiftKey) || event.altKey) return (picked.length > 0 && setPicked([]), false)
     chime('tick')
     if (event.shiftKey && last.current) {
       const [a, b] = [keys.indexOf(last.current), keys.indexOf(id)].sort((x, y) => x - y)

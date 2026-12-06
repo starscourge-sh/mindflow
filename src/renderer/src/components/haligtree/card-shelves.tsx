@@ -131,7 +131,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, s
   return (
     <div ref={lean.ref} {...lean.handlers} data-pick={`nugget:${card.id}`} tabIndex={0} role="button" aria-selected={picked} aria-label={card.prompt} data-turned={over || undefined} data-set-aside={card.paused ? '' : undefined}
       className="mf-lean min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && (event.stopPropagation(), onPick(event))}>
+      onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}
         front={face('front', <>
           <div className={`font-heading font-semibold leading-[1.15] text-pretty text-foreground ${size === 'lg' ? 'text-2xl line-clamp-5' : size === 'sm' ? 'text-sm line-clamp-4' : 'text-[1.05rem] line-clamp-4'}`}>{question}</div>

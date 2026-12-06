@@ -182,7 +182,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
         <RowMenu items={() => menuOf(task)}>
           <div role="button" tabIndex={-1} data-fit-row={task.id} data-fit-at={here || undefined} data-picked={live.includes(task.id) || undefined}
             onMouseMove={(event) => realMove(event) && index !== at && setAt(index)}
-            onClick={(event) => (event.shiftKey || event.metaKey ? toggle(task.id) : begin(task))}
+            onClick={(event) => ((event.shiftKey || event.metaKey) && !event.altKey ? toggle(task.id) : begin(task))}
             className={`group/fit flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 ${live.includes(task.id) ? PICKED_ROW : here ? 'bg-accent' : ''}`}>
             <Tip label={`${quad.title}: ${quad.said.split('.')[0].toLowerCase()}`}>
               <span role="img" aria-label={quad.title} data-quad={quad.id} className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--tt-color-text-${quad.tint})` }} />

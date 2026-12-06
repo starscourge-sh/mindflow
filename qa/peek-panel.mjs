@@ -97,6 +97,17 @@ try {
   await h.click(`${PANEL} [data-over-tab]`); await wait(1400)
   check('“Open in a new tab” moves it to a new tab, open on the task, and the panel goes', (await open()) === 0 && (await h.locator('[data-tab]').count()) === tabs + 1 && (await inPage()).includes(task), JSON.stringify({ tabs: await h.locator('[data-tab]').count(), page: await inPage() }))
 
+  // The owner, 6 Dec ("'shift+opt+click'...?", a screenshot of Home with "4 selected"): ⇧⌥-click on a card in Home's
+  // "What you opened lately" picked it, as ⇧-click picks, instead of opening it over the page.
+  await h.keyboard.press('Escape'); await wait(400)
+  await c.go('home'); await wait(1200)
+  const tile = h.locator('[data-page="home"] button[data-drag-open^="article:"]').first()
+  const tileId = (await tile.getAttribute('data-drag-open'))?.split(':')[1]
+  await tile.click({ modifiers: ['Shift', 'Alt'] }); await wait(1200)
+  const pickedNow = await h.locator('[data-picked]').count()
+  check('⇧⌥-click on a card on Home opens it over the page, and picks nothing', (await inPanel()) === tileId && pickedNow === 0, JSON.stringify({ inPanel: await inPanel(), tileId, pickedNow }))
+  await h.keyboard.press('Escape'); await wait(400)
+
   check('no page errors', !errors.filter((one) => !/ResizeObserver|net::|ERR_/.test(one)).length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.stack)

@@ -53,7 +53,8 @@ export function usePicking(order: string[], chosen: string[], setChosen: (ids: s
   }
   const click: Picking['click'] = (event, id) => {
     if (event.metaKey && !event.altKey) return (toggle(id), true)
-    if (event.shiftKey) return (run(undefined, id), true)
+    // ⇧⌥-click is not a pick: it opens the row over the page (lib/over-page.ts).
+    if (event.shiftKey && !event.altKey) return (run(undefined, id), true)
     anchor.current = id
     base.current = []
     if (now.current.chosen.length) now.current.setChosen([])

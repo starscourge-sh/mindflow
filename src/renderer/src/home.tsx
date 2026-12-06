@@ -162,7 +162,7 @@ import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
 import { PdfReader, articlePlaceLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { OverPage } from '@/components/haligtree/over-page'
-import { openOver, overTakes } from '@/lib/over-page'
+import { fitsOver, openOver, overTakes } from '@/lib/over-page'
 import { BinView } from '@/components/haligtree/bin-view'
 import { CloseDaySheet, openCloseDay } from '@/components/haligtree/close-day'
 import { SortSheet } from '@/components/haligtree/sort-out'
@@ -1949,6 +1949,10 @@ export function Home(): React.JSX.Element {
     openedFrom.current = null
     // Which way it goes is read from the click itself, before any wait.
     const how = takeClick()
+    // ⇧⌥-click: over the page, whatever was pressed (a card on Home, a row, a link), as openAside does for those that
+    // open themselves: a Home card took it as ⌥-click, to the side (the owner, 6 Dec: "'shift+opt+click'...?").
+    const pressed = how === 'aside' && fitsOver(type) ? takeOver() : null
+    if (pressed) return openOver(type, id, pressed.closest('[data-id], [data-note], [data-drag-open], a, button, [role="button"]') ?? pressed)
     // A task opens in the list that holds it (Today, Routines, Later), so its row is there beside it; Upcoming when it is not known yet.
     // Opened from under its folder in the sidebar: in that folder's page, so ↓↑ step through what it holds, as a press
     // on its row there does (a gem went to Gems and stepped through all 122).

@@ -273,7 +273,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     }
     return (
       <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={chosen.includes(key) || undefined} data-cursor={index === cursor || undefined}
-        onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
+        onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         // Pointed at, its words end short of "Bring back", never under it (a narrow list beside the open one).
         className={cn('group/arch relative rounded-md [&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
         <EntryRow entry={entry} open={one.id === openId} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
