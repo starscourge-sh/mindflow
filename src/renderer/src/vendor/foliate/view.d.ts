@@ -12,6 +12,9 @@ export type Book = {
   pageList?: TocItem[]
   sections: { id: string; linear?: string; size: number; cfi?: string }[]
   getCover?: () => Promise<Blob | null>
+  /** The book's landmarks (its nav's, or an EPUB 2 guide's): `type` holds words such as "cover" or "toc". */
+  landmarks?: { type: string[]; href: string }[]
+  resolveHref?: (href: string) => { index: number } | null
 }
 
 export type Relocated = {

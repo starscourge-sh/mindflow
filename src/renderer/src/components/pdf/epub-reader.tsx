@@ -95,8 +95,10 @@ const plainColour = (css: string): string => {
 
 /**
  * The book's own styles tamed to the reader's: its paper and ink, the chosen face, size and line spacing, and a
- * picture that stands alone kept on a page of its own, its box never wider than the page (a book that sets a plate's
- * box to 600px laid the next page's words over it). The book's own colours (its links, a box's frame) stay as it set
+ * picture that stands alone centred, its box never wider than the page (a book that sets a plate's box to 600px laid
+ * the next page's words over it). It stays in the flow of the words, as Apple Books sets it: forced onto a page of its
+ * own, every worked line of a maths book (each a picture) took a page, its heading left alone on the page before.
+ * A picture too tall for what is left of a page goes on to the next whole (pictures never break). The book's own colours (its links, a box's frame) stay as it set
  * them, put right after it loads only where they cannot be read on the chosen page (`tameColours`).
  */
 function bookCss(reading: Reading, look: keyof typeof PAGE_COLOURS): string {
@@ -111,7 +113,7 @@ ${font ? `body, body :is(p, div, span, li, blockquote, dd, dt, td, th, h1, h2, h
 p, li, blockquote, dd { line-height: ${height} !important; hyphens: auto; }
 a, a:link, a:visited { text-decoration-thickness: 1px; }
 pre { white-space: pre-wrap !important; }
-:is(div, p, figure):has(> :is(img, svg):only-child) { break-before: column; break-after: column; text-align: center; }
+:is(div, p, figure):has(> :is(img, svg):only-child) { text-align: center; }
 :is(div, figure):has(img, svg) { max-width: 100% !important; box-sizing: border-box; }
 aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rearnote"] { display: none; }
 ::selection { background: color-mix(in srgb, ${plainColour("var(--tt-brand-color-500)")} 30%, transparent); }
@@ -577,13 +579,27 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     r.pageMarks = (index) => (count.cols[index] ? firsts[index] : undefined)
     r.remark()
   }, [ready, count])
+  // The contents entry you are in. An entry for the cover names the cover's page alone: the pages after it and before
+  // the next entry (a publisher's sign-up page, the title page) said "Cover" in the bar and lit the Cover row.
+  const tocItem = useMemo(() => {
+    const item = here?.tocItem
+    const book = view.current?.book
+    if (!item || !book?.resolveHref) return item ?? null
+    const at = book.resolveHref(item.href)?.index
+    if (at == null || at === here?.section?.current) return item
+    const cover = /^\s*(front\s+)?cover\s*$/i.test(item.label ?? "")
+      || !!book.landmarks?.some((one) => one.type.includes("cover") && book.resolveHref?.(one.href)?.index === at)
+    return cover ? null : item
+  }, [here?.tocItem, here?.section?.current])
   const hereAt = useMemo(() => {
-    const href = here?.tocItem?.href
+    const href = tocItem?.href
     const exact = href ? contents.findIndex((one) => one.href === href) : -1
+    // Past the cover and before the next entry: no row is the one you are in.
+    if (here?.tocItem && !tocItem) return -1
     return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
-  }, [here?.tocItem?.href, contents, page])
+  }, [tocItem, here?.tocItem, contents, page])
   // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
-  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(here?.tocItem?.label?.trim() ?? ""))
+  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(tocItem?.label?.trim() ?? ""))
 
   // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
   const placeNow = useRef(onPlace)
