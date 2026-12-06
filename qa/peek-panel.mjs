@@ -130,6 +130,19 @@ try {
   await menuClose(); await wait(500)
   check('⌘W asks first, then closes the panel and leaves the tab under it open', askedW && (await open()) === 0 && (await h.locator('[data-tab]').count()) === tabsBefore, JSON.stringify({ askedW, reopened, tabsAfterX, open: await open(), tabsBefore, tabs: await h.locator('[data-tab]').count() }))
 
+  // The owner, 6 Dec ("why do i have to keep complaininng about the inability to open little hali on the home page"):
+  // a force click on a Home card opened nothing. The press goes down, main says it was a force click (as the Mac's
+  // pressure events make it say), the button comes up: the card opens over the page, and Home stays under it.
+  const box = await tile.boundingBox()
+  await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await h.mouse.down()
+  await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => !one.isDestroyed() && /home\.html/.test(one.webContents.getURL()))?.webContents.send('force:click'))
+  await wait(150)
+  await h.mouse.up(); await wait(1200)
+  const homeStill = await h.locator('[data-page="home"]').count()
+  check('A force click on a Home card opens it over the page, and Home stays under it', (await inPanel()) === tileId && homeStill > 0, JSON.stringify({ inPanel: await inPanel(), tileId, homeStill }))
+  await h.keyboard.press('Escape'); await wait(400)
+
   check('no page errors', !errors.filter((one) => !/ResizeObserver|net::|ERR_/.test(one)).length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.stack)

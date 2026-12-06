@@ -67,8 +67,6 @@ export function watchForce(listen: (windowNumber: number) => void): void {
   if (!forceListeners.length) forcer((number) => forceListeners.forEach((one) => one(number)))
   forceListeners.push(listen)
 }
-/** FORCE-DIAG (6 Dec): whether the native force watcher loaded. */
-export const forceReady = (): boolean => (load(), !!forcer)
 export function claimForce(on: boolean): void {
   load()
   claimer?.(on)

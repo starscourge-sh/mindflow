@@ -259,24 +259,40 @@ export function OverPage({ nameOf, openMain }: {
     let down: ReturnType<typeof rowThing> = null
     let claimed = false
     let forced = false
-    let pressedOn = ''
+    // A card that opens its thing in its own way (Home's tiles and covers, a shelf's book: data-drag-open) and opens
+    // over the page on ⇧⌥-click: a force click on it is that ⇧⌥-click, so the two never differ (the owner, 6 Dec: "why
+    // do i have to keep complaininng about the inability to open little hali on the home page").
+    let card: Element | null = null
+    let at = { clientX: 0, clientY: 0 }
     const plain = (event: PointerEvent): void => {
+      if (!event.isTrusted) return
       forced = false
-      // FORCE-DIAG (6 Dec, to remove): what the press went down on, for the log main keeps.
-      const at = event.target instanceof Element ? event.target : null
-      pressedOn = at ? `${at.tagName.toLowerCase()}${at.className && typeof at.className === 'string' ? '.' + at.className.split(' ').slice(0, 3).join('.') : ''} in ${[...(at.closest('[data-page]')?.getAttributeNames() ?? [])].filter((n) => n.startsWith('data-')).map((n) => `${n}=${at.closest('[data-page]')?.getAttribute(n)}`).join(' ')}` : 'nothing'
-      down = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey ? rowThing(event.target) : null
-      if (!!down !== claimed) window.api.claimForce?.((claimed = !!down))
+      const bare = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
+      down = bare ? rowThing(event.target) : null
+      card = bare && !down && event.target instanceof Element && !event.target.closest('[role="dialog"]') ? event.target.closest('[data-drag-open]') : null
+      if (card && !fitsOver(card.getAttribute('data-drag-open')?.split(':')[0] ?? '')) card = null
+      at = { clientX: event.clientX, clientY: event.clientY }
+      const claim = !!down || !!card
+      if (claim !== claimed) window.api.claimForce?.((claimed = claim))
     }
     const eat = (event: MouseEvent): void => {
-      if (!forced) return
+      if (!forced || !event.isTrusted) return
       forced = false
       event.preventDefault()
       event.stopPropagation()
     }
     const off = window.api.onForceClick?.(() => {
       const found = down
-      console.info(`FORCE-DIAG page heard it: ${found ? `${found.type}:${found.id} connected=${found.row.isConnected}` : 'no thing found'}; pressed on ${pressedOn}`)
+      if (!found && card?.isConnected) {
+        const press = { bubbles: true, cancelable: true, composed: true, button: 0, shiftKey: true, altKey: true, ...at }
+        const on = card
+        on.dispatchEvent(new PointerEvent('pointerdown', press))
+        on.dispatchEvent(new MouseEvent('mousedown', press))
+        on.dispatchEvent(new MouseEvent('mouseup', press))
+        on.dispatchEvent(new MouseEvent('click', press))
+        forced = true
+        return
+      }
       if (!found || !found.row.isConnected) return
       forced = true
       if (found.link && found.type === 'capture') return follow(found.id, (type, id) => openOver(type, id, found.row))

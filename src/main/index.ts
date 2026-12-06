@@ -39,7 +39,7 @@ import { app, shell, BrowserWindow, ClipboardItem, dialog, globalShortcut, ipcMa
 
 import { createHash, randomUUID } from 'crypto'
 import { execFile } from 'child_process'
-import { appendFileSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
 import { catchFreezes } from './freeze-catch'
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'fs/promises'
 import { convertOnMac, MAC_CONVERTS } from './mac-convert'
@@ -111,7 +111,7 @@ import { registerStudyAi, registerUnderstand } from './understand'
 import { registerServices, whenFilesSent } from './services'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { glassShapes, nonActivating, registerGlass, claimForce, forceReady, stationary, watchForce, watchScroll } from './glass'
+import { glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
@@ -2919,16 +2919,10 @@ function makeHome(): BrowserWindow {
   })
   // A force click on a thing opens it over the page (over-page.tsx), as Safari's opens a link's preview. The page
   // hears no force click, so the Mac's pressure events say it (native/glass.mm).
-  // FORCE-DIAG (6 Dec, to remove): a force click never reached the page in the owner's dev app; each one heard is
-  // written down, with the window it came from, until the cause is found.
-  const forceLog = (line: string): void => { try { appendFileSync(join(app.getPath('logs'), 'force-click.log'), `${new Date().toISOString()} ${line}\n`) } catch { /* only a note */ } }
-  forceLog(`watching the main window, number ${number}, native watcher ${forceReady() ? 'loaded' : 'MISSING'}`)
   // Sent when the press is in this window: by its number, or, when the Mac gives a pressure event no window (0), by
   // this window being the one in front, so a missing number never drops the press.
-  sideways.webContents.on('console-message', (details) => { if (details.message.startsWith('FORCE-DIAG')) forceLog(details.message) })
   watchForce((windowNumber) => {
     const here = !sideways.isDestroyed() && (windowNumber === number || (!windowNumber && sideways.isFocused()))
-    forceLog(`force click in window ${windowNumber} (main window ${number}, in front: ${!sideways.isDestroyed() && sideways.isFocused()}): ${here ? 'sent to the page' : 'not sent'}`)
     if (here) sideways.webContents.send('force:click')
   })
   // Its place said again once made: a window made before it is shown can be
