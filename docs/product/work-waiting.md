@@ -446,6 +446,12 @@ work) · **needs your OK** · **on ice**.
     big card with a picture. Every link in a task or subtask name drawn one way (the chip, its page's name, never the
     raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
 
+46. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
+    pops back in" (the owner, 7 Dec, 22:58, Today, Sort: Your order, ticked hidden, subtasks of "solo founder playbook
+    prep"). The ticked subtasks still show, struck through, under their parent in the list. Ticked subtasks should go
+    and stay gone, like ticked tasks, when the sort's setting hides them; check by ticking a subtask in the list and in
+    the task's Subtasks, with 50 ms frames, nothing coming back after.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
