@@ -431,14 +431,13 @@ work) · **needs your OK** · **on ice**.
     stays a choice, never a reflex; said in the session's log. Goes with the earlier ask for a stricter whitelist mode
     (only the sites a session names, everything else blocked): one "Sites" control serves both.
 
-44. "something seems inconsistent here" (the owner, 7 Dec, 21:53, Goals beside Settings › Appearance, dark, the
-    Lightsaber progress bar chosen). Read from the shot:
-    - The saber is a different colour on each goal (orange, then white-blue) and green-yellow in Settings' sample: one
-      blade colour, or the goal's own colour said plainly in Settings' sample too.
-    - "Needs you now" goals draw the bar; "Further off" goals draw none: the same goal kind, two looks.
-    - "Log progress" is a button on a card and "log progress", lower case and underlined, a link in a row.
-    - "24 days left" is orange and "389 days left" white, with nothing saying why (nearest is not urgent at 24 days).
-    One look per thing across both parts, checked beside Settings' sample, light and dark.
+44. "something seems inconsistent here" / "no, session pills for some reason dont have saber as option" (the owner,
+    7 Dec, 21:53, Settings › Appearance). Progress bars offer Plain line, Plain bar, Lightsaber and Dino run; the
+    Session bubble offers Circle, Runner and Runner as progress. The runner is in both, the saber only in one. Add
+    "Lightsaber" to the Session bubble: the blade filling as the session's time goes, in the bubble's own size, beside
+    the others with its live sample; check it running, on a break and at time up, light and dark.
+    (Also seen in the same shot, smaller: on Goals the saber's colour differs per goal and from Settings' sample;
+    "Further off" goals draw no bar; "Log progress" is a button on cards and an underlined link in rows.)
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
