@@ -462,6 +462,17 @@ work) · **needs your OK** · **on ice**.
     three places (powers.ts "Send to Haligtree, from any app", Finder's line, the site's "One key, from any app"):
     none may stay until it works.
 
+48. A task's notes become their own note when it is done (the owner, 7 Dec, 23:36: "sometimes the easy thing is to
+    just start adding to the task notes itself during the sessions instead of always navigating to an external note.
+    this poses an issue though, when done, the artifact now lives in the task but should rather be its own final
+    artifact note or something"; "add to list" after the plan below). Writing in the task stays the easy place while
+    working. At its finish (ticked, or "End, and the task is done"), a task whose notes hold real writing (more than a
+    line or two, or pictures and links) is asked one thing: "Keep what you wrote as a note". One click makes a note of
+    them, named after the task, in its project's folder, saying which task it came from; the done task keeps a link
+    to that note. Not "Turn back into a note" (tasks-view.tsx), which turns the whole task into a note and loses it,
+    its sessions and its focus time. A task with a line of notes is never asked. Check by finishing a task with long
+    notes from the list, the details and a session's end, and one with a line.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
