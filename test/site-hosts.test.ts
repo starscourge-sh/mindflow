@@ -3,7 +3,7 @@
 // in a browser is matched to it, subdomains and all, but never a lookalike.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedSite, hostOf, siteSaid, sitesIn, withSite } from '../src/main/site-hosts.ts'
+import { blockedSite, hostOf, letThrough, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
 
 test('a typed site becomes its host', () => {
   assert.equal(hostOf('https://www.YouTube.com/watch?v=1'), 'youtube.com')
@@ -56,4 +56,19 @@ test('adding a site keeps the list tidy', () => {
 test('x.com is said as Twitter wherever a site is named, and a lookalike is not', () => {
   for (const one of ['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'X (formerly Twitter)']) assert.equal(siteSaid(one), 'Twitter', one)
   for (const [one, said] of [['netflix.com', 'netflix.com'], ['www.youtube.com', 'youtube.com'], ['box.com', 'box.com'], ['x.company.com', 'x.company.com']]) assert.equal(siteSaid(one), said, one)
+})
+
+// The owner, 7 Dec: a task that needs Twitter (studying their bookmarks) while Twitter is blocked. Its session lets its
+// own sites through, whether the list names them alone, in a collection, or with "Block the big three"; nothing else.
+test('a task lets its own sites through, and only those', () => {
+  const list = ['@social', 'youtube.com', 'x.com', 'news.ycombinator.com']
+  const through = letThrough(list, throughOf('x.com  x.com reddit.com'))
+  assert.equal(blockedSite('https://x.com/i/bookmarks', through), null)
+  assert.equal(blockedSite('https://mobile.x.com/home', through), null)
+  assert.equal(blockedSite('https://www.reddit.com/r/macapps', through), null)
+  assert.equal(blockedSite('https://www.youtube.com/watch?v=1', through), 'youtube.com')
+  assert.equal(blockedSite('https://instagram.com', through), 'instagram.com')
+  assert.equal(withThrough('x.com', 'x.com'), 'x.com')
+  assert.equal(withThrough(null, 'reddit.com'), 'reddit.com')
+  assert.deepEqual(letThrough(list, []), list)
 })

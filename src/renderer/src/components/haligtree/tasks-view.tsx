@@ -72,6 +72,7 @@ import { stickOnDesktop } from './sticky-note'
 import { TaskLog } from './task-log'
 import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
 import { SiteBlockField } from './site-block-field'
+import { TaskSites } from './task-sites'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
 import { dated, dayjs, dayKey, num, plural, startOfDay } from '../../../../main/dates'
@@ -2911,6 +2912,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
             </Tip>
           )}
         </Island>
+        {/* The sites its sessions let through, with the blocker on (task-sites.tsx). */}
+        {settings?.siteBlock && focusTools && task.status === 'open' && <TaskSites task={task} settings={settings} />}
         {/* The rest of what a task can carry, each one row like the rest. */}
         <Island compact title="Details">
           <BlockedBy task={task} onOpen={onOpen} />

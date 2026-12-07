@@ -107,3 +107,12 @@ export function withSite(list: readonly string[], site: string): string[] {
   if (list.includes(`-${site}`)) return list.filter((one) => one !== `-${site}`)
   return sitesIn(list).includes(site) ? [...list] : [...list, site]
 }
+
+/** A task's sites let through while a session runs on it (the owner, 7 Dec, studying their Twitter bookmarks for a
+ * task with Twitter blocked): kept on the task as sites with spaces between ("x.com reddit.com"). */
+export const throughOf = (kept: string | null | undefined): string[] => [...new Set(String(kept ?? '').split(/\s+/).filter(Boolean))]
+/** The task's sites added to what it keeps, once each, as it keeps them. */
+export const withThrough = (kept: string | null | undefined, site: string): string => [...new Set([...throughOf(kept), site])].join(' ')
+/** The block list for a session on a task: its sites let through, whether named alone or in a collection. */
+export const letThrough = (list: readonly string[], through: readonly string[]): string[] =>
+  through.length ? [...list.filter((entry) => !through.includes(entry)), ...through.filter((site) => !list.includes(`-${site}`)).map((site) => `-${site}`)] : [...list]

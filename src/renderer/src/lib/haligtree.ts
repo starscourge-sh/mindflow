@@ -187,6 +187,8 @@ export type Task = {
   getReady?: number | null
   /** Its last day when it runs over days (item 307: "monday to friday"), as "2026-12-11"; its first is `dueAt`'s day. */
   spanEnd?: string | null
+  /** Sites let through while a session runs on it, spaces between ("x.com reddit.com"): site-hosts.ts throughOf. */
+  sitesThrough?: string | null
   /** The days a running task was touched on (a JSON list of "2026-12-02"), each a dot on its bar. */
   touched?: string | null
   /** The goal it is a step toward: listed on that goal's page under its road. */
@@ -318,7 +320,7 @@ export type GoalTrail = { kind: 'done' | 'thought' | 'session'; id: string; task
 export type GoalAttention = { id: string; title: string; goalAt: string | null; createdAt: string; closedHow: string | null; done: number; added: number; steps: number; sessions: number; ms: number; logs: number; touched: string | null }
 
 /** What a task's save may change. */
-export type TaskPatch = Partial<{ /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
+export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */
