@@ -439,6 +439,13 @@ work) · **needs your OK** · **on ice**.
     (Also seen in the same shot, smaller: on Goals the saber's colour differs per goal and from Settings' sample;
     "Further off" goals draw no bar; "Log progress" is a button on cards and an underlined link in rows.)
 
+45. "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
+    requests from woday comments https://www.woday.app/roadmap" under "solo founder playbook prep"). One subtask shows
+    two links two ways: woday's address raw in its name (in the list and again in the task's Subtasks), and its X link
+    as a chip ("Solt Wagner (@soltwa...") in its small line. A third look in the same view: the task's own X link is a
+    big card with a picture. Every link in a task or subtask name drawn one way (the chip, its page's name, never the
+    raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
