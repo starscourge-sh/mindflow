@@ -155,7 +155,7 @@ work) · **needs your OK** · **on ice**.
        menu), or name the difference.
     f. The link menu (right-click "@Tasks, said in plain words": Link to a note, then Open, Open in a new tab, Open to the
        side, Open in a new window, Open in a small window, Add to queue, Read next, Copy link, Edit link text, Remove link,
-       Note Link ›): "menus rarely need to be this thick". Thirteen rows in one flat list, no islands; fold the five ways
+       Note Link ›): "menus rarely need to be this thick". Eleven rows in one flat list, no islands; fold the five ways
        to open into one group or a submenu, and cut what is rarely used. Ties to the menu pass and item 6.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
