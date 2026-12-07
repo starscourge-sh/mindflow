@@ -301,6 +301,15 @@ work) · **needs your OK** · **on ice**.
     the same size, then decide where else it belongs (buttons, cards, the islands). A squircle looks smaller than a
     circle arc of the same radius, so each radius is checked by eye, not copied.
 
+29. "these screens confuse me because im done, but then it makes me feel like there is no straightforward way of being
+    done and dismissing. i click skip recap and 'x' but there is another question after that" / "this experience can
+    be made friendlier" (the owner, 7 Dec, two shots: the notice "Left out, not counted · Your focus time is as it was ·
+    Undo", then the pill "Where do you pick up next time? ×"). Ending a focus session asks again after each dismissal:
+    recap, then "skip recap" or ×, then a notice, then "where do you pick up next time?". One clear way out: a single
+    end screen holding everything still asked (recap and next step together, both optional), one "Done" that closes
+    all of it, and × or Esc meaning the same "Done", never a new question. "Left out, not counted" only when the
+    person asked to throw the session away, in plain words.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
