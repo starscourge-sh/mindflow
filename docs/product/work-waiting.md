@@ -452,6 +452,16 @@ work) · **needs your OK** · **on ice**.
     and stay gone, like ticked tasks, when the sort's setting hides them; check by ticking a subtask in the list and in
     the task's Subtasks, with 50 ms frames, nothing coming back after.
 
+47. "Send to Haligtree" does not work, from any app (the owner, 7 Dec, 23:17: "i've never seen it work though? ...
+    it does not work ... i dont think it was ever tested"). In Dia, words picked, right-click › Services › "Send to
+    Haligtree": the quick capture box opens empty and nothing lands (the Inbox's newest is 2 h old). Never tested end
+    to end: no probe sends words through it; qa/media-add.mjs only calls Finder's file path straight in main
+    (servicesSendFiles), past the real Services menu. Find why the words are lost (native/services.mm, src/main/
+    services.ts, captures.ts), then prove it by hand-off in the built app: words from a browser and from TextEdit
+    land as a quote with where they came from, and a file from Finder lands in Media. The app also promises it in
+    three places (powers.ts "Send to Haligtree, from any app", Finder's line, the site's "One key, from any app"):
+    none may stay until it works.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
