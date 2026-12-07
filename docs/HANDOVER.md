@@ -9,6 +9,20 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 7 Dec 2026 (evening)
+
+- Work is paused by the owner: their bug reports go into `docs/product/work-waiting.md` ("Caught while paused", items
+  1 to 32); nothing is fixed unless they ask for that one. Done on request today: the sandbox opening on old books (a
+  nested transaction), the gem page's five-line room, corners, and item 32.
+- Corners are Apple's continuous ones app-wide (main.css, end: `corner-shape: superellipse(1.4)` at zero weight,
+  `--radius` 0.8rem). `rounded-full` and 999px radii stay round. A clipping box holding a `.mf-blur-edge` keeps
+  round corners: Chromium drops the blur's mask under a continuous corner's clip (it showed as a hard square on Home).
+  Watch for the same hard edge under any other mask or backdrop blur inside a rounded clipping box.
+- Crumpled paper was tried and taken out (79ddd06d5). The owner's real book still has `paper: crumpled` saved; it
+  draws as Plain.
+- Quick capture's ⌘K now searches inside the card and opens the note there (qa/box-any-note.mjs); ⌘O is the way to
+  the main window. Not yet checked: Vim in the small window, and reopening where it was left.
+
 ## State on 6 Dec 2026 (night)
 
 Since the evening: the digest paper's creases softened and grained (e38d1adcb); the panel over the page closes on
