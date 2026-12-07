@@ -421,6 +421,16 @@ work) · **needs your OK** · **on ice**.
     while the others sit inside with room. Each choice gets the same inset on every side, the picked one included;
     check whether today's continuous corners (main.css, end) made the picked fill's corner and the island's disagree.
 
+43. Sites per task (the owner, 7 Dec, 21:10: focusing on "solo founder playbook prep", whose description holds an X
+    post, and Forge's page says "Twitter is blocked until 09:35 PM"): "here is an issue, im doing a task that literally
+    requires me to study my twitter bookmarks ... so i think that site blocker needs to be on the task as well".
+    To build: a task's Details get "Sites" (under When or Reminder): sites let through while a session runs on this
+    task, and, the other way, extra sites blocked for it. Offered on its own: a site linked in the task (the X card
+    here) is suggested as "Let x.com through for this task?" the first time a session starts on it. The blocked page
+    gets a deliberate way out for the task in hand: "Let it through for this task", behind a short wait (5 s) so it
+    stays a choice, never a reflex; said in the session's log. Goes with the earlier ask for a stricter whitelist mode
+    (only the sites a session names, everything else blocked): one "Sites" control serves both.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
