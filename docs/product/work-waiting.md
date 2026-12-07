@@ -324,6 +324,20 @@ work) · **needs your OK** · **on ice**.
     by default, so "Done" alone keeps the task open for the next session). Also "Finished it" in the pill's right-click
     menu any time, for the person who knows mid-block. Ticking it closes the task with its sound, and "Undo" in the notice.
 
+32. Any note, in the small window (the owner, 7 Dec, 19:00, with a shot of Raycast Notes' own note finder): "one of
+    the driving reasons that started me building hali is that i really loved obsidian and raycast but i hated that it
+    was not one tool ... id quickly take notes or even reference some previous/prepared notes on raycast but eventually
+    ... copy it to obsidian and the whole process was clunky ... i can use vim on obsidian but not on raycast notes" /
+    "if i took a note, even if its not recent, i feel i should be able to quickly reopen it, add to it and close,
+    without having to ... move to the big app to do something that should be possible from a small window wherever i
+    am already" / "at the moment for example if i hit cmd+k it opens big hali and then the menu".
+    To build: in quick capture, ⌘K opens a finder inside the small window itself (as Raycast's "Search for notes…"
+    does), over every note in the book, not only recent captures: newest first, typing narrows by title and words,
+    ↑↓ and ↵, Esc back to the note. ↵ opens that note in the small window, as itself (not a copy), with the same
+    editor as the big app (Vim, slash commands, its blocks); typing saves as everywhere; Esc or the shortcut puts the
+    window away, and the next opening starts where the person left off. Opening the big app stays one deliberate key
+    away. Check against the variant-parity rule: the note edited small must come out the same as edited big.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
