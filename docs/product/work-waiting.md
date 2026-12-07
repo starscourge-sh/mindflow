@@ -223,6 +223,19 @@ work) · **needs your OK** · **on ice**.
     Walk every page of the digest, both themes, and list the rest before fixing (the digest references in
     Studio/research/digest-refs-29nov apply).
 
+20. "im seeing the 'R' being cutoff there" (the owner, 7 Dec): in "said by [R] Ralph Waldo Emerson, 1841", the small
+    square with the person's letter cuts its "R". Sweep every place a person's letter square is drawn.
+21. The same note open in two panes side by side (the owner, 7 Dec, two screenshots of "A foolish consistency is the
+    hobgoblin..."): the left pane numbers the writing line under the title "1" again (two lines numbered 1), the right
+    pane "2"; Hal AI's "A shorter name" shows a different name in each pane ("Consistency Criticized Repeatedly" and
+    "Consistency Criticized"), asked twice; in the first shot the banner sat greyed out in the left pane; a stray
+    "Normal" floats at the right pane's foot. One note must look the same in every pane.
+22. A desktop sticky (the owner, 7 Dec: "what is this? a note? a task? a goal? i pressed the '+' button ..."): a blue
+    sticky, "this is a test note, not sure what its f...", "Double-click to write here.", whose menu offers "Open in
+    Haligtree", "Take it down", "Mark complete", "Delete", paper colours, "Tidy stickies down the right edge" and "Fold
+    every card into its pill". Nothing says what kind of thing it is; "Mark complete" reads as a task's. A sticky shows
+    what it is (a note, a task, a goal) and only that kind's actions; find what the "+" made.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
