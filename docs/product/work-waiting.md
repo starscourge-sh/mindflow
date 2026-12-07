@@ -255,8 +255,6 @@ work) · **needs your OK** · **on ice**.
     - The tools already there: pictures with words wrapped beside them, stickers, columns and cards in a row, callouts,
       paper (dots, grid, crumpled), the rule under the title, pictures on film, the digest's look, the board.
     - The helper's brief carries this item whole, every owner message on the sandbox's look, and the three test lines.
-    - Seen in the same screenshot, to fix with it: the line numbers run 4, 3, 2, 1 down the page beside the picture and
-      the words wrapped round it, then 6, then 1 again.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
