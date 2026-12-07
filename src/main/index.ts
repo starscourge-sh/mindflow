@@ -56,7 +56,7 @@ import iconGold from '../../resources/icon-gold.png?asset'
 import { registerUsage, type Via } from './usage'
 import { resolveWaiting, resolveWithin } from './renames'
 import { importApkg, HOLD_OVER, type ApkgAsk, type ApkgChoice } from './anki-apkg'
-import { alreadyImported, blankNote, sourceChanged, captureText, changed, rescueDrawing, database, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
+import { alreadyImported, blankNote, sourceChanged, captureText, changed, rescueDrawing, database, bookOpen, shutDatabase, importAnki, importBookmarks, importHighlights, importMarkdown, importNote, linkImported, recordOpen, registerCaptures, registerImportConversion, whenChanged, dropDuplicateTags, setImporting, type Imported } from './captures'
 import { isPrivateFile, looksPrivate, withoutNotionId } from './import'
 import { warmChrono } from './lazy/chrono'
 import { warmEmoji } from './lazy/emoji'
@@ -488,7 +488,10 @@ let iconReady = false
 // each time the box goes away, so a note opened from the box waited behind it.
 const dockIcons = new Map<string, Electron.NativeImage>()
 function wearIcon(): void {
-  if (!iconReady || !app.dock) return
+  // Never once the book is shut: switching books shuts the one left just before its run exits, and a redraw queued as
+  // quick capture went away then read the icon setting from the shut book and crashed the run on its way out (the
+  // owner, 7 Dec: "why does the app crash now, when i try to switch to the sandbox").
+  if (!iconReady || !app.dock || !bookOpen()) return
   const path = appIcon() === 'gold' ? iconGold : iconBronze
   if (!dockIcons.has(path)) dockIcons.set(path, nativeImage.createFromPath(path).resize({ width: 256, quality: 'best' }))
   app.dock.setIcon(dockIcons.get(path)!)

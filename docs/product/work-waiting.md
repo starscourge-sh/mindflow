@@ -117,6 +117,11 @@ work) · **needs your OK** · **on ice**.
     throws, so the old run dies with a crash. Not fixed. The fix: the icon redraw does nothing once the book is shut
     (and the same check for anything else queued to read settings). wearIcon is part of the AeroSpace workaround, so
     item 5 may remove it.
+    **7 Dec, later: guard added, crash not found.** The icon redraw now does nothing once the book is shut. But that error
+    is caught, logged and the app goes on (src/main/main-errors.ts), so it is not what closes the app. No macOS crash
+    report for Haligtree exists, and the 06:16 memory report killed no Haligtree process. qa/switch-packaged.mjs (now with
+    quick capture up as the switch is asked) switched 6 times on a packaged build, with and without the guard: no crash,
+    no error. Waiting on what the owner sees when it "crashes".
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 

@@ -101,6 +101,10 @@ for (let n = 0; n < rounds * 2; n++) {
   await ready(url)
   await sleep(2500)
   const before = new Set(mains())
+  // Quick capture up as the switch is asked for, as the owner had it (7 Dec): going away as the run ended, it queued
+  // the Dock icon's redraw, which read the shut book and crashed the run on its way out.
+  await evaluate(url, `${E}.ipcMain.emit('prompt:show', { sender: null })`).catch(() => undefined)
+  await sleep(800)
   const channel = inSandbox ? 'leave' : 'enter'
   await evaluate(url, `${E}.ipcMain._invokeHandlers.get('haligtree:sandbox:${channel}')({ sender: null }, {}).then(String)`)
   let next = null

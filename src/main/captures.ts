@@ -156,6 +156,8 @@ let db: DatabaseSync
 
 /** The open database, for the rest of the main process. */
 export const database = (): DatabaseSync => db
+/** Whether a book is open now: false in the moment a book switch has shut the one left and the run has not yet gone. */
+export const bookOpen = (): boolean => !!db?.isOpen
 /**
  * A capture whose words the book put in whole (two notes joined, haligtree.ts `notes:join`): the Markdown copy an
  * editor still owed for its words before is owed no more, so one sent as that editor goes never lands over the join.
