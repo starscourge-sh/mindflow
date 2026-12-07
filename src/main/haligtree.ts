@@ -421,7 +421,7 @@ const DEFAULTS = {
   // How a #tag chip looks: 'solid', its colour's wash behind its colour's words, or 'dot', an outline with a dot of its colour.
   tagLook: 'solid' as 'solid' | 'dot',
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
-  paper: 'plain' as 'plain' | 'dots' | 'grid',
+  paper: 'plain' as 'plain' | 'dots' | 'grid' | 'crumpled',
   // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).
   paperRule: false as boolean,
   // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
