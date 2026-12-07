@@ -17,11 +17,12 @@ const sentAway = () => electron.evaluate(() => (globalThis.siteBlockAway ?? []).
 const through = async (id) => ((await v('tasks')) ?? []).find((one) => one.id === id)?.sitesThrough ?? null
 try {
   await v('settings:set', { focusTools: true, siteBlock: true, alwaysBlock: false, blockSites: ['@social', 'youtube.com'], countIn: false, quietStart: '03:00', quietEnd: '03:01' })
-  const made = await v('task:add', 'Study my Twitter bookmarks https://x.com/i/bookmarks')
+  const made = await v('task:add', 'Study my Twitter bookmarks today https://x.com/i/bookmarks')
   const id = made?.id ?? made
   await send('task', id); await h.waitForTimeout(1500)
   const offer = h.locator('[data-task-site-offer="x.com"]')
   check('the task, linking to X, offers to let Twitter through', await offer.isVisible().catch(() => false))
+  if (shots) await h.locator('label:has([aria-label="A site to let through"])').locator('xpath=..').screenshot({ path: `${shots}/field.png` }).catch(() => {})
   await offer.click().catch(() => {}); await h.waitForTimeout(900)
   check('one click keeps Twitter on the task', (await through(id)) === 'x.com', String(await through(id)))
   check('and shows it as a chip with its ×', await h.locator('[data-task-site="x.com"] button').isVisible().catch(() => false))
@@ -33,6 +34,11 @@ try {
   await h.getByLabel('A site to let through').fill(''); await h.waitForTimeout(200)
   if (shots) await h.locator('[data-task-sites]').locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: `${shots}/task-island.png` }).catch(() => {})
 
+  await h.mouse.click(600, 400); await h.keyboard.press('Escape'); await h.waitForTimeout(400); await h.keyboard.press('Escape')
+  await c.go('today'); await h.waitForTimeout(1200)
+  const row = h.locator('[data-task-through]').first()
+  check('and its row in the list says it, with a globe', (await row.textContent().catch(() => '')) === 'Twitter let through', await row.textContent().catch(() => 'none'))
+  if (shots) await row.locator('xpath=ancestor::*[@data-task-meta][1]/..').screenshot({ path: `${shots}/row.png` }).catch(() => {})
   await v('session:start', id, 'Study my Twitter bookmarks', 25 * 60_000)
   await fake({ app: 'com.google.Chrome', url: 'https://x.com/i/bookmarks' })
   await wait(2600)

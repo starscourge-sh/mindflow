@@ -73,6 +73,8 @@ import { TaskLog } from './task-log'
 import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
 import { SiteBlockField } from './site-block-field'
 import { TaskSites } from './task-sites'
+import { Globe } from 'lucide-react'
+import { siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
 import { dated, dayjs, dayKey, num, plural, startOfDay } from '../../../../main/dates'
@@ -2607,7 +2609,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const small = light || under
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
-  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
+  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
@@ -2659,6 +2661,12 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
                   : <span className="truncate">Blocked: {task.blockedByTitle ? taskName(task.blockedByTitle).text : task.blocker}</span>)}
                 {/* Its linked page, as the chip the add bar showed (task-site.tsx): never its raw address. */}
                 <TaskLink task={task} />
+                {/* The sites its sessions let through (task-sites.tsx), said on its row so the list shows it too. */}
+                {!done && !!task.sitesThrough && (
+                  <Tip label="Let through in this task’s focus sessions">
+                    <span data-task-through className="flex items-center gap-1"><Globe className="size-3" />{throughOf(task.sitesThrough).map(siteName).join(', ')} let through</span>
+                  </Tip>
+                )}
                 {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. */}
                 <TaskSpent task={task} time={time} />
                 {/* Its tags in the small line, a tag mark and the name in the tag's colour, as Todoist shows them
@@ -2991,6 +2999,8 @@ const LENGTHS = ['25 min', '45 min', '1 h', '1 h 30 min', 'until noon', 'until 6
  * said in words, then a timer that floats over everything until you are done.
  */
 function StartFocus({ taskId, title }: { taskId: string; title: string }): React.JSX.Element {
+  // Its own sites let through, said under what the session blocks (task-sites.tsx).
+  const through = throughOf(useLive(() => haligtree.task(taskId), null as TaskFull | null, [taskId])?.sitesThrough)
   const [open, setOpen] = useState(false)
   const [goal, setGoal] = useState(title)
   const [length, setLength] = useState('25 min')
@@ -3068,6 +3078,9 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
       {settings?.siteBlock && (
         <Island compact title={settings.alwaysBlock || settings.blockSites.some((one) => !one.startsWith('-')) ? 'Blocking' : 'Sites to block'} className="mt-0" actions={<ManageBlocking />}>
           <SiteBlockField settings={settings} compact />
+          {through.length > 0 && (
+            <p data-start-through className="flex items-center gap-2 px-2 py-1.5 text-control text-foreground"><Globe className="size-3.5 shrink-0 text-muted-foreground" />Let through for this task: {through.map(siteName).join(', ')}</p>
+          )}
         </Island>
       )}
       <Button type="submit" size="sm" variant="secondary" disabled={planned === undefined} className="mt-0.5">Start <Kbd>↵</Kbd></Button>
