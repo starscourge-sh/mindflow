@@ -2435,7 +2435,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         )}
                         <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
-                        <TaskLine task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
+                        <TaskLine under={nested.has(task.id)} task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
@@ -2575,7 +2575,9 @@ const notesOf = (extra: Extra): unknown => {
  */
 const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg]:shrink-0 [&_[data-task-link-wrap]]:max-w-full [&_[data-task-link]]:max-w-full! [&_[data-task-link]]:shrink!'
 
-export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, children }: {
+export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, children }: {
+  /** Drawn under its task: every circle there one size, light step or full subtask (the owner, 7 Dec: "weird inconsistency in circle size"). */
+  under?: boolean
   task: Task
   /** Its number among today's three, 0 for none. */
   rank?: number
@@ -2600,6 +2602,8 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const name = taskName(task.title)
   // A light subtask (item 286, what a step was): a small circle and its words, nothing more said under it.
   const light = !!task.light
+  // The small circle: a light step anywhere, and any subtask drawn under its task, so siblings match.
+  const small = light || under
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
   const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || done || name.tags.length > 0 || (!project && task.projectId))
@@ -2615,9 +2619,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
-            className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${light ? 'mt-1 size-3.5' : 'mt-0.5 size-[18px]'}`}
+            className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${small ? 'mt-1 size-3.5' : 'mt-0.5 size-[18px]'}`}
             style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
-            <Check className={`${light ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+            <Check className={`${small ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
             <span aria-hidden className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${touched && !going ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
           </button>
         </Tip>
