@@ -637,8 +637,14 @@ export const toNoteItem = (ids: string[], then?: () => void): { label: string; h
   run: () => void taskToNote(ids, then)
 })
 
-/** Your order, the one the list and the written-out day share: where you put it, then the order it was made in. */
-export const yourOrder = (a: Pick<Task, 'sortOrder' | 'number'>, b: Pick<Task, 'sortOrder' | 'number'>): number => (a.sortOrder ?? 1e6 + a.number) - (b.sortOrder ?? 1e6 + b.number)
+/**
+ * Your order, the one the list and the written-out day share: where you put it, then the order it was made in. Two
+ * tasks given the same place (each list numbers its own rows) fall back to the order they were made in, never to the
+ * order they were read in: that put done ones first, so a task ticked in "Your order" jumped above its twin (the owner,
+ * 7 Dec: "if its 'my order' why is the ticked task moving up").
+ */
+export const yourOrder = (a: Pick<Task, 'sortOrder' | 'number'>, b: Pick<Task, 'sortOrder' | 'number'>): number =>
+  (a.sortOrder ?? 1e6 + a.number) - (b.sortOrder ?? 1e6 + b.number) || a.number - b.number
 
 /** Tasks' orders by the id Sort and View saves: the one table Tasks' lists, and Today wherever it is listed, sort by. */
 export const TASK_ORDERS: Record<string, (a: Task, b: Task) => number> = {

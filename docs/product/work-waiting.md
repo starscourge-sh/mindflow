@@ -389,7 +389,7 @@ work) · **needs your OK** · **on ice**.
     short line, and over a big card it sits on the card's own page (no see-through gap to the window behind). Check
     beside the main window's ⌘K and the small card's, light and dark.
 
-38. "if its 'my order' why is the ticked task moving up...?" (the owner, 7 Dec, 20:55, Tasks › Today, "Sort: Your
+38. DONE 7 Dec (two tasks shared place 3; a tie now falls back to the order they were made in, lib/tasks.ts yourOrder). "if its 'my order' why is the ticked task moving up...?" (the owner, 7 Dec, 20:55, Tasks › Today, "Sort: Your
     order", two shots). Before: clean up hali, respond to recruiter (done), hyperbolic chamber, clean out raycast notes
     (Day 2 of 2), devise solution. Ticking "clean out raycast notes" moved it up, above hyperbolic chamber, beside the
     other done one. A ticked task keeps its place, struck, in your order. Not the cause, read from the code: "Your
