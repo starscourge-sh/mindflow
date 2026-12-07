@@ -59,6 +59,11 @@ work) · **needs your OK** · **on ice**.
    B. Marked as a floating panel the Mac knows (Electron's panel type, a few lines of native code if needed), so AeroSpace,
       yabai, Amethyst and Rectangle leave it alone, for buyers too.
 
+6. "need to hunt down all areas of the app that are unnecessary verbose and hacky and improve them. run the appropriate
+   impeccable skills" (the owner, 7 Dec). Page by page, every view and popover: the impeccable skill's audit to find
+   them, then distill (cut what is not needed), clarify (copy and labels said in fewer, plainer words) and harden (the
+   fragile, patched-on parts made sound). Each page's before and after frames read by eye.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
