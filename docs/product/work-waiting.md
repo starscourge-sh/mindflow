@@ -97,6 +97,18 @@ work) · **needs your OK** · **on ice**.
     main.css). Run the choreograph skill on the jump: what moves, in what order, how much the parts overlap; then read
     50 ms frames through several jumps to catch the awkward one.
 
+11. "mine a.i for how i understand things, ask it what it has learned for what i needed when feeling confused (via claude
+    code sessions)" (the owner, 7 Dec). Read the owner's Claude Code sessions for the moments they were confused and what
+    explanation then landed, and turn that into how Haligtree explains and teaches (the how-to-explain skill, hint and
+    review wording). Read-only on the session logs; no session text leaves the Mac.
+12. "stricter, site blocking for sessions ... e.g whitelist mode. where i can e.g just choose wikipedia and google home page
+    (for search results and a.i summaries) but blocks out everything else; also a version that blocks, sets a session
+    for work hours" (the owner, 7 Dec). Today a focus session blocks a list of sites (src/main/site-hosts.ts: sites,
+    the Social media collection, "Block the big three"). Two new things:
+    - Allow-only mode: pick the few sites allowed (Wikipedia, Google's search page, so results and AI summaries still
+      show), everything else blocked for the session.
+    - Work hours: a set stretch of days and times that runs a blocking session on its own.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
