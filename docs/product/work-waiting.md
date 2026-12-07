@@ -256,6 +256,15 @@ work) · **needs your OK** · **on ice**.
       paper (dots, grid, crumpled), the rule under the title, pictures on film, the digest's look, the board.
     - The helper's brief carries this item whole, every owner message on the sandbox's look, and the three test lines.
 
+24. A sticker on a note (the owner, 7 Dec, 13:29, the pink singing sticker with its two square handles):
+    - "dropping it should have a tap feedback": letting go of a sticker after a move, turn or resize gives a small
+      press, as a sticker pressed onto paper (a settle in its look and a soft sound, as the app's other drops do).
+    - "i like what you did with the handle but you failed to differentiate them because they do different things:
+      maybe figma inspired icons". The two handles (src/renderer/src/extensions/stickers.tsx, `hg-sticker-turn` on its
+      stem at the top, `hg-sticker-size` at the corner) are the same plain square. Draw them as Figma does: the corner a
+      resize handle (a square, the resize cursor), the turn a round one with the curved turn arrow as its cursor, so
+      each says what it does before it is used.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
