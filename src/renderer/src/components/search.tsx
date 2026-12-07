@@ -771,7 +771,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     // In a pane it is the page itself: the same box, list and keys, with a calm line over them saying what the pane is for.
     <motion.div role={present && !inPane ? 'dialog' : undefined} aria-modal={(present && !inPane) || undefined} aria-label="Search"
       {...(inPane ? {} : sheet.scrim)} data-pane-picker={inPane ? '' : undefined} data-keeps-size={inCard || undefined}
-      className={inPane ? 'flex min-h-0 min-w-0 flex-1 flex-col' : inCard ? `absolute inset-0 z-50 flex rounded-[inherit] ${present ? '' : 'pointer-events-none'}` : `fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[10vh] ${present ? '' : 'pointer-events-none'}`} onMouseDown={inPane ? undefined : onClose}>
+      className={inPane ? 'flex min-h-0 min-w-0 flex-1 flex-col' : inCard ? `@container absolute inset-0 z-50 flex justify-center rounded-[inherit] bg-background ${present ? '' : 'pointer-events-none'}` : `fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[10vh] ${present ? '' : 'pointer-events-none'}`} onMouseDown={inPane ? undefined : onClose}>
       {inPane && (
         <div className="shrink-0 px-5 pt-8 pb-4">
           <h2 className="text-title font-medium">{inPane.title}</h2>
@@ -780,7 +780,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       )}
       <motion.div
         {...(inPane ? {} : sheet.panel)}
-        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm' : `flex h-[max(49vh,24rem)] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
+        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm @[52rem]:mt-[9%] @[52rem]:h-[min(34rem,78%)] @[52rem]:max-w-[45rem] @[52rem]:self-start @[52rem]:rounded-xl @[52rem]:shadow-(--mf-panel-shadow) @[52rem]:ring-1 @[52rem]:ring-foreground/10' : `flex h-[max(49vh,24rem)] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
+        {/* In quick capture made big (the owner, 7 Dec: "full screen looks tacky", a 1,080px slab of rows), the card's
+            own page covers what is behind and the search keeps a reading width, as the main window's ⌘K does. */}
         {/* The box's row sits under the window's drag strip along the top of quick capture's card: here a press is the
             box's, never a move of the window (the Mac's drag region, and Haligtree's own carry, lib/carry.ts). */}
         <label className="flex items-center gap-3 border-b px-4 py-3" style={{ WebkitAppRegion: 'no-drag', '--mf-drag': 0 } as CSSProperties}>

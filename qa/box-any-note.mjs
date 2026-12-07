@@ -31,6 +31,20 @@ try {
   const boxUrl = page.url()
   const shown = await c.electron.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.webContents.getURL() === url), boxUrl)
   check('Esc puts the small window away', !shown, boxUrl)
+  // Quick capture made screen-sized (a tiling window manager does it): the search keeps a reading width, centred,
+  // on the card's own page (the owner, 7 Dec: "full screen looks tacky").
+  await h.evaluate(() => window.api.showPrompt()); await wait(1000)
+  await c.electron.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url)?.setBounds({ x: 0, y: 0, width: 1700, height: 1050 }), boxUrl); await wait(1200)
+  await page.keyboard.press('Meta+k'); await wait(1000)
+  const wide = await page.evaluate(() => {
+    const panel = document.querySelector('[data-keeps-size] > div'); const card = document.querySelector('[data-keeps-size]')
+    if (!panel || !card) return null
+    const p = panel.getBoundingClientRect(), k = card.getBoundingClientRect()
+    return { panel: Math.round(p.width), most: Math.round(45 * parseFloat(getComputedStyle(document.documentElement).fontSize)), card: Math.round(k.width), left: Math.round(p.left - k.left), right: Math.round(k.right - p.right) }
+  })
+  if (shots) await page.screenshot({ path: `${shots}/box-search-wide.png` })
+  check('on a big card the search keeps a reading width, centred', !!wide && wide.card > 900 && wide.panel <= wide.most + 1 && Math.abs(wide.left - wide.right) <= 2, JSON.stringify(wide))
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await wait(800)
   await h.getByText('Kepler, drawn', { exact: false }).first().click(); await h.waitForTimeout(1800)
   const big = await h.locator(EDITOR).first().textContent().catch(() => '')
   check('the line typed small is in the same note in the main window', /Added from the small window/.test(big ?? ''))

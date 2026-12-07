@@ -381,7 +381,7 @@ work) · **needs your OK** · **on ice**.
     - Rows: tile, gap and words measured and made one across every list ("this is common").
     - Running multi-day tasks are not late; moving one keeps its length.
 
-37. "full screen looks tacky" (the owner, 7 Dec, 20:47: quick capture made screen-sized, ⌘K's search out in it).
+37. DONE 7 Dec (a centred panel of 45rem over the dimmed card; qa/box-any-note.mjs). "full screen looks tacky" (the owner, 7 Dec, 20:47: quick capture made screen-sized, ⌘K's search out in it).
     From today's item 32: search in quick capture takes the card's whole width, so on a big card it is a 1,080px slab:
     each row's hint runs the full width on one line, the shortcut keys sit far from their names, the round controls
     and the grabber float loose above it, and the terminal behind shows round it. Fix: the search keeps a reading
