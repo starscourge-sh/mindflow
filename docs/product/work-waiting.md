@@ -272,6 +272,13 @@ work) · **needs your OK** · **on ice**.
     pane (the note split beside a folder) and wider. The arrows and the count must each keep their own room at every
     width; sweep every top bar that has the arrows (notes, gems, words, the Inbox).
 
+26. "your button and content looks shitty with uneven spacing: this is common" (the owner, 7 Dec, 15:11, a folder's
+    list, agentic-work, and a close-up of one row). The row's square kind tile (the page icon) and its words sit out of
+    line: the title and its meta line are not centred on the tile, the gap from tile to words differs from row to row,
+    and a person's letter (the "R" before "Claude Learning Note") pushes that row's title right of the others. "This is
+    common": sweep every list row with a tile (Writing, folders, the Inbox, Gems, Recent, search, the box's lists),
+    measure tile size, gap, and the words' centre against the tile, in numbers, and make them one.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
