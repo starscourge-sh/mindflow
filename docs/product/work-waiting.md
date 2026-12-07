@@ -292,6 +292,15 @@ work) · **needs your OK** · **on ice**.
     Sweep: every other way a task is moved (drag on the Calendar, the date picker's Today/Tomorrow, "Spread over the
     next 3 days", the box) for the same two faults.
 
+28. "why does the apple version have a better roundedness, yours almost seems like its got sharp edges before it starts
+    curving" (the owner, 7 Dec, 15:48: the focus pill above macOS's own volume pill). Why: CSS rounds a corner with a
+    plain circle's arc, so the straight edge meets the curve with a sudden bend; Apple draws "continuous" corners (a
+    squircle), whose bend eases in from the straight edge, so it never looks like a corner then a curve. Fix: Chromium
+    152 in our Electron has `corner-shape: squircle` (nothing in the app uses it yet). Put it on the pills and rounded
+    windows first (the focus pill, quick capture's card, stickies, the toast, popovers), compare each beside Apple's at
+    the same size, then decide where else it belongs (buttons, cards, the islands). A squircle looks smaller than a
+    circle arc of the same radius, so each radius is checked by eye, not copied.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
