@@ -410,6 +410,12 @@ work) · **needs your OK** · **on ice**.
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
     them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
 
+41. "weird inconsistency in circle size" (the owner, 7 Dec, 21:03, a task's subtasks on Tasks: one subtask's tick is
+    the full-size orange ring, its siblings small grey ones). Likely the two kinds of subtask: a full one (its own day,
+    priority, meta line: drawn as a task) and light ones (a step: drawn small). Siblings under one task are one size;
+    what sets the full one apart is its meta line and colour, not a bigger circle. Sweep Tasks, quick capture's Tasks,
+    the Week and the sticky for ticks of mixed sizes among siblings.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
