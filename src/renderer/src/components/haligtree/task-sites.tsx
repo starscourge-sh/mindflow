@@ -30,7 +30,9 @@ export function TaskSites({ task, settings }: { task: Task; settings: Settings }
   // The sites a session blocks are the only ones worth letting through: offered as chips, the typed words narrowing
   // them (by the site or the name it goes by, "twi" is Twitter), the task's own link left to its line above.
   const words = typed.trim().toLowerCase()
-  const offers = sitesIn(list).filter((site) => !through.includes(site) && site !== offer && (!words || site.includes(words) || siteSaid(site).toLowerCase().includes(words)))
+  // Only while typing, and a few: all of them at once was a wall of sites under a field (the owner, 7 Dec: "we dont
+  // need to show all of that at once").
+  const offers = words ? sitesIn(list).filter((site) => !through.includes(site) && site !== offer && (site.includes(words) || siteSaid(site).toLowerCase().includes(words))).slice(0, 4) : []
   const add = (site: string): void => save(throughOf(withThrough(task.sitesThrough, site)), `${siteSaid(site)} is let through in this task’s sessions`)
   return (
     <Island compact title="Let through in its sessions">
@@ -57,7 +59,7 @@ export function TaskSites({ task, settings }: { task: Task; settings: Settings }
           <span>Let {siteSaid(offer)} through: this task links to it</span>
         </button>
       )}
-      <Input aria-label="A site to let through" value={typed} placeholder={through.length ? 'Another site…' : 'A blocked site this task needs…'}
+      <Input aria-label="A site to let through" value={typed} placeholder={through.length ? 'Another site…' : 'Type a blocked site this task needs…'}
         className="h-8 px-2.5 text-control"
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => {
@@ -70,10 +72,10 @@ export function TaskSites({ task, settings }: { task: Task; settings: Settings }
           add(site)
         }} />
       {offers.length > 0 && (
-        <div data-task-site-offers className="flex flex-wrap gap-1 p-1.5">
+        <div data-task-site-offers className="flex flex-col gap-0.5 p-1">
           {offers.map((site, at) => (
             <button key={site} type="button" data-task-site-pick={site} onClick={() => (setTyped(''), add(site))}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-md py-0.5 pr-2 pl-1.5 text-control text-muted-foreground hover:bg-accent hover:text-foreground ${words && at === 0 ? 'bg-accent text-foreground' : ''}`}>
+              className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-control text-muted-foreground hover:bg-accent hover:text-foreground ${at === 0 ? 'bg-accent text-foreground' : ''}`}>
               <SiteIcon site={site} size={14} />
               {siteSaid(site)}
             </button>

@@ -26,9 +26,9 @@ try {
   check('one click keeps Twitter on the task', (await through(id)) === 'x.com', String(await through(id)))
   check('and shows it as a chip with its ×', await h.locator('[data-task-site="x.com"] button').isVisible().catch(() => false))
   // A power user on keys: the blocked sites are offered, typing narrows them, ↵ takes the first.
-  check('the other blocked sites are offered', await h.locator('[data-task-site-pick="youtube.com"]').isVisible().catch(() => false))
+  check('nothing more is listed until you type', (await h.locator('[data-task-site-pick]').count()) === 0)
   await h.getByLabel('A site to let through').fill('you'); await h.waitForTimeout(300)
-  check('typing narrows them', (await h.locator('[data-task-site-pick]').count()) === 1)
+  check('typing offers the blocked sites that match', (await h.locator('[data-task-site-pick]').count()) === 1 && await h.locator('[data-task-site-pick="youtube.com"]').isVisible())
   if (shots) await h.locator('[data-task-site-offers]').screenshot({ path: `${shots}/offers.png` }).catch(() => {})
   await h.getByLabel('A site to let through').fill(''); await h.waitForTimeout(200)
   if (shots) await h.locator('[data-task-sites]').locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: `${shots}/task-island.png` }).catch(() => {})
