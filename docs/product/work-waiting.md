@@ -279,6 +279,19 @@ work) · **needs your OK** · **on ice**.
     common": sweep every list row with a tile (Writing, folders, the Inbox, Gems, Recent, search, the box's lists),
     measure tile size, gap, and the words' centre against the tile, in numbers, and make them one.
 
+27. "how does clicking 'reschedule' affect multi day tasks, i suspect a bug" (the owner, 7 Dec, 15:26, Tasks › Today with
+    "clean out raycast notes, Day 2 of 2" and "hyperbolic chamber, Day 1 of 5" on the week strip, and "Overdue 20 ·
+    Reschedule all…"). Read from the code, two bugs, not yet fixed:
+    - A task over days that is still running counts as late. `lateOnes` (late-tasks.tsx), behind "Reschedule all…" and
+      the Calendar's "N late", asks only whether its first day is past, never its last (`spanEnd`). "clean out raycast
+      notes", begun yesterday and ending today, is "late" and gets moved. The nightly carry-over already knows better
+      (src/main/held.ts skips a task whose span reaches today).
+    - Moving one moves only its first day (`saveTask(id, { due })`); its last day stays. Moved to today, a two-day task
+      becomes a one-day task; moved to tomorrow or next week, its first day lands after its last. The move should keep
+      its length (both days move together), and "Undo" put both back.
+    Sweep: every other way a task is moved (drag on the Calendar, the date picker's Today/Tomorrow, "Spread over the
+    next 3 days", the box) for the same two faults.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
