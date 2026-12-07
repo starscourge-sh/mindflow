@@ -137,6 +137,27 @@ work) · **needs your OK** · **on ice**.
     a broken saber beside whole ones. Sweep every `edge` bar for the same (pdf-library, read-through, import-done,
     day-writing, settings-show). Also: that card's bar is labelled "% read" for screen readers even on the Review card.
 
+15. A note's page, from the owner's walk on 7 Dec (eight screenshots, 07:05 to 07:25):
+    a. The note bar's "Rate it, 1 to 7" and "Read" (read it through; Vim and ⌘L to edit; L opens links in place): "dont
+       think these features as adding meaningful. if i want a quiet/zen read i can just collapse the sidebars". A case
+       for cutting both; discuss before cutting (who uses Read's keys, where ratings show).
+    b. "Footer as a strip" and "Footer to the bottom" (note-extras.tsx: the foot of a note as a strip, or the paper running
+       on to the page's foot): "these two are confusingly named".
+    c. "Subject and date" ("its head as a printed form, the day it was begun stamped": "subject :" and a rubber-stamped
+       "date : OCT 28 2026" over the title): "why would anyone want this tacky looking clutter?" A case for cutting it.
+    d. A quote's page, "What you make of it, in your own words" under the quote: "i remember asking you to make this
+       typing area at least 5 minimum lines? what happened". Item 158 (archive) gave every note five lines of room, but
+       the quote's (and likely a gem's) own writing line is a second editor that never got it: a variant missed. Sweep
+       every writing field under a quote, gem, word or card.
+    e. The slash menu's "Three columns" ("side by side") and "Cards in a row" ("side by side, each a card"): "what exactly
+       is the difference here". The only difference is that each column of "Cards in a row" sits in a quiet card of its
+       own (columns.ts); the two lines don't say so. Fold into one ("Columns", with a "Cards" choice on the row's own
+       menu), or name the difference.
+    f. The link menu (right-click "@Tasks, said in plain words": Link to a note, then Open, Open in a new tab, Open to the
+       side, Open in a new window, Open in a small window, Add to queue, Read next, Copy link, Edit link text, Remove link,
+       Note Link ›): "menus rarely need to be this thick". Thirteen rows in one flat list, no islands; fold the five ways
+       to open into one group or a submenu, and cut what is rarely used. Ties to the menu pass and item 6.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
