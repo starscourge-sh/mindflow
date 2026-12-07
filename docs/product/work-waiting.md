@@ -317,6 +317,13 @@ work) · **needs your OK** · **on ice**.
     Cut it (a cut-the-fat case); a block's end is marked by the pill turning to the break and its sound alone. Keep the
     confetti only for a goal reached, which is rare and earned.
 
+31. "the session pills dont have an option to close the task if the task has been completed though the session. i
+    understand that maybe itll be a couple of sessions before completion so maybe we shouldnt put it all up in peoples
+    faces but... i dont know" (the owner, 7 Dec). Proposed, to agree with the owner first: never during the session;
+    at its end only, inside the one end screen of item 29, a quiet "Finished it" check beside the task's name (unticked
+    by default, so "Done" alone keeps the task open for the next session). Also "Finished it" in the pill's right-click
+    menu any time, for the person who knows mid-block. Ticking it closes the task with its sound, and "Undo" in the notice.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
