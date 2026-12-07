@@ -416,6 +416,11 @@ work) · **needs your OK** · **on ice**.
     what sets the full one apart is its meta line and colour, not a bigger circle. Sweep Tasks, quick capture's Tasks,
     the Week and the sticky for ticks of mixed sizes among siblings.
 
+42. "ui bug" (the owner, 7 Dec, 21:1x, a task's Priority island: Urgent, High, Medium, Low, None, "None" picked).
+    The picked chip's fill runs to the island's right edge with no inset, its corner against the island's corner,
+    while the others sit inside with room. Each choice gets the same inset on every side, the picked one included;
+    check whether today's continuous corners (main.css, end) made the picked fill's corner and the island's disagree.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
