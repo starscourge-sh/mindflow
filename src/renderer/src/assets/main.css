@@ -5289,3 +5289,7 @@ aside[data-side-on='window'][data-book-tint] {
    ask for another shape. Circles stay circles: a dot, a tick, a face or a capsule is round on purpose, as in macOS. */
 :where(*, ::before, ::after) { corner-shape: superellipse(1.4); }
 :where(.rounded-full) { corner-shape: round; }
+/* A rounded box that clips a soft blur at its foot keeps the circle's arc: Chromium clips a continuous corner with a
+   path, and under that path the blur's fading mask is dropped, so the fade at a page's foot became a hard-edged
+   square (the owner, 7 Dec, Home's "From this week"). */
+:where(:has(.mf-blur-edge)) { corner-shape: round; }
