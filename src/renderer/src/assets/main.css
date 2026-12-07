@@ -141,7 +141,9 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  /* 0.8rem, not 0.625: the corners are Apple's continuous ones (corner-shape, below), whose bend starts further along
+     the edge and so reads tighter than a circle's arc of the same radius; a third more gives the same softness. */
+  --radius: 0.8rem;
   /* Every floating surface's corner, one token (lib/float.ts): menus, submenus, popovers, hover cards, the
      Calendar's popovers, the editor's own menus. Small, as cards are (squarish-cards: 4 to 8px), 6px; a tooltip a
      step smaller, 4px. Parts of --radius, so a square style squares them. */
@@ -744,6 +746,7 @@ html[data-sticky-window] .group:hover .mf-tape { opacity: 0; }
   width: 32px;
   height: 4px;
   border-radius: 999px;
+  corner-shape: round;
   background: color-mix(in oklab, var(--foreground) 45%, transparent);
   transition: transform 120ms cubic-bezier(0.42, 0, 0.58, 1), background-color 120ms ease-in-out;
 }
@@ -849,6 +852,7 @@ html[data-overhang] :is(.mf-pill button, [data-aside] > *) {
   min-width: 32px;
   border: 0;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--mf-glass-fill);
   cursor: pointer;
   box-shadow: var(--mf-glass-rim), var(--mf-glass-edge), var(--mf-glass-drop-small);
@@ -1103,6 +1107,7 @@ html[data-overhang] .mf-dots {
   width: round(0.75rem, 1px);
   height: round(0.75rem, 1px);
   border-radius: 999px;
+  corner-shape: round;
   background-color: color-mix(in srgb, var(--foreground) 28%, transparent);
 }
 
@@ -1185,6 +1190,7 @@ html[data-overhang] .mf-dots {
   height: 1.5rem;
   padding: 0;
   border-radius: 999px;
+  corner-shape: round;
   cursor: pointer;
   color: color-mix(in srgb, var(--foreground) 45%, transparent);
   opacity: 0;
@@ -2692,6 +2698,7 @@ input[type='number']::-webkit-outer-spin-button {
   width: 6px;
   height: 6px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--primary);
   animation: mf-listen 1.6s ease-in-out infinite;
 }
@@ -4236,6 +4243,7 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   height: 0.45em;
   margin-right: 0.35em;
   border-radius: 9999px;
+  corner-shape: round;
   vertical-align: 0.1em;
   background: var(--mf-tag-dot, currentColor);
 }
@@ -4509,6 +4517,7 @@ textarea[data-talking]::selection {
 .mf-voice-pill {
   height: 36px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--background);
   color: var(--foreground);
   box-shadow:
@@ -5019,6 +5028,7 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
   position: absolute;
   inset: 0;
   border-radius: 9999px;
+  corner-shape: round;
   background: inherit;
   animation: mf-dot-ring 2.2s var(--mf-ease) infinite;
 }
@@ -5272,3 +5282,10 @@ aside[data-side-on='window'][data-book-tint] {
 .mf-synced-label button:hover {
   text-decoration: underline;
 }
+
+/* Apple's continuous corners on everything rounded (the owner, 7 Dec: "the apple version has a better roundedness,
+   yours almost seems like its got sharp edges before it starts curving"). A plain radius is a circle's arc, so the
+   straight edge turns into the curve all at once; a superellipse eases into it. Zero weight (:where), so any part can
+   ask for another shape. Circles stay circles: a dot, a tick, a face or a capsule is round on purpose, as in macOS. */
+:where(*, ::before, ::after) { corner-shape: superellipse(1.4); }
+:where(.rounded-full) { corner-shape: round; }
