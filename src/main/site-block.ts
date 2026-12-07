@@ -9,7 +9,7 @@ import { changed, database } from './captures'
 import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './session-log'
-import { blockedSite, hostOf, letThrough, siteSaid, throughOf, withThrough } from './site-hosts'
+import { blockedSite, hostOf, letThrough, siteSaid, throughOf } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
@@ -381,21 +381,18 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (one) => `&#${
  * goes on to the page asked for, once. Leaving, it says so, so Haligtree knows
  * the tab is no longer on it. Light or dark as the Mac is.
  */
-/** `task`: the round is on a task, so the page offers to let the site through for it. */
-const blockPage = (site: string, until: string | null, look: Colours | null, task = false): string => `<!doctype html><html><head><meta charset="utf-8"><title>${escape(siteSaid(site))} is blocked</title>
+const blockPage = (site: string, until: string | null, look: Colours | null): string => `<!doctype html><html><head><meta charset="utf-8"><title>${escape(siteSaid(site))} is blocked</title>
 <meta name="color-scheme" content="light dark"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;user-select:none;-webkit-user-select:none;cursor:default;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;background:#f6f5f2;color:#1d1c1a}
 @media (prefers-color-scheme:dark){body{background:#1b1a19;color:#ecebe8}p{color:#a9a7a2}}
-main{max-width:30rem;padding:2rem;text-align:center}.through{margin-top:1.6rem}#through{font:inherit;font-size:.9rem;padding:.45rem .9rem;border-radius:9px;border:1px solid color-mix(in oklab,currentColor 22%,transparent);background:color-mix(in oklab,currentColor 7%,transparent);color:inherit;cursor:pointer}#through:disabled{opacity:.5;cursor:default}#wait{opacity:.7}.through-said{font-size:.8rem;opacity:.75}img{position:fixed;left:50%;bottom:0;width:126px;height:141px;transform:translateX(-50%);-webkit-user-drag:none;cursor:pointer}h1{font-size:1.6rem;font-weight:600;margin:0 0 .6rem}p{margin:.3rem 0;color:#6a6862}
+main{max-width:30rem;padding:2rem;text-align:center}img{position:fixed;left:50%;bottom:0;width:126px;height:141px;transform:translateX(-50%);-webkit-user-drag:none;cursor:pointer}h1{font-size:1.6rem;font-weight:600;margin:0 0 .6rem}p{margin:.3rem 0;color:#6a6862}
 ${look ? `body{background:${look.bg};color:${look.fg}}p{color:${look.muted}}
 .shine{background-image:linear-gradient(100deg,${look.primary} 0%,${look.primary} 38%,color-mix(in oklab,${look.primary} 45%,white) 47%,color-mix(in oklab,${look.primary} 65%,${look.purple}) 53%,${look.primary} 62%,${look.primary} 100%);background-size:300% 100%;background-position:30% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:sheen 7s cubic-bezier(.65,0,.35,1) .6s infinite}
 @keyframes sheen{0%{background-position:100% 0}30%,100%{background-position:0% 0}}
 @media (prefers-reduced-motion:reduce){.shine{animation:none}}` : ''}
 </style></head><body><main><h1><span class="shine">“${escape(siteSaid(site))}”</span> is blocked${until ? ' until <span id="until" class="shine"></span>' : ' while you focus'}</h1>
 <p>Haligtree is keeping it closed for this focus round.</p>
-<p>This tab goes on to the page you asked for once the round ends, and a refresh then takes you there too.</p>${task ? `
-<p class="through"><button id="through" type="button" disabled>Let it through for this task <span id="wait">in 5</span></button></p>
-<p class="through-said">Kept on the task, for its later sessions too. Its details take it off again.</p>` : ''}</main>${catImage() ? `<img id="cat" src="${catImage()}" alt="" draggable="false">` : ''}${catMeow() ? `<audio id="meow" src="${catMeow()}" preload="auto"></audio>` : ''}
+<p>This tab goes on to the page you asked for once the round ends, and a refresh then takes you there too.</p></main>${catImage() ? `<img id="cat" src="${catImage()}" alt="" draggable="false">` : ''}${catMeow() ? `<audio id="meow" src="${catMeow()}" preload="auto"></audio>` : ''}
 <script>
 var cat = document.getElementById('cat'), meow = document.getElementById('meow')
 if (cat && meow) cat.addEventListener('click', function () { meow.volume = ${MEOW_LEVEL}; meow.currentTime = 0; meow.play().catch(function () {}) })
@@ -410,25 +407,12 @@ function ask() {
     .then(function (s) { if (!s.blocked) go(); else timer = setTimeout(ask, 2000) }, go)
 }
 timer = setTimeout(ask, 2000)
-var through = document.getElementById('through'), wait = document.getElementById('wait'), left = 5
-// A short wait before it can be pressed: letting a site through stays a choice, never a reflex.
-if (through) {
-  var count = setInterval(function () {
-    left -= 1
-    if (left > 0) { wait.textContent = 'in ' + left; return }
-    clearInterval(count); wait.textContent = ''; through.disabled = false
-  }, 1000)
-  through.addEventListener('click', function () {
-    through.disabled = true
-    fetch('/haligtree-blocked/through' + location.search, { method: 'POST' }).then(ask, ask)
-  })
-}
 document.addEventListener('visibilitychange', function () { if (!document.hidden) ask() })
 addEventListener('pagehide', function () { navigator.sendBeacon('/haligtree-blocked/gone' + location.search) })
 </script></body></html>`
 
 /** The focus round running now, if one is: its session, and when it ends (null with no length). */
-type Round = { id: string; until: number | null; /** Its task's sites let through (site-hosts.ts throughOf). */ through: string[]; task: string | null }
+type Round = { id: string; until: number | null; /** Its task's sites let through (site-hosts.ts throughOf). */ through: string[] }
 function runningRound(): Round | null {
   const rows = database().prepare(`select id, task_id as taskId, started_at as startedAt, planned_ms as plannedMs, paused_ms as pausedMs, paused_at as pausedAt, rounds, kind
     from sessions where ended_at is null order by started_at desc`).all() as { id: string; taskId: string; startedAt: string; plannedMs: number | null; pausedMs: number; pausedAt: string | null; rounds: string | null; kind: string | null }[]
@@ -446,7 +430,7 @@ function runningRound(): Round | null {
     }
     const until = dueAt(row.startedAt, row.pausedMs, row.plannedMs)
     const through = row.taskId ? throughOf((database().prepare('select sites_through as s from tasks where id = ?').get(row.taskId) as { s: string | null } | undefined)?.s) : []
-    return { id: row.id, until: until && until > Date.now() ? until : null, through, task: row.taskId || null }
+    return { id: row.id, until: until && until > Date.now() ? until : null, through }
   }
   return null
 }
@@ -509,11 +493,11 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     void Promise.race([putAllBack(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.quit())
   })
   // Whether a site is still kept closed now, for the block page: a round running, the address on the list, not allowed.
-  const stillBlocked = (site: string, to: string): { blocked: boolean; until: string | null; task: boolean } => {
+  const stillBlocked = (site: string, to: string): { blocked: boolean; until: string | null } => {
     const { siteBlock, blockSites: list } = blockPrefs()
     const round = siteBlock && list.length ? runningRound() : null
     const blocked = !!round && blockedSite(to, letThrough(list, round.through)) === site && !((allowed.get(site) ?? 0) > Date.now())
-    return { blocked, until: blocked && round?.until ? new Date(round.until).toISOString() : null, task: blocked && !!round?.task }
+    return { blocked, until: blocked && round?.until ? new Date(round.until).toISOString() : null }
   }
   // When each block page (by the mark on its address) last asked; 0 once it said it was leaving.
   const seen = new Map<string, number>()
@@ -539,20 +523,10 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     if (asked.pathname === '/haligtree-blocked/gone') return void (mark && seen.set(mark, 0), answer.writeHead(204).end())
     if (mark) seen.set(mark, Date.now())
     const now = stillBlocked(site, to)
-    // "Let it through for this task", from the block page: the site joins the task's own, kept for its later sessions too.
-    if (asked.pathname === '/haligtree-blocked/through' && request.method === 'POST') {
-      const round = runningRound()
-      if (round?.task && now.blocked) {
-        const kept = (db.prepare('select sites_through as s from tasks where id = ?').get(round.task) as { s: string | null } | undefined)?.s
-        db.prepare('update tasks set sites_through = ? where id = ?').run(withThrough(kept, site), round.task)
-        changed()
-      }
-      return void answer.writeHead(204).end()
-    }
     if (asked.pathname === '/haligtree-blocked/state') return void answer.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(now))
     // A refresh once the block is over: straight on to the page asked for.
     if (!now.blocked) return void answer.writeHead(302, { location: to, 'cache-control': 'no-store' }).end()
-    void lookNow().then((look) => answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(blockPage(site, now.until, look, now.task)))
+    void lookNow().then((look) => answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(blockPage(site, now.until, look)))
   })
   server.on('error', () => undefined)
   server.listen(0, '127.0.0.1', () => {

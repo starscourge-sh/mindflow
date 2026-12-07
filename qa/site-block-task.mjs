@@ -1,8 +1,7 @@
 // A task that needs a blocked site (the owner, 7 Dec: "im doing a task that literally requires me to study my twitter
 // bookmarks ... so i think that site blocker needs to be on the task as well"). An everyday user, Twitter and YouTube
 // blocked: the task links to an X page, so its details offer "Let Twitter through"; one click keeps it on the task.
-// In a session on that task Twitter opens and YouTube is still sent away; YouTube's block page offers "Let it through
-// for this task" after a short wait, and pressing it lets YouTube through too. The browser is stubbed, as in
+// In a session on that task Twitter opens and YouTube is still sent away; YouTube's block page offers no way round it. The browser is stubbed, as in
 // site-block.mjs. QA_SHOTS keeps the task's island and the block page.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -52,12 +51,8 @@ try {
   let pageWin = null
   for (let i = 0; i < 30 && !pageWin; i++) { pageWin = electron.windows().find((one) => one.url().startsWith(page.split('?')[0])); if (!pageWin) await wait(200) }
   await pageWin.waitForLoadState()
-  check('YouTube’s block page offers “Let it through for this task”, waiting first', await pageWin.locator('#through').isDisabled() && /Let it through for this task/.test(await pageWin.locator('#through').textContent()))
+  check('YouTube’s block page offers no way round it', (await pageWin.locator('button').count()) === 0)
   if (shots) await pageWin.screenshot({ path: `${shots}/block-page.png` })
-  await pageWin.waitForTimeout(5400)
-  check('after the wait it can be pressed', await pageWin.locator('#through').isEnabled())
-  await pageWin.locator('#through').click(); await wait(1500)
-  check('pressed, YouTube joins the task’s sites', (await through(id)) === 'x.com youtube.com', String(await through(id)))
   void win
 } catch (error) {
   check('ran to the end', false, String(error).slice(0, 400))

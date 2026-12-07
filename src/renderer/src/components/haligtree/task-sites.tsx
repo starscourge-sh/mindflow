@@ -13,8 +13,8 @@ import { cn } from '@/lib/cn'
 /**
  * The sites a task lets through while a session runs on it (the owner, 7 Dec: "im doing a task that literally requires
  * me to study my twitter bookmarks ... so i think that site blocker needs to be on the task as well"). Each site a chip
- * with its ×; a blocked site the task links to is offered in one click; any other is typed in. The block page's "Let it
- * through for this task" adds to the same list (main/site-block.ts).
+ * with its ×; a blocked site the task links to is offered in one click; any other is typed in. Only here: the block page
+ * offers no way round it (the owner, 7 Dec, removed its "Let it through for this task").
  */
 export function TaskSites({ task, settings }: { task: Task; settings: Settings }): React.JSX.Element | null {
   const [typed, setTyped] = useState('')

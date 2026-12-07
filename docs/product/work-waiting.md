@@ -421,7 +421,7 @@ work) · **needs your OK** · **on ice**.
     while the others sit inside with room. Each choice gets the same inset on every side, the picked one included;
     check whether today's continuous corners (main.css, end) made the picked fill's corner and the island's disagree.
 
-43. DONE 7 Dec, in part (a task's "Let through in its sessions", offered from its link; the block page's "Let it through for this task" after 5 s; qa/site-block-task.mjs). Not done: extra sites blocked per task, the whitelist mode, a line in the session's log. Sites per task (the owner, 7 Dec, 21:10: focusing on "solo founder playbook prep", whose description holds an X
+43. DONE 7 Dec, in part (a task's "Let through in its sessions", offered from its link and from the blocked sites as you type; shown on its row and where a session starts; qa/site-block-task.mjs). The block page's "Let it through for this task" was built, then removed at the owner's word (7 Dec, 22:49: "no, remove that addition"). Not done: extra sites blocked per task, the whitelist mode, a line in the session's log. Sites per task (the owner, 7 Dec, 21:10: focusing on "solo founder playbook prep", whose description holds an X
     post, and Forge's page says "Twitter is blocked until 09:35 PM"): "here is an issue, im doing a task that literally
     requires me to study my twitter bookmarks ... so i think that site blocker needs to be on the task as well".
     To build: a task's Details get "Sites" (under When or Reminder): sites let through while a session runs on this
