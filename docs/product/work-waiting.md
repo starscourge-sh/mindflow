@@ -121,7 +121,14 @@ work) · **needs your OK** · **on ice**.
     is caught, logged and the app goes on (src/main/main-errors.ts), so it is not what closes the app. No macOS crash
     report for Haligtree exists, and the 06:16 memory report killed no Haligtree process. qa/switch-packaged.mjs (now with
     quick capture up as the switch is asked) switched 6 times on a packaged build, with and without the guard: no crash,
-    no error. Waiting on what the owner sees when it "crashes".
+    no error.
+    **Found and fixed 7 Dec** (the owner's dev terminal: "Unhandled rejection Error: cannot start a transaction within a
+    transaction ... at makeProject ... at calendarsToProjects"): a book from before calendars became projects (the
+    owner's sandbox, made before then: "Personal" with 7 events, "Uni" with 4) turns its calendars into projects once,
+    as one write, and each project made opened a write of its own inside it, which SQLite refuses; the sandbox never
+    opened. `atomically` (src/main/captures.ts) now joins a write already open. Checked on a copy of the owner's old
+    sandbox: it opens, "Personal" and "Uni" are projects. The owner's real book had already been turned over, so only
+    older books were hit.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 

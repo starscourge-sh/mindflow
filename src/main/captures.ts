@@ -239,6 +239,10 @@ export function movedOn(table: 'captures' | 'nuggets', id: string, base: Kept): 
  * every later change waits uncommitted and is gone on quit.
  */
 export function atomically<T>(run: () => T): T {
+  // Inside one already (calendars turned into projects, each project made as one write): part of the outer one, which
+  // lands or rolls back whole. A second "begin" threw "cannot start a transaction within a transaction" and the sandbox
+  // never opened (the owner, 7 Dec).
+  if (db.isTransaction) return run()
   db.exec('begin')
   try {
     const result = run()
