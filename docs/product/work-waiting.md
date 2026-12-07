@@ -310,6 +310,13 @@ work) · **needs your OK** · **on ice**.
     all of it, and × or Esc meaning the same "Done", never a new question. "Left out, not counted" only when the
     person asked to throw the session away, in plain words.
 
+30. "why on earth does confetti play on 'take a break'?" (the owner, 7 Dec, 18:39, the pill's "Stretch a little ·
+    04:54 of 5 min break"). It is on purpose, and wrong: when a focus block ends and its break begins, sparks burst from
+    the pill's ring across the screen (`breakSparks`, src/main/index.ts; `Sparks`, focus-pill.tsx), meant as "well done
+    for the block". Read as the person does, it cheers the break, and it fires every block, so it is noise, not reward.
+    Cut it (a cut-the-fat case); a block's end is marked by the pill turning to the break and its sound alone. Keep the
+    confetti only for a goal reached, which is rare and earned.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
