@@ -92,6 +92,11 @@ work) · **needs your OK** · **on ice**.
    Intelligence on this Mac only, never MCP, and a clear switch. It would sit well in Wrapped or a monthly review.
    Waits for the Feed's work to land, then the owner's go.
 
+10. "i think i need to run the choreography skill on the dyno jump animation - it moves awkwardly sometimes" (the owner,
+    7 Dec). The dinosaur progress bar style (src/renderer/src/components/haligtree/progress-bar.tsx, its run in
+    main.css). Run the choreograph skill on the jump: what moves, in what order, how much the parts overlap; then read
+    50 ms frames through several jumps to catch the awkward one.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
