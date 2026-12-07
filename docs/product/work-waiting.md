@@ -381,6 +381,14 @@ work) · **needs your OK** · **on ice**.
     - Rows: tile, gap and words measured and made one across every list ("this is common").
     - Running multi-day tasks are not late; moving one keeps its length.
 
+37. "full screen looks tacky" (the owner, 7 Dec, 20:47: quick capture made screen-sized, ⌘K's search out in it).
+    From today's item 32: search in quick capture takes the card's whole width, so on a big card it is a 1,080px slab:
+    each row's hint runs the full width on one line, the shortcut keys sit far from their names, the round controls
+    and the grabber float loose above it, and the terminal behind shows round it. Fix: the search keeps a reading
+    width at any size (as Spotlight and Raycast do, about 640 to 720px), centred on the card, rows' hints cut to one
+    short line, and over a big card it sits on the card's own page (no see-through gap to the window behind). Check
+    beside the main window's ⌘K and the small card's, light and dark.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
