@@ -185,6 +185,12 @@ work) · **needs your OK** · **on ice**.
       thoughts" (dated). Three places for one thing. The case for cutting: the Feed shows the first line you wrote
       under the title, or your newest thought, instead; nothing to fill in, and an empty "+ Why I kept this" never
       nags under every gem.
+    - Found by the lens on the same gem page (Claude, 7 Dec, from the owner's 07:39 screenshot), not yet ruled on:
+      - The author said twice: "Mary Shelley" in the margin's source block and again in "said by" beside it.
+      - "A shorter name: … Use this name" from Hal AI, a full-width banner between the title and the writing, on page
+        after page. A suggestion like this is noise after the first time (question 8's cousin).
+      - "Page number" shown as an empty slot under every quote, and "Add property" and "Add a tag" always out: three
+        chores offered on every page, before a word is written.
 17. A GIF in a note (the sandbox, 07:32; screenshot 07:35, a pixel-art figure with white shapes round it): "its a gif".
     Read: stored whole as a GIF (256 by 256, 23 frames, each with a see-through colour), and notes show GIFs whole, never
     as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
