@@ -153,6 +153,10 @@ work) · **needs your OK** · **on ice**.
        (archive) gave a page at least five lines of room to write under its title, but some pages (this gem's, and
        likely others) still give one line, with other parts right under it. Every page: at least five lines of clearly
        writable room under the title, a click anywhere in it writes there. Sweep every kind of page.
+       The look wanted (the owner, 07:40, the same page with four empty lines typed in by hand, numbered 2 to 5, "Why I
+       kept this" pushed below): "anyone coming from notion would find this look makes more sense and does not have you
+       guessing where you can click to continue the note past its header". So the room shows as lines, numbered as the
+       page's other lines are, without the person having to make them; nothing empty is saved into the note for it.
     e. The slash menu's "Three columns" ("side by side") and "Cards in a row" ("side by side, each a card"): "what exactly
        is the difference here". The only difference is that each column of "Cards in a row" sits in a quiet card of its
        own (columns.ts); the two lines don't say so. Fold into one ("Columns", with a "Cards" choice on the row's own
