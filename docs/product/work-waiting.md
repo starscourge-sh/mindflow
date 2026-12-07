@@ -202,6 +202,13 @@ work) · **needs your OK** · **on ice**.
     opened a note's menu ("Open, Open in…, Keep in folder…, Move to book, Move to the Bin"), not the sidebar's own, and
     the test's other spots missed their rows. To find: which spots give no menu or the wrong one, in the owner's
     layout (sections folded), on the real pointer.
+    Likely cause (read 7 Dec, after the owner: "i remember it working when i was using the 'writing focussed' side bar
+    on my own notes"): the sidebar's own menu on empty space (spaceMenu: New page, Customize the sidebar…, sidebar side,
+    Import, Safe mode, the sandbox, Settings) is attached only to the Writing panel's empty space, which the
+    writing-focused layout fills down to the sidebar's foot (home.tsx, `headless`, "The panel's empty space"). In the
+    pages layout (Home, Inbox … Goals, then folded sections) nothing below the sections carries it, so a right-click
+    there does nothing. Fix: the same menu on all of the sidebar's empty space, in every layout; then check rows and
+    headings still give their own.
 19. "there are countless ui bugs in the digest pages" (the owner, 7 Dec; the November Digest open over Home, two
     screenshots). Seen in them:
     - The page's words run off its foot: "You snagged more than last month." then a line cut in half by the page's edge
