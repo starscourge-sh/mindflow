@@ -399,6 +399,17 @@ work) · **needs your OK** · **on ice**.
     first day), and how Today keeps ticked ones in place (`stay`, `kept`). Reproduce with a running two-day task and a
     one-day task under it, tick the first, read the order; then the same on quick capture's Today and the sticky.
 
+39. "tacky" (the owner, 7 Dec, 21:00, a ticked task in Today's three whose name runs to two lines). The strike is one
+    line drawn at 52% of the name's whole box (main.css `.mf-strike::after`), so on a name of two lines it runs between
+    them, under the first like an underline, and the second line is not struck at all. Strike each line through its own
+    middle: the name as an inline run with a line drawn per line (`box-decoration-break: clone`, a background line
+    grown left to right), so one line or three strike alike. Sweep every `.mf-strike` (Tasks, Home, the Week, quick
+    capture's Today, the sticky, the Journal's done tasks).
+40. From the 7 Dec oversight review: each list numbers its own rows (0, 1, 2...), so tasks placed in different lists
+    share numbers and interleave when they meet on Today. Item 38's tie-break keeps a tick from moving anything, but
+    a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
+    them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
