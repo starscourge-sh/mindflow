@@ -109,6 +109,15 @@ work) · **needs your OK** · **on ice**.
       show), everything else blocked for the session.
     - Work hours: a set stretch of days and times that runs a blocking session on its own.
 
+13. "why does the app crash now, when i try to switch to the sandbox" (the owner, 7 Dec, beta.231). Cause read from
+    ~/Library/Logs/Haligtree/main-errors.log, 03:38 and 03:40: "Uncaught exception, Error: database is not open, at
+    settings, at appIcon, at wearIcon". Switching books starts the new run, then the old one shuts its database and
+    exits (src/main/sandbox.ts `relaunch`). In that gap a Dock icon redraw already queued (src/main/index.ts `boxUp`,
+    `setImmediate(wearIcon)`, run each time quick capture goes away) reads the icon setting from the shut database and
+    throws, so the old run dies with a crash. Not fixed. The fix: the icon redraw does nothing once the book is shut
+    (and the same check for anything else queued to read settings). wearIcon is part of the AeroSpace workaround, so
+    item 5 may remove it.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
