@@ -338,6 +338,17 @@ work) · **needs your OK** · **on ice**.
     window away, and the next opening starts where the person left off. Opening the big app stays one deliberate key
     away. Check against the variant-parity rule: the note edited small must come out the same as edited big.
 
+33. "something is not making sense...? including the fact that on the side bar we only see 'skill map'. thoughts?"
+    (the owner, 7 Dec, 19:18, dark: agentic-work's list open, "AI Skills Map" picked in it). Three things disagree:
+    - The tab says "AI Skills Map" (with a link's icon) while the pane shows the agentic-work folder's list. A tab
+      names what its pane shows: here "agentic-work", or the note itself open.
+    - The sidebar shows agentic-work holding one thing, "AI Skills Map", when it holds seven: it lists only the open
+      one under its folder. Read as a tree, that says the folder has one note. Either the folder's whole list
+      (folded and opened by its chevron, as every tree) or nothing under it, with the folder row itself lit.
+    - The same item is a link in the tab and the sidebar (link icon) and a picture in the list (its thumbnail), so it
+      is not clear what kind of thing it is. One kind, one icon, everywhere it shows.
+    Sweep: every folder in the sidebar with an open item; every tab opened from a folder's list.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
