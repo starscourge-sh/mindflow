@@ -240,6 +240,24 @@ work) · **needs your OK** · **on ice**.
     every card into its pill". Nothing says what kind of thing it is; "Mark complete" reads as a task's. A sticky shows
     what it is (a note, a task, a goal) and only that kind's actions; find what the "+" made.
 
+23. Dress the sandbox's pages as real commonplace pages (the owner, 7 Dec, 13:12, with a screenshot of "Start here": a
+    picture with words wrapped beside it, a sticker of a pink singing creature at the margin). Their words, whole:
+    "we now have an assortment of features that allow a good amount of the pages we already have under sandbox to
+    properly show that this is something you can truly use for commonplacing and customizing your pages so do more of
+    that - reference the ui references folder and see the kinds of layouts and decorations people do and try your best
+    to copy that. you can also reference the captures folder under the img folder, it has a variety of different png in
+    case you want to also spruce things up with stickers. make sure the helper gets all this context".
+    - References: ~/Documents/haligtree/Studio/ui references/ (166 files), looked through whole, every layout and
+      decoration named in the plan (the HARD RULE in memory "UI references folder").
+    - Stickers: ~/Documents/img/captures/ (100 PNGs). The sandbox may use the owner's pictures (memory "Sandbox flavour":
+      a real person's book, their pop culture, public-domain books, Renaissance art). Shipped art must be ours or public
+      domain (selling): the captures go in the sandbox only, never as the app's own art, unless the owner says.
+    - The tools already there: pictures with words wrapped beside them, stickers, columns and cards in a row, callouts,
+      paper (dots, grid, crumpled), the rule under the title, pictures on film, the digest's look, the board.
+    - The helper's brief carries this item whole, every owner message on the sandbox's look, and the three test lines.
+    - Seen in the same screenshot, to fix with it: the line numbers run 4, 3, 2, 1 down the page beside the picture and
+      the words wrapped round it, then 6, then 1 again.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
