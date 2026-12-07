@@ -17,7 +17,6 @@ import type { Mood, Scene } from '../../../main/scenery'
 import type { LogEntry } from '../../../main/session-log'
 import type { Pin as GiphyPin, Settings } from '../../../main/haligtree'
 import { wearBarHidden } from './bar-hidden'
-import { wearCrumple } from './crumple'
 export type { GiphyMedia, GiphyPin, LogEntry, MomentKind, Mood, Scene, Settings }
 
 /**
@@ -1084,7 +1083,6 @@ export function useAppearance(): void {
     document.documentElement.dataset.highlights = settings.highlights ?? 'soft'
     document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
-    if (settings.paper === 'crumpled') void wearCrumple().catch(() => undefined)
     document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
     document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
     document.documentElement.dataset.footLook = settings.noteFoot ?? 'strip'

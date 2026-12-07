@@ -182,14 +182,3 @@ export function crumpleFrames(): Promise<string[]> {
   })().catch((error) => ((made = null), Promise.reject(error)))
   return made
 }
-
-let still: Promise<string> | null = null
-/**
- * The sheet held still, for a page's paper (Settings › Paper › Crumpled; the owner, 7 Dec: "a still version of the vox
- * style moving svg crumpled paper background"): the digest's first frame, drawn once (or taken from the digest's
- * frames if already drawn) and worn by the whole app as `--mf-crumple`, so every page and the swatch share one picture.
- */
-export function wearCrumple(): Promise<void> {
-  still ??= (kept ? Promise.resolve(kept[0]) : draw(0)).catch((error) => ((still = null), Promise.reject(error)))
-  return still.then((url) => void document.documentElement.style.setProperty('--mf-crumple', `url("${url}")`))
-}

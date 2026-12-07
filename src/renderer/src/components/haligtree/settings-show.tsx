@@ -3,7 +3,6 @@ import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { wearCrumple } from '@/lib/crumple'
 import { motion } from 'motion/react'
 import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -482,15 +481,8 @@ export const tagLookChoices = [
 export const paperChoices = [
   { id: 'plain', label: 'Plain' },
   { id: 'dots', label: 'Dots' },
-  { id: 'grid', label: 'Grid' },
-  { id: 'crumpled', label: 'Crumpled' }
-].map((one) => ({ ...one, show: one.id === 'crumpled' ? <CrumpledSample /> : <span data-paper-sample={one.id} className="mf-paper absolute inset-0" /> }))
-
-/** The crumpled sheet's swatch: the sheet is drawn the first time the choice is seen, so it shows before it is picked. */
-function CrumpledSample(): React.JSX.Element {
-  useEffect(() => void wearCrumple().catch(() => undefined), [])
-  return <span data-paper-sample="crumpled" className="mf-paper absolute inset-0" />
-}
+  { id: 'grid', label: 'Grid' }
+].map((one) => ({ ...one, show: <span data-paper-sample={one.id} className="mf-paper absolute inset-0" /> }))
 
 export const linkChoices = [
   { id: 'fill', label: 'Fill' },

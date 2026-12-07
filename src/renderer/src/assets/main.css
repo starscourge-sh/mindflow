@@ -4184,19 +4184,6 @@ html[data-pill-open] #root { position: fixed; top: var(--pill-top, 0px); height:
   background-attachment: local;
 }
 .mf-paper[data-paper-sample='grid'] { --mf-paper-ink: color-mix(in oklab, var(--foreground) 9%, transparent); }
-/* Crumpled (the owner, 7 Dec): the digest's crumpled sheet held still (lib/crumple.ts wearCrumple), a grey sheet
-   about middle grey laid on the page's own colour in soft light, so it creases a light page and a dark one alike and
-   never greys them. It stays put while the words scroll over it, as a sheet under a page does. */
-/* On a note, the whole pane wears it, title and all: laid on the words alone, the title sat on a plain band above a seam. */
-:root[data-paper='crumpled'] .note-pane,
-:root[data-paper='crumpled'] :is([data-day-write], [data-week-write], [data-room]) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
-.mf-paper[data-paper-sample='crumpled'] {
-  background-color: var(--background);
-  background-image: var(--mf-crumple, none);
-  background-size: cover;
-  background-position: center;
-  background-blend-mode: soft-light;
-}
 :root[data-paper='grid'] .tiptap.ProseMirror.haligtree-editor :is(.tableWrapper, pre, [data-callout]) {
   background-color: var(--background);
 }
