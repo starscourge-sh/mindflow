@@ -202,7 +202,7 @@ work) · **needs your OK** · **on ice**.
     opened a note's menu ("Open, Open in…, Keep in folder…, Move to book, Move to the Bin"), not the sidebar's own, and
     the test's other spots missed their rows. To find: which spots give no menu or the wrong one, in the owner's
     layout (sections folded), on the real pointer.
-19. "there are countless ui bugs in the digest pages" (the owner, 07:5x; the November Digest open over Home, two
+19. "there are countless ui bugs in the digest pages" (the owner, 7 Dec; the November Digest open over Home, two
     screenshots). Seen in them:
     - The page's words run off its foot: "You snagged more than last month." then a line cut in half by the page's edge
       ("Counted in things caught. The figure waits on the..."), with no sign there is more.
