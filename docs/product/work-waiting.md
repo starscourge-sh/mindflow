@@ -81,6 +81,17 @@ work) · **needs your OK** · **on ice**.
    for people who use the app, part of the landing site (its own repo; the site's Apple-style rules and RETAKE.md apply:
    only screens the work list keeps).
 
+9. Journal and task insights about yourself (the carried item below, given its shape; the owner, 7 Dec, pasting
+   Claude's answer). They fit the model's strengths, noticing patterns in your own words. Sorts people tend to love:
+   - Moods over time: which days and topics lift or drain you.
+   - What you keep returning to: themes that keep coming back across months.
+   - What you write about versus what you do: your journal against the tasks you actually closed.
+   - "This time last year": your average week then against now, like the surprise suggested.
+   Two rules make it safe: every insight quotes the journal lines it is based on, so you can check it; and no diagnoses
+   or personality labels, only patterns in your own words. Journals are the most private part of a book, so: Apple
+   Intelligence on this Mac only, never MCP, and a clear switch. It would sit well in Wrapped or a monthly review.
+   Waits for the Feed's work to land, then the owner's go.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
@@ -108,7 +119,7 @@ Loose ends:
 - A pass over every menu and popover for relevance.
 - Prove backup and export on copies of the owner's real books.
 - Each book as a real folder (sync between Macs on hold: the owner is still thinking about it).
-- The Feed's Stretch and Surprise me; journal and task insights about yourself.
+- The Feed's Stretch and Surprise me; journal and task insights about yourself (shaped in item 9 above).
 - Continuity pass: one tab bar, one task row, one month grid, walked as a strip.
 - Wrapped as a commonplace book, and its pulp voice.
 - Calendars that earn their place.
