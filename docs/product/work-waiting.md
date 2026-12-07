@@ -356,6 +356,17 @@ work) · **needs your OK** · **on ice**.
     shrinking as it comes into view (the transcript example, the voice note row) so the page's height changes under
     the scroll. Read 50 ms frames of a scroll to the foot, slow and flung, on every Settings section, narrow and wide.
 
+35. Two sidebars in the writing-focused look (the owner, 7 Dec, 19:30, three shots: the sidebar's tree with
+    agentic-work's seven notes, and beside it the folder's list pane with the same seven): "under the notes focused
+    look, its not quite making sense to me why we are basically having two side bars ... not sure we need the non side
+    bar version? thoughts". Agreed (a cut-the-fat case; list it with the cuts and wait for the owner's yes):
+    in the writing-focused look the tree already is the folder's list, so a folder clicked there opens or folds in
+    the tree and the note goes straight into the pane, with no list pane between. What only the list pane gives
+    (dates, tags, thumbnails, sort, picking several) moves to where it is asked for: a row's hover and the tree's own
+    ⋯ (sort), ⌘-click to pick several in the tree, or "Show as a list" in a folder's menu for a whole-pane list. The
+    other sidebar look (pages and places, no notes tree) keeps the list pane: there it is the only list. This also
+    settles item 33's first point (a tab named for a note over a folder's list).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
