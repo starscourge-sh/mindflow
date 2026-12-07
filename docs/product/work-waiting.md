@@ -130,6 +130,13 @@ work) · **needs your OK** · **on ice**.
     sandbox: it opens, "Personal" and "Uni" are projects. The owner's real book had already been turned over, so only
     older books were hit.
 
+14. "notice something?" (the owner, 7 Dec, two screenshots in the lightsaber style: Home's goal bars, each a blade with its
+    hilt, and Home's "22 cards left in Review" card, a bare blue blade with no hilt). Cause: the Review card's bar
+    (src/renderer/src/components/haligtree/resume-cards.tsx, the shared card) passes `edge`, which draws the saber as its
+    blade alone, meant for a bar on an edge with no room above (a chip's or cover's foot). In a card with room, it reads as
+    a broken saber beside whole ones. Sweep every `edge` bar for the same (pdf-library, read-through, import-done,
+    day-writing, settings-show). Also: that card's bar is labelled "% read" for screen readers even on the Review card.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
