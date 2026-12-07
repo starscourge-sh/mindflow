@@ -196,6 +196,26 @@ work) · **needs your OK** · **on ice**.
     as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
     move. Ask the owner.
 
+18. "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
+    Favorites, Recent and Tags folded). Not yet found. The page rows and section headings do have their menus in the code
+    (home.tsx, RowMenu on each). A first test build run (07:50) was not clear: a right-click on the sidebar's empty space
+    opened a note's menu ("Open, Open in…, Keep in folder…, Move to book, Move to the Bin"), not the sidebar's own, and
+    the test's other spots missed their rows. To find: which spots give no menu or the wrong one, in the owner's
+    layout (sections folded), on the real pointer.
+19. "there are countless ui bugs in the digest pages" (the owner, 07:5x; the November Digest open over Home, two
+    screenshots). Seen in them:
+    - The page's words run off its foot: "You snagged more than last month." then a line cut in half by the page's edge
+      ("Counted in things caught. The figure waits on the..."), with no sign there is more.
+    - Two "next" buttons: a round › floating on the red frame beside the page, and the › in the bar below.
+    - The bar: a small squiggle at the progress line's start reads as a stray mark; the ‹ is so faint it looks off.
+    - "Esc or click outside to close" spelled out in the bar (a slapped-on line).
+    - The date said four times on one page: "NOV 30" top right, "1 NOV 2026" and "30 NOV" up the picture's sides, and
+      "NOVEMBER, 1 TO 30 NOVEMBER 2026" (November twice in one line) at the foot.
+    - The contents start at 2.
+    - A wide empty band above the picture; the page's parts do not share one top line.
+    Walk every page of the digest, both themes, and list the rest before fixing (the digest references in
+    Studio/research/digest-refs-29nov apply).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
