@@ -176,6 +176,8 @@ work) · **needs your OK** · **on ice**.
     link menu) is the first batch found by eye. When it starts: read every menu, setting, toolbar and slash item from
     the code, list each candidate with what it does, how often it is reached, and the case for cutting it, for the
     owner to rule on before anything goes. Nothing cut without the owner's yes.
+    The lens: the owner's own questions, in playbook/reference/cut-the-fat.md (every helper is sent it). Extrapolate
+    from them to the rest of the app, not only the places the owner named.
     Candidates so far:
     - A gem's "Why I kept this" (kept-why.tsx; the owner, 07:42: "what does 'why i kept this' actually add besides
       'another thing ill have to do'"). It keeps one line the Feed shows with the gem when it comes back. But a gem's
