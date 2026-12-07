@@ -145,14 +145,21 @@ work) · **needs your OK** · **on ice**.
        on to the page's foot): "these two are confusingly named".
     c. "Subject and date" ("its head as a printed form, the day it was begun stamped": "subject :" and a rubber-stamped
        "date : OCT 28 2026" over the title): "why would anyone want this tacky looking clutter?" A case for cutting it.
-    d. A quote's page, "What you make of it, in your own words" under the quote: "i remember asking you to make this
-       typing area at least 5 minimum lines? what happened". Item 158 (archive) gave every note five lines of room, but
-       the quote's (and likely a gem's) own writing line is a second editor that never got it: a variant missed. Sweep
-       every writing field under a quote, gem, word or card.
+    d. Room to write under the title, on every page: "i remember asking you to make this typing area at least 5 minimum
+       lines? what happened", then (07:39, a gem's page in Gems, "I was benevolent and good; misery made me a fiend...",
+       the line under it "What you make of it, in your own words" one line tall, then "Why I kept this" and My
+       thoughts): "i see all of them as notes and sometimes you will want to add to the note, so it would help, e.g.
+       Obsidian, for the area available to add to the note to be obvious". To the owner every page is a note. Item 158
+       (archive) gave a page at least five lines of room to write under its title, but some pages (this gem's, and
+       likely others) still give one line, with other parts right under it. Every page: at least five lines of clearly
+       writable room under the title, a click anywhere in it writes there. Sweep every kind of page.
     e. The slash menu's "Three columns" ("side by side") and "Cards in a row" ("side by side, each a card"): "what exactly
        is the difference here". The only difference is that each column of "Cards in a row" sits in a quiet card of its
        own (columns.ts); the two lines don't say so. Fold into one ("Columns", with a "Cards" choice on the row's own
-       menu), or name the difference.
+       menu), or name the difference. Claude's answer, 7 Dec, which the owner asked to keep here: "the only difference is
+       that 'Cards in a row' puts each column in its own soft card. The descriptions ('side by side' and 'side by side,
+       each a card') don't make that clear. I'd fold them into one 'Columns' choice, with cards as an option on the
+       row's own menu."
     f. The link menu (right-click "@Tasks, said in plain words": Link to a note, then Open, Open in a new tab, Open to the
        side, Open in a new window, Open in a small window, Add to queue, Read next, Copy link, Edit link text, Remove link,
        Note Link ›): "menus rarely need to be this thick". Eleven rows in one flat list, no islands; fold the five ways
