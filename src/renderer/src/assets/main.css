@@ -4986,11 +4986,20 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
    Not on a gem's page (.mf-canvas, extensions/body-hint.ts): its hint line is where its words go, and the spacer left
    about 150px of empty page under a one-line quote, before "Why I kept this" (the owner, 2 Dec: "a gem page should
    read as one card"). Only the page's own editor: one inside it (a synced line, an embedded note) is the size of its
-   words, never five lines tall (5 Dec: a one-line synced block stood 180px tall). */
+   words, never five lines tall (5 Dec: a one-line synced block stood 180px tall).
+   A gem's page has its room again (the owner, 7 Dec: "i see all of them as notes ... it would help, e.g. Obsidian, for
+   the area available to add to the note to be obvious"; "add the minimum line change now"): its hint line is the
+   first of the five, so the room under it is one line less. */
 .note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(.note-embed-body *):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
   content: '';
   display: block;
   height: calc(1.75em * var(--mf-short-by, 0));
+  pointer-events: none;
+}
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor.mf-canvas:not(.note-embed-body *):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+  content: '';
+  display: block;
+  height: calc(1.75em * max(0, var(--mf-short-by, 0) - 1));
   pointer-events: none;
 }
 .note-pane .tiptap.ProseMirror.haligtree-editor:has(> :nth-child(2 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))):not(:has(> :nth-child(3 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false'])))) { --mf-short-by: 4; }

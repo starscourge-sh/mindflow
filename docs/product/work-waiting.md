@@ -157,6 +157,10 @@ work) · **needs your OK** · **on ice**.
        kept this" pushed below): "anyone coming from notion would find this look makes more sense and does not have you
        guessing where you can click to continue the note past its header". So the room shows as lines, numbered as the
        page's other lines are, without the person having to make them; nothing empty is saved into the note for it.
+       **Room done 7 Dec** (the owner: "add the minimum line change now"): every page with a writing hint under its title
+       (a gem's, a word's, any "What you make of it" page, extensions/body-hint.ts `mf-canvas`) now has the same room as
+       a note, the hint line and four more; a click in it writes on line 2. This undoes the 2 Dec rule that left gem
+       pages out ("a gem page should read as one card"). Still open: the empty lines are room, not numbered lines.
     e. The slash menu's "Three columns" ("side by side") and "Cards in a row" ("side by side, each a card"): "what exactly
        is the difference here". The only difference is that each column of "Cards in a row" sits in a quiet card of its
        own (columns.ts); the two lines don't say so. Fold into one ("Columns", with a "Cards" choice on the row's own
