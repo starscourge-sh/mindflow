@@ -77,6 +77,10 @@ work) · **needs your OK** · **on ice**.
    writer, and never sees the bullets under the line or that it came from Ghostty, so "i want to be the context
    machine ..." reads to a small model like something a person said.
 
+8. "need to create a haligtree docs page and integrate it into the website" (the owner, 7 Dec). A help and guide section
+   for people who use the app, part of the landing site (its own repo; the site's Apple-style rules and RETAKE.md apply:
+   only screens the work list keeps).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
