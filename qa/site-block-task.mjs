@@ -16,7 +16,7 @@ const fake = (one) => electron.evaluate((_, f) => void (globalThis.siteBlockFake
 const sentAway = () => electron.evaluate(() => (globalThis.siteBlockAway ?? []).map((one) => one.url))
 const through = async (id) => ((await v('tasks')) ?? []).find((one) => one.id === id)?.sitesThrough ?? null
 try {
-  await v('settings:set', { focusTools: true, siteBlock: true, alwaysBlock: false, blockSites: ['x.com', 'youtube.com'], countIn: false, quietStart: '03:00', quietEnd: '03:01' })
+  await v('settings:set', { focusTools: true, siteBlock: true, alwaysBlock: false, blockSites: ['@social', 'youtube.com'], countIn: false, quietStart: '03:00', quietEnd: '03:01' })
   const made = await v('task:add', 'Study my Twitter bookmarks https://x.com/i/bookmarks')
   const id = made?.id ?? made
   await send('task', id); await h.waitForTimeout(1500)
@@ -25,6 +25,12 @@ try {
   await offer.click().catch(() => {}); await h.waitForTimeout(900)
   check('one click keeps Twitter on the task', (await through(id)) === 'x.com', String(await through(id)))
   check('and shows it as a chip with its ×', await h.locator('[data-task-site="x.com"] button').isVisible().catch(() => false))
+  // A power user on keys: the blocked sites are offered, typing narrows them, ↵ takes the first.
+  check('the other blocked sites are offered', await h.locator('[data-task-site-pick="youtube.com"]').isVisible().catch(() => false))
+  await h.getByLabel('A site to let through').fill('you'); await h.waitForTimeout(300)
+  check('typing narrows them', (await h.locator('[data-task-site-pick]').count()) === 1)
+  if (shots) await h.locator('[data-task-site-offers]').screenshot({ path: `${shots}/offers.png` }).catch(() => {})
+  await h.getByLabel('A site to let through').fill(''); await h.waitForTimeout(200)
   if (shots) await h.locator('[data-task-sites]').locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: `${shots}/task-island.png` }).catch(() => {})
 
   await v('session:start', id, 'Study my Twitter bookmarks', 25 * 60_000)
