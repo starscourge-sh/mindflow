@@ -35,7 +35,7 @@ start(
   </>
 )
 
-// ⌘K, ⌘P and ⌘/ from a sticky open in the main window, as they do from quick capture: a sticky is too small to hold
+// ⌘K, ⌘P and ⌘/ from a sticky open in the main window (quick capture holds its own search in its card): a sticky is too small to hold
 // them, and before they did nothing at all here (qa/every-overlay.mjs). What the sticky's own writing took (⌘K on a
 // link) is left to it.
 window.addEventListener('keydown', (event) => {

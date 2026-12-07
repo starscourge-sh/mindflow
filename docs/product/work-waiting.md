@@ -324,7 +324,7 @@ work) · **needs your OK** · **on ice**.
     by default, so "Done" alone keeps the task open for the next session). Also "Finished it" in the pill's right-click
     menu any time, for the person who knows mid-block. Ticking it closes the task with its sound, and "Undo" in the notice.
 
-32. Any note, in the small window (the owner, 7 Dec, 19:00, with a shot of Raycast Notes' own note finder): "one of
+32. DONE 7 Dec (⌘K searches inside quick capture, ↵ opens the note there; qa/box-any-note.mjs). Any note, in the small window (the owner, 7 Dec, 19:00, with a shot of Raycast Notes' own note finder): "one of
     the driving reasons that started me building hali is that i really loved obsidian and raycast but i hated that it
     was not one tool ... id quickly take notes or even reference some previous/prepared notes on raycast but eventually
     ... copy it to obsidian and the whole process was clunky ... i can use vim on obsidian but not on raycast notes" /

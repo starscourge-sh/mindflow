@@ -1365,9 +1365,9 @@ export default function App(): React.JSX.Element {
       if (!event.metaKey || (event.key !== 'k' && event.key !== 'p') || (event.key === 'k' && kMeansLink())) return
       event.preventDefault()
       event.stopPropagation()
-      // Quick capture's window is a small see-through card: ⌘K opens in the main window, the same box as everywhere
-      // else, never squeezed into the card (in the one-line pill only its input showed, a flat bar).
-      if (document.documentElement.hasAttribute('data-overhang')) return window.api.openInHome('search', event.key === 'k' ? 'all' : 'notes')
+      // In quick capture too, inside the card: any note found opens here, in the small window, without the big one (the
+      // owner, 7 Dec: "i should be able to quickly reopen it, add to it and close, without having to move to the big
+      // app"). The one-line pill grows into the box while it is out (pillOtherwise), so it is never a flat bar.
       setSearching(event.key === 'k' || 'notes')
     }
     window.addEventListener('keydown', onKey, true)
@@ -1416,7 +1416,7 @@ export default function App(): React.JSX.Element {
   const meaningFound = definition?.state === 'found' || definition?.state === 'fix'
   // Listening, it is the box: the recorder bar lives in its footer's row.
   // Still the box while the panel is drawn: put away, it stays laid out as the box until it has shrunk back (box-morph).
-  const pillOtherwise = oneLine && !reading && !editing && !lesson && !opened && !wraps && !panel && !panelDrawn && !sheetUp && !listening
+  const pillOtherwise = oneLine && !reading && !editing && !lesson && !opened && !wraps && !panel && !panelDrawn && !sheetUp && !listening && !searching
   const [roomFor, setRoomFor] = useState<string | null>(null)
   const meaningShown = meaningFound && (!pillOtherwise || roomFor === definition?.word)
   const meaningWaits = meaningFound && !meaningShown ? definition?.word ?? null : null

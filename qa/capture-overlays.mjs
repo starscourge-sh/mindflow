@@ -1,5 +1,5 @@
 // Every overlay opened from quick capture's own window, in the one-line pill and in the grown box, dark and light:
-// / # @, ⌃L and a click on the kind chip, ⌘K, ⌃K, ⌘/ and the gear's menu. Each one either opens in the main window
+// / # @, ⌃L and a click on the kind chip, ⌘K (inside it), ⌃K, ⌘/ and the gear's menu. Each one either opens in the main window
 // (nothing of it drawn in the capture window), or sits inside the capture window whole, the kind menu attached to
 // its chip; and the blur under the card is where the card is, never a shape left where the card was (the user's
 // 4f19f8eb: the card's top see-through, ghost copies of the pill lower down).
@@ -81,7 +81,8 @@ const OVERLAYS = [
   { name: 'mention', open: async (shape) => { await page.keyboard.type(shape === 'grown' ? ' @' : '@') }, close: async (shape) => { await page.keyboard.press('Escape'); await page.keyboard.press('Backspace'); if (shape === 'grown') await page.keyboard.press('Backspace') } },
   { name: 'ctrl-l', open: async () => { await page.keyboard.press('Control+l') }, close: async () => { await page.keyboard.press('Escape') }, kindMenu: true },
   { name: 'kind-click', grownOnly: true, open: async () => { await page.click('[data-kind-chip]').catch(() => {}) }, close: async () => { await page.keyboard.press('Escape') }, kindMenu: true },
-  { name: 'cmd-k', open: async () => { await page.keyboard.press('Meta+k') }, close: async () => { await page.keyboard.press('Escape'); await h.keyboard.press('Escape').catch(() => {}) }, big: true },
+  // ⌘K is search inside the card (7 Dec: any note opened in the small window), the pill grown into the box for it.
+  { name: 'cmd-k', open: async () => { await page.keyboard.press('Meta+k') }, close: async () => { await page.keyboard.press('Escape') } },
   // ⌃K in the writing is the Mac's "delete to the end of the line", nothing opened anywhere (⌘K is the box).
   { name: 'ctrl-k', open: async () => { await page.keyboard.type(' cut'); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Control+k') }, close: async () => {}, deletes: true },
   { name: 'cmd-slash', open: async () => { await page.keyboard.press('Meta+/') }, close: async () => { await page.keyboard.press('Escape'); await h.keyboard.press('Escape').catch(() => {}) }, big: true }
