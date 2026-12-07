@@ -71,6 +71,11 @@ work) · **needs your OK** · **on ice**.
    `ai:kind`) and picks task, quote or note, where quote is "words someone else said or wrote". It sees no "I" as the
    writer's own, nothing under the line, and nothing of where it came from. Options: quote only by the wording's own
    signs (quotation marks, a "said" or "— name"), never by the model; or never a quote for a line in the first person.
+   Claude's pick: the first. Someone else's words nearly always come marked (quotation marks, "said", "— name"), so the
+   wording's rules catch real quotes, and the model is left only task or note. Said to the owner 7 Dec: Hal guesses from
+   the first line alone, is told only that a quote is "words someone else said or wrote", is never told "I" is the
+   writer, and never sees the bullets under the line or that it came from Ghostty, so "i want to be the context
+   machine ..." reads to a small model like something a person said.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
