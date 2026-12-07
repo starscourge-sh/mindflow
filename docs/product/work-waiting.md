@@ -232,8 +232,8 @@ work) · **needs your OK** · **on ice**.
 21. The same note open in two panes side by side (the owner, 7 Dec, two screenshots of "A foolish consistency is the
     hobgoblin..."): the left pane numbers the writing line under the title "1" again (two lines numbered 1), the right
     pane "2"; Hal AI's "A shorter name" shows a different name in each pane ("Consistency Criticized Repeatedly" and
-    "Consistency Criticized"), asked twice; in the first shot the banner sat greyed out in the left pane; a stray
-    "Normal" floats at the right pane's foot. One note must look the same in every pane.
+    "Consistency Criticized"), asked twice; in the first shot the banner sat greyed out in the left pane. (The "Normal" at
+    the pane's foot is Vim's mode, not a stray; the numbers are Vim's relative ones.) One note must look the same in every pane.
 22. A desktop sticky (the owner, 7 Dec: "what is this? a note? a task? a goal? i pressed the '+' button ..."): a blue
     sticky, "this is a test note, not sure what its f...", "Double-click to write here.", whose menu offers "Open in
     Haligtree", "Take it down", "Mark complete", "Delete", paper colours, "Tidy stickies down the right edge" and "Fold
@@ -266,6 +266,11 @@ work) · **needs your OK** · **on ice**.
       each says what it does before it is used.
     - "opt+drag on it should work like in figma too": ⌥-drag a sticker leaves it where it was and drags a copy (the
       pointer shows the copy cursor while ⌥ is held), let go to place the copy; Esc mid-drag cancels.
+
+25. "ui bug" (the owner, 7 Dec, 15:06 and 15:08, three screenshots): in a note's top bar, the next and previous
+    arrows (↓ ↑ beside "2 / 7") sit on top of the line count: "↓2 lines↑ · 34 words", "$ lines↑". Seen in a narrow
+    pane (the note split beside a folder) and wider. The arrows and the count must each keep their own room at every
+    width; sweep every top bar that has the arrows (notes, gems, words, the Inbox).
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
