@@ -64,6 +64,14 @@ work) · **needs your OK** · **on ice**.
    them, then distill (cut what is not needed), clarify (copy and labels said in fewer, plainer words) and harden (the
    fragile, patched-on parts made sound). Each page's before and after frames read by eye.
 
+7. "why 'quote'?" (the owner, 7 Dec, screenshot 03:24: a nested list of their own plans, "i want to be the context machine
+   when it comes to comapi+comadmin+comstore ...", shown as "Keep as a quote · Hal AI's guess"). The same as the other
+   session's loose end below ("took the owner's own thought for someone else's quote"), seen again. Cause read, not
+   fixed: when the wording's rules read no kind, the Mac's model is given the first line alone (src/main/write.ts
+   `ai:kind`) and picks task, quote or note, where quote is "words someone else said or wrote". It sees no "I" as the
+   writer's own, nothing under the line, and nothing of where it came from. Options: quote only by the wording's own
+   signs (quotation marks, a "said" or "— name"), never by the model; or never a quote for a line in the first person.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
