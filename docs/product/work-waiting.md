@@ -431,6 +431,15 @@ work) · **needs your OK** · **on ice**.
     stays a choice, never a reflex; said in the session's log. Goes with the earlier ask for a stricter whitelist mode
     (only the sites a session names, everything else blocked): one "Sites" control serves both.
 
+44. "something seems inconsistent here" (the owner, 7 Dec, 21:53, Goals beside Settings › Appearance, dark, the
+    Lightsaber progress bar chosen). Read from the shot:
+    - The saber is a different colour on each goal (orange, then white-blue) and green-yellow in Settings' sample: one
+      blade colour, or the goal's own colour said plainly in Settings' sample too.
+    - "Needs you now" goals draw the bar; "Further off" goals draw none: the same goal kind, two looks.
+    - "Log progress" is a button on a card and "log progress", lower case and underlined, a link in a row.
+    - "24 days left" is orange and "389 days left" white, with nothing saying why (nearest is not urgent at 24 days).
+    One look per thing across both parts, checked beside Settings' sample, light and dark.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
