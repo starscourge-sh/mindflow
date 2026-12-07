@@ -389,6 +389,16 @@ work) · **needs your OK** · **on ice**.
     short line, and over a big card it sits on the card's own page (no see-through gap to the window behind). Check
     beside the main window's ⌘K and the small card's, light and dark.
 
+38. "if its 'my order' why is the ticked task moving up...?" (the owner, 7 Dec, 20:55, Tasks › Today, "Sort: Your
+    order", two shots). Before: clean up hali, respond to recruiter (done), hyperbolic chamber, clean out raycast notes
+    (Day 2 of 2), devise solution. Ticking "clean out raycast notes" moved it up, above hyperbolic chamber, beside the
+    other done one. A ticked task keeps its place, struck, in your order. Not the cause, read from the code: "Your
+    order" sorts by the saved place alone (lib/tasks.ts `yourOrder`), and ticking writes no place (tasks-view.tsx
+    `complete`; nothing in main rewrites `sort_order` on done). Still to find: what regroups it; suspects are the
+    multi-day task (its first day was yesterday, so once done it may stop counting as running and be placed by its
+    first day), and how Today keeps ticked ones in place (`stay`, `kept`). Reproduce with a running two-day task and a
+    one-day task under it, tick the first, read the order; then the same on quick capture's Today and the sticky.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
