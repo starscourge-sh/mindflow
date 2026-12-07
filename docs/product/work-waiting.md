@@ -264,6 +264,8 @@ work) · **needs your OK** · **on ice**.
       stem at the top, `hg-sticker-size` at the corner) are the same plain square. Draw them as Figma does: the corner a
       resize handle (a square, the resize cursor), the turn a round one with the curved turn arrow as its cursor, so
       each says what it does before it is used.
+    - "opt+drag on it should work like in figma too": ⌥-drag a sticker leaves it where it was and drags a copy (the
+      pointer shows the copy cursor while ⌥ is held), let go to place the copy; Esc mid-drag cancels.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
