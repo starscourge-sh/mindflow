@@ -158,6 +158,18 @@ work) · **needs your OK** · **on ice**.
        Note Link ›): "menus rarely need to be this thick". Eleven rows in one flat list, no islands; fold the five ways
        to open into one group or a submenu, and cut what is rarely used. Ties to the menu pass and item 6.
 
+16. Cut the fat (the owner, 7 Dec): "there is a bunch of stuff that is adding more noise than usefulness across the
+    apps, which overcomplicates the app and makes it harder to use: we need to fix this, you need to dig for these
+    features and options that can be removed as fat, list them out for me when the time comes and defend the cut".
+    Perhaps part of the context-menu pass. Item 15 (rating, Read, the printed-form head, the two column choices, the
+    link menu) is the first batch found by eye. When it starts: read every menu, setting, toolbar and slash item from
+    the code, list each candidate with what it does, how often it is reached, and the case for cutting it, for the
+    owner to rule on before anything goes. Nothing cut without the owner's yes.
+17. A GIF in a note (the sandbox, 07:32; screenshot 07:35, a pixel-art figure with white shapes round it): "its a gif".
+    Read: stored whole as a GIF (256 by 256, 23 frames, each with a see-through colour), and notes show GIFs whole, never
+    as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
+    move. Ask the owner.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
