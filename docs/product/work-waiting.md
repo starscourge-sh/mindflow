@@ -176,6 +176,13 @@ work) · **needs your OK** · **on ice**.
     link menu) is the first batch found by eye. When it starts: read every menu, setting, toolbar and slash item from
     the code, list each candidate with what it does, how often it is reached, and the case for cutting it, for the
     owner to rule on before anything goes. Nothing cut without the owner's yes.
+    Candidates so far:
+    - A gem's "Why I kept this" (kept-why.tsx; the owner, 07:42: "what does 'why i kept this' actually add besides
+      'another thing ill have to do'"). It keeps one line the Feed shows with the gem when it comes back. But a gem's
+      page already has two places for your own take: the writing under the title ("What you make of it") and "My
+      thoughts" (dated). Three places for one thing. The case for cutting: the Feed shows the first line you wrote
+      under the title, or your newest thought, instead; nothing to fill in, and an empty "+ Why I kept this" never
+      nags under every gem.
 17. A GIF in a note (the sandbox, 07:32; screenshot 07:35, a pixel-art figure with white shapes round it): "its a gif".
     Read: stored whole as a GIF (256 by 256, 23 frames, each with a see-through colour), and notes show GIFs whole, never
     as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
