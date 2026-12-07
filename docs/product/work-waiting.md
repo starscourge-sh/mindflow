@@ -349,6 +349,13 @@ work) · **needs your OK** · **on ice**.
       is not clear what kind of thing it is. One kind, one icon, everywhere it shows.
     Sweep: every folder in the sidebar with an open item; every tab opened from a folder's list.
 
+34. "bug: i tried scrolling to the bottom, it glitches and snaps up" (the owner, 7 Dec, 19:25, Settings › Writing,
+    dark, a narrow pane, scrolled to Voice notes with the ticks of the page's minimap down the right). Scrolling to the
+    foot of a Settings page jumps back up. Likely causes to check: the sidebar section following the scroll ("Writing"
+    and "Calendar" both lit) setting the scroll back as it changes section, or a part near the foot growing or
+    shrinking as it comes into view (the transcript example, the voice note row) so the page's height changes under
+    the scroll. Read 50 ms frames of a scroll to the foot, slow and flung, on every Settings section, narrow and wide.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
