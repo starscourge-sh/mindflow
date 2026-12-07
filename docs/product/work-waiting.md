@@ -367,6 +367,20 @@ work) · **needs your OK** · **on ice**.
     other sidebar look (pages and places, no notes tree) keeps the list pane: there it is the only list. This also
     settles item 33's first point (a tab named for a note over a folder's list).
 
+36. "updating the taste files you have been neglecting" (the owner, 7 Dec). Claude's job, not a helper's. The files:
+    `~/.claude/skills/app-playbook/taste.md` and `mistakes.md`, `playbook/reference/look.md` and `interaction.md`, and
+    the Mistakes Not to Repeat, Audience and "Who Starskourge Is" artifacts. What 7 Dec taught, to go in (owner's words):
+    - Corners: Apple's continuous corners, never a circle's arc ("sharp edges before it starts curving"); circles stay
+      round; a continuous corner's clip drops a blur's fade (a hard square), so check every fade under one.
+    - Cut what adds a step and no value: "why i kept this" ("another thing ill have to do"), quiet/zen reading when the
+      sidebars fold, thick menus, confetti on a break, a list pane that repeats the sidebar's tree.
+    - Ending something is one clear way out: × and Esc never lead to another question.
+    - Nothing app-made that looks cheap: the crumpled paper ("tacky") was cut, not tuned.
+    - A small window does the job where you are: any note opened, added to and closed from quick capture.
+    - A tree shows a folder's whole contents or none; a tab names what is under it; one kind, one icon everywhere.
+    - Rows: tile, gap and words measured and made one across every list ("this is common").
+    - Running multi-day tasks are not late; moving one keeps its length.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
