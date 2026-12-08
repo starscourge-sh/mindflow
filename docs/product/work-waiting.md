@@ -663,6 +663,12 @@ work) · **needs your OK** · **on ice**.
     and the place in the book follow, smaller and muted, close under it. Also "p. C": the book's own page label (a cover
     or front page) shown as if a page number; say it in words or leave it out.
 
+82. "i dont think these 2 work well together, something feels broken" (the owner, 8 Dec, 23:28, "Customize sidebar"
+    popover). Each row carries two grey boxes side by side: the G + letter keycaps and a faded count pill ("4", "5", "45",
+    "0", "17"), the pill only on some rows, so the column of numbers comes and goes and reads like a third, broken keycap.
+    Most likely the pair the owner means; confirm by looking. Same popover: the top island ("Goals") is cut off under
+    the header as it scrolls, and "Week's p..." / "Month's p..." are cut short with room to spare.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
