@@ -619,11 +619,11 @@ work) · **needs your OK** · **on ice**.
     description, never to an empty line inside a written one; an empty line keeps its own height. Sweep every editor
     with a hint (notes, quick capture, Journal, gems) for the same, light and dark.
 
-74. "footer should j..." (the owner, 8 Dec, 22:06, cut off; the gem "Maybe you are a hype chaser ?", light). A short note's
-    footer, the grey band holding "1 unlinked mention" and "More from this source", floats in the middle of the page
-    with plain page below it down to the window's foot. Read as: the footer should just sit at the bottom (fill to the
-    window's foot, or the page ends with it), never a band with page under it. Ask the owner the rest of the sentence
-    if this reading is wrong. Check a short note, a long one, and a note with no footer, light and dark.
+74. "footer should j... should stay where the footer position: which is the bottom" (the owner, 8 Dec, 22:06; the gem
+    "Maybe you are a hype chaser ?", light). A short note's footer, the grey band holding "1 unlinked mention" and
+    "More from this source", floats in the middle of the page with plain page below it down to the window's foot. It
+    stays at the bottom: on a short note it sits at the window's foot, with the page's space above it; on a long note
+    it comes after the writing as now. Check a short note, a long one, and a note with no footer, light and dark.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
