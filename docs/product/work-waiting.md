@@ -751,7 +751,7 @@ work) · **needs your OK** · **on ice**.
     chip (see 45); no duration pill, carried count, subtask count, time so far, sites let through or project. Make a
     matrix card show what a Today row shows, from the same pieces, and list each one missing before building.
 
-95. "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
+95. DONE 9 Dec (a button left of Sort; no key of its own, ⌥-click on a count still works). "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
     "Fold all subtasks" and "Unfold all subtasks"). One button in Tasks' header bar, beside Sort and ⋯, that folds or
     unfolds every task's subtasks (its icon and tip saying which it will do), shown only while a task here has subtasks,
     with its key; out of the ⋯ menu.

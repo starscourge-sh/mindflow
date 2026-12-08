@@ -17,7 +17,7 @@ import { PractiseIt } from './practise-it'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { Highlight, useFluidHover } from './glide'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { AlignLeft, CalendarArrowUp, CalendarDays, CalendarRange, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Cloud as SomedayMark } from 'lucide-react'
+import { AlignLeft, CalendarArrowUp, CalendarDays, CalendarRange, Info, ChevronRight, CircleX, Ellipsis, Inbox as InboxIcon, ListTree, Plus, RotateCw, Square, Ban, Sun, Sunrise, Tag, Cloud as SomedayMark, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { saveImage } from '@/extensions/image-drop'
 import { hrefFor, looksLikeAddress } from '@/extensions/link-tidy'
 import { tagTint } from './tag-icon'
@@ -2049,6 +2049,21 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const lead = <TasksTabs mode={mode} onOpen={onOpen} drops={mode === 'today' ? { upcoming: 'upcoming', later: 'later' } : undefined} />
   const actions = (
         <span className="flex items-center gap-1">
+          {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
+              fold/collapse to the header"): left of Sort, so Sort and ⋯ never move when it comes and goes. Any shown,
+              it folds them all; none shown, it unfolds them all. */}
+          {withKids.size > 0 && (() => {
+            const anyOpen = [...withKids].some((id) => kidsShown.has(id))
+            return (
+              <Tip label={anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
+                <button type="button" data-fold-all={anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'}
+                  onClick={() => (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen))}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+                  {anyOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
+                </button>
+              </Tip>
+            )
+          })()}
           {/* Sort, group and filter, on every tab: its button here, F, or from ⋯, in the same place on every tab. */}
           {(
             <Display
@@ -2072,11 +2087,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               { label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : onOpen?.('view', 'matrix')) },
               // Sort, group and filter is the Display button beside this menu (and F): one home.
               { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
-              // Every task's subtasks at once, as ⌥-click on any task's count does; each task keeps its own fold after.
-              ...(withKids.size ? [
-                { label: 'Fold all subtasks', hint: 'Every task here shows only its count; ⌥-click any count does the same', run: () => (chime('fold'), foldKids([...withKids], false)) },
-                { label: 'Unfold all subtasks', hint: 'Every task here shows its subtasks under it; ⌥-click any count does the same', run: () => (chime('slide'), foldKids([...withKids], true)) }
-              ] : [])
             ] },
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
             // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
