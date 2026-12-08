@@ -719,6 +719,13 @@ work) · **needs your OK** · **on ice**.
     lines with solid circles. It should be drawn as one more subtask: on the tree, at the subtasks' indent and size,
     below the last one (where ↵ adds the next), its circle as theirs but faint, the hint as the row's text.
 
+90. "and why dont subtasks display the duration the same way as main tasks" (the owner, 8 Dec, 23:56). A task typed
+    "clean up hali ~35 min" shows a "~35 min" pill; subtasks typed "design gurus ~2h", "neetcode practice ~1h",
+    "Prep for interview ~30min" keep "~2h" as plain words in their title. The subtask line (tasks-view.tsx, the
+    'write-step' DayLine) seems not to read the task words a task line reads. Every subtask line reads them as a task
+    line does (duration at least; date, priority, tags if a subtask can hold them) and shows the same pill; the
+    owner's five existing subtasks get theirs read out of the title. Pairs with 89 (the new-subtask field's look).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
