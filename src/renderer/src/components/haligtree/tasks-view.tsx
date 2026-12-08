@@ -1979,10 +1979,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const dropOnSlot = (id: string, n: number): void => {
     const was = threeIds
     const from = threeIds.indexOf(id)
-    const slots = [0, 1, 2].map((at) => threeIds[at] ?? null)
-    if (from >= 0) [slots[from], slots[Math.min(n, 2)]] = [slots[Math.min(n, 2)], id]
-    else slots[Math.min(n, 2)] = id
-    // Kept in slot order; an empty slot's place goes to the next, so the numbers 1, 2, 3 stay in a row.
+    // As many slots as the day's top tasks (Settings › Top tasks): three fixed here dropped the fifth on a swap (the owner, 9 Dec).
+    const slots = Array.from({ length: top }, (_, at) => threeIds[at] ?? null)
+    const to = Math.min(n, top - 1)
+    if (from >= 0) [slots[from], slots[to]] = [slots[to], id]
+    else slots[to] = id
+    // Kept in slot order; an empty slot's place goes to the next, so the numbers stay in a row.
     const next = slots.filter((one): one is string => !!one)
     if (next.join() === was.join()) return
     const undate = from >= 0 ? () => undefined : toToday(id)
