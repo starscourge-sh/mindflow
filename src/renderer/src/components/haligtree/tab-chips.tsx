@@ -141,3 +141,11 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   )
 }
 
+
+/**
+ * How many top tasks a day holds, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3"): in Today's ⋯ menu and
+ * Settings › Tasks, the one control in both.
+ */
+export function TopCountChips({ value, onChange }: { value: number; onChange: (n: number) => void }): React.JSX.Element {
+  return <TabChips<string> name="top-tasks" data="top-tasks" quiet tabs={['1', '2', '3', '4', '5'].map((one) => ({ value: one, label: one }))} value={String(value)} onChange={(one) => onChange(Number(one))} />
+}

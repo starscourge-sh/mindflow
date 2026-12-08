@@ -581,6 +581,8 @@ const DEFAULTS = {
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
   // How a folder is drawn: the Mac's blue folder, a line folder (as Obsidian's), or Haligtree's own drawing.
   folderLook: 'mac' as 'mac' | 'outline' | 'drawn',
+  // How many top tasks a day holds on Today, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3").
+  topTasks: 3,
   // The focus pill: its ring alone, or the progress bars' dinosaur beside it,
   // running in place or along a line that fills with the session.
   focusBubble: 'circle' as 'circle' | 'runner' | 'progress',

@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder } from '@/lib/tasks'
+import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Orb } from './orb'
@@ -137,7 +137,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // Today, here and in the glance, in Tasks › Today's own order (lib/tasks.ts todayInOrder): the frog, the day's three,
   // what is late, then today's in the page's sort; those waiting on someone at the foot, as Tasks has them. One order
   // for Today everywhere (the owner, 3 Dec: "why does the 2 list disagree").
-  const todayOrder = scope === 'today' && !example ? todayInOrder(real, { frog, notify: settings?.notify }) : null
+  const todayOrder = scope === 'today' && !example ? todayInOrder(real, { frog, notify: settings?.notify, top: topCount(settings) }) : null
   const place = new Map(todayOrder?.tasks.map((task, at) => [task.id, at]))
   // New is newest first always: the one just taken on top, as in the Inbox.
   const ordered = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : todayOrder ? [...listed].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)) : listed

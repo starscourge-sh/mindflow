@@ -13,7 +13,7 @@ import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
-import { backSaid, placed, standsIn, taskName, todayInOrder } from '@/lib/tasks'
+import { backSaid, placed, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { useTodayHeard } from './day-list'
 import { dayKey, num, plural, startOfDay } from '../../../../main/dates'
@@ -894,7 +894,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   // Each task's day worked out once, not once per comparison: thousands of open tasks sorted on every draw.
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
   const stands = standsIn(tasks)
-  const todayFirst = keep('task') ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify }) : null
+  const todayFirst = keep('task') ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) }) : null
   const todayIds = new Set(todayFirst?.tasks.map((task) => task.id))
   const nextUp = keep('task') ? [
     ...todayFirst!.tasks.filter((task) => task.status === 'open' && !todayFirst!.nested.has(task.id)),

@@ -29,8 +29,8 @@ export function useTodayHeard(): void {
 export function ThreeMark({ n, done = false, className = '' }: { n: number; done?: boolean; className?: string }): React.JSX.Element {
   return (
     // Said on pointing, as a bare number beside a title read as nothing (the user, 23 Nov: "what is the 1").
-    <Tip label={`${['First', 'Second', 'Third'][n - 1] ?? `Number ${n}`} of today's three`}>
-      <span data-three={n} role="img" aria-label={`One of today's three, number ${n}`} className={`cursor-default text-control font-semibold tabular-nums ${className}`}
+    <Tip label={`${['First', 'Second', 'Third', 'Fourth', 'Fifth'][n - 1] ?? `Number ${n}`} of today’s top tasks`}>
+      <span data-three={n} role="img" aria-label={`One of today’s top tasks, number ${n}`} className={`cursor-default text-control font-semibold tabular-nums ${className}`}
         style={{ color: done ? 'var(--tt-color-text-green)' : 'var(--foreground)' }}>{n}</span>
     </Tip>
   )

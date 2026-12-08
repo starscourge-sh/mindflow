@@ -18,7 +18,7 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { doneOnToday, kidsOpen, onToday, taskName, todayInOrder, todaySaid } from '@/lib/tasks'
+import { doneOnToday, kidsOpen, onToday, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
@@ -105,7 +105,7 @@ export function TodaySticky(): React.JSX.Element {
   // In Tasks › Today's order (lib/tasks.ts todayInOrder): its three first, then its own sort, each subtask under its task
   // (the owner, 3 Dec: "why does the 2 list disagree"; this list ran by priority, a subtask loose, the three nowhere).
   const frog = frogOn(settings, today)
-  const order = todayInOrder(all, { frog, notify: settings?.notify, kept: [...byId.values()], open: (task, kids) => kidFolds.get(task.id) ?? kidsOpen(task, kids) })
+  const order = todayInOrder(all, { frog, notify: settings?.notify, top: topCount(settings), kept: [...byId.values()], open: (task, kids) => kidFolds.get(task.id) ?? kidsOpen(task, kids) })
   // Late ones stay counted on their own line (above). One of the day's three, or the frog, stays though late: it is one of the day's own. A subtask goes with its task.
   const mine = (task: Task): boolean => !isLate(task) || order.three.includes(task.id) || task.id === frog
   const shownTop = new Set(order.tasks.filter((task) => !order.nested.has(task.id) && mine(task)).map((task) => task.id))

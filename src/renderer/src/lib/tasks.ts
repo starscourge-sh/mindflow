@@ -663,6 +663,15 @@ export const TASK_ORDERS: Record<string, (a: Task, b: Task) => number> = {
 export const waitsOnTask = (task: Pick<Task, 'status' | 'blockedBy' | 'blockedByStatus'>): boolean => task.status === 'open' && !!task.blockedBy && task.blockedByStatus === 'open'
 
 const threeKey = (): string => `three:${dayKey()}`
+/** How many the day's top tasks are: 1 to 5, three unless Settings says (the owner, 9 Dec: "i might want a top 5"). */
+export const topCount = (settings: { topTasks?: number } | null | undefined): number => Math.min(5, Math.max(1, Math.round(settings?.topTasks ?? 3)))
+const TOP_WORDS = ['', 'one', 'two', 'three', 'four', 'five']
+/** The day's top tasks in words: "three", "five". */
+export const topWord = (n: number): string => TOP_WORDS[n] ?? String(n)
+/** Their heading: "Today's three", "Today's five"; one is "Today's one thing". */
+export const topName = (n: number): string => (n === 1 ? 'Today’s one thing' : `Today’s ${topWord(n)}`)
+/** The same inside a sentence: "One of today’s five". */
+export const topSaid = (n: number): string => `t${topName(n).slice(1)}`
 /**
  * Today's three, kept for the day: the first three in Today's order the first time the day is looked at, and the same
  * three after. One ticked off stays one of them (its number with it); nothing moves up to take its place, so the three
@@ -671,13 +680,16 @@ const threeKey = (): string => `three:${dayKey()}`
  * it in for the one there (`saveThree`). From the open tasks for today in order (`open`) and every task (to know which
  * were ticked today).
  */
-export function keptThree(open: string[], tasks: Task[]): string[] {
+export function keptThree(open: string[], tasks: Task[], n = 3): string[] {
   let saved: string[] = []
   let chosen = false
+  // How many there were when the day's were last picked: more asked for since (Settings), the new slots are filled once.
+  let pickedFor = 3
   try {
     const kept = localStorage.getItem(threeKey())
     chosen = kept !== null
     saved = JSON.parse(kept ?? '[]')
+    pickedFor = Number(localStorage.getItem(`${threeKey()}:n`) ?? 3) || 3
   } catch {
     // Unreadable: picked afresh.
   }
@@ -690,12 +702,15 @@ export function keptThree(open: string[], tasks: Task[]): string[] {
   })
   // Picked for you once a day; after that the three are slots you fill: one taken out leaves its slot empty until a
   // task is put in it (the user, 26 Nov: "a designated area that only supports 3"), never filled behind your back.
-  if (!chosen) for (const id of open) if (kept.length < 3 && !kept.includes(id)) kept.push(id)
+  const grown = chosen && n > pickedFor
+  if (!chosen || grown) for (const id of open) if (kept.length < n && !kept.includes(id)) kept.push(id)
+  if (grown) try { localStorage.setItem(threeKey(), JSON.stringify(kept)); localStorage.setItem(`${threeKey()}:n`, String(n)) } catch { /* kept for this look only */ }
   // Written once, when the day's three are first picked: written on every look, two windows that see the list a little
   // differently (Tasks' search, quick capture's Today) wrote over each other back and forth until one stopped with
   // "Maximum update depth exceeded" (the user, 24 Nov). Later looks only read it.
-  if (!saved.length && kept.length) try { localStorage.setItem(threeKey(), JSON.stringify(kept)) } catch { /* kept for this look only */ }
-  return kept
+  if (!saved.length && kept.length) try { localStorage.setItem(threeKey(), JSON.stringify(kept)); localStorage.setItem(`${threeKey()}:n`, String(n)) } catch { /* kept for this look only */ }
+  // Fewer asked for since: the first ones stay, the rest go back to the list.
+  return kept.slice(0, n)
 }
 /** The day's three chosen by hand: dragged onto them, or reordered among them. Other windows hear it (`storage`). */
 export const saveThree = (ids: string[]): void => {
@@ -712,11 +727,11 @@ export const holdsTodayOrder = (key: string | null): boolean => key === TODAY_VI
  * The day's three, from today's tasks (`base`, late ones too) in Today's order: picked from the late ones, then today's,
  * never the frog, one waiting on someone, one held, or a subtask of a task still open (it stands under its task).
  */
-export function threeOf(base: Task[], every: Task[], frog: string | null): string[] {
+export function threeOf(base: Task[], every: Task[], frog: string | null, n = 3): string[] {
   const open = new Set(every.filter((one) => one.status === 'open').map((one) => one.id))
   const late = base.filter((task) => dayOn(task) < startOfDay())
   const today = base.filter((task) => dayOn(task) >= startOfDay() || running(task))
-  return keptThree([...late, ...today].filter((task) => task.status === 'open' && task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && open.has(task.stepOf))).map((task) => task.id), every)
+  return keptThree([...late, ...today].filter((task) => task.status === 'open' && task.id !== frog && !task.waitingOn && !task.heldAt && !(task.stepOf && open.has(task.stepOf))).map((task) => task.id), every, n)
 }
 
 /** Pull, the gentlest way to be told: a task whose time has come rises to the top of Today instead of making a noise. */
@@ -772,14 +787,14 @@ export const kidsOpen = (task: Task, kids: Task[]): boolean => kids.some((one) =
  * (`nested`), none under a task done or dropped. On it: today's open tasks not waiting on someone, and `kept` (those
  * ticked here today, which keep their place struck).
  */
-export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = todaySort(), open = kidsOpen }: { frog: string | null; notify?: string | null; kept?: Task[]; sort?: string
+export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = todaySort(), open = kidsOpen, top = 3 }: { frog: string | null; notify?: string | null; /** How many the day's top tasks are (`topCount`). */ top?: number; kept?: Task[]; sort?: string
   /** Whether a task's subtasks show under it: folded by hand, or as Tasks leaves them (`kidsOpen`). */ open?: (task: Task, kids: Task[]) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
   const stands = standsIn(every)
   const keep = new Set(kept.map((task) => task.id))
   const all = [...every.filter((task) => !keep.has(task.id)), ...kept]
   const base = all.filter((task) => keep.has(task.id) || (task.status === 'open' && stands(task) && !task.waitingOn && onTab('today', task) && dayOn(task) < startOfDay(1)))
     .sort(TASK_ORDERS[sort] ?? yourOrder)
-  const three = threeOf(base, every, frog)
+  const three = threeOf(base, every, frog, top)
   const parts = todayParts(base, all, { frog, three, notify })
   const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], every, open)
   return { tasks: laid.parts.flat(), three, nested: laid.nested, parents: laid.parents }

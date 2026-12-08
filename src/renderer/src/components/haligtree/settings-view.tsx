@@ -1,4 +1,6 @@
 import { meets, useCaps } from '@/lib/needs'
+import { TopCountChips } from './tab-chips'
+import { topCount, topName } from '@/lib/tasks'
 import { folders, moveFoldersAgain, putFoldersBack } from '@/lib/folders'
 import { calendar } from '@/lib/mac-calendar'
 import { SunSetting } from './sun-setting'
@@ -1227,6 +1229,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
         </Group>
         <Group section="What comes back to you" title="Every day">
+          <Setting title="Top tasks" note={`Today starts with “${topName(topCount(settings))}”: the tasks the day is for, picked each morning from the top of Today.`} more="Drag a task onto them, or off; one ticked stays, so they can be finished." keywords="top three today's three five most important tasks day">
+            <TopCountChips value={topCount(settings)} onChange={(topTasks) => set({ topTasks })} />
+          </Setting>
           <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task">
             {(settings.closeDay !== false || settings.tomorrowBox !== false) && (settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground">At sunset, {eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />)}
             <Switch checked={settings.closeDay !== false} onCheckedChange={(closeDay) => set({ closeDay })} />

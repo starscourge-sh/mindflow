@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
-import { FloatingSwitch, TabChips } from './tab-chips'
+import { FloatingSwitch, TabChips, TopCountChips } from './tab-chips'
 import { TaskGoal, goalMenuItem } from './task-goal'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
@@ -33,7 +33,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
@@ -1198,7 +1198,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Today's three, kept for the day (lib/tasks.ts threeOf): chosen from the late ones, then today's, in the page's order.
   const [threeTick, setThreeTick] = useState(0)
   void threeTick
-  const threeIds = mode === 'today' && view.group === 'when' && !example && !typed.trim() ? threeOf(base, real, frog) : []
+  // How many: 1 to 5, three unless the ⋯ menu or Settings says (the owner, 9 Dec).
+  const top = topCount(settings)
+  const threeIds = mode === 'today' && view.group === 'when' && !example && !typed.trim() ? threeOf(base, real, frog, top) : []
   const setThree = (ids: string[]): void => (saveThree(ids), setThreeTick((n) => n + 1))
   // Today's three is a place of three slots of its own, not a part of the list that grows and shrinks (the user, 26 Nov:
   // "a designated area that only supports 3"): an empty slot says so, its rows never slide while a task is carried, and
@@ -1233,7 +1235,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
   const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
-  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings)) : []
+  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
   const groups: [string, Task[], string?][] = [...(
     view.group === 'none'
       ? [['', [...base, ...waiting]]]
@@ -1250,7 +1252,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // Today's three stand first in their part, in their own order, as on Today: left where your order had them, a
           // task let go between them split their band in two around it (25 Nov, "Sow seeds" between 2 and 3).
           // (A step drawn as its own row under one of them goes with it.)
-          const rank = (task: Task): number => [task.id, task.stepOf].map((id) => (id ? allThree.indexOf(id) : -1)).find((at) => at >= 0) ?? 3
+          const rank = (task: Task): number => [task.id, task.stepOf].map((id) => (id ? allThree.indexOf(id) : -1)).find((at) => at >= 0) ?? top
           return [heading, allThree.length ? [...list].sort((a, b) => rank(a) - rank(b)) : list]
         })
       : mode === 'later'
@@ -1365,7 +1367,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...[0, 1, 2].slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length, key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
   if (writing && !writing.step && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
@@ -1684,12 +1686,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // Onto today's three: one of them where it was let go, the last of them giving up its place.
     if (target === THREE) {
       const at = beside && threeIds.includes(beside.row) ? threeIds.indexOf(beside.row) + (beside.after ? 1 : 0) : 0
-      const next = [...threeIds.slice(0, at), id, ...threeIds.slice(at)].slice(0, 3)
+      const next = [...threeIds.slice(0, at), id, ...threeIds.slice(at)].slice(0, top)
       const was = threeIds
       const undate = toToday(id)
       chime('settled')
       setThree(next)
-      return void toast('One of today’s three', () => (setThree(was), undate()))
+      return void toast(`One of ${topSaid(top)}`, () => (setThree(was), undate()))
     }
     // Out of today's three, let go among Today's rows: its slot stays empty, and it stands where it was let go.
     if (partOf.get(id) === THREE) {
@@ -1699,7 +1701,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       const late = target === 'Today' && dayOf(task) < startOfDay()
       const moved = late ? onDay(task, 0) : null
       void place(head, moved ? { id, patch: moved.patch, save: haligtree.saveTask(id, moved.save) } : undefined).catch(() => undefined)
-      return void toast('Out of today’s three', () => (setThree(was), moved && void haligtree.saveTask(id, moved.was)))
+      return void toast(`Out of ${topSaid(top)}`, () => (setThree(was), moved && void haligtree.saveTask(id, moved.was)))
     }
     // Out of "On hold": brought back. Let go in "Today", it is today's too, so it stays where it was dropped: brought
     // back with its old date alone, it fell into "Overdue" (the user, 23 Nov). One notice, one Undo for both.
@@ -1848,8 +1850,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const takenBy = (id: string, part: string): { words: string } | { refused: string } =>
     part.startsWith('tsection:') ? { words: part === 'tsection:' ? 'Move out of its section' : `Move to “${sectionsHere.find((one) => `tsection:${one.id}` === part)?.name ?? 'the section'}”` }
     : partOf.get(id)?.startsWith('tsection:') ? { refused: 'Only another section takes it here' }
-    : part === THREE ? { words: 'Make it one of today’s three' }
-    : partOf.get(id) === THREE ? (part === 'Today' || (part === 'Overdue' && dayOf(tasks.find((one) => one.id === id) ?? ({} as Task)) < startOfDay()) ? { words: 'Take it out of today’s three' } : { refused: part === 'Overdue' ? 'Its date puts a task in “Overdue”: change the date to move it' : `What a task is puts it in “${part}”, not where it is dropped` })
+    : part === THREE ? { words: `Make it one of ${topSaid(top)}` }
+    : partOf.get(id) === THREE ? (part === 'Today' || (part === 'Overdue' && dayOf(tasks.find((one) => one.id === id) ?? ({} as Task)) < startOfDay()) ? { words: `Take it out of ${topSaid(top)}` } : { refused: part === 'Overdue' ? 'Its date puts a task in “Overdue”: change the date to move it' : `What a task is puts it in “${part}”, not where it is dropped` })
     : partOf.get(id) === ON_HOLD ? { words: 'Bring it back' }
     : part === ON_HOLD ? { words: 'Move to Maybe' }
     // Into "Today" from any part (Overdue, a later day, No date on All): moved to today, where it was let go.
@@ -1898,7 +1900,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const there = threeIds[n]
     if (there === id) return null
     const name = (one: string): string => quoted(splitTags(tasks.find((task) => task.id === one)?.title ?? '').text, 32)
-    if (!there) return threeIds.includes(id) ? 'Move to this slot' : 'Make it one of today’s three'
+    if (!there) return threeIds.includes(id) ? 'Move to this slot' : `Make it one of ${topSaid(top)}`
     return threeIds.includes(id) ? `Change places with ${name(there)}` : `Swap with ${name(there)}`
   }
   // The slot a task is carried over, and that task: drawn in the slot itself, faded, until the pointer leaves it or lets go.
@@ -1923,7 +1925,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const undate = from >= 0 ? () => undefined : toToday(id)
     chime('settled')
     setThree(next)
-    toast(from >= 0 ? 'Changed places' : was[n] ? 'Swapped into today’s three' : 'One of today’s three', () => (setThree(was), undate()))
+    toast(from >= 0 ? 'Changed places' : was[n] ? `Swapped into ${topSaid(top)}` : `One of ${topSaid(top)}`, () => (setThree(was), undate()))
   }
   const dropOnTab = (id: string, place: string): void => {
     const task = shown.find((one) => one.id === id)
@@ -2079,6 +2081,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
             // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
             { items: [
+              // How many top tasks the day holds: the heading and its slots change as it is picked (the owner, 9 Dec).
+              ...(mode === 'today' ? [{ label: 'Top tasks', field: <TopCountChips value={top} onChange={(topTasks) => void haligtree.setSettings({ topTasks })} /> }] : []),
               ...(focusTools ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
               { label: 'Fresh start: every open task into Maybe', run: freshStart }
@@ -2380,15 +2384,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   // A row carried over this part's rows from another part: its heading lights, and the card says what letting go does.
                   <h2 data-row-part={row.heading} {...loud(row.heading === 'Overdue' && mode === 'today' ? 'late' : undefined, `list-ink mt-6 mb-1 flex items-center gap-1 ${row.heading === THREE ? 'border-b border-transparent' : 'border-b'} pb-1.5 text-meta font-medium ${DROP_LIT} data-[drop-hot]:rounded-md data-[drop-hot]:border-transparent`)}>
                     {/* Today's three draws its three slots, filled or empty, so a count beside its name only said "Today's three 3". */}
-                    <span className="min-w-0 truncate">{row.heading}{row.heading !== THREE && <> <span className="font-normal text-muted-foreground"><Rolling text={row.count} /></span></>}</span>
+                    <span className="min-w-0 truncate">{row.heading === THREE ? topName(top) : row.heading}{row.heading !== THREE && <> <span className="font-normal text-muted-foreground"><Rolling text={row.count} /></span></>}</span>
                     {/* Every late one moved at once, with one Undo. Beside the name, not floated in a cut-off heading: its hover
                         fill was clipped at its edges (the user, 24 Nov). */}
                     {row.heading === 'Overdue' && mode === 'today' && <LateMenu tasks={base} className="-my-1.5 ml-auto shrink-0" />}
                     {/* Why the band looks as it does, on its own heading's line at the right, level with the words: floated in
                         the band's corner it sat out of line with everything (the user, 25 Nov: "this alignment feels wrong"). */}
                     {row.heading === THREE && (
-                      <Tip label="Your three for today: if you finish only these, it was a good day. Drag a task onto them to swap it in; one you tick stays here, struck, until tomorrow.">
-                        <button type="button" data-three-about aria-label="About today's three" className="-my-1 ml-auto grid size-5 shrink-0 cursor-pointer place-items-center rounded-full font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                      <Tip label={`Your ${top === 1 ? 'one thing' : topWord(top)} for today: if you finish only ${top === 1 ? 'this' : 'these'}, it was a good day. Drag a task onto them to swap it in; one you tick stays here, struck, until tomorrow. Change how many in ⋯ › Top tasks.`}>
+                        <button type="button" data-three-about aria-label={`About ${topSaid(top)}`} className="-my-1 ml-auto grid size-5 shrink-0 cursor-pointer place-items-center rounded-full font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                           <Info className="size-3.5" />
                         </button>
                       </Tip>

@@ -8,7 +8,7 @@ import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
-import { onToday, todayInOrder } from '@/lib/tasks'
+import { onToday, todayInOrder, topCount, topName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayjs, dayKey, num } from '../../../../main/dates'
 import { isMorning } from '../../../../main/day-parts'
@@ -65,7 +65,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const open = tasks.filter(onToday)
   // The same three Tasks › Today keeps for the day (lib/tasks.ts threeOf: your picks, else the late ones then today's),
   // never the first three read in (the owner, 3 Dec: "why do task lists disagree").
-  const ordered = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify })
+  const ordered = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) })
   const three = ordered.three.map((id) => tasks.find((task) => task.id === id)).filter((task): task is Task => !!task)
   // The one named first is first on Today: Tasks › Today's own order (lib/tasks.ts todayInOrder), not the order read in.
   const first = ordered.tasks.find((task) => task.status === 'open')
@@ -138,7 +138,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
             {call.go !== 'Open Today' && open.length > 0 && (
               <div data-brief-today className="min-w-0">
                 <button type="button" onClick={() => (chime('open'), onView('today'))} className="mb-1 flex w-full cursor-pointer items-baseline gap-2 text-left text-control outline-none">
-                  <span className="font-heading text-[0.9375rem] text-foreground italic">Today’s three</span>
+                  <span className="font-heading text-[0.9375rem] text-foreground italic">{topName(topCount(settings))}</span>
                   <span className="ml-auto text-xs text-muted-foreground tabular-nums">{`${num(three.length)} of ${num(open.length)}`}</span>
                 </button>
                 <ul className="flex flex-col">
