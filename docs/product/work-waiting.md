@@ -631,14 +631,10 @@ work) · **needs your OK** · **on ice**.
     control floating at a pane's foot stays above its blur, sharp; sweep the other panes' floating footers (word count,
     Vim mode, find bar, the PDF's page pill) the same, light and dark.
 
-76. Haligtree on Arch Linux (the owner, 8 Dec: "we need to always be mindful that i plan on having this app work on arch
-    linux too"; the standing rule is in docs/HANDOVER.md, Decided recently). The build already targets Linux
-    (electron-builder.yml: AppImage, snap, deb; npm run build:linux); add a pacman package for Arch. Then a Linux pass:
-    list every Mac-only part (native/, Apple Intelligence, Vision's reading of pictures, Speech, Spotlight, Services,
-    the global capture key, the site blocker's browser control, vibrancy and glass, haptics, the menu bar) and give
-    each a Linux way or a quiet absence (no button, setting or feature-list entry promising what Linux cannot do).
-    Built and walked on Arch. Items 59 to 71 name their Linux side before they are built: most are Mac-only (Touch ID,
-    iPhone scans, the Share menu, the Dock badge, the Mac's dictionary, WeatherKit, NL moods).
+76. Apple-only features stay on the Mac (the owner, 8 Dec: "i plan on having this app work on arch linux too ... dont do
+    too much work on it but i just need you to note that these apple specific features wont come with on other
+    platforms"). A note, not a project: features built on Apple's parts (items 59 to 71 among them) are Mac-only, and
+    on Linux they are simply absent. No Linux equivalents to build.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
