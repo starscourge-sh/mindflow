@@ -10,7 +10,11 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 /** dnd-kit moves no row itself: where each one slides is worked out once, for rows and panels alike (Shaped). */
 const unmoved: SortingStrategy = () => null
 import type { MotionValue } from 'motion/react'
-import { ChevronRight, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
+import { ChevronRight, Folder as FolderLine, FolderOpen as FolderOpenLine, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
+import closedFull from '@/assets/folders/closed-full.png'
+import closedEmpty from '@/assets/folders/closed-empty.png'
+import openFull from '@/assets/folders/open-full.png'
+import openEmpty from '@/assets/folders/open-empty.png'
 import { saveImage } from '@/extensions/image-drop'
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -673,7 +677,7 @@ export function FolderIcon({ folder, className = 'size-3.5' }: { folder: { icon:
   return folder.icon ? <GroupIcon icon={folder.icon} color={folder.color} className={className} /> : <FolderMark icon={null} color={folder.color} className="h-[0.6875rem] w-3.5 shrink-0" />
 }
 
-export function FolderMark({ icon, color, className, empty = false }: { icon: string | null; color: string | null; className?: string; /** Nothing in it: its front fallen open toward you, the inside in shadow, so an empty folder reads as empty at a glance. */ empty?: boolean }): React.JSX.Element {
+export function FolderMark({ icon, color, className, empty = false, open = false }: { icon: string | null; color: string | null; className?: string; /** Nothing in it: its front fallen open toward you, the inside in shadow, so an empty folder reads as empty at a glance. */ empty?: boolean; /** Unfolded in its tree: the open folder. */ open?: boolean }): React.JSX.Element {
   // As Finder draws a folder (the owner's reference, 24 Nov): no outlines; the back a deeper shade with a soft tab at its
   // top-left; a sheet of paper peeking over the front; the front large and lighter, a gentle fall of light down it and a
   // fine highlight along its top edge. A folder with no colour of its own is the theme's grey.
@@ -682,7 +686,17 @@ export function FolderMark({ icon, color, className, empty = false }: { icon: st
   const own = { '--ink': ink } as CSSProperties
   return (
     <span data-folder-mark="" data-folder-empty={empty ? '' : undefined} aria-hidden className={cn('relative block h-[1.375rem] w-[1.75rem] shrink-0 transition-transform duration-150 ease-in-out group-active/row:scale-[0.94] motion-reduce:transition-none', className)} style={own}>
-      <svg data-folder-mark="" viewBox="0 0 28 22" className="absolute inset-0 size-full overflow-visible" style={own}>
+      {/* Settings › Folders (the owner, 8 Dec): the Mac's blue folder (the default, open when unfolded, papers in it when
+          it holds something), a line folder as Obsidian draws one, or this drawing. All three are here; the page's
+          data-folders shows one (main.css), so a change of look needs nothing drawn again. */}
+      <span data-folder-look="mac" className="absolute -inset-[14%] isolate">
+        <img alt="" draggable={false} src={open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull}
+          className="size-full object-contain" style={color ? { mixBlendMode: 'luminosity' } : undefined} />
+        {/* A folder with a colour of its own: the picture's light and shade over its colour, in the folder's shape. */}
+        {color && <span aria-hidden className="absolute inset-0 -z-10" style={{ background: ink, maskImage: `url(${open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull})`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />}
+      </span>
+      {(open ? <FolderOpenLine data-folder-look="outline" strokeWidth={1.6} className="absolute top-1/2 left-1/2 size-[130%] -translate-x-1/2 -translate-y-1/2" style={{ color: color ? ink : 'var(--muted-foreground)' }} /> : <FolderLine data-folder-look="outline" strokeWidth={1.6} className="absolute top-1/2 left-1/2 size-[130%] -translate-x-1/2 -translate-y-1/2" style={{ color: color ? ink : 'var(--muted-foreground)' }} />)}
+      <svg data-folder-mark="" data-folder-look="drawn" viewBox="0 0 28 22" className="absolute inset-0 size-full overflow-visible" style={own}>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" style={{ stopColor: 'color-mix(in oklab, var(--ink) 72%, white)' }} />

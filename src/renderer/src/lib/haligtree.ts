@@ -1097,6 +1097,7 @@ export function useAppearance(): void {
     wearBarHidden(settings.selectionBarHidden ?? [], settings.selectionBarOrder ?? [])
     document.documentElement.dataset.marks = settings.marks === false ? 'off' : 'on'
     document.documentElement.dataset.bars = settings.progressBars ?? 'line'
+    document.documentElement.dataset.folders = settings.folderLook ?? 'mac'
     document.documentElement.toggleAttribute('data-noblur', settings.blur === false)
     // Dimming a window you leave is its own choice, off to start; off, nothing dims, the quick capture box included.
     document.documentElement.toggleAttribute('data-nodim', settings.blur === false || settings.dimAway !== true)
@@ -1121,7 +1122,7 @@ export function useAppearance(): void {
     setVolume(settings.volume)
     setPack(settings.soundPack)
     typingOn(settings.typingSound === true)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.folderLook, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */

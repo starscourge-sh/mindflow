@@ -1,4 +1,5 @@
 import { AudioLines, MousePointer2 } from 'lucide-react'
+import { FolderMark } from './kept-groups'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
@@ -410,6 +411,21 @@ export const handChoices = (): { id: string; label: string; show: ReactNode }[] 
   }))
 
 /** "Lines" and "Emoji" icons, each as a few of the sidebar's rows would show. */
+/** Settings › Folders: each look as it is, closed and open, beside a name, as the sidebar draws them. */
+export const folderChoices = [
+  { id: 'mac', label: 'Mac' },
+  { id: 'outline', label: 'Line' },
+  { id: 'drawn', label: 'Drawn' }
+].map((one) => ({
+  ...one,
+  show: (
+    <span data-folders-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-2 px-3 text-[12px] leading-none text-foreground">
+      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} className="h-[0.6875rem] w-3.5" /></span>Reading</span>
+      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} open className="h-[0.6875rem] w-3.5" /></span>Writing</span>
+    </span>
+  )
+}))
+
 export const menuIconChoices = (): { id: string; label: string; show: ReactNode }[] =>
   [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({
     ...one,

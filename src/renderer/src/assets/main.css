@@ -97,6 +97,17 @@
   --mark-front: 32%;
   --mark-edge: 62%;
 }
+/* Settings › Folders: which of FolderMark's three looks shows (kept-groups.tsx); the Mac's folder unless chosen. */
+[data-folder-look] { display: none; }
+:root:not([data-folders]) [data-folder-look='mac'],
+:root[data-folders='mac'] [data-folder-look='mac'],
+:root[data-folders='outline'] [data-folder-look='outline'],
+:root[data-folders='drawn'] [data-folder-look='drawn'] { display: block; }
+/* Settings' samples show their own look whatever is chosen. */
+:root:root [data-folders-sample] [data-folder-look] { display: none; }
+:root:root [data-folders-sample='mac'] [data-folder-look='mac'],
+:root:root [data-folders-sample='outline'] [data-folder-look='outline'],
+:root:root [data-folders-sample='drawn'] [data-folder-look='drawn'] { display: block; }
 /* A list page's two left edges, from its column's left. Boxes and lines sit
    on the box edge: the add box's border, a tab's pill, the example card, a
    heading's rule, a row's highlight. Words and marks start on the ink edge,

@@ -305,10 +305,10 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
  * A sidebar tree row's own drawing: the icon you gave it, or else what it is, so a folder and a project never look
  * alike ("why would both look the same", 25 Nov): a folder is the app's folder (FolderMark), a project a checklist.
  */
-function TreeIcon({ folder, project, empty }: { folder: { icon: string | null; color: string | null }; project: boolean; empty: boolean }): React.JSX.Element {
+function TreeIcon({ folder, project, empty, open }: { folder: { icon: string | null; color: string | null }; project: boolean; empty: boolean; open: boolean }): React.JSX.Element {
   if (project) return <ProjectMark project={folder} />
   if (folder.icon) return <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />
-  return <FolderMark icon={null} color={folder.color} empty={empty} className="h-[0.6875rem] w-3.5" />
+  return <FolderMark icon={null} color={folder.color} empty={empty} open={open} className="h-[0.6875rem] w-3.5" />
 }
 
 /** A project's own mark, wherever it shows (the sidebar, the Projects tab, its page's head, its sub-project rows): the
@@ -392,7 +392,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>}
+        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={open} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -449,7 +449,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
           ) : (
             <>
               {/* Its drawing stays put when pointed at: the fold sits with the row's other controls at the right. */}
-              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} /></span>
+              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={open} /></span>
               {/* Its name is what its carried card says (carry.tsx `titleOf`), never its emoji. */}
               <span data-title="" className="flex min-w-0 flex-1"><Weighted on={here} className="flex-1 text-left truncate">{folder.name}</Weighted></span>
               {/* An empty folder shows no count: a "0" reads as something to see to. */}

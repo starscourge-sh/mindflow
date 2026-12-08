@@ -636,6 +636,12 @@ work) · **needs your OK** · **on ice**.
     platforms"). A note, not a project: features built on Apple's parts (items 59 to 71 among them) are Mac-only, and
     on Linux they are simply absent. No Linux equivalents to build.
 
+77. DONE 8 Dec. Folder icons (the owner, 8 Dec: "obsidian style folder icons ... but you can add both as options with a
+    third as the default ... including an open version ... do this one now"). Settings › Appearance › "Folders": Mac (the
+    default: the Finder folder from the owner's files, papers in it when it holds something, open when unfolded), Line
+    (an outline folder as Obsidian draws one, open when unfolded), Drawn (Haligtree's own). A folder with its own icon
+    keeps it. Open: before selling, the Mac pictures are a community copy of Apple's folder; check they may be shipped.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

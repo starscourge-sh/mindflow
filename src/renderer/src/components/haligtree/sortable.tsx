@@ -120,7 +120,9 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   // A task's card is its words alone (a subtask's too): its first picture is the tick's check, which would read as done.
   // A folder's card shows its drawing, a copy that carries its own ink (kept-groups.tsx `FolderMark`), set free of the
   // row's own placing: never its fold's chevron, nor a black square from a drawing whose colours lived on the row.
-  const mark = node.querySelector<SVGSVGElement>('svg[data-folder-mark]')?.cloneNode(true) as SVGSVGElement | undefined
+  // The look Settings › Folders shows (the others are there, hidden), so the card carries what the row showed.
+  const look = [...node.querySelectorAll<Element>('[data-folder-look]')].find((one) => getComputedStyle(one).display !== 'none')
+  const mark = (look?.tagName === 'SPAN' ? look.querySelector('img') : look)?.cloneNode(true) as SVGSVGElement | undefined
   mark?.removeAttribute('class')
   // A project's own icon (an emoji or a picture, not a drawing) is its card's mark too (side-folder-section.tsx `ProjectMark`).
   const own = node.querySelector<HTMLElement>('[data-project-own]')?.firstElementChild ?? undefined

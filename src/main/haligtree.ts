@@ -579,6 +579,8 @@ const DEFAULTS = {
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
+  // How a folder is drawn: the Mac's blue folder, a line folder (as Obsidian's), or Haligtree's own drawing.
+  folderLook: 'mac' as 'mac' | 'outline' | 'drawn',
   // The focus pill: its ring alone, or the progress bars' dinosaur beside it,
   // running in place or along a line that fills with the session.
   focusBubble: 'circle' as 'circle' | 'runner' | 'progress',
