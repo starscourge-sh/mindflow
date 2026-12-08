@@ -12,7 +12,15 @@ import { Tip, refuse, toast } from './ui'
 import { linkShown } from '../../../../main/task-links'
 import { siteSaid } from '../../../../main/site-hosts'
 
-type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string }
+type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string; noteLink?: string | null }
+/** The first link in a task's notes (main NOTE_LINK), when it has none of its own. */
+const noteLinkOf = (task: Linked): { href: string; title: string | null } | null => {
+  if (task.link || !task.noteLink) return null
+  try {
+    const said = JSON.parse(task.noteLink) as { href?: unknown; title?: unknown }
+    return typeof said.href === 'string' ? { href: said.href, title: typeof said.title === 'string' ? said.title : null } : null
+  } catch { return null }
+}
 
 /** A linked page's name on its chip: its own title once asked, else the site's name; never the raw address. */
 export const siteName = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '') || href
@@ -105,8 +113,11 @@ export const linkMenu = (task: Pick<Task, 'id' | 'link' | 'linkTitle' | 'linkIco
  * keys replaces it. `edit` off where the task is only read (a search preview): the chip alone.
  */
 export function TaskLink({ task, edit = true, className = '' }: { task: Linked & Pick<Task, 'id'>; edit?: boolean; className?: string }): React.JSX.Element | null {
-  const href = task.link
-  const chip = href && <LinkChip href={href} title={pageName(task)} icon={task.linkIcon} hover className={className} onRemove={edit ? () => unlinkTask(task) : undefined} />
+  // Its own link, or else the first in its notes: that one is the notes' to change, so its chip has no remove or menu.
+  const inNotes = noteLinkOf(task)
+  const href = task.link ?? inNotes?.href
+  if (inNotes) edit = false
+  const chip = href && <LinkChip href={href} title={inNotes ? pageName({ link: inNotes.href, linkTitle: inNotes.title, title: task.title }) : pageName(task)} icon={inNotes ? null : task.linkIcon} hover className={className} onRemove={edit ? () => unlinkTask(task) : undefined} />
   // Taken off, it folds away (its width and the line's height gliding) rather than leaving at once.
   return (
     <AnimatePresence initial={false}>

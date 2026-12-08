@@ -789,7 +789,12 @@ work) · **needs your OK** · **on ice**.
 100. A video or link put in a task's notes shows no pill on its row (the owner, 9 Dec: "ive added the video link to
     this task, why isnt it also looking like the x pill on the actual task?"). The row's pill shows only the task's
     own link (its link field, as from a pasted tweet); a link added as a block in the notes is not it. Choice to make:
-    the first link in the notes becomes the row's pill when the task has none.
+    the first link in the notes becomes the row's pill when the task has none. Done 9 Dec: the first video, bookmark
+    card or linked word in its notes is its row's pill (main NOTE_LINK), with no remove (the notes own it).
+101. Back does nothing after pressing the Bin in the sidebar's foot (the owner, 9 Dec: "now why dsnt back work? is it
+    treating the bin as a different kind of tab?"). The Bin button goes to the Bin's own tab (opened once, kept),
+    rather than moving the tab you are in, so that tab has no page before it to go back to. To decide: the Bin opens
+    in the tab you are in, as a sidebar place does, so Back returns to Tasks.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 

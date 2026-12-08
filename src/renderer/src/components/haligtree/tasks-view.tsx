@@ -9,7 +9,7 @@ import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
 import type { Stands } from './carry'
 import { Branches } from './branches'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { showIn } from '@/lib/same-words'
 import { remindersItem } from '@/lib/reminders'
 import { useToday } from '@/lib/use-today'
@@ -79,6 +79,9 @@ import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
 import { dated, dayjs, dayKey, num, plural, startOfDay } from '../../../../main/dates'
 import { AnimatePresence, motion } from 'motion/react'
+import { Marked } from './shortcut-sheet'
+import { detent } from '@/lib/haptics'
+import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
 import { notes, type Day } from '@/lib/notes'
 import { ProgressBar } from './progress-bar'
@@ -341,10 +344,12 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
     setEdges((was) => (was.left === next.left && was.right === next.right ? was : next))
   }
   const trackSeen = useRef(false)
+  // Which length sat in the track's middle last: a tick as the next one passes it.
+  const passed = useRef(-1)
   // A length none of the segments say (50 min): shown, lit, in the minutes field at the end.
   const own = !!task.estimate && !PICK_LENGTHS.includes(task.estimate)
   return (
-    <Popover open={open} onOpenChange={(next) => (next && (chime('open'), (trackSeen.current = false)), setOpen(next))}>
+    <Popover open={open} onOpenChange={(next) => (next && (chime('open'), (trackSeen.current = false), (passed.current = -1)), setOpen(next))}>
       <Tip label={open ? '' : tip}>
         <PopoverTrigger asChild>
           {/* A span, not a button: it sits inside the row's button. Held to itself, so the row never opens or drags under it. */}
@@ -362,7 +367,8 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
           the track fades at whichever edge has more to scroll to, and a wheel's turn scrolls it sideways. */}
       <PopoverContent align="start" className="w-[20rem] p-1.5" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
         <div data-length-tiles role="group" aria-label="How long it takes" className="flex items-center gap-2 pl-1.5">
-          <Hourglass aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          {/* The hourglass the row's time wears (task-time.tsx), not the clock (the owner, 9 Dec). */}
+          <HourglassMark aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="shrink-0 text-control text-foreground">How long</span>
           <span className={`relative flex min-w-0 flex-1 ${SEG_TRACK} p-0`}>
             <span ref={(track) => { if (track && open && !trackSeen.current) {
@@ -374,7 +380,17 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
                 readEdges(track)
               })
             } }}
-              onScroll={(event) => readEdges(event.currentTarget)}
+              onScroll={(event) => {
+                readEdges(event.currentTarget)
+                // A tick each time another length passes the middle, as the date picker's days do (the owner, 9 Dec: "why no tick while scrolling").
+                const track = event.currentTarget
+                const mid = track.scrollLeft + track.clientWidth / 2
+                const at = [...track.children].findIndex((one) => (one as HTMLElement).offsetLeft + (one as HTMLElement).offsetWidth > mid)
+                if (at !== passed.current) {
+                  if (passed.current >= 0 && trackSeen.current && open) (chime('tick'), detent())
+                  passed.current = at
+                }
+              }}
               onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}
               className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain scroll-smooth p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               style={{ maskImage: `linear-gradient(to right, ${edges.left ? 'transparent, black 1.25rem' : 'black, black'}, ${edges.right ? 'black calc(100% - 1.25rem), transparent' : 'black, black'})` }}>
@@ -2413,6 +2429,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
+          <Sought.Provider value={sought}>
           <Branches kids>
           <SortableList items={shown} keyOf={(task) => task.id} onMove={sortable ? moveRow : undefined} moveSays={sortable ? moveSays : undefined} along={(id) => (heldPicked && several.chosen.includes(id) ? several.chosen.filter((one) => one !== id) : kidsOf(id))} alongSays={(id, n) => (heldPicked && several.chosen.includes(id) ? ` and ${n} more` : ` with ${n === 1 ? '1 subtask' : `${n} subtasks`}`)}
             // A task's subtasks fold into it as it is lifted: one row in the hand, one row's room, and they open under it where it lands.
@@ -2614,6 +2631,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           )}
           </SortableList>
           </Branches>
+          </Sought.Provider>
           </div>
           </Example>
         ) : reading ? null : mode === 'today' && dayDone > 0 ? (
@@ -2628,7 +2646,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               </Empty>
             </motion.div>
           </Rest>
-        ) : project ? (
+        ) : project && !sought ? (
           // A project with nothing open: said in the column, right under the field a task is typed in, short, with the one
           // other way in (tasks already made, moved here). Never the tabs' large empty page, low on the left (25 Nov).
           <div data-project-empty="" className="list-words mt-5 flex flex-col items-start gap-1">
@@ -2698,6 +2716,8 @@ const notesOf = (extra: Extra): unknown => {
  */
 const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg]:shrink-0 [&_[data-task-link-wrap]]:max-w-full [&_[data-task-link]]:max-w-full! [&_[data-task-link]]:shrink!'
 
+/** What the list is searched for: a row whose words have it marks them; one shown only for its subtask's sake fades back. */
+const Sought = createContext('')
 export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, children }: {
   /** Drawn under its task: every circle there one size, light step or full subtask (the owner, 7 Dec: "weird inconsistency in circle size"). */
   under?: boolean
@@ -2727,9 +2747,14 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const light = !!task.light
   // The small circle: a light step anywhere, and any subtask drawn under its task, so siblings match.
   const small = light || under
+  // Searched (the owner, 9 Dec: "no visual guide?"): the words found are marked, and a row shown only around a found
+  // subtask (its task, the subtasks beside it) fades back, so the eye lands on what was asked for.
+  const sought = useContext(Sought)
+  const hit = !sought || task.title.toLowerCase().includes(sought)
+  const faded = !!sought && !hit ? 'opacity-45 transition-opacity duration-200' : 'transition-opacity duration-200'
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
-  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
+  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || task.noteLink || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
@@ -2737,7 +2762,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
           as part of the date (UI pass, 3 Dec). In a narrow pane there is no gutter to hang it in, so it is not shown there
           (main.css; the owner, 4 Dec: "maybe we should just hide the numbers at these widths"). Out of the flow, so it never
           moves into the title or the row (23 Nov). */}
-      <span className="relative flex shrink-0 flex-col items-center gap-1">
+      <span className={`relative flex shrink-0 flex-col items-center gap-1 ${faded}`}>
         {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none" />}
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
@@ -2752,13 +2777,13 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
             three keeps that line's room either way, so a row with no small line is as tall as the slot it fills. */}
         {time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" /> : rank > 0 && <span aria-hidden className="h-4" />}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+      <div className={`flex min-w-0 flex-1 flex-col items-start gap-1 ${faded}`}>
         <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
               cuts the name short (work list 274). */}
           <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
             {frog && <FrogChip />}
-            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><AppNamed id={task.id} text={name.text} /></span>
+            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span>
             <TaskLength task={task} />
           </span>
           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}

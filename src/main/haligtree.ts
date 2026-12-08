@@ -4759,11 +4759,17 @@ export function registerHaligtree(): void {
   })
 
   // --- tasks
+  // With no link of its own, the first link in its notes (a video, a bookmark card, a linked word): drawn as its row's
+  // pill, as its own link is (the owner, 9 Dec: a video added to a task's notes showed nothing on its row).
+  const NOTE_LINK = `case when tasks.link is null and json_valid(tasks.notes) then (select json_object('href', coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')), 'title', json_extract(j.value, '$.attrs.title'))
+      from json_tree(tasks.notes) j where j.type = 'object' and json_extract(j.value, '$.type') in ('youtube', 'bookmark', 'link')
+      and coalesce(json_extract(j.value, '$.attrs.href'), json_extract(j.value, '$.attrs.src')) like 'http%' order by j.id limit 1) end as noteLink`
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, sites_through as sitesThrough,
     link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
-    case when ${LIGHT} then 1 else 0 end as light`
+    case when ${LIGHT} then 1 else 0 end as light,
+    ${NOTE_LINK}`
   // Light (item 286): a subtask with no day, priority or project of its own. It is listed only under its task; given
   // any of those it is a full one, filed where those put it.
   // Where an open task came from, for grouping by note: the capture it was

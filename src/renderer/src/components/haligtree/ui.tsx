@@ -2251,7 +2251,8 @@ function shownHeight(box: HTMLElement): number {
   // The room every page keeps at its foot for what floats there (main.css, [data-new-room]::after).
   const rem = parseFloat(getComputedStyle(root).fontSize) || 16
   const keep = root.matches('[data-new-float], [data-collect-on]') ? parseFloat(getComputedStyle(root).getPropertyValue('--mf-new-room')) || 3.5 * rem : 2.5 * rem
-  let bottom = rect.bottom - keep
+  // Only a page's own scroller keeps that room; a list in a panel or a popover has nothing floating over its foot.
+  let bottom = rect.bottom - (box.matches('[data-page-scroll], [data-new-room]') ? keep : 0)
   for (const float of document.querySelectorAll('[data-float-switch]')) {
     const over = float.getBoundingClientRect()
     if (over.height && over.top < rect.bottom && over.bottom > rect.top && over.left < rect.right && over.right > rect.left) bottom = Math.min(bottom, over.top - 8)
