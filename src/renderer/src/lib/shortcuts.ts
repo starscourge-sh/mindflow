@@ -80,7 +80,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: 'G U', does: 'Go to Tasks, Upcoming: tomorrow and this week first', where: 'Main window' },
   { group: 'Getting around', keys: 'G Z', does: 'Go to Tasks, Later: this month, this year', where: 'Main window' },
   { group: 'Getting around', keys: 'G O', does: 'Go to Tasks, Routines', where: 'Main window' },
-  { group: 'Getting around', keys: 'G Q', does: 'Go to Urgent and important: every task in four boxes', where: 'Main window' },
+  { group: 'Getting around', keys: 'G Q', does: 'Go to Eisenhower matrix: every task in four boxes', where: 'Main window' },
   { group: 'Getting around', keys: 'G W', does: 'Go to Feed: the day\'s own things, a short list that ends', where: 'Main window' },
   { group: 'Getting around', keys: 'G ,', does: 'Go to Files: every picture, PDF and recording your notes keep', where: 'Main window' },
   { group: 'Getting around', keys: 'G +', does: 'Go to Tasks, Upcoming: tomorrow is at the top', where: 'Main window' },

@@ -41,7 +41,7 @@ const settle = async () => { await h.keyboard.press('Escape'); await wait(200); 
 try {
   await c.go('matrix'); await wait(800)
   await h.mouse.move(5, 5)
-  await ends('Urgent and important', '[data-row][data-id]', '[data-cursor]')
+  await ends('Eisenhower matrix', '[data-row][data-id]', '[data-cursor]')
   await settle()
 
   await c.go('settings'); await wait(800)

@@ -222,7 +222,7 @@ export const POWERS: Power[] = [
     show: { view: 'routines', at: ROW, text: 'Open a routine: “Practise it” is in its details.' } },
   { id: 'later', group: 'Tasks and time', name: 'Later, not lost', tryIt: 'Type a task that ends with someday, then in Later press F and group “By list”.', line: 'What has no day yet waits in This month, This year or Someday.', keys: ['G Z'],
     show: { view: 'later', at: ROW, text: 'Tasks without a day.' } },
-  { id: 'matrix', group: 'Tasks and time', name: 'Urgent and important', line: 'Your tasks in four boxes, by how soon and how much they matter.', keys: ['G Q'],
+  { id: 'matrix', group: 'Tasks and time', name: 'Eisenhower matrix', line: 'Your tasks in four boxes, by how soon and how much they matter.', keys: ['G Q'],
     show: { view: 'matrix', at: '[data-quadrant]', text: 'Drag a task to another box, or pick one with J and K and press 1 to 4.' } },
   { id: '135', group: 'Tasks and time', name: '1-3-5', tryIt: 'In Today, press F and pick “1-3-5” under “Grouping”.', line: 'Lay Today out as one big thing, three medium and five small, in the order you give them.',
     show: { view: 'today', at: '[data-display]', text: 'Press F or click here, and pick “1-3-5” under “Grouping”.' } },

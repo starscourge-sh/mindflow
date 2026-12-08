@@ -302,12 +302,12 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
         >
           {today && <TodayLine left={live.length} done={today.done} ready={!unloaded(tasks)} onAll={today.onAll} />}
           <Example on={example} className="@[34rem]/page:min-h-0 @[34rem]/page:flex-1" tryIt="add a task in Today, like ‘finish the essay by Friday !!’, and see which box it lands in. Drag it to another box to change how much it matters.">
-          {/* The four boxes share the window, each row by how full it is, never taller than it. A box with more
+          {/* The four boxes share the window in two equal rows, never taller than it. A box with more
               than fits scrolls inside itself, so its title always shows.
               data-no-split: a card carried here goes to another box, so "Open on the left / right" never come up
               over the boxes or the task beside them, and nothing steps aside during the carry (split-drop.tsx). */}
-          <div data-no-split className="grid grid-cols-1 gap-3 p-3 @[34rem]/page:min-h-0 @[34rem]/page:flex-1 @[34rem]/page:grid-cols-2 @[34rem]/page:[grid-template-rows:var(--matrix-rows)] transition-[grid-template-rows] duration-200 ease-(--mf-ease) motion-reduce:transition-none"
-            style={{ '--matrix-rows': matrixRows(boxes) } as React.CSSProperties}>
+          <div data-no-split className="grid grid-cols-1 gap-3 p-3 @[34rem]/page:min-h-0 @[34rem]/page:flex-1 @[34rem]/page:grid-cols-2 @[34rem]/page:[grid-template-rows:var(--matrix-rows)]"
+            style={{ '--matrix-rows': MATRIX_ROWS } as React.CSSProperties}>
             {QUADS.map((quad, q) => (
               <Box key={quad.id} id={quad.id}
                 className={`flex min-h-[7rem] min-w-0 flex-col @[34rem]/page:min-h-0 gap-1 rounded-lg border p-2 transition-colors ${over === quad.id ? 'bg-accent/60 ring-1 ring-ring' : q === at.q ? 'bg-accent/25' : ''}`}>
@@ -379,14 +379,11 @@ const MATRIX_FEW = 40
 type TodayScope = { ids: string[]; done: number; actions: ReactNode; /** The Tasks switch, at the pane's foot. */ lead?: ReactNode; onAll: () => void }
 
 /**
- * The two rows of boxes, each its share of the window by the fuller of its two boxes: equal rows drew "Do now" and
- * "Plan" as tall boxes with one task each while "Hand off or batch" ran past the fold (3 Dec). A box with more than
- * fits still scrolls inside itself, and no row is squashed below 10rem (in a short window the page scrolls).
+ * The four boxes all one size: two equal rows (the owner, 9 Dec: "fix the uneven grids"). Rows sized by the fuller box
+ * (3 Dec) drew "Do now" with six tasks in a short box beside a tall "Hand off or batch". A box with more than fits
+ * scrolls inside itself, and no row is squashed below 10rem (in a short window the page scrolls).
  */
-const matrixRows = (boxes: unknown[][]): string => {
-  const share = (a: number, b: number): number => Math.max(1, boxes[a].length, boxes[b].length)
-  return `minmax(10rem, ${share(0, 1)}fr) minmax(10rem, ${share(2, 3)}fr)`
-}
+const MATRIX_ROWS = 'minmax(10rem, 1fr) minmax(10rem, 1fr)'
 
 /** An empty box, said for where it is. Every task on today is due soon, so on Today the two calm boxes are where a task goes to leave the day. */
 const emptySaid = (box: Quadrant, carrying: boolean, today: boolean): string =>

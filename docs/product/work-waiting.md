@@ -745,6 +745,17 @@ work) · **needs your OK** · **on ice**.
     hidden until a later day", SnoozedChip) appears only in the notes list. Wanted: All always lists hidden tasks, each
     marked "Hidden until …" (the quiet margin note rows already have); and Tasks gets the same box for its other tabs.
 
+94. "add to list, i wont list them all, but it seems to be lacking recent tasks features" (the owner, 9 Dec, 00:16, a card in
+    the Eisenhower matrix: "extract feature requests from woday comments https://www.woday.app/roadmap", High, Today).
+    The matrix's cards are their own drawing (matrix-view.tsx) and lag the task row: the link shows as raw text, not a
+    chip (see 45); no duration pill, carried count, subtask count, time so far, sites let through or project. Make a
+    matrix card show what a Today row shows, from the same pieces, and list each one missing before building.
+
+95. "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
+    "Fold all subtasks" and "Unfold all subtasks"). One button in Tasks' header bar, beside Sort and ⋯, that folds or
+    unfolds every task's subtasks (its icon and tip saying which it will do), shown only while a task here has subtasks,
+    with its key; out of the ⋯ menu.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

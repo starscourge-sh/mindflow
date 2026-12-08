@@ -160,7 +160,7 @@ function judge(name, got, { box = BOX, ink = INK } = {}) {
 const c = await sandbox({ width: 1400, height: 900 })
 const { h, page: box, go, v, size } = c
 // Tomorrow and This week's tasks are the top of Upcoming now, Everything the Inbox with "Show dealt with too" on.
-const PAGES = [['Today', 'today'], ['Upcoming', 'upcoming'], ['Later', 'later'], ['Routines', 'routines'], ['Urgent and important', 'matrix'],
+const PAGES = [['Today', 'today'], ['Upcoming', 'upcoming'], ['Later', 'later'], ['Routines', 'routines'], ['Eisenhower matrix', 'matrix'],
   ['Inbox', 'inbox'], ['Inbox, dealt with too', 'all'], ['Writing', 'articles'], ['Gems', 'nuggets'], ['Questions', 'questions'], ['Goals', 'goals'], ['Bin', 'discarded'], ['Archived', 'archived']]
 const theme = async (name) => { await h.evaluate((n) => localStorage.setItem('theme', n), name); await h.reload(); await h.waitForTimeout(2000) }
 

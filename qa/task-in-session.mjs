@@ -219,7 +219,7 @@ const inSession = async (id) => {
   return length(Math.round((await totalMs(id)) / MIN))
 }
 const over = async () => { const now = await running(); if (now) await v('session:cancel', now.id); await wait(450) }
-/** Today's own Matrix on or off, as a person turns it: “Urgent and important” in Today's “More” menu, with the pointer. */
+/** Today's own Matrix on or off, as a person turns it: “Eisenhower matrix” in Today's “More” menu, with the pointer. */
 const todayMatrix = async (on) => {
   await rest()
   // The page's own ⋯, in its header: a bare first “More” on show could be any other ⋯ that stands earlier in the window.
@@ -227,7 +227,7 @@ const todayMatrix = async (on) => {
   if (!(await more.count())) return false
   await more.click()
   await wait(450)
-  const line = h.locator('[role="menuitemcheckbox"], [role="menuitem"]', { hasText: 'Urgent and important' }).first()
+  const line = h.locator('[role="menuitemcheckbox"], [role="menuitem"]', { hasText: 'Eisenhower matrix' }).first()
   if (!(await line.count())) { await h.keyboard.press('Escape'); await wait(200); return false }
   if (((await line.getAttribute('aria-checked')) === 'true') !== on) await line.click()
   else await h.keyboard.press('Escape')
@@ -788,7 +788,7 @@ try {
   if (PART.includes('matrix')) await part('the Matrix', async () => {
     await go('today')
     await wait(900)
-    if (!(await todayMatrix(true))) throw new Error('no “Urgent and important” in Today’s “More” menu')
+    if (!(await todayMatrix(true))) throw new Error('no “Eisenhower matrix” in Today’s “More” menu')
     try {
       const sel = `button[data-row][data-id="${A}"]`
       const parts = { name: '[data-task-title]', lead: null }

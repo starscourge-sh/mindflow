@@ -30,7 +30,7 @@ const PAGES = [
   ['Questions', 'questions', 'questions', 'all'],
   ['Tasks Today', 'today', 'today', 'all'],
   ['A project', 'project', 'project', 'all'],
-  ['Urgent and important', 'matrix', 'matrix', 'head'],
+  ['Eisenhower matrix', 'matrix', 'matrix', 'head'],
   ['Calendar', 'calendar', 'calendar', 'head'],
   ['Journal Day', 'day', 'day', 'all'],
   ['Journal Week', 'weekpage', 'weekpage', 'all'],

@@ -2069,7 +2069,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <OptionsMenu label="More" side="bottom" align="end" sections={[
             { items: [
               // Today's tasks in four boxes; from another tab, every task's.
-              { label: 'Urgent and important', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : onOpen?.('view', 'matrix')) },
+              { label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on) => (mode === 'today' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : onOpen?.('view', 'matrix')) },
               // Sort, group and filter is the Display button beside this menu (and F): one home.
               { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
               // Every task's subtasks at once, as ⌥-click on any task's count does; each task keeps its own fold after.
