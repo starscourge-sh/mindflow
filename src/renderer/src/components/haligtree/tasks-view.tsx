@@ -2049,21 +2049,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const lead = <TasksTabs mode={mode} onOpen={onOpen} drops={mode === 'today' ? { upcoming: 'upcoming', later: 'later' } : undefined} />
   const actions = (
         <span className="flex items-center gap-1">
-          {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
-              fold/collapse to the header"): left of Sort, so Sort and ⋯ never move when it comes and goes. Any shown,
-              it folds them all; none shown, it unfolds them all. */}
-          {withKids.size > 0 && (() => {
-            const anyOpen = [...withKids].some((id) => kidsShown.has(id))
-            return (
-              <Tip label={anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
-                <button type="button" data-fold-all={anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'}
-                  onClick={() => (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen))}
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-                  {anyOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
-                </button>
-              </Tip>
-            )
-          })()}
           {/* Sort, group and filter, on every tab: its button here, F, or from ⋯, in the same place on every tab. */}
           {(
             <Display
@@ -2081,6 +2066,21 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               groups={matrixed ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
             />
           )}
+          {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
+              fold/collapse to the header"), then "move it right": between Sort and ⋯. Any shown,
+              it folds them all; none shown, it unfolds them all. */}
+          {withKids.size > 0 && (() => {
+            const anyOpen = [...withKids].some((id) => kidsShown.has(id))
+            return (
+              <Tip label={anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
+                <button type="button" data-fold-all={anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'}
+                  onClick={() => (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen))}
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+                  {anyOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
+                </button>
+              </Tip>
+            )
+          })()}
           <OptionsMenu label="More" side="bottom" align="end" sections={[
             { items: [
               // Today's tasks in four boxes; from another tab, every task's.
