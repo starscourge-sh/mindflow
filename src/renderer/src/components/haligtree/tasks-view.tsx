@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
-import { FloatingSwitch, TabChips, TopCountChips } from './tab-chips'
+import { FloatingSwitch, SEG_LIT, SEG_TRACK, TabChips, TopCountChips } from './tab-chips'
 import { TaskGoal, goalMenuItem } from './task-goal'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
@@ -42,7 +42,7 @@ import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, ti
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
-import { Empty, ISLAND, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { OverDraft } from './over-draft'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
@@ -319,7 +319,7 @@ export function RepeatMark({ task }: { task: Pick<Task, 'id' | 'recurrence'> }):
 }
 
 /** The lengths offered in one press, as the date's "When" offers its days (the owner, 9 Dec: "similar to date, there should be an easy way to pick duration"). */
-const PICK_LENGTHS = [15, 30, 45, 60, 90, 120, 180]
+const PICK_LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
 
 /**
  * How long a task takes, picked as its day is: a press on its "~30 min" chip, or on the faint "+ time" a row without one
@@ -330,7 +330,8 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const pick = (minutes: number | null): void => (setOpen(false), setTyped(''), giveLength(task as Task, minutes))
-  const tiles = [...PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), on: task.estimate === minutes, run: () => pick(minutes) })), { word: 'None', on: !task.estimate, run: () => pick(null) }]
+  const tiles: { word: string; on: boolean; run: () => void }[] = [...PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), on: task.estimate === minutes, run: () => pick(minutes) }))]
+  if (task.estimate) tiles.unshift({ word: 'None', on: false, run: () => pick(null) })
   return (
     <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
       <Tip label={open ? '' : tip}>
@@ -344,27 +345,28 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
           </span>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent align="start" className="w-auto p-2" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
-        <div data-length-tiles role="group" aria-label="How long it takes">
-          <p className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">How long</p>
-          <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
-            <div className="grid grid-cols-4 gap-1">
-              {tiles.map((one) => (
-                <button key={one.word} type="button" aria-pressed={one.on} onClick={() => (chime('tap'), one.run())}
-                  className={cn('flex h-8 min-w-[3.25rem] cursor-pointer items-center justify-center rounded-md px-1.5 text-control transition-colors hover:bg-accent focus-visible:bg-accent', one.on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground')}>
-                  {one.word}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* Any other length, in minutes: ↵ keeps it. */}
-          <label className="mt-1.5 flex items-center gap-2 rounded-md px-2 py-1 text-control text-muted-foreground">
-            <Hourglass className="size-3.5 shrink-0" />
-            <input type="number" min={1} inputMode="numeric" value={typed} placeholder="Other, in minutes" aria-label="Other length, in minutes"
+      {/* One compact line, as the sidebar menu's two-way switches are (the owner, 9 Dec: the grid of tiles was "tacky ... why
+          not something like [the Sidebar switch] where its compact and i can scroll through the options"): the lengths as
+          one small segmented track that scrolls sideways (a wheel's turn too), the one in use lit and brought into view,
+          and a minutes box at its end for any other. */}
+      <PopoverContent align="start" className="w-[19rem] p-1.5" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
+        <div data-length-tiles role="group" aria-label="How long it takes" className="flex items-center gap-2 pl-1.5">
+          <Hourglass aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="shrink-0 text-control text-foreground">How long</span>
+          <span className={`flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SEG_TRACK}`}
+            ref={(track) => { if (track) track.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }}
+            onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}>
+            {tiles.map((one) => (
+              <button key={one.word} type="button" aria-pressed={one.on} onClick={() => (chime('tap'), one.run())}
+                className={cn('h-6 shrink-0 cursor-pointer rounded-md border px-2 text-xs whitespace-nowrap transition-colors duration-[120ms]', one.on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground')}>
+                {one.word}
+              </button>
+            ))}
+            <input type="number" min={1} inputMode="numeric" value={typed} placeholder="min" aria-label="Other length, in minutes"
               onChange={(event) => setTyped(event.target.value)}
               onKeyDown={(event) => { if (event.key === 'Enter' && Number(typed) > 0) (event.preventDefault(), chime('tap'), pick(Math.round(Number(typed)))) }}
-              className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-          </label>
+              className="h-6 w-12 shrink-0 rounded-md bg-transparent px-1.5 text-center text-xs text-foreground outline-none placeholder:text-muted-foreground focus:bg-background [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+          </span>
         </div>
       </PopoverContent>
     </Popover>
