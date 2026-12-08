@@ -612,6 +612,13 @@ work) · **needs your OK** · **on ice**.
     47). Then a docs page on the website made from the same list, one entry per feature with how to use it, kept true
     as features change (items 58 to 71 join it as they land).
 
+73. "ui bug" (the owner, 8 Dec, 22:05, the task "solo founder playbook prep", light). In a description already full of
+    link cards, an empty line between two cards shows the whole-description hint, "Add a description: the details,
+    links and steps that do not fit in the name", and as the hint wraps to two lines while the empty line is one line
+    tall, its second line runs over the next card ("Chris Raroque (@raroque) on X"). The hint belongs only to an empty
+    description, never to an empty line inside a written one; an empty line keeps its own height. Sweep every editor
+    with a hint (notes, quick capture, Journal, gems) for the same, light and dark.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
