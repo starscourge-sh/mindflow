@@ -762,6 +762,13 @@ work) · **needs your OK** · **on ice**.
     (15 min, 30 min, 1 h, 2 h, custom), as the When menu sets a day. Same in the task pane and the right-click "How long
     it takes".
 
+97. "i think this could be more compact, padding and spacing is maybe excessive, i like what you did here" (the owner,
+    9 Dec, 00:37: a task's date chip pressed, the "When" popover with Today, Tomorrow, Next week, No date and a month's
+    calendar; the liked reference is the sidebar menu's one-line "Sidebar" / "Sidebar style" rows with a small switch).
+    The popover is about twice the height it needs: tall quick-pick tiles, day cells about 46 px apart, wide margins.
+    Make it menu-tight: the quick picks one compact row, the calendar's days at menu-row size, the margins a menu's,
+    the same in every place this picker opens (row chip, task pane, right-click "Date").
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
