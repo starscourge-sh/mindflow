@@ -8,6 +8,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 import { keyFor } from '@/lib/keys'
 import { noteLinkText } from '@/lib/capture-links'
 import { MenuGlyph } from '@/components/ui/menu-icon'
+import { SEG_LIT, SEG_TRACK } from './tab-chips'
 
 /** One line of a right-click menu, a line that opens a few more beside it, or a rule between groups. */
 export type MenuItem = { label: string; /** What it means, on a quiet line under the name: the label stays a short name. */ hint?: string; run: () => void; keys?: string; danger?: boolean; /** Shown greyed, its hint saying why it cannot run now (“Move to top” with the top full). */ disabled?: boolean; icon?: ReactNode; trail?: ReactNode; /** A name for it on the page (data-menu-item), for a probe. */ id?: string
@@ -31,7 +32,7 @@ export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: React
   /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
    *  (`icon`), named on pointing, as Todoist's task menu sets a date or a priority in one press; a pick that `closes`
    *  shuts the menu as a line does. `name` says what the row is, for a screen reader. */
-  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean; /** Its name, small under its icon: a row of bare icons read as a code (the user, 26 Nov: "cryptic"). */ word?: string }[]; name?: string }
+  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean; /** Its name, small under its icon: a row of bare icons read as a code (the user, 26 Nov: "cryptic"). */ word?: string }[]; name?: string; /** Drawn as one menu line instead: these words, then the picks as a small segmented control at its right (a two-way choice: the sidebar's side, its style). */ row?: string }
 export type Shown = Exclude<RowItem, false | null | undefined>
 
 /**
@@ -149,6 +150,22 @@ export const lines =(items: Shown[]): React.ReactNode =>
   tidy(items).map((item, index) =>
     item === 'separator' ? (
       <ContextMenuSeparator key={`separator-${index}`} />
+    ) : 'swatches' in item && item.row ? (
+      // A two-way choice on one line, as the book menu draws the sidebar's side (home.tsx data-side-pair): its words at
+      // the rows' own edge, the picks as the app's boxed tabs at the right. Two rows of big tiles read as tacky (the
+      // owner, 9 Dec).
+      <div key={`pair-${index}`} role="group" aria-label={item.name ?? item.row} data-menu-pair={item.row} className="flex min-h-7 items-center gap-2 px-2">
+        <MenuGlyph label={item.row} small />
+        <span className="flex-1 text-control text-foreground">{item.row}</span>
+        <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+          {item.swatches.map((one) => (
+            <ContextMenuItem key={one.label} aria-label={one.label} aria-checked={one.on} role="menuitemradio" data-pair-pick={one.word ?? one.label} onSelect={(event) => (one.on ? event.preventDefault() : (one.closes || event.preventDefault(), one.run()))}
+              className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${one.on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+              {one.icon}
+            </ContextMenuItem>
+          ))}
+        </span>
+      </div>
     ) : 'swatches' in item ? (
       <div key={`swatches-${index}`} role="group" aria-label={item.name ?? 'Its colour'} className="flex items-center gap-1 px-1.5 py-1">
         {item.swatches.map((one) => (

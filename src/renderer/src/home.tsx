@@ -22,7 +22,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -1600,6 +1600,7 @@ export function Home(): React.JSX.Element {
   // The sidebar on the right, and its peek: with it hidden, pointing at that edge of the window slides it out over the page.
   // Before settings come back, the side it was last time (haligtree.ts keeps it), so the first frame is already right.
   const right = (settings?.sidebarSide ?? localStorage.getItem('sidebar-side')) === 'right'
+  const inset = settings?.sidebarOnWindow !== false
   // Each place's home (place-homes.tsx): the ribbon's icons, the sidebar's rows, or the top's tabs. In the narrow rail,
   // and back after a long time away, every place is a row again: the rail is icons already.
   // The sidebar's top-right corner on the right, where the tab row's own buttons go (tab-row.tsx `corner`).
@@ -2439,7 +2440,10 @@ export function Home(): React.JSX.Element {
     ] : []),
     { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
     { swatches: (['left', 'right'] as const).map((side) => ({ color: 'transparent', label: `Sidebar on the ${side}`, word: side === 'left' ? 'Left' : 'Right', closes: true, on: (side === 'right') === right,
-      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side' },
+      icon: side === 'left' ? <PanelLeft className="size-3.5" /> : <PanelRight className="size-3.5" />, run: () => { if ((side === 'right') !== right) (chime('slide'), void haligtree.setSettings({ sidebarSide: side })) } })), name: 'Sidebar side', row: 'Sidebar' },
+    // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
+    { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', closes: true, on: (style === 'inset') === inset,
+      icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
     { label: 'Import', items: [
       { label: 'From Apple Notes…', run: () => void window.api.importFrom('apple-notes') },
       { label: 'From Obsidian or Notion…', run: () => void window.api.importFrom('vault') },
@@ -3608,6 +3612,23 @@ export function Home(): React.JSX.Element {
                     return (
                       <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} aria-label={`Sidebar on the ${side}`} data-side-pick={side} data-peek={`side-${side}`}
                         onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                        <Icon className="size-3.5" />
+                      </DropdownMenuItem>
+                    )
+                  })}
+                </span>
+              </div>
+              <div role="group" aria-label="Sidebar style" data-style-pair className="flex min-h-7 items-center gap-2 px-2">
+                <MenuGlyph label="Sidebar style" small />
+                <span className="flex-1 text-control text-foreground">Sidebar style</span>
+                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                  {(['inset', 'island'] as const).map((style) => {
+                    const on = (style === 'inset') === inset
+                    const Icon = style === 'inset' ? Columns2 : LayoutPanelLeft
+                    return (
+                      <DropdownMenuItem key={style} role="menuitemradio" aria-checked={on} aria-label={style === 'inset' ? 'Sidebar flush on the window (Inset)' : 'Sidebar as a floating panel (Island)'} data-style-pick={style}
+                        onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })))}
                         className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
                         <Icon className="size-3.5" />
                       </DropdownMenuItem>

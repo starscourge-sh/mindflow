@@ -756,6 +756,12 @@ work) · **needs your OK** · **on ice**.
     unfolds every task's subtasks (its icon and tip saying which it will do), shown only while a task here has subtasks,
     with its key; out of the ⋯ menu.
 
+96. "similar to date, there should be an easy way to pick duration" (the owner, 9 Dec, 00:33, Tasks › Today, five top
+    tasks, two with "~30 min" / "~45 min" pills). As a task's date is one press on its row's date chip, a duration should
+    be: a press on the "~30 min" pill (or a quiet "+ time" in the row's meta when it has none) opens the quick picks
+    (15 min, 30 min, 1 h, 2 h, custom), as the When menu sets a day. Same in the task pane and the right-click "How long
+    it takes".
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
