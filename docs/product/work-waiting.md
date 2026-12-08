@@ -696,6 +696,11 @@ work) · **needs your OK** · **on ice**.
     ways, light and dark, and sweep every other fold with a tree (sidebar folders, subtasks in the task pane, notes'
     toggles) for the same.
 
+87. "why cant i scroll here, there is a task under there" (the owner, 8 Dec, 23:49, Tasks › Upcoming, dark, 5 to go). The
+    list ends at the "31 Dec 1" heading, greyed under the bottom fade and the tab bar, and will not scroll to show its
+    one task. The page's height stops short: the last group must scroll fully clear of the fade and the tab bar, as
+    every list's foot does. Sweep Today, Later, Routines, All and Projects, and short windows, for the same.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
