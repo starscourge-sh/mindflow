@@ -199,7 +199,8 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
     return [
       // One light: a note of its own open under it (noteRow) is the lit one, the folder kept beside it is not lit too.
       <FolderRow key={one.id} folder={one} all={live} here={here === one.id && !(noteRow && noteIn === one.id)} n={counted ? deepCount(live, one.id) : null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => onOpen(one.id)}
-        open={open} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)} />,
+        // Drawn open whenever something shows under it: unfolded, or the way down to where you are (the owner, 8 Dec).
+        open={open} looksOpen={open || kids.length > 0 || (!!noteRow && one.id === noteIn)} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)} />,
       // Its own presses (lib/own-press.ts): a page carried from under it is that page, never the folder above it.
       ...(kids.length || open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="">
         <Branches className="ml-5 flex flex-col gap-px">
@@ -369,7 +370,7 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRename, onOpen, onFold, onAdd, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
   /** On a page, a folder unfolded under another: its fold sits with its "…" and "+", clear of the tree's lines. */
   inner?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
@@ -392,7 +393,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
   if (naming)
     return (
       <div className={page ? cn(ROW_SHAPE, ROW_PAD) : 'flex w-full min-w-0 items-center gap-2 py-1 pr-2 pl-2'}>
-        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={open} /></span>}
+        {page ? (kind ? <span data-row-mark="" className={ROW_TILE} style={tileTint(tintOf(projectColor(folder)))}><ProjectMark project={folder} className="size-[1.125rem]" /></span> : <GroupTile group={folder} empty={!n} />) :<span className="flex size-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={looksOpen ?? open} /></span>}
         <NameInPlace initial={folder.name} data-folder-name={folder.id} label="Folder name" placeholder="Name the folder" onDone={name}
           // As Finder names a new folder: a field as wide as the name, a fine ring round it, never a bar across the row (23 Nov).
           className={cn('min-w-[5rem] max-w-full rounded-[4px] bg-background px-1 text-foreground outline-none ring-2 ring-ring/45 [field-sizing:content]', page && 'text-control font-medium')} />
@@ -449,7 +450,7 @@ export function FolderRow({ folder, all, here, n, naming, open, onNamed, onRenam
           ) : (
             <>
               {/* Its drawing stays put when pointed at: the fold sits with the row's other controls at the right. */}
-              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={open} /></span>
+              <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><TreeIcon folder={folder} project={!!kind} empty={!n} open={looksOpen ?? open} /></span>
               {/* Its name is what its carried card says (carry.tsx `titleOf`), never its emoji. */}
               <span data-title="" className="flex min-w-0 flex-1"><Weighted on={here} className="flex-1 text-left truncate">{folder.name}</Weighted></span>
               {/* An empty folder shows no count: a "0" reads as something to see to. */}
