@@ -642,6 +642,12 @@ work) · **needs your OK** · **on ice**.
     (an outline folder as Obsidian draws one, open when unfolded), Drawn (Haligtree's own). A folder with its own icon
     keeps it. Open: before selling, the Mac pictures are a community copy of Apple's folder; check they may be shipped.
 
+78. "when opening a book with a bookmark, you see the [bookmark pill] fly to the bottom right from somewhere (jankily)" (the
+    owner, 8 Dec, 23:15, the PDF "bwb P8-BJB-092", page 34 of 448). The pill at the page's bottom right (a red bookmark,
+    "87", ↓: jump to the bookmarked page) does not appear in place: it flies in from elsewhere as the book opens. It
+    should be in its place from the first frame, or fade in there; never travel. Read 50 ms frames of a PDF opening with
+    a bookmark, light and dark, and sweep the PDF's other floating pills (page number, ↑ to top) for the same.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
