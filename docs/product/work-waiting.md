@@ -713,6 +713,12 @@ work) · **needs your OK** · **on ice**.
     Also check: in the owner's third frame the parent still read "Day 1 of 2" after the When menu offered "Tomorrow";
     find out whether a move of a spanning task silently did nothing.
 
+89. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
+    "hyperbolic chamber" 0/4). The new-subtask field sits inside the parent's lit box, above the existing subtasks, off
+    the tree (no branch line), with a dashed circle and a smaller indent; the four subtasks below hang off the tree
+    lines with solid circles. It should be drawn as one more subtask: on the tree, at the subtasks' indent and size,
+    below the last one (where ↵ adds the next), its circle as theirs but faint, the hint as the row's text.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
