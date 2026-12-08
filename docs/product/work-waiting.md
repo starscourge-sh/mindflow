@@ -473,6 +473,11 @@ work) · **needs your OK** · **on ice**.
     its sessions and its focus time. A task with a line of notes is never asked. Check by finishing a task with long
     notes from the list, the details and a session's end, and one with a line.
 
+49. "ui bug, 'high' is cutoff" (the owner, 8 Dec, 03:57, a narrow Priority island: Urgent, High, Medium, with "Do"
+    under it). The row is too narrow for its five choices: the circles crowd and "High" and "Medium" are clipped at
+    the island's edge. Same picker as item 42; fix them together. Every label whole at the narrowest width the panel
+    or popover allows (wrap to two rows, or shorter spacing), checked beside the other islands, light and dark.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
