@@ -26,12 +26,21 @@ try {
   check('"+ time" only while pointed at', hidden === '0' && shown === '1', `${hidden} → ${shown}`)
   await ghost.click(); await h.waitForTimeout(500)
   if (shots) await h.screenshot({ path: `${shots}/length-open.png` })
-  await h.locator('[data-length-tiles] button', { hasText: /^30 min$/ }).click(); await h.waitForTimeout(800)
+  await h.locator('[data-length-tiles] button[aria-label="30 min"]').click(); await h.waitForTimeout(800)
   check('30 min in one press', (await v('tasks')).find((t) => t.id === plain.id).estimate === 30)
   await row.locator('[data-length-pick]').click(); await h.waitForTimeout(500)
   await h.getByLabel('Other length, in minutes').fill('50'); await h.keyboard.press('Enter'); await h.waitForTimeout(800)
   check('any other length, typed', (await v('tasks')).find((t) => t.id === plain.id).estimate === 50)
-  if (shots) await row.screenshot({ path: `${shots}/length-row.png` })
+  if (shots) {
+    await row.locator('[data-length-pick]').click(); await h.waitForTimeout(600)
+    await h.locator('[data-length-tiles]').screenshot({ path: `${shots}/pick-own.png`, scale: 'device' })
+    await h.locator('[data-length-tiles] button[aria-label="1 h"]').click(); await h.waitForTimeout(600)
+    await row.locator('[data-length-pick]').click(); await h.waitForTimeout(600)
+    await h.locator('[data-length-tiles]').screenshot({ path: `${shots}/pick-light.png`, scale: 'device' })
+    await h.keyboard.press('Escape'); await c.theme('dark'); await h.waitForTimeout(800)
+    await row.hover(); await row.locator('[data-length-pick]').click(); await h.waitForTimeout(600)
+    await h.locator('[data-length-tiles]').screenshot({ path: `${shots}/pick-dark.png`, scale: 'device' })
+  }
 } catch (error) {
   check('ran to the end', false, String(error).slice(0, 400))
 } finally { await c.close(); done() }

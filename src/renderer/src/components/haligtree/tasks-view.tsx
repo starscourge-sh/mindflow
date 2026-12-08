@@ -330,10 +330,21 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const pick = (minutes: number | null): void => (setOpen(false), setTyped(''), giveLength(task as Task, minutes))
-  const tiles: { word: string; on: boolean; run: () => void }[] = [...PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), on: task.estimate === minutes, run: () => pick(minutes) }))]
-  if (task.estimate) tiles.unshift({ word: 'None', on: false, run: () => pick(null) })
+  // A number and its unit apart: "30" then a quiet "min"; an hour and a half is "1½ h".
+  const parts = (minutes: number): { n: string; unit: string } => (minutes < 60 ? { n: String(minutes), unit: 'min' } : { n: `${Math.floor(minutes / 60)}${minutes % 60 === 30 ? '½' : ''}`, unit: 'h' })
+  const tiles: { word: string; n: string; unit: string; on: boolean; run: () => void }[] = PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), ...parts(minutes), on: task.estimate === minutes, run: () => pick(minutes) }))
+  if (task.estimate) tiles.unshift({ word: 'None', n: 'None', unit: '', on: false, run: () => pick(null) })
+  // Which ends of the track have more to scroll to: that end fades (a scroll shadow), the other stays crisp.
+  const [edges, setEdges] = useState({ left: false, right: true })
+  const readEdges = (track: HTMLElement): void => {
+    const next = { left: track.scrollLeft > 2, right: track.scrollLeft + track.clientWidth < track.scrollWidth - 2 }
+    setEdges((was) => (was.left === next.left && was.right === next.right ? was : next))
+  }
+  const trackSeen = useRef(false)
+  // A length none of the segments say (50 min): shown, lit, in the minutes field at the end.
+  const own = !!task.estimate && !PICK_LENGTHS.includes(task.estimate)
   return (
-    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+    <Popover open={open} onOpenChange={(next) => (next && (chime('open'), (trackSeen.current = false)), setOpen(next))}>
       <Tip label={open ? '' : tip}>
         <PopoverTrigger asChild>
           {/* A span, not a button: it sits inside the row's button. Held to itself, so the row never opens or drags under it. */}
@@ -345,27 +356,46 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
           </span>
         </PopoverTrigger>
       </Tip>
-      {/* One compact line, as the sidebar menu's two-way switches are (the owner, 9 Dec: the grid of tiles was "tacky ... why
-          not something like [the Sidebar switch] where its compact and i can scroll through the options"): the lengths as
-          one small segmented track that scrolls sideways (a wheel's turn too), the one in use lit and brought into view,
-          and a minutes box at its end for any other. */}
-      <PopoverContent align="start" className="w-[19rem] p-1.5" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
+      {/* One compact line, as the sidebar menu's two-way switches are (the owner, 9 Dec: the tiles were "tacky"; then "surely
+          you could make it look more premium ... no real scroll shadow and options just look like text slapped on"): each
+          length a segment, its number set apart from its unit; the lit one a raised pill that glides to the one picked;
+          the track fades at whichever edge has more to scroll to, and a wheel's turn scrolls it sideways. */}
+      <PopoverContent align="start" className="w-[20rem] p-1.5" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
         <div data-length-tiles role="group" aria-label="How long it takes" className="flex items-center gap-2 pl-1.5">
           <Hourglass aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="shrink-0 text-control text-foreground">How long</span>
-          <span className={`flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SEG_TRACK}`}
-            ref={(track) => { if (track) track.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }}
-            onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}>
-            {tiles.map((one) => (
-              <button key={one.word} type="button" aria-pressed={one.on} onClick={() => (chime('tap'), one.run())}
-                className={cn('h-6 shrink-0 cursor-pointer rounded-md border px-2 text-xs whitespace-nowrap transition-colors duration-[120ms]', one.on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground')}>
-                {one.word}
-              </button>
-            ))}
-            <input type="number" min={1} inputMode="numeric" value={typed} placeholder="min" aria-label="Other length, in minutes"
-              onChange={(event) => setTyped(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter' && Number(typed) > 0) (event.preventDefault(), chime('tap'), pick(Math.round(Number(typed)))) }}
-              className="h-6 w-12 shrink-0 rounded-md bg-transparent px-1.5 text-center text-xs text-foreground outline-none placeholder:text-muted-foreground focus:bg-background [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+          <span className={`relative flex min-w-0 flex-1 ${SEG_TRACK} p-0`}>
+            <span ref={(track) => { if (track && open && !trackSeen.current) {
+              trackSeen.current = true
+              // A frame later, once the popover has its width: measured at once it had none and stayed at the start.
+              requestAnimationFrame(() => {
+                const lit = track.querySelector<HTMLElement>('[aria-pressed="true"], [data-length-own]')
+                if (lit) track.scrollLeft = lit.offsetLeft - (track.clientWidth - lit.offsetWidth) / 2
+                readEdges(track)
+              })
+            } }}
+              onScroll={(event) => readEdges(event.currentTarget)}
+              onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}
+              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain scroll-smooth p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              style={{ maskImage: `linear-gradient(to right, ${edges.left ? 'transparent, black 1.25rem' : 'black, black'}, ${edges.right ? 'black calc(100% - 1.25rem), transparent' : 'black, black'})` }}>
+              {tiles.map((one) => (
+                <button key={one.word} type="button" aria-pressed={one.on} aria-label={one.word} onClick={() => (chime('tap'), one.run())}
+                  className="group/len relative flex h-6 shrink-0 cursor-pointer items-baseline gap-0.5 rounded-md px-2 text-xs whitespace-nowrap">
+                  {one.on && <motion.span layoutId={`length-lit-${task.id}`} aria-hidden className={`absolute inset-0 ${SEG_LIT}`} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
+                  <span aria-hidden className="absolute inset-0 rounded-md transition-colors duration-[120ms] group-hover/len:bg-foreground/[0.06]" />
+                  <span className={`relative self-center font-medium tabular-nums ${one.on ? 'text-foreground' : 'text-foreground/80'}`}>{one.n}</span>
+                  {one.unit && <span className="relative self-center text-[0.6875rem] text-muted-foreground">{one.unit}</span>}
+                </button>
+              ))}
+              {/* Any other length: a field shaped as a segment, ↵ keeps it. */}
+              <span data-length-own={own || undefined} className={`relative flex h-6 shrink-0 items-center rounded-md border px-1 focus-within:bg-background focus-within:shadow-sm ${own ? SEG_LIT : 'border-transparent'}`}>
+                <input type="number" min={1} inputMode="numeric" value={typed} placeholder={own ? String(task.estimate) : 'Other'} aria-label="Other length, in minutes"
+                  onChange={(event) => setTyped(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === 'Enter' && Number(typed) > 0) (event.preventDefault(), chime('tap'), pick(Math.round(Number(typed)))) }}
+                  className={`w-10 bg-transparent text-center text-xs font-medium text-foreground tabular-nums outline-none ${own ? 'placeholder:text-foreground' : 'placeholder:font-normal placeholder:text-muted-foreground'} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`} />
+                <span className="text-[0.6875rem] text-muted-foreground">min</span>
+              </span>
+            </span>
           </span>
         </div>
       </PopoverContent>

@@ -769,6 +769,16 @@ work) · **needs your OK** · **on ice**.
     Make it menu-tight: the quick picks one compact row, the calendar's days at menu-row size, the margins a menu's,
     the same in every place this picker opens (row chip, task pane, right-click "Date").
 
+98. A design language file (the owner, 9 Dec: "we need to create a comprehensive design language file, so that you do less
+    guessing when creating new uis. a lot of the ui already on haligtree is all you need to reference for the most part
+    ... maybe an artifact with the different versions of each component? e.g tabs, buttons, call to actions, tabs, close
+    buttons, cards, context menus, lists etc?"). How others do it: a living component gallery (Storybook, or a page
+    in the app) plus a short written spec per part: when to use it, its sizes, states (rest, hover, pressed, lit,
+    disabled), spacing, light and dark, and the do and don't, each with a real screenshot. Plan: one page per part,
+    drawn from the app's own pieces (ui.tsx, tab-chips.tsx, row-menu.tsx, options-menu.tsx, the task row, cards),
+    shown as a hidden in-app page that renders the real components (never redrawn copies), mirrored to an artifact
+    for the owner; DESIGN.md points to it and every new UI starts there.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
