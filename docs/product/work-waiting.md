@@ -733,6 +733,12 @@ work) · **needs your OK** · **on ice**.
     lies beneath; a press outside it only closes it. Fix in the one drag system (sortable.tsx / carry.tsx) so it holds
     for every list, not per menu; sweep the sidebar, Writing, Files, the board and the calendar.
 
+92. "lets add option to control your top tasks for the day number e.g i might want a top 5 instead of 3" (the owner,
+    9 Dec, 00:02, Tasks › Today's ⋯ menu beside "Today's three"). A choice of how many top tasks a day holds (1 to 5,
+    3 by default), in the Today ⋯ menu and in Settings › Tasks, previewed in place. The heading follows in words
+    ("Today's three", "Today's five"), and so does everything that counts the three: the numbers 1 to N, Home, the
+    morning plan, Wrapped and the desktop Today.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
