@@ -478,6 +478,15 @@ work) · **needs your OK** · **on ice**.
     the island's edge. Same picker as item 42; fix them together. Every label whole at the narrowest width the panel
     or popover allows (wrap to two rows, or shorter spacing), checked beside the other islands, light and dark.
 
+50. The owner's dev log, 7-8 Dec (shot 8 Dec, 04:26): "Window error (view=home) Uncaught RangeError: Position 96 out
+    of range", five times by 22:32 and once more ("Position 100") after 22:52. An editor on Home is handed a place
+    past the end of its text (ProseMirror's error): something keeps an old position after the note got shorter. Find
+    which editor and what sets the place (a saved caret, a found word, a mark), make it clamp to the text, and catch
+    it in a probe that shortens a note and comes back to Home. Same log: a freeze report
+    (~/Library/Logs/Haligtree/freeze-main-window-2026-12-08T02-25-18-021Z.txt, 04:25). Read: its long frame was
+    5.8 s with 8 ms of work, and main's worst pause 154 s, so the Mac was most likely asleep, not the app stuck; no
+    fix unless it comes back while awake.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
