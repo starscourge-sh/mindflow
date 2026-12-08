@@ -33,7 +33,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
@@ -42,7 +42,7 @@ import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, ti
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
-import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { Empty, ISLAND, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { OverDraft } from './over-draft'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
@@ -59,7 +59,7 @@ import { TomorrowBox } from './tomorrow-lines'
 import { RowMenu, copy, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
 import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { Tip, jumpTo } from '@/components/haligtree/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -318,14 +318,73 @@ export function RepeatMark({ task }: { task: Pick<Task, 'id' | 'recurrence'> }):
   )
 }
 
-/** A task's length chip, pressable: the lengths its menu offers, or none. */
-export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
-  if (!task.estimate) return null
+/** The lengths offered in one press, as the date's "When" offers its days (the owner, 9 Dec: "similar to date, there should be an easy way to pick duration"). */
+const PICK_LENGTHS = [15, 30, 45, 60, 90, 120, 180]
+
+/**
+ * How long a task takes, picked as its day is: a press on its "~30 min" chip, or on the faint "+ time" a row without one
+ * shows on pointing, opens the lengths as one island of tiles (the date picker's "When"), with a minutes field under them
+ * for any other. One pick shuts it; ⌘Z takes it back (giveLength).
+ */
+export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 'estimate'>; children: React.ReactNode; tip: string }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const pick = (minutes: number | null): void => (setOpen(false), setTyped(''), giveLength(task as Task, minutes))
+  const tiles = [...PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), on: task.estimate === minutes, run: () => pick(minutes) })), { word: 'None', on: !task.estimate, run: () => pick(null) }]
   return (
-    <ChipChoices tip={`About ${hoursSaid(task.estimate)}. Click to change how long it takes`} className="flex shrink-0"
-      choices={[...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), on: task.estimate === minutes, run: () => giveLength(task, minutes) })), { label: 'No length', run: () => giveLength(task, null) }]}>
+    <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
+      <Tip label={open ? '' : tip}>
+        <PopoverTrigger asChild>
+          {/* A span, not a button: it sits inside the row's button. Held to itself, so the row never opens or drags under it. */}
+          <span role="button" tabIndex={0} aria-label={tip} data-length-pick={task.estimate ?? ''}
+            onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); event.stopPropagation(); if (!open) chime('open'); setOpen(!open) }}
+            className="flex shrink-0 cursor-pointer rounded-md">
+            {children}
+          </span>
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent align="start" className="w-auto p-2" onOpenAutoFocus={(event) => event.preventDefault()} onClick={(event) => event.stopPropagation()}>
+        <div data-length-tiles role="group" aria-label="How long it takes">
+          <p className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">How long</p>
+          <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
+            <div className="grid grid-cols-4 gap-1">
+              {tiles.map((one) => (
+                <button key={one.word} type="button" aria-pressed={one.on} onClick={() => (chime('tap'), one.run())}
+                  className={cn('flex h-8 min-w-[3.25rem] cursor-pointer items-center justify-center rounded-md px-1.5 text-control transition-colors hover:bg-accent focus-visible:bg-accent', one.on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground')}>
+                  {one.word}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Any other length, in minutes: ↵ keeps it. */}
+          <label className="mt-1.5 flex items-center gap-2 rounded-md px-2 py-1 text-control text-muted-foreground">
+            <Hourglass className="size-3.5 shrink-0" />
+            <input type="number" min={1} inputMode="numeric" value={typed} placeholder="Other, in minutes" aria-label="Other length, in minutes"
+              onChange={(event) => setTyped(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter' && Number(typed) > 0) (event.preventDefault(), chime('tap'), pick(Math.round(Number(typed)))) }}
+              className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+          </label>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** A task's length chip, pressable: the lengths in one press. A row with none shows a faint "+ time" on pointing (main.css). */
+export function TaskLength({ task }: { task: Task }): React.JSX.Element | null {
+  if (!task.estimate) {
+    if (task.status !== 'open') return null
+    return (
+      <LengthPicker task={task} tip="How long it takes. Click to set it">
+        <span data-length-ghost className="rounded-md px-1.5 py-px text-xs text-muted-foreground transition-opacity duration-150 hover:bg-accent">+ time</span>
+      </LengthPicker>
+    )
+  }
+  return (
+    <LengthPicker task={task} tip={`About ${hoursSaid(task.estimate)}. Click to change how long it takes`}>
       <LengthChip minutes={task.estimate} />
-    </ChipChoices>
+    </LengthPicker>
   )
 }
 
@@ -1094,7 +1153,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * subtasks hang open on the tree line, as before, and its light ones (what steps were) stay tucked under the count,
    * as steps did, unless grouped by note or getting ready for its due-by day.
    */
-  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved): a task left alone shows its subtasks folded.
+  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map(Object.entries(kidFoldsSaved())))
+  useEffect(() => saveKidFolds(kidFolds), [kidFolds])
   /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */
   const kidsShown = new Set<string>()
   const withKids = new Set<string>()
@@ -1338,7 +1399,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task, mine) => (withKids.add(task.id), kidFolds.get(task.id) ?? (mine.some((one) => !one.light) || view.group === 'note' || gettingReady(task))))
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidFolds.get(task.id) ?? view.group === 'note'))
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents

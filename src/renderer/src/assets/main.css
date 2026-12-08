@@ -98,6 +98,9 @@
   --mark-edge: 62%;
 }
 /* Settings › Folders: which of FolderMark's three looks shows (kept-groups.tsx); the Mac's folder unless chosen. */
+/* A task with no length: its "+ time" shows only while its row is pointed at, or while its picker is open (tasks-view.tsx TaskLength). */
+[data-length-ghost] { opacity: 0; }
+[data-task-row]:hover [data-length-ghost], [data-length-pick][data-state='open'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
 [data-folder-look] { display: none; }
 :root:not([data-folders]) [data-folder-look='mac'],
 :root[data-folders='mac'] [data-folder-look='mac'],
