@@ -674,6 +674,11 @@ work) · **needs your OK** · **on ice**.
     sidebar"'s switches (place-homes.tsx moveItems). Add "Hide" to the right-click of a place in the ribbon, the sidebar
     and the top, said with Undo, and still reachable by G and its letter or ⌘K, as a switched-off one is.
 
+84. "bug" (the owner, 8 Dec, 23:33, "Customize sidebar" with nearly every switch off). The ribbon still shows Files (the
+    picture icon) and Recent (the clock) though both are switched off; only Tags (#), still on, should be left. The
+    switches hide a place from the sidebar but not from the ribbon. A switch must hide the place wherever it lives (ribbon,
+    sidebar or top); sweep the top's tabs for the same. Pairs with 83 (a "Hide" on the right-click).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
