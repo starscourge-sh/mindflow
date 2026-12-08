@@ -679,6 +679,14 @@ work) · **needs your OK** · **on ice**.
     switches hide a place from the sidebar but not from the ribbon. A switch must hide the place wherever it lives (ribbon,
     sidebar or top); sweep the top's tabs for the same. Pairs with 83 (a "Hide" on the right-click).
 
+85. "like obsidian, i think clicking a folder should be the collapse, instead of clicking it just for its contents to open on
+    the main window. this issue might connect to the other one where i complained of duplication with the sidebars" (the
+    owner, 8 Dec, 23:36, with Obsidian's file tree beside Haligtree's: "wisdom" clicked opens a "wisdom" tab listing the
+    same three notes the tree shows under it). Yes, it is item 35's other half; do them together. In the sidebar's
+    notes tree, a click on a folder folds it open or shut, as Obsidian's does, and opens nothing in the main window; a
+    note clicked there opens in the pane. The folder's own page stays reachable (its ⋯ menu or a ⌘-click), never by a
+    plain click.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
