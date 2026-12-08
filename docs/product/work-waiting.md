@@ -657,6 +657,12 @@ work) · **needs your OK** · **on ice**.
     the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
     through the PDF. Add a setting to turn that seeking off, for those who do not want it.
 
+81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
+    book in the middle is captioned in two lines that look alike: "Numerical Analysis, 9th ed." and "p. C · 1 of 895 in the
+    file", same size, same grey, centred, with a wide gap. The title should lead (larger, darker, the app's title weight)
+    and the place in the book follow, smaller and muted, close under it. Also "p. C": the book's own page label (a cover
+    or front page) shown as if a page number; say it in words or leave it out.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
