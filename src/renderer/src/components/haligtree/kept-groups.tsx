@@ -689,7 +689,8 @@ export function FolderMark({ icon, color, className, empty = false, open = false
       {/* Settings › Folders (the owner, 8 Dec): the Mac's blue folder (the default, open when unfolded, papers in it when
           it holds something), a line folder as Obsidian draws one, or this drawing. All three are here; the page's
           data-folders shows one (main.css), so a change of look needs nothing drawn again. */}
-      <span data-folder-look="mac" className="absolute -inset-[14%] isolate">
+      {/* Down a touch: the tab makes the picture top-heavy, so centred by its box it read high in a tile (the owner, 8 Dec). */}
+      <span data-folder-look="mac" className="absolute -inset-[14%] isolate translate-y-[2.5%]">
         <img alt="" draggable={false} src={open ? (empty ? openEmpty : openFull) : empty ? closedEmpty : closedFull}
           className="size-full object-contain" style={color ? { mixBlendMode: 'luminosity' } : undefined} />
         {/* A folder with a colour of its own: the picture's light and shade over its colour, in the folder's shape. */}

@@ -648,6 +648,15 @@ work) · **needs your OK** · **on ice**.
     should be in its place from the first frame, or fade in there; never travel. Read 50 ms frames of a PDF opening with
     a bookmark, light and dark, and sweep the PDF's other floating pills (page number, ↑ to top) for the same.
 
+79. "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
+    Files › Reading's "Continue reading", and Home's: once the row turns into the curved cover carousel, a force click on
+    a cover no longer does what a force click does on the plain row (Look Up / quick look). Make force click work the same
+    on every carousel cover, on both pages.
+
+80. "add a toggle for those that want to disable the pdf seeking func" (the owner, 8 Dec). A book's Details panel shows
+    the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
+    through the PDF. Add a setting to turn that seeking off, for those who do not want it.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

@@ -1,7 +1,7 @@
 import { archiveFolders } from '@/lib/archive'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
-import { ArrowRight, CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
 import type { Places } from './carry'
 import { Cabinet, Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/open-ways'
@@ -555,7 +555,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       ...(open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="" data-folder-page-in={one.id}>
         <Branches rows="[data-folder-open], [data-row]" reach className="ml-[1.875rem] flex flex-col gap-px">
           {kids.length > 0 && level(kids, false)}
-          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} onAll={() => onPlace(one.id)} />
+          <PageThings key={`${one.id}:things`} folder={one} lit={lit} onOpen={(type, id) => onOpenItem(type, id, listOf)} />
         </Branches>
       </div>] : [])
     ]
@@ -637,9 +637,6 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
 
 /** Each kind's own sign, as its rows show it elsewhere. */
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = { article: FileText, capture: StickyNote, nugget: Gem, question: HelpCircle, task: CircleCheck }
-/** How many things a folder unfolded on Writing's page shows before "See all" (the sidebar shows them all). */
-const TREE_SHOWN = 4
-
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
  * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").
@@ -660,29 +657,21 @@ function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; o
 }
 
 /**
- * What an unfolded folder holds on Writing's page, under its folders: the first four (newest first), each drawn as the
- * very row a loose page is drawn with (its picture or icon in the tile, its title, its dot and age under it), then "See
- * all", the folder's page. A cramped sidebar line here read as a different kind of thing (the owner, 26 Nov).
+ * What an unfolded folder holds on Writing's page, under its folders: every one, in the page's order, each drawn as the
+ * very row a loose page is drawn with (its picture or icon in the tile, its title, its dot and age under it). A cramped
+ * sidebar line here read as a different kind of thing (the owner, 26 Nov); no "See all" cap (the owner, 8 Dec).
  */
-function PageThings({ folder, lit, onOpen, onAll }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void; onAll: () => void }): React.JSX.Element | null {
+function PageThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const things = useLive(() => folders.items(folder.id), null as FolderItem[] | null, [folder.id], undefined, `folders:items:${folder.id}`)
   if (!things) return null
   const shown = inListOrder(things.filter((one) => !one.archived && one.type !== 'task'))
   if (!shown.length) return null
   return (
     <>
-      {shown.slice(0, TREE_SHOWN).map((one) => (
+      {shown.map((one) => (
         <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} open={lit === one.id} onPick={() => (chime('page'), onOpen(one.type, one.id))}
           attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type }} />
       ))}
-      {shown.length > TREE_SHOWN && (
-        <button type="button" data-folder-show-more={folder.id} onClick={() => (chime('page'), onAll())}
-          className={cn(ROW_SHAPE, 'group/more min-h-9 cursor-pointer py-1 text-control text-muted-foreground hover:bg-accent/60 hover:text-foreground')}>
-          {/* In the tiles' column, so it never reads as a row with its picture missing. */}
-          <span className="flex w-9 shrink-0 items-center justify-center"><ArrowRight aria-hidden className="size-3.5 transition-transform duration-150 group-hover/more:translate-x-0.5" /></span>
-          See all {num(shown.length)}
-        </button>
-      )}
     </>
   )
 }
