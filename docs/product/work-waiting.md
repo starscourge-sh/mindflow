@@ -487,12 +487,14 @@ work) · **needs your OK** · **on ice**.
     5.8 s with 8 ms of work, and main's worst pause 154 s, so the Mac was most likely asleep, not the app stuck; no
     fix unless it comes back while awake.
 
-51. A gem from a web page shows only the site, never the page (the owner, 8 Dec, 14:07: "it seems reddit only saves the
-    domain but not the actual link/subreddit"). The gems kept from highlights_true.html (#829 reddit, #835 YouTube)
-    keep "reddit.com" / "youtube.com" as their Where from; the full address (the thread, the video) is only on the page
-    they came from (its bookmark). The gem's source line and "More from this source" say and group by the site. Show
-    the page itself (its title: the subreddit and thread, the video), opening its exact address, and group "More from
-    this source" by page, with the site as the wider group. Sweep every importer and the quick capture for the same.
+51. Sources are kept as a site name, not the address (the owner, 8 Dec, 14:07 and 16:11: "it seems you save domains and
+    not also the url so i cant go back to exactly where i captured"; reddit was one example, the note is general). In
+    the owner's book (read 8 Dec): of 65 notes with a Where from, 19 hold only a site ("reddit.com") and 2 the page's
+    address; of 78 gems with one, 39 hold only a site. Wherever a source is kept (quick capture over a page, its
+    quotes and gems, highlights imports such as highlights_true.html, "Send to Haligtree"), keep the exact address
+    too, show the page's own name (the thread, the subreddit, the video), and open the exact place in one click. "More
+    from this source" groups by page, with the site as the wider group. Existing gems whose page holds the address
+    (#829, #835) get it from there.
 
 52. "Like this note": "what exactly makes it 'like' anything" (the owner, 8 Dec, 14:08). It is shared words only, weighed
     by how rare they are (main/likeness.ts, no AI): "Maybe you are a hype chaser ?" is offered "Because you are doing
@@ -515,6 +517,23 @@ work) · **needs your OK** · **on ice**.
     YouTube's channel and title), one click to take it, never filled by itself (today box:said-from finds nothing on
     YouTube). Later: the Digest and statistics surprise with where lines came from ("You kept 4 quotes from Sol Hyde
     this month", "YouTube gave you more lines than books did"), only from sources really kept.
+
+56. Wrapped: the pages the audience would love (the owner, 8 Dec: "add to cart", from my review of a list drawn from the
+    Haligtree Audience page). New pages: "The idea you kept having" (the same idea written several times, the notes
+    side by side, from the repeats the app already spots); "The note that came back most" (resurfaced and opened
+    most); "Things you still know" ("You still knew it after 41 days": the card remembered longest, and how many are
+    kept). Upgrades: the index of themes says where two themes met ("your Sistine notes linked to your word-origins
+    notes 6 times"), as a line, never a map; the lines you kept lead with the one you went back to most; one designed
+    "What I'm into" card to share, showing only what you pick. Rules: nothing harsh (quiet months are rest), private,
+    no AI writing it, never compared with anyone.
+
+57. Wrapped: "Your kind of curious" (the owner, 8 Dec: "i'm not against it, i like 'The Rabbit-Hole Diver'"; the book
+    already gets a made title). A friendly type from what you did, worked out from counts, never AI: The Rabbit-Hole
+    Diver, The Quote Keeper, The Connector, and so on, each with the figures that earned it. Needs, before "The
+    Rabbit-Hole Diver": the app keeps only each note's last opening (note_opens, one row per note), so the path from
+    note to note is not recorded; a log of openings with where each came from is the groundwork, and the "Longest
+    rabbit hole" page waits on it too. "Saved, and why" waits on use: of the owner's 801 gems, none has a "Why I kept
+    this"; the page shows only when some do.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
