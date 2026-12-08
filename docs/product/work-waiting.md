@@ -625,6 +625,12 @@ work) · **needs your OK** · **on ice**.
     stays at the bottom: on a short note it sits at the window's foot, with the page's space above it; on a long note
     it comes after the writing as now. Check a short note, a long one, and a note with no footer, light and dark.
 
+75. "ui bug, why doesnt it avoid blur like [the Tasks bar]" (the owner, 8 Dec, 22:07, a gem in the left pane, Vim on). The
+    word count's pill at a note's foot ("Normal", components/count/word-count.tsx, z-[6]) sits under the page's bottom
+    blur fade and is blurred with the page, while Tasks' tab bar and "New" float above their fade, sharp. Every pill or
+    control floating at a pane's foot stays above its blur, sharp; sweep the other panes' floating footers (word count,
+    Vim mode, find bar, the PDF's page pill) the same, light and dark.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
