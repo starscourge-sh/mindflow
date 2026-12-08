@@ -701,6 +701,18 @@ work) · **needs your OK** · **on ice**.
     one task. The page's height stops short: the last group must scroll fully clear of the fade and the tab bar, as
     every list's foot does. Sweep Today, Later, Routines, All and Projects, and short windows, for the same.
 
+88. Subtasks move with their parent (the owner, 8 Dec, 23:51: "do we need clean way of understanding what to do when a
+    parent task is moved but subtasks have a different date?"; on the rule below: "im happy with that, add to list").
+    Seen: "categories x catalog solution" runs 8 to 9 Dec ("Day 1 of 2", carried 19x) while its subtask
+    "Seller-category differentiation" says "Today" on its own (carried 15x). The rule, agreed:
+    - Moving a parent shifts every subtask dated on or before the parent's old day by the same number of days. A
+      subtask set later than the parent on purpose keeps its date.
+    - Said once: "Moved to tomorrow, with 1 subtask", with Undo (Undo puts back the subtasks too).
+    - A subtask can never sit before its parent's start; set earlier, it lands on the parent's first day.
+    Every way a parent moves follows it: the When menu, drag on the week strip, typed dates, carry-over at midnight.
+    Also check: in the owner's third frame the parent still read "Day 1 of 2" after the When menu offered "Tomorrow";
+    find out whether a move of a spanning task silently did nothing.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
