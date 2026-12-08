@@ -687,6 +687,15 @@ work) · **needs your OK** · **on ice**.
     note clicked there opens in the pane. The folder's own page stays reachable (its ⋯ menu or a ⌘-click), never by a
     plain click.
 
+86. "collapsing and uncollapsing a task with sub tasks looks terrible, and its almost like the skeleton ribs are left
+    behind" (the owner, 8 Dec, 23:46, four frames of "haligtree polish", 0/8, in Today, dark). Folding: the subtasks
+    squash into overlapping lines while their tree's branch lines (the "ribs") stay at full height, then the lines
+    stand alone under the folded task with nothing beside them. Unfolding: the rows appear as a blurred grey smear
+    over the "For tomorrow" section before they settle. The fold should be one motion: rows and their tree lines fold
+    away together (height and fade, never squashed text), nothing drawn over the section below. Read 50 ms frames both
+    ways, light and dark, and sweep every other fold with a tree (sidebar folders, subtasks in the task pane, notes'
+    toggles) for the same.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
