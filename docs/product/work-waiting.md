@@ -739,6 +739,12 @@ work) · **needs your OK** · **on ice**.
     ("Today's three", "Today's five"), and so does everything that counts the three: the numbers 1 to N, Home, the
     morning plan, Wrapped and the desktop Today.
 
+93. Hidden tasks in Tasks › All (the owner, 9 Dec: "hidden tasks can still be seen under the all screen right?"; told no,
+    then "yes" to this). Today a task hidden until a later day is left out of every Tasks tab, All included (main
+    haligtree.ts, the `tasks` query, unless Settings' showSnoozed), and the box that shows them ("Also show what is
+    hidden until a later day", SnoozedChip) appears only in the notes list. Wanted: All always lists hidden tasks, each
+    marked "Hidden until …" (the quiet margin note rows already have); and Tasks gets the same box for its other tabs.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
