@@ -23,7 +23,7 @@ import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
 import { named as timed } from './stalls'
 import { docList, tasksSaid } from './day-lines'
-import { advance, dateIn, leadingTag, readTask } from './task-words'
+import { advance, dateIn, leadingTag, lengthApart, readTask } from './task-words'
 import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
 import { clock, dayKey, dayMonth, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
@@ -1315,13 +1315,15 @@ function lightKids(parent: string, steps: unknown): string[] {
   const shut = owner.status === 'done' || owner.status === 'dropped' ? owner.status : null
   // In the steps' order, after any subtasks already there: their order is their sort order.
   const last = (db.prepare('select max(sort_order) as n from tasks where step_of = ?').get(parent) as { n: number | null }).n ?? 0
-  const add = db.prepare(`insert into tasks (id, number, title, status, completed_at, created_at, project_id, step_of, sort_order, all_day)
-    values (?, (select coalesce(max(number), 0) + 1 from tasks), ?, ?, ?, ?, ?, ?, ?, 0)`)
+  const add = db.prepare(`insert into tasks (id, number, title, status, completed_at, created_at, project_id, step_of, sort_order, all_day, estimate)
+    values (?, (select coalesce(max(number), 0) + 1 from tasks), ?, ?, ?, ?, ?, ?, ?, 0, ?)`)
   const at = now()
   return list.map((one, n) => {
     const id = randomUUID()
     const status = one.done ? 'done' : shut ?? 'open'
-    add.run(id, fittedTitle(one.text) ?? one.text, status, status === 'done' ? (one.done ? at : owner.closed ?? at) : null, at, owner.project, parent, last + n + 1)
+    // Its length said in its words ("~30min") is its length, as a task's is; a light subtask may have one (light-subtask.ts).
+    const said = lengthApart(one.text)
+    add.run(id, fittedTitle(said.text) ?? said.text, status, status === 'done' ? (one.done ? at : owner.closed ?? at) : null, at, owner.project, parent, last + n + 1, said.minutes)
     return id
   })
 }

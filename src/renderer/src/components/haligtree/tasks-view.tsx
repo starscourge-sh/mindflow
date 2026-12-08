@@ -381,14 +381,14 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
               {tiles.map((one) => (
                 <button key={one.word} type="button" aria-pressed={one.on} aria-label={one.word} onClick={() => (chime('tap'), one.run())}
                   className="group/len relative flex h-6 shrink-0 cursor-pointer items-baseline gap-0.5 rounded-md px-2 text-xs whitespace-nowrap">
-                  {one.on && <motion.span layoutId={`length-lit-${task.id}`} aria-hidden className={`absolute inset-0 ${SEG_LIT}`} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
-                  <span aria-hidden className="absolute inset-0 rounded-md transition-colors duration-[120ms] group-hover/len:bg-foreground/[0.06]" />
-                  <span className={`relative self-center font-medium tabular-nums ${one.on ? 'text-foreground' : 'text-foreground/80'}`}>{one.n}</span>
-                  {one.unit && <span className="relative self-center text-[0.6875rem] text-muted-foreground">{one.unit}</span>}
+                  {one.on && <motion.span layoutId={`length-lit-${task.id}`} aria-hidden className={`absolute inset-0 z-[1] ${SEG_LIT}`} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
+                  <span aria-hidden className="absolute inset-0 rounded-md border border-foreground/[0.09] transition-colors duration-[120ms] group-hover/len:border-foreground/[0.16] group-hover/len:bg-foreground/[0.05]" />
+                  <span className={`relative z-[2] self-center font-medium tabular-nums ${one.on ? 'text-foreground' : 'text-foreground/80'}`}>{one.n}</span>
+                  {one.unit && <span className="relative z-[2] self-center text-[0.6875rem] text-muted-foreground">{one.unit}</span>}
                 </button>
               ))}
               {/* Any other length: a field shaped as a segment, ↵ keeps it. */}
-              <span data-length-own={own || undefined} className={`relative flex h-6 shrink-0 items-center rounded-md border px-1 focus-within:bg-background focus-within:shadow-sm ${own ? SEG_LIT : 'border-transparent'}`}>
+              <span data-length-own={own || undefined} className={`relative flex h-6 shrink-0 items-center rounded-md border px-1 focus-within:bg-background focus-within:shadow-sm ${own ? SEG_LIT : 'border-foreground/[0.09]'}`}>
                 <input type="number" min={1} inputMode="numeric" value={typed} placeholder={own ? String(task.estimate) : 'Other'} aria-label="Other length, in minutes"
                   onChange={(event) => setTyped(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter' && Number(typed) > 0) (event.preventDefault(), chime('tap'), pick(Math.round(Number(typed)))) }}
@@ -1248,7 +1248,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Each open task has one home tab (homeOf); All has every one. Waiting ones sit in their own group of that tab.
   // Found by its words as you type, the lists' own search field (note-list.tsx `ListSearch`), as the Bin is: its name
   // and its tags, what its row shows. Every list (Today, Upcoming, All...) and the buttons act on what it leaves.
-  const found = (task: Task): boolean => !typed.trim() || task.title.toLowerCase().includes(typed.trim().toLowerCase())
+  // A search finds a task by its subtasks too, and unfolds it to show them: a subtask with no day of its own stands only
+  // under its task, so "prep" found nothing while "Prep for interview" sat folded under "hyperbolic chamber" (the owner, 9 Dec).
+  const sought = typed.trim().toLowerCase()
+  const says = (task: Task): boolean => task.title.toLowerCase().includes(sought)
+  const kidSays = (id: string): boolean => !!sought && every.some((one) => one.stepOf === id && one.status !== 'dropped' && says(one))
+  const found = (task: Task): boolean => !sought || says(task) || kidSays(task.id)
   // Ticked tasks kept where they were (item 302, Sort and View's "Ticked tasks: Stay until tomorrow", this list's own
   // choice): one done today stands in its place, filled and struck, as today's three keep theirs; the day's turn takes
   // it away (the minute's look below reads the day again). Counted in "done today", never in "to go".
@@ -1431,7 +1436,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidFolds.get(task.id) ?? view.group === 'note'))
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')))
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
@@ -2630,6 +2635,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             <p className="text-body font-medium text-foreground">{projectSubs ? `No tasks here yet; ${projectSubs === 1 ? '1 sub-project' : `${num(projectSubs)} sub-projects`} above` : 'No tasks here yet'}</p>
             <p className="text-meta text-muted-foreground">Type one above and it lands in {projectName}. A task made elsewhere moves here with <Kbd>⇧</Kbd> <Kbd>⌘</Kbd> <Kbd>M</Kbd>, or carried onto it in the sidebar.</p>
           </div>
+        ) : sought ? (
+          // A search with no match says so, as every other list does; never the empty day's picture, which said "Nothing
+          // due today" over a day of thirteen tasks (the owner, 9 Dec). It points to the one tab that looks everywhere.
+          <Empty found title="Nothing matches">
+            {mode === 'alltasks' ? <>No open task or subtask has “{typed.trim()}” in it. Escape clears the search.</> : <>Nothing here has “{typed.trim()}” in it. “All” looks through every task. Escape clears the search.</>}
+          </Empty>
         ) : (
           <Rest seed="today" off={mode !== 'today'}>
           <Empty

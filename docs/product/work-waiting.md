@@ -779,6 +779,18 @@ work) · **needs your OK** · **on ice**.
     shown as a hidden in-app page that renders the real components (never redrawn copies), mirrored to an artifact
     for the owner; DESIGN.md points to it and every new UI starts there.
 
+99. Hunt down every bug like the three of 9 Dec (the owner: "we need to hunt down all such and similar bugs"). Fixed
+    9 Dec: Upcoming stopped scrolling with its last task under the floating tab bar (the fit check counted the covered
+    strip as room; ui.tsx shownHeight, qa/list-reach-end.mjs); "Find in Today" missed subtasks and showed "Nothing due
+    today" over a full day (now finds a task by its subtasks, unfolds it, and says "Nothing matches";
+    qa/task-find.mjs); a subtask's "~30min" stayed in its name. Still to sweep: every list's search against nested
+    things and folded groups, every empty state shown while a search or filter is on, every scroller with something
+    floating over its foot, every way a task is typed (subtask field, quick capture, paste) reading the same words.
+100. A video or link put in a task's notes shows no pill on its row (the owner, 9 Dec: "ive added the video link to
+    this task, why isnt it also looking like the x pill on the actual task?"). The row's pill shows only the task's
+    own link (its link field, as from a pasted tweet); a link added as a block in the notes is not it. Choice to make:
+    the first link in the notes becomes the row's pill when the task has none.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

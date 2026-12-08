@@ -309,6 +309,15 @@ export function minutesOf(said: string): number | null {
   return minutes >= 1 && minutes <= 24 * 60 ? minutes : null
 }
 
+/** A subtask's words with its length taken out: "Prep for interview ~30min" is "Prep for interview", 30 minutes. */
+export function lengthApart(text: string): { text: string; minutes: number | null } {
+  const match = LENGTH_SAID.exec(` ${text}`)
+  const minutes = match ? minutesOf(match[1]) : null
+  if (!match || minutes === null) return { text, minutes: null }
+  const words = ` ${text}`.replace(match[1], '').replace(/\s{2,}/g, ' ').trim()
+  return words ? { text: words, minutes } : { text, minutes: null }
+}
+
 /** Words that only ever follow a verb: "#figure out", "#look up the times", "#sort the post". */
 const AFTER_A_VERB = /^(?:out|up|down|off|over|back|about|through|around|away|into|onto|to|the|a|an|my|our|your|their|his|her|its|it|this|that|these|those|me|him|them|us|why|how|what|whether)\b/i
 

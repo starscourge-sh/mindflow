@@ -2241,6 +2241,25 @@ function contentEnd(box: HTMLElement): number {
 }
 
 /**
+ * How much of a box's height a row can really be seen in: not the strip at its foot that floats over it (the
+ * Day/Week or Today/Upcoming switch, "New", the copy pill). Counted as room, a list whose last task sat under the
+ * switch was called a fit, so the box stopped scrolling and that task could never be reached (the owner, 9 Dec).
+ */
+function shownHeight(box: HTMLElement): number {
+  const rect = box.getBoundingClientRect()
+  const root = document.documentElement
+  // The room every page keeps at its foot for what floats there (main.css, [data-new-room]::after).
+  const rem = parseFloat(getComputedStyle(root).fontSize) || 16
+  const keep = root.matches('[data-new-float], [data-collect-on]') ? parseFloat(getComputedStyle(root).getPropertyValue('--mf-new-room')) || 3.5 * rem : 2.5 * rem
+  let bottom = rect.bottom - keep
+  for (const float of document.querySelectorAll('[data-float-switch]')) {
+    const over = float.getBoundingClientRect()
+    if (over.height && over.top < rect.bottom && over.bottom > rect.top && over.left < rect.right && over.right > rect.left) bottom = Math.min(bottom, over.top - 8)
+  }
+  return Math.max(0, bottom - (rect.top + box.clientTop))
+}
+
+/**
  * A box scrolls only when what it shows does not fit: room left at its foot
  * (a page's bottom padding, an empty state's air) never makes it scroll, so
  * no scrollbar shows and no wheel moves a page that has nothing more to show.
@@ -2252,7 +2271,7 @@ function useScrollOnlyWhenNeeded(box: HTMLElement | null): void {
     const check = (): void => {
       frame = 0
       const over = box.scrollHeight - box.clientHeight
-      const fits = over > 1 && contentEnd(box) - (box.getBoundingClientRect().top + box.clientTop) + box.scrollTop <= box.clientHeight + 1
+      const fits = over > 1 && contentEnd(box) - (box.getBoundingClientRect().top + box.clientTop) + box.scrollTop <= shownHeight(box) + 1
       if (fits === (box.style.overflowY === 'hidden')) return
       if (fits) {
         smooth.get(box)?.scrollTo(0, { immediate: true })
