@@ -487,6 +487,35 @@ work) · **needs your OK** · **on ice**.
     5.8 s with 8 ms of work, and main's worst pause 154 s, so the Mac was most likely asleep, not the app stuck; no
     fix unless it comes back while awake.
 
+51. A gem from a web page shows only the site, never the page (the owner, 8 Dec, 14:07: "it seems reddit only saves the
+    domain but not the actual link/subreddit"). The gems kept from highlights_true.html (#829 reddit, #835 YouTube)
+    keep "reddit.com" / "youtube.com" as their Where from; the full address (the thread, the video) is only on the page
+    they came from (its bookmark). The gem's source line and "More from this source" say and group by the site. Show
+    the page itself (its title: the subreddit and thread, the video), opening its exact address, and group "More from
+    this source" by page, with the site as the wider group. Sweep every importer and the quick capture for the same.
+
+52. "Like this note": "what exactly makes it 'like' anything" (the owner, 8 Dec, 14:08). It is shared words only, weighed
+    by how rare they are (main/likeness.ts, no AI): "Maybe you are a hype chaser ?" is offered "Because you are doing
+    hype driven development" for the one word "hype"; a seven-word quote has too few words for it to mean anything.
+    Say why each is offered (the shared words, on hover or under it), and offer nothing for a note too short to judge
+    or a likeness too faint, rather than four weak guesses.
+
+53. The "Page" row is hard to find and often absent (the owner, 8 Dec, 14:11: "where exactly is this page's attribute
+    you speak", after I said a capture's address opens from "Page" in its details). It is one row in the "Details"
+    island near the foot of the side panel, and only on notes the quick capture made over a web page; gems and imports
+    have none. Put where a note came from (the page, openable) beside its source line under the words, where the eye
+    already is, for every kind that has one.
+
+54. A quote from a video keeps the moment (the owner, 8 Dec: "yes, if possible"). Kept over a YouTube page, the saved
+    address carries the time it was at (?t=), so opening it lands where the words were said. Other players too where
+    their page says the time.
+
+55. Who said it and Where from offered from the page, and used in the Digest and statistics (the owner, 8 Dec: "yes" to
+    both). On saving a quote: a quiet chip with what the page states ("Sol Hyde · Exposing How Digital Nomads…" from
+    YouTube's channel and title), one click to take it, never filled by itself (today box:said-from finds nothing on
+    YouTube). Later: the Digest and statistics surprise with where lines came from ("You kept 4 quotes from Sol Hyde
+    this month", "YouTube gave you more lines than books did"), only from sources really kept.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
