@@ -669,6 +669,11 @@ work) · **needs your OK** · **on ice**.
     Most likely the pair the owner means; confirm by looking. Same popover: the top island ("Goals") is cut off under
     the header as it scrolls, and "Week's p..." / "Month's p..." are cut short with room to spare.
 
+83. "and why isnt there a remove" (the owner, 8 Dec, 23:30, right-click on a ribbon icon). The menu offers "Open", "Open
+    in…", "Move to sidebar", "Move to top", but no way to take the place off the ribbon; hiding lives only in "Customize
+    sidebar"'s switches (place-homes.tsx moveItems). Add "Hide" to the right-click of a place in the ribbon, the sidebar
+    and the top, said with Undo, and still reachable by G and its letter or ⌘K, as a switched-off one is.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
