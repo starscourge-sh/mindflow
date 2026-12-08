@@ -726,6 +726,13 @@ work) · **needs your OK** · **on ice**.
     line does (duration at least; date, priority, tags if a subtask can hold them) and shows the same pill; the
     owner's five existing subtasks get theirs read out of the title. Pairs with 89 (the new-subtask field's look).
 
+91. "why the heck do task dragging work ON TOP of the context menu, i opened the menu then dragged mistakenly and the task
+    beneath it start moving" (the owner, 9 Dec, 00:00, Tasks › Today with a task's right-click menu open). A press and
+    move inside the open menu lifted the task under it ("send riaan october expenditure", its card drawn over the
+    menu with "Move here"). While any menu, popover or submenu is open, a press inside it never starts a drag of what
+    lies beneath; a press outside it only closes it. Fix in the one drag system (sortable.tsx / carry.tsx) so it holds
+    for every list, not per menu; sweep the sidebar, Writing, Files, the board and the calendar.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
