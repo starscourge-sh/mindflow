@@ -529,10 +529,9 @@ work) · **needs your OK** · **on ice**.
 
 57. Wrapped: "Your kind of curious" (the owner, 8 Dec: "i'm not against it, i like 'The Rabbit-Hole Diver'"; the book
     already gets a made title). A friendly type from what you did, worked out from counts, never AI: The Rabbit-Hole
-    Diver, The Quote Keeper, The Connector, and so on, each with the figures that earned it. Needs, before "The
-    Rabbit-Hole Diver": the app keeps only each note's last opening (note_opens, one row per note), so the path from
-    note to note is not recorded; a log of openings with where each came from is the groundwork, and the "Longest
-    rabbit hole" page waits on it too. "Saved, and why" waits on use: of the owner's 801 gems, none has a "Why I kept
+    Diver, The Quote Keeper, The Connector, and so on, each with the figures that earned it. "The Rabbit-Hole Diver"
+    is earned from what is kept (long chains of linked notes), as the path from note to note is not recorded. The
+    "Longest rabbit hole" page is dropped (the owner, 8 Dec). "Saved, and why" waits on use: of the owner's 801 gems, none has a "Why I kept
     this"; the page shows only when some do.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
