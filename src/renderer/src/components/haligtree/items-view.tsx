@@ -1234,7 +1234,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   const caption = (signed || item.tier === 'nugget' || item.kind === 'quote') ? (
     <>
       {signed && (
-        <Tip label="Change who said it">
+        <Tip label={`Their name opens ${item.attribution}’s page; “said by” changes who said it`}>
           <button type="button" data-signed-edit className="rounded hover:bg-accent" onClick={() => focusField(() => sourceField(document, 'source', '[data-gem-source]'))}>
             <span {...hoverNote('person', item.attribution!)}><Signed who={item.attribution!} where={item.medium} year={fieldOf(item.fields, 'year')} className="private-text" /></span>
           </button>

@@ -2754,7 +2754,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const faded = !!sought && !hit ? 'opacity-45 transition-opacity duration-200' : 'transition-opacity duration-200'
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
-  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || task.noteLink || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
+  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,

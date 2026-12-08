@@ -12,14 +12,25 @@ import { Tip, refuse, toast } from './ui'
 import { linkShown } from '../../../../main/task-links'
 import { siteSaid } from '../../../../main/site-hosts'
 
-type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string; noteLink?: string | null }
-/** The first link in a task's notes (main NOTE_LINK), when it has none of its own. */
-const noteLinkOf = (task: Linked): { href: string; title: string | null } | null => {
-  if (task.link || !task.noteLink) return null
-  try {
-    const said = JSON.parse(task.noteLink) as { href?: unknown; title?: unknown }
-    return typeof said.href === 'string' ? { href: said.href, title: typeof said.title === 'string' ? said.title : null } : null
-  } catch { return null }
+type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string; noteLinks?: string | null }
+type Found = { href: string; title: string; icon: string | null; image: string | null; own: boolean }
+/** Its links in order: its own first, then those in its notes (main NOTE_LINKS), each once. */
+const linksOf = (task: Linked): Found[] => {
+  const out: Found[] = task.link ? [{ href: task.link, title: pageName(task), icon: task.linkIcon ?? null, image: null, own: true }] : []
+  let said: unknown = []
+  try { said = JSON.parse(task.noteLinks ?? '[]') } catch { said = [] }
+  for (const one of Array.isArray(said) ? said : []) {
+    const href = typeof one?.href === 'string' ? one.href : ''
+    if (!href || out.some((was) => was.href === href)) continue
+    const title = typeof one.title === 'string' && one.title.trim() ? one.title.trim() : siteName(href)
+    out.push({ href, title, icon: typeof one.icon === 'string' ? one.icon : null, image: typeof one.image === 'string' ? one.image : null, own: false })
+  }
+  return out
+}
+// A video's own picture, when its block keeps none (YouTube's small still).
+const stillOf = (href: string): string | null => {
+  const id = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(href)?.[1]
+  return id ? `https://i.ytimg.com/vi/${id}/default.jpg` : null
 }
 
 /** A linked page's name on its chip: its own title once asked, else the site's name; never the raw address. */
@@ -113,11 +124,14 @@ export const linkMenu = (task: Pick<Task, 'id' | 'link' | 'linkTitle' | 'linkIco
  * keys replaces it. `edit` off where the task is only read (a search preview): the chip alone.
  */
 export function TaskLink({ task, edit = true, className = '' }: { task: Linked & Pick<Task, 'id'>; edit?: boolean; className?: string }): React.JSX.Element | null {
-  // Its own link, or else the first in its notes: that one is the notes' to change, so its chip has no remove or menu.
-  const inNotes = noteLinkOf(task)
-  const href = task.link ?? inNotes?.href
-  if (inNotes) edit = false
-  const chip = href && <LinkChip href={href} title={inNotes ? pageName({ link: inNotes.href, linkTitle: inNotes.title, title: task.title }) : pageName(task)} icon={inNotes ? null : task.linkIcon} hover className={className} onRemove={edit ? () => unlinkTask(task) : undefined} />
+  const links = linksOf(task)
+  // Two or more: the first four as a stack of circles, the rest counted (the owner, 9 Dec: "show the first four like this").
+  if (links.length > 1) return <LinkStack task={task} links={links} edit={edit} />
+  const one = links[0]
+  const href = one?.href
+  // One in its notes, not its own: the notes own it, so its chip has no remove or menu.
+  const mine = !!one?.own && edit
+  const chip = href && <LinkChip href={href} title={one.title} icon={one.icon} hover className={className} onRemove={mine ? () => unlinkTask(task) : undefined} />
   // Taken off, it folds away (its width and the line's height gliding) rather than leaving at once.
   return (
     <AnimatePresence initial={false}>
@@ -125,7 +139,7 @@ export function TaskLink({ task, edit = true, className = '' }: { task: Linked &
         <motion.span key={href} data-task-link-wrap className="inline-flex shrink-0 overflow-hidden"
           initial={{ opacity: 0, width: 0, height: 0 }} animate={{ opacity: 1, width: 'auto', height: 'auto' }} exit={{ opacity: 0, width: 0, height: 0 }}
           transition={{ duration: 0.18, ease: EASE }}>
-          {edit ? (
+          {mine ? (
             <RowMenu items={() => linkMenu(task, () => document.querySelector(`[data-task-link="${CSS.escape(href)}"]`))}>
               <span className="contents" onContextMenu={(event) => event.stopPropagation()}
                 onPaste={(event) => (event.preventDefault(), event.stopPropagation(), relinkTask(task, event.clipboardData.getData('text/plain')))}>
@@ -136,6 +150,50 @@ export function TaskLink({ task, edit = true, className = '' }: { task: Linked &
         </motion.span>
       )}
     </AnimatePresence>
+  )
+}
+
+/**
+ * A task's links as a row of overlapping circles: each the page's picture with its site's icon as a small badge at its
+ * foot, as an avatar wears its status; pointed at, it rises a little and its title shows; pressed, it opens. Past four,
+ * one more circle counts the rest. Its own link keeps its menu (right-click) there.
+ */
+function LinkStack({ task, links, edit }: { task: Linked & Pick<Task, 'id'>; links: Found[]; edit: boolean }): React.JSX.Element {
+  const shown = links.slice(0, 4)
+  const more = links.length - shown.length
+  const stop = (event: React.SyntheticEvent): void => event.stopPropagation()
+  return (
+    <span data-task-links className="flex shrink-0 items-center pl-0.5" onPointerDown={stop} onMouseDown={stop}>
+      {shown.map((one, n) => {
+        const picture = one.image ?? stillOf(one.href)
+        const circle = (
+          <span role="link" tabIndex={0} data-task-link={one.href} aria-label={`Open ${one.title}`}
+            onClick={(event) => (stop(event), event.preventDefault(), follow(one.href, event, event.currentTarget))}
+            onKeyDown={(event) => event.key === 'Enter' && (stop(event), event.preventDefault(), follow(one.href, event, event.currentTarget))}
+            style={{ zIndex: shown.length - n }}
+            className={`relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full bg-muted ring-2 ring-background transition-transform duration-150 ease-out hover:z-10! hover:-translate-y-0.5 focus-visible:-translate-y-0.5 focus-visible:outline-none ${n ? '-ml-2' : ''}`}>
+            {picture
+              ? <img src={picture} alt="" draggable={false} className="size-full rounded-full object-cover" />
+              : one.icon ? <img src={one.icon} alt="" draggable={false} className="size-3.5 rounded-sm object-contain" /> : <span aria-hidden className="text-[0.625rem] font-semibold text-muted-foreground uppercase">{siteName(one.href).replace(/^www\./, '').slice(0, 1)}</span>}
+            {picture && (
+              <span aria-hidden className="absolute -right-0.5 -bottom-0.5 grid size-3 place-items-center overflow-hidden rounded-full bg-background ring-1 ring-background">
+                {one.icon ? <img src={one.icon} alt="" draggable={false} className="size-full object-contain" /> : <Link2 className="size-2 text-muted-foreground" />}
+              </span>
+            )}
+          </span>
+        )
+        return (
+          <Tip key={one.href} label={one.title}>
+            {one.own && edit ? <RowMenu items={() => linkMenu(task, () => document.querySelector(`[data-task-link="${CSS.escape(one.href)}"]`))}>{circle}</RowMenu> : circle}
+          </Tip>
+        )
+      })}
+      {more > 0 && (
+        <Tip label={links.length > 7 ? `${links.slice(4, 7).map((one) => one.title).join(', ')} and ${links.length - 7} more` : links.slice(4).map((one) => one.title).join(', ')}>
+          <span data-task-links-more className="-ml-2 grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-muted pr-1 pl-2 text-[0.625rem] font-medium text-muted-foreground tabular-nums ring-2 ring-background">+{more}</span>
+        </Tip>
+      )}
+    </span>
   )
 }
 

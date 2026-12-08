@@ -1,6 +1,7 @@
 import { Avatar } from './avatar'
 import { useLive } from '@/lib/haligtree'
-import { sources } from '@/lib/sources'
+import { openSource, sources } from '@/lib/sources'
+import { chime } from '@/lib/sound'
 
 /**
  * A quote's signature: "said by" in the app's font, then the name in a pen's
@@ -24,7 +25,11 @@ export function Signed({ who, where, year, className = '' }: { who: string | nul
       <Avatar name={name} size={15} />
       {/* The name and its year in one run: the row's gap stood between them, a space before ", 1818". */}
       <span className="flex min-w-0 items-baseline">
-        <span className="mf-signature" dir="auto" title={name}>{name}</span>
+        {/* Their name opens their page, as a cited book's title does (the owner, 9 Dec: "is there a reason clicking on lord
+            henry does not take me to his page"). Its own click: the row or note around it keeps the rest. */}
+        <span role="link" tabIndex={0} data-signed-name className="mf-signature cursor-pointer decoration-current/40 underline-offset-2 hover:underline" dir="auto" title={`Open ${name}’s page`}
+          onClick={(event) => (event.stopPropagation(), event.preventDefault(), chime('page'), openSource('attribution', name))}
+          onKeyDown={(event) => event.key === 'Enter' && (event.stopPropagation(), event.preventDefault(), chime('page'), openSource('attribution', name))}>{name}</span>
         {when && <span data-signed-year className="shrink-0 text-muted-foreground">, {when}</span>}
       </span>
     </span>

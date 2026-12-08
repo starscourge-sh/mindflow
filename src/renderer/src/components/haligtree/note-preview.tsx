@@ -295,11 +295,14 @@ export function NotePreview(): React.JSX.Element | null {
       }, Date.now() < warmTill ? 0 : 500)
     }
     document.addEventListener('mousemove', onOver)
-    // A footnote's mark clicked goes to its note, its words now under the caret: no card, nor one on its way.
+    // A footnote's mark clicked goes to its note, its words now under the caret: no card, nor one on its way. Any other
+    // thing with a card, pressed, goes where it goes too: its card was left floating over the page it opened, a person's
+    // card at the window's corner over their own page (9 Dec).
     const onPress = (event: PointerEvent): void => {
-      if (!(event.target as Element | null)?.closest?.('[data-note^="footnote:"]')) return
+      const at = (event.target as Element | null)?.closest?.('[data-note^="footnote:"], [data-note-hover]')
+      if (!at) return
       clearTimeout(timer)
-      pressed = (event.target as Element).closest('[data-note^="footnote:"]')
+      pressed = at
       over = null
       setShown(null)
     }

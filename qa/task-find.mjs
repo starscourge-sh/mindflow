@@ -17,9 +17,22 @@ try {
   check('"~30min" is its length, not its name', kid?.title === 'Prep for interview' && kid?.estimate === 30, JSON.stringify({ title: kid?.title, estimate: kid?.estimate }))
   // A video put in a task's notes is its row's pill, as a pasted link is.
   await v('task:save', parent.id, { notes: { type: 'doc', content: [{ type: 'youtube', attrs: { src: 'https://www.youtube.com/watch?v=UUiGfTI0p4w' } }, { type: 'paragraph' }] } })
+  // Several links in another task's notes: the first four as circles, the rest counted.
+  const other = (await v('tasks')).find((t) => t.status === 'open' && !t.stepOf && t.id !== parent.id && !t.heldAt && !t.light)
+  const card = (n) => ({ type: 'bookmark', attrs: { href: `https://${['wikipedia.org', 'gutenberg.org', 'arxiv.org', 'nature.com', 'bbc.co.uk'][n - 1]}/read/${n}`, title: `Reading ${n}`, icon: '', image: '' } })
+  await v('task:save', other.id, { notes: { type: 'doc', content: [{ type: 'youtube', attrs: { src: 'https://www.youtube.com/watch?v=UUiGfTI0p4w' } }, ...[1, 2, 3, 4, 5].map(card)] } })
   await go('today'); await h.waitForTimeout(1500)
   const pill = h.locator('[data-task-row]', { hasText: parent.title }).first().locator('[data-task-link]')
   check('the video in its notes shows as its row pill', (await pill.count()) === 1 && /youtube/i.test(await pill.first().innerText()), await pill.count() ? await pill.first().innerText() : 'no pill')
+  await go('alltasks'); await h.waitForTimeout(1500)
+  const stack = h.locator('[data-task-row]', { hasText: other.title }).first().locator('[data-task-links]')
+  check('six links show as four circles and +2', (await stack.locator('[data-task-link]').count()) === 4 && (await stack.locator('[data-task-links-more]').innerText()) === '+2')
+  if (shots) {
+    await stack.locator('[data-task-link]').nth(1).hover(); await h.waitForTimeout(700)
+    const box = await stack.boundingBox()
+    await h.screenshot({ path: `${shots}/stack.png`, clip: { x: box.x - 160, y: box.y - 50, width: 340, height: 90 }, scale: 'device' })
+  }
+  await go('today'); await h.waitForTimeout(1500)
   const kidRow = h.locator('[data-task-row]', { hasText: 'Prep for interview' })
   check('folded at first: the subtask is out of sight', (await kidRow.count()) === 0)
   const find = h.getByPlaceholder(/^Find in /)

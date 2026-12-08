@@ -778,6 +778,10 @@ work) · **needs your OK** · **on ice**.
     drawn from the app's own pieces (ui.tsx, tab-chips.tsx, row-menu.tsx, options-menu.tsx, the task row, cards),
     shown as a hidden in-app page that renders the real components (never redrawn copies), mirrored to an artifact
     for the owner; DESIGN.md points to it and every new UI starts there.
+    The owner's reference, 9 Dec: "this is very much close to it: https://uiarc.dev/components/user-menu". Saved in
+    Studio/ui references/uiarc-9dec: the segmented switch (Click / Hold / Countdown), the share-link field with its
+    copy button, the user menu (name and plan on top, rows with keys, the theme as a three-way switch in a row), the
+    ruler slider, the avatar stack with status dots and its hover name.
 
 99. Hunt down every bug like the three of 9 Dec (the owner: "we need to hunt down all such and similar bugs"). Fixed
     9 Dec: Upcoming stopped scrolling with its last task under the floating tab bar (the fit check counted the covered
@@ -795,6 +799,15 @@ work) · **needs your OK** · **on ice**.
     treating the bin as a different kind of tab?"). The Bin button goes to the Bin's own tab (opened once, kept),
     rather than moving the tab you are in, so that tab has no page before it to go back to. To decide: the Bin opens
     in the tab you are in, as a sidebar place does, so Back returns to Tasks.
+
+102. Tag suggestions miss (the owner, 9 Dec: "rate those tag suggestions...?", on Wilde's "The only way to get rid of
+    a temptation is to yield to it", Hal AI offered #ideas, #quest, #painters). #ideas fits anything, #quest has no
+    tie to it, #painters is about the novel (Basil paints Dorian), not this line. Better none than weak ones: offer a
+    tag only when the quote's own words or its source clearly earn it, and fewer than three when that is all there is.
+103. Back in your own book from the sandbox, the sandbox's theme stays on (the owner, 9 Dec: "when i go back to my
+    notes from sandbox, sandbox's theme is maintained"). Each book's look is its own; leaving the sandbox puts yours back.
+104. A ruler for "How long" (the owner, 9 Dec, with uiarc's Ruler slider: "should we try this"): a strip of ticks that
+    slides under a fixed needle, with momentum, snapping and a rolling number. Asked, not yet decided.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 

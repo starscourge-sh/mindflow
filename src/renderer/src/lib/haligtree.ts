@@ -214,8 +214,8 @@ export type Task = {
   linkIcon?: string | null
   /** The linked page's own title, once asked (main/haligtree.ts task:link:fill); the site's name until then. */
   linkTitle?: string | null
-  /** With no link of its own, the first link in its notes, as JSON {href, title} (main NOTE_LINK): its row's pill. */
-  noteLink?: string | null
+  /** The first twenty links in its notes, as a JSON list of {href, title, icon, image} (main NOTE_LINKS): its row's chip or stack. */
+  noteLinks?: string | null
   /** The task it is a subtask of, drawn indented under it on every list. */
   stepOf?: string | null
   /** The project it lives in (main/projects.ts), and the group inside it. */
