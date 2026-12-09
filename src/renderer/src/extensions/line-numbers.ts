@@ -4,6 +4,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
 import { DRAWN, blocksOf } from "./long-document"
 import { LISTS, QUOTE, itemLines, linesIn } from "@/lib/note-size"
+import { keysHere, onFront } from "@/lib/split"
 
 /**
  * Line numbers in a note's left margin, as Obsidian draws them: one number per line a person reads as one.
@@ -37,6 +38,13 @@ let on = true
 export const lineNumbersShown = (): boolean => on
 let counted = false
 const views = new Set<EditorView>()
+/**
+ * Each note's numbers as words again (`label`), told when another pane comes to the front: “Relative” counts out from
+ * the caret only in the pane with the keys. The same note open in a pane behind counted from a caret nobody was using,
+ * so the two panes numbered the same lines differently (item 21, the owner, 7 Dec); behind, it shows each line's own.
+ */
+const relabels = new Set<() => void>()
+onFront(() => relabels.forEach((one) => one()))
 export function setLineNumbers(shown: boolean, relative: boolean): void {
   if (on === shown && counted === relative) return
   on = shown
@@ -226,6 +234,10 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   // Never on a journal's page or in the quiet room: writing, not code, and with Vim's relative count the lines read
   // 7, 6, 5 ... 1, 8 down the page (the owner, 6 Dec, "...?").
   const shown = (): boolean => on && view.editable && !view.dom.closest("[data-day-write], [data-room]")
+  // Counted out from the caret only in the pane with the keys (`relabels`); everywhere outside the panes, as set.
+  const countsHere = (): boolean => counted && keysHere(view.dom.closest("[data-pane]")?.getAttribute("data-pane") ?? null)
+  const relabel = (): void => void (!frame && marks.length && countsHere() !== relative && label())
+  relabels.add(relabel)
 
   /** Which blocks are numbered and with what, from the note and what is drawn of it: nothing is measured here. */
   const collect = (): void => {
@@ -254,7 +266,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   /** The words of each number: the caret's line its own, the others theirs or, with “Relative”, how far they are from it. */
   const label = (): void => {
     caret = caretLine(view.state, linesBefore)
-    relative = counted
+    relative = countsHere()
     layer.toggleAttribute("data-relative", relative)
     for (let i = 0; i < marks.length; i++) {
       const n = numbers[i]
@@ -485,10 +497,11 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       // task, as Vim's line comes or goes): numbered and set again. A glance at each row, nothing laid out.
       if (!!rows.length !== shown() || (!rows.length && shown()) || rows.some((row) => !row.isConnected) || widgets.some((one) => !one.isConnected)) return redraw()
       // Only the caret moved, or “Relative” was switched: the words of the numbers, nothing measured.
-      if ((!view.state.selection.eq(previous.selection) || counted !== relative) && !frame && marks.length) label()
+      if ((!view.state.selection.eq(previous.selection) || countsHere() !== relative) && !frame && marks.length) label()
     },
     destroy: () => {
       cancelAnimationFrame(frame)
+      relabels.delete(relabel)
       document.fonts.removeEventListener("loadingdone", fonts)
       view.dom.removeEventListener(DRAWN, drawn)
       views.delete(view)

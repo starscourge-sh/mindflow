@@ -16,11 +16,17 @@ export const usePane = (): string | null => useContext(PaneContext)
 let focused: string | null = null
 let count = 1
 
+/** Told when another pane comes to the front: what a pane draws by whether it has the keys (line-numbers.ts) is drawn again. */
+const fronts = new Set<() => void>()
+export const onFront = (tell: () => void): (() => void) => (fronts.add(tell), () => void fronts.delete(tell))
+
 /** Said by the main window whenever the pane in front, or how many there are, changes. */
 export function setPanes(front: string, many: number): void {
   if (focused === front && count === many) return
   focused = front
   count = many
+  // Said while the main window draws: told once that is done.
+  queueMicrotask(() => fronts.forEach((tell) => tell()))
 }
 
 /** The pane with the keys, or null outside the main window. */

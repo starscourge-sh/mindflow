@@ -225,6 +225,15 @@ function useCelebrating(): boolean {
 /** How many views of a note have asked for offers in this window: each asks under its own name. */
 let views = 0
 
+/**
+ * What Hal AI said about a note (a name for it, its tags), and how to take its offer down, shared by every view of it
+ * open at once: the same note in two panes is asked once and offered the same name, and an offer taken or put away in
+ * one goes from the other too (item 21, the owner, 7 Dec: two panes offered "Consistency Criticized Repeatedly" and
+ * "Consistency Criticized"). Let go with its last view, so a note opened again later is asked afresh.
+ */
+type Shared = { views: number; name?: Promise<string | null>; tags?: Promise<Fit[] | null>; clear: Set<() => void> }
+const shared = new Map<string, Shared>()
+
 export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 'nuggets'; id: string; editor: Editor | null; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
   const [offer, setOffer] = useState<Offer | null>(null)
   // The place under the note's properties (note-powers.tsx), found from this editor: the nearest one around it.
@@ -249,6 +258,12 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     if (!editor || !on) return
     let timer = 0
     let live = true
+    const note = `${table}:${id}`
+    const mine = shared.get(note) ?? { views: 0, clear: new Set<() => void>() }
+    shared.set(note, mine)
+    mine.views++
+    const clear = (): void => setOffer(null)
+    mine.clear.add(clear)
     // This view of this note, by name: of its asks, one main has not begun gives way to a newer one, and once the
     // note is left nothing more is read for it.
     const asker = `${id} ${++views}`
@@ -275,7 +290,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // Hal AI, where the Mac has it, picks from your own tags by what the note is about, so a note on the same subject in
       // other words is offered them too (main/write.ts `ai:tags`); without it, or when it picks none, the tags the notes
       // most like it carry, by shared words, as before.
-      const picked = canName.current ? (picks.current ??= await tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)])) : null
+      const picked = canName.current ? (picks.current ??= await (mine.tags ??= tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)]))) : null
       if (!live || turn !== asked.current) return
       const tags = (picked?.length ? picked : found.tags).filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
       const cast = found.characters.filter((one) => !linked.includes(`character:${one.name}`) && !gone.has(`${own}|character:${one.name}`))
@@ -306,11 +321,11 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // 22 Nov): Apple Intelligence offers a short one, and the whole title is kept as the note's first line.
       const long = item?.title?.trim() ?? ''
       if (canName.current && titled && long.length > 60 && !gone.has(`${own}|name`)) {
-        named.current ??= await nameFor(`${long}\n${text}`)
+        named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
         if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: (item?.tier ?? 'nugget') === 'nugget' } })
       }
       if (canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
-        named.current ??= await nameFor(text)
+        named.current ??= await (mine.name ??= nameFor(text))
         if (named.current && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current })
       }
       setOffer(all.find(fresh) ?? null)
@@ -327,9 +342,11 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       live = false
       window.clearTimeout(timer)
       editor.off('update', later)
+      mine.clear.delete(clear)
+      if (--mine.views <= 0 && shared.get(note) === mine) shared.delete(note)
       void call('offers:left', asker).catch(() => undefined)
     }
-  }, [editor, on, id, key])
+  }, [editor, on, id, key, table])
   const ownKey = useRef('')
   // An offer of several (people, tags): those unticked, by what × puts away (all ticked to start); "and N more" opened.
   const [off, setOff] = useState<Set<string>>(() => new Set())
@@ -359,6 +376,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     localStorage.setItem(SEEN, JSON.stringify([...gone]))
   }
   const done = (): void => {
+    // Every view of this note at once (`shared`): the same note in another pane drops the offer too.
+    for (const one of shared.get(`${table}:${id}`)?.clear ?? []) one()
     setOffer(null)
     setOff(new Set())
     setWhole(false)
