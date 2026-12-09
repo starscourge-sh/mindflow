@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE, byKeys } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
@@ -54,7 +55,7 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
   useLayoutEffect(() => {
     const rows = box.current
     if (!rows || join || bare) return
-    const measure = (): void => {
+    const measure = (now = false): void => {
       const frame = rows.getBoundingClientRect()
       const mid = (row: HTMLElement): number => {
         const first = row.matches('[data-side-row]') ? row : row.querySelector<HTMLElement>('[data-side-row]') ?? row
@@ -106,12 +107,16 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
         const x = anchor ? Math.round(p.left + p.width / 2 - frame.left - 0.5) + 0.5 : Math.round(left + TRUNK - 0.5) + 0.5
         next.push({ x, top: Math.round(anchor ? p.bottom - frame.top + 2 : p.bottom - frame.top - 1), twigs: set.map((row) => ({ y: mid(row), end: row.getBoundingClientRect().left - frame.left + TIP })) })
       }
-      setLevels((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next))
+      const keep = (): void => setLevels((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next))
+      // Following a fold, drawn in the frame it was read in: left to React's own time, the lines were drawn a frame or
+      // two late, and at a fold's fastest they stood 16px past the rows closing above them (subtasks probe, item 86).
+      if (now) flushSync(keep)
+      else keep()
     }
     // Read once laid out, never as the list mounts: the size watch tells of it at its first layout, before that
     // frame is painted, when where the rows sit costs nothing to ask. Read at once, it laid the half-built page
     // out there and then (a second pane opening spent a quarter of a second on it).
-    const watch = new ResizeObserver(measure)
+    const watch = new ResizeObserver(() => measure())
     watch.observe(rows)
     // A row dragged out and back in can leave the list the same height, which
     // a size watch never hears: the twigs stayed where the rows had been.
@@ -123,13 +128,13 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
     // the lines follow them each frame until the motion says it is over, then once more where they settled.
     let following = 0
     let gliding = 0
-    const follow = (): void => { measure(); following = gliding ? requestAnimationFrame(follow) : 0 }
+    const follow = (): void => { measure(true); following = gliding ? requestAnimationFrame(follow) : 0 }
     const onMoving = (event: Event): void => {
       gliding += 1
       following ||= requestAnimationFrame(follow)
       void (event as CustomEvent<Promise<void>>).detail.then(() => {
         gliding -= 1
-        if (!gliding) requestAnimationFrame(measure)
+        if (!gliding) requestAnimationFrame(() => measure(true))
       })
     }
     rows.addEventListener(ROWS_MOVING, onMoving)
