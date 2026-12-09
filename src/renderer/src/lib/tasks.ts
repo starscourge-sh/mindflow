@@ -323,8 +323,12 @@ export function standsIn(every: Task[], { held = false }: { /** Maybe's held one
  * the list's parts: a full subtask leaves its own place for its task's; a light one (from `every`) stands only there.
  * `open(task, kids)`: whether its subtasks show; shut, the task is a plain row and its count is the fold. The one
  * nesting Tasks' tabs and quick capture's Tasks tab draw by. Rows that stand under a task are `nested`, last or not.
+ * A ticked light subtask under a task still open goes as a ticked task goes, unless `keepDone` keeps it (Tasks' "Ticked
+ * tasks: Stay until tomorrow"): drawn from `every`, it faded out on its tick and came back struck once the list was read
+ * again (the owner, 7 Dec: "when i tick sub item, it disappears then pops back in"). Under a task done itself, its
+ * ticked ones stay with it: that task's past.
  */
-export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, kids: Task[]) => boolean): { parts: Task[][]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
+export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, kids: Task[]) => boolean, keepDone: (kid: Task) => boolean = () => false): { parts: Task[][]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
   const nested = new Map<string, 'mid' | 'last'>()
   const parents = new Set<string>()
   const all = parts.flatMap((list) => list)
@@ -333,7 +337,8 @@ export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, 
   // One level deep: a subtask of a subtask stays where it is.
   const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
   const kids = all.filter(under)
-  const lights = every.filter((task) => task.light && task.status !== 'dropped' && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf)
+  const shows = (task: Task): boolean => task.status === 'open' || (task.status === 'done' && (top.get(task.stepOf!)?.status !== 'open' || keepDone(task)))
+  const lights = every.filter((task) => task.light && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf && shows(task))
     .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt))
   if (!kids.length && !lights.length) return { parts, nested, parents }
   return {
@@ -804,6 +809,7 @@ export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = to
     .sort(TASK_ORDERS[sort] ?? yourOrder)
   const three = threeOf(base, every, frog, top)
   const parts = todayParts(base, all, { frog, three, notify })
-  const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], every, open)
+  // A subtask ticked here today keeps its place struck, as a task does; any other ticked one has gone.
+  const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], every, open, (kid) => keep.has(kid.id))
   return { tasks: laid.parts.flat(), three, nested: laid.nested, parents: laid.parents }
 }

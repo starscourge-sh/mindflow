@@ -1447,12 +1447,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
     // into or out of "On hold", which a fresh start keeps apart.
     // A light subtask (item 286) is never a row of its own in any part: it stands only under its task, wherever that
-    // task is drawn, done ones too, in their order; folded shut with its task's count, it is out of sight.
+    // task is drawn, in their order; folded shut with its task's count, it is out of sight. A ticked one follows the
+    // list's "Ticked tasks" choice, as a ticked task does.
     for (const group of groups) group[1] = group[1].filter((task) => !task.light)
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')))
+    // A ticked one goes as a ticked task goes, or stays struck till tomorrow when this list keeps ticked tasks.
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')), (kid) => stay && doneNow(kid))
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
