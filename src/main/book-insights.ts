@@ -9,6 +9,7 @@ import { BUDGET, cutTo, linkedTo, pickPassages, seeded, type Level, type Passage
 import { forInsights, isDecision, phrasesOf, sharedPhrase } from './insight-checks'
 import { lineNotWorth, notWorth } from './worth'
 import { standsAlone } from './gem-worth'
+import { bookNamer } from './find-files'
 
 /** Pairs drawn for one Connect before the turn is given up. */
 const CONNECT_DRAWS = 8
@@ -51,7 +52,6 @@ export const checklistShare = (body: string | null): number => {
 const DAY_AFTER = 7
 
 /** A highlight's PDF or page, by name. */
-export const highlightName = (src: string): string => decodeURIComponent(src.split('/').at(-1) ?? '').replace(/\.(pdf|epub)$/i, '') || 'A highlight'
 /**
  * The link that opens a highlight's PDF at its page, an EPUB's at its place (its CFI), or its web page, with the mark
  * shown. An EPUB's went to the web reader as if it were a page (found with item 114's sweep).
@@ -145,7 +145,8 @@ export function bookInsights(db: DatabaseSync) {
         links: [...mentionsIn(row.body).keys()].map((link) => (link.includes(':') ? link.slice(link.indexOf(':') + 1) : link))
       })
     }
-    // Highlights in PDFs and web pages not kept as a gem (a kept one comes as its gem, above).
+    // Highlights in PDFs and web pages not kept as a gem (a kept one comes as its gem, above), each named by its book's title.
+    const bookName = bookNamer(db)
     let reading = new Map<string, { page: number; at: string }>()
     try { reading = new Map((db.prepare('select src, page, read_at as at from pdf_reading').all() as { src: string; page: number; at: string }[]).map((one) => [one.src, one])) } catch { /* Before PDF reading was kept: none. */ }
     try {
@@ -156,7 +157,7 @@ export function bookInsights(db: DatabaseSync) {
         // last left at, so the reading that marked it, still on that page, does not count).
         const read = reading.get(one.src)
         const reread: Signal[] = read && read.page === one.page && new Date(read.at).getTime() - new Date(one.created_at).getTime() >= 86_400_000 ? [{ kind: 'open', at: read.at }] : []
-        out.push({ type: 'highlight', id: one.id, kind: 'highlight', title: highlightName(one.src), text, body: text, made: one.created_at, who: null, visited: null, weight: one.surfacing_weight ?? 1, archive: false, tags: [], links: [], href: highlightHref(one), origin: one.src, signals: [...signals(one.id), ...reread] })
+        out.push({ type: 'highlight', id: one.id, kind: 'highlight', title: bookName(one.src), text, body: text, made: one.created_at, who: null, visited: null, weight: one.surfacing_weight ?? 1, archive: false, tags: [], links: [], href: highlightHref(one), origin: one.src, signals: [...signals(one.id), ...reread] })
       }
     } catch {
       // A book from before highlights: none.

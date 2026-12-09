@@ -97,7 +97,8 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     await h.reload()
     await page.reload().catch(() => {})
   }
-  h.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message))
+  // With the first two lines of where it was thrown, so a failure names the code, not only the message.
+  h.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, 3).map((line) => line.trim()).join(' < ')))
   h.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)))
   page.on('pageerror', (e) => errors.push('BOX PAGEERROR ' + e.message))
   await h.waitForLoadState('domcontentloaded')

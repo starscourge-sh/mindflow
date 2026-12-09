@@ -7,7 +7,8 @@ import { LEARN_TAG } from './name'
 import { dayKey, dayjs } from './dates'
 import { findPair, type PairNote } from './feed-pair'
 import { backKindOf, backSpin, backTakes, type BackDial, type BackKind } from './come-back'
-import { bookInsights, highlightHref, highlightName, type Kept } from './book-insights'
+import { bookInsights, highlightHref, type Kept } from './book-insights'
+import { bookNamer } from './find-files'
 import { REST_DAYS, pickPassages } from './insight-pick'
 import type { FeedPost, FeedSide, Reaction } from './feed'
 
@@ -98,7 +99,7 @@ export function bookFeed(db: DatabaseSync) {
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
       if (!one) return undefined
-      return { type: 'highlight', id: one.id, kind: 'highlight', title: highlightName(one.src), body: [one.quote, one.note].filter(Boolean).join('\n'), who: null, made: one.created_at, visited: null, weight: one.surfacing_weight ?? 1, href: highlightHref(one) }
+      return { type: 'highlight', id: one.id, kind: 'highlight', title: bookNamer(db)(one.src), body: [one.quote, one.note].filter(Boolean).join('\n'), who: null, made: one.created_at, visited: null, weight: one.surfacing_weight ?? 1, href: highlightHref(one) }
     }
     return undefined
   }

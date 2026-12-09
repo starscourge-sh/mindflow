@@ -82,6 +82,43 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
 }
 
 /**
+ * What a highlight's book or page is called, as the app names it everywhere else: a PDF's or EPUB's own title once the
+ * reader read it, else the name it came under (in Files or a note), never the stored file's name, which is its hash
+ * ("F4a5af44…", item 114's sweep); a kept page by its title. Each src read once per namer.
+ */
+export function bookNamer(db: DatabaseSync): (src: string) => string {
+  const known = new Map<string, string>()
+  const one = <T>(sql: string, ...args: string[]): T | undefined => {
+    try { return db.prepare(sql).get(...args) as T | undefined } catch { return undefined }
+  }
+  const nameIn = (src: string): string => {
+    const row = one<{ body: string }>(`select body from captures where status != 'discarded' and instr(body, ?) > 0 and body like '%"attachment"%'
+      union all select body from nuggets where binned_at is null and instr(body, ?) > 0 and body like '%"attachment"%' limit 1`, src, src)
+    let found = ''
+    type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
+    const walk = (node: Node | null | undefined): void => {
+      if (found || !node || typeof node !== 'object') return
+      if (node.type === 'attachment' && node.attrs?.src === src && node.attrs?.name) found = String(node.attrs.name)
+      node.content?.forEach(walk)
+    }
+    try { walk(JSON.parse(row?.body ?? 'null') as Node) } catch { /* A body kept as Markdown holds no file block. */ }
+    return found
+  }
+  return (src) => {
+    const kept = known.get(src)
+    if (kept !== undefined) return kept
+    let name: string
+    if (BOOK_END.test(src)) {
+      const file = one<{ title: string }>('select title from pdf_titles where src = ?', src)?.title
+        || one<{ name: string }>('select name from media_added where src = ?', src)?.name || nameIn(src)
+      name = file ? cleanTitle(file.replace(BOOK_END, '')) || file.replace(BOOK_END, '') : /\.epub$/i.test(src) ? 'An EPUB' : 'A PDF'
+    } else name = one<{ title: string }>('select title from web_articles where href = ?', src)?.title || 'A page'
+    known.set(src, name)
+    return name
+  }
+}
+
+/**
  * Words highlighted in a PDF, an EPUB or a kept article, as ⌘K lists them (item 114: "xylophone harvest", highlighted
  * and saved, was "Nothing called that yet"): found by the words and the note on them, named by the book they are in
  * and the page, opened there with the mark shown. One that made a gem is found as that gem, so not twice.
@@ -96,13 +133,10 @@ export function highlightsToFind(db: DatabaseSync): (Found<'highlight'> & { raw:
     return []
   }
   if (!rows.length) return []
-  const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
-  const pages = new Map((db.prepare('select href, title from web_articles').all() as { href: string; title: string }[]).map((one) => [one.href, one.title]))
+  const nameOf = bookNamer(db)
   return rows.map((one) => {
-    const book = BOOK_END.test(one.src)
-    const file = decodeURIComponent(one.src.split('/').at(-1) ?? '')
-    const title = (book ? titles.get(one.src) ?? (cleanTitle(file.replace(BOOK_END, '')) || file.replace(BOOK_END, '')) : pages.get(one.src)) || 'A highlight'
-    const where = book && one.page > 0 && /\.pdf$/i.test(one.src) ? `${title}, p. ${one.page}` : title
+    const title = nameOf(one.src)
+    const where = one.page > 0 && /\.pdf$/i.test(one.src) ? `${title}, p. ${one.page}` : title
     const raw = [one.quote, one.note ?? ''].join(' ').trim()
     return { type: 'highlight', id: one.id, number: null, kind: 'highlight', status: 'open', source: where, attribution: null, label: one.quote, capturedAt: one.at, text: `${raw} ${title}`.toLowerCase(), raw }
   })
