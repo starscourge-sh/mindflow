@@ -150,12 +150,12 @@ try {
   await shot('kind-signs-side')
   await h.locator(`[data-side-folder="${trips.id}"]`).click()
   await wait(1200)
-  const onPage = await signs('section[data-chrome] [data-row][data-id="ID"]')
+  const onPage = await signs('[data-row][data-id="ID"]:not(aside *)')
   check('on the folder\'s own page, the same two signs', onPage[0] === QUOTE_SIGN && onPage[1] === PAGE_SIGN, JSON.stringify(onPage))
   await shot('kind-signs-folder')
   // Opened from the folder's page, one after the other, so both are in Recent.
   for (const id of [filedQuote, filedNote]) {
-    await h.locator(`section[data-chrome] [data-row][data-id="${id}"]`).first().click()
+    await h.locator(`[data-row][data-id="${id}"]:not(aside *)`).first().click()
     await wait(900)
   }
   await c.go('recent')
