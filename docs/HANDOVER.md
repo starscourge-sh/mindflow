@@ -15,7 +15,11 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   and Tasks (42, 46, 49, 86, 89, 90, 91). Main-process changes are in (a tasks migration step, the sandbox look handed
   back, the rebuilt picture helper): the owner's dev app needs a restart.
 - The picture helper (`resources/labels`) is rebuilt; Intel Macs now need macOS 13.
-- In flight: two helpers on the Grok hunt's bugs (111 to 119). Next: item 120, a clean test baseline.
+- The Grok hunt's bugs (111 to 119) are fixed and merged. Item 120, the clean test baseline, is half done: all 466 probes
+  were run on main (9 Dec); 167 (36%) fail on a working app. Four helpers read every failure and wrote a verdict for
+  each, in `docs/product/probe-verdicts-1.md` to `-4.md`. 18 probes were deleted (their reasons are in those files) and
+  nine probes lost their pure millisecond checks. Still to do: fix or delete the rest by those verdicts, then a red
+  probe on a branch means the branch broke it.
 - A Cursor git hook (`core.hooksPath` in .git/config) adds "Co-authored-by: Starscourge" to every commit, even with
   --no-verify. Commit with `git -c core.hooksPath=/dev/null commit`; strip helper branches before merging. The owner
   has not said whether to remove the hook.
@@ -234,11 +238,16 @@ Everything below is on main (no side branches held back except the list toolbar)
 
 ## Known failures
 
-Seen on main, 9 Dec (to be cleared by item 120):
-- back-nav: 6 fail (sidebar Home → Inbox, Inbox row opened, Journal task, Recent beside Inbox, the 8-place journey by ⌘[ and by the mouse).
-- books: 5 fail (My book cannot be deleted, into the sandbox by the menu bar's word, the open book cannot be deleted, back to My book, My book's database).
-- subtask-carry: 5 fail (⌥-click fold all, the card's words, subtask on drop); box-task-parity: "No date" chip 8 vs All's 7; tasks-drag: "carried slowly past the list's end"; one-drag: 9 (subtask on drop, board line in sight, Tasks drop frames).
-- note-size QA_PART=look: "capture opens" reads no view name though the note opens.
+On 9 Dec all 466 probes ran on main (two at a time, fresh seed, second run for every failure): 299 pass, 167 fail for real,
+before the 18 deletions (149 left red). Read `docs/product/probe-verdicts-1.md` to `-4.md` for each failing probe: app bug,
+stale check, delete, or setup. Of the 145 that run and fail: about 46% are stale checks, 22% need a setup (a `+book` copy, a
+Giphy key, a folder of PDFs), 14% were delete candidates, 10% are suspected app bugs, 6% were pure speed limits (removed).
+Suspected app bugs, none yet seen on screen: split-tabs (words typed in one pane not in the other), foot-blur (last line
+under the thought bar), held-task (an opened held task's row slides down), picture-still (S throws the toolbar up),
+list-ends (G stops short on Feed, Powers, Stats, Sources), no-flash (a note opened from the Inbox jumps 59px),
+tasks-tabs-walk (controls move 38px between tabs), day-breath (the Journal's New button stays bright), reader-fandom
+(2 pictures of 59), stickers (Delete does not peel one off), charts-pass (quiet bars under 3:1), writing-mode,
+local-graph. Probes that print "ok" not "PASS" (local-graph, stats-contents) show 0 passed in run-one.sh.
 
 - 9 Dec: `qa/toc-menu.mjs` fails at its first step, a right-click on the note (`[data-slot=context-menu-trigger]`
   times out), before the contents are touched; not checked whether it failed before the rail.

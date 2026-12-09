@@ -865,7 +865,7 @@ function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carri
       data-landing={landing ? '' : undefined}
       onPointerOver={(event) => setOver(!(event.target as Element).closest('[data-group-block]') || (event.target as Element).closest('[data-group-block]') === event.currentTarget)}
       onPointerLeave={() => setOver(false)}
-      // At the top level its panel is the rows' own box: folded, it is one row's box, and what is in it starts and ends where every other row does (qa/row-shape.mjs).
+      // At the top level its panel is the rows' own box: folded, it is one row's box, and what is in it starts and ends where every other row does.
       data-folder-row={place ? '' : undefined}
       // A group inside a group stands in from its parent's sides, its panel inside the parent's, never edge to edge (16 Nov).
       className={cn('group/fold relative isolate', inner && !place && 'mx-3 px-1 py-0.5')}

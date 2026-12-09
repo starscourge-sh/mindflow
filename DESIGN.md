@@ -453,4 +453,4 @@ The one look for any hover that has content: a 320px Parchment card (14px corner
 - **Don't** show tags or groups at 100+ as a wrap of chips.
 
 ### Known drift (code vs rules)
-None known. The shadow cascade, the editor's floating material, the radius scale, the one curve and the theme comment were brought into line on 1 November (qa/one-material.mjs checks them).
+None known. The shadow cascade, the editor's floating material, the radius scale, the one curve and the theme comment were brought into line on 1 November.

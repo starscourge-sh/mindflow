@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react'
  * group's heading and a folded group. Its box sits on the list's box edge
  * (the list's own list-edge margin), its tile and words start on the ink edge,
  * and the box is what lights on hover, what the focus ring outlines and, for
- * a group, what its panel is drawn round (qa/row-shape.mjs).
+ * a group, what its panel is drawn round.
  */
 export const ROW_SHAPE = 'group/row relative flex w-full items-center gap-2.5 rounded-md list-ink text-left'
 /**

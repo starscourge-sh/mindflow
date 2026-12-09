@@ -4393,7 +4393,7 @@ function createWindow(): void {
   const first = mainWindow.getBounds()
   // Made with the room its first open will want for a hint (roomForHint), not BOX_ROOM: given it at that open, the
   // window grew 592px while away and the Mac showed the page's last picture at the old size for a frame, the card
-  // off to the left, then jumping to the middle (qa/box-first-place.mjs). Opened where it was made, nothing changes.
+  // off to the left, then jumping to the middle. Opened where it was made, nothing changes.
   const start = hintRoom(first, screen.getDisplayMatching(first).workArea, BOX_ROOM, boxOneLine() && !isWelcoming())
   hintSide = start.side
   hintBelow = start.room.bottom
@@ -4455,7 +4455,7 @@ function createWindow(): void {
     app.off('browser-window-focus', toOtherWindow)
   })
   mainWindow.on('ready-to-show', () => {
-    // HALIGTREE_QA_COLD: a test run's box waits for ⌘. as a person's does, for a probe of the first open (qa/box-first-place.mjs).
+    // HALIGTREE_QA_COLD: a test run's box waits for ⌘. as a person's does, for a probe of the first open.
     if (!process.env.HALIGTREE_USER_DATA || process.env.HALIGTREE_QA_COLD) return
     arrive(mainWindow)
     recordOpen('prompt')

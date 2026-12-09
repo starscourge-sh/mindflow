@@ -872,11 +872,14 @@ work) · **needs your OK** · **on ice**.
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
 
-120. **queued, next after the 9 Dec bug round.** A clean test baseline before any new feature (the owner, 9 Dec: "ok,
-    queue that for after you are done then"). Run every probe once on main, list each failure that is already there
-    (seen 9 Dec: back-nav 6, books 5, and more not yet run), then fix each or delete the probe if it no longer checks
-    anything real. Found 9 Dec: `books` leaves copies of the app running after it ends (each book switch starts a new
-    app the probe never closes; three were left, up to 3 hours old, and the Mac's load reached 351). After that, a red probe on a branch always means the branch broke it.
+120. **Half done 9 Dec.** A clean test baseline before any new feature (the owner, 9 Dec: "ok, queue that for after you are
+    done then", "carry on that way", "take the wheel"). All 466 probes ran on main: 299 pass, 167 (36%) fail for real. Four
+    helpers wrote a verdict per failure (`docs/product/probe-verdicts-1.md` to `-4.md`). Done: 18 probes deleted, nine
+    probes lost their pure speed checks, `qa/run-one.sh` now kills apps a probe leaves behind (the `books` leak). Still to
+    do, in order: (1) look at the suspected app bugs listed in HANDOVER's Known failures, split-tabs first (a possible
+    data risk); (2) fix the stale checks the verdicts name (about 66) or delete them; (3) give the setup ones their `+book`
+    copy or drop them; (4) the owner decides box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec). After that, a red
+    probe on a branch always means the branch broke it.
 
 121. **Done 9 Dec (192836ce6; folder-page signs pass, frames read)** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
     beside `CAPTURE_TYPES`, draws every list's note, page and gem; a plain note and a Writing page share Writing's page

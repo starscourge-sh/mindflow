@@ -1,6 +1,6 @@
 // The entrance of a floating surface, stopped as it starts and stepped by hand: a picture takes longer than an entrance
 // lasts, so its own animation is paused the moment it begins and moved to each moment asked for. Shared by
-// qa/pop-entrance.mjs and qa/pop-pages.mjs.
+// qa/pop-pages.mjs.
 
 /** Stops the entrance of whatever matches `sel` on the page `on` as it starts (asked before the pointer opens it). */
 export const holdEntrance = (on, sel) => on.evaluate((sel) => { window.__heldN = null; const t0 = performance.now(); const tick = () => { const el = document.querySelector(sel); const list = el?.getAnimations() ?? []; if (list.length) { list.forEach((one) => one.pause()); window.__heldN = list.length } else if (el && performance.now() - t0 > 600) window.__heldN = 0; else if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else window.__heldN = -1 }; requestAnimationFrame(tick) }, sel)

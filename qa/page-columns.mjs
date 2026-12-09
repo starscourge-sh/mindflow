@@ -1,4 +1,4 @@
-// The shared page column, measured (qa/page-widths.mjs and qa/every-screen.mjs read the same three edges):
+// The shared page column, measured (qa/page-widths.mjs reads the same three edges):
 //   box edge    column left + --list-edge (12px): a box's or a row's border or fill
 //   word edge   column left + --list-ink (20px): the first letter or mark of the content
 //   head edge   the header line's first letter or mark, on the word edge

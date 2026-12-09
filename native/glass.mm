@@ -99,7 +99,7 @@ static napi_value Glass(napi_env env, napi_callback_info info) {
   return nothing;
 }
 
-// For a probe (qa/glass-grow.mjs): the glass's size and its mask's, against the window's: [viewW, viewH, maskW, maskH,
+// For a probe: the glass's size and its mask's, against the window's: [viewW, viewH, maskW, maskH,
 // contentW, contentH], or nothing when there is no glass. The mask drawn for one size and shown at another is stretched.
 static napi_value GlassFrame(napi_env env, napi_callback_info info) {
   size_t argc = 1;

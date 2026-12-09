@@ -71,7 +71,7 @@ export function Overlay(props: ComponentProps<typeof DragOverlay>): React.JSX.El
   }
   useDndMonitor({ onDragStart: hand(true), onDragEnd: hand(false), onDragCancel: hand(false) })
   useEffect(() => hand(false), []) // eslint-disable-line react-hooks/exhaustive-deps
-  // Marked, so a check can count the lifted pictures on screen (qa/matrix-drag.mjs): one, never two.
+  // Marked, so a check can count the lifted pictures on screen: one, never two.
   return createPortal(<DragOverlay {...props} className={`mf-drag-picture ${props.className ?? ''}`} />, document.body)
 }
 
