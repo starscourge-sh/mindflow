@@ -125,28 +125,34 @@ try {
         if (!box || box.scrollHeight <= box.clientHeight + 40) return done(null)
         const r = box.getBoundingClientRect()
         const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) ?? box
-        // Small, uneven trackpad pushes 16 ms apart until well past the foot, then a flick's fading pushes there. Capped.
-        const pushes = [...Array.from({ length: Math.min(600, Math.ceil((box.scrollHeight - box.clientHeight) / 7) + 60) }, (_, i) => 6 + (i % 3)), ...Array.from({ length: 18 }, (_, i) => Math.max(1, 30 - i * 1.6))]
-        let sent = 0, back = { px: 0, at: 0, top: 0 }, prev = box.scrollTop, band = 0
+        // Uneven trackpad pushes 16 ms apart (never a whole 100 or 120, which reads as a notched mouse wheel) until the
+        // page reaches its foot or has not moved for about 1.5 s, at most 1,500 of them; then a flick's fading pushes there.
+        const FLICK = Array.from({ length: 18 }, (_, i) => Math.max(1, 30 - i * 1.6))
+        let sent = 0, flicked = 0, idle = 0, last = box.scrollTop, back = { px: 0, at: 0, top: 0 }, prev = box.scrollTop, band = 0, ended = 0
         const start = performance.now()
+        const atFoot = () => box.scrollHeight - box.clientHeight - box.scrollTop <= 1
         const push = setInterval(() => {
-          if (sent >= pushes.length) return clearInterval(push)
-          target.dispatchEvent(new WheelEvent('wheel', { deltaY: pushes[sent++], deltaMode: 0, bubbles: true, cancelable: true }))
+          idle = Math.abs(box.scrollTop - last) > 0.5 ? 0 : idle + 1
+          last = box.scrollTop
+          if (sent < 1500 && !atFoot() && idle < 90) return void target.dispatchEvent(new WheelEvent('wheel', { deltaY: 31 + (sent++ % 7), deltaMode: 0, bubbles: true, cancelable: true }))
+          if (flicked < FLICK.length) return void target.dispatchEvent(new WheelEvent('wheel', { deltaY: FLICK[flicked++], deltaMode: 0, bubbles: true, cancelable: true }))
+          clearInterval(push)
+          ended = performance.now()
         }, 16)
         const frame = () => {
           const now = box.scrollTop
           if (prev - now > back.px) back = { px: Math.round((prev - now) * 10) / 10, at: Math.round(performance.now() - start), top: Math.round(now) }
           prev = now
           band = Math.max(band, Math.abs(parseFloat(getComputedStyle(box).getPropertyValue('--mf-band')) || 0))
-          if (sent < pushes.length || performance.now() - start < pushes.length * 16 + 1200) return requestAnimationFrame(frame)
-          done({ back, band: Math.round(band), left: Math.round(box.scrollHeight - box.clientHeight - box.scrollTop), room: box.scrollHeight - box.clientHeight })
+          if (!ended || performance.now() - ended < 1200) return requestAnimationFrame(frame)
+          done({ back, band: Math.round(band), pushes: sent, left: Math.round(box.scrollHeight - box.clientHeight - box.scrollTop), room: box.scrollHeight - box.clientHeight })
         }
         requestAnimationFrame(frame)
       }))
       if (!got) { console.log(`note  settings ${section} (${label}): no room to scroll`); continue }
       console.log(`note  settings ${section} (${label}): ${got.room}px to scroll, stretched ${got.band}px at the foot`)
       check(`Settings › ${section}, ${label}: scrolled down to the foot, it never steps back up`, got.back.px <= 2, JSON.stringify(got.back))
-      check(`Settings › ${section}, ${label}: it rests at its foot`, got.left <= 2, `${got.left}px short of ${got.room}`)
+      check(`Settings › ${section}, ${label}: it rests at its foot`, got.left <= 2, `${got.left}px short of ${got.room}, after ${got.pushes} pushes`)
     }
   }
 } catch (error) {
