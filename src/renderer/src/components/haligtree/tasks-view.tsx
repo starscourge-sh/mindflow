@@ -1176,6 +1176,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Nothing of this list's yet: a few made-up tasks show what it holds, dimmed and out of reach.
   // Written in, the list is yours from the first line: the made-up tasks give way to it.
   const [writing, setWriting] = useState<{ after: string | null; /** A line above this task (⇧O) rather than under `after`. */ before?: string; step?: string; text: string } | null>(null)
+  // The task whose subtask line was just left: its row stays a moment, folding shut, so the rows under it glide up.
+  const [stepGone, setStepGone] = useState<string | null>(null)
   const example = !keep && !writing && !unloaded(real) && !unloaded(held) && !real.some((task) => task.status === 'open' && (mode === 'routines' ? !!task.recurrence : mode === 'later' ? homeOf(task) === 'later' : mode === 'upcoming' ? !task.recurrence : true)) && !held.length
   const examples = useMemo(exampleTasks, [])
   // A drop's new places, drawn from the moment it is let go until the saved ones come back: the list switching to your
@@ -1484,12 +1486,25 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
   const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length, key: key ?? heading }, ...list] : []))
-  // The line being written, right under the task it follows (a step is written inside its task's row), or at the end of the day's own tasks.
-  if (writing && !writing.step && !example) {
+  // The line being written, right under the task it follows, or at the end of the day's own tasks. A subtask being
+  // written is one more subtask: under the last of its task's subtasks, where ↵ adds the next, on their tree line at
+  // their indent (the owner, 8 Dec: "why does the 'subtask being added' not look like the subtasks already there?").
+  // Its place as it folds away once written (`stepGone`): the same row, closing, so the rows under it glide up.
+  // A line under a task with its subtasks open goes under the last of them, where the task it makes will stand: between
+  // the task and its subtasks it read as one of them.
+  const pastKids = (at: number, id: string): number => {
+    while (rows[at + 1] && 'id' in rows[at + 1] && nested.has((rows[at + 1] as Task).id) && (rows[at + 1] as Task).stepOf === id) at += 1
+    return at
+  }
+  const stepRow = writing ? writing.step : stepGone
+  if (stepRow && !example) {
+    const at = rows.findIndex((row) => 'id' in row && row.id === stepRow)
+    if (at >= 0) rows.splice(pastKids(at, stepRow) + 1, 0, { writer: true })
+  } else if (writing && !example) {
     const above = writing.before ? rows.findIndex((row) => 'id' in row && row.id === writing.before) : -1
     const after = writing.after ? rows.findIndex((row) => 'id' in row && row.id === writing.after) : -1
     const foot = rows.findIndex((row) => 'key' in row && (row.key === 'held' || row.key === 'blocked' || row.key === 'Waiting on someone'))
-    rows.splice(above >= 0 ? above : after >= 0 ? after + 1 : foot >= 0 ? foot : rows.length, 0, { writer: true })
+    rows.splice(above >= 0 ? above : after >= 0 ? pastKids(after, writing.after!) + 1 : foot >= 0 ? foot : rows.length, 0, { writer: true })
   }
   // The day's three: the first three of today's tasks as the list shows them, numbered in the margin.
   // Numbered in the order the list shows them. Today's three wherever today's tasks stand under "Today": the All tab's "Today" too, so the same part never looks two ways (23 Nov).
@@ -1607,6 +1622,30 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     openRows(kidRows(opening.current))
     opening.current = []
   })
+  // A subtask's line opens out under its task's last subtask as a subtask's row does, and once left (written or
+  // dropped) folds shut the same way: the rows under it glide, never jump by its height. Moved to a task's own line
+  // (an empty ↵), it is that line now, never folding.
+  const stepWas = useRef<string | null>(null)
+  const stepTall = useRef(0)
+  const stepShutting = useRef(false)
+  useLayoutEffect(() => {
+    const now = writing?.step ?? null
+    const line = rowsBox.current?.querySelector<HTMLElement>('[data-write-line][data-step]')
+    if (now && line) {
+      if (now !== stepWas.current) openRows([line])
+      stepTall.current = line.offsetHeight
+    }
+    if (!writing && stepWas.current && !still()) setStepGone(stepWas.current)
+    stepWas.current = now
+    if (stepGone && !writing && line && !stepShutting.current) {
+      stepShutting.current = true
+      shutRows([line], () => ((stepShutting.current = false), setStepGone(null)))
+    }
+    // Its task no longer drawn here (ticked, moved): nothing is left to fold.
+    if (stepGone && !writing && !line && !stepShutting.current) setStepGone(null)
+    // Writing again before it has shut: the line is back, the fold let go.
+    if (writing && stepGone) (stepShutting.current = false, setStepGone(null))
+  })
   /**
    * These tasks' subtasks folded open or shut on the tree line under them, gliding: shutting, their places close first
    * and the rows under them follow up; opening, they open out of the task. Popped in and out, every row under them
@@ -1668,6 +1707,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     }
     if (open) return (opening.current = turning), setFor(turning)()
     shutRows(kidRows(turning), setFor(turning))
+  }
+  /** A subtask written under this task: its subtasks folded open first, so the line stands under the last of them. */
+  const stepIn = (id: string, text = ''): void => {
+    if (withKids.has(id) && !kidsShown.has(id)) foldKids([id], true)
+    setWriting({ after: id, step: id, text })
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -2118,7 +2162,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       const above = writing.after
       if (writing.step || !above) return (chime('nope'), true)
       chime('tuck')
-      return (move({ after: above, step: above, text: read.text }), true)
+      moving.current = true
+      return (stepIn(above, read.text), true)
     }
     // ⌥↑ ⌥↓, as a row moves on every list: the line being written moves up or down a place among the day's tasks, its
     // words with it, and the task it makes lands there. A step stays in its task.
@@ -2448,13 +2493,21 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             sizeOf={(row) => ('key' in row && !('id' in row) ? 44 : 80)}
             // While a line is written in the list, the list keeps it in view: one started at the end of a long Today
             // stood below the rows drawn, so starting it looked like nothing happened (the user, 25 Nov).
-            cursor={writing && !writing.step ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
+            cursor={writing ? rows.findIndex((row) => 'writer' in row) : shown[cursor] ? rows.indexOf(shown[cursor]) : undefined}
             className="list-edge mb-6"
           >
             {(row) => {
               if ('slot' in row) return <ThreeSlot n={row.slot} ghost={ghost?.n === row.slot ? ghostTitle : undefined} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} />
               if ('writer' in row)
-                return (
+                return writing?.step || (!writing && stepGone) ? (
+                  // One more subtask: drawn as the subtasks above it are (TaskLine `under`), its twig off their trunk, its
+                  // circle theirs but faint, the hint as its words. Left, it folds shut empty, as tall as it stood.
+                  <div data-write-line data-step data-steps-of={writing?.step ?? stepGone} data-twig-of={writing?.step ?? stepGone} className="relative ml-7 flex items-start gap-3 rounded-md list-ink py-2"
+                    style={writing ? undefined : { height: stepTall.current || undefined }}>
+                    <span aria-hidden className="mt-1 size-3.5 shrink-0 rounded-full border-[1.5px] border-muted-foreground/30" />
+                    {writing && <div className="flex min-w-0 flex-1">{writeLine(true)}</div>}
+                  </div>
+                ) : (
                   // A row like every row: the circle its tick will be, the words where a title's are.
                   <div data-write-line className="relative flex items-start gap-3 rounded-md list-ink py-2">
                     <span aria-hidden className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/60" />
@@ -2538,7 +2591,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <RowMenu items={() => several.menu(task) ?? [
                         // On every tab, a subtask written in place under it; in a project with sections, into another: each in its island.
                         ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
-                          step: example ? undefined : () => (chime('tuck'), setWriting({ after: task.id, step: task.id, text: '' })),
+                          step: example ? undefined : () => (chime('tuck'), stepIn(task.id)),
                           moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
                       ]}>
@@ -2556,7 +2609,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-set-aside={task.heldAt ? '' : undefined}
                         data-done-today={task.status === 'done' ? '' : undefined}
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        data-twig-id={parents.has(task.id) ? task.id : undefined}
+                        data-twig-id={parents.has(task.id) || stepRow === task.id ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
@@ -2597,19 +2650,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                                 </span>
                               )}
                           </>}>
-                        {/* A subtask being written into it ("Add a subtask"), its line gliding open in place: saved, it is a light subtask under it. */}
-                        <AnimatePresence initial={false}>
-                        {writing?.step === task.id && (
-                          <motion.div key="steps" className="mf-held-folds w-full overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
-                          <div role="list" data-steps-of={task.id} className="w-full pl-3 pt-0.5">
-                            <div role="listitem" data-write-line data-step className="flex items-center gap-2 text-control">
-                              <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />
-                              {writeLine(true)}
-                            </div>
-                          </div>
-                          </motion.div>
-                        )}
-                        </AnimatePresence>
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
                         {/* Folds open and shut as its task is opened or put away, never a jump. */}
                         <AnimatePresence initial={false}>
