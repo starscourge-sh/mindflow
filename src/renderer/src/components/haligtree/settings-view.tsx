@@ -50,7 +50,7 @@ import { SoundPacks } from './sound-packs'
 import { FontPicker } from './font-picker'
 import { TEXT_SIZES } from '@/lib/editor-setup'
 import { SCRUB, ScrubField } from '../pdf/scrub-field'
-import { BackToTop, Kbd, Rolling, Tip, ask, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
+import { BackToTop, Kbd, Rolling, Tip, ask, jumpTo, listEnd, quietly, refuse, stopJob, toast, useSmooth, waiting, whyFailed } from './ui'
 import { PermissionCount, PermissionRows, usePermissions } from './permissions'
 import { working } from './beam'
 import { Term } from './term'
@@ -617,7 +617,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
   // Back and Forward bring a section with their own sound; a click or key plays its note too.
   const showSection = (title: string): void => {
     setSectionState(title)
-    if (scroller) scroller.scrollTop = 0
+    // Through its smooth scrolling (jumpTo): set by hand, a glide still under way carried the new section on to where the
+    // old one was heading.
+    if (scroller) jumpTo(scroller, 0)
     try {
       localStorage.setItem('settings:section', title)
     } catch {

@@ -16,7 +16,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, drawnBoxes, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { LearnOffer } from './study'
 import './powers.css'
@@ -88,7 +88,9 @@ export function PowersView({ onView }: { onView: (id: string, focus?: string) =>
   // Back and Forward bring a tab with their own sound; a click or key plays its note too.
   const showTab = (title: string): void => {
     setTabState(title)
-    if (scroller) scroller.scrollTop = 0
+    // Through its smooth scrolling (jumpTo): set by hand, a glide still under way carried the new section on to where the
+    // old one was heading.
+    if (scroller) jumpTo(scroller, 0)
     try {
       localStorage.setItem(TAB_KEY, title)
     } catch {

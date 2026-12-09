@@ -109,6 +109,46 @@ try {
   }
   const note = await electron.evaluate((_, q) => globalThis.qaFeedSql(q), "select id from nuggets where tier = 'article' and binned_at is null order by length(body) desc limit 1")
   if (note?.[0]) { await send('article', note[0].id); await pause(1500); await both('note', false) }
+
+  // Item 34 (the owner, 7 Dec, Settings › Writing in a narrow pane: "i tried scrolling to the bottom, it glitches and
+  // snaps up"). An everyday reader scrolls a Settings section from its top to its foot on the trackpad, then flicks once
+  // more at the foot, narrow (the sections folded to their tiles) and wide. Read every frame: going down, the page never
+  // steps back up, and it rests at its foot. Every section, since the owner's was one of several.
+  const sections = await (async () => { await go('settings'); await pause(1000); return h.evaluate(() => [...document.querySelectorAll('[data-section]')].map((one) => one.dataset.section)) })()
+  for (const [label, width] of [['narrow', 760], ['wide', 1300]]) {
+    await electron.evaluate(({ BrowserWindow }, width) => { const w = BrowserWindow.getAllWindows().find((one) => one.getBounds().width >= 700); w?.setBounds({ ...w.getBounds(), width }) }, width)
+    await pause(800)
+    for (const section of sections) {
+      await h.locator(`[data-section="${section}"]`).first().click(); await pause(900)
+      const got = await h.evaluate(() => new Promise((done) => {
+        const box = document.querySelector('[data-settings-column]')?.closest('.mf-more')
+        if (!box || box.scrollHeight <= box.clientHeight + 40) return done(null)
+        const r = box.getBoundingClientRect()
+        const target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) ?? box
+        // Small, uneven trackpad pushes 16 ms apart until well past the foot, then a flick's fading pushes there. Capped.
+        const pushes = [...Array.from({ length: Math.min(600, Math.ceil((box.scrollHeight - box.clientHeight) / 7) + 60) }, (_, i) => 6 + (i % 3)), ...Array.from({ length: 18 }, (_, i) => Math.max(1, 30 - i * 1.6))]
+        let sent = 0, back = { px: 0, at: 0, top: 0 }, prev = box.scrollTop, band = 0
+        const start = performance.now()
+        const push = setInterval(() => {
+          if (sent >= pushes.length) return clearInterval(push)
+          target.dispatchEvent(new WheelEvent('wheel', { deltaY: pushes[sent++], deltaMode: 0, bubbles: true, cancelable: true }))
+        }, 16)
+        const frame = () => {
+          const now = box.scrollTop
+          if (prev - now > back.px) back = { px: Math.round((prev - now) * 10) / 10, at: Math.round(performance.now() - start), top: Math.round(now) }
+          prev = now
+          band = Math.max(band, Math.abs(parseFloat(getComputedStyle(box).getPropertyValue('--mf-band')) || 0))
+          if (sent < pushes.length || performance.now() - start < pushes.length * 16 + 1200) return requestAnimationFrame(frame)
+          done({ back, band: Math.round(band), left: Math.round(box.scrollHeight - box.clientHeight - box.scrollTop), room: box.scrollHeight - box.clientHeight })
+        }
+        requestAnimationFrame(frame)
+      }))
+      if (!got) { console.log(`note  settings ${section} (${label}): no room to scroll`); continue }
+      console.log(`note  settings ${section} (${label}): ${got.room}px to scroll, stretched ${got.band}px at the foot`)
+      check(`Settings › ${section}, ${label}: scrolled down to the foot, it never steps back up`, got.back.px <= 2, JSON.stringify(got.back))
+      check(`Settings › ${section}, ${label}: it rests at its foot`, got.left <= 2, `${got.left}px short of ${got.room}`)
+    }
+  }
 } catch (error) {
   check('the journey ran to the end', false, String(error).slice(0, 300))
 } finally {
