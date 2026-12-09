@@ -91,6 +91,14 @@ try {
     const pane = document.querySelector('.note-pane[data-open]')
     return { words: left(pane?.querySelector('.tiptap.ProseMirror > p')), links: left(pane?.querySelector('[data-mentions] h3')), source: left(pane?.querySelector('[data-source-links] h3')) }
   })
+  // Item 74 (8 Dec): a short gem's foot band stands at the page's foot with the page's room above it, never mid-page.
+  const foot = await h.evaluate(() => {
+    const pane = document.querySelector('.note-pane[data-open]')
+    const r = (el) => el && el.getBoundingClientRect()
+    const band = r(pane?.querySelector('[data-note-foot]')), why = r(pane?.querySelector('[data-kept-why]')), box = r(pane?.querySelector('.haligtree-editor-content'))
+    return band && why && box ? { bandTop: Math.round(band.top), bandBottom: Math.round(band.bottom), why: Math.round(why.bottom), box: [Math.round(box.top), Math.round(box.bottom)] } : null
+  })
+  check('a short gem: its foot band stands at the page\'s foot, the room above it', !!foot && foot.bandTop - foot.why >= 56 && foot.bandTop > (foot.box[0] + foot.box[1]) / 2, JSON.stringify(foot))
   check('the links list and "More from this source" share one left edge', edges.source !== null && (edges.links === null || Math.abs(edges.links - edges.source) <= 2), JSON.stringify(edges))
   if (shots) await c.both(`${shots}/gem-page`)
   const quoteBefore = (await blocks())[0]

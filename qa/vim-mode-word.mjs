@@ -1,7 +1,8 @@
 // With Vim on, the mode word is said at the note's foot, in the count's own pill, never over line 1's grip, a line
 // number or the words (the user, 17 Nov: "Insert" under the drag handle beside line 1 of "Night pages"; "Normal"
 // over a line number). A short note and a long one, in Normal and in Insert: on the short one it shows under the last
-// line, over nothing; on the long one, with words under it, it waits unseen, as the count does.
+// line, over nothing; on the long one, with words under it, it waits unseen, as the count does. Shown over the pane's
+// soft foot, the foot leaves its place out, so the word reads sharp, never blurred (8 Dec).
 //   QA_ARGS=--sandbox QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 [SHOTS=/abs/dir] node qa/vim-mode-word.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -41,6 +42,20 @@ try {
       const s = await seen()
       check(`${label}, ${mode}: the word says "${mode}"`, s?.word === mode, JSON.stringify(s))
       if (short) check(`${label}, ${mode}: it shows under the last line, over no grip, number or word`, s && s.shown && s.top >= s.lastBottom - 2 && s.overlaps === 0, JSON.stringify(s))
+      // Item 75 (8 Dec, "Normal" read blurred): the pane's soft foot leaves the shown pill's place out, so it reads sharp.
+      if (short) {
+        const hole = await h.evaluate(() => {
+          const pill = document.querySelector('[class*="@container/page"] .note-pane .tiptap-word-count')
+          const foot = pill?.closest('[data-pane-card]')?.querySelector(':scope > [data-pane-foot]')
+          if (!pill || !foot) return null
+          const p = pill.getBoundingClientRect(), f = foot.getBoundingClientRect()
+          const [x, y] = (foot.style.getPropertyValue('--mf-hole-at') || '').split(' ').map(parseFloat)
+          const [w, ht] = (foot.style.getPropertyValue('--mf-hole-size') || '').split(' ').map(parseFloat)
+          const over = p.bottom > f.top
+          return { over, hole: [x, y, w, ht], pill: [Math.round(p.left - f.left), Math.round(p.top - f.top), Math.round(p.width), Math.round(p.height)], covered: x <= p.left - f.left && y <= p.top - f.top && x + w >= p.right - f.left && y + ht >= p.bottom - f.top }
+        })
+        check(`${label}, ${mode}: over the pane's soft foot, the pill's place is left out of its blur`, !!hole && (!hole.over || hole.covered), JSON.stringify(hole))
+      }
       else check(`${label}, ${mode}: shown only where nothing is under it`, s && (!s.shown || s.overlaps === 0), JSON.stringify(s))
     }
     if (process.env.SHOTS) await both(`${process.env.SHOTS}/q1-vim-${short ? 'short' : 'long'}`)

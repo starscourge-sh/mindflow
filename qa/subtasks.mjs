@@ -3,7 +3,7 @@
 // caret is; each row is drawn as Today's are, a round tick and the list's size. Driven with keys, as a person types.
 // Then a checklist with a date in a step ("test 2 @ 3"): the offer to make it a task, "Make it a task" from its
 // right-click (linked back, Undo), a drag by the grip, the last tick's offer to finish; and an empty description with
-// no block grip or block menu on its placeholder.
+// no block grip or block menu on its placeholder, and no hint on an empty line once it has words.
 // QA_SHOTS=dir keeps the list light and dark.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/subtasks.mjs
 import { checks } from './harness.mjs'
@@ -120,6 +120,12 @@ try {
   await h.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 4 }); await h.waitForTimeout(400)
   const gripOnWords = await gripShown()
   check('an empty description shows no block grip and opens no block menu; once written in, the grip is back', !gripOnBare && !blockMenu && gripOnWords, `grip on the empty line ${gripOnBare}, block menu ${blockMenu}, grip once written ${gripOnWords}`)
+  // A new empty line under the written one (item 73, 8 Dec: between link cards it showed "Add a description: …", whose
+  // second line ran over the card under it): the hint is for an empty description only, never one empty line in it.
+  await line.click(); await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.waitForTimeout(300)
+  const hintOnLine = await h.evaluate(() => [...document.querySelectorAll('.note-pane .ProseMirror p.is-empty')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""'))
+  check('an empty line under written words shows no description hint', hintOnLine.length === 0, JSON.stringify(hintOnLine))
+  await h.keyboard.press('Backspace')
 
   // (Today's steps carried alone, 6 Nov: steps are subtask rows now, carried as rows; qa/zz-subtasks.mjs walks them.)
 

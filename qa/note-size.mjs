@@ -309,6 +309,17 @@ try {
         await away()
         await h.screenshot({ path: `${SHOTS}/size-${name}-bar-${look}.png` })
         const now = await bar()
+        // Item 25 (8 Dec): the list's ↓ ↑ never sit on the size or the day; what has no room goes out of sight whole.
+        const sits = await h.evaluate(() => {
+          const head = document.querySelector('[data-open] [data-note-head]')
+          const facts = head?.querySelector('[data-head-facts]')
+          if (!facts) return { facts: false }
+          const f = facts.getBoundingClientRect()
+          const seen = [...facts.children].map((one) => one.getBoundingClientRect()).filter((r) => r.width && r.top < f.bottom && r.bottom > f.top)
+          const buttons = [...head.querySelectorAll('button')].filter((one) => !facts.contains(one)).map((one) => one.getBoundingClientRect()).filter((r) => r.width)
+          return { facts: true, on: seen.filter((r) => buttons.some((b) => r.left < b.right - 1 && b.left < r.right - 1 && r.top < b.bottom && b.top < r.bottom)).length, cut: seen.filter((r) => r.left < f.left - 1 || r.right > f.right + 1).length }
+        })
+        check(`${name} ${look}: nothing in the bar sits on the size or the day, and neither is cut part way`, sits.facts && sits.on === 0 && sits.cut === 0, JSON.stringify(sits))
         // Folded away with the date (the smallest window): its key still brings the card, under the bar, inside the window.
         if (!now.shown) {
           console.log(`${name} ${look}: the size is folded away (${dims.width} wide)`)
