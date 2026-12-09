@@ -199,6 +199,8 @@ work) · **needs your OK** · **on ice**.
     Read: stored whole as a GIF (256 by 256, 23 frames, each with a see-through colour), and notes show GIFs whole, never
     as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
     move. Ask the owner.
+    Still open 9 Dec: which of the two is wrong (the white shapes round the figure, or that it does not move) is the
+    owner's to say; nothing was changed.
 
 18. "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
     Favorites, Recent and Tags folded). Not yet found. The page rows and section headings do have their menus in the code
@@ -234,6 +236,11 @@ work) · **needs your OK** · **on ice**.
     pane "2"; Hal AI's "A shorter name" shows a different name in each pane ("Consistency Criticized Repeatedly" and
     "Consistency Criticized"), asked twice; in the first shot the banner sat greyed out in the left pane. (The "Normal" at
     the pane's foot is Vim's mode, not a stray; the numbers are Vim's relative ones.) One note must look the same in every pane.
+    Done 9 Dec (not yet run): Hal AI's name and tags are asked once a note for every pane it is open in, so both offer
+    the same name, and an offer taken or put away in one goes from the other. Relative numbers count from the caret only
+    in the pane with the keys; the pane behind shows each line's own number, and ⌃H / ⌃L swaps them. Probe:
+    same-note-panes. The greyed banner was not found in the code: no pane dims a note's picture; ask for the shot again
+    if it comes back.
 22. A desktop sticky (the owner, 7 Dec: "what is this? a note? a task? a goal? i pressed the '+' button ..."): a blue
     sticky, "this is a test note, not sure what its f...", "Double-click to write here.", whose menu offers "Open in
     Haligtree", "Take it down", "Mark complete", "Delete", paper colours, "Tidy stickies down the right edge" and "Fold
@@ -355,6 +362,10 @@ work) · **needs your OK** · **on ice**.
     and "Calendar" both lit) setting the scroll back as it changes section, or a part near the foot growing or
     shrinking as it comes into view (the transcript example, the voice note row) so the page's height changes under
     the scroll. Read 50 ms frames of a scroll to the foot, slow and flung, on every Settings section, narrow and wide.
+    Not found yet 9 Dec (the helper could not run the app): overscroll-together now scrolls every Settings section to
+    its foot, narrow and wide, and fails on any frame that steps back up. Fixed on the way: a section picked mid-glide
+    set the scroll by hand under the smooth scrolling, which carried the new section on to where the old one was going
+    (Settings and What Haligtree can do now jump through it).
 
 35. Two sidebars in the writing-focused look (the owner, 7 Dec, 19:30, three shots: the sidebar's tree with
     agentic-work's seven notes, and beside it the folder's list pane with the same seven): "under the notes focused
@@ -824,6 +835,11 @@ work) · **needs your OK** · **on ice**.
     subject: The picture could not be read" (the owner, 9 Dec, with a screenshot: a wide still of a man leaping on a
     rope, in a dark-theme note above a YouTube bookmark). Find why it can't read that picture, and say the real cause
     if it truly can't.
+    Done 9 Dec: the Mac helper built into the app (resources/labels) was never rebuilt after it learned "--cutout"
+    (268c55e64), so it read "--cutout" as the picture's name and every picture failed the same way. Rebuilt; a helper
+    older than the app now says so, and a picture or PDF it cannot open says why (file missing, empty, or a kind macOS
+    cannot read). Intel copies of the helper now need macOS 13 (this Mac's tools can no longer link older). Probe:
+    picture-menu (its last part).
 
 107. The whole app at a larger size (Settings' "Text and controls", 150%) looks "first draft low effort" (the owner,
     9 Dec, with a screenshot of a note at 150%: "why is the ui looking terrible when zoomed in ... unnecessarily

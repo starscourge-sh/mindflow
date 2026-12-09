@@ -43,12 +43,12 @@ func fail(_ code: String, _ message: String) -> Never {
   exit(1)
 }
 
-/** Why macOS could not open the picture at `path`, checked: no file there, an empty file, or a kind it cannot read. */
-func unreadable(_ path: String) -> String {
-  guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int else { return "The picture's file is missing" }
-  if size == 0 { return "The picture's file is empty" }
+/** Why macOS could not open the picture (or the PDF) at `path`, checked: no file there, an empty file, or one it cannot read. */
+func unreadable(_ path: String, _ what: String = "picture") -> String {
+  guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int else { return "The \(what)'s file is missing" }
+  if size == 0 { return "The \(what)'s file is empty" }
   let kind = URL(fileURLWithPath: path).pathExtension.uppercased()
-  return "macOS cannot open this picture's file\(kind.isEmpty ? "" : " (a \(kind))"): it may be damaged or of a kind it does not know"
+  return "macOS cannot open this \(what)'s file\(kind.isEmpty || kind == what.uppercased() ? "" : " (a \(kind))"): it may be damaged or of a kind it does not know"
 }
 
 var args = CommandLine.arguments
@@ -297,7 +297,7 @@ func orientationOf(_ source: CGImageSource) -> CGImagePropertyOrientation {
 
 /** Every page of a scanned PDF read, and written again with its words invisible over the picture. */
 func readPDF(_ input: String, _ output: String) -> Never {
-  guard let book = CGPDFDocument(URL(fileURLWithPath: input) as CFURL), book.numberOfPages > 0 else { fail("unreadable", "The PDF could not be opened") }
+  guard let book = CGPDFDocument(URL(fileURLWithPath: input) as CFURL), book.numberOfPages > 0 else { fail("unreadable", unreadable(input, "PDF")) }
   let partial = output + ".part"
   guard let out = CGContext(URL(fileURLWithPath: partial) as CFURL, mediaBox: nil, nil) else { fail("unwritable", "The read copy could not be written") }
   let request = VNRecognizeTextRequest()
