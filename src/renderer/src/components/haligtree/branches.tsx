@@ -28,7 +28,13 @@ const ownerOf = (row: HTMLElement): HTMLElement | null => {
 /** Shown: not folded away under a shut fold (a box of no height) between it and its level. */
 const shown = (row: HTMLElement, box: HTMLElement): boolean => {
   if (row.offsetHeight <= 1) return false
-  for (let at = row.parentElement; at && at !== box; at = at.parentElement) if (at.offsetHeight < 1 && getComputedStyle(at).display !== 'contents') return false
+  for (let at = row.parentElement; at && at !== box; at = at.parentElement) {
+    if (at.offsetHeight < 1 && getComputedStyle(at).display !== 'contents') return false
+    // A list's place for the row folding shut (lib/row-folds.ts) read to the fraction: a whole pixel or less is gone. Its
+    // height rounded, a place 0.6px tall still counted, and its twig stood in the sliver under the task above, 4px past
+    // every row still seen, the last frame of a fold (subtasks probe, item 86).
+    if (at.hasAttribute('data-index') && at.getBoundingClientRect().height <= 1) return false
+  }
   return true
 }
 /** In the flow: a row lifted out (the one in the hand) gets no twig. */
