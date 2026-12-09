@@ -856,6 +856,11 @@ work) · **needs your OK** · **on ice**.
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
 
+120. **queued, next after the 9 Dec bug round.** A clean test baseline before any new feature (the owner, 9 Dec: "ok,
+    queue that for after you are done then"). Run every probe once on main, list each failure that is already there
+    (seen 9 Dec: back-nav 6, books 5, and more not yet run), then fix each or delete the probe if it no longer checks
+    anything real. After that, a red probe on a branch always means the branch broke it.
+
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
 
