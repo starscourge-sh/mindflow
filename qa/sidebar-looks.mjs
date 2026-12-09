@@ -223,6 +223,52 @@ try {
   const kept = await ids(h, RIBBON)
   check('reopened: Day still just after Goals in the ribbon, where it was dragged', kept.indexOf('day') === kept.indexOf('goals') + 1, kept.join())
 
+  // A person who never uses Files or Recent opens “Customize sidebar” and switches both off (the owner, 8 Dec, items 82
+  // and 84: "bug", both still in the ribbon; and of the popover's rows, "i dont think these 2 work well together").
+  // Both leave the ribbon at once; each count is a plain number beside its G keycaps, never a second grey box; and no
+  // page's name is cut short with room to spare.
+  await h.evaluate(() => { const strip = document.querySelector('[data-ribbon]'); strip.scrollTop = strip.scrollHeight })
+  await h.waitForTimeout(300)
+  const empty = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 4, (icons.at(-1)?.bottom ?? strip.top) + 40) } })
+  await h.mouse.click(empty.x, empty.y, { button: 'right' })
+  await h.getByRole('menuitem', { name: /^Customize the sidebar/ }).click()
+  await h.locator('[data-customize-list]').waitFor({ timeout: 3000 }).catch(() => undefined)
+  await h.waitForTimeout(500)
+  const pop = await h.evaluate(() => {
+    const chip = document.querySelector('[data-customize-list] [data-count-chip]')
+    const cut = [...document.querySelectorAll('[data-customize-list] [data-show-row] span.flex-1')].filter((one) => one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent)
+    return { chipBack: chip ? getComputedStyle(chip).backgroundColor : null, cut }
+  })
+  check('Customize: a count is a plain number, no grey box beside the keycaps', pop.chipBack === 'rgba(0, 0, 0, 0)', String(pop.chipBack))
+  check('Customize: every page\'s name shows whole', pop.cut.length === 0, pop.cut.join(' | '))
+  for (const id of ['media', 'recent']) {
+    await h.locator(`[data-customize-list] [data-show-row="${id}"] button[role="switch"]`).scrollIntoViewIfNeeded()
+    await h.locator(`[data-customize-list] [data-show-row="${id}"] button[role="switch"]`).click()
+    await h.waitForTimeout(500)
+  }
+  const afterOff = await ids(h, RIBBON)
+  check('switched off, Files and Recent leave the ribbon too', !afterOff.includes('media') && !afterOff.includes('recent') && afterOff.includes('tags'), afterOff.join())
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(400)
+  // Then Sources, from its own icon (item 83: "and why isnt there a remove"): “Hide from the ribbon”, said with the way
+  // back (G J or ⌘K), and Undo puts it back where it was.
+  await h.locator('[data-ribbon-place="sources"]').click({ button: 'right' })
+  await menuLine(h, 'Hide from the ribbon').waitFor({ timeout: 3000 }).catch(() => undefined)
+  check('a ribbon icon\'s menu has “Hide from the ribbon”', await menuLine(h, 'Hide from the ribbon').isVisible())
+  await menuLine(h, 'Hide from the ribbon').click()
+  await h.waitForTimeout(700)
+  check('hidden, Sources leaves the ribbon', !(await ids(h, RIBBON)).includes('sources'))
+  check('the hide is said with how to reach it still', /Sources.*hidden.*G J/.test(await toastSays(h)), await toastSays(h))
+  await h.keyboard.press('g'); await h.keyboard.press('j')
+  await h.waitForTimeout(700)
+  check('G J still opens Sources, hidden', (await h.$$('[data-page="sources"]')).length > 0)
+  await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click().catch(() => undefined)
+  await h.waitForTimeout(700)
+  check('Undo puts Sources back in the ribbon', (await ids(h, RIBBON)).includes('sources'))
+  // Files and Recent back on, as the rest of the walk expects.
+  await v('settings:set', { sidebarShown: [...new Set([...(await v('settings')).sidebarShown ?? [], 'media'])], sidebarGroupsOff: [] })
+  await h.waitForTimeout(500)
+
   // Back to the Haligtree look: every place a row in the sidebar again, the hand-made moves let go of.
   await c.go('settings')
   // Settings opens on one section: “Sidebar look” is under Appearance.

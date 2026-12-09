@@ -138,7 +138,7 @@ import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
-import { homeOf, homePlaces, placesIn, usualIn, moveItems, HomeSlot, HOME_GROUPS, HOMED, NOTES_ICONS, lookOf, type Home } from '@/components/haligtree/place-homes'
+import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
 import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
@@ -1612,13 +1612,16 @@ export function Home(): React.JSX.Element {
   // The sidebar's top-right corner on the right, where the tab row's own buttons go (tab-row.tsx `corner`).
   const [corner, setCorner] = useState<HTMLElement | null>(null)
   const homeHere = (id: string): Home => (narrow || quiet ? 'sidebar' : homeOf(settings, id))
-  // Notes first's own icons (Library, Files, Recent, Tags) are there whatever the sidebar shows, as their tabs were: Files,
-  // off the sidebar in a new book, went missing from Notes first when its tab became an icon (6 Dec).
+  // A place switched off in "Customize sidebar…" is gone wherever it lives, the ribbon and the top as the sidebar (the
+  // owner, 8 Dec: Files and Recent stayed in the ribbon with their switches off). Picking "Notes first" switches its own
+  // icons on (place-homes.tsx pickLook), so a new book's Files, off the sidebar to start, is still in its ribbon.
   // Library's icon only while it holds a page (its pages are ribbon icons of their own in Notes first, 6 Dec): an icon
   // whose menu has nothing in it is a button that does nothing.
   const libraryHolds = HOMED.some((one) => one.group === 'Library' && shown.includes(one.id) && homeHere(one.id) === 'sidebar')
-  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter((one) => one.id === LIBRARY.id ? libraryHolds : HOME_GROUPS.some((group) => group.id === one.id) || shown.includes(one.id) || (lookOf(settings) === 'notes' && NOTES_ICONS.includes(one.id)))
-  const tops = narrow || quiet ? [] : placesIn(settings, 'top')
+  const groupsOff = settings?.sidebarGroupsOff ?? []
+  const switchedOn = (one: Place): boolean => one.id === LIBRARY.id ? libraryHolds : HOME_GROUPS.some((group) => group.id === one.id) ? !groupsOff.includes(one.id) : shown.includes(one.id)
+  const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter(switchedOn)
+  const tops = narrow || quiet ? [] : placesIn(settings, 'top').filter(switchedOn)
   // The top's tab picked, kept across launches; the first while the one kept is not at the top.
   const [tabKept, keepTab] = useState(() => { try { return localStorage.getItem('sidebar:tab') ?? '' } catch { return '' } })
   // A top tab with a page of its own (Files, Tags) opens that page, never a few rows of it in the sidebar (the owner,
@@ -2391,7 +2394,7 @@ export function Home(): React.JSX.Element {
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (
-      <RowMenu items={() => [...(lists ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place)]}>
+      <RowMenu items={() => [...(lists ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place), hideItem(settings, place)]}>
         <span className="flex">
           {lists ? (
             <DropdownMenu modal={false}>
@@ -2496,7 +2499,7 @@ export function Home(): React.JSX.Element {
           const on = page ? view.id === one.id : one.id === sideTab
           return (
             <SortableRow key={one.id} id={one.id} grip={false}>
-              <RowMenu items={() => moveItems(settings, one)}>
+              <RowMenu items={() => [...moveItems(settings, one), hideItem(settings, one)]}>
                 <span className="flex">
                   <Tip label={one.label}>
                     <button type="button" role="tab" aria-selected={on} aria-label={one.label} data-top-tab={one.id} data-top-tab-page={page ? '' : undefined} onClick={() => page ? (chime('tap'), open('view', one.id)) : !on && pickTab(one.id)}
@@ -3188,7 +3191,7 @@ export function Home(): React.JSX.Element {
           </p>
         )}
         {!tab && (
-          <RowMenu items={() => moveItems(settings, SECTIONS.find((one) => one.id === 'tags')!)}>
+          <RowMenu items={() => [...moveItems(settings, SECTIONS.find((one) => one.id === 'tags')!), hideItem(settings, SECTIONS.find((one) => one.id === 'tags')!)]}>
           <div className="group/head relative mt-2.5 mb-0.5 flex min-h-6 items-center gap-1 px-2 py-0.5 text-meta">
             <button
               type="button"

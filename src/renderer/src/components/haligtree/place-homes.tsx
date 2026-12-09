@@ -1,7 +1,7 @@
 import { chime } from '@/lib/sound'
 import { haligtree, type Settings } from '@/lib/haligtree'
 import { inOrder } from '@/lib/place-order'
-import { LIBRARY, OFF_SIDEBAR, FOOT, SECTIONS, SIDE_GROUPS, type Place } from './places'
+import { LIBRARY, OFF_SIDEBAR, FOOT, SECTIONS, SIDE_GROUPS, SHAPE, showGroup, showWords, type Place } from './places'
 import { toast } from './ui'
 import type { MenuItem } from './row-menu'
 import type { Places } from './carry'
@@ -52,6 +52,8 @@ const NOTES_TOP = ['articles']
 const NOTES_SIDEBAR = ['pinned']
 /** Notes first's own icons, once its tabs: in the ribbon whatever the sidebar shows, as the tabs were. */
 export const NOTES_ICONS = ['media', 'recent', 'tags']
+/** Those of them that are pages (Recent is a list, switched as Favorites is). */
+const NOTES_PAGES = NOTES_ICONS.filter((id) => !isGroup(id))
 export const lookHome = (look: Look, id: string): Home =>
   look !== 'notes' ? 'sidebar' : NOTES_TOP.includes(id) ? 'top' : NOTES_SIDEBAR.includes(id) ? 'sidebar' : 'ribbon'
 
@@ -109,13 +111,42 @@ export function moveItems(settings: Settings | null, place: Place): MenuItem[] {
   ))
 }
 
+/**
+ * A place's right-click line to hide it, wherever it lives: the same as its switch in "Customize sidebar…", so it is
+ * gone from the ribbon, the sidebar or the top alike, and G with its letter or ⌘K still opens it. Home stays, and so
+ * does the last page shown, as their switches do; Library is no page of its own (its pages each have a switch).
+ */
+export function hideItem(settings: Settings | null, place: Place): MenuItem {
+  if (place.id === LIBRARY.id || place.id === 'home') return null
+  const group = isGroup(place.id)
+  if (!group && (settings?.sidebarShown ?? SHAPE).length <= 1) return null
+  return { label: `Hide from ${WHERE[homeOf(settings, place.id)]}`, id: 'hide-place', run: () => void hidePlace(place) }
+}
+
+/** A place switched off, said with how to reach it still, with Undo. */
+async function hidePlace(place: Place): Promise<void> {
+  const said = showWords(place, true).said
+  if (isGroup(place.id)) {
+    const was = await showGroup(place.id, false)
+    return void toast(said, () => void haligtree.setSettings({ sidebarGroupsOff: was }).then(() => chime('on')))
+  }
+  const was = (await haligtree.settings()).sidebarShown ?? SHAPE
+  chime('off')
+  await haligtree.setSettings({ sidebarShown: was.filter((one) => one !== place.id) })
+  toast(said, () => void haligtree.setSettings({ sidebarShown: was }).then(() => chime('on')))
+}
+
 /** A look picked: every place to its home in it, the places moved by hand let go of; said, with Undo (`quiet`: not said, as in the welcome, where “Skip this step” puts it back). */
 export async function pickLook(look: Look, quiet = false): Promise<void> {
   const settings = await haligtree.settings()
-  const was = { sidebarLook: lookOf(settings), placeHomes: settings.placeHomes ?? {}, ribbonOrder: settings.ribbonOrder ?? [], topOrder: settings.topOrder ?? [], thoughtBar: settings.thoughtBar !== false, noteOffers: settings.noteOffers !== false }
+  const shown = settings.sidebarShown ?? SHAPE
+  const was = { sidebarLook: lookOf(settings), placeHomes: settings.placeHomes ?? {}, ribbonOrder: settings.ribbonOrder ?? [], topOrder: settings.topOrder ?? [], thoughtBar: settings.thoughtBar !== false, noteOffers: settings.noteOffers !== false, sidebarShown: shown, sidebarGroupsOff: settings.sidebarGroupsOff ?? [] }
   chime('slide')
   // “Notes first” is the page alone: no bar for a thought at a note's foot, no offers under it. Either can be turned on again by hand.
-  await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes' })
+  // Its own icons (Files, Recent, Tags) are switched on with it, so the ribbon shows them and their switches in
+  // "Customize sidebar…" say so; a switch turned off later hides one from the ribbon as from anywhere (the owner, 8 Dec).
+  const icons = look === 'notes' ? { sidebarShown: [...new Set([...shown, ...NOTES_PAGES])], sidebarGroupsOff: was.sidebarGroupsOff.filter((id) => !NOTES_ICONS.includes(id)) } : {}
+  await haligtree.setSettings({ sidebarLook: look, placeHomes: {}, ribbonOrder: [], topOrder: [], thoughtBar: look !== 'notes', noteOffers: look !== 'notes', ...icons })
   if (!quiet) toast(`The sidebar looks like ${quoted(LOOKS.find((one) => one.id === look)!.label, 80)} now`, () => void haligtree.setSettings(was).then(() => chime('shift')))
 }
 
