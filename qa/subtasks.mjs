@@ -122,8 +122,9 @@ try {
   check('an empty description shows no block grip and opens no block menu; once written in, the grip is back', !gripOnBare && !blockMenu && gripOnWords, `grip on the empty line ${gripOnBare}, block menu ${blockMenu}, grip once written ${gripOnWords}`)
   // A new empty line under the written one (item 73, 8 Dec: between link cards it showed "Add a description: …", whose
   // second line ran over the card under it): the hint is for an empty description only, never one empty line in it.
-  await line.click(); await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.waitForTimeout(300)
-  const hintOnLine = await h.evaluate(() => [...document.querySelectorAll('.note-pane .ProseMirror p.is-empty')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""'))
+  // The caret is still at the end of "Passport" (the empty-line locator above no longer matches once it has words).
+  await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.waitForTimeout(300)
+  const hintOnLine = await h.evaluate(() => [...document.querySelectorAll('.ProseMirror p.is-empty')].map((one) => getComputedStyle(one, '::before').content).filter((one) => one && one !== 'none' && one !== '""'))
   check('an empty line under written words shows no description hint', hintOnLine.length === 0, JSON.stringify(hintOnLine))
   await h.keyboard.press('Backspace')
 

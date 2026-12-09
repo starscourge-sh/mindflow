@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useEditorDom } from '@/lib/editor-dom'
 import type { Editor } from "@tiptap/react"
@@ -102,6 +102,12 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   // The pill the pane's foot was last told of: a pill put away (words picked) or drawn anew is taken back out of it.
   const told = useRef<HTMLSpanElement | null>(null)
   const [clear, setClear] = useState(false)
+  // One ref for its life: a new one each render was called with null and the pill again on every render, and the
+  // null took the pill back out of the foot's hole each time it was shown (its showing is a render).
+  const hold = useCallback((node: HTMLSpanElement | null) => {
+    pill.current = node
+    if (!node && told.current) (clearOfFoot(told.current, false), (told.current = null))
+  }, [])
   const dom = useEditorDom(editor)
   const again = useRef<() => void>(() => {})
   useEffect(() => {
@@ -171,10 +177,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
 
   return (
     <span
-      ref={(node) => {
-        pill.current = node
-        if (!node && told.current) (clearOfFoot(told.current, false), (told.current = null))
-      }}
+      ref={hold}
       data-clear={clear || undefined}
       // Centred under the page on a soft pill, the way Raycast Notes shows it.
       // Never under the pane's soft foot (blur-edge.tsx), whose blur read the mode word as a ghost of itself (the

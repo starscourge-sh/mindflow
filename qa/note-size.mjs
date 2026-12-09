@@ -2,7 +2,8 @@
 // words, and pointing at them, a click or ⇧⌘W shows one card with the rest. On a COPY of a book (QA_DATA), never the
 // book itself, its largest open note and a short one:
 //
-//   QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/note-size.mjs
+//   qa/run-one.sh out-gate note-size+book QA_PART=look     (a copy of qa/local.noindex/book-master, the real-sized book)
+//   qa/run-one.sh out-gate note-size QA_PART=look          (a copy of the seeded sandbox)
 //
 // QA_PART=counts (the default): the bar and the card against the note as the editor holds it (the stored note read by the app's own schema; its words against the stored copy's, and where the two part said)
 // and the count as it was read before (the whole note's words at once), typing changing them, the pill under the last
@@ -23,7 +24,8 @@ if (!root) throw new Error('QA_DATA must be a copy of a book')
 const PART = process.env.QA_PART ?? 'counts'
 const SHOTS = process.env.QA_SHOTS ?? '/private/tmp/claude-501/-Users-starscourge-Documents-forge-mindflow/5b575690-5d8d-4c00-8355-6cbcae36c52e/scratchpad/u1-shots'
 const shelf = existsSync(join(root, 'books.json')) ? JSON.parse(readFileSync(join(root, 'books.json'), 'utf8')) : null
-const file = shelf?.last && shelf.last !== 'default' ? join(root, 'books', shelf.last, 'haligtree.db') : join(root, 'haligtree.db')
+// A shelf of books (run-one.sh note-size+book), one book, or the seeded sandbox (run-one.sh note-size: its book is in sandbox/).
+const file = shelf?.last && shelf.last !== 'default' ? join(root, 'books', shelf.last, 'haligtree.db') : [join(root, 'haligtree.db'), join(root, 'sandbox', 'haligtree.db')].find(existsSync) ?? join(root, 'haligtree.db')
 const db = new DatabaseSync(file, { readOnly: true })
 const largest = db.prepare("select id from captures where status = 'open' and kind = 'note' and body is not null order by length(body) desc limit 1").get()
 const short = db.prepare("select id from captures where status = 'open' and kind = 'note' and body is not null and length(body) between 1500 and 4000 order by id limit 1").get()

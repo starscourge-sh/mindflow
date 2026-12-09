@@ -80,7 +80,9 @@ try {
       if (!one) { check(`${kind} gem: one is in the sandbox`, false, ''); continue }
       await c.send('nugget', one.id); await h.waitForTimeout(1600)
       const gap = await footGap()
-      check(`a ${kind} gem's page, ${label}: "Why I kept this" within 32px of its last line`, gap && gap.gap >= 0 && gap.gap <= 32, JSON.stringify(gap))
+      // Its room to write (7 Dec, the owner: "the area available to add to the note to be obvious") is the editor's
+      // own, up to five lines under the title (main.css, the room under a short note): from the editor's foot, not its last line.
+      check(`a ${kind} gem's page, ${label}: "Why I kept this" within 32px of the editor's room`, gap && gap.why - gap.pm.bottom >= 0 && gap.why - gap.pm.bottom <= 32 && gap.gap <= 5 * 32 + 32, JSON.stringify(gap))
     }
   }
   await c.size(1400, 900)
