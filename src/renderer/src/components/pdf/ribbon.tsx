@@ -7,6 +7,7 @@ import { call } from '@/lib/haligtree'
 import { detent } from '@/lib/haptics'
 import { HUES, hueName, hueVar, type Hue } from '@/lib/books'
 import { Swatch } from '@/components/haligtree/row-menu'
+import { clearOfFoot } from '@/components/haligtree/blur-edge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 /** The paint for a ribbon in a hue (pdf.css [data-ribbon-hue]): its own deep red when it has none. */
@@ -777,6 +778,11 @@ export function ReadOnLine({ words, onGo, onClose }: { words: string | null; onG
   const lift = useMotionValue(0)
   useEffect(() => {
     if (!words) return void lift.set(0)
+    // Sharp over the pane's soft foot wherever it glides to (blur-edge.tsx clearOfFoot), as Tasks' bar is.
+    const el = line.current
+    const hole = (): void => clearOfFoot(el, true)
+    const moved = lift.on('change', hole)
+    hole()
     let frame = 0
     const place = (): void => {
       frame = 0
@@ -799,10 +805,14 @@ export function ReadOnLine({ words, onGo, onClose }: { words: string | null; onG
     notices.observe(document.body, { childList: true, subtree: true })
     window.addEventListener('resize', soon)
     soon()
+    window.addEventListener('resize', hole)
     return () => {
       cancelAnimationFrame(frame)
       notices.disconnect()
       window.removeEventListener('resize', soon)
+      window.removeEventListener('resize', hole)
+      moved()
+      clearOfFoot(el, false)
     }
   }, [words, lift])
   return (

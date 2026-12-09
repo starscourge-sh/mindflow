@@ -83,6 +83,62 @@ export function useClearOfFoot(ref: RefObject<HTMLElement | null>): void {
   }, [ref])
 }
 
+/** What floats at each pane's foot and is to stay sharp over it, each by where it stands now. */
+const clear = new WeakMap<HTMLElement, Map<Element, { left: number; top: number; right: number; bottom: number }>>()
+const cutHole = (card: HTMLElement): void => {
+  const foot = card.querySelector<HTMLElement>(':scope > [data-pane-foot]')
+  if (!foot) return
+  const all = [...(clear.get(card)?.values() ?? [])].filter((one) => one.right > one.left && one.bottom > one.top)
+  if (!all.length) return void (foot.style.removeProperty('--mf-hole-at'), foot.style.removeProperty('--mf-hole-size'))
+  const f = foot.getBoundingClientRect()
+  const left = Math.min(...all.map((one) => one.left))
+  const top = Math.min(...all.map((one) => one.top))
+  const right = Math.max(...all.map((one) => one.right))
+  const bottom = Math.max(...all.map((one) => one.bottom))
+  foot.style.setProperty('--mf-hole-at', `${Math.round(left - f.left)}px ${Math.round(top - f.top)}px`)
+  foot.style.setProperty('--mf-hole-size', `${Math.round(right - left)}px ${Math.round(bottom - top)}px`)
+}
+
+/**
+ * Something floating at a pane's foot that stays sharp over the pane's soft foot (PaneFoot): a note's word count and
+ * Vim's mode word, the find bar, "Top", the reader's read-aloud player and its "You read on" line. The page is a layer of its own
+ * (its settle's transform), so no z-index inside it reaches over the foot; instead the foot leaves out the place where
+ * the thing stands, its blur and its wash both (the owner, 8 Dec: "why doesnt it avoid blur like [the Tasks bar]").
+ * Told again whenever it may have moved (`at` false: it is gone, or there is words under it and it is put away).
+ */
+export function clearOfFoot(el: Element | null, at: boolean, /** Room left round it, where only bare page is (a pill shown only there). */ room = 0): void {
+  const card = el?.closest<HTMLElement>('[data-pane-card]')
+  if (!el || !card) return
+  const map = clear.get(card) ?? new Map<Element, { left: number; top: number; right: number; bottom: number }>()
+  clear.set(card, map)
+  const r = el.getBoundingClientRect()
+  if (at && r.width && r.height) map.set(el, { left: r.left - room, top: r.top - room, right: r.right + room, bottom: r.bottom + room })
+  else if (at) map.delete(el)
+  else if (!map.delete(el)) return
+  cutHole(card)
+}
+
+/**
+ * `clearOfFoot` for a thing that stands still in its pane while `on`: told as it comes, as it or its pane changes size,
+ * and as it goes.
+ */
+export function useClearOfFootHole(ref: RefObject<HTMLElement | null>, on = true): void {
+  useLayoutEffect(() => {
+    const el = ref.current
+    const card = el?.closest<HTMLElement>('[data-pane-card]')
+    if (!on || !el || !card) return
+    const tell = (): void => clearOfFoot(el, true)
+    const watch = new ResizeObserver(tell)
+    watch.observe(el)
+    watch.observe(card)
+    // Its entrance (a rise of a few px, its own or its holder's) ended: told where it came to rest.
+    const holder = el.parentElement ?? el
+    holder.addEventListener('animationend', tell)
+    holder.addEventListener('transitionend', tell)
+    return () => (watch.disconnect(), holder.removeEventListener('animationend', tell), holder.removeEventListener('transitionend', tell), clearOfFoot(el, false))
+  }, [ref, on])
+}
+
 /**
  * The pane's own foot: lists, grids and pages that run on under the window's foot blur out there, as a note's words
  * do under its bar, instead of stopping at a hard edge. Two light layers over the last 2.5rem, never moving (it sits

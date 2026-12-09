@@ -4874,11 +4874,32 @@ textarea[data-talking]::selection {
   /* Never under a panel docked at the pane's side (useClearOfFoot, blur-edge.tsx): it stops at the panel's edge. */
   inset-inline: var(--mf-foot-left, 0px) var(--mf-foot-right, 0px);
   height: 2.5rem;
+  background: none;
+  /* Where something floats at the foot (a note's word count, the find bar: clearOfFoot, blur-edge.tsx), the foot
+     leaves it out, blur and wash: the page is a layer of its own, and nothing in it reaches over the foot to stay
+     sharp. A hole of no size leaves the foot whole. Each layer's mask: its own fade, less the hole. Never a mask on
+     the foot itself, under which its blur would see nothing. */
+  --mf-hole-at: 0px 0px;
+  --mf-hole-size: 0px 0px;
+  --mf-hole-masks: linear-gradient(#000, #000), linear-gradient(#000, #000);
+}
+.mf-blur-edge.mf-blur-foot::before,
+.mf-blur-edge.mf-blur-foot > span {
+  mask-size: 100% 100%, var(--mf-hole-size), 100% 100%;
+  mask-position: 0 0, var(--mf-hole-at), 0 0;
+  mask-repeat: no-repeat;
+  mask-composite: intersect, exclude, add;
+}
+.mf-blur-edge.mf-blur-foot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: linear-gradient(to top, color-mix(in oklab, var(--background) 70%, transparent), color-mix(in oklab, var(--background) 25%, transparent) 45%, transparent);
+  mask-image: linear-gradient(#000, #000), var(--mf-hole-masks);
 }
 @media (prefers-reduced-transparency: no-preference) {
-  .mf-blur-edge.mf-blur-foot > span:nth-child(1) { backdrop-filter: blur(1.5px); mask-image: linear-gradient(to top, black 0%, black 30%, transparent 100%); }
-  .mf-blur-edge.mf-blur-foot > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%); }
+  .mf-blur-edge.mf-blur-foot > span:nth-child(1) { backdrop-filter: blur(1.5px); mask-image: linear-gradient(to top, black 0%, black 30%, transparent 100%), var(--mf-hole-masks); }
+  .mf-blur-edge.mf-blur-foot > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%), var(--mf-hole-masks); }
 }
 [data-own-foot] > .mf-blur-foot { display: none; }
 /* Its room: a page's last row scrolls clear of it. With "New" floating every page keeps New's taller room

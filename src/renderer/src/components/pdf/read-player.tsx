@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react'
 import { FLOAT } from '@/lib/float'
 import { num } from '../../../../main/dates'
 import { chime } from '@/lib/sound'
 import { RATES, leftAt, pauseReadOn, rateReadOn, readOn, skipReadOn, stopReadOn, useReadOn, type ReadSource } from '@/lib/read-on'
 import { Tip } from '@/components/haligtree/ui'
+import { useClearOfFootHole } from '@/components/haligtree/blur-edge'
 
 /**
  * The small player while a book or article is read on and on (lib/read-on.ts): a part back, pause, a part on, the
@@ -15,6 +16,9 @@ export function ReadPlayer(): React.JSX.Element | null {
   const read = useReadOn()
   // The reader closed: so is the voice (where it was is kept).
   useEffect(() => () => stopReadOn(), [])
+  // Sharp over the pane's soft foot (blur-edge.tsx), as Tasks' bar is.
+  const pill = useRef<HTMLDivElement>(null)
+  useClearOfFootHole(pill, read.playing)
   if (!read.playing) return null
   const icon = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.08]'
   return (
@@ -25,7 +29,7 @@ export function ReadPlayer(): React.JSX.Element | null {
           <button type="button" className="cursor-pointer font-medium underline underline-offset-2" onClick={() => (chime('open'), void window.api.haligtree('voices:get'))}>Get voices…</button>
         </p>
       )}
-      <div className={`${FLOAT} pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1`} role="group" aria-label="Reading aloud">
+      <div ref={pill} className={`${FLOAT} pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1`} role="group" aria-label="Reading aloud">
         <Tip label="A part back"><button type="button" data-read-back aria-label="A part back" className={icon} onClick={() => (chime('tap'), skipReadOn(-1))}><SkipBack className="size-4" /></button></Tip>
         <Tip label={read.paused ? 'Go on' : 'Pause'}>
           <button type="button" data-read-pause aria-label={read.paused ? 'Go on' : 'Pause'} className={icon} onClick={() => (chime(read.paused ? 'on' : 'off'), pauseReadOn())}>

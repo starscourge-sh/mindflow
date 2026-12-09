@@ -10,6 +10,7 @@ import { Check, ChevronRight, CircleX, Tag as TagMark, type LucideIcon } from 'l
 import { AliveIcon } from '@/components/ui/alive-icon'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
+import { clearOfFoot } from './blur-edge'
 import { byKeys, EASE, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { stepTap } from '@/lib/haptics'
 import { detent, slotTicker } from '@/lib/proximity'
@@ -2443,6 +2444,16 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
   // In a narrow column (the list beside a note) the arrow alone: two "Top"s side by side read as one word said twice (11 Nov).
   const [narrow, setNarrow] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
+  // Sharp over the pane's soft foot once it has risen into place, as Tasks' bar is (blur-edge.tsx clearOfFoot).
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const el = button.current
+    if (!shown || !el || !strip.current) return void clearOfFoot(el, false)
+    // The pane made wider or narrower moves it along its foot: told again.
+    const watch = new ResizeObserver(() => clearOfFoot(el, true))
+    watch.observe(strip.current)
+    return () => (watch.disconnect(), clearOfFoot(el, false))
+  }, [shown])
   const [lift, setLift] = useState(0)
   useEffect(() => {
     const box = target
@@ -2479,8 +2490,10 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
     <AnimatePresence>
       {shown && (
         <motion.button
+          ref={button}
           type="button"
           aria-label="Back to top"
+          onAnimationComplete={() => shown && clearOfFoot(button.current, true)}
         
           // It shows mid-scroll, so the whole transform is animated, off the
           // main thread; it grows from its own corner, and goes quicker than it came.

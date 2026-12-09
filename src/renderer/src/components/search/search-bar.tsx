@@ -5,6 +5,7 @@ import { cue } from "@/lib/cues"
 import { scrollerOf, sentElsewhere } from "@/lib/note-place"
 import { Roll } from "@/lib/roll"
 import { ChevronDown, ChevronRight, ChevronUp, X } from "@/components/ui/icons"
+import { useClearOfFootHole } from "@/components/haligtree/blur-edge"
 
 /**
  * A small find bar: term, match count, prev/next, close, and replace folded
@@ -26,6 +27,8 @@ export function SearchBar({ editor, open, onOpen, onClose }: SearchBarProps): Re
   const replaceRef = useRef<HTMLInputElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [replacing, setReplacing] = useState(false)
+  // Open at the note's foot, it stays sharp over the pane's soft foot, as Tasks' bar does (the owner, 8 Dec).
+  useClearOfFootHole(barRef, open)
 
   const counts = useEditorState({
     editor,

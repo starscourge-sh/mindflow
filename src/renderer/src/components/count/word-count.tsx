@@ -7,6 +7,7 @@ import { num } from '../../../../main/dates'
 import { useFormatBarShown } from '@/components/selection/selection-menu'
 import { shown, sizeOf, wordsIn, type Size } from '@/lib/note-size'
 import { vimPluginKey } from '@/extensions/vim-mode'
+import { clearOfFoot } from '@/components/haligtree/blur-edge'
 
 /**
  * The whole note's size (lib/note-size.ts: lines, words, characters and the rest), counted again on each change from
@@ -98,24 +99,35 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   // end of a long note scrolled down, or anywhere in a short one. Over words
   // or a picture it steps aside.
   const pill = useRef<HTMLSpanElement>(null)
+  // The pill the pane's foot was last told of: a pill put away (words picked) or drawn anew is taken back out of it.
+  const told = useRef<HTMLSpanElement | null>(null)
   const [clear, setClear] = useState(false)
   const dom = useEditorDom(editor)
   const again = useRef<() => void>(() => {})
   useEffect(() => {
     if (!dom || !shows) return
     let frame = 0
+    // Shown, it stays sharp over the pane's soft foot, which leaves out where it stands (blur-edge.tsx clearOfFoot).
+    const tell = (now: boolean): void => {
+      setClear(now)
+      const el = pill.current
+      if (told.current && told.current !== el) clearOfFoot(told.current, false)
+      told.current = el
+      // With room round it: it shows only over bare page, and the page's settle as it opens moves it a few px.
+      clearOfFoot(el, now, 8)
+    }
     const look = (): void => {
       frame = 0
       const at = pill.current?.getBoundingClientRect()
-      if (!at) return setClear(false)
+      if (!at) return tell(false)
       // The cheap test first, from where the words end: still below the pill (all through a long note), words are
       // under it and nothing more is asked. Whatever the page puts after the words (its mentions) counts as words too.
       let end = dom.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dom).paddingBottom || "0")
       for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount) end = Math.max(end, next.getBoundingClientRect().bottom)
-      if (end > at.top - 4) return setClear(false)
+      if (end > at.top - 4) return tell(false)
       // Past the last line, nothing else drawn there either (Related cards under a note): whatever sits under its
       // two ends and middle must be bare page. Only here is the page asked what is under a point.
-      setClear([at.left + 2, at.left + at.width / 2, at.right - 2].every((x) => {
+      tell([at.left + 2, at.left + at.width / 2, at.right - 2].every((x) => {
         const under = document.elementsFromPoint(x, at.top + at.height / 2).find((el) => el !== pill.current)
         return !under?.closest('p, h1, h2, h3, h4, li, img, figure, button, a, input, textarea, [role="button"], [data-row]')
       }))
@@ -134,11 +146,15 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     // The mentions arrive after the words, and fold open and shut.
     const grows = new ResizeObserver(check)
     for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) grows.observe(next)
+    // The pane made wider or narrower (a split's divider) moves the pill: the foot's hole follows it.
+    grows.observe(dom)
     document.addEventListener("scroll", scrolled, { capture: true, passive: true })
     window.addEventListener("resize", check)
     return () => {
       again.current = () => {}
       cancelAnimationFrame(frame)
+      clearOfFoot(told.current, false)
+      told.current = null
       grows.disconnect()
       document.removeEventListener("scroll", scrolled, { capture: true })
       window.removeEventListener("resize", check)
@@ -155,11 +171,15 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
 
   return (
     <span
-      ref={pill}
+      ref={(node) => {
+        pill.current = node
+        if (!node && told.current) (clearOfFoot(told.current, false), (told.current = null))
+      }}
       data-clear={clear || undefined}
       // Centred under the page on a soft pill, the way Raycast Notes shows it.
-      // Over the pane's soft foot (z 5, blur-edge.tsx), never under it: under it the mode word read blurred, a ghost of
-      // itself (the owner, 6 Dec: "theres that bug again").
+      // Never under the pane's soft foot (blur-edge.tsx), whose blur read the mode word as a ghost of itself (the
+      // owner, 6 Dec: "theres that bug again"; 8 Dec): no z-index in the page reaches over it, so the foot leaves the
+      // pill's place out (clearOfFoot, above).
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
       className={`tiptap-word-count pointer-events-none absolute bottom-2 z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))] text-muted-foreground'}`}>
