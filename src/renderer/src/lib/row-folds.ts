@@ -15,15 +15,43 @@ export const FOLD_MS = 240
  */
 export const FOLD_EASING = 'cubic-bezier(0.42, 0, 0.58, 1)'
 
+/**
+ * Said on a row whose place starts to fold or open, bubbling to the lists round it, with the motion's end: the tree
+ * lines beside a task's subtasks (branches.tsx) follow the rows frame by frame until then. The list keeps its height
+ * through a fold, so no size watch hears the rows move: the lines stood at full height while the rows shut, and were
+ * left behind under the folded task (the owner, 8 Dec: "the skeleton ribs are left behind").
+ */
+export const ROWS_MOVING = 'mf-rows-moving'
+const say = (box: HTMLElement, runs: Animation[]): void => {
+  const done = Promise.all(runs.map((one) => one.finished.catch(() => undefined))).then(() => undefined)
+  box.dispatchEvent(new CustomEvent<Promise<void>>(ROWS_MOVING, { bubbles: true, detail: done }))
+}
+
 /** The box that holds a row's place: a long list's own box round it (ui.tsx VirtualList), its sliver of room under it too. */
 export const placeOf = (row: HTMLElement): HTMLElement => (row.parentElement?.hasAttribute('data-index') ? row.parentElement : row)
 
-const open = (box: HTMLElement): Keyframe => ({ height: `${box.offsetHeight}px`, paddingBottom: getComputedStyle(box).paddingBottom, opacity: 1, overflow: 'hidden' })
-const shut: Keyframe = { height: '0px', paddingBottom: '0px', opacity: 0, overflow: 'hidden' }
+const open = (box: HTMLElement): Keyframe => ({ height: `${box.offsetHeight}px`, paddingBottom: getComputedStyle(box).paddingBottom, opacity: 1 })
+const shut: Keyframe = { height: '0px', paddingBottom: '0px', opacity: 0 }
+
+/**
+ * The place clips what is in it while it moves, and lets go once the motion is over or taken back. Overflow is not set
+ * by an animation's frames, so a row's words ran out of their closing place: shutting, the subtasks squashed into
+ * overlapping lines; opening, they were drawn whole over the part below while their place grew (the owner, 8 Dec).
+ */
+const clipWhile = (box: HTMLElement, run: Animation, until: 'finish' | 'cancel'): Animation => {
+  box.style.overflow = 'clip'
+  const free = (): void => void box.style.removeProperty('overflow')
+  run.addEventListener('cancel', free, { once: true })
+  if (until === 'finish') run.addEventListener('finish', free, { once: true })
+  return run
+}
 
 /** One place closed and held shut until the animation is cancelled; `glide` false: shut at once (a row drawn already shut). */
-export const shutPlace = (box: HTMLElement, glide = true): Animation =>
-  box.animate([open(box), shut], { duration: glide && !still() ? FOLD_MS : 0, easing: FOLD_EASING, fill: 'forwards' })
+export const shutPlace = (box: HTMLElement, glide = true): Animation => {
+  const run = clipWhile(box, box.animate([open(box), shut], { duration: glide && !still() ? FOLD_MS : 0, easing: FOLD_EASING, fill: 'forwards' }), 'cancel')
+  say(box, [run])
+  return run
+}
 
 /** Rows fold shut, then `then` takes them out of the list in the same frame they finish. With motion off, at once. */
 export function shutRows(rows: HTMLElement[], then: () => void): void {
@@ -38,6 +66,8 @@ export function shutRows(rows: HTMLElement[], then: () => void): void {
 
 /** Rows just drawn (or let go of a shut place) open out from nothing to their own height. */
 export function openRows(rows: HTMLElement[]): void {
-  if (still()) return
-  for (const box of rows.map(placeOf)) box.animate([shut, open(box)], { duration: FOLD_MS, easing: FOLD_EASING })
+  if (still() || !rows.length) return
+  const boxes = rows.map(placeOf)
+  const runs = boxes.map((box) => clipWhile(box, box.animate([shut, open(box)], { duration: FOLD_MS, easing: FOLD_EASING }), 'finish'))
+  say(boxes[0], runs)
 }

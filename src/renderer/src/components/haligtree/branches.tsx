@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { EASE, byKeys } from '@/lib/motion'
+import { ROWS_MOVING } from '@/lib/row-folds'
 
 // Drawn in the list's own left padding, so no row moves: the trunk a few px
 // left of the rows' edge, each branch curving off it and ending a pixel short of its row, so a lit row's highlight
@@ -58,7 +59,11 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
       const mid = (row: HTMLElement): number => {
         const first = row.matches('[data-side-row]') ? row : row.querySelector<HTMLElement>('[data-side-row]') ?? row
         const r = first.getBoundingClientRect()
-        return Math.round(r.top - frame.top + (row.dataset.twigTop ? Number(row.dataset.twigTop) : r.height / 2))
+        const y = r.top - frame.top + (row.dataset.twigTop ? Number(row.dataset.twigTop) : r.height / 2)
+        // A row whose place is folding shut (lib/row-folds.ts) is cut off at the place's foot: its twig goes no lower,
+        // so the line folds up with what is still seen of the row.
+        const place = row.closest<HTMLElement>('[data-index]')
+        return Math.round(place && rows.contains(place) ? Math.min(y, place.getBoundingClientRect().bottom - frame.top) : y)
       }
       // Its own rows: those it was told of; else its children, and the children of any joined part, in order.
       // Nothing hidden or lifted out of the flow gets a twig, nor a row's own branches under it (data-no-twig: a
@@ -114,7 +119,21 @@ export function Branches({ current = -1, bare, join, kids, rows: deep, reach, cl
     let frame = 0
     const moved = new MutationObserver(() => void (frame ||= requestAnimationFrame(() => ((frame = 0), measure()))))
     moved.observe(rows, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
-    return () => (watch.disconnect(), moved.disconnect(), cancelAnimationFrame(frame))
+    // Rows folding or opening in place (lib/row-folds.ts) while the list keeps its height: no size watch hears them, so
+    // the lines follow them each frame until the motion says it is over, then once more where they settled.
+    let following = 0
+    let gliding = 0
+    const follow = (): void => { measure(); following = gliding ? requestAnimationFrame(follow) : 0 }
+    const onMoving = (event: Event): void => {
+      gliding += 1
+      following ||= requestAnimationFrame(follow)
+      void (event as CustomEvent<Promise<void>>).detail.then(() => {
+        gliding -= 1
+        if (!gliding) requestAnimationFrame(measure)
+      })
+    }
+    rows.addEventListener(ROWS_MOVING, onMoving)
+    return () => (watch.disconnect(), moved.disconnect(), cancelAnimationFrame(frame), cancelAnimationFrame(following), (gliding = 0), rows.removeEventListener(ROWS_MOVING, onMoving))
   }, [join, bare, kids, deep, reach])
   const twig = (x: number, y: number, end: number): string => `M ${x} ${y - BEND} A ${BEND} ${BEND} 0 0 0 ${x + BEND} ${y} H ${Math.max(end, x + BEND)}`
   // The whole level in one path: its trunk, then each twig starting on it.
