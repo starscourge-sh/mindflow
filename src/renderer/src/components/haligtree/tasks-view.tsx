@@ -34,7 +34,7 @@ import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-r
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
 import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds } from '@/lib/tasks'
-import { dateIn, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
+import { dateIn, lengthApart, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
 import { short } from '@/lib/clock'
@@ -3667,7 +3667,14 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
                     onGraduate={(words) => graduate(words, index)}
-                    onWords={(words) => void (words !== kid.title && haligtree.saveTask(kid.id, { title: words }).then(() => quietly(() => void haligtree.saveTask(kid.id, { title: kid.title }))))}
+                    length={<TaskLength task={kid} />}
+                    // Its length said in its words ("~2h") is its length, as a task's is (the owner, 8 Dec, item 90).
+                    onWords={(words) => {
+                      if (words === kid.title) return
+                      const said = lengthApart(words)
+                      const patch = said.minutes === null ? { title: words } : { title: said.text, estimate: said.minutes }
+                      void haligtree.saveTask(kid.id, patch).then(() => quietly(() => void haligtree.saveTask(kid.id, { title: kid.title, estimate: kid.estimate })))
+                    }}
                     onSplit={(head, tail) => {
                       chime('tap')
                       const had = new Set(kids.map((one) => one.id))
@@ -3725,8 +3732,10 @@ const dueSaid = (read: ReadTask | null): string =>
   !read ? '' : read.due ? `due ${short(read.due, read.allDay)}` : read.deadline ? `due by ${short(read.deadline, !read.deadlineTimed)}` : ''
 
 /** One subtask: its tick, its words written straight into (their dates lit as a task's name lights them), its menu. */
-function Step({ item, index, count, onTick, onMove, onRemove, onGraduate, onWords, onSplit, onNext, onEmptied }: {
+function Step({ item, index, count, length, onTick, onMove, onRemove, onGraduate, onWords, onSplit, onNext, onEmptied }: {
   item: Subtask; index: number; count: number
+  /** Its length pill, as its row in the list wears it (TaskLength). */
+  length?: React.ReactNode
   onTick: () => void; onMove: (to: number, follow: boolean) => void; onRemove: () => void; onGraduate: (words: string) => void
   onWords: (words: string) => void; onSplit: (head: string, tail: string) => void; onNext: () => void; onEmptied: () => void
 }): React.JSX.Element {
@@ -3791,6 +3800,7 @@ function Step({ item, index, count, onTick, onMove, onRemove, onGraduate, onWord
             if (!kept) return setWords(item.text)
             onWords(kept)
           }} />
+        {length}
         <Tip label="Remove">
           <button type="button" aria-label={`Remove ${quoted(item.text, 80)}`} onClick={onRemove} className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground">
             <X className="size-3.5" />

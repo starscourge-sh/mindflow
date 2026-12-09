@@ -1670,6 +1670,18 @@ export function registerHaligtree(): void {
         and (select p.status from tasks p where p.id = tasks.step_of) in ('done', 'dropped');
       pragma user_version = 6`)
   }
+  // Subtasks written before their words were read for a length ("design gurus ~2h") kept "~2h" in their name, where a
+  // task shows it as its length pill: read out once, as a new subtask's is (lightKids; the owner, 8 Dec, item 90).
+  if (version < 7) {
+    const said = db.prepare("select id, title from tasks where step_of is not null and estimate is null and title like '%~%'").all() as { id: string; title: string }[]
+    const give = db.prepare('update tasks set title = ?, estimate = ? where id = ?')
+    // A plain loop, never a transaction of its own: a book's opening may already hold one (7 Dec, a nested transaction).
+    for (const one of said) {
+      const apart = lengthApart(one.title)
+      if (apart.minutes !== null) give.run(apart.text, apart.minutes, one.id)
+    }
+    db.exec('pragma user_version = 7')
+  }
   // Properties on any note (properties.ts): fields a change of kind hid come
   // back, decisions and experiments are Check backs, and a goal is made from
   // Goals only. Each reads only rows of the old shape, so every start is safe.
