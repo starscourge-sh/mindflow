@@ -543,7 +543,7 @@ html[data-overhang] .app-container {
 html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content {
   --mf-padding: 1rem 4.75rem 0.25rem;
 }
-html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain):has(> .tiptap-word-count) > .haligtree-editor-content {
+html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain):has(> :is(.tiptap-word-count, [data-count-room])) > .haligtree-editor-content {
   padding-bottom: 1.75rem;
 }
 /* The pill's height: its one line of writing (the editor's line, 1.6 times its words' size, which grow with “Text size”)

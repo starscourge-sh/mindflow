@@ -3,6 +3,9 @@
 // the "Add a thought…" bar's bottom within 24px of the pane's bottom, the thoughts just over it, never riding up under
 // two lines of words. A click in the empty room between the words and the foot puts the caret at the note's end, and
 // typing a new line there moves neither the bar nor the thoughts. In the long note the foot comes after the last line.
+// Then a Vim user (the owner, 9 Dec) opens a folder's page with a short tagged note filed in it open beside the list:
+// the note's footer band ("Related, by shared tags") stands where it stood when they click into the note, where Vim's
+// "Normal" showing took 40px of room under the band and dropped it back on leaving.
 //
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/foot-at-bottom.mjs
 import { checks } from './harness.mjs'
@@ -76,6 +79,31 @@ try {
   const two = await make('Two Lines', ['The first line of a short piece.', 'A second, and that is all for now'])
   const many = await make('Two Hundred Lines', Array.from({ length: 200 }, (_, n) => `Line ${n + 1}, read slowly.`))
   const twoNarrow = await make('Two Lines Narrow', ['The first line of a short piece.', 'A second, and that is all for now'])
+
+  // The owner's setup first, in the wide window: a folder's page, a short note tagged #work filed in it and opened
+  // from its list, three more #work notes for its footer to show, Vim on.
+  const folder = (await v('folders')).find((one) => one.name === 'Trips to write up')
+  const tagged = []
+  for (const body of ['Meanings of order types #work\n\nIf im using stock it means more\n\nMaybe document how', 'Devise a solution for sync #work', 'Given the ability to convert #work', 'A guest page of products #work'])
+    tagged.push(await h.evaluate((body) => window.api.captures.create({ kind: 'note', body, elapsedMs: 0 }), body))
+  await v('folders:file', [{ type: 'capture', id: tagged[0] }], folder.id)
+  await h.evaluate(() => { localStorage.setItem('vim', 'on'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'on' })) })
+  await h.locator(`[data-side-folder="${folder.id}"]`).click(); await wait(1200)
+  await h.locator('button[data-row]').first().click(); await wait(2000)
+  const band = () => h.evaluate(() => {
+    const foot = [...document.querySelectorAll('.note-pane [data-note-foot]')].find((one) => one.getBoundingClientRect().height > 0)
+    const r = foot?.getBoundingClientRect()
+    return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), vim: document.querySelector('.note-pane [data-vim-status]')?.textContent ?? '' } : null
+  })
+  const away = await band()
+  await h.locator(DOC).first().click(); await wait(600)
+  const held = await band()
+  await h.locator('button[data-row]').first().focus(); await wait(600)
+  const left = await band()
+  check('a Vim user clicking into a short filed note: its footer band stands still, held or not', !!away && !!held && held.vim === 'Normal' && held.top === away.top && held.bottom === away.bottom && left?.top === away.top, JSON.stringify({ away, held, left }))
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/foot-vim-held.png` })
+  await h.evaluate(() => localStorage.setItem('vim', 'off'))
+  await h.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'off' })))
 
   await short('wide', two)
   await long('wide', many)

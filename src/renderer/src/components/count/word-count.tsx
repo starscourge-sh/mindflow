@@ -88,12 +88,17 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   const picked = chosen === "whole" ? counts : chosen
   const barShown = useFormatBarShown()
   // Not in quick capture: its one line keeps its own end clear (main.css, [data-pill]).
-  const mode = useVimWord(BOX ? null : editor)
+  const { word: mode, on: vimOn } = useVimWord(BOX ? null : editor)
   // Nothing to count says nothing: an empty box stays empty. A short note needs no count under it either, in the box
   // or on a page: the count turns up once it is long.
   const counted = whole && !!counts && counts.words >= BOX_FROM
   // With Vim on, its mode is said here too, short note or long (the caret says it as well: a block in Normal).
   const shows = counted || !!mode
+  // The room under the last line (haligtree-editor.scss) is kept for as long as the pill could show, never only while
+  // it does: Vim's word shows only while the note has the keys, and its room taken then and given back on leaving
+  // moved a short note's footer 40px up and down with each click in and out (the owner, 9 Dec). Words picked, the
+  // pill steps aside for the picked count and the room stays too.
+  const room = counted || vimOn
 
   // Shown only where nothing is under it: past the last line, which is the
   // end of a long note scrolled down, or anywhere in a short one. Over words
@@ -170,9 +175,10 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   useEffect(() => again.current(), [counts])
 
   if (!editor || !counts) return null
+  const keep = room ? <span data-count-room hidden /> : null
   // While the format bar is up it is the one floating thing: the count waits.
-  if (picked && dom) return barShown ? null : <PickedCount dom={dom} words={picked.words} characters={picked.characters} />
-  if (!shows) return null
+  if (picked && dom) return <>{keep}{barShown ? null : <PickedCount dom={dom} words={picked.words} characters={picked.characters} />}</>
+  if (!shows) return keep
   const { words, characters } = counts
 
   return (
@@ -260,8 +266,10 @@ function PickedCount({ dom, words, characters }: { dom: HTMLElement; words: numb
  * Vim's mode in a word, or null with Vim off: said in the count's own pill at the note's foot, where it is never over
  * the words, a grip or a line number (17 Nov: "Insert" sat under line 1's grip, "Normal" over a line number).
  */
-function useVimWord(editor: Editor | null): string | null {
+function useVimWord(editor: Editor | null): { word: string | null; on: boolean } {
   const [word, setWord] = useState<string | null>(null)
+  // Vim on in this note, held or not: the pill's room is kept on that (WordCount), its word shown only while held.
+  const [on, setOn] = useState(false)
   useEffect(() => {
     if (!editor) return
     const read = (): void => {
@@ -270,6 +278,7 @@ function useVimWord(editor: Editor | null): string | null {
       // having put the caret there on its own (the Week's page, 27 Nov: "Insert" under "This week in notes").
       const next = !vim?.enabled || !editor.isFocused ? null : vim.mode === "insert" ? "Insert" : vim.mode === "visual" || vim.mode === "visualLine" ? "Visual" : "Normal"
       setWord((was) => (was === next ? was : next))
+      setOn(!!vim?.enabled)
     }
     read()
     editor.on("transaction", read)
@@ -277,5 +286,5 @@ function useVimWord(editor: Editor | null): string | null {
     editor.on("blur", read)
     return () => void (editor.off("transaction", read), editor.off("focus", read), editor.off("blur", read))
   }, [editor])
-  return word
+  return { word, on: !!editor && on }
 }
