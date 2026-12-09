@@ -167,13 +167,15 @@
 /* =====================
      PLACEHOLDER
      ===================== */
-.tiptap.ProseMirror .is-empty[data-placeholder]:has(
+/* An empty line inside written words has no hint (haligtree-editor.tsx gives it none, an empty data-placeholder):
+   the hint is the whole editor's, so these rules ask for one with words, and the line keeps its own height. */
+.tiptap.ProseMirror .is-empty[data-placeholder]:not([data-placeholder=""]):has(
     > .ProseMirror-trailingBreak:only-child
   )::before {
   content: attr(data-placeholder);
 }
 
-.tiptap.ProseMirror .is-empty[data-placeholder]:has(
+.tiptap.ProseMirror .is-empty[data-placeholder]:not([data-placeholder=""]):has(
     > .ProseMirror-trailingBreak:only-child
   ):before {
   pointer-events: none;
@@ -185,7 +187,7 @@
   right: 0;
 }
 
-.tiptap.ProseMirror .is-empty[data-placeholder]:has(> .ProseMirror-trailingBreak):before {
+.tiptap.ProseMirror .is-empty[data-placeholder]:not([data-placeholder=""]):has(> .ProseMirror-trailingBreak):before {
   color: var(--placeholder-color);
 }
 

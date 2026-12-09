@@ -1827,7 +1827,10 @@ function Surface({
       // The prompt used to be a `content:` string in a vendored stylesheet,
       // where it could not be changed from code or translated.
       // The line under a gem's quote says where your words go, with the caret in it or not (BodyHint): one hint, never two.
-      Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : placeholder) }),
+      // Otherwise the hint is the whole editor's, shown only while it is empty: an empty line between written ones has
+      // none (the owner, 8 Dec: a task's "Add a description: …" on the empty line between two link cards, its second
+      // line running over the card under it). None is said as an empty attribute, which the hint's rules pass over.
+      Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : one.isEmpty ? placeholder : "") }),
       BodyHint.configure({ hint: () => bodyHintRef.current ?? null }),
       // Pasting a YouTube link embeds it; `/` is the deliberate way in.
       ...(slash ? [SlashCommand.configure({ render: slashRenderer, items: slashItems, more: slashMedia })] : []),
