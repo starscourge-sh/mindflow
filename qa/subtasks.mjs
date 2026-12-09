@@ -236,23 +236,28 @@ try {
   // 91: the task's right-click menu open, a press inside it moved down: nothing under it is carried. Then a press on a
   // row while the menu is open only closes it.
   await h.locator(`${tripRow} [data-title]`).click({ button: 'right' }); await h.waitForTimeout(400)
-  const menu = await h.locator('[role="menu"]').first().boundingBox()
-  await h.mouse.move(menu.x + menu.width / 2, menu.y + 3); await h.mouse.down()
-  await h.mouse.move(menu.x + menu.width / 2, menu.y + 63, { steps: 8 }); await h.waitForTimeout(250)
+  // Pressed and let go on an island's label: a part of the menu that is neither a line nor the gap between lines, so
+  // the click it makes picks nothing (context-menu.tsx MenuScroll). Let go on the padding, the lit line ran; with Esc
+  // first, the let-go landed on whatever lay under the closed menu and opened it.
+  const label = await h.locator('[role="menu"] [data-slot="context-menu-label"]').first().boundingBox()
+  const [lx, ly] = [label.x + 6, label.y + label.height / 2]
+  await h.mouse.move(lx, ly); await h.mouse.down()
+  await h.mouse.move(lx, ly + 60, { steps: 8 }); await h.waitForTimeout(250)
   const carriedInMenu = await h.evaluate(() => !!document.querySelector('[data-lifted]'))
-  // Put down with Esc first: let go on the menu's own padding is a click there, and a click between rows picks the
-  // lit row (context-menu.tsx MenuScroll), which ran a line of the menu and closed it, so the press below met no menu.
-  await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(300)
-  await h.locator(`${tripRow} [data-title]`).click({ button: 'right' }); await h.waitForTimeout(400)
-  const reopened = await h.locator('[role="menu"]').count()
+  await h.mouse.move(lx, ly, { steps: 4 }); await h.mouse.up(); await h.waitForTimeout(300)
+  // Still the list, its menu still open, for the press outside it.
+  const reopened = (await h.locator(tripRow).count()) === 1 ? await h.locator('[role="menu"]').count() : 0
   const other = await h.locator('[data-task-row]', { hasText: 'Book trains' }).locator('[data-title]').boundingBox()
   await h.mouse.move(other.x + 20, other.y + other.height / 2); await h.mouse.down()
   await h.mouse.move(other.x + 20, other.y + other.height / 2 + 50, { steps: 8 }); await h.waitForTimeout(250)
   const carriedOutside = await h.evaluate(() => !!document.querySelector('[data-lifted]'))
   await h.mouse.up(); await h.waitForTimeout(400)
   const menuLeft = await h.locator('[role="menu"]').count()
-  check('item 91: a press inside an open menu carries nothing; one outside it only closes it', !carriedInMenu && reopened > 0 && !carriedOutside && menuLeft === 0,
-    `in the menu ${carriedInMenu}, menu open for the press outside ${reopened}, outside ${carriedOutside}, menus left ${menuLeft}`)
+  // Only closed it: the list still there and nothing opened by the press.
+  const opened = await h.locator('[data-task-row][data-open]').count()
+  const listLeft = await h.locator(tripRow).count()
+  check('item 91: a press inside an open menu carries nothing; one outside it only closes it', !carriedInMenu && reopened > 0 && !carriedOutside && menuLeft === 0 && opened === 0 && listLeft === 1,
+    `in the menu ${carriedInMenu}, menu open for the press outside ${reopened}, outside ${carriedOutside}, menus left ${menuLeft}, opened ${opened}, list there ${listLeft}`)
   if ((await h.locator('[role="menu"]').count()) > 0) await h.keyboard.press('Escape')
 
   // 42, 49: the task's Priority choices, in its details beside it and in a narrow window: every word whole, each choice
