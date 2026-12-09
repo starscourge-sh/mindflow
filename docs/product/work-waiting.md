@@ -663,18 +663,18 @@ work) · **needs your OK** · **on ice**.
     and the place in the book follow, smaller and muted, close under it. Also "p. C": the book's own page label (a cover
     or front page) shown as if a page number; say it in words or leave it out.
 
-82. "i dont think these 2 work well together, something feels broken" (the owner, 8 Dec, 23:28, "Customize sidebar"
+82. **Done 9 Dec** (6291bfd60): a page's count is a plain number, an off one struck through; the popover is wider so names show whole. The top island cut off under the header as it scrolls was not found in the code: needs frames. "i dont think these 2 work well together, something feels broken" (the owner, 8 Dec, 23:28, "Customize sidebar"
     popover). Each row carries two grey boxes side by side: the G + letter keycaps and a faded count pill ("4", "5", "45",
     "0", "17"), the pill only on some rows, so the column of numbers comes and goes and reads like a third, broken keycap.
     Most likely the pair the owner means; confirm by looking. Same popover: the top island ("Goals") is cut off under
     the header as it scrolls, and "Week's p..." / "Month's p..." are cut short with room to spare.
 
-83. "and why isnt there a remove" (the owner, 8 Dec, 23:30, right-click on a ribbon icon). The menu offers "Open", "Open
+83. **Done 9 Dec** (13ed39dda): right-click on a ribbon or top icon, or the Tags heading, offers "Hide from the ribbon" (the top, the sidebar), with Undo; the notice says G and ⌘K still open it. "and why isnt there a remove" (the owner, 8 Dec, 23:30, right-click on a ribbon icon). The menu offers "Open", "Open
     in…", "Move to sidebar", "Move to top", but no way to take the place off the ribbon; hiding lives only in "Customize
     sidebar"'s switches (place-homes.tsx moveItems). Add "Hide" to the right-click of a place in the ribbon, the sidebar
     and the top, said with Undo, and still reachable by G and its letter or ⌘K, as a switched-off one is.
 
-84. "bug" (the owner, 8 Dec, 23:33, "Customize sidebar" with nearly every switch off). The ribbon still shows Files (the
+84. **Done 9 Dec** (13ed39dda): a switch turned off hides the place in the ribbon and at the top too; "Notes first" turns Files, Tags and Recent on. "bug" (the owner, 8 Dec, 23:33, "Customize sidebar" with nearly every switch off). The ribbon still shows Files (the
     picture icon) and Recent (the clock) though both are switched off; only Tags (#), still on, should be left. The
     switches hide a place from the sidebar but not from the ribbon. A switch must hide the place wherever it lives (ribbon,
     sidebar or top); sweep the top's tabs for the same. Pairs with 83 (a "Hide" on the right-click).
@@ -795,7 +795,7 @@ work) · **needs your OK** · **on ice**.
     own link (its link field, as from a pasted tweet); a link added as a block in the notes is not it. Choice to make:
     the first link in the notes becomes the row's pill when the task has none. Done 9 Dec: the first video, bookmark
     card or linked word in its notes is its row's pill (main NOTE_LINK), with no remove (the notes own it).
-101. Back does nothing after pressing the Bin in the sidebar's foot (the owner, 9 Dec: "now why dsnt back work? is it
+101. **Done 9 Dec** (1f9a3c724): from a pinned tab, the Bin opens in a new tab that remembers where it came from, so Back returns there. The other route (the Bin open in another tab) already worked in the code. Back does nothing after pressing the Bin in the sidebar's foot (the owner, 9 Dec: "now why dsnt back work? is it
     treating the bin as a different kind of tab?"). The Bin button goes to the Bin's own tab (opened once, kept),
     rather than moving the tab you are in, so that tab has no page before it to go back to. To decide: the Bin opens
     in the tab you are in, as a sidebar place does, so Back returns to Tasks.
@@ -804,7 +804,7 @@ work) · **needs your OK** · **on ice**.
     a temptation is to yield to it", Hal AI offered #ideas, #quest, #painters). #ideas fits anything, #quest has no
     tie to it, #painters is about the novel (Basil paints Dorian), not this line. Better none than weak ones: offer a
     tag only when the quote's own words or its source clearly earn it, and fewer than three when that is all there is.
-103. Back in your own book from the sandbox, the sandbox's theme stays on (the owner, 9 Dec: "when i go back to my
+103. **Done 9 Dec** (22e568bb2): leaving the sandbox hands your own look back to your book. Cause of the leak not confirmed; book switches already worked this way. Back in your own book from the sandbox, the sandbox's theme stays on (the owner, 9 Dec: "when i go back to my
     notes from sandbox, sandbox's theme is maintained"). Each book's look is its own; leaving the sandbox puts yours back.
 104. A ruler for "How long" (the owner, 9 Dec, with uiarc's Ruler slider: "should we try this"): a strip of ticks that
     slides under a fixed needle, with momentum, snapping and a rolling number. Asked, not yet decided.
@@ -855,6 +855,42 @@ work) · **needs your OK** · **on ice**.
     few pictures, each with its note's name, then a last tile that just says "+N" for the rest ("maybe we show the
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
+
+Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
+was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
+
+111. The page tabs' names cut off by their close button at 150% in a 900x700 window, dark: "Hon", "Tas", "Inb"; the
+    name's box 38px, the × over it. Should: the whole name, the × beside it. (shots/bug-tab-home.png)
+
+112. Tasks › Today at 150%, 900x700, dark: the Today / Upcoming / Later / Routines / All / Projects row is drawn over the
+    first task ("Return the briefcase to Marsellus", its title and "Late"), and "Projects" runs past the window (ends at
+    x 942 of 900, "Projec"). Should: the row above the tasks, inside the page, every word whole.
+    (shots/bug-today-tabs.png)
+
+113. Today says "16 to go" while the sidebar's Tasks count says 15 (100% light and 150% dark). Should: both count the
+    same tasks. (shots/bug-today-tabs.png)
+
+114. Search does not find a PDF highlight's words: highlight "The xylophone harvest is worth keeping." in a PDF, search
+    "xylophone harvest": "Nothing called that yet". The highlight is saved; the PDF's title is found. Should: Search
+    finds the highlighted sentence, in that PDF. (shots/bug-search-highlight.png)
+
+115. A note's right-click › "Turn into" › "Bulleted list" on a quote keeps the quote: the bullet sits inside the quote
+    bar, italics stay; Undo leaves a plain quote. Should: the quote becomes a bulleted list, bar and italics gone.
+    (shots/cf-quote-2.png)
+
+116. Journal's Day / Week / Month / Year switch at the foot covers the page at 150%, 900x700, dark: the end of a Week
+    line, the next week on Month (the 13 sticking out past it), a Year line. Should: it never covers words or the
+    calendar. (shots/jr-fit-monthpage-2.png)
+
+117. A task added with no day from Upcoming (or Routines) says "Added to Upcoming, with no day yet: put a day in the
+    words to date it", but it lands on Later under "No tag yet". Should: the notice names the list it is really on.
+    (shots/bug-undated-later-2.png)
+
+118. A task's right-click menu, "When": "Tomorr…" and "Next w…" cut off at 100% (Today, Upcoming, Routines, All; whole
+    on Later once, and at 150%). Should: every date pick whole. (shots/bug-menu-dates.png)
+
+119. "Customize sidebar…" › More: "Week's p…" and "Month's …" cut (82 and 87px needed, 70 given). Likely fixed 9 Dec by
+    item 82's wider popover (6291bfd60); check. (shots/bug-week-name.png)
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
