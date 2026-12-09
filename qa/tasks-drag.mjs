@@ -72,8 +72,20 @@ const rect = (sel) => h.evaluate((sel) => {
 // on the time of day (its practices fall due in the evening), and late at night the row sat under the window's bottom
 // edge, so the press landed on the frame and no carry began ("dragging":false on every right-edge line; the trace,
 // 13 Nov 22:22: "pointerdown b1 478,853 on div row:false" in an 860px window).
-const row = (title) => h.evaluate((title) => {
-  const el = [...document.querySelectorAll('[data-pane] [data-task-row] [data-row]')].find((one) => one.textContent.includes(title))
+// A long list draws only the rows near what is in sight (ui.tsx VirtualList): a row further down is not there until the
+// list is scrolled to it. Upcoming on a freshly made seed holds 11 dated tasks (one made on 5 Dec held 3), so "tidy the
+// desk" lay below the rows drawn and was looked for in vain. Scrolled down a screen at a time, at most 20, to find it.
+const row = (title) => h.evaluate(async (title) => {
+  const find = () => [...document.querySelectorAll('[data-pane] [data-task-row] [data-row]')].find((one) => one.textContent.includes(title))
+  let el = find()
+  const list = document.querySelector('[data-pane] [data-vlist]')
+  let box = list?.parentElement ?? null
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  for (let n = 0; !el && box && n < 20 && box.scrollTop + box.clientHeight < box.scrollHeight - 1; n++) {
+    box.scrollTop += box.clientHeight * 0.8
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    el = find()
+  }
   el?.scrollIntoView({ block: 'center' })
   const r = el?.getBoundingClientRect()
   return r && { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, left: r.left, right: r.right }
