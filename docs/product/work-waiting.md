@@ -825,6 +825,12 @@ work) · **needs your OK** · **on ice**.
     rope, in a dark-theme note above a YouTube bookmark). Find why it can't read that picture, and say the real cause
     if it truly can't.
 
+107. The whole app at a larger size (Settings' "Text and controls", 150%) looks "first draft low effort" (the owner,
+    9 Dec, with a screenshot of a note at 150%: "why is the ui looking terrible when zoomed in ... unnecessarily
+    large amounts of spacing between items"). Likely cause, found on the contents rail the same day: sizes set in px
+    stay small while the rem spacing round them grows. Sweep every view at 125% and 150% beside 100%, and fix each
+    px size that should scale. The contents rail is done (fixed 9 Dec).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

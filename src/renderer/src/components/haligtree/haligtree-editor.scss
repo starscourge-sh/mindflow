@@ -1070,7 +1070,9 @@
 // reference sets them (the owner, 9 Dec: "make the contents headings 13 px").
 .mf-rail .mf-rail-item .tiptap-toc-text {
   display: none;
-  font-size: 13px;
+  // In rem, as everything else, so it grows with the app's size; 13 px at 100% (the owner, 9 Dec: at 150% the words
+  // stayed small while the rows grew round them).
+  font-size: 0.765rem;
   line-height: 1.125rem;
   min-width: 0;
   overflow: hidden;

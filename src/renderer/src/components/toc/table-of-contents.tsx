@@ -7,6 +7,7 @@ import { cue } from "@/lib/cues"
 import { glideIntoView } from "@/lib/glide-into-view"
 import { Tree, treeOf } from "@/components/haligtree/branches"
 import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
+import { Rolling } from "@/components/haligtree/ui"
 import { scrollerOf } from "@/lib/note-place"
 
 type Outline = { headings: { level: number; text: string }[]; active: number }
@@ -195,8 +196,11 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       if (!(rail && stays)) setWide(null)
       if (rail && stays) {
         const holder = (nav.offsetParent as HTMLElement | null)?.getBoundingClientRect()
-        const room = holder ? holder.right - words - 32 : 0
-        const next = holder && room >= 150 ? { left: Math.round(words - holder.left + 24), width: Math.round(Math.min(272, room)) } : null
+        // Only with room for its words (13 rem, so at every app size); short of it, it peeks: the line alone
+        // until pointed at (the owner, 9 Dec: "if there isn't enough space rather default to peeking").
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 17
+        const room = holder ? holder.right - words - 2 * rem : 0
+        const next = holder && room >= 13 * rem ? { left: Math.round(words - holder.left + 1.5 * rem), width: Math.round(Math.min(17 * rem, room)) } : null
         setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
         if (next) return
       }
@@ -271,7 +275,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       <div className="tiptap-toc-list mf-more">
       {rail ? (
         <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`}
-          head={<><span>On this page</span>{reading.minutes > 0 && <span data-rail-minutes>{reading.minutes} min left</span>}</>}
+          head={<><span>On this page</span>{reading.minutes > 0 && <span data-rail-minutes><Rolling text={reading.minutes} /> min left</span>}</>}
           foot={active >= 0 ? <>Reading <b>{headings[active]?.text}</b></> : undefined} />
       ) : (
       /* Open, each level hangs off a thin trunk as the sidebar's trees do, the way down to the heading you are under lit. */

@@ -49,9 +49,11 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
     const rows = box.current ? [...box.current.querySelectorAll<HTMLElement>('[data-rail-row]')] : []
     const read = (): void => {
       if (!rows.length) return
-      const step = STEP
+      // The line's steps grow with the app's size, as the rows do (sized in rem; 17 px at 100%).
+      const scale = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 17) / 17
+      const step = STEP * scale
       const points = rows.map((row, n) => {
-        const x = START + depth(entries[n]) * step
+        const x = START * scale + depth(entries[n]) * step
         return { x, top: row.offsetTop + 7, bottom: row.offsetTop + row.offsetHeight - 7, middle: row.offsetTop + row.offsetHeight / 2 }
       })
       // Each turn between levels is a soft S (two quarter curves), as the reference draws it, never a sharp corner (the
@@ -104,7 +106,7 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
           <Row key={`${entry.level}:${entry.text}:${index}`} id={rowId(index)} type={onGo ? 'button' : undefined} data-rail-row ref={index === lit ? activeRef : undefined}
             tabIndex={-1} className="tiptap-toc-item mf-rail-item" data-level={Math.min(entry.level, 3)}
             data-active={index === active ? 'true' : undefined} data-read={index < active ? '' : undefined} data-keyed={index === keyed ? 'true' : undefined}
-            style={{ '--rail-x': `${depth(entry) * STEP}px` } as React.CSSProperties}
+            style={{ '--rail-x': `${(depth(entry) * STEP) / 17}rem` } as React.CSSProperties}
             onMouseDown={onGo ? (event: React.MouseEvent) => event.preventDefault() : undefined} onClick={onGo ? () => onGo(index) : undefined}>
             <span className="tiptap-toc-text">
               {entry.text}
