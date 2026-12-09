@@ -187,13 +187,14 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             <p className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{lead ?? 'When'}</p>
             <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
               {/* One even grid, four across, in time order: the days, the later lists, then Maybe and No date side by side. */}
-              <div className="grid grid-cols-4 gap-1">
+              {/* Each column as wide as the longest word needs, never cut ("Tomorr…", work list 118); the panel grows to hold them. */}
+              <div className="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-1">
                 {tiles.map((one) => (
                   <Tip key={one.word} label={one.tip ?? ''}>
                     <button type="button" aria-label={one.word} aria-pressed={one.on} disabled={one.off} onClick={() => { if (!one.later) chime('tap'); one.run(); close() }}
-                      className={cn('flex h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-0.5 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
+                      className={cn('flex h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
                       {one.icon}
-                      <span className={cn('max-w-full truncate text-[11px] leading-none', one.on ? 'font-medium text-foreground' : 'text-muted-foreground')}>{one.word}</span>
+                      <span className={cn('text-[0.65rem] leading-none whitespace-nowrap', one.on ? 'font-medium text-foreground' : 'text-muted-foreground')}>{one.word}</span>
                     </button>
                   </Tip>
                 ))}

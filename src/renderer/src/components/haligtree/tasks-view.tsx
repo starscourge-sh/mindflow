@@ -3086,7 +3086,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
               <Tip key={level} label={<>{PRIORITY_NAMES[level]} <Kbd>{level}</Kbd></>}>
                 <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
                   <PriorityRing level={level} />
-                  <span className="text-[11px] leading-none text-muted-foreground">{level ? PRIORITY_NAMES[level] : 'None'}</span>
+                  <span className="text-[0.65rem] leading-none text-muted-foreground">{level ? PRIORITY_NAMES[level] : 'None'}</span>
                 </Button>
               </Tip>
             ))}

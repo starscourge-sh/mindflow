@@ -167,15 +167,17 @@ export const lines =(items: Shown[]): React.ReactNode =>
         </span>
       </div>
     ) : 'swatches' in item ? (
-      <div key={`swatches-${index}`} role="group" aria-label={item.name ?? 'Its colour'} className="flex items-center gap-1 px-1.5 py-1">
+      // Picks with words are an even grid, each column as wide as the longest word needs, and the menu as wide as the grid:
+      // shared out evenly in a fixed width, "Tomorrow" and "Next week" were cut to "Tomorr…" and "Next w…" (work list 118).
+      <div key={`swatches-${index}`} role="group" aria-label={item.name ?? 'Its colour'} className={`${item.swatches.some((one) => one.word) ? 'grid auto-cols-[minmax(max-content,1fr)] grid-flow-col' : 'flex items-center'} gap-1 px-1.5 py-1`}>
         {item.swatches.map((one) => (
           // A colour picked keeps the menu open, its tick moving to the one picked, so the next can be tried at once (the
           // user, 22 Nov: "I don't like that clicking on a colour closes the menu"); Esc or a click away shuts it.
           <Tip key={one.label} label={one.label}>
             <ContextMenuItem aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (one.closes || event.preventDefault(), one.run())}
-              className={`flex items-center justify-center ${one.word || one.icon ? 'rounded-md' : 'rounded-full'} p-0 focus:bg-accent ${one.word ? `h-11 min-w-0 flex-1 flex-col gap-1 px-0.5 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
+              className={`flex items-center justify-center ${one.word || one.icon ? 'rounded-md' : 'rounded-full'} p-0 focus:bg-accent ${one.word ? `h-11 flex-col gap-1 px-1 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
               {one.icon ?? <Swatch color={one.color} on={one.on} />}
-              {one.word && <span className="max-w-full truncate text-[11px] leading-none text-muted-foreground">{one.word}</span>}
+              {one.word && <span className="text-[0.65rem] leading-none whitespace-nowrap text-muted-foreground">{one.word}</span>}
             </ContextMenuItem>
           </Tip>
         ))}
