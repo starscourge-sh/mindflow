@@ -4,6 +4,9 @@
 // Then a checklist with a date in a step ("test 2 @ 3"): the offer to make it a task, "Make it a task" from its
 // right-click (linked back, Undo), a drag by the grip, the last tick's offer to finish; and an empty description with
 // no block grip or block menu on its placeholder, and no hint on an empty line once it has words.
+// Last, an everyday user works a task's subtasks in Today's list with motion on: adds one from the task's menu (drawn as
+// one more subtask), ticks one (it goes and stays gone), folds and opens them (lines go with the rows), presses inside
+// the open menu by mistake (nothing carried), and reads the task's Priority choices whole in its details.
 // QA_SHOTS=dir keeps the list light and dark.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/subtasks.mjs
 import { checks } from './harness.mjs'
@@ -150,6 +153,134 @@ try {
   const nested = (await v('tasks')).find((one) => one.id === tape.id)
   check('on a project\'s page a task held on another becomes its subtask, never a group', /Make it a subtask of/.test(aimed.card) && nested?.stepOf === paint.id && !nested?.taskGroup,
     `${JSON.stringify(aimed)}, stepOf ${nested?.stepOf}, group ${nested?.taskGroup}`)
+
+  // An everyday user on Tasks › Today, with motion on, working a task's subtasks in the list (the owner, 7 to 9 Dec:
+  // work list 42, 46, 49, 86, 89, 90, 91). Ticked tasks set to go, as they are unless changed.
+  {
+  await v('settings:set', { motion: true })
+  const trip = await v('task:add', 'Plan the trip', null, true)
+  for (const words of ['Book trains ~2h', 'Pack the bags', 'Call Sam']) await v('task:light', trip.id, words)
+  await c.go('today'); await h.waitForTimeout(1200)
+  const tripRow = `[data-task-row][data-id="${trip.id}"]`
+  await h.locator(`[data-kids-fold="${trip.id}"]`).click(); await h.waitForTimeout(700)
+  const chip = h.locator('[data-task-row]', { hasText: 'Book trains' }).locator('[data-length-chip]')
+  check('item 90: a subtask written "~2h" wears the length pill a task does', (await chip.count()) === 1 && /2\s?h/.test(await chip.innerText()), await chip.count() ? await chip.innerText() : 'no pill')
+
+  // 89: "Add a subtask" from the task's menu: the line is one more subtask, under the last, on the tree, their size.
+  await h.locator(`${tripRow} [data-title]`).click({ button: 'right' }); await h.waitForTimeout(300)
+  await h.getByRole('menuitem', { name: /Add a subtask/ }).click(); await h.waitForTimeout(700)
+  const writer = await h.evaluate((id) => {
+    const line = document.querySelector('[data-write-line][data-step]')
+    const kids = [...document.querySelectorAll(`[data-task-row][data-subtask-of="${id}"]`)]
+    if (!line || !kids.length) return null
+    const last = kids[kids.length - 1]
+    const at = line.getBoundingClientRect()
+    const mid = at.top + at.height / 2
+    const twig = [...document.querySelectorAll('[data-branch-level]')].some((path) => Math.abs(path.getBoundingClientRect().bottom - mid) < 6)
+    return {
+      under: !!(last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING), inTask: !!line.closest(`[data-task-row][data-id="${id}"]`), twig,
+      left: Math.round(at.left - last.getBoundingClientRect().left),
+      circle: Math.round(line.querySelector('span[aria-hidden]').getBoundingClientRect().width - last.querySelector('[data-task-tick]').getBoundingClientRect().width),
+      caret: line.contains(document.activeElement)
+    }
+  }, trip.id)
+  check('item 89: a subtask being added stands under the last subtask, on their tree line, at their indent and circle size, caret in it',
+    !!writer && writer.under && !writer.inTask && writer.twig && Math.abs(writer.left) <= 1 && writer.circle === 0 && writer.caret, JSON.stringify(writer))
+  if (shots) await c.both(`${shots}/subtask-adding`)
+  await h.keyboard.type('Buy adapters'); await h.keyboard.press('Enter'); await h.waitForTimeout(700)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(700)
+  const adapters = (await v('tasks')).find((one) => one.title === 'Buy adapters')
+  check('item 89: ↵ makes it a subtask of that task; Esc folds the line away', adapters?.stepOf === trip.id && (await h.locator('[data-write-line]').count()) === 0, `stepOf ${adapters?.stepOf}, lines ${await h.locator('[data-write-line]').count()}`)
+
+  // 46: a subtask ticked in the list goes as a ticked task goes, and never comes back (sampled every 50 ms, 3 s).
+  await h.evaluate(() => {
+    clearInterval(window.__tickWatch)
+    window.__seen = []
+    let n = 0
+    window.__tickWatch = setInterval(() => {
+      const row = [...document.querySelectorAll('[data-task-row]')].find((one) => one.textContent.includes('Pack the bags'))
+      window.__seen.push(row && row.getBoundingClientRect().height > 4 && Number(getComputedStyle(row).opacity) > 0.1 ? 1 : 0)
+      if (++n >= 60) clearInterval(window.__tickWatch)
+    }, 50)
+  })
+  await h.locator('[data-task-row]', { hasText: 'Pack the bags' }).locator('[data-task-tick]').click()
+  await h.waitForTimeout(3300)
+  const seen = (await h.evaluate(() => window.__seen)).join('')
+  check('item 46: a ticked subtask leaves and stays gone', seen.includes('0') && !seen.slice(seen.indexOf('0')).includes('1'), seen)
+
+  // 86: its subtasks folded shut, then open again, sampled every 50 ms: the tree lines never reach below what is still
+  // seen of the rows, and no row's words run out of its place (squashed, or drawn over the part below).
+  const foldWatch = (id) => h.evaluate((id) => {
+    clearInterval(window.__foldWatch)
+    window.__fold = []
+    let n = 0
+    window.__foldWatch = setInterval(() => {
+      const parent = document.querySelector(`[data-task-row][data-id="${id}"]`).getBoundingClientRect()
+      const places = [...document.querySelectorAll(`[data-task-row][data-subtask-of="${id}"]`)].map((row) => row.closest('[data-index]') ?? row)
+      const seenFoot = Math.max(parent.bottom, ...places.map((one) => { const r = one.getBoundingClientRect(); return r.height > 1 ? r.bottom : 0 }))
+      const lines = [...document.querySelectorAll('[data-branch-level]')].map((path) => path.getBoundingClientRect()).filter((r) => r.top >= parent.top - 2 && r.top <= parent.bottom + 4)
+      const spill = places.some((one) => one.getBoundingClientRect().height > 1 && one.scrollHeight > one.clientHeight + 1 && !/clip|hidden/.test(getComputedStyle(one).overflowY))
+      window.__fold.push({ over: Math.round(Math.max(0, ...lines.map((r) => r.bottom)) - seenFoot), spill })
+      if (++n >= 16) clearInterval(window.__foldWatch)
+    }, 50)
+  }, id)
+  const fold = h.locator(`[data-kids-fold="${trip.id}"]`)
+  await foldWatch(trip.id); await fold.click(); await h.waitForTimeout(1000)
+  const shutting = await h.evaluate(() => window.__fold)
+  await foldWatch(trip.id); await fold.click(); await h.waitForTimeout(1000)
+  const opening = await h.evaluate(() => window.__fold)
+  const bad = (frames) => frames.filter((one) => one.over > 3 || one.spill)
+  check('item 86: folding and opening, the tree lines go with the rows and no row spills out of its place',
+    bad(shutting).length === 0 && bad(opening).length === 0, JSON.stringify({ shutting, opening }))
+
+  // 91: the task's right-click menu open, a press inside it moved down: nothing under it is carried. Then a press on a
+  // row while the menu is open only closes it.
+  await h.locator(`${tripRow} [data-title]`).click({ button: 'right' }); await h.waitForTimeout(400)
+  const menu = await h.locator('[role="menu"]').first().boundingBox()
+  await h.mouse.move(menu.x + menu.width / 2, menu.y + 3); await h.mouse.down()
+  await h.mouse.move(menu.x + menu.width / 2, menu.y + 63, { steps: 8 }); await h.waitForTimeout(250)
+  const carriedInMenu = await h.evaluate(() => !!document.querySelector('[data-lifted]'))
+  await h.mouse.move(menu.x + menu.width / 2, menu.y + 3, { steps: 4 }); await h.mouse.up(); await h.waitForTimeout(200)
+  const other = await h.locator('[data-task-row]', { hasText: 'Book trains' }).locator('[data-title]').boundingBox()
+  await h.mouse.move(other.x + 20, other.y + other.height / 2); await h.mouse.down()
+  await h.mouse.move(other.x + 20, other.y + other.height / 2 + 50, { steps: 8 }); await h.waitForTimeout(250)
+  const carriedOutside = await h.evaluate(() => !!document.querySelector('[data-lifted]'))
+  await h.mouse.up(); await h.waitForTimeout(400)
+  const menuLeft = await h.locator('[role="menu"]').count()
+  check('item 91: a press inside an open menu carries nothing; one outside it only closes it', !carriedInMenu && !carriedOutside && menuLeft === 0,
+    `in the menu ${carriedInMenu}, outside ${carriedOutside}, menus left ${menuLeft}`)
+  if ((await h.locator('[role="menu"]').count()) > 0) await h.keyboard.press('Escape')
+
+  // 42, 49: the task's Priority choices, in its details beside it and in a narrow window: every word whole, each choice
+  // inside the island with room on every side, the picked one ("None") too.
+  const priorityFits = () => h.evaluate(() => {
+    const grid = document.querySelector('[data-priority-choices]')
+    const island = grid?.closest('.mf-island')
+    if (!grid || !island) return null
+    const box = island.getBoundingClientRect()
+    const cells = [...grid.querySelectorAll('button')]
+    const inset = Math.min(...cells.map((one) => { const r = one.getBoundingClientRect(); return Math.min(r.left - box.left, box.right - r.right, r.top - box.top, box.bottom - r.bottom) }))
+    const cut = cells.filter((one) => { const word = one.querySelector('span:last-child').getBoundingClientRect(); const r = one.getBoundingClientRect(); return word.left < r.left || word.right > r.right })
+    return { inset: Math.round(inset), cut: cut.map((one) => one.getAttribute('aria-label')), width: Math.round(box.width) }
+  })
+  await c.send('task', trip.id); await h.waitForTimeout(1400)
+  const wide = await priorityFits()
+  if (shots) await c.both(`${shots}/priority-panel`)
+  await c.size(720, 860); await h.waitForTimeout(600)
+  const narrow = await priorityFits()
+  if (shots) await c.both(`${shots}/priority-narrow`)
+  await c.size(1300, 860)
+  const fits = (one) => !!one && one.inset >= 3 && one.cut.length === 0
+  check('items 42 and 49: every Priority choice whole and inside its island with room round it', fits(wide) && fits(narrow), JSON.stringify({ wide, narrow }))
+
+  // 90: a subtask renamed in the task's own Subtasks with a length reads it as its length, and wears the pill there.
+  const at = (await steps(trip.id)).indexOf('Call Sam')
+  await h.locator(`[data-subtask="${at}"]`).click(); await h.keyboard.press('Meta+ArrowRight')
+  await h.keyboard.type(' ~15min'); await h.keyboard.press('Enter'); await h.waitForTimeout(600); await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  const sam = (await v('tasks')).find((one) => one.stepOf === trip.id && one.title.startsWith('Call Sam'))
+  const samPill = await h.locator(`[data-subtask-row="${at}"] [data-length-chip]`).count()
+  check('item 90: "~15min" typed into a subtask in its task\'s Subtasks is its length, shown as its pill', sam?.title === 'Call Sam' && sam?.estimate === 15 && samPill === 1, `${sam?.title}, ${sam?.estimate}, pill ${samPill}`)
+  }
 } finally {
   await c.close()
 }
