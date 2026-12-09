@@ -283,6 +283,35 @@ try {
   check('Haligtree again: the look is picked in Settings', (await back.getAttribute('aria-checked')) === 'true')
   check('Haligtree again: Writing is a row in the sidebar, its tree under it', (await h.$$(SIDE_ROW('Writing'))).length === 1)
 
+  // The owner, 9 Dec ("bugs": a Notes first sidebar of bare icons beside an empty column, no names anywhere). A person
+  // who hid Writing's row in the Haligtree look, Favorites off too, picks “Notes first” again. Writing's tree is that
+  // look's sidebar itself, so it is there whatever Writing's switch said; every row beside the ribbon shows its name;
+  // and “Customize sidebar” shows Writing's switch on, held, saying why.
+  await v('settings:set', { sidebarShown: ((await v('settings')).sidebarShown ?? []).filter((id) => id !== 'articles'), sidebarGroupsOff: ['pinned'] })
+  await h.waitForTimeout(600)
+  check('Haligtree look, Writing hidden: no Writing row', (await h.$$(SIDE_ROW('Writing'))).length === 0)
+  const notesAgain = h.locator('[data-choices="Sidebar look"] [data-choice="notes"]')
+  await notesAgain.scrollIntoViewIfNeeded()
+  await notesAgain.click()
+  await h.waitForTimeout(900)
+  check('Notes first with Writing switched off before: the sidebar is still Writing\'s tree', (await h.$$('[data-side-tab-panel="articles"] [data-side-folder]')).length > 0)
+  const nameless = await h.$$eval('aside nav [data-side-row], aside nav [data-side-folder]', (all) => all.filter((one) => one.getBoundingClientRect().height > 0 && !one.innerText.trim()).map((one) => one.outerHTML.slice(0, 80)))
+  const named = await h.$$eval('aside nav [data-side-row], aside nav [data-side-folder]', (all) => all.filter((one) => one.innerText.trim()).length)
+  check('every place row in the sidebar shows its name, never an icon alone', nameless.length === 0 && named > 0, `${named} named, nameless: ${nameless.join(' | ')}`)
+  await h.evaluate(() => { const strip = document.querySelector('[data-ribbon]'); strip.scrollTop = strip.scrollHeight })
+  await h.waitForTimeout(300)
+  const below = await h.evaluate(() => { const icons = [...document.querySelectorAll('[data-ribbon] [data-ribbon-place]')].map((one) => one.getBoundingClientRect()); const strip = document.querySelector('[data-ribbon]').getBoundingClientRect(); return { x: strip.left + strip.width / 2, y: Math.min(strip.bottom - 4, (icons.at(-1)?.bottom ?? strip.top) + 40) } })
+  await h.mouse.click(below.x, below.y, { button: 'right' })
+  await h.getByRole('menuitem', { name: /^Customize the sidebar/ }).click()
+  await h.locator('[data-customize-list]').waitFor({ timeout: 3000 }).catch(() => undefined)
+  await h.waitForTimeout(500)
+  const writingSwitch = h.locator('[data-customize-list] [data-show-row="articles"] button[role="switch"]')
+  check('Customize: Writing\'s switch is on and held in Notes first', (await writingSwitch.getAttribute('aria-checked')) === 'true' && await writingSwitch.isDisabled())
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(400)
+  await v('settings:set', { sidebarLook: 'haligtree', sidebarShown: [...new Set([...((await v('settings')).sidebarShown ?? []), 'articles'])], sidebarGroupsOff: [] })
+  await h.waitForTimeout(600)
+
   // The owner, 6 Dec ("if i set side bar to be on the rifht, then every time the app starts or reloads, i see it move /
   // animate from left to right - i dont want that"): set to the right, the page loads again, and every frame from its
   // first has the sidebar on the right, with no glide.

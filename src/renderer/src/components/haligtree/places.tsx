@@ -149,6 +149,14 @@ export const litRow = (id: string, shown: string[] = []): string =>
   TASK_PAGES.includes(id) ? 'today' : id === 'folders' ? 'articles' : id === 'lookups' ? 'questions' : id === 'all' || id.startsWith('kind:') ? 'inbox' : id === 'pdf' ? 'media' : id === 'web' ? 'queue' : id === 'source' ? 'sources'
     : (id === 'weekpage' || id === 'monthpage') && shown.includes(id) ? id : id === 'weekpage' || id === 'monthpage' || id === 'yearpage' ? 'day' : id
 
+/**
+ * "Notes first"'s Writing, at the top as its look puts it (place-homes.tsx NOTES_TOP): its tree is the sidebar itself, so it
+ * stays whatever Writing's switch says, as Home stays. Hidden with the rest by a switch turned off, the sidebar was its
+ * ribbon of icons beside an empty column (the owner, 9 Dec, Writing switched off in the Haligtree look before).
+ */
+export const sidebarItself = (settings: Settings | null, id: string): boolean =>
+  id === 'articles' && settings?.sidebarLook === 'notes' && (settings.placeHomes?.articles ?? 'top') === 'top'
+
 /** The sidebar's places, in their usual order: the same in every book. */
 /** Pages reached under Journal only, never sidebar rows: no menu or switch offers to put them there. */
 export const OFF_SIDEBAR = ['weekpage', 'monthpage']
@@ -395,7 +403,7 @@ export function ShowList({ places: every, setting, counts, islands = false }: {
     ? sidebarParts(sections, ordered as typeof SECTIONS, places.map((place) => place.id), groups).map((part): [string, Place[]] => [part.key, part.list])
     : [['top', ordered]]
   // Every one switched on at once, said with Undo; the order stays yours.
-  const hiddenPages = places.filter((place) => !shown.includes(place.id))
+  const hiddenPages = places.filter((place) => !shown.includes(place.id) && !sidebarItself(settings, place.id))
   // Pinned and Recent switched off, kept apart from the pages (SIDE_GROUPS).
   const groupsOff = settings?.sidebarGroupsOff ?? []
   const hiddenGroups = setting === 'sidebarShown' ? SIDE_GROUPS.filter((group) => groupsOff.includes(group.id)) : []
@@ -410,9 +418,10 @@ export function ShowList({ places: every, setting, counts, islands = false }: {
   }
   // `fixed`: Pinned and Recent, where the sidebar draws them, with no grip and no moves.
   const row = (place: Place, among: string[], fixed = false): React.JSX.Element => {
-    const on = fixed ? !groupsOff.includes(place.id) : shown.includes(place.id)
+    const itself = setting === 'sidebarShown' && sidebarItself(settings, place.id)
+    const on = fixed ? !groupsOff.includes(place.id) : itself || shown.includes(place.id)
     // A switch that cannot be turned off says why, pointed at.
-    const why = on && !fixed && shown.length === 1 ? 'One has to stay, so there is somewhere to be' : ''
+    const why = itself ? 'In “Notes first” the sidebar is your writing' : on && !fixed && shown.length === 1 ? 'One has to stay, so there is somewhere to be' : ''
     const set = (next: boolean): void => void (fixed ? showGroup(place.id, next) : flip(place.id, next))
     const control = <Switch checked={on} disabled={!!why} onCheckedChange={set} aria-label={`Show ${place.label}`} />
     const line = (

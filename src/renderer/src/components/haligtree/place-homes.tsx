@@ -1,7 +1,7 @@
 import { chime } from '@/lib/sound'
 import { haligtree, type Settings } from '@/lib/haligtree'
 import { inOrder } from '@/lib/place-order'
-import { LIBRARY, OFF_SIDEBAR, FOOT, SECTIONS, SIDE_GROUPS, SHAPE, showGroup, showWords, type Place } from './places'
+import { LIBRARY, OFF_SIDEBAR, FOOT, SECTIONS, SIDE_GROUPS, SHAPE, showGroup, showWords, sidebarItself, type Place } from './places'
 import { toast } from './ui'
 import type { MenuItem } from './row-menu'
 import type { Places } from './carry'
@@ -117,7 +117,7 @@ export function moveItems(settings: Settings | null, place: Place): MenuItem[] {
  * does the last page shown, as their switches do; Library is no page of its own (its pages each have a switch).
  */
 export function hideItem(settings: Settings | null, place: Place): MenuItem {
-  if (place.id === LIBRARY.id || place.id === 'home') return null
+  if (place.id === LIBRARY.id || place.id === 'home' || sidebarItself(settings, place.id)) return null
   const group = isGroup(place.id)
   if (!group && (settings?.sidebarShown ?? SHAPE).length <= 1) return null
   return { label: `Hide from ${WHERE[homeOf(settings, place.id)]}`, id: 'hide-place', run: () => void hidePlace(place) }

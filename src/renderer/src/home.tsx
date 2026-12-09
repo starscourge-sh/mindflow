@@ -139,7 +139,7 @@ import { MediaView } from '@/components/haligtree/media-view'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
 import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
-import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
+import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarItself, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
@@ -1619,7 +1619,8 @@ export function Home(): React.JSX.Element {
   // whose menu has nothing in it is a button that does nothing.
   const libraryHolds = HOMED.some((one) => one.group === 'Library' && shown.includes(one.id) && homeHere(one.id) === 'sidebar')
   const groupsOff = settings?.sidebarGroupsOff ?? []
-  const switchedOn = (one: Place): boolean => one.id === LIBRARY.id ? libraryHolds : HOME_GROUPS.some((group) => group.id === one.id) ? !groupsOff.includes(one.id) : shown.includes(one.id)
+  // Notes first's Writing is the sidebar itself, whatever its switch says (places.tsx sidebarItself).
+  const switchedOn = (one: Place): boolean => one.id === LIBRARY.id ? libraryHolds : HOME_GROUPS.some((group) => group.id === one.id) ? !groupsOff.includes(one.id) : shown.includes(one.id) || sidebarItself(settings, one.id)
   const ribbon = narrow || quiet ? [] : placesIn(settings, 'ribbon').filter(switchedOn)
   const tops = narrow || quiet ? [] : placesIn(settings, 'top').filter(switchedOn)
   // The top's tab picked, kept across launches; the first while the one kept is not at the top.
