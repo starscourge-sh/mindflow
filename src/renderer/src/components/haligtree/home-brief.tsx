@@ -8,7 +8,7 @@ import { useReading } from '@/lib/reads-in'
 import { openInboxSort, sortDue } from '@/lib/sort-out'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
-import { onToday, todayInOrder, topCount, topName } from '@/lib/tasks'
+import { onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { dayjs, dayKey, num } from '../../../../main/dates'
 import { isMorning } from '../../../../main/day-parts'
@@ -62,7 +62,7 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const fresh = useLive(haligtree.newToday, null as number | null, [], ['item'])
   // Drawn once what it speaks of is read, so its words never change a moment after they show.
   useReading(unloaded(tasks) || due === null || fresh === null)
-  const open = tasks.filter(onToday)
+  const open = tasks.filter(onTodayIn(tasks))
   // The same three Tasks › Today keeps for the day (lib/tasks.ts threeOf: your picks, else the late ones then today's),
   // never the first three read in (the owner, 3 Dec: "why do task lists disagree").
   const ordered = todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) })
@@ -188,7 +188,7 @@ function HomeGreeting({ className }: { className?: string }): React.JSX.Element 
   if (unloaded(tasks)) return null
   const today = dayKey(now)
   // On Today by the one rule the sidebar and Tasks › Today count by: late ones in, "Waiting on" out.
-  const open = tasks.filter(onToday)
+  const open = tasks.filter(onTodayIn(tasks))
   const late = open.filter((task) => (dueDay(task) ?? '') < today)
   const due = open.filter((task) => dueDay(task) === today)
   const timed = due.filter((task) => task.dueAt && !task.allDay && Date.parse(task.dueAt) > now.getTime())

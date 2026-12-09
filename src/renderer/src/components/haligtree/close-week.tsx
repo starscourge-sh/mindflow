@@ -6,8 +6,8 @@ import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tags, listEnd, toast } from './ui'
-import { taskName, todayInOrder } from '@/lib/tasks'
-import { onToday, shiftTo } from './tasks-view'
+import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
+import { shiftTo } from './tasks-view'
 import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
@@ -83,7 +83,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     if (still || unloaded(tasks)) return
     // In Today's own order (lib/tasks.ts todayInOrder), as Tasks › Today lists them; those waiting on someone after.
     const place = new Map(todayInOrder(tasks, { frog: null }).tasks.map((task, at) => [task.id, at]))
-    setStill(tasks.filter(onToday).sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)))
+    setStill(tasks.filter(onTodayIn(tasks)).sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)))
   }, [tasks, still])
   const open = useMemo(() => still ?? [], [still])
   const [chosen, setChosen] = useState<Record<string, Choice>>({})

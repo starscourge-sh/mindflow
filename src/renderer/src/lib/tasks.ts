@@ -110,8 +110,8 @@ const joinedSaid = (joined: number): string =>
  * for the lot, and its Undo takes every one back. Gives back what was made.
  *
  * The notice says where they went: a list of fourteen with one dated shows
- * one in Today, so it says the rest have no date and wait in Upcoming's
- * backlog, with “Show them”. `away`: the box is going as it makes them, so
+ * one in Today, so it says the rest have no date and wait in Later, with
+ * “Show them”. `away`: the box is going as it makes them, so
  * the main window says it as well, with its own Undo.
  */
 export async function makeListTasks(list: ListTask[], { today = false, onUndo, away = false, plain }: { today?: boolean; onUndo?: () => void; away?: boolean; plain?: { text: string; plain: { from: number; to: number }[] }[] } = {}): Promise<Made[]> {
@@ -316,6 +316,18 @@ export const noDate = (task: Task): boolean => dayOn(task) === Infinity && !buck
 export function standsIn(every: Task[], { held = false }: { /** Maybe's held ones stand too: the Calendar keeps them in sight. */ held?: boolean } = {}): (task: Task) => boolean {
   const closed = new Set(every.filter((one) => one.status === 'done' || one.status === 'dropped').map((one) => one.id))
   return (task) => !task.light && (held || !task.heldAt) && !(task.stepOf && closed.has(task.stepOf))
+}
+
+/**
+ * What Today has still to go, the one count the sidebar's Tasks, Tasks › Today's "to go", quick capture's Tasks tab and
+ * its Today chip, Home's brief and the Journal all say: on Today (late or set for today, not waiting on someone) and
+ * standing in a list (standsIn). A full subtask counts, folded under its task or not; a light one never does. The
+ * sidebar said 15 beside Today's "16 to go" (item 113): the page counted a task waiting on someone, the sidebar a
+ * subtask under a task already done. `every`: all the tasks read, done and dropped too.
+ */
+export function onTodayIn(every: Task[]): (task: Task) => boolean {
+  const stands = standsIn(every)
+  return (task) => onToday(task) && stands(task)
 }
 
 /**

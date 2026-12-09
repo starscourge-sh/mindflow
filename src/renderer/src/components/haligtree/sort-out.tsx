@@ -286,7 +286,7 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
                     </div>
                     {dump && row.kind === 'task' && (() => {
                       const when = whenSaid(words(row))
-                      return <p data-dump-when={when ?? ''} className={`pl-[6.375rem] text-control ${when ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{when ?? 'No day said: it waits in Upcoming with no day yet'}</p>
+                      return <p data-dump-when={when ?? ''} className={`pl-[6.375rem] text-control ${when ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{when ?? 'No day said: it waits in Later with no day yet'}</p>
                     })()}
                     {row.kind === 'task' && row.done && <p className="pl-[6.375rem] text-control font-medium text-[var(--tt-color-text-green)]">Ticked on the page: kept as done</p>}
                     {row.kind === 'task' && row.steps.length > 0 && (

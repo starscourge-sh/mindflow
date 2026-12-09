@@ -4,8 +4,9 @@
 //   - "Plan the reading group", no date, with two light subtasks (its steps) and a full one (a priority of its own);
 //   - "Return the library books" in a project; "Learn the banjo" held in Maybe;
 //   - "Old essay", done, with an open step left under it (what the one-time move of 2 Dec made 65 of).
-// 1. Tasks' All, Today and Upcoming say how many are to go, and All's "No date" heading its own count. The box's tab
-//    count equals All's "to go", its Today and Upcoming chips Today's and Upcoming's, its No date chip All's "No date".
+// 1. Tasks' All, Today and Upcoming say how many are to go, and All's "No date" heading its own count. The sidebar's
+//    Tasks count and the box's tab count equal Today's "to go", its Today and Upcoming chips Today's and Upcoming's, its
+//    No date chip All's "No date" (a full subtask folded under its task counted, as it is anywhere).
 // 2. In the box, the light subtasks are not rows of their own: the task's count is their fold; opened, they stand under
 //    it on the tree line (data-twig-of). The held task and the done task's leftover step show nowhere.
 // 3. A first-timer writes a short list with the project on a line of its own (">errands"): two tasks are made, both
@@ -61,6 +62,12 @@ try {
   const leftover = await v('task:add', 'Old essay footnotes')
   await v('task:save', leftover.id, { stepOf: old.id })
   await v('task:save', old.id, { status: 'done' })
+  // Item 113 (the Grok hunt, 9 Dec: Today said "16 to go" beside the sidebar's 15): a task due today but waiting on
+  // someone, and a step due today under a task already done. Neither is to go today, anywhere.
+  const waits = await v('task:add', 'Hear back from the landlord')
+  await v('task:save', waits.id, { waitingOn: 'the landlord', due: new Date().toISOString() })
+  const step = await v('task:add', 'Old essay bibliography')
+  await v('task:save', step.id, { stepOf: old.id, due: new Date().toISOString() })
   await wait(600)
 
   // 1. The Tasks page's own numbers.
@@ -78,6 +85,8 @@ try {
   await go('upcoming'); await wait(1200)
   const upcoming = await toGo()
   check('Tasks says how many are to go on All, Today and Upcoming', all > 0 && today >= 0 && upcoming >= 0, JSON.stringify({ all, today, upcoming, allNoDate }))
+  const side = await h.evaluate(() => Number(document.querySelector('[data-side-count="today"]')?.textContent?.replace(/[^\d]/g, '') || '0'))
+  check('the sidebar’s Tasks count says what Today’s “to go” says', side === today, `sidebar ${side}, Today ${today}`)
 
   // The box, its Tasks tab, by a click on the tab.
   // The side panel starts closed for a new person; open it as a returning one has it (as box-panel-start does).

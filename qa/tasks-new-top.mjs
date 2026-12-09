@@ -3,7 +3,8 @@
 // Five tasks carried over many times ask "Carried over N times. What now?" under one row only, the most carried.
 // The right-click menu names every quick date and priority under its mark, the priorities drawn as the tick's rings.
 // Today's three is three fixed slots: carried in, swapped, reordered and out, the band keeps its height every frame,
-// ends above the "Today" heading, and no row of the three lies on it. QA_SHOTS=dir keeps the frames, light and dark.
+// ends above the "Today" heading, and no row of the three lies on it. A task typed on Upcoming with no day is said to
+// be added to Later, where it is. QA_SHOTS=dir keeps the frames, light and dark.
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/tasks-new-top.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -148,6 +149,17 @@ try {
   for (let i = 0; i < 20 && (left.kept.includes(outId) || left.slots !== 1); i++) (await wait(100), (left = await after()))
   const outTask = (await v('tasks')).find((one) => one.id === outId)
   check('out: it leaves the three, its slot empty, no ghost left, and stands in the list as a task of its own', !left.kept.includes(outId) && left.slots === 1 && left.ghosts === 0 && !outTask?.stepOf, JSON.stringify({ outId, stepOf: outTask?.stepOf ?? null, ...left }))
+
+  // Item 117 (the Grok hunt, 9 Dec): a task typed on Upcoming with no day said "Added to Upcoming, with no day yet" and
+  // went to Later. The notice names the list it is on, and it is there.
+  await go('upcoming'); await wait(800)
+  await h.locator('input[placeholder^="Add a task"]').first().click()
+  await h.keyboard.type('Oil the quarry gate', { delay: 15 })
+  await h.keyboard.press('Enter')
+  const notice = await until(() => h.evaluate(() => (document.body.innerText.match(/Added to [^\n]{0,80}/) ?? [])[0] ?? ''))
+  await go('later'); await wait(800)
+  const onLater = await h.evaluate(() => [...document.querySelectorAll('[data-task-row]')].some((one) => one.textContent?.includes('Oil the quarry gate')))
+  check('a task typed on Upcoming with no day: the notice says Later, and it is on Later', /^Added to Later/.test(notice) && onLater, JSON.stringify({ notice, onLater }))
 } finally {
   await c.close()
 }

@@ -1027,18 +1027,21 @@ export function dayCleared(back: () => void): void {
     home && !dayClosed() ? { label: 'Close the day', key: 'c', run: () => openCloseDay() } : undefined)
 }
 
-/** The list a new task landed in, said only when it is not the one you are in. */
+/**
+ * The list a new task landed in, said only when it is not the one you are in: its home tab (homeOf), the one Tasks
+ * lists it on. One with no day and no later list is on Later, under "No tag yet": the notice said Upcoming (item 117).
+ */
 export async function landed(made: Made, here: string): Promise<string> {
   const task = await haligtree.task(made.id)
-  const later = task && bucket(task)
-  const day = task && placed(task)
-  const where = !task ? here : task.recurrence ? 'routines' : later ? 'later' : task.waitingOn ? 'waiting' : day === null ? 'backlog' : day < startOfDay(1) ? 'today' : 'upcoming'
-  if (where === here) return 'Task added'
-  if (later) return `Added to ${BUCKETS[later]}`
-  return where === 'routines' ? 'Added to Routines'
-    : where === 'today' ? 'Added to Today'
-    : day !== null && day !== undefined ? `Added to Upcoming, ${whenInLine(new Date(day).toISOString())}`
-    : 'Added to Upcoming, with no day yet: put a day in the words to date it'
+  if (!task) return 'Task added'
+  const home = homeOf(task)
+  const later = bucket(task)
+  if (home === here) return 'Task added'
+  if (home === 'routines') return 'Added to Routines'
+  if (home === 'today') return 'Added to Today'
+  if (home === 'upcoming') return `Added to Upcoming, ${whenInLine(new Date(placed(task)!).toISOString())}`
+  if (later === 'someday') return `Added to ${BUCKETS.someday}`
+  return later ? `Added to Later, for ${BUCKETS[later].toLowerCase()}` : 'Added to Later, with no day yet: put a day in the words to date it'
 }
 
 /** Open tasks under the note each came from, the ones typed straight in last. */
@@ -1419,7 +1422,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // its tasks, not of a light subtask (never a row) nor a step whose task is in the same part (it hangs under that task,
   // counted in its fold): with them "No tag yet" said 17 over five rows beside "5 to go" (UI pass, 3 Dec).
   const tagCounts = new Map<string, number>()
-  const ownTasks = (list: Task[]): number => list.filter((task) => !task.light && !(task.stepOf && list.some((one) => one.id === task.stepOf))).length
+  // A full subtask is a task to do and counts, folded under its task or not, as Today and quick capture's chips count it
+  // (item 113: All's "No date" said 7 beside the box's 8, a folded subtask left out): folding never changes a number.
+  const ownTasks = (list: Task[]): number => list.filter((task) => !task.light).length
   if (view.group === 'tag') for (const group of groups) if (group[2] === undefined && group[1].length) (tagCounts.set(group[0], ownTasks(group[1])), (group[2] = `fold:${group[0]}`), folds.includes(group[0]) && (group[1] = []))
   // A project's groups head its list, each folding on its own (kept on the group), what is in none by day under them.
   const groupCounts = new Map<string, number>()
@@ -1444,6 +1449,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
   let nested = new Map<string, 'mid' | 'last'>()
   let parents = new Set<string>()
+  const tuckedKids = new Map<string, number>()
+  /** A part's tasks to go: its rows, and the full subtasks folded away under them. */
+  const toGoIn = (list: Task[]): number => list.reduce((n, task) => n + (task.status === 'open' && !task.heldAt && !task.light ? 1 : 0) + (tuckedKids.get(task.id) ?? 0), 0)
   {
     // Wherever its task stands in this list (a subtask due today under a task in today's three, say), the subtask
     // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
@@ -1457,6 +1465,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // after it is no drop among subtasks it is not showing.
     // A ticked one goes as a ticked task goes, or stays struck till tomorrow when this list keeps ticked tasks.
     const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')), (kid) => stay && doneNow(kid))
+    // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
+    const after = new Set(laid.parts.flat().map((task) => task.id))
+    for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open') tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
@@ -1485,7 +1496,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length, key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows, or at the end of the day's own tasks. A subtask being
   // written is one more subtask: under the last of its task's subtasks, where ↵ adds the next, on their tree line at
   // their indent (the owner, 8 Dec: "why does the 'subtask being added' not look like the subtasks already there?").
@@ -2274,7 +2285,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || shown.filter((task) => !task.heldAt && !task.light && task.status === 'open').length + foldedCount} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {!several.bar && (givenLead ?? lead)}
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
@@ -3122,7 +3133,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         <Island compact title="Details">
           <BlockedBy task={task} onOpen={onOpen} />
           <PropInput key={`estimate-${task.estimate ?? ''}`} icon={Timer} type="number" value={task.estimate ? String(task.estimate) : ''} placeholder="Estimate" ghost="Estimate: 45" does="How long you think it will take. Stats sets it beside the time your focus sessions took" suffix="minutes" onSave={(minutes) => giveLength(task, minutes ? Number(minutes) : null)} />
-          <PropInput key={`waiting-${task.waitingOn ?? ''}`} icon={Hourglass} value={task.waitingOn ?? ''} placeholder="Waiting on…" lead="Waiting on" ghost="Waiting on: Jane's letter" does="Someone else has the next move. It leaves your lists and waits under “Waiting on someone” in Upcoming" onSave={(waitingOn) => setWaiting(task, waitingOn.trim() || null)} />
+          <PropInput key={`waiting-${task.waitingOn ?? ''}`} icon={Hourglass} value={task.waitingOn ?? ''} placeholder="Waiting on…" lead="Waiting on" ghost="Waiting on: Jane's letter" does="Someone else has the next move. It leaves your list and waits under “Waiting on someone” at its foot" onSave={(waitingOn) => setWaiting(task, waitingOn.trim() || null)} />
           <PropInput key={`repeat-${task.recurrence ?? ''}`} icon={Repeat} value={task.recurrence ?? ''} placeholder="Repeats" lead="Repeats" ghost="Repeats: every monday" does="Comes back on its own once you tick it off, and moves to Routines" onSave={(recurrence) => setRepeat(task, recurrence.trim() || null)} />
           {/* A repeating task's last day, set or changed here as well as typed with “until”. */}
           {task.recurrence && <div data-repeat-until><DatePicker lead={task.repeatUntil ? 'Ends' : undefined} value={task.repeatUntil} onChange={(until) => setRepeatEnd(task, until)} placeholder="Repeats with no end date" /></div>}
@@ -3462,7 +3473,7 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     void haligtree.saveTask(task.id, { blockedBy: one.id, blocker: name }).then(async () => {
       const now = await haligtree.task(task.id)
       const left = onToday(task) && !!now && !onToday(now)
-      const where = left ? 'It moved off Today, to “Waiting on another task” in Upcoming.' : onToday(task) ? 'It waits under “Waiting on another task” at the foot of Today.' : bucket(task) || task.recurrence ? 'Its row says Blocked.' : 'It waits under “Waiting on another task” in Upcoming.'
+      const where = left ? 'It moved off Today, to “Waiting on another task” in Upcoming.' : onToday(task) ? 'It waits under “Waiting on another task” at the foot of Today.' : now && homeOf(now) === 'upcoming' ? 'It waits under “Waiting on another task” in Upcoming.' : 'Its row says Blocked.'
       toast(`Blocked by “${name.length > 40 ? `${name.slice(0, 39)}…` : name}”. ${where}`,
         () => void haligtree.saveTask(task.id, was).then(() => chime('undo')))
     })

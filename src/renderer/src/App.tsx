@@ -71,7 +71,7 @@ import { noteActions, useOpenNote } from './lib/notes'
 import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { markFromBox } from './lib/milestones'
-import { makeListTasks, makeTask, makeTasks, onTab, oneTask, picked, standsIn, taskName } from './lib/tasks'
+import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
 import { openSort } from './lib/sort-out'
 import { tasksSaid } from '../../main/day-lines'
@@ -3552,12 +3552,10 @@ function InboxDisplay({ captures, onOpen }: { captures: CaptureMeta[]; onOpen: (
  */
 const panelReads = {
   due: () => window.api.haligtree<number>('review:counts'),
-  // The Tasks tab says what Tasks' All says is to go, by its rules (lib/tasks.ts): Maybe left out, a light subtask
-  // counted only as part of its task, none under a task done or dropped (the owner, 3 Dec: 134 here beside All's 45).
-  open: () => haligtree.tasks().then((tasks) => {
-    const stands = standsIn(tasks)
-    return tasks.filter((task) => task.status === 'open' && stands(task) && onTab('today', task)).length
-  }),
+  // The Tasks tab says what Tasks › Today says is to go, by its one rule (lib/tasks.ts onTodayIn): Maybe left out, a
+  // light subtask counted only as part of its task, none under a task done or dropped, none waiting on someone (the
+  // owner, 3 Dec: 134 here beside All's 45; item 113: 16 beside the sidebar's 15).
+  open: () => haligtree.tasks().then((tasks) => tasks.filter(onTodayIn(tasks)).length),
   kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('article'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))

@@ -88,7 +88,7 @@ import { TaskDateAt, TasksView, askDate, askParent, askSessions, askSubtask } fr
 import { CalendarView } from './components/haligtree/calendar-view'
 import { MatrixView } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
-import { bucket, onToday, picked, taskName } from './lib/tasks'
+import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
 import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, FocusNote, useFocusMode, SoundToggle, quietly, askSure } from './components/haligtree/ui'
 import { shownName } from '@/lib/haligtree'
@@ -1747,8 +1747,8 @@ export function Home(): React.JSX.Element {
   const today = useToday()
   const counts: Record<string, number> = useMemo(() => ({
     review: due,
-    // The one rule the Today list, the desktop Today sticky and Today's brief count by.
-    today: tasks.filter(onToday).length,
+    // The one rule Tasks › Today's "to go", quick capture's Tasks tab and Today's brief count by (lib/tasks.ts onTodayIn).
+    today: tasks.filter(onTodayIn(tasks)).length,
     nuggets: gems.filter((one) => !one.archivedAt).length,
     articles: articles.filter((one) => !one.archivedAt).length,
     // Held, not owed: counted in the same quiet grey, never as behind.
