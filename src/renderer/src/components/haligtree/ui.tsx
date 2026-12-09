@@ -2206,7 +2206,11 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
       {/* data-page-scroll: under a floating switch its foot fades clear (main.css), so no line runs sharp under it. */}
       <div ref={setBox} data-page-scroll="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {/* Room under the last line for the floating "Top" button, so it never sits on the page's last words. */}
-        <div className={cn(!wide && 'page-column', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-16')}>{children}</div>
+        <div className={cn(!wide && 'page-column', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-16')}>
+          {/* Where a page's floating switch stands when its foot has no room for it: above everything (tab-chips.tsx FloatingSwitch). */}
+          <div data-float-slot="" className="contents" />
+          {children}
+        </div>
       </div>
       <BackToTop target={box} />
     </div>

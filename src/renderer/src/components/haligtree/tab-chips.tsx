@@ -77,6 +77,10 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
 /**
  * A switch floating at the foot of the pane it is in, centred on it, apart from "New" (one floating thing, one job: the
  * owner, 1 Dec, "keep separate and centered"). Placed from the pane's own box, so a split's pane gets its own.
+ * Where the foot has no room for it (narrower than the pill, or "New" in its way: a small window at a large app size), it
+ * stops floating and stands at the top of the page, above what it switches, its tabs wrapping onto a second line if they
+ * must, every word whole. Lifted over "New" instead, it sat on the first task and on the Journal's calendar, and ran past
+ * the window's edge ("Projec", work list 112 and 116).
  */
 export function FloatingSwitch({ children }: { children: React.ReactNode }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
@@ -84,36 +88,49 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const pill = useRef<HTMLDivElement>(null)
   // Its spot in the line names its pill, so the line can count the pill's width (Page keeps its list as wide as it).
   const id = useId()
-  const [at, setAt] = useState<{ left: number; bottom: number } | null>(null)
+  // `inline`: standing at the page's top, not floating. `seen`: measured once, so it never shows a frame in the wrong place.
+  const [at, setAt] = useState<{ left: number; bottom: number; inline: boolean; seen: boolean } | null>(null)
   // Drawn into the app's own top element, not the document's: there the sheets that cover the whole window (Close the
   // day, the sandbox's cover, the tour) stand over it by their own layer, where from the document it showed through them
   // (the owner, 2 Dec, "Day Week Month Year" floating on the sandbox's blank cover).
   const [layer, setLayer] = useState<HTMLElement | null>(null)
+  // Standing at the page's top: the page's own spot for it (SmoothScroll's data-float-slot), or where it is written.
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
     // Its list's own column: beside an open item (Page's `aside`, data-chrome) the switch belongs to the list and stands
     // over it, never over the item's page, where it covered "Add a subtask" (the owner, 6 Dec).
     const list = mark.current?.closest<HTMLElement>('section') ?? null
     setLayer(mark.current?.closest<HTMLElement>('[data-tab-look]') ?? document.body)
+    setSlot(list?.querySelector<HTMLElement>('[data-float-slot]') ?? null)
+    // Its width with every tab on one line, floating or wrapped at the top alike: its tabs' own widths and its edges.
+    const natural = (): number => {
+      const own = pill.current
+      const tabs = own?.querySelector<HTMLElement>('[role="tablist"]')
+      if (!own || !tabs) return own?.offsetWidth ?? 0
+      const css = getComputedStyle(own)
+      const gap = parseFloat(getComputedStyle(tabs).columnGap) || 0
+      const parts = [...tabs.children] as HTMLElement[]
+      const edges = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) + parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth)
+      return parts.reduce((sum, one) => sum + one.offsetWidth, 0) + gap * Math.max(0, parts.length - 1) + edges
+    }
     // Centred on its pane.
     const place = (): void => {
       const column = list?.hasAttribute('data-chrome') ? list.getBoundingClientRect() : null
       const whole = pane.getBoundingClientRect()
       const r = column && column.width ? column : whole
-      const wide = pill.current?.offsetWidth ?? 0
+      const wide = natural()
       const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
       const left = r.left + r.width / 2
-      let bottom = window.innerHeight - r.bottom + 20
-      // Where it would run into "New" (a narrow pane, a long switch like Goals'), it stands just above New instead.
-      if (fresh && fresh.width && fresh.left < r.right && left + wide / 2 > fresh.left - 12) bottom = window.innerHeight - fresh.top + 10
-      setAt({ left, bottom })
+      const bottom = window.innerHeight - r.bottom + 20
+      // Room at the foot: the pill whole inside its column, and clear of "New" where New stands beside it.
+      const inNew = !!fresh && !!fresh.width && fresh.left < r.right && fresh.right > r.left && left + wide / 2 > fresh.left - 12
+      setAt({ left, bottom, inline: wide + 16 > r.width || inNew, seen: !!wide })
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
       if (!wide) requestAnimationFrame(place)
     }
     requestAnimationFrame(place)
     place()
-    // The lists under it keep room for it at their foot, as they do for "New" (main.css), so the last row scrolls clear.
-    document.documentElement.setAttribute('data-float-room', '')
     const seen = new ResizeObserver(place)
     seen.observe(pane)
     if (list) seen.observe(list)
@@ -121,9 +138,13 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     return () => {
       seen.disconnect()
       window.removeEventListener('resize', place)
-      if (!document.querySelector('[data-float-switch]')) document.documentElement.removeAttribute('data-float-room')
+      requestAnimationFrame(keepRoom)
     }
   }, [])
+  const inline = !!at?.inline
+  // The lists under a floating switch keep room for it at their foot, as they do for "New" (main.css), so the last row
+  // scrolls clear; standing at the top, it needs none.
+  useLayoutEffect(() => keepRoom(), [inline, !!at])
   // Its pill is drawn a beat after its line is laid out, and grows with its counts: each size is told to the line it
   // stands for (Page keeps its list as wide as the pill, ui.tsx), as an event that bubbles from its spot.
   const drawn = !!(at && layer)
@@ -133,12 +154,25 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     const told = new ResizeObserver(() => mark.current?.dispatchEvent(new Event('haligtree:float-size', { bubbles: true })))
     told.observe(own)
     return () => told.disconnect()
-  }, [drawn])
+  }, [drawn, inline])
+  const top = (
+    // At the page's top, centred on its column, fading in where it now stands.
+    <div data-float-inline={id} className={`flex justify-center px-2 pt-3 pb-1 ${still() ? '' : 'animate-in fade-in-0 duration-300'}`}>
+      <div ref={pill} className="max-w-full rounded-[1.25rem] border bg-popover p-1 [&>[role=tablist]]:h-auto [&>[role=tablist]]:flex-wrap [&>[role=tablist]]:justify-center [&>[role=tablist]]:gap-y-0.5">{children}</div>
+    </div>
+  )
   return (
     <span ref={mark} data-float-for={id} className="contents">
-      {at && layer && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+      {at && inline && (slot ? createPortal(top, slot) : top)}
+      {at && !inline && layer && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
+}
+
+/** The room the lists keep at their foot while any switch floats there (main.css, data-float-room). */
+function keepRoom(): void {
+  if (document.querySelector('[data-float-switch]')) document.documentElement.setAttribute('data-float-room', '')
+  else document.documentElement.removeAttribute('data-float-room')
 }
 
 
