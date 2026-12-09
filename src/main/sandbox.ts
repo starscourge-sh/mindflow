@@ -379,6 +379,35 @@ type Age =
 let seedClaimed = false
 let resetting = false
 
+/** The look a book keeps in its windows' own storage: its theme, the themes imported into it, and its style. */
+const LOOK = ['theme', 'custom-themes', 'style'] as const
+/**
+ * Leaving the sandbox: the look you came in with (carried in, `sandbox/carry.json`) is handed to the book you go back
+ * to, which wears it as it opens (books.ts `carried`, the main window's useCarried), as a book switched to wears yours.
+ * The sandbox wears its own theme (Paper, or one picked there), and that one stayed on in your book after "Back to my
+ * notes" (the owner, 9 Dec: "when i go back to my notes from sandbox, sandbox's theme is maintained").
+ */
+async function lookBack(): Promise<void> {
+  const carry = read<{ local?: Record<string, string> } | null>(join(sandboxRoot(), CARRY), null)
+  const look = Object.fromEntries(LOOK.filter((key) => typeof carry?.local?.[key] === 'string').map((key) => [key, carry!.local![key]]))
+  // A plain look (nothing chosen) is the default theme: said outright, so no theme worn in the sandbox is left on.
+  const local = { theme: 'paper', ...look }
+  // The book the next run opens (pickBook): the one asked for from the sandbox, else the last open, else My book.
+  const shelf = readShelf()
+  const id = isBookId(shelf.last) && shelf.books.some((one) => one.id === shelf.last) ? shelf.last : shelf.defaultGone ? shelf.books[0]?.id : null
+  const folder = id ? bookRoot(id) : realRoot()
+  const file = join(folder, CARRY)
+  // Anything already waiting for that book keeps its settings; the look is the one you came in with.
+  const waiting = read<{ local?: Record<string, string>; settings?: Record<string, unknown> } | null>(file, null)
+  try {
+    await mkdir(folder, { recursive: true })
+    await writeFile(file, JSON.stringify({ ...(waiting ?? {}), local: { ...(waiting?.local ?? {}), ...local } }))
+  } catch (error) {
+    // Not handed back: your book opens with whatever look its windows kept.
+    console.warn(`[haligtree] your look could not be handed back from the sandbox: ${(error as Error).message}`)
+  }
+}
+
 export function registerSandbox(): void {
   const handle = (channel: string, run: (...args: never[]) => unknown): void =>
     void ipcMain.handle(`haligtree:sandbox:${channel}`, (_event, ...args) => run(...(args as never[])))
@@ -418,6 +447,7 @@ export function registerSandbox(): void {
       const all = [...earlier, ...mine.filter((one) => !known.has(`${one.capturedAt}|${JSON.stringify(one.body)}`))]
       await writeFile(join(realRoot(), OUT), JSON.stringify(all))
     }
+    await lookBack()
     setTimeout(() => relaunch('real'), 60)
     return mine.length
   })

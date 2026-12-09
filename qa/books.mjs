@@ -158,6 +158,8 @@ let second
   await c.v('books:rename', 'default', 'My book')
   check('My book cannot be deleted', (await c.v('books:delete', 'default')) === null)
   second = await c.v('books:create', 'Apple Notes test')
+  // This person's own theme, worn in their book before they look round the sandbox (work list 103).
+  await c.h.evaluate(() => localStorage.setItem('theme', 'gruvbox'))
   await stub(c)
   await c.h.evaluate(() => window.dispatchEvent(new CustomEvent('haligtree:book-switch', { detail: 'sandbox' })))
   const args = await relaunched(c)
@@ -168,6 +170,9 @@ await wait(1200)
 {
   const c = await launch('--sandbox')
   check('in the sandbox', (await shelf(c)).current === 'sandbox')
+  // A theme picked while looking round the sandbox: the sandbox's own, never brought home (the owner, 9 Dec: "when i go
+  // back to my notes from sandbox, sandbox's theme is maintained").
+  await c.h.evaluate(() => localStorage.setItem('theme', 'dracula'))
   await stub(c)
   // From the sandbox straight to the second book: its own way out, to that book.
   await c.h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:book-switch', { detail: one })), second)
@@ -179,6 +184,9 @@ await wait(1200)
 {
   const c = await launch('')
   check('and opens the book chosen in the sandbox', (await shelf(c)).current === second)
+  let worn = null
+  for (let i = 0; i < 20 && worn !== 'gruvbox'; i++) (await c.h.waitForTimeout(150), (worn = await c.h.evaluate(() => localStorage.getItem('theme'))))
+  check('wearing the theme brought in, not the one picked in the sandbox', worn === 'gruvbox', String(worn))
   check('which is empty', (await labels(c)).length === 0)
   check('the open book cannot be deleted', (await c.v('books:delete', second)) === null)
   const kept = await c.v('books:delete', book)
