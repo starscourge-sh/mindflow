@@ -26,20 +26,22 @@
 }
 /* A tab's name fades out at the end its words run to. On the open tab, whose ✕ is always there, it stops short of the ✕
    with clear air; on another, pointed at, it fades before the ✕ that comes up over it, so nothing moves. */
+/* In rem, as the ✕ is (size-5 at right-2): in px the room stayed 34px while the ✕ grew with the app's size, and at 150% it
+   sat over the name (work list 111). */
 [data-tab-name] {
-  mask-image: linear-gradient(to left, transparent, #000 14px);
+  mask-image: linear-gradient(to left, transparent, #000 0.8rem);
 }
 [data-tab-name][dir='rtl'] {
-  mask-image: linear-gradient(to right, transparent, #000 14px);
+  mask-image: linear-gradient(to right, transparent, #000 0.8rem);
 }
 [data-tab-on] [data-tab-name] {
-  margin-right: 34px;
+  margin-right: 2rem;
 }
 [data-tab]:not([data-tab-on]):hover [data-tab-name] {
-  mask-image: linear-gradient(to left, transparent 34px, #000 50px);
+  mask-image: linear-gradient(to left, transparent 2rem, #000 2.95rem);
 }
 [data-tab]:not([data-tab-on]):hover [data-tab-name][dir='rtl'] {
-  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 50px), transparent calc(100% - 34px));
+  mask-image: linear-gradient(to right, transparent, #000 0.8rem, #000 calc(100% - 2.95rem), transparent calc(100% - 2rem));
 }
 
 /* A row of tabs past its least widths fades at an edge only while there is more that way, as the lists do. */

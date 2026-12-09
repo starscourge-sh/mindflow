@@ -116,6 +116,30 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
   const rtl = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(tab.label)
   // Pinned: its icon alone, a fixed small width at the left of the row, no ✕ (Safari's and Chrome's pinned tabs).
   const pinned = !!tab.pinned
+  // Its least width, measured from its own name as drawn: the whole name, the icon and the room the ✕ takes, up to about
+  // ten letters (twenty open). Guessed in px from the name's letters, it was too narrow at a larger app size, where the
+  // words and the ✕ grow and the guess did not: "Hon", "Tas", "Inb" under the ✕ at 150% (work list 111).
+  const words = useRef<HTMLSpanElement>(null)
+  const [least, setLeast] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const inner = words.current
+    const name = inner?.parentElement
+    const button = name?.parentElement
+    if (pinned || !inner || !name || !button) return
+    const measure = (): void => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      // Its own words, plus what the button holds besides them (padding, icon, gap, the ✕'s room), plus the fade at the
+      // name's end, so the last letter reads whole before it.
+      const need = inner.offsetWidth + (button.offsetWidth - name.offsetWidth) + 0.85 * rem
+      setLeast(Math.ceil(Math.min(need, (on ? 11.25 : 7.25) * rem)))
+    }
+    measure()
+    // A new name, a new app size (its words and the ✕ grow) or the ✕'s room coming or going: measured again.
+    const watch = new ResizeObserver(measure)
+    watch.observe(inner)
+    watch.observe(button)
+    return () => watch.disconnect()
+  }, [on, pinned, tab.label])
   return (
     <RowMenu items={() => actions.menu(group.pane, tab.key)}>
       <div data-tab={tab.key} data-tab-on={on ? '' : undefined} data-tab-pinned={pinned ? '' : undefined} data-drag-title={tab.label} data-tab-open={tab.open}
@@ -127,7 +151,7 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         // Opening another tab, the room passes from one to the other in a glide, never a jump.
         // The open one may also grow past the others' cap, to 18rem, where the row has room: a book's name read
         // "Computer Systems: A Pr" with the bar half empty (1 Dec, item 295).
-        style={{ minWidth: pinned ? undefined : Math.min(54 + [...tab.label].length * 7, on ? 190 : 124), transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1)' : undefined }}
+        style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1)' : undefined }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
         className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[3px]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
@@ -146,7 +170,7 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
             {/* Its end fades out before the ✕, with clear air; nothing moves when the ✕ shows (split.css). */}
             {!pinned && (
               <span data-tab-name dir={rtl ? 'rtl' : 'ltr'} data-private={tab.private ? '' : undefined} className="private-text min-w-0 flex-1 overflow-hidden text-left whitespace-nowrap">
-                {tab.label}
+                <span ref={words} className="inline-block">{tab.label}</span>
               </span>
             )}
           </button>
