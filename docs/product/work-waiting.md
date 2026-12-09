@@ -848,6 +848,14 @@ work) · **needs your OK** · **on ice**.
     - Too narrow for the margin: each margin note folds to a small mark beside its block, opened on a click.
     - Stickers later, in the same column; writing in the margin comes first.
 
+110. A tag's page: no more blurred background made from a picture found in one of its notes (the owner, 9 Dec:
+    "need to remove that tacky looking background built from a found image in one of the notes"). Show the pictures
+    found in its notes instead as a row along the bottom of the header, as a TV app's "Continue watching" row
+    (reference: Studio/ui references/tag-pictures-9dec/tv-row.jpg; the page as it is: tag-page-now.png): the first
+    few pictures, each with its note's name, then a last tile that just says "+N" for the rest ("maybe we show the
+    first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
+    idea as a task's links shown as a stack with "+N" (item 100).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
