@@ -530,13 +530,17 @@
     width: fit-content;
 }
 
-// The caret in a place that holds no text - before a drawing that opens the
-// document, or between two cards. A horizontal line is right, since there is
-// no line of text for it to stand in, but the one ProseMirror ships is 1px of
-// black, which on a dark page reads as a stray mark rather than as a cursor.
+// The caret in a place that holds no text (before a picture that opens the note, between a divider and a card): the
+// same upright blinking caret as in any line, standing at the left edge just above the block it comes before. The
+// underscore ProseMirror ships read as a stray underline (the owner, 9 Dec: "why does the cursor look like an
+// underscore").
 .tiptap.ProseMirror.haligtree-editor .ProseMirror-gapcursor::after {
-  border-top-color: var(--tt-cursor-color);
-  border-top-width: 0.125rem;
+  top: -1.375rem;
+  width: 0;
+  height: 1.25rem;
+  border-top: none;
+  border-left: 2px solid var(--tt-cursor-color);
+  border-radius: 1px;
 }
 
 // Vim mode: the caret is the only cue for which mode you are in.
