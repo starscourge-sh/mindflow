@@ -875,7 +875,8 @@ work) · **needs your OK** · **on ice**.
 120. **queued, next after the 9 Dec bug round.** A clean test baseline before any new feature (the owner, 9 Dec: "ok,
     queue that for after you are done then"). Run every probe once on main, list each failure that is already there
     (seen 9 Dec: back-nav 6, books 5, and more not yet run), then fix each or delete the probe if it no longer checks
-    anything real. After that, a red probe on a branch always means the branch broke it.
+    anything real. Found 9 Dec: `books` leaves copies of the app running after it ends (each book switch starts a new
+    app the probe never closes; three were left, up to 3 hours old, and the Mac's load reached 351). After that, a red probe on a branch always means the branch broke it.
 
 121. **Done 9 Dec (192836ce6; folder-page signs pass, frames read)** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
     beside `CAPTURE_TYPES`, draws every list's note, page and gem; a plain note and a Writing page share Writing's page
@@ -885,6 +886,11 @@ work) · **needs your OK** · **on ice**.
     note's row in the sidebar (home.tsx `noteNow`), but the sidebar's folder rows, the rated list and "On this day" draw
     every capture with one page sign (since 34f48e4bd; a sticky note before). Use each kind's own sign there and in every
     other list that shows a capture; plain notes and Writing pages share the page sign. Sweep every list.
+
+122. Any failed call to the database is said as "Not saved: …" (ui.tsx `onFail`, main.tsx's unhandled rejection), even
+    a read: on 9 Dec the margin's lookup failed ("no such column: page.fields", fixed in ef2c51bf0) and the owner saw
+    "Not saved" while their words were saved. Say "Not saved" only for a write; a failed read names what could not be
+    shown, with its real cause (Name the failure rule).
 
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
