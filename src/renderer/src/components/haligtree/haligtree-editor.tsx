@@ -937,6 +937,8 @@ function Surface({
   useLayoutEffect(() => {
     if (!contentBox || !after) return
     const box = document.createElement("div")
+    // Named for the page's foot rules (main.css [data-note-foot]): the note's foot stands at the page's bottom.
+    box.dataset.editorAfter = ""
     contentBox.appendChild(box)
     setAfterBox(box)
     return () => {
