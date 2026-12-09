@@ -9,6 +9,9 @@
   width: var(--s);
   height: var(--s);
   border-radius: 999px;
+  /* A face is a circle, never the continuous corner every other box wears (main.css, corner-shape): at this size that
+     corner made it a small square. */
+  corner-shape: round;
   overflow: hidden;
   vertical-align: middle;
   background: oklch(0.92 0.04 var(--mf-avatar-hue));

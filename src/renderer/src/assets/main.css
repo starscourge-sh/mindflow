@@ -2991,11 +2991,15 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   /* The pen's ink at 85%, a hair bigger than the words beside it: the face
      is small for its size. Room below for the tails of g and y. */
   color: color-mix(in oklab, var(--foreground) 85%, transparent);
-  font-size: 1.2em; line-height: 1.25; padding-block-end: 0.12em; padding-inline-end: 0.15em;
+  font-size: 1.2em; line-height: 1.25;
   unicode-bidi: plaintext;
 }
-:root:not([data-marks='off']) .mf-signature { font-family: 'Haligtree Signature', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); font-weight: 400; font-style: normal; letter-spacing: 0; word-spacing: -0.12em; }
-:root[data-marks='off'] .mf-signature { font-size: 1em; padding: 0; }
+/* The pen's capitals reach far past their own box: the R of "Ralph" swings out to the left and up, and the box clips
+   (it must, for the ellipsis), so the R was cut (the owner, 7 Dec). Room on every side for the swashes and the tails
+   of g and y, given back by a margin above and to the left, so the name stands where it stood and only its ink gets the room. */
+:root:not([data-marks='off']) .mf-signature { font-family: 'Haligtree Signature', var(--mf-app-font, 'Fraunces Variable', Georgia, serif); font-weight: 400; font-style: normal; letter-spacing: 0; word-spacing: -0.12em;
+  padding: 0.3em 0.2em 0.12em 0.4em; margin: -0.3em -0.05em 0 -0.4em; }
+:root[data-marks='off'] .mf-signature { font-size: 1em; }
 /* A note's rule, in Read mode and wherever a note is only read: a pen line
    across, not a hairline. A mask, so it keeps the rule's own colour. */
 :root:not([data-marks='off']) .tiptap.ProseMirror[contenteditable='false'] hr {
