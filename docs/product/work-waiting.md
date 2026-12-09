@@ -831,6 +831,23 @@ work) · **needs your OK** · **on ice**.
     stay small while the rem spacing round them grows. Sweep every view at 125% and 150% beside 100%, and fix each
     px size that should scale. The contents rail is done (fixed 9 Dec).
 
+108. Page width from the note, as Notion does (the owner, 9 Dec, with Notion's "…" › Appearance & layout: "i should
+    be able to control the page width from here without having to go to settings"). Decided 9 Dec ("happy with all
+    of it"): a note remembers its own width; Settings keeps the default for every other page. The control sits at
+    the top of the note's "…" menu as a row of width pictures (today it is buried in "…" › Open and look › Look ›
+    Page width, and changes the whole window: every note, the journal's day writing, list headers and the dock).
+    Moving between two notes of different widths glides, never jumps. Split panes keep their own, as now.
+
+109. A margin for annotations, part of the commonplace look (the owner, 9 Dec, with a commonplace book's ruled
+    margin of cue words: "would be a great place to annotate and maybe even add stickers"; "we would have to be
+    careful because the drag handle does show round there"). Decided 9 Dec ("happy with all of it"):
+    - One margin column, on the left as in the reference (the right is the contents rail). The same column as
+      "Source in the margin" (page-looks.tsx) and the people margin (marginalia.tsx), never a third.
+    - A margin note is tied to its block: it stays beside it as the block is dragged or the note grows above it.
+    - The drag handle and line numbers move to the margin's outer edge: one place to grab, nothing under a note.
+    - Too narrow for the margin: each margin note folds to a small mark beside its block, opened on a click.
+    - Stickers later, in the same column; writing in the margin comes first.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a
