@@ -252,6 +252,30 @@ try {
 
   // --- Beside the page -------------------------------------------------------------------------
   await run('Recent: an entry opened, beside Inbox', async () => { await side('Inbox'); await row(0); await keys('Meta+Shift+y') }, () => click('aside[aria-label="Recent"] button', 'Kessel'))
+
+  // --- The Bin in the sidebar's foot (work list 101, the owner: "now why dsnt back work? is it treating the bin as a
+  // different kind of tab?") ----------------------------------------------------------------------
+  const BIN = '[data-side-foot="discarded"]'
+  const closeBin = async () => { await h.evaluate(() => [...document.querySelectorAll('[data-tab]')].find((one) => one.textContent.includes('Bin'))?.querySelector('[data-tab-close]')?.click()); await wait(600) }
+  await run('the Bin in the sidebar\'s foot, from Tasks', async () => { await side('Tasks') }, () => click(BIN))
+  // The Bin kept open in a tab of its own from an earlier visit: the foot's button switches to it, and Back comes home.
+  await run('the Bin, already open in another tab, from Tasks', async () => {
+    await side('Tasks')
+    await h.locator(BIN).click({ modifiers: ['Meta'] }); await wait()
+    await h.locator('[data-tab]:not([data-tab-on])', { hasText: 'Tasks' }).first().click(); await wait()
+  }, () => click(BIN))
+  await closeBin()
+  // Tasks pinned: going elsewhere from a pinned tab opens a new tab beside it, which had nothing before it to go back to.
+  await run('the Bin from a pinned Tasks tab', async () => {
+    await side('Tasks')
+    await h.locator('[data-tab][data-tab-on]').first().click({ button: 'right' })
+    await h.getByRole('menuitem', { name: /^Pin tab/ }).click(); await wait()
+  }, () => click(BIN))
+  // Put back as it was for the walk below: the Bin's tab closed, Tasks unpinned.
+  await closeBin()
+  await h.locator('[data-tab][data-tab-pinned]').first().click({ button: 'right' }).catch(() => undefined)
+  await h.getByRole('menuitem', { name: /^Unpin tab/ }).click().catch(() => undefined)
+  await wait(600)
   // --- One walk, then back step by step (work list 166: "going back took me further back then i expected") ------
   // An everyday person: Home, Writing, Gems, a folder in Gems, a note in it, the Calendar, its Month, its Week. Then
   // ⌘[ once per step lands on each place in turn; ⌘] all the way forward; the mouse's back button walks it again.

@@ -809,7 +809,9 @@ export function Home(): React.JSX.Element {
     const pane = splitRef.current.panes.find((one) => one.key === key)
     if (pane?.tabs.find((one) => one.key === pane.active)?.pinned) {
       const here = onShow(pane)
-      if (here.id !== next.id || (holdsNotes(next.id) && here.focus !== next.focus)) return openTab(next, key)
+      // Back from that tab returns to the pinned one (the owner, 9 Dec: Back did nothing after the Bin in the sidebar's
+      // foot, which went to a tab of its own): the new tab has no page before it, so it remembers where it came from.
+      if (here.id !== next.id || (holdsNotes(next.id) && here.focus !== next.focus)) return openTab(next, key, false, pane.active)
     }
     const scroll = scrolled(key)
     setTrail(key, (trail) => {
@@ -925,7 +927,7 @@ export function Home(): React.JSX.Element {
     toFront(to.key)
   }
   /** A new tab in a pane (the one in front unless said), after its open one and open. What is open there already just comes forward. */
-  const openTab = (asked: View, key = frontRef.current, always = false): void => {
+  const openTab = (asked: View, key = frontRef.current, always = false, from?: string): void => {
     const next = landing(asked)
     if (!always) {
       const there = otherTab(key, next)
@@ -937,7 +939,11 @@ export function Home(): React.JSX.Element {
     else if (!chimedWithin(150)) chime('slide')
     const scroll = scrolled(key)
     tabChosen.current = true
-    setSplit((now) => addTab(withScroll(now, key, scroll), key, newTab([next])))
+    const made = newTab([next])
+    // Opened in place of the tab you were in (`from`, a pinned tab keeping its page): its first Back goes there, as a
+    // tab a link switched to does (sendTo), until you move on in it.
+    if (from) sentFrom.current.set(`${key}:${made.key}`, { tab: from, at: made.trail.at })
+    setSplit((now) => addTab(withScroll(now, key, scroll), key, made))
     toFront(key)
   }
   /**
