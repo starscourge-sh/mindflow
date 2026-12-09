@@ -15,11 +15,13 @@ const START = 5
 
 const watchToc = (changed: () => void): (() => void) => {
   const watch = new MutationObserver(changed)
-  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toc'] })
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toc', 'data-toc-open'] })
   return () => watch.disconnect()
 }
 /** Which contents style is on: the rail unless "Lines" was picked (lib/haligtree.ts sets data-toc from Settings). */
 export const useRailOn = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.toc !== 'lines')
+/** Whether the rail beside a note stands open where there is room ("Keep contents open" in a note's "…" › Look). */
+export const useRailStays = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.tocOpen !== 'hover')
 
 export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, foot }: {
   entries: RailEntry[]

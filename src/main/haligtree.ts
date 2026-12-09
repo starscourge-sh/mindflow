@@ -422,6 +422,10 @@ const DEFAULTS = {
   tagLook: 'solid' as 'solid' | 'dot',
   // How a page's contents are drawn: 'rail', one line lit to where you read (the default, 9 Dec), or 'lines', a rule a heading.
   tocStyle: 'rail' as 'rail' | 'lines',
+  // The rail beside a note: standing open where there is room, or the line alone until pointed at; and whether its
+  // head says how long is left (the owner, 9 Dec, from a note's "…" menu).
+  tocOpen: 'stay' as 'stay' | 'hover',
+  tocMinutes: true,
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots' | 'grid',
   // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).

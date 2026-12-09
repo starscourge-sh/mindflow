@@ -1066,9 +1066,12 @@
   padding-left: calc(1rem + var(--rail-x, 0px));
   padding-right: 0;
 }
-// The words, shown only open (pointed at, ⇧⌘O, or with room beside the page).
+// The words, shown only open (pointed at, ⇧⌘O, or with room beside the page), a step under the note's own, as the
+// reference sets them (the owner, 9 Dec: "make the contents headings 13 px").
 .mf-rail .mf-rail-item .tiptap-toc-text {
   display: none;
+  font-size: 13px;
+  line-height: 1.125rem;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -1122,6 +1125,12 @@
   line-height: var(--text-meta--line-height);
   color: var(--muted-foreground);
   white-space: nowrap;
+}
+:root:not([data-toc-minutes]) [data-rail-minutes] { display: none; }
+// It dissolves in once placed and drawn (table-of-contents.tsx), never seen moving into place.
+.tiptap-toc.mf-rail:not(.mf-page-toc) {
+  transition: background-color 120ms var(--mf-ease), box-shadow 120ms var(--mf-ease), opacity 450ms var(--mf-ease);
+  &:not([data-settled]) { opacity: 0; }
 }
 .mf-rail-head {
   justify-content: space-between;

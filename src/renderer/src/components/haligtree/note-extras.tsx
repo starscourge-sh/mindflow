@@ -33,7 +33,7 @@ import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
 import { MENU_LINE } from '@/lib/float'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import BookIcon from '@/components/ui/book-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
@@ -790,6 +790,18 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
         <DropdownMenuRadioItem value="strip" data-menu-line="Footer as a strip" onSelect={(event) => event.preventDefault()}>Footer as a strip</DropdownMenuRadioItem>
         <DropdownMenuRadioItem value="full" data-menu-line="Footer to the bottom" onSelect={(event) => event.preventDefault()}>Footer to the bottom</DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
+      {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
+          whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
+      {(settings?.tocStyle ?? 'rail') === 'rail' && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup value={settings?.tocOpen ?? 'stay'} onValueChange={(next) => (chime(next === 'stay' ? 'slide' : 'fold'), void haligtree.setSettings({ tocOpen: next as 'stay' | 'hover' }))}>
+            <DropdownMenuRadioItem value="stay" data-menu-line="Contents always open" onSelect={(event) => event.preventDefault()}>Contents always open</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="hover" data-menu-line="Contents when pointed at" onSelect={(event) => event.preventDefault()}>Contents when pointed at</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuCheckboxItem checked={settings?.tocMinutes ?? true} data-menu-line="Reading time left" onSelect={(event) => event.preventDefault()} onCheckedChange={(on) => (chime(on ? 'on' : 'off'), void haligtree.setSettings({ tocMinutes: !!on }))}>Reading time left</DropdownMenuCheckboxItem>
+        </>
+      )}
       {/* Smooth scrolling is the whole app's, so it lives in Settings › Look, not in one note's menu (the owner, 1 Dec:
           "very weird place to put a setting that controls the whole app's behaviour"). */}
       {details && line({ label: detailsOut ? 'Hide details' : 'Show details', run: () => showDetails(!detailsOut, inPane) })}

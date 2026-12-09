@@ -817,6 +817,8 @@ work) · **needs your OK** · **on ice**.
     Same day, after "feeling janky", "lacking continuity", "misaligned" and "be as faithful to the original as
     possible": with room beside the note it stands open there, no card; folded, it keeps its height, so opening never
     moves the line up or down; turns are soft curves; near the end the light moves one heading at a time.
+    Then: headings 13 px; a note's "…" › Look has "Contents always open" or "Contents when pointed at", and
+    "Reading time left" on or off; on load it fades in where it stands.
 
 106. "Cut out the subject" (the scissors on a picture's bar) fails on a picture in a note: "Could not cut out the
     subject: The picture could not be read" (the owner, 9 Dec, with a screenshot: a wide still of a man leaping on a

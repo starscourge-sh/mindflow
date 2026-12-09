@@ -6,7 +6,7 @@ import { OPEN, headingsOf, land, type Heading } from "@/components/toc/headings"
 import { cue } from "@/lib/cues"
 import { glideIntoView } from "@/lib/glide-into-view"
 import { Tree, treeOf } from "@/components/haligtree/branches"
-import { TocRail, useRailOn } from "@/components/toc/toc-rail"
+import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
 import { scrollerOf } from "@/lib/note-place"
 
 type Outline = { headings: { level: number; text: string }[]; active: number }
@@ -133,10 +133,15 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   const headings = state?.headings ?? []
   // The rail follows your reading as you scroll; the lines follow the caret.
   const rail = useRailOn()
+  const stays = useRailStays()
   const dom = useEditorDom(editor)
   const chosen = useRef<number | null>(null)
   // Where the rail stands open beside the note, when there is room for it; null folds it to the line at the edge.
   const [wide, setWide] = useState<{ left: number; width: number } | null>(null)
+  // Seen only once it stands where it belongs and its line is drawn, then faded in: placed and drawn a frame or two
+  // after the note, it flashed in at one place and jumped to another (the owner, 9 Dec: "dissolve in instead of
+  // glitching in every time the app loads").
+  const [settled, setSettled] = useState(false)
   const open = rail && !!wide
   const reading = useReading(editor, dom, rail && shown, chosen)
   const active = rail ? reading.at : state?.active ?? -1
@@ -187,7 +192,8 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       page.style.paddingRight = ""
       const words = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
       // The rail, with room right of the words, stands open there, as uiarc's does: no fold to open, nothing moving.
-      if (rail) {
+      if (!(rail && stays)) setWide(null)
+      if (rail && stays) {
         const holder = (nav.offsetParent as HTMLElement | null)?.getBoundingClientRect()
         const room = holder ? holder.right - words - 32 : 0
         const next = holder && room >= 150 ? { left: Math.round(words - holder.left + 24), width: Math.round(Math.min(272, room)) } : null
@@ -201,11 +207,13 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
     // measured here, in the middle of drawing a note, it laid the whole window out an extra time.
     const watch = new ResizeObserver(fit)
     watch.observe(page.parentElement ?? page)
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => setSettled(true))))
     return () => {
+      cancelAnimationFrame(frame)
       watch.disconnect()
       page.style.paddingRight = ""
     }
-  }, [drawn, dom, headings.length, rail])
+  }, [drawn, dom, headings.length, rail, stays])
 
   if (!editor || headings.length < (keyed === null ? 2 : 1)) return null
   if (!shown && keyed === null) return null
@@ -230,6 +238,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       ref={navRef}
       className={rail ? "tiptap-toc mf-rail" : "tiptap-toc"}
       data-wide={open ? "" : undefined}
+      data-settled={settled ? "" : undefined}
       style={open ? { left: wide!.left, right: "auto", maxWidth: wide!.width } : undefined}
       data-open={keyed === null ? undefined : "true"}
       // Chromium gives a scroll container its own tab stop when none of its
@@ -262,7 +271,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       <div className="tiptap-toc-list mf-more">
       {rail ? (
         <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`}
-          head={<><span>On this page</span>{reading.minutes > 0 && <span>{reading.minutes} min left</span>}</>}
+          head={<><span>On this page</span>{reading.minutes > 0 && <span data-rail-minutes>{reading.minutes} min left</span>}</>}
           foot={active >= 0 ? <>Reading <b>{headings[active]?.text}</b></> : undefined} />
       ) : (
       /* Open, each level hangs off a thin trunk as the sidebar's trees do, the way down to the heading you are under lit. */

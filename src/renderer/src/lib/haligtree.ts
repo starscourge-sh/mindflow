@@ -1087,6 +1087,8 @@ export function useAppearance(): void {
     document.documentElement.dataset.highlights = settings.highlights ?? 'soft'
     document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
     document.documentElement.dataset.toc = settings.tocStyle ?? 'rail'
+    document.documentElement.dataset.tocOpen = settings.tocOpen ?? 'stay'
+    document.documentElement.toggleAttribute('data-toc-minutes', settings.tocMinutes ?? true)
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
     document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
     document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
@@ -1125,7 +1127,7 @@ export function useAppearance(): void {
     setVolume(settings.volume)
     setPack(settings.soundPack)
     typingOn(settings.typingSound === true)
-  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.tocStyle, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.folderLook, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
+  }, [settings?.fullWidth, settings?.pageWidth, settings?.readerWidth, settings?.linkPictures, settings?.avatars, settings?.tocStyle, settings?.tocOpen, settings?.tocMinutes, settings?.smoothScroll, settings?.motion, settings?.postcards, settings?.postcardBorder, settings?.highlights, settings?.tagLook, settings?.paper, settings?.paperRule, settings?.filmPictures, settings?.handFont, settings?.pictureSize, settings?.propsPlace, settings?.menuIcons, settings?.iconColour, settings?.barWords, settings?.selectionBarHidden, settings?.selectionBarOrder, settings?.marks, settings?.progressBars, settings?.folderLook, settings?.blur, settings?.boxDim, settings?.spellcheck, settings?.interfaceSize, settings?.sounds, settings?.volume, settings?.soundPack, settings?.typingSound])
 }
 
 /** The settings as this window last read them, for code that is not a component (a row's menu). */
