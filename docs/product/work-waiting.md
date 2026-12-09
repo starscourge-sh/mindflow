@@ -880,10 +880,10 @@ work) · **needs your OK** · **on ice**.
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
 
-111. The page tabs' names cut off by their close button at 150% in a 900x700 window, dark: "Hon", "Tas", "Inb"; the
+111. **Done 9 Dec, probe not yet run** (qa/large-size-fit.mjs): a tab's least width is measured from its own name, and the ✕'s room is in rem, so it grows with the app's size. The page tabs' names cut off by their close button at 150% in a 900x700 window, dark: "Hon", "Tas", "Inb"; the
     name's box 38px, the × over it. Should: the whole name, the × beside it. (shots/bug-tab-home.png)
 
-112. Tasks › Today at 150%, 900x700, dark: the Today / Upcoming / Later / Routines / All / Projects row is drawn over the
+112. **Done 9 Dec, probe not yet run** (qa/large-size-fit.mjs): where the foot has no room for the switch (narrower than it, or "New" in its way), it stands at the top of the page above the tasks, its tabs wrapping onto two lines if they must; it is no longer lifted over New. Tasks › Today at 150%, 900x700, dark: the Today / Upcoming / Later / Routines / All / Projects row is drawn over the
     first task ("Return the briefcase to Marsellus", its title and "Late"), and "Projects" runs past the window (ends at
     x 942 of 900, "Projec"). Should: the row above the tasks, inside the page, every word whole.
     (shots/bug-today-tabs.png)
@@ -899,7 +899,7 @@ was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not 
     bar, italics stay; Undo leaves a plain quote. Should: the quote becomes a bulleted list, bar and italics gone.
     (shots/cf-quote-2.png)
 
-116. Journal's Day / Week / Month / Year switch at the foot covers the page at 150%, 900x700, dark: the end of a Week
+116. **Done 9 Dec, probe not yet run** (qa/large-size-fit.mjs): the same switch as 112, so it stands at the page's top when the foot is full. Journal's Day / Week / Month / Year switch at the foot covers the page at 150%, 900x700, dark: the end of a Week
     line, the next week on Month (the 13 sticking out past it), a Year line. Should: it never covers words or the
     calendar. (shots/jr-fit-monthpage-2.png)
 
@@ -907,10 +907,10 @@ was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not 
     words to date it", but it lands on Later under "No tag yet". Should: the notice names the list it is really on.
     (shots/bug-undated-later-2.png)
 
-118. A task's right-click menu, "When": "Tomorr…" and "Next w…" cut off at 100% (Today, Upcoming, Routines, All; whole
+118. **Done 9 Dec, probe not yet run** (qa/large-size-fit.mjs): the picks are an even grid, each column as wide as the longest word, the menu as wide as the grid; the date picker's tiles too; their words in rem. A task's right-click menu, "When": "Tomorr…" and "Next w…" cut off at 100% (Today, Upcoming, Routines, All; whole
     on Later once, and at 150%). Should: every date pick whole. (shots/bug-menu-dates.png)
 
-119. "Customize sidebar…" › More: "Week's p…" and "Month's …" cut (82 and 87px needed, 70 given). Likely fixed 9 Dec by
+119. **Fixed 9 Dec by 6291bfd60**, read in the code: the popover went from w-72 to w-80 and the count column from w-14 to w-9, about 55px more for a name at 100% (12 and 17px were missing), all in rem so it holds at 150%. "Customize sidebar…" › More: "Week's p…" and "Month's …" cut (82 and 87px needed, 70 given). Likely fixed 9 Dec by
     item 82's wider popover (6291bfd60); check. (shots/bug-week-name.png)
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
