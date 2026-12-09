@@ -105,6 +105,35 @@ try {
   check('a plain line keeps its menu: its block lines first, nothing clicked', plain[0] === 'Paragraph' && !(await rows()).length, JSON.stringify(plain))
   await escape()
 
+  // 1b. Item 115 (the Grok hunt, 9 Dec): a quote turned into a bulleted list kept its bar and italics, the bullet inside
+  // it. Right-click › "Turn into" › "Bulleted list" on a quote: a list alone; one ⌘Z, the quote back with no bullet.
+  // The same from a callout to "Text": a plain line, no panel.
+  await h.$eval(ED, (el) => el.editor.commands.insertContentAt(el.editor.state.doc.content.size, [
+    { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A line worth quoting' }] }] },
+    { type: 'callout', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bring the casebook on Monday' }] }] }
+  ]))
+  await wait(500)
+  const kinds = async () => { const out = []; const walk = (n) => { if (n?.type) out.push(n.type); (n?.content ?? []).forEach(walk) }; walk(await json()); return out }
+  const turn = async (words, into) => {
+    await rightClick(`${ED} p:has-text("${words}")`)
+    await h.locator(`${MENU} [data-turn-into-sub]`).first().hover(); await wait(400)
+    await h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${into}$`) }).last().click(); await wait(500)
+  }
+  const around = (words) => h.$eval(ED, (el, w) => {
+    const line = [...el.querySelectorAll('p')].find((one) => one.textContent.includes(w))
+    return { quote: !!line?.closest('blockquote'), callout: !!line?.closest('[data-callout]'), bullet: !!line?.closest('ul > li'), italic: line ? getComputedStyle(line).fontStyle : '' }
+  }, words)
+  await turn('A line worth quoting', 'Bulleted list')
+  const listed = await around('A line worth quoting')
+  check('a quote turned into a bulleted list is a list alone: no bar, no italics', listed.bullet && !listed.quote && listed.italic !== 'italic', JSON.stringify(listed))
+  await h.screenshot({ path: `${SHOTS}/quote-to-list.png` })
+  await h.keyboard.press('Meta+z'); await wait(500)
+  const back = await around('A line worth quoting')
+  check('one ⌘Z puts the quote back, with no bullet in it', back.quote && !back.bullet, JSON.stringify(back))
+  await turn('Bring the casebook', 'Text')
+  const plainLine = await around('Bring the casebook')
+  check('a callout turned into text is a plain line, no panel', !plainLine.callout && (await kinds()).filter((one) => one === 'callout').length === 0, JSON.stringify(plainLine))
+
   // 2. The PDF link: its preview comes on hover, a right-click puts it away for good.
   const PDFLINK = `${ED} a[href*=".pdf"]`
   await h.locator(PDFLINK).first().hover()

@@ -1,7 +1,8 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
 import { useEffect, useRef, useState } from "react"
-import { Selection, type Transaction } from "@tiptap/pm/state"
+import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
+import { liftTarget } from "@tiptap/pm/transform"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { Check } from "lucide-react"
 import type { Editor } from "@tiptap/react"
@@ -70,6 +71,39 @@ const TABLE_ACTIONS: Array<[string, (editor: Editor) => void, ((table: PMNode) =
 
 /** The same conversions `/` offers, minus everything that inserts. */
 const CONVERSIONS = slashItems.filter((item) => item.turnInto)
+
+/** Blocks that hold their lines in a bar or a panel, and the conversion that keeps each. */
+const WRAPS: Record<string, string> = { blockquote: "Quote", callout: "Callout" }
+/**
+ * A quote or a callout turned into anything else lets go of its lines first, so it becomes that thing alone: a quote
+ * turned into a bulleted list kept its bar and italics, the bullet inside it (item 115, the Grok hunt). Its lines stay
+ * picked, so the conversion takes them all; one ⌘Z puts the quote back.
+ */
+function leaveWrap(editor: Editor, into: string): void {
+  // A toggle's title line turned into anything but text or a toggle: first back to the line it was ("Text" knows how,
+  // a levelled one to its heading), so the list or quote is made of that line, never inside the toggle's title.
+  if (into !== "Toggle" && into !== "Text" && editor.state.selection.$from.parent.type.name === "detailsSummary") CONVERSIONS.find((one) => one.title === "Text")?.run(editor, "")
+  const { $from } = editor.state.selection
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const kept = WRAPS[$from.node(depth).type.name]
+    if (!kept) continue
+    if (kept === into) return
+    const { doc } = editor.state
+    const range = doc.resolve($from.start(depth)).blockRange(doc.resolve($from.end(depth)))
+    const target = range && liftTarget(range)
+    if (!range || target === null || target === undefined) return
+    const caret = $from.pos
+    const several = range.endIndex - range.startIndex > 1
+    editor.chain().command(({ tr }) => {
+      tr.lift(range, target)
+      tr.setSelection(several
+        ? TextSelection.between(tr.doc.resolve(tr.mapping.map(range.start)), tr.doc.resolve(tr.mapping.map(range.end, -1)))
+        : TextSelection.near(tr.doc.resolve(tr.mapping.map(caret))))
+      return true
+    }).run()
+    return
+  }
+}
 
 /** What the menu is titled for the block it is on, in Notion's words: never "Block". */
 const KIND_NAMES: Record<string, string> = {
@@ -479,7 +513,7 @@ export function BlockMenu({
 
   const conversionRows = conversions.map((item) => (
     <DropdownMenuItem key={item.title} asChild>
-      <button type="button" onClick={() => at(() => item.run(editor, ""))}>
+      <button type="button" onClick={() => at(() => (!many && leaveWrap(editor, item.title), item.run(editor, "")))}>
         {item.icon}
         <span className="tiptap-slash-menu-title">{item.title}</span>
         {item.hint ? <span className="tiptap-slash-menu-hint">{item.hint}</span> : null}
