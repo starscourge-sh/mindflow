@@ -377,9 +377,13 @@ export function registerSources(): void {
       people.push({ name: mine.length ? spelt(mine.map((one) => one.attribution!)) : page?.name ?? name.trim(), what: page?.what ?? '', born: page?.born ?? '', died: page?.died ?? '', via: page?.via ?? '', thoughts: page?.thoughts ?? '',
         quotes: theirs.map(({ type, id, kind, label, medium }) => ({ type, id, kind, label, medium })) })
     }
-    const words = db.prepare(`select n.id, gem_name(n.title, n.body) as label from nuggets n
+    // The page's own tags are read once, up front: a table in a FROM can't see a name joined beside it, so reading them
+    // inside the join failed with "no such column: page.fields" and took the page's save down with it (the owner, 9 Dec).
+    const words = db.prepare(`with page as (select title, body, fields from nuggets where id = :id),
+        ours as (select value from page, json_each(note_tags(page.title, page.body)) union select value from page, json_each(kept_tags(page.fields)))
+      select n.id, gem_name(n.title, n.body) as label from nuggets n
       where n.tier = 'nugget' and n.kind = 'word' and n.binned_at is null and n.archived_at is null and not n.private and n.id != :id
-        and exists (select 1 from (select value from json_each(note_tags(n.title, n.body)) union select value from json_each(kept_tags(n.fields))) theirs join nuggets page on page.id = :id join (select value from json_each(note_tags(page.title, page.body)) union select value from json_each(kept_tags(page.fields))) ours on ours.value = theirs.value)
+        and exists (select 1 from (select value from json_each(note_tags(n.title, n.body)) union select value from json_each(kept_tags(n.fields))) theirs where theirs.value in (select value from ours))
       order by n.created_at desc limit 12`).all({ id }) as { id: string; label: string }[]
     return { people, words: words.filter((one) => shown({ ...one, private: 0 })).slice(0, 4) }
   })
