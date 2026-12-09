@@ -877,6 +877,13 @@ work) · **needs your OK** · **on ice**.
     (seen 9 Dec: back-nav 6, books 5, and more not yet run), then fix each or delete the probe if it no longer checks
     anything real. After that, a red probe on a branch always means the branch broke it.
 
+121. Icons by kind, not by where a thing came from (the owner, 9 Dec: "yes, icons by kind, add to list"; "i thought we were
+    already doing this? dont quotes have thier own icon"). Each kind already has its own sign (capture-kind-picker.tsx
+    `CAPTURE_TYPES`: Quote, Term's bookmark, Link, Task, Check back; Note's page), used in quick capture and for the open
+    note's row in the sidebar (home.tsx `noteNow`), but the sidebar's folder rows, the rated list and "On this day" draw
+    every capture with one page sign (since 34f48e4bd; a sticky note before). Use each kind's own sign there and in every
+    other list that shows a capture; plain notes and Writing pages share the page sign. Sweep every list.
+
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
 
