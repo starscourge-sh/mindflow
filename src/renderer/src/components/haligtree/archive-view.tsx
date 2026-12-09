@@ -326,7 +326,8 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   }
   // The open one's head, as Writing's: ↓ ↑ through what is archived, and its way back out of Archive.
   const top = opened && (
-    <div data-head-left className="flex min-w-0 items-center gap-2">
+    // Neither part of it can shrink, so it keeps its whole width: let shrink, its ↓ ↑ ran over the note's size beside it.
+    <div data-head-left className="flex shrink-0 items-center gap-2">
       <Stepper turns at={things.indexOf(opened.id)} total={things.length} onStep={(to) => things[to] && show(things[to])} />
       <Tip label="Back where it came from">
         <Button size="sm" variant="secondary" data-archive-open-back className="h-7 cursor-pointer gap-1.5 px-2.5" onClick={() => back([thingKey(opened)])}><ArchiveRestore className="size-3.5" /> Bring back</Button>

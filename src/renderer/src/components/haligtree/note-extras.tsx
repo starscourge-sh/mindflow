@@ -596,16 +596,17 @@ function PageWidthMenu({ width: everywhere }: { width: PageWidth }): React.JSX.E
 /**
  * Where an open note is, said quietly in its header: a chip (display.tsx's, as the list's own kinds wear it) that opens
  * the places it can go in the app's own menu (row-menu.tsx), by a click or a right click. Its word is the point of it, so
- * it stays whole: a short word (“Inbox”, “Resolved”, up to 16 letters) never shrinks, cut to “I…” at 1280 wide beside a list
- * (19 Nov); only a long folder's name ends in “…” before the note's tools lose room, and only in a pane too
- * narrow for the word and the tools (under 21rem) does the chip fold to its mark, as “Details” folds to its icon.
+ * it stays whole (cut to “I…” at 1280 wide beside a list, 19 Nov): the note's size and the day it was written give way
+ * first (NoteHeader), and the word ends in “…” only when the list's ↓ ↑ and the note's tools leave it no other room, never
+ * under them (7 Dec); in a pane too narrow for the word and the tools (under 21rem) the chip folds to its mark, as
+ * “Details” folds to its icon.
  */
 export function PlaceChip({ icon, label, tip, items }: { icon: React.ReactNode; /** Where it is now: “Inbox”, a folder's name, “Writing”. */ label: string; /** What the chip is for, as its menu's heading says it. */ tip: string; items: RowItem[] }): React.JSX.Element {
   return (
     <RowMenu items={items}>
       <Tip label={tip}>
         <button type="button" data-place-chip aria-label={`${label}. ${tip}`} aria-haspopup="menu" onClick={openFromGrip}
-          className={`${CHIP} ${CHIP_QUIET} max-w-[14rem] min-w-0 ${label.length > 16 ? "!shrink" : "!shrink-0"} !rounded-full text-control @max-[21rem]/head:w-7 @max-[21rem]/head:!shrink-0 @max-[21rem]/head:justify-center @max-[21rem]/head:px-0`}>
+          className={`${CHIP} ${CHIP_QUIET} max-w-[14rem] min-w-0 !shrink !rounded-full text-control @max-[21rem]/head:w-7 @max-[21rem]/head:!shrink-0 @max-[21rem]/head:justify-center @max-[21rem]/head:px-0`}>
           {icon}
           <span data-place-name className="min-w-0 truncate @max-[21rem]/head:hidden">{label}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60 @max-[21rem]/head:hidden" />
@@ -839,17 +840,23 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
       {place ? <div data-head-left className="flex min-w-0 items-center gap-2">{place}{left}</div> : left ?? <span />}
       {looking ?? (
         <Versions {...versions} trigger={(open) => (
-          // On the right even when there is no list position to its left.
-          // Beside a place chip the tools keep their width: a long folder's name is what gives way. When even a short word
-          // would not fit (a 560-wide window), the day it was written, the least needed thing there, folds away first (31rem).
-          <div className={`ml-auto flex items-center gap-0.5 ${place ? 'shrink-0' : 'min-w-0'}`}>
-            {size}
-            <Tip label={moment(at, 'dddd')}>
-              <button type="button" aria-label={said} onClick={open} className="mr-1 hidden shrink-0 rounded-md @[31rem]/head:block px-1.5 py-1 text-meta whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                <span className="hidden @[30rem]/head:inline">{said}</span>
-                <span className="@[30rem]/head:hidden">{short}</span>
-              </button>
-            </Tip>
+          // On the right even when there is no list position to its left. Each part keeps its own room at every width: the
+          // tools never give way; the note's size and the day it was written stand in the room the left leaves them, and
+          // what does not fit there goes out of sight, the day first, never under the list's ↓ ↑ (the owner, 7 Dec: the
+          // arrows sat on "2 lines"). They wrap to a second line the row's height hides: no measuring, no jump.
+          // When even a short word would not fit (a 560-wide window), the day folds away by the pane's width too (31rem).
+          <div className="ml-auto flex flex-1 items-center justify-end gap-0.5">
+            <div data-head-facts className="flex h-7 w-0 grow flex-wrap content-start items-center justify-end gap-x-0.5 overflow-hidden">
+              {/* Holds the first line at the row's height, so a fact that cannot fit beside it wraps away whole. */}
+              <span aria-hidden className="h-7 w-0" />
+              {size}
+              <Tip label={moment(at, 'dddd')}>
+                <button type="button" aria-label={said} onClick={open} className="mr-1 hidden shrink-0 rounded-md @[31rem]/head:block px-1.5 py-1 text-meta whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                  <span className="hidden @[30rem]/head:inline">{said}</span>
+                  <span className="@[30rem]/head:hidden">{short}</span>
+                </button>
+              </Tip>
+            </div>
             {tools}
             {(versions.table === 'captures' || versions.table === 'nuggets') && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
             <Tip label="Read">
