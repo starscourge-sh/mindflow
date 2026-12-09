@@ -1,4 +1,4 @@
-import { FileText, HelpCircle, StickyNote } from 'lucide-react'
+import { FileText, HelpCircle } from 'lucide-react'
 
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { Gem } from '@/components/ui/icons'
@@ -8,7 +8,7 @@ import { SCORES } from './rate-it'
 import { age, plural } from '../../../../main/dates'
 
 type Rated = { type: string; id: string; score: number; at: string; title: string; kind: string }
-const ICON = { capture: StickyNote, nugget: Gem, article: FileText, question: HelpCircle } as Record<string, Entry['icon']>
+const ICON = { capture: FileText, nugget: Gem, article: FileText, question: HelpCircle } as Record<string, Entry['icon']>
 const ratings = (): Promise<Rated[]> => call<Rated[]>('ratings')
 
 /**

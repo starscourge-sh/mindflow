@@ -1,7 +1,7 @@
 import { archiveFolders } from '@/lib/archive'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
-import { CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus, StickyNote } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { Places } from './carry'
 import { Cabinet, Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/open-ways'
@@ -636,7 +636,7 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
 }
 
 /** Each kind's own sign, as its rows show it elsewhere. */
-const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = { article: FileText, capture: StickyNote, nugget: Gem, question: HelpCircle, task: CircleCheck }
+const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = { article: FileText, capture: FileText, nugget: Gem, question: HelpCircle, task: CircleCheck }
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
  * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").

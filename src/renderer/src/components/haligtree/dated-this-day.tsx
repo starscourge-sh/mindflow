@@ -1,4 +1,4 @@
-import { CalendarRange, FileText, StickyNote } from 'lucide-react'
+import { CalendarRange, FileText } from 'lucide-react'
 
 import { call, useLive } from '@/lib/haligtree'
 import { notes, type NoteTable } from '@/lib/notes'
@@ -23,7 +23,7 @@ function agoSaid(then: string, day: string): string {
   if (then.slice(5) === day.slice(5) && years > 0) return years === 1 ? 'A year ago' : `${years} years ago`
   return 'A month ago'
 }
-const ICON: Record<string, Entry['icon']> = { capture: StickyNote, nugget: Gem, article: FileText, day: CalendarRange }
+const ICON: Record<string, Entry['icon']> = { capture: FileText, nugget: Gem, article: FileText, day: CalendarRange }
 
 /** "Date it…": asks when, says what it was read as, and keeps the words as written; empty takes the date off. */
 export async function dateIt(table: NoteTable, id: string): Promise<void> {
