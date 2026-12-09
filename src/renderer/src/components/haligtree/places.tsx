@@ -426,15 +426,17 @@ export function ShowList({ places: every, setting, counts, islands = false }: {
             <PlaceIcon place={place} full={on} />
             <span className={`flex-1 truncate transition-colors ${on ? '' : 'text-muted-foreground'}`}>{place.label}</span>
             {place.key && <span className="flex gap-0.5"><Pressed keys={`G ${place.key.toUpperCase()}`} /></span>}
-            {/* Every row keeps the chip's room, so the letters and switches stand in one column; room for the whole word "Count" (it was cut to "Co..."). */}
-            {setting === 'sidebarShown' && !COUNTED.includes(place.id) && <span aria-hidden className="w-14 shrink-0" />}
+            {/* The count as the sidebar draws it, a plain number, never a grey chip: beside the G keycaps a chip read as a
+                third, broken keycap (the owner, 8 Dec: "i dont think these 2 work well together"). Every row keeps its room,
+                so the switches stand in one column; with no counts to show (Settings) it says "Count". A click here is the
+                count's, never the row's switch: off, the number is struck through and faded, as the sidebar then hides it. */}
+            {setting === 'sidebarShown' && !COUNTED.includes(place.id) && <span aria-hidden className={`${counts ? 'w-9' : 'w-12'} shrink-0`} />}
             {setting === 'sidebarShown' && COUNTED.includes(place.id) && (
-              // Its count, as a quiet chip that dims when off; a click here is the chip's, never the row's switch.
               <Tip label={countsOff.includes(place.id) ? 'Show its count' : 'Hide its count'}>
                 <span role="switch" tabIndex={countsOn ? 0 : -1} aria-disabled={!countsOn || undefined} aria-checked={!countsOff.includes(place.id)} aria-label={`${place.label}'s count`} data-count-chip={place.id}
                   onClick={(event) => (event.preventDefault(), void flipCount(place.id))}
                   onKeyDown={(event) => (event.key === ' ' || event.key === 'Enter') && (event.preventDefault(), void flipCount(place.id))}
-                  className={`w-14 shrink-0 cursor-pointer whitespace-nowrap rounded-md bg-accent/70 px-1.5 py-px text-center text-xs tabular-nums transition-opacity hover:bg-accent ${!countsOn ? 'pointer-events-none opacity-30' : countsOff.includes(place.id) ? 'bg-transparent! text-muted-foreground ring-1 ring-inset ring-border' : 'text-(--mf-muted-strong)'}`}>
+                  className={`${counts ? 'w-9' : 'w-12'} shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1 py-px text-right text-xs tabular-nums text-muted-foreground transition-[opacity,background-color,color] duration-100 hover:bg-accent hover:text-foreground ${!countsOn ? 'pointer-events-none opacity-30' : countsOff.includes(place.id) ? 'line-through opacity-45' : ''}`}>
                   {counts ? num(counts[place.id] ?? 0) : 'Count'}
                 </span>
               </Tip>

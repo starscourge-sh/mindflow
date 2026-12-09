@@ -3712,7 +3712,7 @@ export function Home(): React.JSX.Element {
         // The panel holds still with its heading; its long list scrolls inside, fading at whichever edge has more (the
         // lists' one fade, .mf-more): on the panel itself, the panel's own opening animation took the fade's place.
         // Built as Display's Sort and View popover is: a small heading over each group, its rows in an island (ShowList's islands).
-        className={`flex max-h-[calc(var(--radix-popover-content-available-height)-60px)] w-72 flex-col gap-1 overflow-hidden p-2 text-control ${POP_ISLANDS}`}>
+        className={`flex max-h-[calc(var(--radix-popover-content-available-height)-60px)] w-80 flex-col gap-1 overflow-hidden p-2 text-control ${POP_ISLANDS}`}>
         {/* A way out in sight: Esc and a click away close it too, but nothing said so. */}
         <div className="flex items-center justify-between gap-2 pl-1">
           <span className="text-control font-semibold text-foreground">Customize sidebar</span>
