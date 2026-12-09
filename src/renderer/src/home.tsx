@@ -160,7 +160,7 @@ import type { RowItem } from '@/components/haligtree/row-menu'
 import { keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { WhatsNewPage, openWhatsNew } from '@/components/haligtree/whats-new'
-import { PdfReader, articlePlaceLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
+import { PdfReader, articlePlaceLink, followPdfLink, articlePlaces, bookPlaces, epubLink, fromPdfFocus, isEpub, pdfFocus, pdfName } from '@/components/pdf/pdf-reader'
 import { WebReader, articleName } from '@/components/pdf/web-reader'
 import { OverPage } from '@/components/haligtree/over-page'
 import { fitsOver, openOver, overTakes } from '@/lib/over-page'
@@ -1960,6 +1960,8 @@ export function Home(): React.JSX.Element {
     return () => (window.removeEventListener('haligtree:pdf-title', read), off())
   }, [view.focus])
   const open = (type: string, id: string, key = frontRef.current, folder?: string): void => {
+    // A PDF's or a page's highlight found in ⌘K (item 114): its book in the reader, at its page, the mark shown.
+    if (type === 'highlight') return void call<string | null>('feed:highlight', id).then((href) => href && followPdfLink(href))
     // Reached by a link followed in a note: a step of "How I got here" (came-by.tsx).
     const link = byLink()
     // Opened from anywhere but its Pinned or Recent row (those mark it after this), its list's row keeps the light.

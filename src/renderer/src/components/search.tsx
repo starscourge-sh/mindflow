@@ -1,6 +1,6 @@
 import { revealRow } from '@/lib/menu-keys'
 import { TaskLink, TaskSite } from './haligtree/task-site'
-import { BookMarked, Image as ImageIcon } from 'lucide-react'
+import { BookMarked, Highlighter, Image as ImageIcon } from 'lucide-react'
 import { showMediaFile } from '@/lib/media-files'
 import { aimAt } from '@/lib/meeting'
 import { useSeen } from '@/lib/reads-in'
@@ -193,13 +193,13 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Web pages', 'Files', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
-    : ({ task: 'Tasks', nugget: 'Gems', article: 'Gems', question: 'Gems', goal: 'Gems', event: 'Events', day: 'Journal', pdf: 'PDFs', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    : ({ task: 'Tasks', nugget: 'Gems', article: 'Gems', question: 'Gems', goal: 'Gems', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -218,6 +218,7 @@ const ISLAND_ICON: Record<string, React.JSX.Element> = {
   Events: <CalendarDays aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-blue)' }} />,
   Journal: <Sun aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-orange)' }} />,
   PDFs: <FileText aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-red)' }} />,
+  Highlights: <Highlighter aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-yellow)' }} />,
   'Web pages': <BookOpen aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-blue)' }} />,
   Files: <ImageIcon aria-hidden className="size-4 shrink-0" style={{ color: 'var(--tt-color-text-purple)' }} />,
   'Close spellings': <SpellCheck aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -234,8 +235,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // was picked after the same words, comes first next time. ⌘K's own picks only, never a picker's.
   const remember = (key: string): void => void (menus && keepPick(key, query))
   const onOpen = (type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : told(type, id))
-  const onAside = toldAside && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldAside(type, id)))
-  const onTab = toldTab && ((type: string, id: string): void => (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldTab(type, id)))
+  // A highlight has no page of its own to put beside this one or in a tab: it opens its book, at its place (item 114).
+  const onAside = toldAside && ((type: string, id: string): void => (type === 'highlight' ? onOpen(type, id) : (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldAside(type, id))))
+  const onTab = toldTab && ((type: string, id: string): void => (type === 'highlight' ? onOpen(type, id) : (remember(`${type}:${id}`), type === 'media' && menus ? (showMediaFile(id), onClose()) : toldTab(type, id))))
   const [query, setQuery] = useState(initial)
   // The picks, kept in the window (picksKept above): the actions are weighed here, in the same render as the box opens;
   // what it finds comes weighed from the reading thread.
@@ -270,7 +272,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const [kinds, setKinds] = useState<string[]>([])
   const flip = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id])
   const words = query.toLowerCase().split(/\s+/).filter((word) => word && !word.startsWith('kind:'))
-  const matching = (slow ? [] : found).filter((one) =>
+  // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
+  const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') &&
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
     (!types.length || types.includes(one.type === 'article' || one.type === 'question' || one.type === 'goal' ? 'nugget' : one.type)) &&
     (!kinds.length || kinds.includes(one.kind)))
@@ -444,6 +447,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     // A book in the Library: its one menu (pdf-library.tsx `bookMenu`). A web page, or a PDF not kept: it opens in the reader.
     const book = one.type === 'pdf' ? fullMenu('pdf', one.id, () => onOpen('pdf', one.id)) : null
     if (book) return several.menu(one) ?? book
+    if (one.type === 'highlight') return [{ label: 'Open in the reader', run: () => onOpen(one.type, one.id) }]
     if (one.type === 'pdf' || one.type === 'web') return [{ label: 'Open in the reader', run: () => onOpen(one.type, one.id) }, ...(onAside ? [{ label: 'Open in the reader to the side', run: () => onAside(one.type, one.id) }] : [])]
     if (one.type === 'media') return [{ label: 'Show in Files', run: () => onOpen(one.type, one.id) }]
     const own = task
@@ -669,7 +673,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     data-search-at={on || undefined}
                     onMouseMove={(event) => realMove(event) && setAt(live.current.doing + index)}
                     data-row
-                    data-drag-open={`${capture.type}:${capture.id}`}
+                    // A highlight is no note to link to by dragging: it opens in its book.
+                    data-drag-open={capture.type === 'highlight' ? undefined : `${capture.type}:${capture.id}`}
                     data-picked={several.picked(capture) || undefined}
                     // ⌘-click one in or out, ⇧-click a run, as in every list; a plain click opens it.
                     onClick={(event) => (live.current.several.click(event, capture) ? box.current?.focus() : (aimAt(capture.id, capture.line), live.current.onOpen(capture.type, capture.id)))}
@@ -678,7 +683,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} />
                       {/* A task named by a link: its site's icon before its name, as in every task list (task-site.tsx). */}
                       {capture.type === 'task' && <TaskSite task={tasks.find((one) => one.id === capture.id) ?? {}} />}
-                      <span {...(shown || capture.type === 'pdf' || capture.type === 'web' || capture.type === 'media' || capture.type === 'work' ? {} : hoverNote(capture.type, capture.id, { kind: capture.kind }))} {...(capture.type === 'pdf' ? { 'data-pdf-peek': capture.id.split('|')[0], 'data-pdf-peek-name': capture.id.split('|').slice(1).join('|') } : {})} data-row-title className="min-w-0 truncate leading-5">{/* A task's or an Inbox note's #tags as tags, never in its name: so it reads as it does on its own list. */}{(capture.type === 'day' ? dayName(capture.id) : taskName(capture.label ?? '').text) || 'New note'}</span>
+                      <span {...(shown || capture.type === 'pdf' || capture.type === 'highlight' || capture.type === 'web' || capture.type === 'media' || capture.type === 'work' ? {} : hoverNote(capture.type, capture.id, { kind: capture.kind }))} {...(capture.type === 'pdf' ? { 'data-pdf-peek': capture.id.split('|')[0], 'data-pdf-peek-name': capture.id.split('|').slice(1).join('|') } : {})} data-row-title className="min-w-0 truncate leading-5">{/* A task's or an Inbox note's #tags as tags, never in its name: so it reads as it does on its own list. */}{(capture.type === 'day' ? dayName(capture.id) : taskName(capture.label ?? '').text) || 'New note'}</span>
                       {/* After the words, so a task's title starts where a note's does. */}
                       {/* In a focus session: the dot, first of the marks after its words. Its time is in its preview beside the list. */}
                       {capture.type === 'task' && <SessionDot id={capture.id} time={taskTime} className={DOT_IN_LINE} />}
@@ -997,7 +1002,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                     </div>
                   )
                   : current
-                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : current.type === 'event' ? <EventPeek id={current.id} /> : <NotePreview capture={current} words={[...(current.near ?? []), ...words]} />
+                  ? current.type === 'task' ? <TaskPreview id={current.id} /> : current.type === 'pdf' ? <PdfPeek label={current.label} id={current.id} /> : current.type === 'highlight' ? <HighlightPeek label={current.label} where={current.source} /> : current.type === 'web' || current.type === 'work' ? <WebPeek label={current.label} site={current.source} /> : current.type === 'media' ? <MediaPeek label={current.label} id={current.id} kind={current.kind} /> : current.type === 'event' ? <EventPeek id={current.id} /> : <NotePreview capture={current} words={[...(current.near ?? []), ...words]} />
                   : look
                   ? <LookPeek key={`${look.site.id}:${look.hit?.href ?? look.count ?? ''}`} one={look} words={lookWords} offline={!!outside?.offline} open={openSites.includes(look.site.id)} />
                   : action?.keep
@@ -1036,7 +1041,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                   <span><Kbd>↵</Kbd> open it on the Calendar</span>
                 ) : current?.type === 'day' ? (
                   <span><Kbd>↵</Kbd> open it in the Journal</span>
-                ) : current?.type === 'pdf' || current?.type === 'web' ? (
+                ) : current?.type === 'pdf' || current?.type === 'web' || current?.type === 'highlight' ? (
                   <span><Kbd>↵</Kbd> open it in the reader</span>
                 ) : current?.type === 'media' ? (
                   <span><Kbd>↵</Kbd> show it in Files</span>
@@ -1082,6 +1087,8 @@ const Kept = memo(({ draw }: { deps: unknown[]; draw: () => ReactNode }) => <>{d
 /** A journal day found, as the Journal and the Feed name it. */
 const DAY_KIND = { icon: Sun, tint: 'var(--tt-color-text-orange)' }
 const PDF_KIND = { icon: FileText, tint: 'var(--tt-color-text-red)' }
+/** Words highlighted in a PDF, an EPUB or a kept page. */
+const HIGHLIGHT_KIND = { icon: Highlighter, tint: 'var(--tt-color-text-yellow)' }
 /** A goal found, wearing its kind's mark (lib/goal-kind.ts): a flag, the someday telescope, or on ice. Search names its kind in `kind`. */
 const goalLook = (kind: string): { icon: (typeof KIND_ICON)[GoalKind]; tint: string } =>
   ({ icon: KIND_ICON[(kind in KIND_ICON ? kind : 'dated') as GoalKind], tint: kind === 'iced' ? ICE : 'var(--tt-color-text-orange)' })
@@ -1183,11 +1190,20 @@ function PdfPeek({ label, id }: { label: string; id: string }): React.JSX.Elemen
     </div>
   )
 }
+/** Search's preview of a highlight: its words, and the book and page they are in. */
+function HighlightPeek({ label, where }: { label: string; where: string }): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-2 p-4">
+      <p className="text-base font-medium text-pretty text-foreground">{label}</p>
+      <p className="text-body text-muted-foreground">Highlighted in {where}</p>
+    </div>
+  )
+}
 const dayName = (day: string): string => dayjs(day).format(dayjs(day).year() === dayjs().year() ? 'dddd D MMMM' : 'dddd D MMMM YYYY')
 
 /** What a result wears, in its row and atop its preview: a task the task mark it has everywhere else, not the to-do kind's. */
 const lookOf = (capture: Capture): { icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } =>
-  capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND : CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
+  capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'highlight' ? HIGHLIGHT_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND : CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
 
 /** The plain words of a body's first block, to tell whether it already starts with the result's name. */
 const firstWords = (body: unknown): string => {

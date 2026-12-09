@@ -1,10 +1,12 @@
 // ⌘K finds every kind of thing by a word in its name and by a word in its
 // body, and a click on the result opens it: a task, a capture of each kind, a
 // gem, a Page, a question, a goal, an event and a journal day (its page and
-// its two answers).
+// its two answers). Words highlighted in a PDF are found too, under Highlights, naming the book and page, and a click
+// opens the PDF with the mark on its page (item 114, the Grok hunt: "xylophone harvest" was "Nothing called that yet").
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/search-kinds.mjs [shots]
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -101,6 +103,36 @@ try {
   // A gem's page shows its words, not a name.
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
+  // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
+  const pdf = await PDFDocument.create()
+  pdf.setTitle('Quiet Sentences')
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  pdf.addPage([420, 560]).drawText('The xylophone harvest is worth keeping.', { x: 40, y: 460, size: 14, font })
+  const bytes = Array.from(await pdf.save())
+  const added = await h.evaluate(async (b) => window.api.haligtree('media:add', [{ name: 'Quiet Sentences.pdf', bytes: Uint8Array.from(b) }]), bytes)
+  const file = added.added[0]
+  const mark = await v('pdf:highlight', file.src, { page: 1, quote: 'The xylophone harvest is worth keeping.', start: 0, end: 39, gemId: null, color: null })
+  await go('home')
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500)
+  await h.keyboard.type('xylophone harvest'); await h.waitForTimeout(900)
+  const hit = h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'xylophone harvest' })
+  const listed = await h.evaluate(() => ({ text: document.querySelector('div[aria-label="Search"]')?.innerText ?? '', nothing: /Nothing called that yet/.test(document.body.innerText) }))
+  check('⌘K "xylophone harvest" lists the highlighted sentence, under Highlights, in its book', (await hit.count()) > 0 && !listed.nothing && /Highlights/.test(listed.text) && /Quiet Sentences/.test(listed.text), listed.text.slice(0, 300).replace(/\s+/g, ' '))
+  if (await hit.count()) {
+    await hit.first().hover(); await h.waitForTimeout(600)
+    const pane = await h.evaluate(() => document.querySelector('div[aria-label="Search"]')?.innerText ?? '')
+    check('its preview says where it is highlighted', pane.includes('Highlighted in Quiet Sentences, p. 1'), pane.slice(-200).replace(/\s+/g, ' '))
+    if (shots) await h.screenshot({ path: `${shots}/search-highlight.png` })
+    await hit.first().click()
+    // The reader opens on the PDF and lays the mark on its page (at most 6 s).
+    let opened = { closed: false, reader: false, mark: false }
+    for (let i = 0; i < 30 && !(opened.reader && opened.mark); i++) {
+      await h.waitForTimeout(200)
+      opened = await h.evaluate((id) => ({ closed: !document.querySelector('div[aria-label="Search"]'), reader: !!document.querySelector('.pdf-reader'), mark: !!document.querySelector(`.pdf-mark[data-mark="${id}"]`) }), mark)
+    }
+    check('clicking it opens the PDF with the highlight on its page', opened.closed && opened.reader && opened.mark, JSON.stringify(opened))
+    if (shots) await h.screenshot({ path: `${shots}/opened-highlight.png` })
+  }
   check('no page errors', !c.errors.filter((e) => /PAGEERROR/.test(e)).length, c.errors.join(' | ').slice(0, 300))
 } finally {
   await c.close()

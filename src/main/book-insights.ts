@@ -51,10 +51,15 @@ export const checklistShare = (body: string | null): number => {
 const DAY_AFTER = 7
 
 /** A highlight's PDF or page, by name. */
-export const highlightName = (src: string): string => decodeURIComponent(src.split('/').at(-1) ?? '').replace(/\.pdf$/i, '') || 'A highlight'
-/** The link that opens a highlight's PDF at its page, or its web page, with the mark shown. */
-export const highlightHref = (one: { id: string; src: string; page: number }): string =>
-  /\.pdf$/i.test(one.src) ? `${one.src}#page=${one.page}&mark=${one.id}` : `haligtree://article?href=${encodeURIComponent(one.src)}&mark=${one.id}`
+export const highlightName = (src: string): string => decodeURIComponent(src.split('/').at(-1) ?? '').replace(/\.(pdf|epub)$/i, '') || 'A highlight'
+/**
+ * The link that opens a highlight's PDF at its page, an EPUB's at its place (its CFI), or its web page, with the mark
+ * shown. An EPUB's went to the web reader as if it were a page (found with item 114's sweep).
+ */
+export const highlightHref = (one: { id: string; src: string; page: number; cfi?: string | null }): string =>
+  /\.pdf$/i.test(one.src) ? `${one.src}#page=${one.page}&mark=${one.id}`
+    : /\.epub$/i.test(one.src) ? `${one.src}#page=${one.page}${one.cfi ? `&cfi=${encodeURIComponent(one.cfi)}` : ''}&mark=${one.id}`
+    : `haligtree://article?href=${encodeURIComponent(one.src)}&mark=${one.id}`
 
 /** An edit counts once the note was changed an hour or more after it was made (not the save that made it). */
 const EDITED_AFTER = 3_600_000

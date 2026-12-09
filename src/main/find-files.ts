@@ -81,6 +81,33 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
   return [...found.values()]
 }
 
+/**
+ * Words highlighted in a PDF, an EPUB or a kept article, as ⌘K lists them (item 114: "xylophone harvest", highlighted
+ * and saved, was "Nothing called that yet"): found by the words and the note on them, named by the book they are in
+ * and the page, opened there with the mark shown. One that made a gem is found as that gem, so not twice.
+ */
+export function highlightsToFind(db: DatabaseSync): (Found<'highlight'> & { raw: string })[] {
+  let rows: { id: string; src: string; page: number; quote: string; note: string | null; at: string }[]
+  try {
+    rows = db.prepare(`select id, src, page, quote, note, created_at as at from pdf_highlights
+      where gem_id is null or gem_id not in (select id from nuggets where binned_at is null)`).all() as typeof rows
+  } catch {
+    // A book from before highlights has no table of them yet.
+    return []
+  }
+  if (!rows.length) return []
+  const titles = new Map((db.prepare('select src, title from pdf_titles').all() as { src: string; title: string }[]).map((one) => [one.src, one.title]))
+  const pages = new Map((db.prepare('select href, title from web_articles').all() as { href: string; title: string }[]).map((one) => [one.href, one.title]))
+  return rows.map((one) => {
+    const book = BOOK_END.test(one.src)
+    const file = decodeURIComponent(one.src.split('/').at(-1) ?? '')
+    const title = (book ? titles.get(one.src) ?? (cleanTitle(file.replace(BOOK_END, '')) || file.replace(BOOK_END, '')) : pages.get(one.src)) || 'A highlight'
+    const where = book && one.page > 0 && /\.pdf$/i.test(one.src) ? `${title}, p. ${one.page}` : title
+    const raw = [one.quote, one.note ?? ''].join(' ').trim()
+    return { type: 'highlight', id: one.id, number: null, kind: 'highlight', status: 'open', source: where, attribution: null, label: one.quote, capturedAt: one.at, text: `${raw} ${title}`.toLowerCase(), raw }
+  })
+}
+
 /** Every kept article, as ⌘K lists it: found by its title, site and byline. */
 export function articlesToFind(db: DatabaseSync): Found<'web'>[] {
   const rows = db.prepare('select href, title, byline, site, saved_at as at from web_articles').all() as { href: string; title: string; byline: string; site: string; at: string }[]
