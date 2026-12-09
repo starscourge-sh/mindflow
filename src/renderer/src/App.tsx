@@ -674,6 +674,14 @@ export default function App(): React.JSX.Element {
   const loneQuestion = (plan: BoxPlan | null, words: string): string | null =>
     !chosen && plan?.kind === 'note' && !plan.task && !plan.clue && !plan.miss && !plan.url && !plan.timer && askedLine(words) === words.trim() ? words.trim() : null
   const asks = asksFor(kind, boxText)
+  // Which of who and where have shown under the writing since you began: once one comes, it stays until the box is
+  // empty. A kind guessed from each word (one word reads as a Term, a second as a note) put "Where you met it" in and
+  // took it out again with every key, and the writing above jumped up and down by its row (the owner, 9 Dec: "why is
+  // the scrolling jolting me up and down as I type here").
+  const [shownAsks, setShownAsks] = useState({ who: false, where: false })
+  const asksNow = { who: !!asks.who, where: !!asks.where }
+  if (!started && (shownAsks.who || shownAsks.where)) setShownAsks({ who: false, where: false })
+  else if (started && ((asksNow.who && !shownAsks.who) || (asksNow.where && !shownAsks.where))) setShownAsks({ who: shownAsks.who || asksNow.who, where: shownAsks.where || asksNow.where })
   // Who said it and where you met it. Null who means the words are yours.
   const [attribution, setAttribution] = useState('')
   const [medium, setMedium] = useState('')
@@ -2968,7 +2976,7 @@ export default function App(): React.JSX.Element {
               {/* Only what this kind asks for, unless it already holds something. */}
               {/* Who and where once there is something to say it about, and only
                   what this kind asks for, unless it already holds something. */}
-              {((started && !editing && asks.who) || attribution || (askSource && (!!asks.who || !asks.where))) && (
+              {((started && !editing && (asks.who || shownAsks.who)) || attribution || (askSource && (!!asks.who || !asks.where))) && (
                 <ReadFrom tip={readWho ? readTip : ''}>
                 <Remembered field="attribution" data-box-who data-read-from={readWho || undefined} complete={!lesson} value={attribution} placeholder={asks.who ?? 'Who'} className={cn(FIELD, readWho && READ)} onChange={(value) => {
                   setAskSource(true)
@@ -2977,7 +2985,7 @@ export default function App(): React.JSX.Element {
                 }} />
                 </ReadFrom>
               )}
-              {((started && !editing && asks.where) || medium || askSource) && (
+              {((started && !editing && (asks.where || shownAsks.where)) || medium || askSource) && (
                 <ReadFrom tip={readWhere ? readTip : ''}>
                 <Remembered field="medium" data-box-where data-read-from={readWhere || undefined} complete={!lesson} value={medium} placeholder={asks.where ?? 'Where from'} className={cn(FIELD, readWhere && READ)} onChange={(value) => {
                   setAskSource(true)

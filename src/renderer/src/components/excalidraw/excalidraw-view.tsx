@@ -33,6 +33,9 @@ const MIN_HEIGHT = 120
  * The picture is an SVG rather than a second canvas, so ten diagrams in a note
  * cost ten images and not ten editors.
  */
+/** The windows that are not the capture box: the main window, a note's, a drawing's, a sticky's. */
+const BOXLESS = ['view', 'note', 'drawing']
+
 export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
   const scene = props.node.attrs.scene as DiagramScene | null
   // A drawing inserted from `/` has nothing in it yet, so it opens ready to
@@ -207,9 +210,13 @@ export function ExcalidrawView(props: NodeViewProps): React.JSX.Element {
       )}
     </>
   )
+  // In the capture box, full screen is the drawing's own window: the box is a panel that never resizes (AeroSpace files
+  // a resizable one under one workspace), so full there filled the box and could not be made any bigger (the owner,
+  // 9 Dec: "weird that I can't resize the full screen excalidraw").
+  const inBox = !BOXLESS.some((one) => new URLSearchParams(window.location.search).has(one))
   const tools = (
     <>
-      <FullScreenButton full={full} toggle={toggleFull} />
+      <FullScreenButton full={full} toggle={inBox && host().openDrawing ? openInWindow : toggleFull} />
       {own}
     </>
   )
