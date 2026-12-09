@@ -6,6 +6,8 @@ import { OPEN, headingsOf, land, type Heading } from "@/components/toc/headings"
 import { cue } from "@/lib/cues"
 import { glideIntoView } from "@/lib/glide-into-view"
 import { Tree, treeOf } from "@/components/haligtree/branches"
+import { TocRail, useRailOn } from "@/components/toc/toc-rail"
+import { scrollerOf } from "@/lib/note-place"
 
 type Outline = { headings: { level: number; text: string }[]; active: number }
 
@@ -17,6 +19,66 @@ function outlineOf(editor: Editor): Outline {
     // Which heading the caret sits under: the last one at or before it.
     active: found.findLastIndex((h) => h.pos <= caret),
   }
+}
+
+/** A grown reader's pace, for "N min left". */
+const WORDS_A_MINUTE = 230
+
+/**
+ * Where you are reading in a note, for the rail: the last heading whose top has passed a line a little under the top
+ * of the scrolling box, and how many minutes of words are left from the top of the view down. Read on scroll, a frame
+ * at a time; the words left at most four times a second (a long note's text read on every frame cost a scroll).
+ */
+function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean, chosen: React.RefObject<number | null>): { at: number; minutes: number } {
+  const [reading, setReading] = useState({ at: -1, minutes: 0 })
+  useEffect(() => {
+    if (!on || !editor || !dom) return
+    // The box the note scrolls in, as every part of the page finds it (a held one, not scrolling yet, counts too).
+    const scroller = scrollerOf(dom)
+    if (!scroller) return
+    let frame = 0
+    let wordsAt = 0
+    let minutes = 0
+    const read = (): void => {
+      frame = 0
+      const view = scroller.getBoundingClientRect()
+      const line = view.top + Math.min(120, view.height * 0.25)
+      const found = headingsOf(editor)
+      let at = -1
+      for (let n = 0; n < found.length; n++) {
+        const el = editor.view.nodeDOM(found[n].pos) as HTMLElement | null
+        if (el?.getBoundingClientRect && el.getBoundingClientRect().top <= line) at = n
+        else if (el?.getBoundingClientRect) break
+      }
+      // At the very end of the note, the last heading, though it never reaches the line.
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2 && found.length) at = found.length - 1
+      // Gone to by a click: lit until the next scroll by hand, as a heading near the end never reaches the line.
+      if (chosen.current !== null) at = chosen.current
+      if (Date.now() - wordsAt > 250) {
+        wordsAt = Date.now()
+        const left = editor.view.dom.getBoundingClientRect().left + 24
+        const from = editor.view.posAtCoords({ left, top: Math.max(view.top + 4, editor.view.dom.getBoundingClientRect().top + 4) })?.pos ?? 0
+        const words = editor.state.doc.textBetween(Math.min(from, editor.state.doc.content.size), editor.state.doc.content.size, " ").split(/\s+/).filter(Boolean).length
+        minutes = Math.ceil(words / WORDS_A_MINUTE)
+      }
+      setReading((was) => (was.at === at && was.minutes === minutes ? was : { at, minutes }))
+    }
+    const soon = (): void => void (frame ||= requestAnimationFrame(read))
+    const byHand = (): void => void ((chosen.current = null), soon())
+    scroller.addEventListener("scroll", soon, { passive: true })
+    scroller.addEventListener("wheel", byHand, { passive: true })
+    scroller.addEventListener("keydown", byHand)
+    editor.on("update", soon)
+    soon()
+    return () => {
+      cancelAnimationFrame(frame)
+      scroller.removeEventListener("scroll", soon)
+      scroller.removeEventListener("wheel", byHand)
+      scroller.removeEventListener("keydown", byHand)
+      editor.off("update", soon)
+    }
+  }, [editor, dom, on])
+  return reading
 }
 
 const same = (a: Outline, b: Outline): boolean =>
@@ -65,11 +127,15 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   }, [editor])
 
   const headings = state?.headings ?? []
-  const active = state?.active ?? -1
+  // The rail follows your reading as you scroll; the lines follow the caret.
+  const rail = useRailOn()
+  const dom = useEditorDom(editor)
+  const chosen = useRef<number | null>(null)
+  const reading = useReading(editor, dom, rail && shown, chosen)
+  const active = rail ? reading.at : state?.active ?? -1
   const lit = keyed ?? active
 
   // ⇧⌘O in this editor: the outline takes the keys, on the heading you are under.
-  const dom = useEditorDom(editor)
   useEffect(() => {
     if (!dom || !editor) return
     const open = (): void => {
@@ -131,6 +197,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
 
   const go = (index: number): void => {
     setKeyed(null)
+    chosen.current = index
     const heading: Heading | undefined = headingsOf(editor)[index]
     if (heading) land(editor, heading)
   }
@@ -146,7 +213,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   return (
     <nav
       ref={navRef}
-      className="tiptap-toc"
+      className={rail ? "tiptap-toc mf-rail" : "tiptap-toc"}
       data-open={keyed === null ? undefined : "true"}
       // Chromium gives a scroll container its own tab stop when none of its
       // children are focusable - which is exactly what putting tabIndex -1 on
@@ -176,7 +243,12 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       }}
     >
       <div className="tiptap-toc-list mf-more">
-      {/* Open, each level hangs off a thin trunk as the sidebar's trees do, the way down to the heading you are under lit. */}
+      {rail ? (
+        <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`}
+          head={<><span>On this page</span>{reading.minutes > 0 && <span>{reading.minutes} min left</span>}</>}
+          foot={active >= 0 ? <>Reading <b>{headings[active]?.text}</b></> : undefined} />
+      ) : (
+      /* Open, each level hangs off a thin trunk as the sidebar's trees do, the way down to the heading you are under lit. */
       <Tree
         nodes={treeOf(headings, (heading) => heading.level)}
         here={active}
@@ -194,6 +266,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
           />
         )}
       />
+      )}
       </div>
     </nav>
   )

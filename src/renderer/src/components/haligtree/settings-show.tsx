@@ -18,6 +18,7 @@ import { useFollowLabel, useTilt } from './tilt'
 import { drawingFor } from './grain'
 import { Struck, Ring as Circled } from './marks'
 import { Chips } from './display'
+import { TocRail } from '@/components/toc/toc-rail'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tip, refuse, toast } from './ui'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
@@ -425,6 +426,33 @@ export const folderChoices = [
     </span>
   )
 }))
+
+/** Settings › Contents style: the rail, its light moving down a short page as you would read it, and the lines. */
+const TOC_SAMPLE = [{ level: 2, text: 'Why it matters' }, { level: 3, text: 'Measuring' }, { level: 3, text: 'Tracing' }, { level: 2, text: 'Results' }]
+function RailSample(): React.JSX.Element {
+  const [at, setAt] = useState(1)
+  const lit = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (still()) return
+    const turn = setInterval(() => setAt((n) => (n + 1) % TOC_SAMPLE.length), 1400)
+    return () => clearInterval(turn)
+  }, [])
+  return (
+    <span className="absolute inset-0 grid place-items-center">
+      <span className="tiptap-toc mf-page-toc mf-rail mf-toc-sample"><span className="tiptap-toc-list">
+        <TocRail entries={TOC_SAMPLE} active={at} keyed={null} activeRef={lit} rowId={(n) => `toc-sample-${n}`} />
+      </span></span>
+    </span>
+  )
+}
+export const tocChoices = [
+  { id: 'rail', label: 'Rail', said: 'One line, lit to where you read', show: <RailSample /> },
+  { id: 'lines', label: 'Lines', said: 'A short rule a heading', show: (
+    <span className="absolute inset-0 flex flex-col items-end justify-center gap-2 pr-6">
+      {[20, 12, 12, 20].map((width, n) => <span key={n} className={`h-0.5 rounded-full bg-current ${n === 1 ? 'text-foreground' : 'text-foreground/40'}`} style={{ width }} />)}
+    </span>
+  ) }
+]
 
 export const menuIconChoices = (): { id: string; label: string; show: ReactNode }[] =>
   [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({

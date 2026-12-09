@@ -420,6 +420,8 @@ const DEFAULTS = {
   highlights: 'soft' as 'soft' | 'rich',
   // How a #tag chip looks: 'solid', its colour's wash behind its colour's words, or 'dot', an outline with a dot of its colour.
   tagLook: 'solid' as 'solid' | 'dot',
+  // How a page's contents are drawn: 'rail', one line lit to where you read (the default, 9 Dec), or 'lines', a rule a heading.
+  tocStyle: 'rail' as 'rail' | 'lines',
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots' | 'grid',
   // A fine printed rule under a note's title, as a ruled notebook's head (Settings › Paper).

@@ -809,6 +809,12 @@ work) · **needs your OK** · **on ice**.
 104. A ruler for "How long" (the owner, 9 Dec, with uiarc's Ruler slider: "should we try this"): a strip of ticks that
     slides under a fixed needle, with momentum, snapping and a rolling number. Asked, not yet decided.
 
+105. A new table of contents (the owner, 9 Dec, with uiarc's: "i think this TOC is gorgeous ... make both an option
+    but default to this new one"). Done 9 Dec: Settings › Appearance › Contents style, "Rail" (default) or "Lines".
+    The rail is one line down the left of the headings, stepping in for deeper ones, lit to where you are reading with
+    a dot there (at the top before the first heading), "N min left" above and "Reading ..." below; a row pointed at
+    brightens with no bar behind it. Notes, Settings and Stats all use it (toc-rail.tsx, qa/toc-rail.mjs).
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

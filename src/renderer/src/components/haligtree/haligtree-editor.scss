@@ -1047,6 +1047,113 @@
   }
 }
 
+// The rail (toc-rail.tsx, Settings › Contents style): one line down the left of the headings, stepping in for a
+// deeper one, lit to where you are reading with a dot there. Folded (a note with no room beside it) it is the line
+// alone; open (pointed at, ⇧⌘O, or with room beside a page) the words stand right of it, with how long is left above
+// and what you are reading below.
+.mf-rail-rows {
+  display: flex;
+  flex-direction: column;
+}
+.mf-rail-item.tiptap-toc-item {
+  justify-content: flex-start;
+  min-width: calc(1.25rem + var(--rail-x, 0px));
+  padding-left: calc(1rem + var(--rail-x, 0px));
+}
+.tiptap-toc:hover .mf-rail-item.tiptap-toc-item,
+.tiptap-toc[data-open] .mf-rail-item.tiptap-toc-item,
+.mf-page-toc[data-wide] .mf-rail-item.tiptap-toc-item {
+  padding-left: calc(1rem + var(--rail-x, 0px));
+  min-height: 1.625rem;
+}
+.mf-rail-item .tiptap-toc-text {
+  padding-left: 0.25rem;
+  color: var(--muted-foreground);
+  transition: color 200ms var(--mf-ease);
+}
+.mf-rail-item[data-read] .tiptap-toc-text {
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+}
+.mf-rail-item[data-active='true'] .tiptap-toc-text {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.mf-rail-item:hover .tiptap-toc-text,
+.mf-rail-item[data-keyed] .tiptap-toc-text {
+  color: var(--foreground);
+}
+// No menu bar behind a row on the rail: pointed at or reached by the keys, its words come up, as the rail's own reading
+// does (the owner, 9 Dec: "the item highlight is clashing with the new style").
+.tiptap-toc .mf-rail-item.tiptap-toc-item:hover,
+.tiptap-toc .mf-rail-item.tiptap-toc-item[data-keyed] {
+  background-color: transparent;
+}
+.mf-rail-item[data-keyed] .tiptap-toc-text {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+  text-underline-offset: 3px;
+}
+.mf-rail-line {
+  color: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+.mf-rail-lit {
+  color: var(--foreground);
+  stroke: var(--foreground);
+  transition: stroke-dasharray 320ms var(--mf-ease);
+}
+.mf-rail-track {
+  transition: d 200ms var(--mf-ease);
+}
+.mf-rail-dot {
+  fill: var(--foreground);
+  transition: transform 320ms var(--mf-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-rail-lit, .mf-rail-dot, .mf-rail-track { transition: none; }
+}
+:root[data-motion='off'] :is(.mf-rail-lit, .mf-rail-dot, .mf-rail-track) { transition: none; }
+// The head and foot show only open: folded, the strip is the line alone.
+.mf-rail-head,
+.mf-rail-foot {
+  display: none;
+  pointer-events: auto;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.mf-rail-head {
+  justify-content: space-between;
+  min-width: 0;
+  & > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  gap: 1.5rem;
+  padding: 0.25rem 0.5rem 0.375rem 0.25rem;
+  & > :first-child { color: var(--foreground); font-weight: 500; }
+}
+.mf-rail-foot {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.5rem 0.125rem 0.25rem;
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  & > b { font-weight: 500; color: var(--foreground); }
+}
+.tiptap-toc:hover, .tiptap-toc[data-open], .mf-page-toc[data-wide] {
+  & .mf-rail-head { display: flex; }
+  & .mf-rail-foot { display: block; }
+}
+
+// Settings' picture of the rail: in its tile, small, its words shown, never a panel of its own.
+.tiptap-toc.mf-toc-sample.mf-rail {
+  position: static;
+  transform: none;
+  max-height: none;
+  pointer-events: none;
+  & .tiptap-toc-list { padding: 0; overflow: visible; }
+  & .mf-rail-item.tiptap-toc-item { min-height: 1rem; }
+  & .tiptap-toc-text { display: block; font-size: 11px; line-height: 1rem; padding-block: 0; }
+}
+
 // Block colour. The tint runs the full measure, so it needs the padding a
 // Notion block has - and a negative margin to keep the text on the same line it
 // sat on before it was coloured.

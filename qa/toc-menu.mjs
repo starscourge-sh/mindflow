@@ -17,7 +17,8 @@ const wait = (ms) => h.waitForTimeout(ms)
 const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const hd = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
 try {
-  await v('settings:set', { sounds: false, hintRate: 0 })
+  // The lines style this probe measures (Settings › Contents style); the rail is qa/toc-rail.mjs.
+  await v('settings:set', { sounds: false, hintRate: 0, tocStyle: 'lines' })
   const body = [hd(1, 'PART 1: ANTHOLOGY - COMPLETE SOUND MAP OF EVERY TRACK AND EVERY CUE IN THE FILM')]
   for (let n = 0; n < 30; n++) body.push(hd(n % 3 === 0 ? 1 : n % 3 === 1 ? 2 : 3, `Section ${n + 1}`), p('words '.repeat(40)))
   const id = await v('article:new')

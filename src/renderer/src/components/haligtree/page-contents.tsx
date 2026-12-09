@@ -7,6 +7,7 @@ import { cue } from '@/lib/cues'
 import { glideIntoView } from '@/lib/glide-into-view'
 import { glideTo, listEnd } from './ui'
 import { Tree, treeOf } from './branches'
+import { TocRail, useRailOn } from '@/components/toc/toc-rail'
 
 /** A row: its name, and, for a group that has one, a few words after it ("2 of 9"). */
 type Entry = { level: 1 | 2; text: string; note?: string }
@@ -153,6 +154,7 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
   }, [page, scroller])
 
   const lit = keyed ?? active
+  const rail = useRailOn()
   useEffect(() => {
     // Following your reading it glides, as the PDF rail does; moved by the keys it is there at once.
     glideIntoView(activeRef.current, { jump: keyed !== null })
@@ -207,7 +209,7 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
   return (
     <nav
       ref={navRef}
-      className="tiptap-toc mf-page-toc"
+      className={rail ? 'tiptap-toc mf-page-toc mf-rail' : 'tiptap-toc mf-page-toc'}
       data-page-contents
       data-wide={wide ? '' : undefined}
       data-open={keyed === null ? undefined : 'true'}
@@ -246,7 +248,11 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
       }}
     >
       <div className="tiptap-toc-list mf-more">
-      {/* Open, the settings hang off a thin trunk under their group, as the sidebar's trees do. */}
+      {rail ? (
+        <TocRail entries={entries} active={active} keyed={keyed} activeRef={activeRef} onGo={go} rowId={(index) => `${id}-${index}`}
+          head={<span>{label}</span>} />
+      ) : (
+      /* Open, the settings hang off a thin trunk under their group, as the sidebar's trees do. */
       <Tree nodes={treeOf(entries, (entry) => entry.level)} here={active} className="tiptap-toc-level" row={({ at: index, item: entry }) => (
         <button
           key={`${entry.level}:${entry.text}:${index}`}
@@ -269,6 +275,7 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
           </span>
         </button>
       )} />
+      )}
       </div>
     </nav>
   )

@@ -221,6 +221,11 @@ Everything below is on main (no side branches held back except the list toolbar)
 
 ## Known failures
 
+- 9 Dec: `qa/toc-menu.mjs` fails at its first step, a right-click on the note (`[data-slot=context-menu-trigger]`
+  times out), before the contents are touched; not checked whether it failed before the rail.
+- 9 Dec: `qa/stats-contents.mjs` "no sideways scroll" fails in all four sizes: the sidebar's icon strip, folded to no
+  width, holds 23px (`DIV.select-none ... flex-col`, scrollWidth 23, clientWidth 0). Not the contents list.
+
 - 6 Dec (afternoon), on main before the day's merges (baseline e4d56927f): every-screen 139 (115 after Journal and
   Tasks), nearly all rows on Tasks, Upcoming, Routines, Goals, Month and project pages read as under the floating tab
   chips at rest (the probe cannot see the masked foot); Settings › Keys' segments touch (a joined segmented control,
