@@ -877,7 +877,7 @@ work) · **needs your OK** · **on ice**.
     (seen 9 Dec: back-nav 6, books 5, and more not yet run), then fix each or delete the probe if it no longer checks
     anything real. After that, a red probe on a branch always means the branch broke it.
 
-121. **Built 9 Dec, its probe not run yet** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
+121. **Done 9 Dec (192836ce6; folder-page signs pass, frames read)** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
     beside `CAPTURE_TYPES`, draws every list's note, page and gem; a plain note and a Writing page share Writing's page
     sign (FileText), Note's own sign in quick capture too. Icons by kind, not by where a thing came from (the owner, 9 Dec: "yes, icons by kind, add to list"; "i thought we were
     already doing this? dont quotes have thier own icon"). Each kind already has its own sign (capture-kind-picker.tsx
