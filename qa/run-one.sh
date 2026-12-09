@@ -38,7 +38,12 @@ if [ $data = sb ] && [ ! -f "$L/seed/sandbox/haligtree.db" ]; then
 fi
 
 D=$L/runs/$probe.$$
-cleanup() { rm -rf "$D"; }
+# An app the probe started that outlived it (a book switch starts the app afresh, a child the probe never closes:
+# three were left running for hours on 9 Dec) is found by this run's own data folder in its environment and closed.
+cleanup() {
+  for pid in $(pgrep -f "$entry" 2>/dev/null); do ps -Eww -o command= -p "$pid" 2>/dev/null | grep -q "QA_DATA=$D" && kill "$pid" 2>/dev/null; done
+  rm -rf "$D"
+}
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 rm -rf "$D"
