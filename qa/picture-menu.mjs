@@ -84,6 +84,26 @@ try {
   await h.mouse.move(lines[0].x + 40, lines[0].y, { steps: 6 }); await wait(300)
   const free = await h.evaluate(() => Math.round(document.querySelector('.tiptap-drag-handle')?.getBoundingClientRect().y ?? -1))
   check('closed, the handle goes to the line pointed at again', Math.abs(free - (lines[0].y - 12)) < 24, JSON.stringify({ grip: free, line: Math.round(lines[0].y) }))
+
+  // An everyday writer cuts the subject out of the picture from its right-click (item 106, 9 Dec): it failed on every
+  // picture with "Could not cut out the subject: The picture could not be read", because the Mac helper built into the
+  // app (resources/labels) was older than the code asking it and read "--cutout" as a picture's name. Now the picture is
+  // a sticker, or the notice names a reason that was checked ("No subject stands out from its background"), never that.
+  await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' }); await wait(600)
+  const cut = h.locator(`${MENU} .tiptap-slash-menu-title`, { hasText: 'Cut out the subject' }).first()
+  check('the picture\'s menu offers "Cut out the subject" on this Mac', await cut.count() > 0)
+  if (await cut.count()) {
+    await cut.click()
+    // Vision takes a second or two; the answer is the picture turning into a sticker or a notice, whichever comes.
+    await h.waitForFunction((sel) => document.querySelector(`${sel} img[data-sticker]`) || /cut out the subject/i.test([...document.querySelectorAll('[data-sonner-toast], [data-toast], [role="status"]')].map((one) => one.textContent).join(' ')), ED, { timeout: 30000 }).catch(() => {})
+    const after = await h.evaluate((sel) => ({
+      sticker: !!document.querySelector(`${sel} img[data-sticker]`),
+      said: [...document.querySelectorAll('[data-sonner-toast], [data-toast], [role="status"]')].map((one) => one.textContent?.trim()).filter(Boolean).join(' | '),
+    }), ED)
+    check('cut out: a sticker, or a notice with its real reason', after.sticker || /Could not cut out the subject: \S/.test(after.said), JSON.stringify(after))
+    check('never "The picture could not be read" for a picture the note shows', !/picture could not be read/i.test(after.said), after.said)
+    if (shots) await h.screenshot({ path: `${shots}/picture-menu-cut-out.png` })
+  }
 } finally { await c.close() }
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} passed`)

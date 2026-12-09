@@ -43,6 +43,14 @@ func fail(_ code: String, _ message: String) -> Never {
   exit(1)
 }
 
+/** Why macOS could not open the picture at `path`, checked: no file there, an empty file, or a kind it cannot read. */
+func unreadable(_ path: String) -> String {
+  guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int else { return "The picture's file is missing" }
+  if size == 0 { return "The picture's file is empty" }
+  let kind = URL(fileURLWithPath: path).pathExtension.uppercased()
+  return "macOS cannot open this picture's file\(kind.isEmpty ? "" : " (a \(kind))"): it may be damaged or of a kind it does not know"
+}
+
 var args = CommandLine.arguments
 if args.count > 3 && args[1] == "--pdf" { readPDF(args[2], args[3]) }
 if args.count > 2 && args[1] == "--focus" { focus(args[2]) }
@@ -62,7 +70,7 @@ if args.count > 3 && args[1] == "--cutout" { cutout(args[2], args[3]) }
 func frame(_ paths: [String]) -> Never {
   for path in paths {
     guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-      say(["error": ["path": path, "code": "unreadable", "message": "The picture could not be read"]])
+      say(["error": ["path": path, "code": "unreadable", "message": unreadable(path)]])
       continue
     }
     let orientation = orientationOf(source)
@@ -167,7 +175,7 @@ func share(_ rect: CGRect) -> [String: Any] {
 
 /** Each line of words, and each word in it, where it lies: read as --text reads (accurate, corrected, any language). */
 func lines(_ path: String) -> Never {
-  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", "The picture could not be read") }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", unreadable(path)) }
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.usesLanguageCorrection = true
@@ -223,7 +231,7 @@ func lines(_ path: String) -> Never {
  */
 func cutout(_ path: String, _ out: String) -> Never {
   guard #available(macOS 14.0, *) else { fail("unsupported", "Cutting out a subject needs macOS 14 or later") }
-  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", "The picture could not be read") }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", unreadable(path)) }
   let handler = VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:])
   let request = VNGenerateForegroundInstanceMaskRequest()
   do { try handler.perform([request]) } catch { fail("failed", "The picture could not be looked at: \(error.localizedDescription)") }
@@ -240,7 +248,7 @@ func cutout(_ path: String, _ out: String) -> Never {
 
 /** Where a round photo or a cover cut from this picture should centre. */
 func focus(_ path: String) -> Never {
-  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", "The picture could not be read") }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", unreadable(path)) }
   let handler = VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:])
   let faces = VNDetectFaceRectanglesRequest()
   let salient = VNGenerateAttentionBasedSaliencyImageRequest()
@@ -267,7 +275,7 @@ func focus(_ path: String) -> Never {
  * {"sight":{"labels":[{"name":"dog","confidence":0.91}],"print":[0.0123,...]}}
  */
 func sight(_ path: String) -> Never {
-  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", "The picture could not be read") }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", unreadable(path)) }
   let handler = VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:])
   let classify = VNClassifyImageRequest()
   let print = VNGenerateImageFeaturePrintRequest()
@@ -358,9 +366,12 @@ func readPDF(_ input: String, _ output: String) -> Never {
 let reading = args.count > 2 && args[1] == "--text"
 if reading { args.remove(at: 1) }
 guard args.count > 1 else { fail("usage", "labels [--text] <picture>") }
+// A way of asking this copy of the helper does not know (the app is newer than the helper built into it): said so,
+// never read as a picture called "--cutout" and answered "The picture could not be read" (item 106, 9 Dec).
+if args[1].hasPrefix("--") { fail("unknown", "The app's picture helper is older than the app and cannot do this yet (it does not know \(args[1]))") }
 let url = URL(fileURLWithPath: args[1])
 guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-  fail("unreadable", "The picture could not be read")
+  fail("unreadable", unreadable(args[1]))
 }
 
 let request = VNRecognizeTextRequest()
