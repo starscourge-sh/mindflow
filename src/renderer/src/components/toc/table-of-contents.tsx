@@ -42,7 +42,13 @@ function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean,
     const read = (): void => {
       frame = 0
       const view = scroller.getBoundingClientRect()
-      const line = view.top + Math.min(120, view.height * 0.25)
+      // The reading line: near the top, sliding down to the bottom over the note's last screen, so headings near the
+      // end, which never reach the top, light one by one as you near it, never all at once at the end (the owner,
+      // 9 Dec: "when it gets to the local bottom, continuing to scroll is jerky").
+      const base = Math.min(120, view.height * 0.25)
+      const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+      const near = Math.min(1, Math.max(0, 1 - left / Math.max(1, scroller.clientHeight)))
+      const line = view.top + base + (view.height - 24 - base) * near
       const found = headingsOf(editor)
       let at = -1
       for (let n = 0; n < found.length; n++) {
@@ -50,8 +56,6 @@ function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean,
         if (el?.getBoundingClientRect && el.getBoundingClientRect().top <= line) at = n
         else if (el?.getBoundingClientRect) break
       }
-      // At the very end of the note, the last heading, though it never reaches the line.
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2 && found.length) at = found.length - 1
       // Gone to by a click: lit until the next scroll by hand, as a heading near the end never reaches the line.
       if (chosen.current !== null) at = chosen.current
       if (Date.now() - wordsAt > 250) {
@@ -131,6 +135,9 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   const rail = useRailOn()
   const dom = useEditorDom(editor)
   const chosen = useRef<number | null>(null)
+  // Where the rail stands open beside the note, when there is room for it; null folds it to the line at the edge.
+  const [wide, setWide] = useState<{ left: number; width: number } | null>(null)
+  const open = rail && !!wide
   const reading = useReading(editor, dom, rail && shown, chosen)
   const active = rail ? reading.at : state?.active ?? -1
   const lit = keyed ?? active
@@ -176,9 +183,17 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
     const page = dom
     if (!drawn || !nav || !page) return
     const fit = (): void => {
-      if (nav.matches(":hover, [data-open]")) return
+      if (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide")) return
       page.style.paddingRight = ""
       const words = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
+      // The rail, with room right of the words, stands open there, as uiarc's does: no fold to open, nothing moving.
+      if (rail) {
+        const holder = (nav.offsetParent as HTMLElement | null)?.getBoundingClientRect()
+        const room = holder ? holder.right - words - 32 : 0
+        const next = holder && room >= 150 ? { left: Math.round(words - holder.left + 24), width: Math.round(Math.min(272, room)) } : null
+        setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
+        if (next) return
+      }
       const over = words + 12 - nav.getBoundingClientRect().left
       if (over > 0) page.style.paddingRight = `${parseFloat(getComputedStyle(page).paddingRight) + over}px`
     }
@@ -190,7 +205,7 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
       watch.disconnect()
       page.style.paddingRight = ""
     }
-  }, [drawn, dom, headings.length])
+  }, [drawn, dom, headings.length, rail])
 
   if (!editor || headings.length < (keyed === null ? 2 : 1)) return null
   if (!shown && keyed === null) return null
@@ -214,6 +229,8 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
     <nav
       ref={navRef}
       className={rail ? "tiptap-toc mf-rail" : "tiptap-toc"}
+      data-wide={open ? "" : undefined}
+      style={open ? { left: wide!.left, right: "auto", maxWidth: wide!.width } : undefined}
       data-open={keyed === null ? undefined : "true"}
       // Chromium gives a scroll container its own tab stop when none of its
       // children are focusable - which is exactly what putting tabIndex -1 on

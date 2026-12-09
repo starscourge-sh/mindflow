@@ -35,7 +35,7 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const measure = useRef<SVGPathElement>(null)
-  const [drawn, setDrawn] = useState<{ path: string; lit: number; dot: [number, number] | null; height: number }>({ path: '', lit: 0, dot: null, height: 0 })
+  const [drawn, setDrawn] = useState<{ path: string; lit: number; dot: [number, number] | null; height: number; jump: boolean }>({ path: '', lit: 0, dot: null, height: 0, jump: true })
   const top = Math.min(...entries.map((one) => one.level))
   const depth = (one: RailEntry): number => Math.min(2, one.level - top)
   const lit = keyed ?? active
@@ -47,13 +47,22 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
     const rows = box.current ? [...box.current.querySelectorAll<HTMLElement>('[data-rail-row]')] : []
     const read = (): void => {
       if (!rows.length) return
-      // Folded to the line alone its rows are short, and full steps drew a zigzag: there each level steps in a little.
-      const step = rows[0].offsetHeight < 20 ? 3 : STEP
+      const step = STEP
       const points = rows.map((row, n) => {
         const x = START + depth(entries[n]) * step
-        return { x, top: row.offsetTop + 4, bottom: row.offsetTop + row.offsetHeight - 4, middle: row.offsetTop + row.offsetHeight / 2 }
+        return { x, top: row.offsetTop + 7, bottom: row.offsetTop + row.offsetHeight - 7, middle: row.offsetTop + row.offsetHeight / 2 }
       })
-      const path = points.map((one, n) => `${n ? 'L' : 'M'}${one.x} ${one.top} L${one.x} ${one.bottom}`).join(' ')
+      // Each turn between levels is a soft S (two quarter curves), as the reference draws it, never a sharp corner (the
+      // owner, 9 Dec: "your line is a little too sharp, the reference has softer corners").
+      const trace = (upTo: number, end?: number): string => points.slice(0, upTo + 1).map((one, n) => {
+        const to = n === upTo && end !== undefined ? end : one.bottom
+        if (!n) return `M${one.x} ${one.top} L${one.x} ${to}`
+        const was = points[n - 1]
+        if (was.x === one.x) return `L${one.x} ${to}`
+        const half = (one.top - was.bottom) / 2
+        return `C${was.x} ${was.bottom + half} ${one.x} ${was.bottom + half} ${one.x} ${one.top} L${one.x} ${to}`
+      }).join(' ')
+      const path = trace(points.length - 1)
       // How far down the line the light reaches: to the middle of the row you are on.
       let length = 0
       let dot: [number, number] | null = null
@@ -61,13 +70,16 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
       // start at [nothing] instead of [the dot]").
       if (lit < 0) dot = [points[0].x, points[0].top]
       if (lit >= 0 && lit < points.length && measure.current) {
-        const upTo = points.slice(0, lit + 1).map((one, n) => `${n ? 'L' : 'M'}${one.x} ${one.top} L${one.x} ${n === lit ? one.middle : one.bottom}`).join(' ')
+        const upTo = trace(lit, points[lit].middle)
         measure.current.setAttribute('d', upTo)
         length = measure.current.getTotalLength()
         dot = [points[lit].x, points[lit].middle]
       }
       const height = rows[rows.length - 1].offsetTop + rows[rows.length - 1].offsetHeight
-      setDrawn((was) => (was.path === path && was.lit === length && was.height === height && was.dot?.[0] === dot?.[0] && was.dot?.[1] === dot?.[1] ? was : { path, lit: length, dot, height }))
+      // The line's own shape changed (folded to the line alone, opened to its words, a row wrapping): the light and the
+      // dot go with it at once. Only a move along the same line glides; gliding across a new shape slid the dot through
+      // rows it was never on (the owner, 9 Dec: "feeling janky").
+      setDrawn((was) => (was.path === path && was.lit === length && was.height === height && was.dot?.[0] === dot?.[0] && was.dot?.[1] === dot?.[1] ? was : { path, lit: length, dot, height, jump: was.path !== path }))
     }
     read()
     const watch = new ResizeObserver(read)
@@ -83,15 +95,14 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
           <path ref={measure} d="" fill="none" stroke="none" />
           <path d={drawn.path} fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinejoin="round" className="mf-rail-track" />
           <path d={drawn.path} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" className="mf-rail-lit"
-            style={{ strokeDasharray: `${drawn.lit} 100000` }} />
-          {drawn.dot && <circle r={2.75} cx={0} cy={0} className="mf-rail-dot" style={{ transform: `translate(${drawn.dot[0]}px, ${drawn.dot[1]}px)` }} />}
+            style={{ strokeDasharray: `${drawn.lit} 100000`, ...(drawn.jump ? { transition: 'none' } : {}) }} />
+          {drawn.dot && <circle r={2.75} cx={0} cy={0} className="mf-rail-dot" style={{ transform: `translate(${drawn.dot[0]}px, ${drawn.dot[1]}px)`, ...(drawn.jump ? { transition: 'none' } : {}) }} />}
         </svg>
         {entries.map((entry, index) => (
           <Row key={`${entry.level}:${entry.text}:${index}`} id={rowId(index)} type={onGo ? 'button' : undefined} data-rail-row ref={index === lit ? activeRef : undefined}
             tabIndex={-1} className="tiptap-toc-item mf-rail-item" data-level={Math.min(entry.level, 3)}
             data-active={index === active ? 'true' : undefined} data-read={index < active ? '' : undefined} data-keyed={index === keyed ? 'true' : undefined}
             style={{ '--rail-x': `${depth(entry) * STEP}px` } as React.CSSProperties}
-            title={entry.note ? `${entry.text}, ${entry.note}` : entry.text}
             onMouseDown={onGo ? (event: React.MouseEvent) => event.preventDefault() : undefined} onClick={onGo ? () => onGo(index) : undefined}>
             <span className="tiptap-toc-text">
               {entry.text}

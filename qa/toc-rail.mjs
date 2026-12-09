@@ -40,7 +40,20 @@ try {
   await wait(900)
   const middle = await rail()
   check('the rail lights further down as you read', top.rail && middle.lit && middle.lit !== top.lit && middle.lit_len > top.lit_len, JSON.stringify({ top, middle }))
+  // Folded, then opened: the line must not move (continuity), and the dot sits on its row's middle (alignment).
+  const geo = () => h.evaluate(() => {
+    const nav = document.querySelector('.tiptap-toc')
+    const line = nav.querySelector('.mf-rail-track').getBoundingClientRect()
+    const dot = nav.querySelector('.mf-rail-dot').getBoundingClientRect()
+    const row = nav.querySelector('.mf-rail-item[data-active="true"]').getBoundingClientRect()
+    return { lineRight: Math.round(line.right), lineTop: Math.round(line.top), dotY: Math.round(dot.top + dot.height / 2), rowY: Math.round(row.top + row.height / 2) }
+  })
+  const shut = await geo()
+  if (shots) { const b = await h.locator('.tiptap-toc').first().boundingBox(); await h.screenshot({ path: `${shots}/fold-a.png`, clip: { x: b.x + b.width - 420, y: b.y - 10, width: 420, height: b.height + 20 } }) }
   await h.locator('.tiptap-toc .mf-rail-item[data-active="true"]').first().hover(); await wait(600)
+  const opened = await geo()
+  if (shots) { const b = await h.locator('.tiptap-toc').first().boundingBox(); await h.screenshot({ path: `${shots}/fold-b.png`, clip: { x: b.x + b.width - 420, y: b.y - 10, width: 420, height: b.height + 20 } }) }
+  check('opening keeps the line at its height, the dot on its row', Math.abs(shut.lineTop - opened.lineTop) <= 1 && Math.abs(opened.dotY - opened.rowY) <= 1, JSON.stringify({ shut, opened }))
   const open = { ...(await rail()), shown: await h.evaluate(() => { const head = document.querySelector('.tiptap-toc .mf-rail-head'); return head ? getComputedStyle(head).display !== 'none' : false }), hovered: await h.evaluate(() => !!document.querySelector('.tiptap-toc:hover')) }
   check('pointed at, it says how long is left and what you are reading', open.shown && /min left/.test(open.head) && open.foot.includes(middle.lit), JSON.stringify(open))
   if (shots) await h.screenshot({ path: `${shots}/note-open.png` })

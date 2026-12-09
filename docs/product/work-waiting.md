@@ -814,6 +814,14 @@ work) · **needs your OK** · **on ice**.
     The rail is one line down the left of the headings, stepping in for deeper ones, lit to where you are reading with
     a dot there (at the top before the first heading), "N min left" above and "Reading ..." below; a row pointed at
     brightens with no bar behind it. Notes, Settings and Stats all use it (toc-rail.tsx, qa/toc-rail.mjs).
+    Same day, after "feeling janky", "lacking continuity", "misaligned" and "be as faithful to the original as
+    possible": with room beside the note it stands open there, no card; folded, it keeps its height, so opening never
+    moves the line up or down; turns are soft curves; near the end the light moves one heading at a time.
+
+106. "Cut out the subject" (the scissors on a picture's bar) fails on a picture in a note: "Could not cut out the
+    subject: The picture could not be read" (the owner, 9 Dec, with a screenshot: a wide still of a man leaping on a
+    rope, in a dark-theme note above a YouTube bookmark). Find why it can't read that picture, and say the real cause
+    if it truly can't.
 
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 

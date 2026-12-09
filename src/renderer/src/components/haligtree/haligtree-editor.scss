@@ -1047,32 +1047,35 @@
   }
 }
 
-// The rail (toc-rail.tsx, Settings › Contents style): one line down the left of the headings, stepping in for a
-// deeper one, lit to where you are reading with a dot there. Folded (a note with no room beside it) it is the line
-// alone; open (pointed at, ⇧⌘O, or with room beside a page) the words stand right of it, with how long is left above
-// and what you are reading below.
+// The rail (toc-rail.tsx, Settings › Contents style), drawn as uiarc's table of contents is (the owner, 9 Dec: "try
+// to be as faithful to the original as possible"): one line down the left of the headings, stepping in for a deeper
+// one, lit to where you are reading with a dot there; quiet words, the one you are on in full. Its rows keep one height
+// folded or open, so the line and its light never move as it opens (the owner: "the line jumps up or down").
 .mf-rail-rows {
   display: flex;
   flex-direction: column;
 }
-.mf-rail-item.tiptap-toc-item {
+.mf-rail .mf-rail-item.tiptap-toc-item {
   justify-content: flex-start;
+  min-height: 1.625rem;
   min-width: calc(1.25rem + var(--rail-x, 0px));
   padding-left: calc(1rem + var(--rail-x, 0px));
+  padding-right: 0;
 }
-.tiptap-toc:hover .mf-rail-item.tiptap-toc-item,
-.tiptap-toc[data-open] .mf-rail-item.tiptap-toc-item,
-.mf-page-toc[data-wide] .mf-rail-item.tiptap-toc-item {
-  padding-left: calc(1rem + var(--rail-x, 0px));
-  min-height: 1.625rem;
-}
-.mf-rail-item .tiptap-toc-text {
-  padding-left: 0.25rem;
+// The words, shown only open (pointed at, ⇧⌘O, or with room beside the page).
+.mf-rail .mf-rail-item .tiptap-toc-text {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: 0.25rem 0.5rem;
   color: var(--muted-foreground);
-  transition: color 200ms var(--mf-ease);
+  transition: color 150ms var(--mf-ease);
 }
-.mf-rail-item[data-read] .tiptap-toc-text {
-  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+.tiptap-toc.mf-rail:is(:hover, [data-open]) .mf-rail-item .tiptap-toc-text,
+.tiptap-toc.mf-rail[data-wide] .mf-rail-item .tiptap-toc-text {
+  display: block;
 }
 .mf-rail-item[data-active='true'] .tiptap-toc-text {
   color: var(--foreground);
@@ -1082,41 +1085,35 @@
 .mf-rail-item[data-keyed] .tiptap-toc-text {
   color: var(--foreground);
 }
-// No menu bar behind a row on the rail: pointed at or reached by the keys, its words come up, as the rail's own reading
-// does (the owner, 9 Dec: "the item highlight is clashing with the new style").
+// No menu bar behind a row: pointed at or reached by the keys, its words come up (the owner, 9 Dec: "the item
+// highlight is clashing with the new style").
 .tiptap-toc .mf-rail-item.tiptap-toc-item:hover,
 .tiptap-toc .mf-rail-item.tiptap-toc-item[data-keyed] {
   background-color: transparent;
 }
-.mf-rail-item[data-keyed] .tiptap-toc-text {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, var(--foreground) 30%, transparent);
-  text-underline-offset: 3px;
-}
 .mf-rail-line {
-  color: color-mix(in oklab, var(--foreground) 18%, transparent);
+  color: color-mix(in oklab, var(--foreground) 16%, transparent);
 }
+// The light and the dot glide down as you read, easing out as the original does: quick to start, long to settle.
 .mf-rail-lit {
-  color: var(--foreground);
   stroke: var(--foreground);
-  transition: stroke-dasharray 320ms var(--mf-ease);
-}
-.mf-rail-track {
-  transition: d 200ms var(--mf-ease);
+  transition: stroke-dasharray 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mf-rail-dot {
   fill: var(--foreground);
-  transition: transform 320ms var(--mf-ease);
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-reduced-motion: reduce) {
-  .mf-rail-lit, .mf-rail-dot, .mf-rail-track { transition: none; }
+  .mf-rail-lit, .mf-rail-dot { transition: none; }
 }
-:root[data-motion='off'] :is(.mf-rail-lit, .mf-rail-dot, .mf-rail-track) { transition: none; }
-// The head and foot show only open: folded, the strip is the line alone.
+:root[data-motion='off'] :is(.mf-rail-lit, .mf-rail-dot) { transition: none; }
+// Its head ("On this page", how long is left) and foot ("Reading ..."), shown open. Folded they keep their height,
+// out of sight, so the list centred on the page does not slide up or down as it opens.
 .mf-rail-head,
 .mf-rail-foot {
-  display: none;
-  pointer-events: auto;
+  display: flex;
+  visibility: hidden;
+  max-width: 0;
   font-size: var(--text-meta);
   line-height: var(--text-meta--line-height);
   color: var(--muted-foreground);
@@ -1124,11 +1121,10 @@
 }
 .mf-rail-head {
   justify-content: space-between;
-  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.25rem 0.5rem 0.5rem 0.25rem;
   & > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  gap: 1.5rem;
-  padding: 0.25rem 0.5rem 0.375rem 0.25rem;
-  & > :first-child { color: var(--foreground); font-weight: 500; }
+  & > :first-child { flex-shrink: 0; color: var(--foreground); font-weight: 500; }
 }
 .mf-rail-foot {
   margin-top: 0.5rem;
@@ -1136,11 +1132,18 @@
   border-top: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
   overflow: hidden;
   text-overflow: ellipsis;
-  & > b { font-weight: 500; color: var(--foreground); }
+  & > b { margin-left: 0.25em; font-weight: 500; color: var(--foreground); }
 }
-.tiptap-toc:hover, .tiptap-toc[data-open], .mf-page-toc[data-wide] {
-  & .mf-rail-head { display: flex; }
-  & .mf-rail-foot { display: block; }
+.tiptap-toc.mf-rail:is(:hover, [data-open], [data-wide]) {
+  & .mf-rail-head, & .mf-rail-foot { visibility: visible; max-width: none; }
+}
+// With room beside the note, it stands open there as the original does: no card, the words in that space.
+.tiptap-toc.mf-rail[data-wide] {
+  pointer-events: auto;
+  &:hover, &[data-open] {
+    background-color: transparent;
+    box-shadow: none;
+  }
 }
 
 // Settings' picture of the rail: in its tile, small, its words shown, never a panel of its own.

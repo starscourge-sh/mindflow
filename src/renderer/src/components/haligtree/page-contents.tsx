@@ -77,8 +77,12 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
     const where = (): void => {
       if (chosen.current !== null) return setActive(chosen.current)
       const all = targets.current
-      const top = scroller.getBoundingClientRect().top + 72
-      const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2 && scroller.scrollTop > 0
+      // The reading line slides from near the top to the bottom over the page's last screen, so the last sections light
+      // one by one as you near the end, not all at once there (the owner, 9 Dec: "continuing to scroll is jerky").
+      const view = scroller.getBoundingClientRect()
+      const left = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+      const near = scroller.scrollTop > 0 ? Math.min(1, Math.max(0, 1 - left / Math.max(1, scroller.clientHeight))) : 0
+      const top = view.top + 72 + (view.height - 24 - 72) * near
       // The last one that starts above a line, found by halves (they stand in the page's order, each below the one
       // before): a few reads on each frame of a scroll, where each of the page's sections and settings was read.
       const lastAbove = (above: (y: number) => boolean): number => {
@@ -92,9 +96,6 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
         return low - 1
       }
       let at = lastAbove((y) => y <= top)
-      // At the very end, the last setting that is in view at all.
-      const bottom = scroller.getBoundingClientRect().bottom - 24
-      if (atEnd) at = Math.max(at, lastAbove((y) => y < bottom))
       setActive(Math.max(0, at))
     }
     const scan = (): void => {
