@@ -96,6 +96,12 @@ window.addEventListener('unhandledrejection', (event) => {
   chime('nope')
   window.api.nudge({ kind: 'failed', id: text, text })
 })
+// An error nothing caught is said again with where it was thrown from: the window's own line is the message alone
+// ("Uncaught RangeError: Position 96 out of range", 7 Dec), which names no part of the app. main keeps both
+// (main-errors.ts keeps every window line that says "Uncaught").
+window.addEventListener('error', (event) => {
+  if (event.error instanceof Error && event.error.stack) console.error(`Uncaught, thrown at: ${event.error.stack}`)
+})
 // A window you are not in steps back a little, so the one you are in is clear.
 const blurred = (on: boolean) => (): void => void (document.documentElement.dataset.blurred = on ? 'on' : 'off')
 // Checked a moment later: focus moving into an embed (a video in a note)
