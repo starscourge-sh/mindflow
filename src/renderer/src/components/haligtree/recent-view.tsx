@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, Flag } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { openItems } from '@/lib/open-ways'
 import { clock } from '@/lib/clock'
-import { FileText, Gem, History, Orbit } from '@/components/ui/icons'
+import { History } from '@/components/ui/icons'
 import { dayName, daysFromToday } from '../../../../main/dates'
 import { NoteList, type Entry } from './note-list'
 import { openedIcon, pdfDrawing, type Opened } from './recent-island'
@@ -27,7 +27,7 @@ const kindSaid = (one: Opened): string =>
   one.type === 'capture' ? CAPTURE_TYPES.find((kind) => kind.id === one.kind)?.label ?? 'Note'
     : ({ nugget: 'Gem', article: 'Page', question: 'Question', goal: 'Goal', pdf: 'PDF', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
 const iconOf = (one: Opened): Entry['icon'] =>
-  one.type === 'pdf' ? pdfDrawing(one.id) : one.type === 'web' ? BookOpen : one.type === 'goal' ? Flag : one.type === 'question' ? Orbit : one.type === 'nugget' ? Gem : one.type === 'article' ? FileText : openedIcon(one)
+  one.type === 'pdf' ? pdfDrawing(one.id) : one.type === 'web' ? BookOpen : openedIcon(one)
 
 /**
  * Recent: everything you opened, newest first, the notes, books and pages alike, under the day you last opened each

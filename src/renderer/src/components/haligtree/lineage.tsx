@@ -8,11 +8,15 @@ import { RowMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { EASE, spring, WEIGHT } from '@/lib/motion'
 import { Island, Prop, Tip } from './ui'
-import { FileText, Gem, Inbox, ListTodo, Orbit } from '@/components/ui/icons'
+import { Gem, ListTodo, Orbit } from '@/components/ui/icons'
 import { num } from '../../../../main/dates'
 import { hoverNote } from './note-preview'
+import { signOf } from '../capture-kinds/capture-kind-picker'
+import type { LucideIcon } from 'lucide-react'
 
-const ICON = { capture: Inbox, nugget: Gem, article: FileText, task: ListTodo, question: Orbit }
+const ICON = { nugget: Gem, task: ListTodo, question: Orbit }
+/** A thing's sign: a note's by its kind and a page's (`signOf`), the rest by what it is. */
+const signFor = (one: One): LucideIcon => ICON[one.type as keyof typeof ICON] ?? signOf(one.type, one.kind)
 const NAME: Record<string, string> = { capture: 'capture', nugget: 'gem', article: 'article', task: 'task', question: 'question' }
 
 type Lin = Awaited<ReturnType<typeof haligtree.lineage>>
@@ -51,7 +55,7 @@ function useRead<T>(id: string, read: (id: string) => Promise<T>): T | null {
 type One = Awaited<ReturnType<typeof haligtree.lineage>>['became'][number]
 const Row = ({ one, onOpen }: { one: One; onOpen?: (type: string, id: string) => void }): React.JSX.Element => {
   const row = (
-    <Prop secret={!!one.private} icon={ICON[one.type as keyof typeof ICON] ?? Inbox} onClick={onOpen && (() => onOpen(one.type, one.id))}>
+    <Prop secret={!!one.private} icon={signFor(one)} onClick={onOpen && (() => onOpen(one.type, one.id))}>
       <span {...hoverNote(one.type, one.id)}>{titleOf(one) || 'New note'}</span>
     </Prop>
   )
@@ -336,7 +340,7 @@ function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string
 
 /** One of the family: its kind's icon and its title, opening it; this note lit and still. */
 function Kinfolk({ node, onOpen }: { node: Node; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
-  const Icon = ICON[node.one.type as keyof typeof ICON] ?? Inbox
+  const Icon = signFor(node.one)
   const face = (
     <>
       <Icon className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${TINT[node.one.type] ?? 'gray'})` }} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, Flag } from 'lucide-react'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { signOf } from '../capture-kinds/capture-kind-picker'
 import { call, shownName } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { FileText, Gem, Orbit } from '@/components/ui/icons'
@@ -8,10 +8,10 @@ import { Island } from './ui'
 import { usePdfCover } from '@/components/pdf/pdf-cover'
 
 export type Opened = { id: string; type: string; title: string; kind: string | null; private: number; /** When it was last opened (the history panel). */ at?: string }
-const TIER = { nugget: Gem, article: FileText, question: Orbit, goal: Flag } as const
-/** A recently opened note's drawing: a capture's kind, or its tier's. */
+const TIER = { nugget: Gem, question: Orbit, goal: Flag } as const
+/** A recently opened note's drawing: a capture's kind, a page's page sign (`signOf`), or its tier's. */
 export const openedIcon = (one: Opened): React.ComponentType<{ className?: string; style?: React.CSSProperties }> =>
-  one.type === 'capture' ? (CAPTURE_TYPES.find((kind) => kind.id === one.kind)?.icon ?? FileText) : (TIER[one.type as keyof typeof TIER] ?? FileText)
+  TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind)
 
 /** A PDF's own cover, small, in place of an icon: the drawing until the cover is ready. */
 function PdfCoverIcon({ one, className }: { one: Opened; className?: string }): React.JSX.Element {

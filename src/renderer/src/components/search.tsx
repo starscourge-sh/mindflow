@@ -16,7 +16,7 @@ import { Swatch } from './theme/theme-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { FindAndReplacePluginKey } from '@tiptap/extension-find-and-replace'
 
-import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, kindOf, signOf } from './capture-kinds/capture-kind-picker'
 import { whereFrom } from './capture-list'
 import { HaligtreeEditor } from './haligtree'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
@@ -1201,9 +1201,13 @@ function HighlightPeek({ label, where }: { label: string; where: string }): Reac
 }
 const dayName = (day: string): string => dayjs(day).format(dayjs(day).year() === dayjs().year() ? 'dddd D MMMM' : 'dddd D MMMM YYYY')
 
-/** What a result wears, in its row and atop its preview: a task the task mark it has everywhere else, not the to-do kind's. */
+/**
+ * What a result wears, in its row and atop its preview: a task the task mark it has everywhere else, not the to-do kind's;
+ * a note, page or gem the sign it has in every list (`signOf`).
+ */
 const lookOf = (capture: Capture): { icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } =>
-  capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'highlight' ? HIGHLIGHT_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND : CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
+  capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'highlight' ? HIGHLIGHT_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND
+    : { icon: signOf(capture.type, capture.kind), tint: kindOf(capture.kind).tint }
 
 /** The plain words of a body's first block, to tell whether it already starts with the result's name. */
 const firstWords = (body: unknown): string => {

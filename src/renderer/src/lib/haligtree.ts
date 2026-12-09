@@ -420,7 +420,7 @@ export const haligtree = {
   unlinkMention: (sourceType: string, sourceId: string, was: string, linked: string) => call<boolean>('mention:unlink', sourceType, sourceId, was, linked),
   /** Notes sharing tags with this one and not linked to it, rarest tags first. */
   related: (id: string) => call<{ type: string; id: string; title: string; excerpt: string; private: boolean; at: string; shared: string[] }[]>('related', id),
-  lineage: (id: string) => call<Record<'from' | 'became' | 'linked', { type: string; id: string; title: string; private?: number }[]>>('lineage', id),
+  lineage: (id: string) => call<Record<'from' | 'became' | 'linked', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
   newArticle: () => call<string>('article:new'),
   findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'article' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
@@ -551,7 +551,7 @@ export const haligtree = {
   /** Both notes exactly as they were before the join. */
   unjoinNotes: (token: number) => call<boolean | 'both'>('notes:join:undo', token),
   hintRate: () => call<{ rate: number; tuned: boolean; shown: number; stopped: number }>('hints:rate'),
-  tag: (tag: string) => call<{ tag: string; id: string; type: string; title: string; private: boolean }[]>('tag', tag),
+  tag: (tag: string) => call<{ tag: string; id: string; type: string; title: string; private: boolean; kind?: string }[]>('tag', tag),
   /** Everything carrying a tag, whole, newest first, each with its other tags. */
   tagRead: (tag: string) => call<TagRead[]>('tag:read', tag),
   /** The daily tidy pass and the weekly deciding pass: what each walks. */

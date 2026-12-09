@@ -40,7 +40,7 @@ import { firstLineOf } from '@/extensions/tokens'
 import { WorksCitedFoot } from '@/extensions/citation'
 import { ReadThrough } from './read-through'
 import { enqueue } from '@/lib/reading-queue'
-import { CAPTURE_TYPES, CaptureKindPicker, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, CaptureKindPicker, kindOf, signOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { age, fieldOf } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
@@ -109,7 +109,7 @@ import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
 import { loud } from '@/lib/loud'
 import { cardItem } from '@/lib/share-card'
-import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, FileText, Gem, History, Layers, Pencil, Bookmark as Pin, Quote, Repeat as RefreshCw, TriangleAlert, X } from '@/components/ui/icons'
+import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, Gem, History, Layers, Pencil, Bookmark as Pin, Quote, Repeat as RefreshCw, TriangleAlert, X } from '@/components/ui/icons'
 
 
 /**
@@ -172,7 +172,7 @@ const rowOf = (item: Item): Entry => {
     ...(text.trim() === 'Untitled' && item.line?.trim() ? { title: '', line: splitTags(item.line).text || item.line } : { title: text }),
     tags,
     // A plain gem wears the gem's own sign, as Gems' row in the sidebar and Recent draw it: the note sign read as a page.
-    icon: article ? FileText : kind.id === 'note' ? Gem : kind.icon,
+    icon: article ? signOf('article') : kind.id === 'note' ? Gem : kind.icon,
     tint: article ? undefined : kind.tint,
     // Someone's words wear their face, as the Feed and Sources show them: the row's own mark, never a cover picked at
     // random (3 Dec critique, "no gem is told apart by its picture"). A picture of its own still comes first (Lead).

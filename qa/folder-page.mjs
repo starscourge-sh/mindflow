@@ -3,8 +3,9 @@
 // beside a page (the ⋯ whole on the line, never cut to a dot), only the kinds it holds are tabs, its fact says "2 gems"
 // once, its gems wear the gem's sign, ↓↑ step through Space only ("1 / 2"), and the mark on a gem forgotten often says
 // so in words. The sidebar: Home above Inbox, no "0" on an empty folder, the lit note row under a folder in the rows'
-// own weight, its highlight clear of the tree line, every tree line grey, no focus ring on a heading. Frames of each,
-// light and dark, go to QA_SHOTS.
+// own weight, its highlight clear of the tree line, every tree line grey, no focus ring on a heading. A quote and a
+// plain note filed into a folder wear their kind's sign under it in the sidebar, on its page and in Recent, the note the
+// one page sign Writing's pages wear. Frames of each, light and dark, go to QA_SHOTS.
 //
 //   cp -cR <seeded sandbox> <copy>
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/folder-page.mjs
@@ -125,6 +126,49 @@ try {
   const hist = await line()
   check('with tabs, at the narrowest width, the ⋯ is still whole', hist.tabs.length > 1 && hist.width >= 280 && (!hist.more || hist.whole), JSON.stringify(hist))
   await shot('history-narrow')
+
+  // Signs by what a thing is, never where it came from (item 121): an everyday person files a quote and a plain note
+  // into Trips. Under Trips in the sidebar, on Trips' own page and in Recent the quote wears the quote's mark, the note
+  // the page sign Writing's pages wear. Each sign is read by its drawing's name (alive-icon.tsx `data-icon`).
+  const QUOTE_SIGN = 'MessageCircleIcon'
+  const PAGE_SIGN = 'FileDescriptionIcon'
+  const said = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const filedQuote = await h.evaluate((body) => window.api.captures.create({ kind: 'quote', body, elapsedMs: 0 }), said('The journey is the destination.'))
+  const filedNote = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body, elapsedMs: 0 }), said('Book the night train to Porto'))
+  await c.v('folders:file', [{ type: 'capture', id: filedQuote }, { type: 'capture', id: filedNote }], trips.id)
+  await wait(600)
+  // The sign in each row's tile (a list's) or the row's first (the sidebar's), by id, wherever `rows` finds them.
+  const signs = (rows) => h.evaluate(([sel, ids]) => ids.map((id) => {
+    const row = document.querySelector(sel.replace('ID', id))
+    return (row?.querySelector('[data-row-mark] [data-icon]') ?? row?.querySelector('[data-icon]'))?.getAttribute('data-icon') ?? null
+  }), [rows, [filedQuote, filedNote]])
+  await h.locator(`[data-side-folder="${trips.id}"]`).hover()
+  await h.locator(`[data-folder-fold="${trips.id}"]`).click()
+  await wait(600)
+  const inSide = await signs('aside [data-side-thing="ID"]')
+  check('under its folder in the sidebar, the quote wears the quote\'s mark and the note the page sign', inSide[0] === QUOTE_SIGN && inSide[1] === PAGE_SIGN, JSON.stringify(inSide))
+  await shot('kind-signs-side')
+  await h.locator(`[data-side-folder="${trips.id}"]`).click()
+  await wait(1200)
+  const onPage = await signs('section[data-chrome] [data-row][data-id="ID"]')
+  check('on the folder\'s own page, the same two signs', onPage[0] === QUOTE_SIGN && onPage[1] === PAGE_SIGN, JSON.stringify(onPage))
+  await shot('kind-signs-folder')
+  // Opened from the folder's page, one after the other, so both are in Recent.
+  for (const id of [filedQuote, filedNote]) {
+    await h.locator(`section[data-chrome] [data-row][data-id="${id}"]`).first().click()
+    await wait(900)
+  }
+  await c.go('recent')
+  await wait(1200)
+  const inRecent = await signs('[data-row][data-id="ID"]')
+  check('in Recent, the same two signs', inRecent[0] === QUOTE_SIGN && inRecent[1] === PAGE_SIGN, JSON.stringify(inRecent))
+  await shot('kind-signs-recent')
+  // A Writing page and a plain note are one thing to look at: Writing's rows wear the very sign the note does.
+  await c.go('articles')
+  await wait(1200)
+  // Pages with a picture of their own wear the picture; every other wears the sign.
+  const pageSigns = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] [data-row][data-type="article"] [data-row-mark] [data-icon]')].map((one) => one.getAttribute('data-icon')))
+  check('a Writing page wears the same page sign as a plain note', pageSigns.length > 0 && pageSigns.every((one) => one === PAGE_SIGN), JSON.stringify(pageSigns.slice(0, 6)))
 
   // A folder holding folders: they are the first rows of its list, the sidebar's own rows at the list's size, no card.
   const parentOf = all.find((one) => all.some((kid) => kid.parent === one.id && !kid.archived))

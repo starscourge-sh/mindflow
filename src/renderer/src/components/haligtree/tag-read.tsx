@@ -8,7 +8,7 @@ import { TagIcon, tagTint } from './tag-icon'
 import type { JSONContent } from '@tiptap/core'
 import { AlignJustify, ChevronDown } from 'lucide-react'
 
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from '../capture-kinds/capture-kind-picker'
 import { useLive, haligtree, type Pin as Pinned, type TagRead, type Task } from '@/lib/haligtree'
 import { openApart } from '@/lib/apart'
 import { statusSaid } from '@/lib/capture-links'
@@ -43,10 +43,10 @@ import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { PICKED_MARK, usePickMixed } from './pick-mixed'
 import { itemName } from '@/lib/tasks'
-import { FileText, Gem, Inbox, List, ListTodo, Orbit } from '@/components/ui/icons'
+import { Gem, List, ListTodo, Orbit } from '@/components/ui/icons'
 import { useFullMenu } from './side-menu'
 
-const ICON = { nugget: Gem, article: FileText, question: Orbit, task: ListTodo }
+const ICON = { nugget: Gem, question: Orbit, task: ListTodo }
 const NAME: Record<string, string> = { capture: 'Capture', nugget: 'Gem', article: 'Page', question: 'Question', task: 'Task' }
 
 /** What a tag holds, named once: notes, tasks, or items for both. */
@@ -407,7 +407,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       type: item.type,
       title: itemName(item.type, item.title || item.label).text,
       tags: item.tags.filter((one) => !shared.includes(one)),
-      icon: item.type === 'capture' ? kind?.icon ?? Inbox : ICON[item.type as keyof typeof ICON] ?? Gem,
+      icon: ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind),
       tint: item.type === 'capture' ? kind?.tint : undefined,
       age: dotHere ? undefined : day,
       // A task's time, last in its small line. In a focus session the dot leads that line, then the day, under the start of
@@ -684,7 +684,7 @@ const FIRST_READ = 8
  */
 function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: RowItem[]; differs: Differs }): React.JSX.Element {
   const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
-  const Icon = item.type === 'capture' ? kind?.icon ?? Inbox : ICON[item.type as keyof typeof ICON] ?? Gem
+  const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
   // ⌥⌘-click: in a window of its own, as in every list; ⌘-click and ⇧-click pick it.
   const open = (event: React.MouseEvent | React.KeyboardEvent): void => void (event.metaKey && event.altKey ? openApart(item.type, item.id) : onPick(event) || onOpen(item.type, item.id))
   const words = useMemo(() => wordsOf(item), [item])

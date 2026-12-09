@@ -13,7 +13,7 @@ import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { pathSaid, useFolders } from '@/lib/folders'
 import { OnceHint } from './page-hint'
 import { FolderIcon } from './kept-groups'
-import { FileText } from '@/components/ui/icons'
+import { Sign } from '../capture-kinds/capture-kind-picker'
 import { whenInLine } from '@/lib/haligtree'
 import { DROP_LIT } from './sortable'
 import { TabChips } from './tab-chips'
@@ -391,7 +391,7 @@ function FolderNotes({ folder, onOpen }: { folder: { id: string; name: string };
         {shown.map((one) => (
           <button key={one.id} type="button" data-folder-note={one.id} onClick={() => openNote(one.type, one.id, onOpen)}
             className="flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left transition-colors duration-80 hover:bg-accent/60">
-            <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <Sign type={one.type} kind={one.kind} className="size-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate text-control text-foreground">{one.title || 'Untitled'}</span>
             <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{whenInLine(one.at)}</span>
           </button>

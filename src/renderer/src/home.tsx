@@ -22,7 +22,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, FileText, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
+import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -41,7 +41,7 @@ import { NotePreview } from './components/haligtree/note-preview'
 import { TASK_KIND } from './components/haligtree/everything'
 import { PickDays } from './components/haligtree/late-tasks'
 
-import { CAPTURE_TYPES } from './components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from './components/capture-kinds/capture-kind-picker'
 import { useCaptures, type CaptureMeta } from './components/capture-list'
 import { Search, type Action } from './components/search'
 import { keepTyped } from './lib/keep-typed'
@@ -173,7 +173,7 @@ import { openCloseWeek } from '@/components/haligtree/close-week'
 import { FIT_CHOICES, FitsSheet, fitsHeard, openFits } from '@/components/haligtree/fits'
 import { openPlaybook } from '@/lib/playbook'
 import { menuShowing } from '@/lib/menu-keys'
-import { ArrowRight, ChevronRight, Gem as GemSign, History } from '@/components/ui/icons'
+import { ArrowRight, ChevronRight, History } from '@/components/ui/icons'
 import { glideWay } from '@/lib/motion'
 import { SwipeBack, placesFrom } from '@/components/haligtree/swipe-back'
 import { calendarAside, calendarPalette, revealOnCalendar } from '@/lib/calendar-scope'
@@ -2156,7 +2156,7 @@ export function Home(): React.JSX.Element {
     }
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
-      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: item.tier === 'nugget' && (!kind || kind.id === 'note') ? GemSign : kind?.icon ?? FileText, tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
+      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }

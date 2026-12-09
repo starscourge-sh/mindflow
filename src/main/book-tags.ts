@@ -38,14 +38,14 @@ export function bookTags(db: DatabaseSync) {
   const TAG_CAPTURES = `status != 'discarded' and archived_at is null and not (status = 'resolved' and ${madeInto("= 'dropped'")} and not ${madeInto("!= 'dropped'")})`
   const CAPTURE_LATER = `select status = 'resolved' and (kind = 'todo' or ${madeInto("!= 'dropped'")})`
   let tagsOf = new Map<string, { title: string; body: string; fields: string | null; tags: string[] }>()
-  type Tagged = { tag: string; id: string; type: string; title: string; private: boolean; later: boolean; at: string; fromNote?: string }
+  type Tagged = { tag: string; id: string; type: string; title: string; private: boolean; later: boolean; at: string; fromNote?: string; /** A note's or gem's kind, for its row's sign. */ kind?: string }
   // The whole list, kept until the book's stamp moves (captures.ts `bookStamp`): the sidebar, the Tags page and a
   // note's own tags each ask after every change, and all but the first are answered from here.
   let listed: { stamp: number; rows: Tagged[] } | null = null
   const tagged = (stamp: number): Tagged[] => {
     if (listed?.stamp === stamp) return listed.rows
     const rows = [
-      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, private, (${CAPTURE_LATER}) as later, captured_at as at from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
+      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
       ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
       // A task in the Bin is out of every tag, as a capture there is. A task has no properties list.
       ...(db.prepare("select id, 'task' as type, title, notes as body, null as fields, 0 as private, status = 'done' as later, created_at as at from tasks where status != 'dropped'").all() as Record<string, string>[])
@@ -67,7 +67,7 @@ export function bookTags(db: DatabaseSync) {
       if (kept?.title !== row.title || kept.body !== row.body || kept.fields !== (row.fields ?? null))
         kept = { title: row.title, body: row.body, fields: row.fields ?? null, tags: noteTags(row.title, row.body, row.fields) }
       tagsOf.set(key, kept)
-      return [...new Set(kept.tags.map((tag) => alias.get(tag) ?? tag))].map((tag) => ({ tag, id: row.id, type: row.type, title: row.title, private: !!Number(row.private), later: !!Number(row.later), at: row.at, fromNote: row.fromNote || undefined }))
+      return [...new Set(kept.tags.map((tag) => alias.get(tag) ?? tag))].map((tag) => ({ tag, id: row.id, type: row.type, title: row.title, private: !!Number(row.private), later: !!Number(row.later), at: row.at, fromNote: row.fromNote || undefined, kind: row.kind || undefined }))
     }))
     listed = { stamp, rows: all }
     return all

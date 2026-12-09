@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, Gem, ListTodo, NotebookText, Plus } from 'lucide-react'
+import { CalendarDays, Gem, ListTodo, Plus } from 'lucide-react'
 import { EASE, spring } from '@/lib/motion'
 import { STORY_DAY } from '@/lib/welcome-box'
 import { gemOf, story, taskPhrase, type Story } from '@/lib/welcome-stories'
@@ -326,7 +326,7 @@ export function FlowTree({ shot, quiet }: { shot: FlowShot; quiet: boolean }): R
                 </p>
                 <div className="flex items-center gap-1.5 bg-linear-to-t from-[var(--accent)]/40 px-3 pt-1.5 pb-2.5">
                   <span className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-primary px-2 text-[0.75rem] font-medium text-foreground">
-                    <NotebookText className="size-3.5" style={{ color: 'var(--tt-color-text-gray)' }} />Note
+                    <Article className="size-3.5" style={{ color: 'var(--tt-color-text-gray)' }} />Note
                   </span>
                 </div>
               </div>

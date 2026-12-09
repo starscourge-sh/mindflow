@@ -1,6 +1,6 @@
 import { chime } from '@/lib/sound'
 import type { Task } from '@/lib/haligtree'
-import { FileText } from 'lucide-react'
+import { FileText } from '@/components/ui/icons'
 import { hoverNote } from './note-preview'
 
 /** The note a line was linked to with @, and the words it was put in as, to read back as plain words. */

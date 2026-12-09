@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { DONE_WORDS } from './note-list'
 import { EASE, shift } from '@/lib/motion'
 
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from '../capture-kinds/capture-kind-picker'
 import { openApart } from '@/lib/apart'
 import { chime } from '@/lib/sound'
 import { call, useLive, haligtree, type Pin, type Recent, type Settings, type Task } from '@/lib/haligtree'
@@ -20,9 +20,9 @@ import { Highlight, useFluidHover } from './glide'
 import { OpenedIcon, type Opened } from './recent-island'
 import { dayKey as dayOf, dayName, daysFromToday } from '../../../../main/dates'
 import { clock } from '@/lib/clock'
-import { FileText, Gem, History, ListTodo, Orbit, X } from '@/components/ui/icons'
+import { Gem, History, ListTodo, Orbit, X } from '@/components/ui/icons'
 
-const TIER = { nugget: Gem, article: FileText, question: Orbit, task: ListTodo, goal: Flag } as const
+const TIER = { nugget: Gem, question: Orbit, task: ListTodo, goal: Flag } as const
 
 /** A day header in the list: "Today", "Yesterday", "Monday 5 October". */
 const dayHeader = (iso: string): string => {
@@ -136,7 +136,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
         <AnimatePresence initial={false}>
           {list?.map((one, index) => {
             const kind = CAPTURE_TYPES.find((type) => type.id === one.kind)
-            const Mark = one.type === 'capture' ? kind?.icon ?? CAPTURE_TYPES[0].icon : TIER[one.type as keyof typeof TIER] ?? Gem
+            const Mark = TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind)
             const header = index === 0 || dayKey(list[index - 1].at) !== dayKey(one.at)
             const task = one.type === 'task' ? tasks.find((t) => t.id === one.id) : undefined
             const name = itemName(one.type, one.title)

@@ -27,7 +27,7 @@ import { backOf } from '../../../../main/come-back'
 import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { Gem } from '@/components/ui/icons'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
@@ -124,9 +124,9 @@ const markOf = (post: FeedPost): { icon: ComponentType<{ className?: string; sty
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
   if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
   if (post.type === 'question') return { icon: HelpCircle }
-  if (post.type === 'article') return { icon: FileText }
+  if (post.type === 'article') return { icon: signOf('article') }
   if (post.type === 'day') return { icon: CalendarCheck }
-  return kind ? { icon: kind.icon, tint: kind.tint } : { icon: FileText }
+  return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
 }
 
 /** A date: "4 Mar", with the year once it is not this year's, or always (`years`) in a thread that spans years. */

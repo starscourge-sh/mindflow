@@ -1,9 +1,10 @@
-import { CalendarRange, FileText } from 'lucide-react'
+import { CalendarRange } from 'lucide-react'
 
 import { call, useLive } from '@/lib/haligtree'
 import { notes, type NoteTable } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { Gem } from '@/components/ui/icons'
+import { signOf } from '../capture-kinds/capture-kind-picker'
 import { EntryRow, type Entry } from './note-list'
 import { ask, Island, refuse, toast } from './ui'
 import { readDated } from '../../../../main/dated'
@@ -23,7 +24,7 @@ function agoSaid(then: string, day: string): string {
   if (then.slice(5) === day.slice(5) && years > 0) return years === 1 ? 'A year ago' : `${years} years ago`
   return 'A month ago'
 }
-const ICON: Record<string, Entry['icon']> = { capture: FileText, nugget: Gem, article: FileText, day: CalendarRange }
+const ICON: Record<string, Entry['icon']> = { nugget: Gem, day: CalendarRange }
 
 /** "Date it…": asks when, says what it was read as, and keeps the words as written; empty takes the date off. */
 export async function dateIt(table: NoteTable, id: string): Promise<void> {
@@ -60,7 +61,7 @@ export function DatedThisDay({ day, onOpen, className = '' }: { day: string; onO
         const gone = year - then
         return (
           <EntryRow key={`${one.type}:${one.id}`} onPick={() => onOpen?.(one.type, one.id)}
-            entry={{ id: one.id, type: one.type, title: one.title || 'Untitled', tags: [], icon: ICON[one.type] ?? FileText, sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
+            entry={{ id: one.id, type: one.type, title: one.title || 'Untitled', tags: [], icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
         )
       })}
     </Island></div>

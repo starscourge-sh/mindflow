@@ -12,7 +12,7 @@ import { chime, binSound } from '@/lib/sound'
 import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
 import { expectBack } from '@/lib/room'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { openApart } from '@/lib/apart'
 import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
@@ -298,7 +298,7 @@ let kinds: Record<string, LinkKind & { group: string }> | null = null
 export const linkKinds = (): Record<string, LinkKind & { group: string }> => (kinds ??= {
   ...Object.fromEntries(CAPTURE_TYPES.map((type) => [type.id, { label: type.label, group: type.many, icon: type.icon, color: /text-(\w+)/.exec(type.tint)?.[1] ?? 'gray' }])),
   idea: { label: 'Gem', group: 'Gems', icon: Gem, color: 'pink' },
-  article: { label: 'Writing', group: 'Writing', icon: FileText, color: 'brown' },
+  article: { label: 'Writing', group: 'Writing', icon: signOf('article'), color: 'brown' },
   question: { label: 'Question', group: 'Questions', icon: Orbit, color: 'gray' },
   goal: { label: 'Goal', group: 'Goals', icon: Flag, color: 'orange' },
   task: { label: 'Task', group: 'Tasks', icon: ListChecks, color: 'green' },

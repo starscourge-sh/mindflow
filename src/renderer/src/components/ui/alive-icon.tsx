@@ -90,8 +90,9 @@ export function alive(Icon: Drawing, turn = ''): LucideIcon {
     const box = useRef<HTMLSpanElement>(null)
     useAlive(box, handle)
     return (
-      // The drawings take no style of their own; a colour set here still reaches them.
-      <span ref={box} style={style} className="contents [&_*]:pointer-events-none">
+      // The drawings take no style of their own; a colour set here still reaches them. Named for a probe to read which
+      // sign a row drew (lucide's own icons carry `lucide-<name>` instead).
+      <span ref={box} style={style} data-icon={Icon.displayName} className="contents [&_*]:pointer-events-none">
         <Icon ref={handle} size={size ?? 24} strokeWidth={Number(strokeWidth ?? 2)} color={color} className={`shrink-0 align-middle ${turn} ${className ?? ''}`} aria-hidden />
         {label && <span className="sr-only">{label}</span>}
       </span>

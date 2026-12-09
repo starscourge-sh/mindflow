@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
-import { ArchiveRestore, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, StickyNote, Trash2, X } from 'lucide-react'
+import { ArchiveRestore, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
 import { archived, bringBack, type ArchiveFolder, type ArchiveList, type Item, type Thing } from '@/lib/archive'
@@ -21,7 +21,7 @@ import { FolderRow } from './side-folder-section'
 import { CaptureWindow, ItemWindow } from './note-window'
 import { PICKED_ROW } from './task-pick'
 import { ROW_TILE } from './row-shape'
-import { kindOf } from '../capture-kinds/capture-kind-picker'
+import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { FoldItem, MenuRows, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
 import { age, num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -35,13 +35,13 @@ import { quoted } from '../../../../main/clip'
  * came from, with Undo and ⌘Z.
  */
 
-/** Each kind's own sign, as its rows show it in Writing, Gems and the folders' trees (side-folder-section.tsx). */
-const ICON: Record<Thing['type'], Entry['icon']> = { page: FileText, gem: Gem, question: HelpCircle, card: Layers, note: StickyNote }
+/** Each kind's own sign, as its rows show it in Writing, Gems and the folders' trees: a note's and a page's by `signOf`, the rest here. */
+const ICON: Partial<Record<Thing['type'], Entry['icon']>> = { gem: Gem, question: HelpCircle, card: Layers }
 const OPENS: Record<Thing['type'], string> = { page: 'article', gem: 'nugget', question: 'question', card: 'card', note: 'capture' }
 /** What Archive holds when nothing is archived yet, as an example: a note, a page and a gem, each put away a while ago. */
 const EXAMPLES = (): Entry[] => [
-  { id: 'example:arch-note', type: 'capture', title: 'Notes from last spring’s conference', tags: [], icon: StickyNote, tint: kindOf('note').tint, sub: 'Archived 3 months ago' },
-  { id: 'example:arch-page', type: 'article', title: 'Packing list for the walk to Santiago', tags: [], icon: FileText, sub: 'Archived 5 weeks ago' },
+  { id: 'example:arch-note', type: 'capture', title: 'Notes from last spring’s conference', tags: [], icon: signOf('capture', 'note'), tint: kindOf('note').tint, sub: 'Archived 3 months ago' },
+  { id: 'example:arch-page', type: 'article', title: 'Packing list for the walk to Santiago', tags: [], icon: signOf('article'), sub: 'Archived 5 weeks ago' },
   { id: 'example:arch-gem', type: 'nugget', title: 'The map is not the territory', tags: [], icon: Gem, tint: kindOf('note').tint, sub: 'Archived 2 weeks ago' }
 ]
 /** Past this many, a folder's rows are drawn only near the screen (VirtualList), as Writing's big groups are. */
@@ -263,7 +263,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const { text, tags } = splitTags(one.title)
     const when = age(one.at)
     const entry: Entry = {
-      id: one.id, type: OPENS[one.type], title: text || 'Untitled', tags, icon: ICON[one.type],
+      id: one.id, type: OPENS[one.type], title: text || 'Untitled', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
       menu: menuFor(key, [

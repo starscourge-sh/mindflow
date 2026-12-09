@@ -124,7 +124,7 @@ export function folderItems(id: string): { type: Kind; id: string; title: string
   const kept = db.prepare(`select case when tier = 'article' then 'article' when tier = 'question' then 'question' else 'nugget' end as type, id,
       gem_name(title, body) as title, coalesce(updated_at, created_at) as at, created_at as made, kind, attribution, medium, archived_at is not null as archived from nuggets
       where folder_id = ? and tier != 'deck' and binned_at is null and superseded_by is null`).all(id)
-  const notes = db.prepare(`select 'capture' as type, id, gem_name(title, body) as title, coalesce(edited_at, captured_at) as at, captured_at as made, archived_at is not null as archived from captures
+  const notes = db.prepare(`select 'capture' as type, id, gem_name(title, body) as title, coalesce(edited_at, captured_at) as at, captured_at as made, kind, archived_at is not null as archived from captures
       where folder_id = ? and status != 'discarded'`).all(id)
   const tasks = db.prepare(`select 'task' as type, id, title, coalesce(completed_at, created_at) as at, 0 as archived from tasks
       where folder_id = ? and status != 'dropped'`).all(id)

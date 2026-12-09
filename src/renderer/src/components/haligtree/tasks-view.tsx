@@ -98,7 +98,8 @@ import { dayClosed, openCloseDay } from './close-day'
 import { abandonNow, sessionLines } from '@/lib/abandon'
 import { PICKED_ROW, useTaskPick } from './task-pick'
 import { openFits } from './fits'
-import { Bell, Timer as CalendarClock, Check, FileText, Gem, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
+import { Bell, Timer as CalendarClock, Check, Gem, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
+import { Sign } from '../capture-kinds/capture-kind-picker'
 import { SpanPill, sessionEnd } from './session-span'
 import { useMinute } from '@/lib/clock'
 import { APP_NAME } from '../../../../main/name'
@@ -3683,7 +3684,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
               <motion.li key={item.id} className="overflow-hidden" initial={{ height: still() ? 'auto' : 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: still() ? 'auto' : 0, opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}>
                 {/* Each one opens, as everything listed in a panel does. */}
                 <button type="button" data-for-this={item.id} disabled={!onOpen} onClick={() => onOpen?.(item.tier, item.id)} className="-mx-1.5 my-0.5 flex w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 py-0.5 text-left enabled:cursor-pointer enabled:hover:bg-accent">
-                  {item.tier === 'task' ? <Square className="size-4 text-muted-foreground" /> : <FileText className="size-4 text-muted-foreground" />}
+                  {item.tier === 'task' ? <Square className="size-4 text-muted-foreground" /> : <Sign type={item.tier} kind={item.kind} className="size-4 text-muted-foreground" />}
                   <span className="truncate">{(item.tier === 'task' ? taskName(item.title).text : item.title) || 'New note'}</span>
                   <span className="text-xs text-muted-foreground">{typeSaid(item.tier)}</span>
                 </button>

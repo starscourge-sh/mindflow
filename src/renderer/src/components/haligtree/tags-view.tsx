@@ -41,6 +41,7 @@ import { tagTint } from './tag-icon'
 import { BookOpen, EyeOff, Star, SquareCheck } from 'lucide-react'
 import { ago, dayMonth, num } from '../../../../main/dates'
 import { TAG_DOES } from '../capture-kinds/kind-fields'
+import { signOf } from '../capture-kinds/capture-kind-picker'
 import { Blurt } from './study'
 import { PractiseTag } from './learn-mode'
 import { LANGUAGES, preview } from '@/lib/read-aloud'
@@ -49,10 +50,10 @@ import { exampleTags } from '@/lib/examples'
 import { ListSearch } from './note-list'
 import { tagFound } from '../../../../main/tag-words'
 import { Example } from './example'
-import { ArrowLeft, FileText, Gem, Inbox, ListTodo } from '@/components/ui/icons'
+import { ArrowLeft, Gem, ListTodo } from '@/components/ui/icons'
 import { quoted } from '../../../../main/clip'
 
-const ICON = { capture: Inbox, nugget: Gem, article: FileText, task: ListTodo }
+const ICON = { nugget: Gem, task: ListTodo }
 
 /** The orders Tags offers: what someone comes to the page to see. */
 const ORDERS = [
@@ -389,7 +390,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           {several.bar && <div data-pick-bar className="flex min-h-11 items-center border-b px-5 py-1.5">{several.bar}</div>}
           <VirtualList items={items} keyOf={(item) => `${item.type}-${item.id}`} estimate={36} className="mx-3 my-2">
             {(item) => {
-              const Icon = ICON[item.type as keyof typeof ICON] ?? Inbox
+              const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
               const task = item.type === 'task' ? allTasks.find((one) => one.id === item.id) : undefined
               // The shared title: words without tags, then the other tags small and coloured (this tag goes without saying).
               const name = taskName(item.title)

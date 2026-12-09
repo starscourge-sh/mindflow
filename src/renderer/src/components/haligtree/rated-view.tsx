@@ -1,14 +1,15 @@
-import { FileText, HelpCircle } from 'lucide-react'
+import { HelpCircle } from 'lucide-react'
 
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { Gem } from '@/components/ui/icons'
+import { signOf } from '../capture-kinds/capture-kind-picker'
 import { EntryRow, type Entry } from './note-list'
 import { Page } from './ui'
 import { SCORES } from './rate-it'
 import { age, plural } from '../../../../main/dates'
 
 type Rated = { type: string; id: string; score: number; at: string; title: string; kind: string }
-const ICON = { capture: FileText, nugget: Gem, article: FileText, question: HelpCircle } as Record<string, Entry['icon']>
+const ICON = { nugget: Gem, question: HelpCircle } as Record<string, Entry['icon']>
 const ratings = (): Promise<Rated[]> => call<Rated[]>('ratings')
 
 /**
@@ -34,7 +35,7 @@ export function RatedView({ onOpen }: { onOpen: (type: string, id: string) => vo
               </h2>
               <div className="list-edge flex flex-col gap-px">
                 {here.map((one) => (
-                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: one.title || 'Untitled', tags: [], icon: ICON[one.type] ?? FileText, sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
+                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: one.title || 'Untitled', tags: [], icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
                     onPick={() => onOpen(one.type, one.id)} />
                 ))}
               </div>

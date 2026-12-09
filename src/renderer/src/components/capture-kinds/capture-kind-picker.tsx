@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { CalendarClock, Sparkles } from "lucide-react"
+import { CalendarClock, Sparkles, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +16,7 @@ import { useShortcut } from "@/lib/use-shortcut"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { Island, POP_ISLANDS, Tip } from '@/components/haligtree/ui'
-import { Bookmark, Check, Link, ListTodo, NotebookText, Quote } from '@/components/ui/icons'
+import { Bookmark, Check, FileText, Gem, Link, ListTodo, Quote } from '@/components/ui/icons'
 
 /**
  * One of the nine the themes already tune for contrast, rather than a Tailwind
@@ -37,7 +37,8 @@ const tint = (color: BlockColor): string => `var(--tt-color-text-${color})`
  * then the rest, here and everywhere kinds are listed (kindRank). A joke and a book are tags now (#bit, #book), a long paste a quote.
  */
 export const CAPTURE_TYPES = [
-  { id: "note", label: "Note", many: "Notes", icon: NotebookText, tint: tint("gray"), does: "Anything else" },
+  // The page sign Writing's pages wear: a plain note and a page are one thing to look at (signOf).
+  { id: "note", label: "Note", many: "Notes", icon: FileText, tint: tint("gray"), does: "Anything else" },
   { id: "todo", label: "Task", many: "Tasks", icon: ListTodo, tint: tint("orange"), does: "Goes to your tasks" },
   { id: "quote", label: "Quote", many: "Quotes", icon: Quote, tint: tint("purple"), does: "Someone's words" },
   { id: "word", label: "Term", many: "Terms", icon: Bookmark, tint: tint("green"), does: "To look up" },
@@ -49,6 +50,20 @@ export const CAPTURE_TYPES = [
 export const kindOf = (id: string): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
 
 export type CaptureType = (typeof CAPTURE_TYPES)[number]["id"]
+
+/**
+ * A thing's sign in any list, by what it is, not where it came from (item 121): a note by its kind's own sign (a
+ * quote's mark, a term's bookmark, a link's link), a Writing page by the page sign plain notes share, a plain gem by
+ * the gem and a quote gem by the quote's mark. A list with signs of its own (a question's, a task's) looks those up
+ * first: `OWN[type] ?? signOf(type, kind)`.
+ */
+export const signOf = (type: string, kind?: string | null): LucideIcon =>
+  type === "capture" ? kindOf(kind ?? "note").icon : type === "nugget" ? (!kind || kind === "note" ? Gem : kindOf(kind).icon) : CAPTURE_TYPES[0].icon
+/** `signOf` drawn in place, for a row with nowhere to keep it first. */
+export function Sign({ type, kind, className }: { type: string; kind?: string | null; className?: string }): React.JSX.Element {
+  const Icon = signOf(type, kind)
+  return <Icon aria-hidden className={className} />
+}
 
 /**
  * A kind's place in every list of kinds (chips, groups, menus): the order of

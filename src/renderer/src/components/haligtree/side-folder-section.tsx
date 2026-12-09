@@ -1,7 +1,7 @@
 import { archiveFolders } from '@/lib/archive'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { folderProjectItem, projects } from '@/lib/projects'
-import { CalendarDays, Check, ChevronRight, CircleCheck, FileText, HelpCircle, MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleCheck, HelpCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { Places } from './carry'
 import { Cabinet, Gem } from '@/components/ui/icons'
 import { openItems } from '@/lib/open-ways'
@@ -21,7 +21,7 @@ import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { haligtree, splitTags, useLive } from '@/lib/haligtree'
 import { EntryRow, type Entry } from './note-list'
-import { kindOf } from '../capture-kinds/capture-kind-picker'
+import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { voiceOf, type Voice } from '@/lib/sources'
 import { chime } from '@/lib/sound'
 import { moveOneToBookItem } from '@/lib/books'
@@ -635,8 +635,9 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
   quietly(() => void folders.unfile(was))
 }
 
-/** Each kind's own sign, as its rows show it elsewhere. */
-const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = { article: FileText, capture: FileText, nugget: Gem, question: HelpCircle, task: CircleCheck }
+/** Each thing's own sign, as its rows show it elsewhere: a note's by its kind and a page's (`signOf`), the rest here. */
+const KIND_ICON: Partial<Record<FolderKind, React.ComponentType<{ className?: string }>>> = { nugget: Gem, question: HelpCircle, task: CircleCheck }
+const signFor = (one: { type: FolderKind; kind?: string }): React.ComponentType<{ className?: string }> => KIND_ICON[one.type] ?? signOf(one.type, one.kind)
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
  * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").
@@ -707,7 +708,7 @@ const thingEntry = (one: FolderItem, from: string, onOpen: (type: string, id: st
     type: one.type,
     title: text,
     tags,
-    icon: KIND_ICON[one.type] ?? FileText,
+    icon: signFor(one),
     // A gem with no source is a note of yours, drawn as one (items-view.tsx `rowOf`).
     tint: gem ? kindOf(!one.attribution?.trim() && !one.medium?.trim() && one.kind !== 'quote' ? 'note' : one.kind ?? 'note').tint : undefined,
     age: age(one.made ?? one.at),
@@ -735,8 +736,8 @@ const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefin
  * pages (side-writing.tsx). Lit while it is the one open; its right click opens it, keeps it in a folder, or (`from`,
  * the folder it is in) takes it out.
  */
-export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
-  const Icon = KIND_ICON[one.type] ?? FileText
+export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string; kind?: string }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
+  const Icon = signFor(one)
   return (
     <RowMenu items={() => thingMenu(one, from, onOpen)}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
