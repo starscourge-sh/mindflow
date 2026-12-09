@@ -4,6 +4,7 @@ import { setSpan, spanOf, spanSaid, spanWords, taskName, touchToday, touchedDays
 import { still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
+import { mayCarry } from '@/lib/own-press'
 import type { Task } from '@/lib/haligtree'
 import { Tip } from './ui'
 
@@ -63,6 +64,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
   /** Taking hold of a rule by an end or whole: it follows the pointer a day at a time, a tick each day, kept on letting go. */
   const grab = (task: Task, span: { first: string; last: string }, hold: 'start' | 'end' | 'move'): React.HTMLAttributes<HTMLElement> => ({
     onPointerDown: (event) => {
+      if (!mayCarry(event.currentTarget, event.target as Node)) return
       event.stopPropagation()
       event.currentTarget.setPointerCapture(event.pointerId)
       chime('lift')

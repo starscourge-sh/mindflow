@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NameInPlace } from './name-in-place'
 import { newFolderHere } from './side-folder-section'
 import { Branches } from './branches'
+import { mayCarry } from '@/lib/own-press'
 
 import { haligtree } from '@/lib/haligtree'
 import { DEPTH, KEY, layoutOf, moveTo } from '@/lib/group-layout'
@@ -215,7 +216,7 @@ export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen,
     setRoom(spot && { ...spot, left: by.left, width: by.width })
   }
   const carry = (event: React.PointerEvent, id: string): void => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    if (event.button !== 0 || !mayCarry(event.currentTarget, event.target as Node) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
     const [x0, y0] = [event.clientX, event.clientY]
     let lifted = false
     let ring = parentIn(id)

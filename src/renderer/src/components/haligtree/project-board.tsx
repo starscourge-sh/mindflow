@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DndContext, useDraggable, MeasuringStrategy, PointerSensor, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import { DndContext, useDraggable, MeasuringStrategy, closestCorners, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragOverEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { ListChecks, Plus } from 'lucide-react'
 import { haligtree, useLive, type Task, type TaskFull } from '@/lib/haligtree'
@@ -127,7 +128,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   }
 
   // --- dragging cards between columns, and columns along
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const [draft, setDraft] = useState<string[][] | null>(null)
   const order = draft ?? base
   const [lifted, setLifted] = useState<{ id: string; title: string; grab: number; top: number } | null>(null)

@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
+import { mayCarry } from '@/lib/own-press'
 import { PRIORITY_TINT, running, setSpan, spanOf, spanWords, standsIn, taskName } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
@@ -615,7 +616,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
    * the hours keeps its press from its column, which would start drawing a slot.
    */
   const start = (event: React.PointerEvent, begin: (x: number, y: number) => Carry | null, click?: () => void, pass = false): void => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || !mayCarry(event.currentTarget, event.target as Node)) return
     if (!pass) event.stopPropagation()
     const [x0, y0] = [event.clientX, event.clientY]
     let now: Carry | null = null

@@ -7,7 +7,8 @@ import { createPortal, flushSync } from 'react-dom'
 import { getText, getTextSerializersFromSchema, type Editor, type JSONContent } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { redo, undo } from '@tiptap/pm/history'
-import { DndContext, MeasuringStrategy, PointerSensor, closestCorners, useDndContext, useDroppable, useSensor, useSensors, type CollisionDetection, type DragOverEvent, type DragEndEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import { DndContext, MeasuringStrategy, closestCorners, useDndContext, useDroppable, useSensor, useSensors, type CollisionDetection, type DragOverEvent, type DragEndEvent, type UniqueIdentifier } from '@dnd-kit/core'
+import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Archive, Plus, CalendarDays } from 'lucide-react'
 import { TagChip } from './tag-icon'
@@ -762,7 +763,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
 
   // --- dragging cards between lists, and the lists themselves
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // While a card is carried, where it would land: card ids per list.
   const [draft, setDraft] = useState<string[][] | null>(null)
   // The card or list in the hand, carried as every row in the app is (carry.tsx): its name, where it was taken hold of,

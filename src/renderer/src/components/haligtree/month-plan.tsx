@@ -2,7 +2,8 @@ import { cloneElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo
 import { dragWords } from '@/lib/drag-words'
 import { useReading } from '@/lib/reads-in'
 import { AnimatePresence, motion } from 'motion/react'
-import { DndContext, MeasuringStrategy, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, MeasuringStrategy, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { RowSensor } from '@/lib/own-press'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -306,7 +307,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
     settle: (id) => setPickedTask(id),
     go: () => undefined
   }) : undefined, [own]) // eslint-disable-line react-hooks/exhaustive-deps
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // A task carried past the weeks' top or bottom edge scrolls them (lib/edge-scroll.ts, as the Calendar's bars and a
   // note's blocks do), so a day out of view is reached in one drag; dnd-kit's own scrolling is off. The pointer's own
   // place, read from its moves: dnd-kit's move counts the scroll in.

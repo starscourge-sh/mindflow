@@ -2,6 +2,7 @@ import { PlainField } from './presets'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { byKeys, spring, still } from '@/lib/motion'
+import { mayCarry } from '@/lib/own-press'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -350,7 +351,7 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
   const short = length < 45
   const width = 100 / lane.of
   const start = (event: React.PointerEvent, mode: Lift['mode']): void => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || !mayCarry(event.currentTarget, event.target as Node)) return
     event.stopPropagation()
     if (one.readOnly) return
     const [x0, y0] = [event.clientX, event.clientY]

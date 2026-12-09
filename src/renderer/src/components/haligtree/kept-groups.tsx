@@ -4,7 +4,8 @@ import { small } from '@/lib/small-picture'
 import { dragWords } from '@/lib/drag-words'
 import { OnceHint } from './page-hint'
 import { NameInPlace } from './name-in-place'
-import { DndContext, MeasuringStrategy, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from '@dnd-kit/core'
+import { DndContext, MeasuringStrategy, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from '@dnd-kit/core'
+import { RowSensor } from '@/lib/own-press'
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 
 /** dnd-kit moves no row itself: where each one slides is worked out once, for rows and panels alike (Shaped). */
@@ -162,7 +163,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   estimate: number
   className?: string
 }): React.JSX.Element {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   const [carried, setCarried] = useState<string | null>(null)
   // A group carried is folded while it is in the hand: one card, its row, and what it holds goes with it, so the room
   // it opens is a row's and nothing it leaves behind is a hole. It opens again where it is let go.

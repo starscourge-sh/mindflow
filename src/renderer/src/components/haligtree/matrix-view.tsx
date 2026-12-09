@@ -4,7 +4,8 @@ import { moveToBin } from '@/lib/to-bin'
 import { motion } from 'motion/react'
 import { byKeys } from '@/lib/motion'
 import { useFluidHover } from './glide'
-import { DndContext, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
+import { DndContext, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core'
+import { RowSensor } from '@/lib/own-press'
 
 import { chime } from '@/lib/sound'
 import { useVim } from '@/lib/vim'
@@ -91,7 +92,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
   useLetGoOnUndo(() => setHeld(null))
   // Where a card carried in its own box will go: above or below the card under it.
   const [between, setBetween] = useState<{ id: string; after: boolean } | null>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // A soft tick as a carried task comes over each new box.
   const ticks = useRef(slotTicker()).current
 
