@@ -195,7 +195,7 @@ work) · **needs your OK** · **on ice**.
         after page. A suggestion like this is noise after the first time (question 8's cousin).
       - "Page number" shown as an empty slot under every quote, and "Add property" and "Add a tag" always out: three
         chores offered on every page, before a word is written.
-17. A GIF in a note (the sandbox, 07:32; screenshot 07:35, a pixel-art figure with white shapes round it): "its a gif".
+17. **Question, 9 Dec**: is the bug the white shapes round the GIF, or that it does not move? A GIF in a note (the sandbox, 07:32; screenshot 07:35, a pixel-art figure with white shapes round it): "its a gif".
     Read: stored whole as a GIF (256 by 256, 23 frames, each with a see-through colour), and notes show GIFs whole, never
     as a still copy (lib/small-picture.ts). What looks wrong is not yet known: the white shapes, or that it does not
     move. Ask the owner.
@@ -229,9 +229,9 @@ work) · **needs your OK** · **on ice**.
     Walk every page of the digest, both themes, and list the rest before fixing (the digest references in
     Studio/research/digest-refs-29nov apply).
 
-20. "im seeing the 'R' being cutoff there" (the owner, 7 Dec): in "said by [R] Ralph Waldo Emerson, 1841", the small
+20. **Done 9 Dec** (5cbc1a0e2): the "said by" name shows its whole first letter. "im seeing the 'R' being cutoff there" (the owner, 7 Dec): in "said by [R] Ralph Waldo Emerson, 1841", the small
     square with the person's letter cuts its "R". Sweep every place a person's letter square is drawn.
-21. The same note open in two panes side by side (the owner, 7 Dec, two screenshots of "A foolish consistency is the
+21. **Done 9 Dec** (1c01ba2dc): one note in two panes looks the same in both. The same note open in two panes side by side (the owner, 7 Dec, two screenshots of "A foolish consistency is the
     hobgoblin..."): the left pane numbers the writing line under the title "1" again (two lines numbered 1), the right
     pane "2"; Hal AI's "A shorter name" shows a different name in each pane ("Consistency Criticized Repeatedly" and
     "Consistency Criticized"), asked twice; in the first shot the banner sat greyed out in the left pane. (The "Normal" at
@@ -274,7 +274,7 @@ work) · **needs your OK** · **on ice**.
     - "opt+drag on it should work like in figma too": ⌥-drag a sticker leaves it where it was and drags a copy (the
       pointer shows the copy cursor while ⌥ is held), let go to place the copy; Esc mid-drag cancels.
 
-25. "ui bug" (the owner, 7 Dec, 15:06 and 15:08, three screenshots): in a note's top bar, the next and previous
+25. **Done 9 Dec** (a690dcc6e): the list's ↓ ↑ never sit on the note's size. "ui bug" (the owner, 7 Dec, 15:06 and 15:08, three screenshots): in a note's top bar, the next and previous
     arrows (↓ ↑ beside "2 / 7") sit on top of the line count: "↓2 lines↑ · 34 words", "$ lines↑". Seen in a narrow
     pane (the note split beside a folder) and wider. The arrows and the count must each keep their own room at every
     width; sweep every top bar that has the arrows (notes, gems, words, the Inbox).
@@ -356,7 +356,7 @@ work) · **needs your OK** · **on ice**.
       is not clear what kind of thing it is. One kind, one icon, everywhere it shows.
     Sweep: every folder in the sidebar with an open item; every tab opened from a folder's list.
 
-34. "bug: i tried scrolling to the bottom, it glitches and snaps up" (the owner, 7 Dec, 19:25, Settings › Writing,
+34. **Not found, 9 Dec** (50c0503f5, 758113c30): picking a section mid-glide now starts it at its top; the Settings scroll probe reaches the foot of every section without a snap. Question for the owner: was the "snap" the spring at the foot? "bug: i tried scrolling to the bottom, it glitches and snaps up" (the owner, 7 Dec, 19:25, Settings › Writing,
     dark, a narrow pane, scrolled to Voice notes with the ticks of the page's minimap down the right). Scrolling to the
     foot of a Settings page jumps back up. Likely causes to check: the sidebar section following the scroll ("Writing"
     and "Calendar" both lit) setting the scroll back as it changes section, or a part near the foot growing or
@@ -427,7 +427,7 @@ work) · **needs your OK** · **on ice**.
     what sets the full one apart is its meta line and colour, not a bigger circle. Sweep Tasks, quick capture's Tasks,
     the Week and the sticky for ticks of mixed sizes among siblings.
 
-42. "ui bug" (the owner, 7 Dec, 21:1x, a task's Priority island: Urgent, High, Medium, Low, None, "None" picked).
+42. **Done 9 Dec** (37ac67f39): Priority goes three over two in the usual panel, five across only where every word fits. "ui bug" (the owner, 7 Dec, 21:1x, a task's Priority island: Urgent, High, Medium, Low, None, "None" picked).
     The picked chip's fill runs to the island's right edge with no inset, its corner against the island's corner,
     while the others sit inside with room. Each choice gets the same inset on every side, the picked one included;
     check whether today's continuous corners (main.css, end) made the picked fill's corner and the island's disagree.
@@ -457,7 +457,7 @@ work) · **needs your OK** · **on ice**.
     big card with a picture. Every link in a task or subtask name drawn one way (the chip, its page's name, never the
     raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
 
-46. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
+46. **Done 9 Dec** (5162270d2): a ticked subtask goes and stays gone. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
     pops back in" (the owner, 7 Dec, 22:58, Today, Sort: Your order, ticked hidden, subtasks of "solo founder playbook
     prep"). The ticked subtasks still show, struck through, under their parent in the list. Ticked subtasks should go
     and stay gone, like ticked tasks, when the sort's setting hides them; check by ticking a subtask in the list and in
@@ -484,12 +484,12 @@ work) · **needs your OK** · **on ice**.
     its sessions and its focus time. A task with a line of notes is never asked. Check by finishing a task with long
     notes from the list, the details and a session's end, and one with a line.
 
-49. "ui bug, 'high' is cutoff" (the owner, 8 Dec, 03:57, a narrow Priority island: Urgent, High, Medium, with "Do"
+49. **Done 9 Dec** (37ac67f39): "High" no longer cut. "ui bug, 'high' is cutoff" (the owner, 8 Dec, 03:57, a narrow Priority island: Urgent, High, Medium, with "Do"
     under it). The row is too narrow for its five choices: the circles crowd and "High" and "Medium" are clipped at
     the island's edge. Same picker as item 42; fix them together. Every label whole at the narrowest width the panel
     or popover allows (wrap to two rows, or shorter spacing), checked beside the other islands, light and dark.
 
-50. The owner's dev log, 7-8 Dec (shot 8 Dec, 04:26): "Window error (view=home) Uncaught RangeError: Position 96 out
+50. **Logging only, 9 Dec** (fa2567d04): an uncaught error is now logged with where it was thrown; the cause waits for the next "Position out of range" in the log. The owner's dev log, 7-8 Dec (shot 8 Dec, 04:26): "Window error (view=home) Uncaught RangeError: Position 96 out
     of range", five times by 22:32 and once more ("Position 100") after 22:52. An editor on Home is handed a place
     past the end of its text (ProseMirror's error): something keeps an old position after the note got shorter. Find
     which editor and what sets the place (a saved caret, a found word, a mark), make it clamp to the text, and catch
@@ -623,20 +623,20 @@ work) · **needs your OK** · **on ice**.
     47). Then a docs page on the website made from the same list, one entry per feature with how to use it, kept true
     as features change (items 58 to 71 join it as they land).
 
-73. "ui bug" (the owner, 8 Dec, 22:05, the task "solo founder playbook prep", light). In a description already full of
+73. **Done 9 Dec** (e918627d1): an editor's hint shows only while the editor is empty. "ui bug" (the owner, 8 Dec, 22:05, the task "solo founder playbook prep", light). In a description already full of
     link cards, an empty line between two cards shows the whole-description hint, "Add a description: the details,
     links and steps that do not fit in the name", and as the hint wraps to two lines while the empty line is one line
     tall, its second line runs over the next card ("Chris Raroque (@raroque) on X"). The hint belongs only to an empty
     description, never to an empty line inside a written one; an empty line keeps its own height. Sweep every editor
     with a hint (notes, quick capture, Journal, gems) for the same, light and dark.
 
-74. "footer should j... should stay where the footer position: which is the bottom" (the owner, 8 Dec, 22:06; the gem
+74. **Done 9 Dec** (4e1beb4a9): the footer stands at the page's foot on a short note or gem. "footer should j... should stay where the footer position: which is the bottom" (the owner, 8 Dec, 22:06; the gem
     "Maybe you are a hype chaser ?", light). A short note's footer, the grey band holding "1 unlinked mention" and
     "More from this source", floats in the middle of the page with plain page below it down to the window's foot. It
     stays at the bottom: on a short note it sits at the window's foot, with the page's space above it; on a long note
     it comes after the writing as now. Check a short note, a long one, and a note with no footer, light and dark.
 
-75. "ui bug, why doesnt it avoid blur like [the Tasks bar]" (the owner, 8 Dec, 22:07, a gem in the left pane, Vim on). The
+75. **Done 9 Dec** (084fe8232, f353a51c9): the word count, Vim's "Normal", find bar, "Top" and the read-aloud player read sharp over the pane's soft foot. "ui bug, why doesnt it avoid blur like [the Tasks bar]" (the owner, 8 Dec, 22:07, a gem in the left pane, Vim on). The
     word count's pill at a note's foot ("Normal", components/count/word-count.tsx, z-[6]) sits under the page's bottom
     blur fade and is blurred with the page, while Tasks' tab bar and "New" float above their fade, sharp. Every pill or
     control floating at a pane's foot stays above its blur, sharp; sweep the other panes' floating footers (word count,
@@ -698,7 +698,7 @@ work) · **needs your OK** · **on ice**.
     note clicked there opens in the pane. The folder's own page stays reachable (its ⋯ menu or a ⌘-click), never by a
     plain click.
 
-86. "collapsing and uncollapsing a task with sub tasks looks terrible, and its almost like the skeleton ribs are left
+86. **Done 9 Dec** (db270503b, c14438ae9, 556d35f85): folding is one motion; the tree lines fold with the rows in the same frame. "collapsing and uncollapsing a task with sub tasks looks terrible, and its almost like the skeleton ribs are left
     behind" (the owner, 8 Dec, 23:46, four frames of "haligtree polish", 0/8, in Today, dark). Folding: the subtasks
     squash into overlapping lines while their tree's branch lines (the "ribs") stay at full height, then the lines
     stand alone under the folded task with nothing beside them. Unfolding: the rows appear as a blurred grey smear
@@ -724,20 +724,20 @@ work) · **needs your OK** · **on ice**.
     Also check: in the owner's third frame the parent still read "Day 1 of 2" after the When menu offered "Tomorrow";
     find out whether a move of a spanning task silently did nothing.
 
-89. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
+89. **Done 9 Dec** (d557ddf20): a subtask being added is drawn as one more subtask. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
     "hyperbolic chamber" 0/4). The new-subtask field sits inside the parent's lit box, above the existing subtasks, off
     the tree (no branch line), with a dashed circle and a smaller indent; the four subtasks below hang off the tree
     lines with solid circles. It should be drawn as one more subtask: on the tree, at the subtasks' indent and size,
     below the last one (where ↵ adds the next), its circle as theirs but faint, the hint as the row's text.
 
-90. "and why dont subtasks display the duration the same way as main tasks" (the owner, 8 Dec, 23:56). A task typed
+90. **Done 9 Dec** (bb50c074f): a subtask's length shows as the same pill a task's does. "and why dont subtasks display the duration the same way as main tasks" (the owner, 8 Dec, 23:56). A task typed
     "clean up hali ~35 min" shows a "~35 min" pill; subtasks typed "design gurus ~2h", "neetcode practice ~1h",
     "Prep for interview ~30min" keep "~2h" as plain words in their title. The subtask line (tasks-view.tsx, the
     'write-step' DayLine) seems not to read the task words a task line reads. Every subtask line reads them as a task
     line does (duration at least; date, priority, tags if a subtask can hold them) and shows the same pill; the
     owner's five existing subtasks get theirs read out of the title. Pairs with 89 (the new-subtask field's look).
 
-91. "why the heck do task dragging work ON TOP of the context menu, i opened the menu then dragged mistakenly and the task
+91. **Done 9 Dec** (e75413cc1): a press inside an open menu never carries the row under it. "why the heck do task dragging work ON TOP of the context menu, i opened the menu then dragged mistakenly and the task
     beneath it start moving" (the owner, 9 Dec, 00:00, Tasks › Today with a task's right-click menu open). A press and
     move inside the open menu lifted the task under it ("send riaan october expenditure", its card drawn over the
     menu with "Move here"). While any menu, popover or submenu is open, a press inside it never starts a drag of what
@@ -831,7 +831,7 @@ work) · **needs your OK** · **on ice**.
     Then: headings 13 px; a note's "…" › Look has "Contents always open" or "Contents when pointed at", and
     "Reading time left" on or off; on load it fades in where it stands.
 
-106. "Cut out the subject" (the scissors on a picture's bar) fails on a picture in a note: "Could not cut out the
+106. **Done 9 Dec** (99266e283, d6b04f402): the picture helper was stale and is rebuilt; errors now say the real cause. Intel Macs now need macOS 13. "Cut out the subject" (the scissors on a picture's bar) fails on a picture in a note: "Could not cut out the
     subject: The picture could not be read" (the owner, 9 Dec, with a screenshot: a wide still of a man leaping on a
     rope, in a dark-theme note above a YouTube bookmark). Find why it can't read that picture, and say the real cause
     if it truly can't.
