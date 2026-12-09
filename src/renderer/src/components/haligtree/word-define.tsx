@@ -249,7 +249,11 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
         const top = prose.getBoundingClientRect().top
         const ends = top + Math.max(word.bottom - top + padBottom, padTop + 2 * line + padBottom)
         const height = Math.max(0, Math.round(el.getBoundingClientRect().bottom - ends))
-        if (Math.abs((parseFloat(room.current.style.height) || 0) - height) > 2) room.current.style.height = `${height}px`
+        // Only ever more while the word is being written: each letter changed the meaning (found, looking, none), the
+        // room grew and shrank with it, and the writing above scrolled up and down with every key (the owner, 9 Dec:
+        // "why is the scrolling jolting me up and down as I type"). It goes with the word, when the box is emptied.
+        const had = parseFloat(room.current.style.height) || 0
+        if (height > had + 2) room.current.style.height = `${height}px`
       }
     }
     place()
@@ -260,9 +264,13 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
     watch.observe(surface)
     return () => (watch.disconnect(), cancelAnimationFrame(frame))
   })
-  if (!definition || definition.state === 'quiet') return null
-  if (definition.state === 'none' && !picked) return null
-  if (definition.state === 'looking' && !late) return null
+  if (!definition) return null
+  // The room kept after the writing, the same one through every state of the word (looking, found, not found), so it
+  // is never taken away between two letters: it only grows while the word is written (place, above).
+  const roomKept = <div ref={room} aria-hidden />
+  if (definition.state === 'quiet') return <>{roomKept}</>
+  if (definition.state === 'none' && !picked) return <>{roomKept}</>
+  if (definition.state === 'looking' && !late) return <>{roomKept}</>
   // Inside the writing's own surface, lined up with its words. Hidden until
   // placed, so it is never seen anywhere but under the word.
   // Clicks pass through its empty width to whatever lies under it; its own words and buttons still take them.
@@ -272,21 +280,21 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
   if (definition.state === 'looking') {
     return (
       // The app's one sign of something on its way, the orb, as a link card shows while it loads.
-      <div ref={box} style={hold} data-define="looking" className={`${LINE} mf-define-arrive pt-1.5 text-control`}>
+      <>{roomKept}<div ref={box} style={hold} data-define="looking" className={`${LINE} mf-define-arrive pt-1.5 text-control`}>
         <Orb label={`Looking up \u201c${definition.word}\u201d\u2026`} />
-      </div>
+      </div></>
     )
   }
   if (definition.state === 'none') {
     return (
-      <div ref={box} style={hold} data-define="none" className={`${LINE} mf-define-arrive pt-1.5 text-control text-muted-foreground`}>
+      <>{roomKept}<div ref={box} style={hold} data-define="none" className={`${LINE} mf-define-arrive pt-1.5 text-control text-muted-foreground`}>
         Not in the dictionary.
-      </div>
+      </div></>
     )
   }
   if (definition.state === 'fix' && definition.fix) {
     return (
-      <><div ref={room} aria-hidden />
+      <>{roomKept}
       <div ref={box} style={hold} data-define="fix" className={`${LINE} mf-define-arrive flex items-center gap-1.5 pt-1.5 text-control text-muted-foreground`}>
         <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onFix(definition.fix!)}
           className="inline-flex cursor-pointer items-center rounded-full border border-foreground/10 px-2.5 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
@@ -295,7 +303,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
       </div></>
     )
   }
-  if (definition.state !== 'found' || !definition.found) return null
+  if (definition.state !== 'found' || !definition.found) return <>{roomKept}</>
   const { found, kept } = definition
   const mac = found.source === 'mac'
   const items = [
@@ -307,7 +315,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
     { label: 'Stop looking words up', run: () => (stopLookingUp(mode), backToWriting()) }
   ]
   return (
-    <><div ref={room} aria-hidden />
+    <>{roomKept}
     <div ref={box} style={hold} data-define={kept ? 'kept' : 'ghost'} data-source={found.source ?? 'web'} className={`${LINE} mf-define-arrive pt-1 pb-3`}>
     {/* Its right-click menu marks the meaning itself, snug round its lines, not the width of the box. */}
     <RowMenu items={items}>

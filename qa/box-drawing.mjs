@@ -26,9 +26,9 @@ try {
   })
   const win = () => electron.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((w) => !/view=/.test(w.webContents.getURL())); return w && w.getBounds() })
   const seen = []
-  for (const ch of 'kagame is here') {
-    await page.keyboard.type(ch); await page.waitForTimeout(250)
-    seen.push({ ...(await read()), win: (await win())?.y + '/' + (await win())?.height })
+  for (const ch of 'SSeller') {
+    await page.keyboard.type(ch); await page.waitForTimeout(700)
+    seen.push({ ...(await read()), ghost: await page.evaluate(() => (document.querySelector('[data-define]')?.getAttribute('data-define') ?? '-') + ':' + (document.querySelector('[data-define]')?.textContent?.slice(0, 20) ?? '')), win: (await win())?.y + '/' + (await win())?.height })
   }
   console.log('DEBUG', JSON.stringify(seen))
   const h1s = seen.slice(1).map((one) => one.h1)
