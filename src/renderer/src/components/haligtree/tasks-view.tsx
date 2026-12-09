@@ -3014,8 +3014,11 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           )}
           {/* How long before it to start: it comes up on Today with its steps, "Get ready: due Friday". */}
           {task.deadline && <p className="px-2 pt-1.5 text-xs">Get ready before it</p>}
+          {/* Two by two in the usual panel, four across where they fit, as the Reminder's choices go: four forced
+              across ran up to the island's edge there. */}
           {task.deadline && (
-            <div data-get-ready-leads className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
+            <div className="@container">
+            <div data-get-ready-leads className="grid grid-cols-2 gap-1 p-1 @[22rem]:grid-cols-4">
               {[null, ...READY_LEADS].map((days) => (
                 <Tip key={days ?? 0} label={days ? `On Today ${readySaid(days)} it is due, with its subtasks` : 'No get-ready day'}>
                   <Button variant={(task.getReady ?? null) === days ? 'secondary' : 'ghost'} size="sm" className={plan} onClick={() => setReady(task, days)}>
@@ -3024,14 +3027,19 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
                 </Tip>
               ))}
             </div>
+            </div>
           )}
         </Island>
         {task.status === 'open' && <ShowAgain kind="task" one={task} />}
         {/* Linear's four, each with its key; important is High or Urgent. */}
         {/* The chosen level said in words beside the heading: the five marks alone are a code to learn. */}
         <Island compact title="Priority" actions={<span data-priority-said className="text-control font-medium text-foreground">{PRIORITY_NAMES[task.priority ?? 0]}</span>}>
-          {/* Each cell at least as wide as its word: "Medium" ran out of its lit cell in a narrow panel (the owner, 6 Dec). */}
-          <div className="grid grid-cols-[repeat(5,minmax(min-content,1fr))] gap-1 p-1">
+          {/* Each cell at least as wide as its word: "Medium" ran out of its lit cell in a narrow panel (the owner, 6 Dec).
+              Five across only where five whole words fit; narrower, three over two, as the Reminder's choices go two by
+              two. Five forced into the usual panel ran past the island's edge: "High" cut, and the picked fill pressed
+              into the island's corner with no room round it (the owner, 7 and 8 Dec). */}
+          <div className="@container">
+          <div data-priority-choices className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1 @[17rem]:grid-cols-[repeat(5,minmax(min-content,1fr))]">
             {[1, 2, 3, 4, 0].map((level) => (
               <Tip key={level} label={<>{PRIORITY_NAMES[level]} <Kbd>{level}</Kbd></>}>
                 <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
@@ -3040,6 +3048,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
                 </Button>
               </Tip>
             ))}
+          </div>
           </div>
         </Island>
         {/* Its own reminder level over the setting's: "!alert", "!quiet" or "!pull" in the words does the same. */}

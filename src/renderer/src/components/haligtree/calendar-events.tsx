@@ -1196,10 +1196,14 @@ function RemindChoices({ value, onSave, allDay = false, start, task = false }: {
   const custom = value !== null && !choices.some(([minutes]) => minutes === value)
   return (
     <>
-      <div data-remind-choices className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
+      {/* Two by two in a task's narrow panel, four across where they fit, as the Reminder island beside it: four
+          forced across ran past the island's edge there, cutting "At its time". */}
+      <div className="@container">
+      <div data-remind-choices className="grid grid-cols-2 gap-1 p-1 @[22rem]:grid-cols-4">
         {choices.map(([minutes, label]) => (
           <Button key={label} variant={value === minutes ? 'secondary' : 'ghost'} size="sm" className={plan} data-remind={minutes ?? 'none'} onClick={() => value !== minutes && onSave(minutes)}>{label}</Button>
         ))}
+      </div>
       </div>
       <PropInput icon={Bell} type="number" value={custom ? String(value) : ''} placeholder="Custom" ghost="Custom: 45" does="Any number of minutes before" suffix="minutes before"
         onSave={(minutes) => minutes !== '' && Number(minutes) !== value && onSave(Math.max(0, Number(minutes)))} />
