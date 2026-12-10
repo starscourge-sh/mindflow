@@ -4,8 +4,10 @@
 // paper's iron-gall ink drawn as the digest's pen draws (a little uneven, no glow), and HALIGTREE at the foot.
 // Run again after changing it: node build/dmg/render.mjs (writes background.png and background@2x.png).
 //
-// The window is 660 x 400 (electron-builder.yml); the picture runs on past it as plain paper (BLEED), so a Finder that
-// opens the window larger (its sidebar or toolbar shown, a newer macOS's own sizes) shows more paper, never a white band.
+// The window is the picture's own size, 660 x 360, and no more: with a background set, electron-builder opens the disk's
+// window at the picture's pixel size and ignores `window` in electron-builder.yml (dmgUtil.js), so a picture with paper
+// running on past the window opened a window 900 x 640 and left the right and the foot empty (the owner, 7 Dec: "spacing
+// is fucked up"). Everything sits on the window's one middle line, x = 330.
 // Finder sets the icons' names itself, black in a light Mac and white in a dark one: each name sits on a slip of the
 // digest's sienna wash, which both read on (4.5:1 or better).
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
@@ -24,19 +26,19 @@ GlobalFonts.registerFromPath(join(fraunces, 'fraunces-latin-full-normal.woff2'),
 const INK = '#2b2622'
 const QUIET = '#6a6158'
 const RULE = '#b9ad97'
-const RED = '#9c3a2a'
 const PAGE = '#f7f2e7'
 const EDGE = '#e6dcc6'
 const OCHRE = '#e0a24e'
-const SIENNA = '#b9744a'
+// The plate under each name: a quiet warm taupe both Finder's black (light) and white (dark) words read on.
+const PLATE = '#8b7b68'
 
 const W = 660
-const H = 400
-const BLEED = 240
+const H = 360
+const BLEED = 0
 /** Where Finder puts the two icons' centres (electron-builder.yml contents) and the middle of their names under them. */
 const ICONS = [170, 490]
-const ICON_Y = 214
-const NAME_Y = 289
+const ICON_Y = 190
+const NAME_Y = 265
 
 /** Fixed noise, so every run draws the same page. */
 const random = (() => {
@@ -61,37 +63,18 @@ function draw(scale) {
   page.fillStyle = wash
   page.fillRect(0, 0, w, h)
 
-  // Dotted ruling, as the digest's dotted pages: a quiet dot every 20 points.
+  // Dotted ruling, as the digest's dotted pages: a quiet dot every 20 points, the grid centred on the window's middle line.
   page.fillStyle = RULE
   page.globalAlpha = 0.45
-  for (let x = 60; x < w; x += 20) for (let y = 20; y < h; y += 20) page.fillRect(x - 0.5, y - 0.5, 1, 1)
+  for (let x = W / 2 % 20; x < w; x += 20) for (let y = 10; y < h; y += 20) page.fillRect(x - 0.5, y - 0.5, 1, 1)
   page.globalAlpha = 1
-
-  // The red margin rule down the left, and the page's name set sideways in it, as every digest page has.
-  page.strokeStyle = RED
-  page.globalAlpha = 0.42
-  page.lineWidth = 1
-  page.beginPath()
-  page.moveTo(44.5, 0)
-  page.lineTo(44.5, h)
-  page.stroke()
-  page.globalAlpha = 1
-  page.save()
-  page.translate(28, H / 2)
-  page.rotate(-Math.PI / 2)
-  page.font = '600 9px Fraunces'
-  page.letterSpacing = '2.6px'
-  page.fillStyle = QUIET
-  page.textAlign = 'center'
-  page.fillText('INSTALL', 0, 3)
-  page.restore()
 
   // The arrow: one pen line from Haligtree to Applications and its head, a little uneven along its length.
   page.strokeStyle = INK
   page.lineCap = 'round'
   page.lineJoin = 'round'
   const curve = (t) => {
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = [250, 220, 290, 184, 370, 180, 414, 210]
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = [250, 196, 290, 160, 370, 156, 414, 186]
     const u = 1 - t
     return [u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3]
   }
@@ -120,41 +103,27 @@ function draw(scale) {
   }
   page.lineWidth = 2.2
   page.beginPath()
-  page.moveTo(399, 196)
-  page.quadraticCurveTo(407, 204, 414.5, 210.5)
-  page.quadraticCurveTo(404, 213, 394, 216)
+  page.moveTo(399, 172)
+  page.quadraticCurveTo(407, 180, 414.5, 186.5)
+  page.quadraticCurveTo(404, 189, 394, 192)
   page.stroke()
 
-  // The slips under the two names, so Finder's black (light) or white (dark) words both read.
-  // Each a strip of tape: torn at both ends, its colour a little uneven.
-  page.fillStyle = SIENNA
+  // A plate under each name, so Finder's black (light) or white (dark) words both read: a plain rounded one, never a ribbon.
+  page.fillStyle = PLATE
   for (const x of ICONS) {
-    const [left, right, top, bottom] = [x - 52, x + 52, NAME_Y - 10, NAME_Y + 10]
     page.beginPath()
-    page.moveTo(left, top)
-    page.lineTo(right, top)
-    for (let i = 1; i < 6; i++) page.lineTo(right + (i % 2 ? 2.5 : -1) + random(), top + (i * (bottom - top)) / 6)
-    page.lineTo(right, bottom)
-    page.lineTo(left, bottom)
-    for (let i = 5; i > 0; i--) page.lineTo(left - (i % 2 ? 2.5 : -1) - random(), top + (i * (bottom - top)) / 6)
-    page.closePath()
-    page.globalAlpha = 0.92
+    page.roundRect(x - 56, NAME_Y - 11, 112, 22, 11)
     page.fill()
-    page.globalAlpha = 1
   }
 
-  // The words: the headline in the display serif, the next step in the reading serif, HALIGTREE at the foot.
+  // The words: the headline in the display serif, the next step in the reading serif.
   page.textAlign = 'center'
   page.fillStyle = INK
   page.font = '38px "Instrument Serif"'
-  page.fillText('Drag Haligtree to Applications', W / 2, 84)
+  page.fillText('Drag Haligtree to Applications', W / 2, 70)
   page.fillStyle = QUIET
   page.font = '14px Fraunces'
-  page.fillText('Then open it from your Applications folder.', W / 2, 344)
-  page.font = '600 9px Fraunces'
-  page.letterSpacing = '3px'
-  page.fillText('HALIGTREE', W / 2, 376)
-  page.letterSpacing = '0px'
+  page.fillText('Then open it from your Applications folder.', W / 2, 322)
 
   // The paper's grain over everything, as the digest's page lays its grain on in multiply.
   const grain = page.getImageData(0, 0, w * scale, h * scale)

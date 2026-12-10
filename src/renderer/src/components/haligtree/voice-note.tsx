@@ -5,7 +5,7 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { Check, Mic, Square, X } from 'lucide-react'
 
 import { saveAttachment } from '@/extensions/image-drop'
-import { refuse, refuseMic, toast } from '@/components/haligtree/ui'
+import { refuse, refuseMic, refuseSilence, toast } from '@/components/haligtree/ui'
 import { chime } from '@/lib/sound'
 import { wantsWords } from '@/lib/transcribe'
 import { dictation, recordingNow, setRecording } from '@/lib/recording'
@@ -21,6 +21,8 @@ const KINDS = [
 
 /** Below this the microphone hears only the room: the level rests flat there, so silence never flickers. */
 const HISS = 0.025
+/** Below this the microphone sent nothing: one step of the 8-bit reading the level is taken from is 0.0078, and a live one always moves it. */
+const DEAD = 0.005
 /** How long a kept recording's bar stays: its stop a tick, then back where it came from (recorder-bar.tsx). */
 const SETTLE = BACK_AFTER + BACK
 
@@ -44,7 +46,13 @@ export async function recordVoice(slot?: HTMLElement | null, over?: HTMLElement 
   // Dictating: stopped first, its words kept. Never both at once.
   dictation.stop?.()
   try {
-    return await openRecorder(slot, over)
+    const kept = await openRecorder(slot, over)
+    // Nothing but silence in a recording of a second or more: not kept, and said why (the owner, 7 Dec: "producing mute recordings").
+    if (kept?.silent && kept.seconds >= 1) {
+      refuseSilence()
+      return null
+    }
+    return kept
   } finally {
     taken = false
   }
@@ -131,6 +139,8 @@ async function keepAsCapture(kept: Recording, open: (id: string) => void): Promi
 export interface Recording {
   file: File
   seconds: number
+  /** The microphone gave nothing, not even hiss, the whole time. */
+  silent?: boolean
 }
 
 function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream; onDone: (kept: Recording | null) => void; docked: boolean; from: number | null; over?: HTMLElement | null }): React.JSX.Element {
@@ -143,6 +153,9 @@ function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream;
   done.current = onDone
   // The microphone's loudness now, read by the bar each frame.
   const heard = useRef<() => number>(() => 0)
+  // The loudest the microphone was the whole time: a recording that stayed flat is a muted one.
+  const loudest = useRef(0)
+  const listened = useRef(0)
 
   useEffect(() => {
     const kind = KINDS.find((one) => MediaRecorder.isTypeSupported(one.type)) ?? KINDS[2]
@@ -156,7 +169,7 @@ function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream;
       const name = `Voice note ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${at.getHours()}.${String(at.getMinutes()).padStart(2, '0')}.${kind.extension}`
       // Timed from the recorder's own start to the press that kept it, to the hundredth.
       const seconds = Math.round(((pressed ?? performance.now()) - begun) / 10) / 100
-      done.current({ file: new File(parts, name, { type: kind.type.split(';')[0] }), seconds })
+      done.current({ file: new File(parts, name, { type: kind.type.split(';')[0] }), seconds, silent: listened.current >= 5 && loudest.current < DEAD })
     }
     let begun = performance.now()
     let pressed: number | null = null
@@ -182,6 +195,14 @@ function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream;
       for (const one of samples) peak = Math.max(peak, Math.abs(one - 128) / 128)
       return peak < HISS ? 0 : Math.min(1, peak * 3)
     }
+    // Read on a clock of its own, never only as the bar draws (a box out of sight draws nothing): the loudest the
+    // microphone was. A listener that was not running (the page had to wait for a click) says nothing, never "silent".
+    const watch = setInterval(() => {
+      if (ears.state !== 'running') return
+      analyser.getByteTimeDomainData(samples)
+      for (const one of samples) loudest.current = Math.max(loudest.current, Math.abs(one - 128) / 128)
+      listened.current += 1
+    }, 200)
     let frame = 0
     const tick = (): void => {
       frame = requestAnimationFrame(tick)
@@ -210,6 +231,7 @@ function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream;
     return () => {
       setRecording(null)
       cancelAnimationFrame(frame)
+      clearInterval(watch)
       window.removeEventListener('keydown', onKey, true)
       void ears.close()
       // Gone without a choice (a dev double mount): stopped quietly, not taken as Cancel.

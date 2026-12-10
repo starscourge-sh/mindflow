@@ -29,6 +29,17 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
+## Helper h1, 10 Dec (quick capture, main process, installer)
+
+- A Services line needs its own name: two lines named alike ("Send to Haligtree" for words and for files) are one to macOS,
+  and the file went to the words' handler. Test Services with the built app alone: with a dev copy running, macOS starts the
+  built app as a second copy, which quits, and the dev app opens its box empty.
+- A .dmg's window is the background picture's own pixel size (electron-builder ignores `dmg.window` once a background is
+  set): keep build/dmg/background.png exactly the window, no bleed.
+- A voice note that stayed flat the whole time is not kept; the person is told (`refuseSilence`). qa/box-mic-picks
+  (QA_SILENT=1 for the mute one). qa/make-seed.mjs was in qa/archive/ and run-one.sh could not make a seed: moved back.
+- Quick capture's frame is still resized and moved by the app (item 5 A not done; options in work-waiting.md item 5).
+
 ## State on 9 Dec 2026
 
 - Main holds the 9 Dec round: the sidebar (82, 83, 84, 101, 103), pictures (106, 21), the note page (20, 25, 73, 74, 75)

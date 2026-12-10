@@ -36,6 +36,13 @@ work) · **needs your OK** · **on ice**.
    thirds with a wide empty right side; the title, icons and "Then open it from your Applications folder" are not
    centred on one axis; the red ribbon labels under each icon and the "INSTALL" side label with its rule read as
    decoration; the window is taller than its content. Screenshot 7 Dec.
+   **Fixed 10 Dec (helper h1), to see in the next .dmg.** Cause: with a background set, electron-builder opens the window
+   at the picture's own pixel size and ignores `dmg.window` (node_modules/dmg-builder/out/dmgUtil.js); the picture was
+   900 x 640 (660 x 400 plus 240 of "bleed"), and the beta.231 disk's .DS_Store says WindowBounds {{400,400},{900,640}}:
+   the empty right side and the extra height. Now the picture is exactly the window, 660 x 360, everything on the middle
+   line x = 330; the red margin rule, "INSTALL", "HALIGTREE" and the red tape slips are gone (a plain taupe plate under
+   each Finder name stays, so black or white names both read). build/dmg/render.mjs, electron-builder.yml. Not seen in a
+   real Finder (no .dmg built this round): check the window's size in the next build.
 
 2. Quick capture's screenshot (the camera's "screen" and "area" picks): "it makes no sense that after using [it] to take
    a screen shot, the cursor is put behind the newly add image, meaning you are always adding backwards". The cursor
@@ -50,6 +57,15 @@ work) · **needs your OK** · **on ice**.
    window:dragging in main).
 4. Quick capture's microphone picks (the new voice-only and screen-audio buttons above the mic): "these options are not
    working and are producing mute recordings".
+   **10 Dec, helper h1: partly done.** The picks in the code are "Record" (a voice note) and "Dictate" (talk to type);
+   no "screen audio" button has ever existed in the code (git history, all branches). Record itself is sound: on
+   Chromium's stand-in microphone qa/box-mic-picks kept a 2.4 s m4a with real sound (peak 1.03). What a person with a
+   mute microphone (not allowed for the app, muted, wrong input) got was a silent file kept without a word. Now a
+   recording that stayed flat the whole time is not kept and says "Nothing was heard ..." with “Open Microphone
+   settings” (voice-note.tsx, ui.tsx `refuseSilence`); qa/box-mic-picks QA_SILENT=1 proves it. Not proved: the owner's
+   real microphone. If their recordings are mute in the dev app, the Mac's microphone permission belongs to the
+   terminal that started `npm run dev`, not to Haligtree: try the built app. Dictate is native/listen.swift, not
+   changed.
 
 5. Quick capture out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple patch
    jobs just to get haligtree to work well with aerospace ... dont want this to become the norm"; "add doing A and B to
@@ -58,6 +74,20 @@ work) · **needs your OK** · **on ice**.
       grows, glides and opens its side panel inside it, through the clear room it already has.
    B. Marked as a floating panel the Mac knows (Electron's panel type, a few lines of native code if needed), so AeroSpace,
       yabai, Amethyst and Rectangle leave it alone, for buyers too.
+   **10 Dec, helper h1: not done, options.** B is mostly in already: the box is `type: 'panel'` (index.ts, createWindow),
+   always on top at the 'floating' level, on every Space, no window buttons, and native/glass.mm `nonActivating` tells the
+   window server it never activates. What is not proved is how a tiling manager reads it (its Accessibility subrole): that
+   needs AeroSpace on screen, which tests may not use. A is the large part and was not started in the time: the box's
+   frame is changed in about 25 places in src/main/index.ts (`reshape`, `within`, `roomForPanel`, `roomForHint`, `keptRoom`,
+   the throw, the dodge, `summonedAt`) and the page measures its card from the frame (lib/fit-box.ts, lib/clear-room.ts).
+   Option 1 (the owner's A, right but long): one transparent click-through window per screen at its largest size, the card
+   a positioned child in it, the card's hit area alone taking the mouse (as `passThrough` already does for stickies), and
+   every `setBounds` on the box turned into the page moving the card; about a day of agent time with box-place,
+   small-window, box-parity and hint-room re-walked. Option 2 (cheaper): keep the window sizes but never move or resize it
+   while a window manager has it (no `reshape` glide, the card grows inside the room it already has), only where AeroSpace
+   or its like is found; that keeps two code paths, which is the "patch job" the owner does not want. Recommendation:
+   option 1. The AeroSpace-only code (`boxToWorkspaceHere`, `seeBoxFiling`, `boxUp`, `wearIcon` redraws, front-window.ts)
+   goes only after A is proved with AeroSpace running.
 
 6. "need to hunt down all areas of the app that are unnecessary verbose and hacky and improve them. run the appropriate
    impeccable skills" (the owner, 7 Dec). Page by page, every view and popover: the impeccable skill's audit to find
@@ -129,6 +159,10 @@ work) · **needs your OK** · **on ice**.
     opened. `atomically` (src/main/captures.ts) now joins a write already open. Checked on a copy of the owner's old
     sandbox: it opens, "Personal" and "Uni" are projects. The owner's real book had already been turned over, so only
     older books were hit.
+    **10 Dec, helper h1: not reproduced, guard stays.** No Haligtree crash report exists in ~/Library/Logs/DiagnosticReports,
+    and main-errors.log has no "database is not open" after 7 Dec. Every napi callback that outlives a run (services,
+    glass scroll, force, in-use, spotlight) already has an env cleanup hook. If it happens again, send the newest file in
+    ~/Library/Logs/DiagnosticReports and the dev terminal's last 30 lines.
 
 14. "notice something?" (the owner, 7 Dec, two screenshots in the lightsaber style: Home's goal bars, each a blade with its
     hilt, and Home's "22 cards left in Review" card, a bare blue blade with no hilt). Cause: the Review card's bar
@@ -472,6 +506,18 @@ work) · **needs your OK** · **on ice**.
     land as a quote with where they came from, and a file from Finder lands in Media. The app also promises it in
     three places (powers.ts "Send to Haligtree, from any app", Finder's line, the site's "One key, from any app"):
     none may stay until it works.
+    **10 Dec, helper h1: cause found, fixed, proved in a packaged app.** (1) The two menu lines (words, files) were both
+    named "Send to Haligtree"; macOS finds a service by its name, so a file went to the words' handler ("service expects
+    types public.utf8-plain-text") and was lost. The files line is now "Send files to Haligtree" (electron-builder.yml,
+    powers.ts, comments). (2) Proved with the real Services machinery (NSPerformService from a tiny tool, not the menu
+    click): on a packaged app on an isolated data folder, words sent landed as a quote; with the new name a PNG landed in
+    Media (media_added 1, the file in assets). (3) The owner's "box opens empty, nothing lands": the Services line is
+    registered only for the BUILT app (pbs lists /Users/starscourge/Documents/forge/mindflow/dist/mac-arm64/Haligtree.app).
+    With `npm run dev` running, macOS starts that built app as a second copy; it loses the one-copy lock, quits, and the
+    dev app's `second-instance` handler opens the box (toggleWindow): empty, words gone. A buyer runs one copy, so this is
+    the owner's dev setup only; test Services with the built app alone. Not done: the words' source name ("Dia") was not
+    seen, because the sender in my test was a command line tool; the Finder file path is not driven from a real Finder
+    right-click (no clicking menus in tests). The site's "One key, from any app" is in the site repo, not touched.
 
 48. A task's notes become their own note when it is done (the owner, 7 Dec, 23:36: "sometimes the easy thing is to
     just start adding to the task notes itself during the sessions instead of always navigating to an external note.

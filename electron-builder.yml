@@ -58,8 +58,9 @@ mac:
           - public.utf8-plain-text
         NSRequiredContext: {}
       # The same for files picked in Finder (right-click, Quick Actions): any file. Markdown and text come in as notes; the rest go in Files.
+      # Its own name: two lines named alike are one to macOS, which sent a file to the words' handler and lost it (10 Dec).
       - NSMenuItem:
-          default: Send to Haligtree
+          default: Send files to Haligtree
         NSMessage: sendFilesToHaligtree
         NSPortName: Haligtree
         NSSendFileTypes:
@@ -111,23 +112,23 @@ dmg:
   # The disk's icon once opened; the .dmg file's own is set by the step below.
   icon: build/icon.icns
   title: Haligtree ${version}
-  # The window it opens in: a page of the digest (dotted cream paper, the red margin rule, the title in the display
+  # The window it opens in: a page of the digest (dotted cream paper, the title in the display
   # serif, an ink arrow from the app to the Applications folder), drawn by build/dmg/render.mjs (background@2x.png beside
-  # it is used on Retina screens). The window is the page's 660 x 400; the picture runs on past it as plain paper, so a
-  # Finder that opens it larger never shows a white band.
+  # it is used on Retina screens). The window is the page's own size, 660 x 360: electron-builder opens it at the picture's
+  # pixel size and ignores width and height below, so the picture is exactly the window (build/dmg/render.mjs).
   background: build/dmg/background.png
   iconSize: 112
   iconTextSize: 13
   window:
     width: 660
-    height: 400
+    height: 360
   # Where the arrow starts and ends, and the name slips sit, in build/dmg/render.mjs (ICONS).
   contents:
     - x: 170
-      y: 214
+      y: 190
       type: file
     - x: 490
-      y: 214
+      y: 190
       type: link
       path: /Applications
 # Each .dmg gets Haligtree's icon in Finder too.

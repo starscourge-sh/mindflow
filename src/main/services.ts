@@ -4,8 +4,8 @@ import { captureSent, setting } from './captures'
 import { plural } from './dates'
 
 /**
- * "Send to Haligtree" in every app's Services menu (native/services.mm; the menu
- * line itself is declared in electron-builder.yml): words picked anywhere land in
+ * "Send to Haligtree" (words) and "Send files to Haligtree" (Finder) in every app's Services menu (native/services.mm; the menu
+ * lines themselves are declared in electron-builder.yml, each its own name: macOS treats two alike as one): words picked anywhere land in
  * the Inbox as a quote, saying the app and page they came from, with nothing
  * copied, and a notification says so (heard only with Sounds on). Every Mac; listed by macOS once the
  * app is in /Applications.

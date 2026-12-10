@@ -1342,6 +1342,15 @@ export const refuseMic = (denied: boolean): void => {
 }
 
 /**
+ * A recording that held no sound at all (the Mac let the microphone open but gave it nothing: not allowed for this
+ * app, muted, or the wrong input): said, with the way to the same settings page, and the empty file is not kept.
+ */
+export const refuseSilence = (): void => {
+  chime('nope')
+  toast(`Nothing was heard, so the recording was not kept. Check that ${APP_NAME} may use the microphone, and that the right one is chosen, in System Settings › Privacy & Security › Microphone`, undefined, 'warning', { label: 'Open Microphone settings', key: 'S', run: () => void window.api.haligtree('mic:privacy') })
+}
+
+/**
  * Why a save failed, in plain words, from the error the main process sent
  * back: the database's own wording means nothing to someone writing a note,
  * so the common ones say what to do instead. `button`: a "Try again" button
