@@ -38,6 +38,8 @@ const PAINTINGS = ['the-oxbow', 'hay-wain', 'cotopaxi'].map((name) => readFileSy
 const paragraph = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 
 if (!DATA) throw new Error('QA_DATA is not set: run through qa/run-one.sh with +book')
+// Only on a copy of a real book (run-one.sh's +book): the sandbox has none of the pictures and years of notes this reads.
+if (!existsSync(join(DATA, 'books.json'))) { console.log('SKIP  backup-trust needs a copy of a real book: qa/run-one.sh out-gate backup-trust+book'); process.exit(0) }
 let c = await sandbox({ width: 1100, height: 800, seeded: false })
 let where = ''
 let dir = ''

@@ -9,6 +9,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
+// A fresh install, not the sandbox: run-one.sh hands every probe --sandbox, so this one says its own (empty) launch flags.
+process.env.QA_ARGS = ''
 
 const SHOTS = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'walk-first-'))
 mkdirSync(SHOTS, { recursive: true })

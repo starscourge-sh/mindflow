@@ -75,6 +75,7 @@ await visit('after Reset', '--sandbox --sandbox-reset')
 }
 await visit('after a reload mid-seed', '--sandbox')
 await visit('first visit with a welcome carried', '--sandbox --sandbox-reset', { local: {}, settings: {}, welcome: { at: Date.now() } })
-const left = (() => { try { return execFileSync('pgrep', ['-f', process.env.QA_ENTRY]).toString().trim() } catch { return '' } })()
+// Only the app's own process: a bare path also matches the wrapper command that is running this probe.
+const left = (() => { try { return execFileSync('pgrep', ['-f', `MacOS/Electron .*${process.env.QA_ENTRY}`]).toString().trim() } catch { return '' } })()
 check('no test run left behind', !left, left)
 done()

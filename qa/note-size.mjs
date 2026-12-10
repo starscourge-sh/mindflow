@@ -3,7 +3,7 @@
 // book itself, its largest open note and a short one:
 //
 //   qa/run-one.sh out-gate note-size+book QA_PART=look     (a copy of qa/local.noindex/book-master, the real-sized book)
-//   qa/run-one.sh out-gate note-size QA_PART=look          (a copy of the seeded sandbox)
+//   (the sandbox's largest note is a 1,255-line poem that never counts as a long note: on the sandbox this probe says SKIP)
 //
 // QA_PART=counts (the default): the bar and the card against the note as the editor holds it (the stored note read by the app's own schema; its words against the stored copy's, and where the two part said)
 // and the count as it was read before (the whole note's words at once), typing changing them, the pill under the last
@@ -22,6 +22,8 @@ const { check, done } = checks()
 const root = process.env.QA_DATA
 if (!root) throw new Error('QA_DATA must be a copy of a book')
 const PART = process.env.QA_PART ?? 'counts'
+// Needs the real-sized book's long notes; the sandbox has none, so it says so at once instead of waiting 60 s for a note that never comes.
+if (!existsSync(join(root, 'books.json'))) { console.log('SKIP  note-size needs the real-sized book: qa/run-one.sh out-gate note-size+book'); process.exit(0) }
 const SHOTS = process.env.QA_SHOTS ?? '/private/tmp/claude-501/-Users-starscourge-Documents-forge-mindflow/5b575690-5d8d-4c00-8355-6cbcae36c52e/scratchpad/u1-shots'
 const shelf = existsSync(join(root, 'books.json')) ? JSON.parse(readFileSync(join(root, 'books.json'), 'utf8')) : null
 // A shelf of books (run-one.sh note-size+book), one book, or the seeded sandbox (run-one.sh note-size: its book is in sandbox/).
