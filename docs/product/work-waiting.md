@@ -881,7 +881,7 @@ work) · **needs your OK** · **on ice**.
     copy or drop them; (4) the owner decides box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec). Finished 10 Dec: the test set is
     cut to 42 standing journeys (`qa/standing.txt`, run by `qa/gate.sh`), all passing on a fresh build; the other 472
     probes are in `qa/archive/`; the 1,093 unit tests pass. A red probe on a branch now means the branch broke it.
-    Left for the owner: box-glance, and whether to remove the Cursor co-author hook.
+    Decided 10 Dec: box-glance keeps the 140 ms fade (the owner's 1 Dec rule: fades, never pops); the Cursor co-author hook is removed.
 
 121. **Done 9 Dec (192836ce6; folder-page signs pass, frames read)** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
     beside `CAPTURE_TYPES`, draws every list's note, page and gem; a plain note and a Writing page share Writing's page

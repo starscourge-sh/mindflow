@@ -24,7 +24,8 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   welcome's five About-you questions, 11 chapters, Your notes before Ready, the test-book default in the vault picker),
   books (copying is on the selection bar; a row's menu moves), folders, line-tasks (steps are rows under their task),
   note-imports, sandbox-works.
-- Not in the set, owner's call: box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec); the possible app bugs the
+- box-glance is decided (10 Dec, the owner: "take the wheel"): the chosen tab fades in over 140 ms, never pops (the
+  owner's own 1 Dec rule); the app already does this and the old probe wanting one frame is archived. Not in the set: the possible app bugs the
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
@@ -39,9 +40,10 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   each, in `docs/product/probe-verdicts-1.md` to `-4.md`. 18 probes were deleted (their reasons are in those files) and
   nine probes lost their pure millisecond checks. Still to do: fix or delete the rest by those verdicts, then a red
   probe on a branch means the branch broke it.
-- A Cursor git hook (`core.hooksPath` in .git/config) adds "Co-authored-by: Starscourge" to every commit, even with
-  --no-verify. Commit with `git -c core.hooksPath=/dev/null commit`; strip helper branches before merging. The owner
-  has not said whether to remove the hook.
+- The Cursor git hook that added "Co-authored-by: Starscourge" to every commit is removed (10 Dec, the owner: "remove"):
+  `core.hooksPath` is unset in this repo's .git/config, so commits use the plain `.git/hooks`. If Cursor opens the repo and
+  sets it again, unset it (`git config --local --unset core.hooksPath`) and check `git log -1 --format=%B`; never let an
+  attribution line into a commit.
 - `qa/solo.sh` takes up to 6 jobs at once with `SOLO_SLOTS` (the owner, 9 Dec: "remove the limits, just go"); not
   committed, the owner had their own changes in it.
 
