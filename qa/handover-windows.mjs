@@ -77,7 +77,7 @@ try {
   // under the bar (shot 03-a: a tall top, the bar half way down, room under it).
   const fit = await mini.evaluate(() => {
     const box = (el) => el?.getBoundingClientRect()
-    const last = box([...document.querySelectorAll('.ProseMirror > *')].filter((el) => getComputedStyle(el).position !== 'absolute').at(-1))
+    const last = box([...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) > *')].filter((el) => getComputedStyle(el).position !== 'absolute').at(-1))
     const dock = box(document.querySelector('[data-thought-dock]'))
     const head = box(document.querySelector('[data-reading-pane] [data-note-head]'))
     const back = [...document.querySelectorAll('button')].some((one) => /Back to your note/.test(one.textContent ?? ''))
@@ -110,7 +110,7 @@ try {
   // Ask 21: its corner moved out in steps, the page is still drawn, its words there.
   for (const [w, hh] of [[560, 340], [640, 420], [760, 560]]) (await resize(w, hh), await wait(120))
   await wait(600)
-  const grown = await mini.evaluate(() => ({ words: document.querySelector('.tiptap')?.innerText ?? '', tall: Math.round(document.querySelector('.tiptap')?.getBoundingClientRect().height ?? 0), card: Math.round(document.querySelector('.app-container')?.getBoundingClientRect().height ?? 0), window: window.innerHeight }))
+  const grown = await mini.evaluate(() => ({ words: document.querySelector('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')?.innerText ?? '', tall: Math.round(document.querySelector('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')?.getBoundingClientRect().height ?? 0), card: Math.round(document.querySelector('.app-container')?.getBoundingClientRect().height ?? 0), window: window.innerHeight }))
   check('21: its corner moved out, the note is still on the page, filling the window', grown.words.includes('still here') && grown.tall > 20 && Math.abs(grown.card - grown.window) <= 2, JSON.stringify(grown))
   if (shots) await mini.screenshot({ path: `${shots}/21-small-grown.png` })
 

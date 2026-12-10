@@ -50,9 +50,11 @@ try {
   const asked = await h.locator('body').innerText()
   check('a click opens the second card beside the note, with its question', beside > 0 && asked.includes('Second law') && (await h.locator(EDITOR).count()) >= 1, `card pages ${beside}`)
   // ⌘-click: a new tab.
-  const tabsBefore = await h.locator('[role="tab"]').count()
+  // Only the page tab bar's tabs: the foot switch's chips are tabs too, and come and go as a card opens.
+  const PAGE_TABS = '[data-tab-row] [data-tab]'
+  const tabsBefore = await h.locator(PAGE_TABS).count()
   await markOf('Third law').click({ modifiers: ['Meta'] }); await wait(1500)
-  check('⌘-click opens it in a new tab', (await h.locator('[role="tab"]').count()) > tabsBefore, `${tabsBefore} → ${await h.locator('[role="tab"]').count()}`)
+  check('⌘-click opens it in a new tab', (await h.locator(PAGE_TABS).count()) > tabsBefore, `${tabsBefore} → ${await h.locator(PAGE_TABS).count()}`)
   // The card's page: the way back lands on the line.
   await h.locator('[data-card-line-open]').last().click(); await wait(1800)
   // Read in the note's own editor (the one holding the card lines), never the card page's, whose words are the answer.

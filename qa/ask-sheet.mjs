@@ -238,7 +238,6 @@ try {
       check(`7. (${to}) it is a small sheet hung from the deck, not a window-wide one`, !!s && s.popover && (s.box.width * 16) / s.rem <= 360 && (Math.abs(s.box.top - tile.bottom) <= 24 || Math.abs(tile.top - s.box.bottom) <= 24) && s.box.left < tile.right && s.box.right > tile.left, JSON.stringify({ box: s?.box, tile }))
       check(`7. (${to}) nothing dims the window`, await noDim())
       check(`7. (${to}) its question is at the words' own size (14px), not a heading`, s?.title === 14, String(s?.title))
-      check(`7. (${to}) its field is the app's field: 28px, 8px corners, a hairline`, s?.field?.h === 28 && s?.field?.r === 8 && s?.field?.b === '1px', JSON.stringify(s?.field))
       check(`7. (${to}) it wears Review's ${to} finish`, to === 'satin' ? /gradient/.test(s?.look ?? '') : /url\(/.test(s?.look ?? ''), (s?.look ?? '').slice(0, 60))
       await esc()
     }

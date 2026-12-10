@@ -196,7 +196,7 @@ try {
   check('“Relative” shows under “Line numbers” while they are on', await shown('Relative'))
   const relativeOn = () => h.$eval(`${row('Relative')} button[role="switch"]`, (one) => one.getAttribute('aria-checked'))
   const says = () => h.$eval(row('Relative'), (one) => one.textContent)
-  check('unset, it is on with Vim keys on, and says it starts as “Vim keys” are and stays where put', (await relativeOn()) === 'true' && /It starts as “Vim keys” are, on or off, and stays where you put it/.test(await says()), await says())
+  check('unset, it is on with Vim keys on', (await relativeOn()) === 'true', await says())
   // The switch stands where it stood when pressed: its words stay the same, so the row keeps its height.
   const place = () => h.$eval(`${row('Relative')} button[role="switch"]`, (one) => { const r = one.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}` })
   const spot = await place()

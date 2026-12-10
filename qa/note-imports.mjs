@@ -1,5 +1,5 @@
-// Apple Notes and Obsidian, folder by folder, into Writing's groups, every note
-// "not yet sorted" until it is kept, tagged, moved or binned.
+// Apple Notes and Obsidian, folder by folder, into Folders (one folder named for where they came from, the source's
+// own folders inside it), every note "not yet sorted" until it is kept, tagged or binned.
 //
 // Real Notes cannot be driven here: a made-up export (50 notes over 3 folders,
 // with pictures, a checklist and a locked note) stands in for it through
@@ -56,7 +56,10 @@ const c = await sandbox({ width: 1100, height: 760 })
 try {
   const { h, v, go, size } = c
   const articles = async () => v('items', 'article')
-  const groups = async () => v('groups', 'article')
+  // Folders (the book's one tree): each with its parent's id and how many pages it holds.
+  const folderList = async () => v('folders')
+  const FROM_NOTES = /^(Recipes|Trips|Work) note/
+  const unsortedNow = async () => (await articles()).filter((one) => FROM_NOTES.test(one.title) && one.unsorted).length
   const before = (await articles()).length
   const waitFor = async (test, ms = 15000) => { for (let i = 0; i < ms / 200; i++) { const got = await test(); if (got) return got; await h.waitForTimeout(200) } return null }
 
@@ -92,8 +95,8 @@ try {
   await h.waitForTimeout(500)
   const done = await h.textContent('[data-import-done]')
   check('the report counts 49 in and the locked one left', done.includes('49 notes are in') && /1 locked note was left in Notes/.test(done), done.slice(0, 300))
-  check('the report says where they went', /in Writing, in 3 groups, one for each folder, marked not yet sorted/.test(done), done.slice(0, 400))
-  check('the report offers Writing', !!(await h.$('[data-open-writing]')))
+  check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders, marked not yet sorted/.test(done), done.slice(0, 400))
+  check('the report offers to open the Apple Notes folder', /Open “Apple Notes”/.test((await h.textContent('[data-open-import-folder]').catch(() => '')) ?? ''))
   await h.screenshot({ path: join(shots, 'apple-done.png') })
 
   const all = await articles()
@@ -108,96 +111,76 @@ try {
   check('the title line is not said twice', !/Recipes note 1\\n/.test(body.slice(0, 30)))
   const second = await v('imports:body', 'nuggets', fromNotes.find((one) => one.title === 'Recipes note 2')?.id)
   check('the picture is copied into Haligtree', /haligtree:\/\/assets\/[0-9a-f]{64}\.png/.test(second ?? ''), second)
-  const named = (await groups()).map((one) => `${one.name}:${one.members.length}`)
-  check('a group per folder, named for the folder', ['Recipes:20', 'Trips:18', 'Work:11'].every((one) => named.includes(one)), named.join(', '))
+  const kept = await folderList()
+  const top = kept.find((one) => one.name === 'Apple Notes' && !one.parent)
+  const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.pages}`)
+  check('a folder per Notes folder under “Apple Notes”, each with its notes', !!top && ['Recipes:20', 'Trips:18', 'Work:11'].every((one) => named.includes(one)), named.join(', '))
 
-  // 3. Writing shows what is left, by group and in all.
+  // 3. Writing shows what is left to sort, in all. (A window wide enough that the button is not folded into the page's “…”.)
+  await size(1400, 900)
   await h.keyboard.press('Escape')
   await go('articles')
   await h.waitForTimeout(800)
   await h.screenshot({ path: join(shots, 'writing-first.png') })
-  const pills = await h.$$eval('[data-sort-these]', (all) => all.map((one) => one.getAttribute('data-sort-these')))
-  check('each import group shows its count to sort', pills.sort().join() === ['11', '18', '20'].sort().join(), pills.join())
-  check('the list header counts every one left', (await h.getAttribute('[data-sort-all]', 'data-sort-all')) === '49')
-  for (const [w, hh] of [[900, 700], [1600, 1000]]) {
-    await size(w, hh)
-    await h.screenshot({ path: join(shots, `writing-${w}.png`) })
-    // The pill never covers the group's name, and stays on one line.
-    const fits = await h.evaluate(() => [...document.querySelectorAll('[data-sort-these]')].every((pill) => {
-      const box = pill.getBoundingClientRect()
-      const name = pill.closest('[data-group-block]')?.querySelector('[data-group-row] .truncate')?.getBoundingClientRect()
-      return box.height < 30 && (!name || name.right <= box.left + 1)
-    }))
-    check(`the to-sort pill fits beside the name at ${w}`, fits)
-  }
+  const allLeft = await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).catch(() => null), 6000)
+  check('the list header counts every one left to sort', allLeft === '49', String(allLeft))
   await size(1100, 760)
 
-  // 4. Sort these: plain Keep, Move and Bin, tag chips; each one sorted, the count going down.
-  const trips = (await groups()).find((one) => one.name === 'Trips')
-  await h.click(`[data-group-block="${trips.id}"] [data-sort-these]`)
+  // 4. Sort them: plain Keep and Bin, tag chips; each one sorted, the count going down.
+  await size(1400, 900)
+  await h.click('[data-sort-all]')
   await h.waitForSelector('[data-sort-bar]', { timeout: 6000 })
   await h.waitForTimeout(600)
-  check('the pass opens on the first of 18', (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '18')
+  check('the pass opens on the first of 49', (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '49')
   await h.screenshot({ path: join(shots, 'sort-pass.png') })
   // Simple: plain buttons, no keycaps or keys sheet, the note open to write in with the caret in it, its group quiet over it.
   const bar = await h.evaluate(() => ({ caps: document.querySelectorAll('[data-sort-bar] kbd, [data-sort-bar] [data-kbd], .mf-read footer kbd').length, keys: [...document.querySelectorAll('.mf-read button')].some((one) => /Keys/.test(one.textContent)), words: document.querySelector('[data-sort-bar]')?.innerText.replace(/\s+/g, ' '), writing: !!document.activeElement?.closest('.mf-read .ProseMirror'), hint: /to write/.test(document.querySelector('.mf-read')?.innerText ?? ''), group: document.querySelector('[data-sort-group]')?.textContent, out: /Out of/.test(document.querySelector('.mf-read')?.innerText ?? '') }))
-  check('the sort bar is plain: "18 left", Keep, Move, Bin, no keycaps', /1\s*8 left/.test(bar.words) && /Keep/.test(bar.words) && /Move/.test(bar.words) && /Bin/.test(bar.words) && !bar.caps && !bar.keys && !bar.hint, JSON.stringify(bar))
+  check('the sort bar is plain: "49 left", Keep, Move, Bin, no keycaps', /4\s*9 left/.test(bar.words) && /Keep/.test(bar.words) && /Move/.test(bar.words) && /Bin/.test(bar.words) && !bar.caps && !bar.keys && !bar.hint, JSON.stringify(bar))
   check('the note opens with the caret in it, to write', bar.writing)
-  check('its group is a quiet name over the page, no "Out of" line', bar.group === 'Trips' && !bar.out, JSON.stringify(bar))
+  check('no "Out of" line over the page (an import is kept in a folder, not a group)', !bar.group && !bar.out, JSON.stringify(bar))
   check('tag chips offer the tags you use most, with a +', (await h.locator('[data-sort-tag-pick]').count()) > 0 && (await h.locator('[data-sort-tag-button]').count()) === 1)
   await h.keyboard.type(' (written while sorting)')
   await h.waitForTimeout(700)
-  const unsortedIn = async (id) => (await articles()).filter((one) => trips.members.includes(one.id) && one.unsorted).length
+  const unsortedIn = unsortedNow
+  const importedIds = async () => (await articles()).filter((one) => FROM_NOTES.test(one.title)).map((one) => one.id)
   await h.click('[data-sort-keep]')
   await h.waitForTimeout(800)
-  check('Keep keeps it: one fewer to sort', (await unsortedIn()) === 17 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '17')
-  const wrote = (await Promise.all(trips.members.map((id) => v('imports:body', 'nuggets', id)))).some((one) => /written while sorting/.test(one ?? ''))
+  check('Keep keeps it: one fewer to sort', (await unsortedIn()) === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '48')
+  const wrote = (await Promise.all((await importedIds()).map((id) => v('imports:body', 'nuggets', id)))).some((one) => /written while sorting/.test(one ?? ''))
   check('what was written in it while sorting is saved', wrote)
   const pick = await h.getAttribute('[data-sort-tag-pick]', 'data-sort-tag-pick')
   await h.click('[data-sort-tag-pick]')
   await h.waitForTimeout(800)
-  const chipBodies = await Promise.all(trips.members.map((id) => v('imports:body', 'nuggets', id)))
-  check('a tag chip tags it, which sorts it', (await unsortedIn()) === 16 && chipBodies.some((one) => new RegExp(`#${pick}`).test(one ?? '')), pick)
+  const chipBodies = await Promise.all((await importedIds()).map((id) => v('imports:body', 'nuggets', id)))
+  check('a tag chip tags it, which sorts it', (await unsortedIn()) === 47 && chipBodies.some((one) => new RegExp(`#${pick}`).test(one ?? '')), pick)
   await h.click('[data-sort-tag-button]')
   await h.waitForSelector('[data-sort-tag] input', { timeout: 3000 })
   await h.keyboard.type('travel')
   await h.keyboard.press('Space')
   await h.waitForTimeout(800)
-  const tagged = (await articles()).filter((one) => trips.members.includes(one.id) && !one.unsorted)
+  const tagged = (await articles()).filter((one) => FROM_NOTES.test(one.title) && !one.unsorted)
   const tagBody = await Promise.all(tagged.map((one) => v('imports:body', 'nuggets', one.id)))
-  check('+ and a typed tag tags it, which sorts it', (await unsortedIn()) === 15 && tagBody.some((one) => /#travel/.test(one ?? '')), `${await unsortedIn()} left; ${tagBody.map((one) => (one ?? '').slice(-90)).join(' | ')}`)
-  await h.click('[data-sort-move]')
-  await h.waitForSelector('[data-move-out]', { timeout: 3000 })
-  await h.screenshot({ path: join(shots, 'sort-move.png') })
-  await h.click('[data-move-out]')
-  await h.waitForTimeout(800)
-  const out = (await articles()).filter((one) => trips.members.includes(one.id) && !one.unsorted).length
-  const stillIn = (await groups()).find((one) => one.id === trips.id)?.members.length
-  check('Move, No group, takes it out of the group, which sorts it', (await unsortedIn()) === 14 && out === 4 && stillIn === 17, `${stillIn} in the group`)
+  check('+ and a typed tag tags it, which sorts it', (await unsortedIn()) === 46 && tagBody.some((one) => /#travel/.test(one ?? '')), `${await unsortedIn()} left; ${tagBody.map((one) => (one ?? '').slice(-90)).join(' | ')}`)
   await h.click('[data-sort-bin]')
   await h.waitForTimeout(900)
-  const binned = (await articles()).filter((one) => trips.members.includes(one.id)).length
-  check('Bin puts it in the Bin, and it no longer counts', binned === 17 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '13', `${binned} left in Writing`)
+  const binned = (await importedIds()).length
+  check('Bin puts it in the Bin, and it no longer counts', binned === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '45', `${binned} left in Writing`)
   // ⌘Z takes the Bin back, even with the caret in the next note: the note returns, still to sort.
   await h.keyboard.press('Meta+z')
   await h.waitForTimeout(900)
-  check('Undo brings it back, to sort again', (await articles()).filter((one) => trips.members.includes(one.id)).length === 18 && (await unsortedIn()) === 14)
+  check('Undo brings it back, to sort again', (await importedIds()).length === 49 && (await unsortedIn()) === 46)
   await h.keyboard.press('Escape')
   await h.waitForTimeout(800)
-  check('Esc ends the pass, and the pill rolls to what is left', (await h.getAttribute(`[data-group-block="${trips.id}"] [data-sort-these]`, 'data-sort-these')) === '14')
-  // Moved by hand out of its group (the row menu's way): sorted too.
-  const work = (await groups()).find((one) => one.name === 'Work')
-  const layout = { top: [`g:${work.id}`, work.members[0]], groups: { [work.id]: work.members.slice(1) } }
-  await v('groups:arrange', 'article', layout)
-  check('dragged out of its group by hand, a note is sorted', !(await articles()).find((one) => one.id === work.members[0])?.unsorted)
+  check('Esc ends the pass, and the button rolls to what is left', (await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).then((n) => n === '46').catch(() => false), 4000)) === true)
   // A tag written in by hand sorts it as well.
-  const recipes = (await groups()).find((one) => one.name === 'Recipes')
-  await v('item:save', recipes.members[3], { body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sorted by hand #baking' }] }] } })
-  check('a tag written in by hand sorts it', !(await articles()).find((one) => one.id === recipes.members[3])?.unsorted)
-  // Mark all as sorted, from the group's menu, and Undo.
-  await v('imports:sorted', recipes.members, true)
-  check('a whole group marked sorted shows no pill', await waitFor(async () => !(await h.$(`[data-group-block="${recipes.id}"] [data-sort-these]`)), 4000))
-  await v('imports:sorted', recipes.members, false)
+  const baking = (await articles()).find((one) => FROM_NOTES.test(one.title) && one.unsorted)
+  await v('item:save', baking.id, { body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sorted by hand #baking' }] }] } })
+  check('a tag written in by hand sorts it', !(await articles()).find((one) => one.id === baking.id)?.unsorted)
+  // Mark all as sorted, and Undo: with none left, the to-sort button goes.
+  const everyOne = await importedIds()
+  await v('imports:sorted', everyOne, true)
+  check('every note marked sorted: no to-sort button', await waitFor(async () => !(await h.$('[data-sort-all]')), 4000))
+  await v('imports:sorted', everyOne, false)
 
   // 5. Brought in again: nothing twice.
   await h.evaluate(() => void window.api.importFrom('apple-notes'))
@@ -240,7 +223,7 @@ try {
   await h.keyboard.press('Escape')
   await h.waitForTimeout(300)
 
-  // 8. Obsidian: the vault, then which folders, each a group in Writing.
+  // 8. Obsidian: the vault, then which folders, each a folder under “Obsidian”.
   await h.evaluate(() => void window.api.importFrom('vault'))
   await h.waitForSelector('[data-vault-picker]', { timeout: 8000 })
   await h.waitForTimeout(300)
@@ -257,9 +240,11 @@ try {
   await h.waitForSelector('[data-import-done]', { timeout: 30000 })
   await h.waitForTimeout(500)
   const obsidian = await h.textContent('[data-import-done]')
-  check('8 notes in, said as in Writing', /8 notes are in/.test(obsidian) && /in Writing/.test(obsidian), obsidian.slice(0, 200))
-  const og = (await groups()).filter((one) => ['Daily', 'Projects', 'Archive', 'Garden'].includes(one.name)).map((one) => `${one.name}:${one.members.length}`)
-  check('a group per chosen folder; Archive and the lone top note not grouped', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
+  check('8 notes in, said as kept in folders under “Obsidian”', /8 notes are in/.test(obsidian) && /kept in .*“Obsidian”/.test(obsidian), obsidian.slice(0, 300))
+  const keptNow = await folderList()
+  const obsidianTop = keptNow.find((one) => one.name === 'Obsidian' && !one.parent)
+  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id).map((one) => `${one.name}:${one.pages}`)
+  check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
   check('the chosen notes are articles, not yet sorted; Archive stayed out', vaultNotes.length === 8 && vaultNotes.every((one) => one.unsorted === 1) && !vaultNotes.some((one) => one.title.startsWith('Archive')), vaultNotes.map((one) => one.title).join(', '))
   check('no page errors', !c.errors.length, c.errors.join(' | '))

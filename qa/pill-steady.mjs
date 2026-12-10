@@ -41,7 +41,8 @@ try {
     check(`${name} closed: it never grows and shrinks back`, closing.every((h) => h === 56), JSON.stringify(closing))
   }
   // Past one line, it grows.
-  await page.keyboard.type('A line long enough to run past the end of the pill and wrap onto a second line of its own, here.', { delay: 2 })
+  // The pill is wide now (about 1070px), so the line has to be long: three times what fits, to be sure it wraps.
+  await page.keyboard.type('A line long enough to run past the end of the pill and wrap onto a second line of its own, here. '.repeat(4), { delay: 1 })
   await wait(800)
   check('past one line, it grows', (await card()) > 56, String(await card()))
 } catch (error) {

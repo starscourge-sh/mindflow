@@ -69,7 +69,9 @@ try {
     for (const el of [...section.querySelectorAll('*')].slice(0, 600)) {
       if (words?.contains(el) || el.closest('.mf-ghost-caret, .mf-caret, svg, [data-float]')) continue
       const r = el.getBoundingClientRect()
-      if (!r.width) continue
+      // A small dot (under 12px) idles by design, like the caret; its place is rounded to 4px, so a drift of a pixel across a
+      // rounding line read as the stage moving (a 9x5px dot, 250,91 to 250,90).
+      if (r.width < 12) continue
       parts.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}@${Math.round(r.x / 4)},${Math.round(r.y / 4)},${Math.round(r.width / 4)},${Math.round(Number(getComputedStyle(el).opacity) * 5)}`)
       const named = (one) => one ? [...one.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value.slice(0, 12)}`).join(' ') : ''
       about.push(`${named(el)} in ${named(el.closest('[data-flow], [data-reel], [data-moment], [data-slot], [data-box]')) || el.parentElement?.className?.toString().slice(0, 40)} "${(el.textContent ?? '').trim().slice(0, 30)}"`)

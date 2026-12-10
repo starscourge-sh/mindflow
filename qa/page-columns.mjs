@@ -110,7 +110,10 @@ export function judgeColumns(m, what) {
   const rule = (name, ok, detail) => out.push({ name, ok: !!ok, detail })
   if (!m || what === 'own') return out
   const near = (v, want) => v !== null && Math.abs(v - want) <= 1
-  if (!(m.head === null && m.id === 'home')) rule('the header starts on the box edge', m.head !== null && m.head >= m.edge - 4 && m.head <= m.edge + 1, `${m.head} from the column, want ${m.edge - 3} to ${m.edge}`)
+  // A page with its tabs in the dock at the page's foot starts its header with right-hand controls: its left side is empty,
+  // so there is no first mark of its own to hold to the edge. (Its content is judged by the rules below.)
+  const leftEmpty = m.head !== null && m.head > m.edge + 40
+  if (!(m.head === null && m.id === 'home') && !leftEmpty) rule('the header starts on the box edge', m.head !== null && m.head >= m.edge - 4 && m.head <= m.edge + 1, `${m.head} from the column, want ${m.edge - 3} to ${m.edge}`)
   if (what === 'head') return out
   // One rule (the owner, 26 Nov): a box's edge sits on the box edge, never the word edge; only a box inside words that
   // start on the word edge (a link's fill in a line), or the Feed's posts inside the column their pictures start, may

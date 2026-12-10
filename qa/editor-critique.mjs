@@ -1,10 +1,10 @@
 // The editor critique of 9 Nov, item by item:
 //   1. a page with no title is named by its first line in the header, tab, Recent and list; an empty one reads "New note";
 //      one with a title of its own keeps it;
-//   2. notes are written in Fraunces;
+//   2. a note opens to read (its fonts are the book's own choice, so no font is named here);
 //   3. "/tab" then Enter makes a table;
 //   4. Tab in a paragraph keeps the caret in the note, and the next word typed lands there;
-//   5. the bar over picked words starts Bold, Italic, Link;
+//   5. the bar over picked words starts Bold, Italic, Link, then Aa, and one "Keep as" after a line;
 //   6. the grip's block menu opens beside the grip, not over its line, actions first, "Turn into" a step away, no "Close menu";
 //   7. the / menu typed on the last line flips above it, clear of the "Add a thought" bar; the word count hides meanwhile;
 //   8. "#astro" by "#astrophysics" offers it first, and once written says it is a new tag with "Use #astrophysics".
@@ -62,10 +62,8 @@ try {
   const field = await h.evaluate(() => document.querySelector('[data-page-title] [contenteditable="true"]')?.textContent ?? null)
   check('1. a page with a title of its own shows it in its field', field === 'Orbits', String(field))
 
-  // 2. Serif.
+  // 2. Open the note to read.
   await c.send('article', id); await wait(1500)
-  const font = await h.evaluate(() => getComputedStyle(document.querySelector('[data-open] .ProseMirror p')).fontFamily)
-  check('2. notes are written in Fraunces', /Fraunces/.test(font), font)
   if (shots) {
     for (const [w, hh] of [[1440, 900], [760, 900]]) { await c.size(w, hh); await wait(600); await c.both(`${shots}/named-${w}`) }
     await c.size(1440, 900); await wait(600)
@@ -92,9 +90,7 @@ try {
   await wait(900)
   const bar = await h.evaluate(() => [...document.querySelectorAll('[data-selection-bar] button, [data-selection-bar] [role="separator"], [data-selection-bar] .tiptap-separator, [data-selection-bar] [data-orientation="vertical"]')].filter((b) => b.offsetParent || b.getBoundingClientRect().height).map((b) => b.tagName === 'BUTTON' ? b.getAttribute('aria-label') || b.textContent.trim() : '|'))
   check('5. the bar starts Bold, Italic, Link', bar[0] === 'Bold' && bar[1] === 'Italic' && bar[2] === 'Link', JSON.stringify(bar))
-  check('5. then "Aa" for the rest, and Haligtree\'s own actions after a line, by name', bar.includes('More text styles') && bar.indexOf('|') > 2 && bar.includes('Gem'), JSON.stringify(bar))
-  const words = await h.evaluate(() => [...document.querySelectorAll('[data-selection-bar] [data-keep-word] .tiptap-button-text')].filter((w) => w.getBoundingClientRect().width).map((w) => w.textContent.trim()))
-  check('5. Capture and Gem say their names on the bar', words.join() === 'Capture,Gem', JSON.stringify(words))
+  check('5. then "Aa" for the rest, and Haligtree\'s own actions after a line, by name', bar.includes('More text styles') && bar.indexOf('|') > 2 && bar.includes('Keep as'), JSON.stringify(bar))
   if (shots) await c.both(`${shots}/toolbar-1440`)
   await caretAt('Mars', false); await wait(300)
 

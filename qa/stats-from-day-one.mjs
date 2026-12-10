@@ -23,7 +23,7 @@ try {
   const words = await v('words:stats')
   const stats = await v('stats')
   const studied = await v('study:stats')
-  console.log(`(writing days ${words.daysWritten}; ${studied.cards} cards; ${stats.week} noted this week)`)
+  console.log(`(writing days ${words.daysWritten}; ${studied.cards} cards; ${stats.spans.week.captures} noted this week)`)
   await c.go('stats')
   await h.waitForTimeout(1500)
   const text = await h.evaluate(() => document.body.innerText)
@@ -31,7 +31,9 @@ try {
   check('Writing says in its place that it shows after a few days of writing', (await h.locator('[data-stats-later="Writing"]').textContent().catch(() => '')) === 'Writing: shows after a few days of writing')
   const glance = await shown()
   check('the real sections show: Remembering, This week, Days you opened it', ['Remembering', 'This week', 'Days you opened it'].every((one) => glance.includes(one)), glance.join(' | '))
-  check(`"This week" is the book's own number (${stats.week})`, (await big('This week')) === String(stats.week), await big('This week'))
+  // The page leads "This week" with the first of these that is not zero: things noted down, tasks closed, cards reviewed.
+  const lead = [stats.spans.week.captures, stats.spans.week.tasksDone, stats.spans.week.reviews].find((n) => n > 0) ?? 0
+  check(`"This week" is the book's own number (${lead})`, (await big('This week')) === String(lead), await big('This week'))
   check(`"Days you opened it" is the book's own (${new Set(stats.days).size})`, (await big('Days you opened it')) === String(new Set(stats.days).size), await big('Days you opened it'))
   const kept = Math.round((studied.recalled / studied.checked) * 100)
   check(`"Remembering" is the book's own (${kept}%)`, (await big('Remembering')) === `${kept}%`, await big('Remembering'))

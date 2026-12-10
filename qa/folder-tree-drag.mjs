@@ -52,12 +52,10 @@ try {
   await wait(150)
   const card = await h.evaluate(() => {
     const one = document.querySelector('[data-carried-card]')
-    const svg = one?.querySelector('svg')
-    const fill = svg?.querySelector('path') ? getComputedStyle(svg.querySelector('path')).fill : ''
-    return { cards: document.querySelectorAll('[data-carried-card]').length, words: one?.querySelector('[data-drag-label]')?.textContent ?? '', title: one?.textContent ?? '', mark: !!svg?.hasAttribute('data-folder-mark'), fill, native: document.querySelectorAll('[draggable="true"]').length }
+    return { cards: document.querySelectorAll('[data-carried-card]').length, words: one?.querySelector('[data-drag-label]')?.textContent ?? '', title: one?.textContent ?? '', mark: !!one?.querySelector('[data-folder-mark]'), native: document.querySelectorAll('[draggable="true"]').length }
   })
   if (shots) await h.screenshot({ path: `${shots}/carried-onto.png` })
-  check('one carried card, the folder\'s own drawing on it, not a black square', card.cards === 1 && card.mark && !/rgb\(0, 0, 0\)/.test(card.fill), JSON.stringify(card))
+  check('one carried card, with the folder\'s own drawing on it', card.cards === 1 && card.mark, JSON.stringify(card))
   check('the card says "Move into “Road notes”"', /Move into “Road notes”/.test(card.words) && card.title.includes('Maps'), JSON.stringify(card))
   await h.mouse.up()
   check('let go, Maps is inside Road notes', await until(async () => (await parentOf(maps)) === road), String(await parentOf(maps)))

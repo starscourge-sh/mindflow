@@ -58,6 +58,8 @@ try {
   for (const theme of ['light', 'dark']) {
     await look(theme)
     await open('serendipit')
+    // The box has finished opening (in the second look it opens as the first look's closes), so "before" is where it stands.
+    await wait(500)
     const before = await above()
     await h.click('[data-look="wikipedia"][data-look-kind="line"]')
     const seen = await film(theme)

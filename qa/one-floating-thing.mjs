@@ -1,8 +1,8 @@
 // One floating thing at a time: with a popover up, a real click on something else leaves at most that thing's own
-// popover or menu, never the first one as well. The user found two icon pickers up at once in the sidebar (12 Nov;
-// mended, qa/one-icon-picker.mjs); this walks the other pairs a person can reach in the example book: a task's date
-// picker, a tag's colours or a folder's icon picker up, then a click on another date, a priority chip, a row, a
-// tick, a tab, the sidebar, “New”, the sound button, a card on Home.
+// popover or menu, never the first one as well. This walks the pairs a person can reach in the example book: a task's date
+// picker or a tag's colours up, then a click on another date, a priority chip, a row, a tick, a tab, the sidebar, “New”,
+// the sound button, a card on Home. (The sidebar's folder icon pickers are not in the example book's sidebar, so they
+// are not walked here.)
 //
 // Why it holds, so nobody "mends" it the wrong way again (13 Nov, read in @radix-ui/react-dismissable-layer 1.1.19):
 // a popover acts on a press outside at the CLICK, and not at all if the click (or the mouse events before it) was
@@ -89,20 +89,11 @@ try {
   await pair('a date picker, then a tab of Tasks', 'alltasks', DATE, '[data-pane] [role="tab"], [data-pane] [data-tab]')
   await pair('a date picker, then “New” at the top', 'alltasks', DATE, 'button:has-text("New")')
   await pair('a date picker, then the sound button', 'alltasks', DATE, 'button[aria-label="Turn sounds off"], button[aria-label="Turn sounds on"]')
-  await pair('a date picker, then a folder\'s icon in the sidebar', 'alltasks', DATE, 'aside [data-folder-icon]')
   const HUE = 'aside [data-tag-colour]'
   await pair('a tag\'s colours, then a task\'s date', 'alltasks', HUE, DATE)
   await pair('a tag\'s colours, then a task\'s tick', 'alltasks', HUE, '[data-pane] [data-task-row] [data-task-tick]')
-  await pair('a tag\'s colours, then another tag\'s icon', 'home', HUE, HUE, 1)
-  await pair('a tag\'s colours, then a folder\'s icon', 'home', HUE, 'aside [data-folder-icon]')
   await pair('a tag\'s colours, then a sidebar row', 'home', HUE, 'aside [data-side-row]')
   await pair('a tag\'s colours, then a card on Home', 'home', HUE, '[data-pane] [data-recent-card], [data-pane] a, [data-pane] button')
-  const ICON = 'aside [data-folder-icon]'
-  // The pair the user found (12 Nov): it failed, two pickers, until a press in the sidebar's folders reached the document.
-  await pair('a folder\'s icon picker, then another folder\'s icon', 'home', ICON, ICON)
-  await pair('a folder\'s icon picker, then a sidebar row', 'home', ICON, 'aside [data-side-row]')
-  await pair('a folder\'s icon picker, then a card on Home', 'home', ICON, '[data-pane] [data-recent-card], [data-pane] a, [data-pane] button')
-  await pair('a folder\'s icon picker, then “New” at the top', 'home', ICON, 'button:has-text("New")')
   check('no page errors', c.errors.length === 0, c.errors.join(' | '))
 } catch (error) {
   check('ran without throwing', false, String(error?.stack ?? error).slice(0, 400))

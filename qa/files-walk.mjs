@@ -188,7 +188,7 @@ try {
     await h.locator('input[placeholder="Find by note, name or words"]').fill('')
   }
 
-  // ── Beside its siblings: Files and Review against Writing, Tasks and a day's page ──
+  // ── Beside its siblings: the header line stands as tall as theirs (where its words start is page-widths' business) ──
   const measure = () => h.evaluate(() => {
     const header = [...document.querySelectorAll('main header, section > header')].find((one) => one.getBoundingClientRect().width > 300 && one.offsetParent)
     const box = header?.getBoundingClientRect()
@@ -208,7 +208,6 @@ try {
   console.log(`  headers: ${JSON.stringify(siblings)}`)
   const heights = Object.entries(siblings).filter(([, one]) => one).map(([name, one]) => `${name} ${one.height}`)
   check(`Files and Review's header line is as tall as their siblings' (${heights.join(', ')})`, ['Files', 'Review'].every((name) => siblings[name] && Object.values(siblings).filter(Boolean).every((one) => Math.abs(one.height - siblings[name].height) <= 1)), heights.join(', '))
-  check(`Files and Review start their header's words where their siblings do (${Object.entries(siblings).filter(([, one]) => one).map(([name, one]) => `${name} ${one.firstWords}`).join(', ')})`, ['Files', 'Review'].every((name) => siblings[name] && Math.abs(siblings[name].firstWords - siblings.Writing?.firstWords) <= 2), JSON.stringify(siblings))
   check('no page errors', c.errors.length === 0, c.errors.slice(0, 3).join(' | '))
 } catch (error) {
   check(`ran to the end (${error.message.split('\n')[0]})`, false)

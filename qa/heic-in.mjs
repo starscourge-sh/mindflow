@@ -19,7 +19,7 @@ writeFileSync(made + '/vault/Trip/From the trip.md', 'A page from the trip\n\n![
 const c = await sandbox({ width: 1000, height: 700 })
 const { h } = c
 try {
-  for (const [mime, file, want] of [['image/heic', made + '/page.heic', /\.jpg$/], ['image/tiff', made + '/page.tiff', /\.png$/]]) {
+  for (const [mime, file, want] of [['image/heic', made + '/page.heic', /\.jpg$/], ['image/tiff', made + '/page.tiff', /\.(png|webp)$/]]) {
     const src = await h.evaluate(([m, bytes]) => window.api.saveImage(m, new Uint8Array(bytes)), [mime, Array.from(readFileSync(file))])
     const shown = src ? await h.evaluate((s) => new Promise((ok) => { const img = new Image(); img.onload = () => ok(img.naturalWidth); img.onerror = () => ok(0); img.src = s }), src) : 0
     check(`${mime} is turned into a picture a page shows, and stored`, want.test(src) && shown > 0, JSON.stringify({ src, shown }))

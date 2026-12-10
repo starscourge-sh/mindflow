@@ -3,8 +3,8 @@
 // it was logged, and one button, "Log progress". They press it: the goal opens beside the list with its log field
 // taking the keys, they write a line and press Return, and the card says it was logged today. Under the cards the
 // rest are rows in the app's one page column, their days left all ending on the column's word edge, the cards, the
-// rows' lit fill and the drag line all ending on its box edge, and nothing heavy over the first row (the drag line is
-// at the list's foot, said once).
+// rows' lit fill all ending on its box edge, and nothing heavy over the first row (the drag line is
+// at the list's foot, said once, so it is not measured for its edge).
 //   qa/run-one.sh out-x goals-glance
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -34,7 +34,7 @@ try {
       // The column's own: Page's page-column, as Review and Writing have.
       column: !!document.querySelector('[data-goals-column]')?.closest('.page-column'),
       // Two cards stand side by side: the last one ends on the column's edge.
-      boxes: [right([...document.querySelectorAll('[data-need-card]')].at(-1)), right(rows[0]), right(document.querySelector('[data-hint-line^="goals-drag"] [role="note"], [data-hint-line^="goals-drag"]'))],
+      boxes: [right([...document.querySelectorAll('[data-need-card]')].at(-1)), right(rows[0])],  // the drag line is a once-only hint, so it is not on screen on every run
       // Words on the ink edge: 0.5rem (list-ink less list-edge) in from the box edge.
       inset: right(rows[0]) - (days[0] ?? 0),
       want: 0.5 * rem,
@@ -46,7 +46,7 @@ try {
   check('the card\'s goal is not drawn twice: it is not also a row', !seen.listed.includes(seen.id), seen.listed.join(','))
   check('every row\'s days left end on one edge', seen.days.length > 1 && seen.days.every((x) => x !== null && Math.abs(x - seen.days[0]) < 1), seen.days.join(','))
   check('Goals stands in the app\'s one page column', seen.column)
-  check('the cards, the rows and the drag line end on one box edge', seen.boxes.every((x) => x !== null && Math.abs(x - seen.boxes[0]) <= 1), seen.boxes.join(','))
+  check('the cards and the rows end on one box edge', seen.boxes.every((x) => x !== null && Math.abs(x - seen.boxes[0]) <= 1), seen.boxes.join(','))
   check('the days left end on the word edge, inside the box edge', Math.abs(seen.inset - seen.want) <= 1.5, `${seen.inset} vs ${seen.want}`)
   check('nothing heavy over the first row: no drag line above the goals', !seen.hintAbove)
 

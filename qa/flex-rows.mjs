@@ -161,7 +161,8 @@ try {
   await go('media'); await wait(800)
   await h.locator('[data-page=media] [data-media-kinds]').getByText('Reading', { exact: true }).first().click(); await wait(4500)
   const onShelf = await h.evaluate(() => ({ row: !!document.querySelector('[data-shelf-continue]'), books: document.querySelectorAll('[data-library] [data-book]').length }))
-  await h.locator('[data-library] [data-book]').first().click({ button: 'right' })
+  // A book with a place kept (Meditations, p. 134): the menu only says "Continue at p." where there is a place to go on from.
+  await h.locator('[data-library] [data-book]', { hasText: 'Meditations' }).first().click({ button: 'right' })
   const shelfMenu = await menuLines()
   check('the shelf\'s book card has the same menu', shelfMenu.some((l) => /^Continue at p\./.test(l)) && !shelfMenu.some((l) => /Finder/.test(l)), JSON.stringify(shelfMenu))
   check('Media\'s Reading shelf with three books: each once, no covers row over them', !onShelf.row && onShelf.books === 3, JSON.stringify(onShelf))

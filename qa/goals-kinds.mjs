@@ -37,7 +37,7 @@ const rows = () => h.evaluate(() => [...document.querySelectorAll('[data-row][da
   struck: [...row.querySelectorAll('*')].some((one) => getComputedStyle(one).textDecorationLine.includes('line-through')),
   iced: row.matches('[data-iced]') || !!row.querySelector('[data-iced]')
 })))
-const roadShot = async (name) => { if (!SHOTS) return; await h.evaluate(() => document.querySelector('div[data-open] [data-road-card]')?.scrollIntoView({ block: 'center' })); await h.waitForTimeout(300); await shot(name) }
+const roadShot = async (name) => { if (!SHOTS) return; await h.evaluate(() => document.querySelector('div[data-open]:not([data-need-card]) [data-road-card]')?.scrollIntoView({ block: 'center' })); await h.waitForTimeout(300); await shot(name) }
 try {
   await v('settings:set', { sounds: false })
   // Nothing yet: the sandbox's own goals cleared, the page as it will look.
@@ -78,7 +78,9 @@ try {
   check('four tabs in order: Goals, Someday, On ice, Ended', tabs.map((one) => (one.label ?? '').replace(/\s*\d+$/, '')).join(',') === 'Goals,Someday,On ice,Ended', tabs.map((one) => one.label).join(' | '))
   check('each tab says its count: Goals 4, Someday 3, On ice 2, Ended 1', tabs.map((one) => one.label).join(',') === 'Goals 4,Someday 3,On ice 2,Ended 1', tabs.map((one) => one.label).join(' | '))
   let list = await rows()
-  check('the Goals tab holds only dated goals', list.length === 4 && list.every((one) => one.mark === 'dated'), list.map((one) => `${one.mark}:${one.text}`).join(' | '))
+  // The nearest two stand as cards over the list (a card is not a row), so cards and rows together are the four.
+  const cards = await h.evaluate(() => document.querySelectorAll('[data-need-card]').length)
+  check('the Goals tab holds only dated goals, the nearest two as cards over the rest', cards + list.length === 4 && list.every((one) => one.mark === 'dated'), `${cards} cards; ${list.map((one) => `${one.mark}:${one.text}`).join(' | ')}`)
   await shot('kinds-goals')
 
   await tab('Someday')
@@ -106,7 +108,7 @@ try {
   // A someday goal's page: no road, no days, one "Give it a day".
   await openGoal(life)
   const somePage = await h.evaluate(() => {
-    const pane = document.querySelector('div[data-open]')
+    const pane = document.querySelector('div[data-open]:not([data-need-card])')
     return {
       road: !!pane?.querySelector('[data-road], [data-road-card]'),
       days: /\b\d+ days\b/.test(pane?.querySelector('[data-collection-header]')?.innerText ?? ''),
@@ -121,7 +123,7 @@ try {
   check('a someday page wears the someday mark', somePage.mark === 'someday', somePage.mark)
   await shot('page-someday')
   // Given a day: it becomes a dated goal, under Goals.
-  await h.evaluate(() => document.querySelector('div[data-open] [data-give-day]')?.click())
+  await h.evaluate(() => document.querySelector('div[data-open]:not([data-need-card]) [data-give-day]')?.click())
   await h.waitForTimeout(500)
   const picker = await h.evaluate(() => !!document.querySelector('[data-slot="popover-content"]'))
   check('"Give it a day" opens the date picker', picker)
@@ -131,7 +133,7 @@ try {
   // An iced goal's page: paused, its road frozen, "Take off ice".
   await openGoal(iced)
   const icePage = await h.evaluate(() => {
-    const pane = document.querySelector('div[data-open]')
+    const pane = document.querySelector('div[data-open]:not([data-need-card])')
     return {
       take: [...(pane?.querySelectorAll('[data-take-off-ice]') ?? [])].map((one) => one.innerText.trim()),
       since: /On ice since \d+ \w+/.test(pane?.querySelector('[data-collection-header]')?.innerText ?? ''),
@@ -147,7 +149,7 @@ try {
 
   // The road: a compact card, small tight dots, one big number, labels never overlapping.
   const road = async () => h.evaluate(() => {
-    const pane = document.querySelector('div[data-open]')
+    const pane = document.querySelector('div[data-open]:not([data-need-card])')
     const card = pane?.querySelector('[data-road-card]')
     const dots = [...(card?.querySelectorAll('[data-road-day] [data-dot]') ?? [])].slice(0, 40).map((one) => one.getBoundingClientRect())
     const sameRow = dots.filter((one) => Math.abs(one.y - dots[0]?.y) < 1).sort((a, b) => a.x - b.x)
@@ -181,7 +183,7 @@ try {
   }
   // Hover a dot: its day and its logs.
   await openGoal(fiftySix)
-  const dot = await h.evaluate(() => { const one = document.querySelector('div[data-open] [data-road-now] [data-dot]')?.getBoundingClientRect(); return one && { x: one.x + one.width / 2, y: one.y + one.height / 2 } })
+  const dot = await h.evaluate(() => { const one = document.querySelector('div[data-open]:not([data-need-card]) [data-road-now] [data-dot]')?.getBoundingClientRect(); return one && { x: one.x + one.width / 2, y: one.y + one.height / 2 } })
   if (dot) await h.mouse.move(dot.x, dot.y)
   await h.waitForTimeout(250)
   const tip = await h.evaluate(() => document.querySelector('[data-road-tip]')?.innerText ?? '')

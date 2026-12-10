@@ -39,6 +39,9 @@ try {
   ])
   await call('settings:set', { newPerDay: 5, reviewsPerDay: 0 })
   await call('tag:set', 'beta', { newPerDay: 2 })
+  // The sandbox has a tag with an exam date: its new cards are paced by the date, not held by the daily limit of 5
+  // (by design), so one of them can make "N new today" 6. This journey is the shared limit, so no exam is set.
+  for (const one of await call('tags')) if (one.examAt) await call('tag:set', one.tag, { examAt: null })
   // Review's own line already put away, as it is once a person has graded a card.
   const state = await call('onboarding:state')
   await call('onboarding:set', { hintsSeen: [...new Set([...state.hintsSeen.filter((one) => one !== 'deck-due'), 'review'])], pageHints: true })
