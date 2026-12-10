@@ -29,6 +29,21 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
+## Bug round, 10 to 11 Dec (four helpers merged, items 123 and the 7 Dec reports)
+
+- Merged: h1 (capture, installer, mute mic), h3 (sidebar menu, plain press folds a folder, one end screen for the
+  session pill, ribbon pill, carousel, date popover), h4 (digest foot, Review card saber, sticky kinds, sticker handles,
+  link menu), h2 (Tasks: parent moves carry their subtasks, one strike per line, no confetti on a break, hidden tasks).
+  Item 123 (a Columns row inside text set in columns is dealt out across print's columns) is fixed in
+  haligtree-editor.scss. Unit tests 1,093 of 1,093; the standing set was 40 of 42 on the merged build, the two reds
+  were probes that had to follow the app (a folder in the tree opens its page on a command-click; the meeting's Friday is
+  the local date) and both are green again.
+- NOT yet seen by eye (helpers could not): the session pill's new end screen (focus-pill.tsx `EndScreen`), the PDF
+  ribbon's fade-in, the carousel caption, Home's Review card saber, the digest's last edits, the sticker turn knob,
+  the date popover's tightened Time block. Look at frames before calling any of them done.
+- Waiting on the owner: item 5A (quick capture's frame, about a day), 15a and 15c and 35's second half (cuts), 31, 33's
+  point 3, 17, 34, items 1 and 3.
+
 ## Helper h1, 10 Dec (quick capture, main process, installer)
 
 - A Services line needs its own name: two lines named alike ("Send to Haligtree" for words and for files) are one to macOS,
