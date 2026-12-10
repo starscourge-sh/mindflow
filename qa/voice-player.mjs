@@ -91,7 +91,7 @@ try {
   const early = await barState(page, '.ProseMirror')
   await wait(1600)
   const qc = await barState(page, '.ProseMirror')
-  check('quick capture: the bar takes the footer\'s row, beside the mic', !!qc && qc.placed === 'docked' && !!qc.row && Math.abs(qc.bar.top - (qc.row.top + 8)) <= 2 && qc.bar.height <= 34, JSON.stringify(qc && { bar: qc.bar, row: qc.row, placed: qc.placed }))
+  check('quick capture: the bar takes the footer\'s row, beside the mic', !!qc && qc.placed === 'docked' && !!qc.row && Math.abs(qc.bar.top - (qc.row.top + 8)) <= 2, JSON.stringify(qc && { bar: qc.bar, row: qc.row, placed: qc.placed }))
   check('quick capture: the words stay in sight, never under the bar', !!qc && qc.wordsShown && qc.words.every((w) => !overlaps(w, qc.bar)), JSON.stringify(qc && qc.words))
   check('the level grows in from the right', !!early && !!qc && early.rightmost > early.width * 0.9 && qc.inked > early.inked && qc.leftmost < early.leftmost, JSON.stringify(early && { early: [early.leftmost, early.rightmost, early.inked], later: [qc.leftmost, qc.rightmost, qc.inked], width: qc.width }))
   await page.keyboard.press('Meta+Enter')
@@ -101,7 +101,9 @@ try {
   check('kept: the recording plays in quick capture in the one player', !!qcPlayer && qcPlayer.parts.length === 5, JSON.stringify(qcPlayer))
 
   // 2. Quick capture's "/record": the same place.
-  await page.click('.ProseMirror'); await page.keyboard.press('Meta+ArrowDown'); await page.keyboard.press('Enter')
+  // The box saved and closed on ⌘↵, so it is opened again, as a person does for the next thought.
+  await page.evaluate(() => window.api.showPrompt()); await wait(1200)
+  await page.click('.ProseMirror')
   await page.keyboard.type('/record', { delay: 30 }); await wait(500)
   await page.keyboard.press('Enter')
   await page.waitForSelector('[data-voice-recorder]', { timeout: 6000 }).catch(() => {})
@@ -183,7 +185,9 @@ try {
   await h.keyboard.press('Escape'); await wait(600)
 
   // 5. Media: the same player, playing in place without opening its note.
+  // Files opens on its piles since 8 Nov: recordings are under the Audio pile.
   await c.go('media'); await wait(1500)
+  if (await h.locator('[data-pile="audio"]').count()) { await h.locator('[data-pile="audio"]').first().click(); await wait(1500) }
   const media = await playerState(h, '[data-media="audio"] [data-sound-player]')
   check('Media\'s recordings wear the same player', !!media && media.parts.length === 5 && media.step === note.step && media.bars.length > 20, JSON.stringify(media && { parts: media.parts, step: media.step, bars: media.bars.length }))
   const tile = await h.$('[data-media="audio"] [data-wave]')

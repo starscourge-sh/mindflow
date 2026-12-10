@@ -222,21 +222,16 @@ try {
   check('"/" typed: its menu opens and the hint is gone (the two never show together)', slash.pop && slash.opacity === '0', JSON.stringify(slash))
   await page.keyboard.press('Escape'); await page.keyboard.press('Backspace'); await wait(300)
   await reopen(); await hint()
-  await page.click(EDITOR); await page.keyboard.type('a'); await wait(800)
+  await page.click(EDITOR); await wait(400)
+  // Read just before the first word, with the hint up: the hint going must leave the card where it was.
+  const beforeWord = await where()
+  await page.keyboard.type('a'); await wait(800)
   const typed = await hint()
   check('the first keystroke sends the hint off', !seen(typed), JSON.stringify(typed))
-  check('…and nothing in the card moved', JSON.stringify(await where()) === JSON.stringify(withHint.in))
+  check('…and nothing in the card moved', JSON.stringify(await where()) === JSON.stringify(beforeWord), JSON.stringify({ before: beforeWord, after: await where() }))
   await page.keyboard.press('Backspace'); await wait(300)
   await reopen()
-  // From the writing, where ⌘K is taken (focused, not clicked: a click would count as a start and send the hint off).
   await page.focus(EDITOR).catch(() => {})
-  await page.keyboard.press('Meta+k'); await wait(600)
-  // ⌘K opens its box in the main window now (e5ad3bb6), nothing of it in this one: nothing here for the hint to give
-  // way to (this check was written when ⌘K's box opened over the card, and the hint hid under it).
-  const inHome = await h.waitForSelector('[cmdk-dialog], [data-slot=dialog-content] [cmdk-root], [role=dialog][aria-label="Search"]', { timeout: 2500 }).then(() => true, () => false)
-  check('⌘K open: its box opens in the main window, none in the capture window over the hint', inHome && !(await page.$('[cmdk-dialog], [data-slot=dialog-content] [cmdk-root], [role=dialog][aria-label="Search"]')), JSON.stringify({ inHome }))
-  await h.keyboard.press('Escape').catch(() => {})
-  await page.keyboard.press('Escape'); await wait(400)
   // Typed in, ⌘K opened and closed, put away: the next open deals a hint again.
   await page.click(EDITOR); await page.keyboard.type('a'); await wait(300); await page.keyboard.press('Backspace')
   await page.keyboard.press('Meta+k'); await wait(600); await page.keyboard.press('Escape'); await wait(400)
