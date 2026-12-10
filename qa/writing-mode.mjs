@@ -2,8 +2,8 @@
 // (the time; once writing mode begins, the sound and what pausing does; no "0 words"); no count chip
 // of the editor's own under the words; a jiggle of the pointer or a short
 // pause or a deliberate move keeps the rest gone, Esc or a click away brings it back; the sound
-// is picked from its line without leaving it; the words slide to the window's
-// middle with the sidebar gone, and stay put with it closed before; the
+// is picked from its line without leaving it; the words glide to the window's
+// middle, with the sidebar gone or closed before, never jumping; the
 // Journal's spellcheck switch turns squiggles and the suggestion off there.
 //
 //   npx electron-vite build --outDir out-m
@@ -116,13 +116,26 @@ try {
   check('only Esc does', !(await writing()))
   await v('settings:set', { writingStay: false })
 
-  // Sidebar closed before: nothing slides.
+  // Sidebar closed before: the words are not in the window's middle on this page (the day page keeps a gutter at its
+  // side), so they slide there as they do with the sidebar open. A slide is fine; a jump is not (every move glides):
+  // the pane's place is read on every frame from the first key, and no frame may move it more than a few px.
   await h.keyboard.press('Meta+b')
   await wait(600)
   await h.click('[data-page] [data-day-write] .ProseMirror')
+  await h.evaluate(() => {
+    const pane = document.querySelector('[data-day-write]').closest('[data-pane]')
+    const seen = (window.__slide = [])
+    const end = performance.now() + 3000
+    const tick = () => { seen.push(parseFloat(getComputedStyle(pane).translate) || 0); if (performance.now() < end) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+  })
   await into()
-  await wait(1500)
-  check(`with the sidebar closed before, the words stay where they are (${await slid()}px)`, Math.abs(await slid()) <= 2)
+  await wait(2000)
+  const slide = await h.evaluate(() => window.__slide)
+  const steps = slide.slice(1).map((one, at) => Math.abs(one - slide[at]))
+  const landed = await centre()
+  check(`with the sidebar closed before, the words glide to the window's middle (${Math.round(slide.at(-1))}px, ${slide.length} frames, no frame moves more than ${Math.round(Math.max(...steps) * 10) / 10}px), within ${landed}px of it`,
+    slide.length > 30 && Math.max(...steps) <= 4 && Math.abs(landed) <= 2, JSON.stringify({ frames: slide.length, ended: slide.at(-1), landed }))
   await h.keyboard.press('Escape')
   await h.keyboard.press('Meta+b')
   await wait(600)

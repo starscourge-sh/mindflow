@@ -53,7 +53,7 @@ const until = async (test, ms, film = '') => {
 const theme = (name) => h.evaluate((name) => { localStorage.setItem('theme', name); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })) }, name)
 mkdirSync(`${shots}/frames`, { recursive: true })
 try {
-  await electron.evaluate((_, [site, cdn, pages, pic, face]) => {
+  await electron.evaluate((_, [site, cdn, pages, pics, face]) => {
     globalThis.__realFetch ??= globalThis.fetch
     globalThis.__fandom = { pages, pictures: 0, delay: 250, hang: false, version: 1 }
     const held = (signal) => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
@@ -74,10 +74,11 @@ try {
       if (/Picture_5\.jpg/.test(url)) return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/html' } })
       if (/Picture_8\.jpg/.test(url) || net.hang) return held(init?.signal)
       await new Promise((go) => setTimeout(go, net.delay))
-      // Each picture its own file (its address after the PNG's end, which a decoder passes over), so none is the same picture again.
-      return new Response(Buffer.concat([Buffer.from(/Harry_Potter\.jpg/.test(url) ? face : pic, 'base64'), Buffer.from(url)]), { headers: { 'content-type': 'image/png' } })
+      // Each picture its own colour: the app keeps a web picture as WebP, made from its pixels, so a picture of the same
+      // pixels as one kept before is "the same picture again" and goes (article-clean.ts judge).
+      return new Response(Buffer.from(/Harry_Potter\.jpg/.test(url) ? face : pics[Number(/Picture_(\d+)\.jpg/.exec(url)?.[1] ?? 0)], 'base64'), { headers: { 'content-type': 'image/png' } })
     }
-  }, [SITE, CDN, { '/wiki/Harry_Potter': fandomPage({ site: SITE, cdn: CDN }), '/wiki/Hermione_Granger': fandomPage({ site: SITE, cdn: CDN, sections: 20 }).replaceAll('Harry Potter', 'Hermione Granger') }, png(70, 110, 150, 500, 360), png(190, 150, 110, 268, 361)])
+  }, [SITE, CDN, { '/wiki/Harry_Potter': fandomPage({ site: SITE, cdn: CDN }), '/wiki/Hermione_Granger': fandomPage({ site: SITE, cdn: CDN, sections: 20 }).replaceAll('Harry Potter', 'Hermione Granger') }, Array.from({ length: 181 }, (_, n) => png((n * 37) % 256, (n * 91 + 40) % 256, (n * 53 + 90) % 256, 500, 360)), png(190, 150, 110, 268, 361)])
   await c.v('settings:set', { sounds: false, hintRate: 0, motion: false })
 
   // 1. The page read: its words first, the pictures still coming under a line that says so, with Stop.

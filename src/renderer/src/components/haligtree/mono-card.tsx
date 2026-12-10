@@ -66,12 +66,13 @@ const useArrived = (): boolean => {
 /**
  * A tone of the ink: Amicro's three steps, lifted so the faintest still passes
  * 3:1 against the card on every theme and finish (qa/charts-pass.mjs measures
- * it), and the faint track for what is not data (a day with none, the rest of a gauge).
+ * it from the window's pixels: on the light cream paper 0.62 measured 2.65 to 2.97, so the floor is 0.7),
+ * and the faint track for what is not data (a day with none, the rest of a gauge).
  */
 const INK = 'var(--foreground)'
-export const TONES = [1, 0.8, 0.62]
+export const TONES = [1, 0.85, 0.7]
 /** The faintest a mark that is data may be: below it, a mark fails 3:1 on the paper. */
-export const INK_FLOOR = 0.62
+export const INK_FLOOR = TONES[2]
 /**
  * A heatmap's five steps of ink, as GitHub's and Anki's have: none (faint, not data), then four by share of the busiest
  * day, the lightest still 3:1 against its card on every theme and finish. Every day grid in the app shades from these.

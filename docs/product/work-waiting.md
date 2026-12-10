@@ -876,8 +876,8 @@ work) · **needs your OK** · **on ice**.
     done then", "carry on that way", "take the wheel"). All 466 probes ran on main: 299 pass, 167 (36%) fail for real. Four
     helpers wrote a verdict per failure (`docs/product/probe-verdicts-1.md` to `-4.md`). Done: 18 probes deleted, nine
     probes lost their pure speed checks, `qa/run-one.sh` now kills apps a probe leaves behind (the `books` leak). Still to
-    do, in order: (1) done 10 Dec for eight of the suspected app bugs (see HANDOVER's Known failures); left: reader-fandom, stickers,
-    charts-pass, writing-mode (local-graph and the no-flash pop-ins done 10 Dec); (2) fix the stale checks the verdicts name (about 66) or delete them; (3) give the setup ones their `+book`
+    do, in order: (1) done 10 Dec for the suspected app bugs (see HANDOVER's Known failures); left: run reader-fandom once; (2) fix the stale checks the
+    verdicts name (about 66) or delete them; (3) give the setup ones their `+book`
     copy or drop them; (4) the owner decides box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec). After that, a red
     probe on a branch always means the branch broke it.
 

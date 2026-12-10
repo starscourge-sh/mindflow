@@ -7,7 +7,7 @@ import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
 import { useFocusTools, useLive, haligtree, type Counts, type Stats } from '@/lib/haligtree'
 import { nonZero, strongest } from '@/lib/nonzero'
 import { DaysHeatmap } from './days-heatmap'
-import { TONES } from './mono-card'
+import { INK_FLOOR } from './mono-card'
 import { KeptCard, StudySection } from './study-stats'
 import { WritingSection } from './writing-stats'
 import { ReadingSections } from './reading-stats'
@@ -198,16 +198,18 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
   ])
   const by = year.went
   const yearTotal = year.captures
+  // Tones of the one ink in even steps from full down to the floor that still passes 3:1 on the card (mono-card INK_FLOOR).
+  const toneAt = (at: number): number => 1 - (at * (1 - INK_FLOOR)) / 6
   const exits = nonZero([
-    { status: 'promoted', label: 'became gems', tone: TONES[0], n: by.promoted ?? 0 },
-    { status: 'term', label: 'kept as terms', tone: TONES[0] * 0.9, n: by.term ?? 0 },
-    { status: 'writing', label: 'moved to Writing', tone: TONES[0] * 0.8, n: by.writing ?? 0 },
-    { status: 'question', label: 'went into questions', tone: TONES[0] * 0.64, n: by.question ?? 0 },
+    { status: 'promoted', label: 'became gems', n: by.promoted ?? 0 },
+    { status: 'term', label: 'kept as terms', n: by.term ?? 0 },
+    { status: 'writing', label: 'moved to Writing', n: by.writing ?? 0 },
+    { status: 'question', label: 'went into questions', n: by.question ?? 0 },
     // Put in a folder ('filed'): out of the Inbox and kept, so dealt with. Left out, 38 of 238 went missing from the split.
-    { status: 'filed', label: 'filed in folders', tone: TONES[0] * 0.72, n: by.filed ?? 0 },
-    { status: 'resolved', label: 'resolved', tone: TONES[1], n: by.resolved ?? 0 },
-    { status: 'discarded', label: 'moved to the Bin', tone: TONES[2], n: by.discarded ?? 0 }
-  ])
+    { status: 'filed', label: 'filed in folders', n: by.filed ?? 0 },
+    { status: 'resolved', label: 'resolved', n: by.resolved ?? 0 },
+    { status: 'discarded', label: 'moved to the Bin', n: by.discarded ?? 0 }
+  ].map((one, at) => ({ ...one, tone: toneAt(at) })))
   const tags = Object.entries(stats.tagsMonth).sort((a, b) => b[1] - a[1]).slice(0, 3)
   const yearLead = strongest([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
   const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures', label: 'Captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept', label: 'Terms kept' }, { n: year.pages, one: 'page written', many: 'pages written', label: 'Pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' }])
@@ -338,7 +340,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
               {year.hours.map((n, hour) => (
                 <Tip key={hour} label={`${hourSaid(hour)} · ${num(n)}`}>
                   <div className="flex h-full flex-1 items-end justify-center">
-                    {n > 0 && <span data-mark className="relative block w-1.5 rounded-none bg-foreground" style={{ height: `max(6px, ${(n / maxHour) * 100}%)`, opacity: hour === busiest.hour ? 1 : 0.55 }}>
+                    {n > 0 && <span data-mark className="relative block w-1.5 rounded-none bg-foreground" style={{ height: `max(6px, ${(n / maxHour) * 100}%)`, opacity: hour === busiest.hour ? 1 : INK_FLOOR }}>
                       {hour === busiest.hour && <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-control font-semibold text-foreground tabular-nums">{num(n)}</span>}
                     </span>}
                   </div>
