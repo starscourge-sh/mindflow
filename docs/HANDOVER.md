@@ -242,12 +242,12 @@ On 9 Dec all 466 probes ran on main (two at a time, fresh seed, second run for e
 before the 18 deletions (149 left red). Read `docs/product/probe-verdicts-1.md` to `-4.md` for each failing probe: app bug,
 stale check, delete, or setup. Of the 145 that run and fail: about 46% are stale checks, 22% need a setup (a `+book` copy, a
 Giphy key, a folder of PDFs), 14% were delete candidates, 10% are suspected app bugs, 6% were pure speed limits (removed).
-Suspected app bugs, none yet seen on screen: split-tabs (words typed in one pane not in the other), foot-blur (last line
-under the thought bar), held-task (an opened held task's row slides down), picture-still (S throws the toolbar up),
+Suspected app bugs, none yet seen on screen: foot-blur (last line
+under the thought bar), picture-still (S throws the toolbar up),
 list-ends (G stops short on Feed, Powers, Stats, Sources), no-flash (a note opened from the Inbox jumps 59px),
 tasks-tabs-walk (controls move 38px between tabs), day-breath (the Journal's New button stays bright), reader-fandom
 (2 pictures of 59), stickers (Delete does not peel one off), charts-pass (quiet bars under 3:1), writing-mode,
-local-graph. Probes that print "ok" not "PASS" (local-graph, stats-contents) show 0 passed in run-one.sh.
+local-graph. Settled 10 Dec: held-task was a stale check (opening any task narrows the list to a column beside its page, so a row's box changes; its place in the order did not), and split-tabs was real (a note ending in a list never followed the other pane: same-words.ts `ready` now treats the editor's own trailing line as not an edit) plus a stale 8-tabs width check. Probes that print "ok" not "PASS" (local-graph, stats-contents) show 0 passed in run-one.sh.
 
 - 9 Dec: `qa/toc-menu.mjs` fails at its first step, a right-click on the note (`[data-slot=context-menu-trigger]`
   times out), before the contents are touched; not checked whether it failed before the rail.

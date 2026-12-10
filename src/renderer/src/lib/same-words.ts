@@ -360,6 +360,13 @@ export function useSameWords(table: NoteTable, id: string | undefined, loaded: u
       open.current = at ? { id: at, base: body, sent: wordsOf(editor, body), editor } : null
       if (open.current) seen.current = [open.current, ...seen.current.slice(0, 4)]
       if (open.current) editor.on('destroy', () => leaving(editor))
+      // The editor's own shape of the words is not an edit: a step that changed nothing itself, followed by the line it
+      // puts after a closing list or picture (trailingNode), leaves what was sent as what the page holds. Left as sent,
+      // a note ending in a list was never "idle", so the same note in the other pane never followed what was typed here.
+      const note = open.current
+      if (note) editor.on('transaction', ({ transaction, appendedTransactions }) => {
+        if (!transaction.docChanged && appendedTransactions.some((one) => one.docChanged) && 'doc' in note.sent && note.sent.doc.eq(transaction.before)) note.sent = { doc: editor.state.doc }
+      })
       // An editor is on the page: copies still owed from the app's last run can be written now.
       writeOwedCopies()
     },

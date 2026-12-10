@@ -269,8 +269,11 @@ try {
   check('the same note may be open in two panes', s.length === 2 && s[0].on === s[1].on && s[0].on !== null && (await h.locator('[data-pane] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)').count()) === 2, JSON.stringify(s))
   const words = `typed-${Date.now()}`
   const ed = h.locator(`[data-pane="${s[1].key}"] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)`).first()
-  await ed.click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.type(` ${words}`); await wait(1500)
-  check('typed in one, the other follows', ((await h.locator(`[data-pane="${s[0].key}"] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)`).first().innerText()).includes(words)))
+  await ed.click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.type(` ${words}`)
+  // The reading list ends in a list, so the editor adds its own line after it: that is not an edit, and the left pane, with nothing of its own to save, follows once the save lands.
+  const leftEd = h.locator(`[data-pane="${s[0].key}"] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)`).first()
+  await h.waitForFunction(({ key, words }) => document.querySelector(`[data-pane="${key}"] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)`)?.textContent.includes(words), { key: s[0].key, words }, { timeout: 6000 }).catch(() => {})
+  check('typed in one, the other follows', (await leftEd.innerText()).includes(words))
   await h.keyboard.press('Control+h'); await wait(300)
   await h.keyboard.press('Control+w'); await wait(800)
   check('a note kept open in the other', (await state()).length === 1)
@@ -449,7 +452,8 @@ try {
     // Since c9c9d025c (10 Nov) a tab is never narrower than its name, up to about ten letters (54px + 7 a letter, at most
     // 124): with room they share it evenly, past that each keeps its name's width and the row scrolls. Goals (89) and
     // Calendar (110) side by side are then rightly unequal; what counts is that none is cut below its name's room.
-    const least = Math.min(...m.widths), most = Math.max(...m.widths.filter((_, at) => at !== Math.floor(n / 2)), least)
+    // Tabs held at their name's room (the long Arabic title's, the open one's) are not the share: only the ones that flex are compared.
+    const least = Math.min(...m.widths), most = Math.max(...m.widths.filter((width, at) => at !== Math.floor(n / 2) && m.least[at] < least), least)
     const fits = m.widths.every((width, at) => width + 1 >= m.least[at])
     check(`${n} tabs: they share evenly down to each name's room, the open one in view, + still there, no sideways scroll`, m.onIn && !m.sideways && m.plus && (m.scrolls ? fits : most - least <= 14) && least >= 44, JSON.stringify({ least, most, onIn: m.onIn, scrolls: m.scrolls, fits }))
     await shot(`tabs-${n}-light`)

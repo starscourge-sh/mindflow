@@ -1,7 +1,8 @@
 // A task on hold from a fresh start (tasks-view.tsx, main `task:back`): opening it leaves it where it is, so neither it
 // nor the list moves under the pointer (the user, 17 Nov: "it abruptly snaps me and the task back up"); its page says it
 // is on hold with "Bring it back", which brings it back with a notice and Undo, the On hold count changing in place.
-// Real pointer only. QA_SHOTS films the click on the held row, every 50ms.
+// Opening any task narrows the list to a column beside its page, so a row's box changes size and place; what must hold is
+// its place in the order and the list's scroll. Real pointer only. QA_SHOTS films the click on the held row, every 50ms.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-q2/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/held-task.mjs
 import { mkdirSync } from 'fs'
 import { checks } from './harness.mjs'
@@ -27,24 +28,26 @@ try {
   const id = before[2]
   const row = h.locator(`[role="main"] [data-task-row][data-id="${id}"]`).first()
   await row.scrollIntoViewIfNeeded(); await wait(300)
-  const at = await row.boundingBox()
+  const order = () => h.evaluate(() => [...document.querySelectorAll('[role="main"] [data-task-row]')].map((el) => el.getAttribute('data-id')))
+  const was = await order()
   const scroller = () => h.evaluate((tid) => { let el = document.querySelector(`[data-task-row][data-id="${tid}"]`); while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; return el?.scrollTop ?? -1 }, id)
   const top = await scroller()
+  const at = await row.boundingBox()
   await h.mouse.click(at.x + 60, at.y + 12)
   await film('open', 12); await wait(900)
-  const now = await row.boundingBox()
-  check('opening it leaves the row where it was', !!now && Math.abs(now.y - at.y) <= 2, `${Math.round(at.y)} then ${Math.round(now?.y ?? -1)}`)
+  const now = await order()
+  check('opening it leaves the row at the same place in the list', now.indexOf(id) === was.indexOf(id) && now.indexOf(id) > 0 && now.slice(0, was.indexOf(id) + 1).join() === was.slice(0, was.indexOf(id) + 1).join(), `${was.indexOf(id)} then ${now.indexOf(id)}`)
   check('and the list where it was', Math.abs((await scroller()) - top) <= 2, `${top} then ${await scroller()}`)
   check('it is still on hold', (await held()).includes(id))
   const bring = h.locator('[data-task-held] [data-bring-back]')
   check('its page says it is on hold, with "Bring it back"', (await bring.count()) === 1, await h.locator('[data-task-held]').textContent().catch(() => ''))
   const count = () => h.locator('[data-on-hold]').textContent()
-  const was = await count()
+  const before1 = await count()
   await bring.click(); await wait(900)
   check('"Bring it back" brings it back', !(await held()).includes(id))
   const toast = h.locator('[role="status"]', { hasText: 'Out of Maybe' })
   check('a notice says so', (await toast.count()) >= 1)
-  check('the On hold count goes down by one', (await count()) !== was, `${was} then ${await count()}`)
+  check('the On hold count goes down by one', (await count()) !== before1, `${before1} then ${await count()}`)
   await toast.first().locator('button', { hasText: 'Undo' }).click(); await wait(900)
   check('Undo puts it on hold again', (await held()).includes(id))
 } finally {
