@@ -875,6 +875,11 @@ export default function FlexCarousel({
       if (nextUnder !== underCard) {
         underCard = nextUnder
         underRef.current?.(underCard)
+        // A book under the pointer says what a force click on it opens (over-page.tsx), as a plain row's cover does by
+        // carrying it (picture-row.tsx): a force press hears the page, never the picture drawn.
+        const book = underCard >= 0 ? itemsRef.current[underCard]?.pdf : undefined
+        if (book) container.dataset.forceOpen = `pdf:${book.src}|${book.name}`
+        else delete container.dataset.forceOpen
       }
       if (nextHover !== hover) {
         hover = nextHover
@@ -905,8 +910,19 @@ export default function FlexCarousel({
       return new DOMRect(rect.left + hit.x0, rect.top + hit.y0, hit.x1 - hit.x0, hit.y1 - hit.y0)
     }
 
+    // A force click on a cover: over-page.tsx asks the open with a click of its own on this box (never a real one), so
+    // the book under the pointer opens, over the page; the press's release then opens nothing more.
+    let forced = false
+    const onForcedClick = (e: MouseEvent): void => {
+      if (e.isTrusted) return
+      const hit = instances.find((inst) => inst.index === underCard)
+      if (!hit) return
+      forced = true
+      openRef.current?.(hit.index, onScreen(hit))
+    }
     const onPointerDown = (e: PointerEvent): void => {
       settling = false
+      forced = false
       if (e.button > 0) return
       skipIntro()
       const [x, y] = localPoint(e)
@@ -976,6 +992,7 @@ export default function FlexCarousel({
       if (!pointer.down || e.pointerId !== pointer.id) return
       pointer.down = false
       container.removeAttribute('data-dragging')
+      if (forced) return void (forced = false)
       const m = metrics()
       if (pointer.dragging) {
         // Let go: it coasts on at the speed it was thrown, and settles on a picture.
@@ -1076,6 +1093,7 @@ export default function FlexCarousel({
     container.addEventListener('pointerdown', onPointerDown)
     container.addEventListener('pointermove', onPointerMove)
     container.addEventListener('pointerup', onPointerUp)
+    container.addEventListener('click', onForcedClick)
     container.addEventListener('pointerleave', onPointerLeave)
     container.addEventListener('pointercancel', onPointerCancel)
     container.addEventListener('wheel', onWheel, { passive: false })
@@ -1148,6 +1166,7 @@ export default function FlexCarousel({
       container.removeEventListener('pointerdown', onPointerDown)
       container.removeEventListener('pointermove', onPointerMove)
       container.removeEventListener('pointerup', onPointerUp)
+      container.removeEventListener('click', onForcedClick)
       container.removeEventListener('pointerleave', onPointerLeave)
       container.removeEventListener('pointercancel', onPointerCancel)
       container.removeEventListener('wheel', onWheel)
@@ -1255,16 +1274,17 @@ export default function FlexCarousel({
         </div>
         <TurnButton way={1} disabled={!ring && active >= n - 1} onClick={turnBy(1)} top={direct ? `${TOP}px + ${cardHeight} * (100% + ${CAPTION}px) / 2` : '50%'} />
       </div>
-      {/* Its own row under the pictures, in the editor's caption look: the picked one's title, two lines at most, and
-          where it is in the row under it. Never over a picture. */}
-      <div data-flex-carousel-caption aria-hidden="true" className="relative grid shrink-0 px-12 pt-1.5 text-center" style={{ height: CAPTION }}>
+      {/* Its own row under the pictures: the picked one's title leads (the app's title weight and ink, two lines at most),
+          and where it is in the row follows close under it, smaller and muted (the owner, 8 Dec: "0 typographical
+          hierarchy here"). Never over a picture. */}
+      <div data-flex-carousel-caption aria-hidden="true" className="relative grid shrink-0 content-start gap-y-0.5 px-12 pt-1.5 text-center" style={{ height: CAPTION }}>
         {current && revealed && (
           <>
             {from >= 0 && items[from] && (
-              <span key={`was-${from}`} className="mf-caption-look mf-caption-out col-start-1 row-start-1 line-clamp-2 translate-x-(--flex-carousel-x) self-start">{items[from].title || 'New note'}</span>
+              <span key={`was-${from}`} className="mf-caption-out col-start-1 row-start-1 line-clamp-2 translate-x-(--flex-carousel-x) self-start text-control leading-snug font-medium text-foreground">{items[from].title || 'New note'}</span>
             )}
-            <span key={`now-${active}`} data-flex-carousel-title className={`mf-caption-look col-start-1 row-start-1 line-clamp-2 translate-x-(--flex-carousel-x) self-start ${from >= 0 ? 'mf-caption-in' : ''}`}>{current.title || 'New note'}</span>
-            <span className="absolute inset-x-0 bottom-0 translate-x-(--flex-carousel-x) text-meta text-muted-foreground tabular-nums">{focusOpen ? 'Click it to open' : said}</span>
+            <span key={`now-${active}`} data-flex-carousel-title className={`col-start-1 row-start-1 line-clamp-2 translate-x-(--flex-carousel-x) self-start text-control leading-snug font-medium text-foreground ${from >= 0 ? 'mf-caption-in' : ''}`}>{current.title || 'New note'}</span>
+            <span className="col-start-1 row-start-2 translate-x-(--flex-carousel-x) truncate text-meta text-muted-foreground tabular-nums">{focusOpen ? 'Click it to open' : said}</span>
           </>
         )}
       </div>

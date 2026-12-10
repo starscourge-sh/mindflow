@@ -154,7 +154,7 @@ try {
   const pages = (await c.v('items', 'article')).filter((one) => one.id !== page).slice(0, 1).map((one) => one.id)
   await c.v('folders:file', pages.map((id) => ({ type: 'article', id })), thesis.id)
   await c.v('groups:arrange', 'article', { top: ['g:qa-deep'], groups: { 'qa-deep': [page, pages[0]] }, make: { id: 'qa-deep', name: 'Deep dives' } })
-  await h.locator(`[data-side-folder="${thesis.id}"]`).click()
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] })
   await wait(1200)
   const rows = () => h.locator('[data-page="folders"] button[data-row]')
   const ids = async () => (await rows().evaluateAll((all) => all.map((one) => one.getAttribute('data-id'))))
@@ -192,7 +192,7 @@ try {
   await shot('writing-open')
   const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length > 0)
   const writingBeside = await listBeside()
-  await h.locator(`[data-side-folder="${thesis.id}"]`).click()
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] })
   await wait(1200)
   // No swallowed failure: if the folder's row is not there to press, the run says so instead of reading an empty page.
   await h.locator(`[data-page="folders"] button[data-row][data-id="${pages[0]}"]`).click({ timeout: 8000 })
@@ -237,10 +237,25 @@ try {
   await fRow.hover()
   await wait(250)
   check('pointed at, a folder row shows its fold, "…" and "+"', (await h.locator(`aside [data-folder-fold="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-more="${thesis.id}"]`).isVisible()) && (await h.locator(`aside [data-folder-add="${thesis.id}"]`).isVisible()))
+  // The owner, 8 Dec ("like obsidian, clicking a folder should be the collapse"): a plain press on a folder in the
+  // sidebar's tree folds it open or shut and opens nothing in the window; its page is ⌘-click, or "Show as a list".
+  const inTree = h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`)
+  const pageOn = () => h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? '')
+  const pageWas = await pageOn()
+  // A note open in it unfolds it as it comes to the front: start from shut.
+  if ((await fRow.getAttribute('aria-expanded')) === 'true') { await fRow.click(); await wait(500) }
+  await fRow.click()
+  check('a plain press on a folder unfolds it in the tree', await until(async () => (await inTree.count()) === 1))
+  check('and opens nothing in the window', (await pageOn()) === pageWas && (await fRow.getAttribute('aria-current')) !== 'page', `${pageWas} -> ${await pageOn()}`)
+  await fRow.click()
+  check('pressed again it folds shut', await until(async () => (await inTree.count()) === 0))
+  await fRow.click({ button: 'right' })
+  await wait(300)
+  check('its menu offers "Show as a list" for the whole-pane list', (await h.getByRole('menuitem', { name: 'Show as a list' }).count()) === 1)
+  await h.keyboard.press('Escape')
+  await wait(200)
   await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click()
   await wait(700)
-  // Under Folders: Writing's own fold may list the same page too (side-writing.tsx), one row each.
-  const inTree = h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`)
   check('unfolded, it shows what it holds under it', await until(async () => (await inTree.count()) === 1))
   await shot('sidebar-tree')
   await inTree.click()
@@ -368,7 +383,7 @@ try {
   // a gem, on its Pages, bins both pages: Pages stays the tab on show, empty, and no gem row takes its place.
   const aGem = (await c.v('items', 'nugget'))[0]?.id
   if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], thesis.id)
-  await h.locator(`[data-side-folder="${thesis.id}"]`).click(); await wait(1000)
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
   for (const one of await ids()) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
   const tabNow = await h.evaluate(() => document.querySelector('[data-folder-kinds] [role="tab"][aria-selected="true"]')?.textContent?.trim() ?? 'none')
@@ -379,7 +394,7 @@ try {
   // And once left, the empty tab is gone: the owner, the same day, found an empty "Notes" tab, kept from an earlier
   // visit, open on Writing with "Nothing here yet". Back in the folder later, its gem is what shows.
   await c.go('home')
-  await h.locator(`[data-side-folder="${thesis.id}"]`).click(); await wait(1000)
+  await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   const tabsLater = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => one.textContent?.trim()))
   check('come back later, the emptied Pages tab is gone and its gem shows', !tabsLater.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
 
@@ -390,7 +405,7 @@ try {
   if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], fresh)
   await c.go('articles'); await wait(800)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(400)
-  await h.locator(`[data-side-folder="${fresh}"]`).click(); await wait(1000)
+  await h.locator(`[data-side-folder="${fresh}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   const freshTabs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => `${one.textContent?.trim()}${one.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
   check('a folder of gems, opened from Writing\'s Pages, shows its gems, never an empty Pages', !freshTabs.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
 

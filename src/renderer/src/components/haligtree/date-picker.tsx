@@ -24,6 +24,9 @@ function Later({ children }: { children: () => ReactNode }): ReactNode {
 const said = (words: string): Date | null =>
   words.trim() ? (datesIn(/^\d+ \w+$/.test(words.trim()) ? `in ${words}` : words)[0]?.date ?? null) : null
 
+/** The month at a menu's size (the owner, 9 Dec: "padding and spacing is maybe excessive"): days at a menu row's height, weeks a hair apart, the caption close over them. */
+const CALENDAR_TIGHT = 'p-0 [--cell-size:1.75rem] [&_.rdp-month]:gap-1.5 [&_.rdp-week]:mt-0.5'
+
 /**
  * A date, picked from shadcn's calendar in a popover rather than the
  * system's own picker, which ignores the theme. With `time`, a time under
@@ -175,7 +178,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         // Beside the row, as every picker asked from a menu stands (picker-at.tsx `PickerAt`); the menu handing its keys
         // back to the row as it shuts is no leaving.
         side: 'right' as const, sideOffset: 10, onFocusOutside: (event: Event) => event.preventDefault(), onCloseAutoFocus: (event: Event) => event.preventDefault()
-      } : beside ? { side: 'left' as const, align: 'center' as const, sideOffset: 10 } : {})} onOpenAutoFocus={(event) => { if (quick) return void event.preventDefault(); if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-2" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      } : beside ? { side: 'left' as const, align: 'center' as const, sideOffset: 10 } : {})} onOpenAutoFocus={(event) => { if (quick) return void event.preventDefault(); if (!suggest) return; event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="When, in words"]')?.focus() }} className="w-auto max-h-[var(--radix-popover-content-available-height)] gap-0 overflow-y-auto overscroll-contain p-1.5" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         {quick && (
           // The usual moves first, one press each, the way Todoist puts them over its calendar: chips in labelled islands,
           // as every menu here groups its rows and as "Time" sits below (the owner, 6 Dec: loose rows looked first draft).
@@ -183,16 +186,16 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
           // The task menu's own "When" island (row-menu.tsx `swatches`): each move a tile, its mark over its word, the one
           // it is on lit; Maybe and No date beside the days, the later lists a row under them, one island, as narrow as
           // the month (the owner, 6 Dec: "no date and maybe can be grouped together").
-          <div data-quick-moves role="group" aria-label={lead ?? 'When'} className="mb-2">
-            <p className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{lead ?? 'When'}</p>
+          <div data-quick-moves role="group" aria-label={lead ?? 'When'} className="mb-1">
+            <p className="px-2 pt-0 pb-0.5 text-meta font-semibold text-muted-foreground">{lead ?? 'When'}</p>
             <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
               {/* One even grid, four across, in time order: the days, the later lists, then Maybe and No date side by side. */}
               {/* Each column as wide as the longest word needs, never cut ("Tomorr…", work list 118); the panel grows to hold them. */}
-              <div className="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-1">
+              <div className="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-0.5">
                 {tiles.map((one) => (
                   <Tip key={one.word} label={one.tip ?? ''}>
                     <button type="button" aria-label={one.word} aria-pressed={one.on} disabled={one.off} onClick={() => { if (!one.later) chime('tap'); one.run(); close() }}
-                      className={cn('flex h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
+                      className={cn('flex h-9 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-1 transition-colors hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent', one.on && 'bg-accent')}>
                       {one.icon}
                       <span className={cn('text-[0.65rem] leading-none whitespace-nowrap', one.on ? 'font-medium text-foreground' : 'text-muted-foreground')}>{one.word}</span>
                     </button>
@@ -236,7 +239,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         )}
         {/* The month straight in the popover, as shadcn's calendar is: no box in a box, no heading over it (the owner, 4 Dec:
             "use the above"). */}
-        <div className={suggest ? `!mt-0 flex justify-center ${pane === 'day' ? '' : 'invisible'}` : 'flex justify-center px-1 pt-1'}>
+        <div className={suggest ? `!mt-0 flex justify-center ${pane === 'day' ? '' : 'invisible'}` : 'flex justify-center px-0.5 pt-0.5'}>
         {span ? (
           // Pressed on a day and let go on another: those days. Let go on the same day: that day.
           <div data-span-calendar
@@ -261,7 +264,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
             }}
             onPointerLeave={() => setOver(picking)}>
             <Calendar
-              className="p-0 [--cell-size:2.25rem]"
+              className={CALENDAR_TIGHT}
               mode="range"
               selected={range}
               defaultMonth={date}
@@ -273,7 +276,7 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         ) : (
         <Calendar
           // In the tabbed panel the month fills its pane, its padding a step tighter, so neither tab sits in empty room.
-          className={suggest ? 'p-1 [--cell-size:1.75rem]' : 'p-0 [--cell-size:2.25rem]'}
+          className={suggest ? `p-1 ${CALENDAR_TIGHT}` : CALENDAR_TIGHT}
           mode="single"
           selected={date}
           defaultMonth={date}
@@ -290,10 +293,10 @@ export function DatePicker({ value, onChange, time = false, allDay = false, plac
         {/* A task over several days runs whole days: no hour to set. */}
         {time && !last && (
           // Under a hairline, its name over its field, a clock in the field: shadcn's date and time picker.
-          <div className="-mx-2 mt-3 border-t border-border px-3.5 pt-3">
-            <p className="mb-2 text-sm font-medium">Time</p>
+          <div className="-mx-1.5 mt-1.5 border-t border-border px-3 pt-1.5">
+            <p className="mb-1 text-meta font-semibold text-muted-foreground">Time</p>
             {/* One field: the clock inside it, the time's own box let go (a box in a box, 4 Dec). */}
-            <label className="flex h-9 cursor-text items-center gap-2 rounded-md border border-border px-2.5 text-control transition-colors focus-within:border-ring">
+            <label className="flex h-8 cursor-text items-center gap-2 rounded-md border border-border px-2.5 text-control transition-colors focus-within:border-ring">
               <Clock className="size-4 shrink-0 text-muted-foreground" />
               <TimeField label="Time" className="h-7 w-full flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" value={allDay ? '' : hhmm24} onChange={(hhmm) => date && onChange(at(date, hhmm), true)} />
             </label>

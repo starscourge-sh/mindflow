@@ -157,10 +157,8 @@ export function FocusPill(): React.JSX.Element | null {
   // Keep going pressed: once that session is running again, the band gives way to its pill.
   // Cleared only then, so the window is never put away in the moment between.
   const resuming = useRef<string | null>(null)
-  useEffect(() => void (focus && focus.id === resuming.current && (resuming.current = null, setAsked(null), setPickup(null))), [focus])
-  // Then where to pick up next time: the unfinished symphony.
-  const [pickup, setPickup] = useState<string | null>(null)
-  // Ended after working past its time: asked once whether those minutes count, before How did it go (main/overrun.ts).
+  useEffect(() => void (focus && focus.id === resuming.current && (resuming.current = null, setAsked(null))), [focus])
+  // Ended after working past its time: whether those minutes count is asked on the end screen too (main/overrun.ts).
   const [overAsk, setOverAsk] = useState<{ id: string; ms: number } | null>(null)
   // A session just abandoned: the pill stays a few seconds, saying so, with Undo.
   const [dropped, setDropped] = useState<string | null>(null)
@@ -172,7 +170,7 @@ export function FocusPill(): React.JSX.Element | null {
     else setAway(one)
   }), [settings?.focusShows])
   // Another session started meanwhile: that question has gone by.
-  useEffect(() => void (focus && focus.id !== asked && focus.id !== pickup && (setAsked(null), setPickup(null))), [focus]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (focus && focus.id !== asked && setAsked(null)), [focus]) // eslint-disable-line react-hooks/exhaustive-deps
   // Brought back by Undo, or another started: the note has done its job.
   useEffect(() => void (focus && (setDropped(null), setAway(null))), [focus])
   // A timer stopped, or a session ended with nothing to ask: the island folds
@@ -185,23 +183,24 @@ export function FocusPill(): React.JSX.Element | null {
   const [slot, setSlot] = useState(0)
   if (focus !== was) {
     setWas(focus)
-    if (was && focus === null && !asked && !pickup && !dropped && !away) setFolding(true)
+    if (was && focus === null && !asked && !dropped && !away) setFolding(true)
     if (focus && !was) setSlot((n) => n + 1)
   }
   // A question or a note took over from the fold: it carries on from there.
-  useEffect(() => void ((asked || pickup || dropped || away || focus) && setFolding(false)), [asked, pickup, dropped, away, focus])
+  useEffect(() => void ((asked || dropped || away || focus) && setFolding(false)), [asked, dropped, away, focus])
   // Nothing running, nothing asked, nothing folding: the pill goes away.
-  useEffect(() => void (focus === null && !elsewhere && !asked && !pickup && !dropped && !away && !folding && window.api.showFocus(false)), [focus, elsewhere, asked, pickup, dropped, away, folding])
+  useEffect(() => void (focus === null && !elsewhere && !asked && !dropped && !away && !folding && window.api.showFocus(false)), [focus, elsewhere, asked, dropped, away, folding])
 
   // After a session: one surface, morphing from the island it was into each stage in turn.
-  const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? (overAsk?.id === asked ? 'over' : 'ask') : pickup ? 'pickup' : null
+  const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? 'ask' : null
   if (after && notch !== null) {
     return (
-      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : after === 'ask' || after === 'over' ? asked : pickup)!} away={away} notch={notch} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.ms}
+      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : asked)!} away={away} notch={notch} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.id === asked ? overAsk.ms : 0}
         onBack={() => void (resuming.current = asked)}
-        // Left alone after ending early, the band folds away whole: no pick-up line after it.
+        // Left alone after ending early, the band folds away whole.
         onFold={() => (setFolding(true), setAsked(null))}
-        onDone={after === 'away' ? () => setAway(null) : after === 'abandoned' ? () => setDropped(null) : after === 'over' ? () => setOverAsk(null) : after === 'ask' ? () => (askedBare ? setFolding(true) : setPickup(asked), setAsked(null), setPracticeEnded(undefined)) : () => setPickup(null)} />
+        // The end screen's one way out: Done, its cross and Esc all land here, and nothing else is asked after it.
+        onDone={after === 'away' ? () => setAway(null) : after === 'abandoned' ? () => setDropped(null) : () => (setFolding(true), setAsked(null), setOverAsk(null), setPracticeEnded(undefined))} />
     )
   }
   if (focus && notch !== null) {
@@ -1529,13 +1528,13 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
  * it dropped in as (into the notch, under one), and only then does its window
  * go. With Motion off or Reduce motion, each change is a short fade.
  */
-function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'over' | 'pickup' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
+function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
   const calm = useRef(still()).current
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
   // Under the notch the band hangs from it, as the pill does: the notch's own black above the line.
   // Said after the Mac slept, it takes two lines: when it slept, then what became of the session.
-  const line = (stage === 'away' && away?.sleptAt) || stage === 'over' ? SLEPT_BAND : REST
+  const line = stage === 'ask' && practice === undefined ? endBand(overMs > 0) : stage === 'away' && away?.sleptAt ? SLEPT_BAND : REST
   const band = tucked ? notch + line : line
   // The island it was, read once: the shape it starts from.
   const from = useRef({ ...lastShape }).current
@@ -1551,7 +1550,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
     return () => clearTimeout(gone)
   }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps
   // A stage that is over: How did it go hands on to Pick up; the others fold away.
-  const next = (): void => (stage === 'ask' || stage === 'over' ? onDone() : setLeaving(true))
+  const next = (): void => (stage === 'ask' ? onDone() : setLeaving(true))
   // The window: grown at once if the band needs more, shrunk only once the spring has settled. Room for a tip the whole
   // time, so it keeps one size as tips come and go under the pointer.
   const room = TIP_ROOM
@@ -1593,7 +1592,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
               animate={{ opacity: 1, y: 0, transition: { duration: calm ? 0.15 : 0.22, delay: calm ? 0 : 0.09, ease: [0.42, 0, 0.58, 1] as const } }}
               exit={{ opacity: 0, y: calm ? 0 : -4, transition: { duration: calm ? 0.1 : 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
             >
-              {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'over' ? <OverAsk id={id} ms={overMs} onDone={next} /> : stage === 'ask' ? <HowDidItGo id={id} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'pickup' ? <PickUp id={id} onDone={next} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
+              {stage === 'ask' && practice !== undefined ? <WhatStuck id={id} ended={practice} onDone={next} /> : stage === 'ask' ? <EndScreen id={id} ms={overMs} onDone={next} early={early} bare={bare} onBack={onBack} onFold={onFold ? () => (chime('fold'), onFold()) : undefined} /> : stage === 'abandoned' ? <Abandoned id={id} onDone={next} /> : stage === 'away' && away ? <AwayBand away={away} onDone={next} /> : null}
             </motion.div>
           )}
         </AnimatePresence>
@@ -1619,111 +1618,101 @@ const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[12px
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
 const OUTLINED = `${WORD_BUTTON} border border-[color-mix(in_oklab,var(--foreground)_32%,transparent)] text-foreground hover:border-[color-mix(in_oklab,var(--foreground)_50%,transparent)]`
 
-/**
- * "How did it go?": just after a session ends, one line whose answer is the
- * session's recap, kept in the task's log. Never in the way: Escape or the
- * cross skips it, and left alone it lets itself go. Kept, it says so with a
- * way back, then goes.
- */
-function HowDidItGo({ id, onDone, early = false, bare = false, onBack, onFold }: { id: string; onDone: () => void; early?: boolean; bare?: boolean; onBack?: () => void; onFold?: () => void }): React.JSX.Element {
-  const [words, setWords] = useState('')
-  const [kept, setKept] = useState<string | null>(null)
-  // Saved, ⌘Z takes it back as its Undo does, here or in the main window.
-  useEffect(() => (kept === null ? undefined : offerUndo(bare ? 'Saved in today’s log' : 'Saved in the task’s log', () => haligtree.recapSession(id, kept), onDone)), [kept]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Untouched for a minute, it is skipped; once kept, it says so for a few
-  // seconds, waiting while the pointer rests on it or the bubble is hidden.
-  // Ended early, Keep going is not left hanging there to be pressed by
-  // mistake: untouched for a few seconds, the whole band folds away.
-  const folding = early && kept === null && !!onFold
-  const wait = usePatience(kept === null ? (folding ? EARLY_SHOWN : 60_000) : 4_000, kept === null && folding ? onFold! : onDone, !(words && kept === null))
-  const skip = (): void => (chime('fold'), onDone())
-  const keep = (): void => {
-    if (!words.trim()) return skip()
-    void haligtree.recapSession(id, words.trim()).then((was) => (chime('logged'), setKept(was)))
-  }
-  return (
-    <span data-how-did-it-go {...(kept === null ? wait : {})} className="flex min-w-0 flex-1 items-center gap-2.5">
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] mf-on-accent">
-        <Check className="size-3" strokeWidth={3} />
-      </span>
-      {kept === null ? (
-        <>
-          <label className="relative min-w-0 flex-1">
-            {/* The question types itself in, standing in for the placeholder. */}
-            {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-muted-foreground"><Typed text="How did it go?" step={45} delay={250} /></span>}
-            <input
-              autoFocus
-              value={words}
-              aria-label="How did it go?"
-              onChange={(event) => setWords(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') (event.preventDefault(), keep())
-                if (event.key === 'Escape') (event.preventDefault(), skip())
-              }}
-              className="w-full bg-transparent font-medium outline-none"
-            />
-          </label>
-          {/* Ended early: Keep going puts the same session back for the time it had left (the undo of ending it).
-              Ended at its time: Go again, the same session over, same task and length. The recap, if typed, kept first. */}
-          {early
-            ? <KeepGoing id={id} onBack={onBack} before={() => (words.trim() ? haligtree.recapSession(id, words.trim()).then(() => undefined) : Promise.resolve())} />
-            : <GoAgain before={() => (words.trim() ? haligtree.recapSession(id, words.trim()).then(() => undefined) : Promise.resolve())} />}
-          <Tip label="Skip: no recap"><button type="button" aria-label="Skip" onClick={skip} className={ICON_BUTTON}>
-            <X className="size-3.5" />
-          </button></Tip>
-        </>
-      ) : (
-        <span data-kept-recap {...wait} className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span className="min-w-0 flex-1 truncate font-medium"><Typed text={bare ? 'Saved in today’s log' : 'Saved in the task’s log'} step={35} delay={0} /></span>
-          <button type="button" onClick={() => (chime('undo'), void takeBack())} className={WORD_BUTTON}>
-            Undo
-          </button>
-        </span>
-      )}
-    </span>
-  )
-}
+/** The over-time question's height on the end screen: its words, then its two answers. */
+const OVER_ROW = 62
+/** The end screen's height: a row for the recap, a row for the next step with Done, the over-time question above when there is one. */
+const endBand = (over: boolean): number => REST * 2 + (over ? OVER_ROW : 0)
 
 /**
- * Worked past its time: “You kept going 23 min past time. Count it?”, asked
- * once as the session closes, on two lines (the question, then its answers).
- * Answered, it says so with Undo for a few seconds; skipped or left alone, the
- * minutes wait as a draft in the task's Sessions and Today by the hour.
+ * The end of a session, one screen (the owner, 7 Dec: "there is another question after that"). Everything still asked
+ * is here at once, each part optional: how it went, where to pick up next time, and, after working past the time,
+ * whether those minutes count. One "Done" closes all of it; its cross and Esc do exactly what "Done" does, and
+ * nothing is asked after it. What was typed is kept, with ⌘Z to take it back; what was left alone is simply not kept.
+ * Left alone for a minute it closes as Done (an early end folds away sooner). Go again or Keep going keep what was typed first.
  */
-function OverAsk({ id, ms, onDone }: { id: string; ms: number; onDone: () => void }): React.JSX.Element {
+function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold }: { id: string; ms: number; onDone: () => void; early?: boolean; bare?: boolean; onBack?: () => void; onFold?: () => void }): React.JSX.Element {
+  const [recap, setRecap] = useState('')
+  const [next, setNext] = useState('')
+  const typed = !!(recap.trim() || (!bare && next.trim()))
+  // The minutes past the end: asked here as one more part of the screen; answered, it says so, with Undo.
   const minutes = howLong(Math.max(1, Math.round(ms / 60_000)))
   const [chose, setChose] = useState<'counted' | 'left' | null>(null)
-  // Unanswered for a minute, it is left a draft; answered, it says so for a few seconds.
-  const wait = usePatience(chose ? 4_000 : 60_000, onDone, true, chose)
   useEffect(() => (chose ? offerUndo(chose === 'counted' ? `${minutes} counted` : 'Left out', () => haligtree.chooseOver(id, 'draft').then(() => setChose(null))) : undefined), [chose]) // eslint-disable-line react-hooks/exhaustive-deps
-  const choose = (state: 'counted' | 'left'): void => void haligtree.chooseOver(id, state).then((was) => (was ? (chime(state === 'counted' ? 'logged' : 'away'), setChose(state)) : (chime('nope'), onDone())))
-  const skip = (): void => (chime('fold'), onDone())
+  const choose = (state: 'counted' | 'left'): void => void haligtree.chooseOver(id, state).then((was) => (was ? (chime(state === 'counted' ? 'logged' : 'away'), setChose(state)) : chime('nope')))
+  // What was typed goes where it belongs: the recap in the session's log, the next step on the task.
+  const save = (): Promise<string | null> => Promise.all([
+    recap.trim() ? haligtree.recapSession(id, recap.trim()) : Promise.resolve(null),
+    next.trim() && !bare ? haligtree.pickUp(id, next.trim()) : Promise.resolve(null)
+  ]).then(([was]) => was)
+  const folding = early && !typed && !!onFold
+  const closes = (): void => {
+    if (!typed) return void (chime('fold'), onDone())
+    void save().then((was) => {
+      chime('logged')
+      if (typeof was === 'string') offerUndo(bare ? 'Saved in today’s log' : 'Saved in the task’s log', () => haligtree.recapSession(id, was))
+      onDone()
+    })
+  }
+  const closing = useRef(closes)
+  closing.current = closes
+  // Untouched for a minute it closes (what was typed is kept); ended early, the band folds away on its own sooner.
+  const wait = usePatience(folding ? EARLY_SHOWN : 60_000, folding ? onFold! : () => closing.current(), !typed)
   useEffect(() => {
-    if (chose) return
-    const onKey = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), skip()))
+    const onKey = (event: KeyboardEvent): void => void (event.key === 'Escape' && (event.preventDefault(), closing.current()))
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [chose]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
+  const before = (): Promise<void> => (typed ? save().then(() => undefined) : Promise.resolve())
+  const nextField = useRef<HTMLInputElement>(null)
+  const field = (value: string, set: (words: string) => void, question: string, onEnter: () => void, ref?: React.Ref<HTMLInputElement>, first = false): React.JSX.Element => (
+    <label className="relative min-w-0 flex-1">
+      {/* The question types itself in, standing in for the placeholder. */}
+      {!value && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-muted-foreground"><Typed text={question} step={40} delay={first ? 250 : 700} /></span>}
+      <input ref={ref} autoFocus={first} value={value} aria-label={question} onChange={(event) => set(event.target.value)}
+        onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), onEnter())}
+        className="w-full bg-transparent font-medium outline-none" />
+    </label>
+  )
   return (
-    <span data-over-ask={chose ?? ''} role={chose ? 'status' : 'alertdialog'} aria-label={chose ? undefined : 'Count the time past the end?'} {...wait} className="flex min-w-0 flex-1 flex-col gap-2 pl-1.5">
-      <span className="flex items-start gap-2 pt-0.5">
-        <span className="min-w-0 flex-1 leading-[18px]">
-          <span data-over-question className="block truncate font-semibold">{chose === 'counted' ? `${minutes} past time counted` : chose === 'left' ? 'Left out, not counted' : `You kept going ${minutes} past time.`}</span>
-          <span className="block truncate text-[12px] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : chose ? 'Your focus time is as it was' : 'Count it?'}</span>
+    <span data-end-screen {...wait} className="flex min-w-0 flex-1 flex-col self-start">
+      {ms > 0 && (
+        <span data-over-ask={chose ?? ''} role={chose ? 'status' : 'group'} aria-label={chose ? undefined : 'Count the time past the end?'} className="flex flex-col justify-center gap-1.5" style={{ height: OVER_ROW }}>
+          <span className="block truncate leading-[18px] font-semibold" data-over-question>
+            {chose === 'counted' ? `${minutes} past time counted` : chose === 'left' ? `The ${minutes} past time are left out` : `You kept going ${minutes} past time. Count it?`}
+          </span>
+          <span className="flex items-center justify-end gap-1">
+            {chose ? (
+              <>
+                <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : 'The rest of your focus time is as it was'}</span>
+                <button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
+              </>
+            ) : (
+              <>
+                <button type="button" data-over-leave onClick={() => choose('left')} className={WORD_BUTTON}>Leave it out</button>
+                <button type="button" data-over-count onClick={() => choose('counted')} className={PRIMARY}>Count {minutes}</button>
+              </>
+            )}
+          </span>
         </span>
-        {!chose && <Tip label="Decide later  Esc"><button type="button" data-over-later aria-label="Decide later" onClick={skip} className={`${ICON_BUTTON} -mt-0.5`}>
+      )}
+      <span data-how-did-it-go className="flex items-center gap-2.5" style={{ height: REST }}>
+        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] mf-on-accent">
+          <Check className="size-3" strokeWidth={3} />
+        </span>
+        {field(recap, setRecap, 'How did it go?', () => (bare ? closes() : nextField.current?.focus()), undefined, true)}
+        {/* Ended early: Keep going puts the same session back for the time it had left (the undo of ending it).
+            Ended at its time: Go again, the same session over, same task and length. What was typed is kept first. */}
+        {early ? <KeepGoing id={id} onBack={onBack} before={before} /> : <GoAgain before={before} />}
+        <Tip label="Done"><button type="button" aria-label="Done" data-end-close onClick={closes} className={ICON_BUTTON}>
           <X className="size-3.5" />
-        </button></Tip>}
+        </button></Tip>
       </span>
-      <span className="flex items-center justify-end gap-1">
-        {chose ? (
-          <button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-        ) : (
-          <>
-            <button type="button" data-over-leave onClick={() => choose('left')} className={WORD_BUTTON}>Leave it out</button>
-            <button type="button" data-over-count autoFocus onClick={() => choose('counted')} className={PRIMARY}>Count {minutes}</button>
-          </>
-        )}
+      <span data-pickup className="flex items-center gap-2.5" style={{ height: REST }}>
+        <span className="size-[22px] shrink-0" />
+        {bare
+          ? <span className="min-w-0 flex-1 truncate text-muted-foreground">Saved in today’s log</span>
+          : field(next, setNext, 'Where do you pick up next time?', closes, nextField)}
+        <button type="button" data-end-done onClick={closes} className={PRIMARY}>Done</button>
       </span>
     </span>
   )
@@ -1826,41 +1815,6 @@ function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JS
     <span data-abandoned role="status" {...wait} className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
       <span className="min-w-0 flex-1 truncate font-medium">Session abandoned<span className="font-normal text-muted-foreground">, not counted</span></span>
       <button type="button" onClick={undo} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-    </span>
-  )
-}
-
-/**
- * "Where do you pick up?": the line after How did it go, Hemingway's trick of
- * stopping mid-sentence. Kept on the task, it greets you when the task next
- * opens. Escape or the cross skips it; left alone for a minute it goes.
- */
-function PickUp({ id, onDone }: { id: string; onDone: () => void }): React.JSX.Element {
-  const [words, setWords] = useState('')
-  useEffect(() => {
-    if (words) return
-    const gone = setTimeout(onDone, 60_000)
-    return () => clearTimeout(gone)
-  }, [words]) // eslint-disable-line react-hooks/exhaustive-deps
-  const skip = (): void => (chime('fold'), onDone())
-  const keep = (): void => {
-    if (!words.trim()) return skip()
-    void haligtree.pickUp(id, words.trim()).then(() => (chime('logged'), onDone()))
-  }
-  return (
-    <span data-pickup className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
-      <label className="relative min-w-0 flex-1">
-        {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-muted-foreground"><Typed text="Where do you pick up next time?" step={40} delay={200} /></span>}
-        <input autoFocus value={words} aria-label="Where do you pick up next time?" onChange={(event) => setWords(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') (event.preventDefault(), keep())
-            if (event.key === 'Escape') (event.preventDefault(), skip())
-          }}
-          className="w-full bg-transparent font-medium outline-none" />
-      </label>
-      <button type="button" aria-label="Skip" onClick={skip} className={ICON_BUTTON}>
-        <X className="size-3.5" />
-      </button>
     </span>
   )
 }

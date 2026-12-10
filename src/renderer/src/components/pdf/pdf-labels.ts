@@ -44,19 +44,25 @@ export const labelFor = (src: string, n: number): string => printed(labelsOf(src
  * second total beside the bar's 535.
  */
 /**
+ * A label a caption can show after "p.": digits ("48", "A-3") or a small roman number ("xii"). A cover's own mark ("C", "CA")
+ * is not a page: said as "p. C" it read as a page number (the owner, 8 Dec), so a caption names the file's place alone.
+ */
+const readsAsNumber = (label: string): boolean => /\d/.test(label) || /^[ivx]+$/i.test(label.trim())
+
+/**
  * The page in two parts, for a place that sets the one that matters apart: where you are as the book prints it ("p. 227"),
  * then its place in the file, quieter ("247 of 423"); one part alone when the book prints no numbers of its own. Four
  * numbers at one weight read as digits (the owner, 1 Dec: "maybe emphasise the important one").
  */
 export const pageParts = (src: string, n: number, pages: number): { lead: string; rest: string } => {
   const printedAs = labelFor(src, n)
-  return printedAs === String(n) ? { lead: `p. ${num(n)}`, rest: `of ${num(pages)}` } : { lead: `p. ${printedAs}`, rest: `${num(n)} of ${num(pages)}` }
+  return printedAs === String(n) || !readsAsNumber(printedAs) ? { lead: `p. ${num(n)}`, rest: `of ${num(pages)}` } : { lead: `p. ${printedAs}`, rest: `${num(n)} of ${num(pages)}` }
 }
 
 export const pageAndCount = (src: string, n: number, pages: number): string => {
   const printedAs = labelFor(src, n)
   const of = `${num(n)} of ${num(pages)}`
-  return printedAs === String(n) ? `p. ${of}` : `p. ${printedAs}, ${of}`
+  return printedAs === String(n) || !readsAsNumber(printedAs) ? `p. ${of}` : `p. ${printedAs}, ${of}`
 }
 
 /** A page of the file from what someone typed: a printed page first ("48" is the page printed 48), else the file's own page. */

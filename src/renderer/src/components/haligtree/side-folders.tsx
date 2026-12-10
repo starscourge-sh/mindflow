@@ -60,7 +60,7 @@ export async function offerTag(list: 'article' | 'nugget' | null, id: string, na
  * dropped by another's top or bottom edge, it moves to just before or after
  * it, in the list's own order, as in Finder's sidebar.
  */
-export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen, onUnfold, onNewPage }: {
+export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold, onNewPage }: {
   list: 'article' | 'nugget'
   /** Each folder's count shown, as the sidebar's own counts are (Customize sidebar). */
   counted: boolean
@@ -70,8 +70,6 @@ export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen,
   shown: Set<string>
   /** The group open now, if one is. */
   here?: string
-  /** The note open now, its row hung under that group, on the same lines. */
-  noteRow?: React.ReactNode
   onOpen: (id: string) => void
   onUnfold: () => void
   /** Writing's folders: a page made inside one, by its + or its menu (Notion's "Add a page inside"). */
@@ -304,19 +302,17 @@ export function SideFolders({ list, counted, open, shown, here, noteRow, onOpen,
   // Tags are, every line the one grey. Each level steps in under its parent's icon.
   const rows = (parent: string | null, depth: number): React.JSX.Element | null => {
     const these = kids(parent).filter(isFolder)
-    const noted = !!noteRow && parent === here && parent !== null
-    if (!these.length && !noted) return null
+    if (!these.length) return null
     return (
       // The top level lends its rows to the trunk its list's row hangs them all on (home.tsx); each deeper one draws its own.
       <Branches join={depth === 0} className={depth === 0 ? 'flex flex-col gap-px' : 'ml-5 flex flex-col gap-px'}>
         {these.flatMap((group) => {
           const inner = rows(group.id, depth + 1)
           return [
-            <Folder key={group.id} list={list} group={group} depth={depth} n={counted ? count(group) : null} here={here === group.id && !noteRow} naming={naming === group.id} onNamed={() => setNaming(null)} onRename={() => setNaming(group.id)} onNewPage={onNewPage} onOpen={onOpen} onNest={nest} drag={drag} />,
+            <Folder key={group.id} list={list} group={group} depth={depth} n={counted ? count(group) : null} here={here === group.id} naming={naming === group.id} onNamed={() => setNaming(null)} onRename={() => setNaming(group.id)} onNewPage={onNewPage} onOpen={onOpen} onNest={nest} drag={drag} />,
             inner && <div key={`${group.id}:in`} data-no-twig="">{inner}</div>
           ]
         })}
-        {noted && noteRow}
       </Branches>
     )
   }

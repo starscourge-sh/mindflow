@@ -2990,7 +2990,7 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   transition: opacity 180ms var(--mf-ease, ease), background-color 120ms ease-in-out;
 }
 
-.ribbon-away[data-shown] {
+.ribbon-away[data-shown][data-ready] {
   opacity: 1;
   pointer-events: auto;
 }

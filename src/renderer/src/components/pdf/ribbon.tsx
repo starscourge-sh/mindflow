@@ -190,6 +190,12 @@ export function Ribbon({
   const lastSide = useRef<Side>('down')
   /** The pill's width, wide and stood on end, measured once each (0: not yet); measured again when its words change. */
   const pillW = useRef({ wide: 0, narrow: 0 })
+  /** The pill is shown only once its place has stopped changing: opening a book moves the pages' box and the desk beside
+   *  them for a few frames, and a pill shown on the way was seen travelling to its corner (the owner, 8 Dec: "fly to the
+   *  bottom right from somewhere (jankily)"). It then fades in where it stays. */
+  const pillSettle = useRef<{ done: boolean; key: string; timer?: ReturnType<typeof setTimeout> }>({ done: false, key: '' })
+  useEffect(() => () => clearTimeout(pillSettle.current.timer), [])
+  useEffect(() => void (!away && ((pillSettle.current.done = false), (pillSettle.current.key = ''))), [!!away]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => void (pillW.current = { wide: 0, narrow: 0 }), [away?.label])
   const [menuAt, setMenuAt] = useState<Point | null>(null)
 
@@ -344,6 +350,16 @@ export function Ribbon({
                 : right - w - 6
       const y = lastSide.current === 'up' ? v.top + 12 : v.top + view.clientHeight - p.offsetHeight - 12
       p.style.transform = `translate3d(${x - box.left}px, ${y - box.top}px, 0)`
+      const settle = pillSettle.current
+      const key = `${Math.round(x)}|${Math.round(y)}|${narrow}`
+      // A reader that has a desk but has not laid it out yet has no place to give: waited for.
+      const placed = !reads.current.desk || cols !== null
+      if (!settle.done && (key !== settle.key || !placed)) {
+        settle.key = placed ? key : ''
+        clearTimeout(settle.timer)
+        if (placed) settle.timer = setTimeout(() => ((settle.done = true), paints.current()), 160)
+      }
+      p.toggleAttribute('data-ready', settle.done && placed)
     }
   }
   const paints = useRef(paint)

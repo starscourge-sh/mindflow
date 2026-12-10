@@ -133,7 +133,7 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
  * each with the folders inside it under it on a trunk, then (unfolded) what it holds. A row takes anything dropped on
  * it (split-drop.tsx `keepDrop`); carried, a folder reorders, goes inside another, or out onto Writing (useFolderMoves).
  */
-export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOpenItem, lit: litItem, onUnfold, noteIn, noteRow, noteKey }: { /** Writing's fold in the sidebar: always mounted, so a new folder can be named in it, drawn only while open. */ open: boolean
+export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOpenItem, lit: litItem, onUnfold, noteIn, noteLit, noteKey }: { /** Writing's fold in the sidebar: always mounted, so a new folder can be named in it, drawn only while open. */ open: boolean
   here: FolderPlace | undefined; counted: boolean; onOpen: (place: FolderPlace) => void
   /** A page, note or gem in a folder unfolded here: opened in that folder (`folder`), so ↓↑ step through what it
    *  holds, as a press on its row in the folder's own list does. */
@@ -142,8 +142,9 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   lit?: string
   /** Opens Writing's fold, for a folder named in place or a note in one come to the front. */
   onUnfold: () => void
-  /** The folder the note in front lives in, with its one lit row to hang under that folder, and which note it is. */
-  noteIn?: string; noteRow?: React.ReactNode; noteKey?: string }): React.JSX.Element | null {
+  /** The folder the note in front lives in, whether that note is the one lit, and which note it is. A note in a folder
+   *  folded away lights the folder's row: it never hangs alone under it, which read as the folder holding one note. */
+  noteIn?: string; noteLit?: boolean; noteKey?: string }): React.JSX.Element | null {
   const all = useFolders()
   // Folded by hand, it stays folded until focus next comes to something in a folder: then it opens on it.
   useEffect(() => void (noteKey && noteIn && onUnfold()), [noteKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,6 +153,15 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   const [unfolded, setUnfolded] = useTreeFolds()
   const unfoldedRef = useRef(unfolded)
   unfoldedRef.current = unfolded
+  // A note come to the front in a folder opens the folder (and those holding it) on all it holds, the note lit among
+  // them, as a file tree reveals the file (the owner, 7 Dec: the sidebar showed agentic-work with one note of its seven).
+  const allRef = useRef(all)
+  allRef.current = all
+  useEffect(() => {
+    if (!noteKey || !noteIn) return
+    const way = pathOf(allRef.current.filter((one) => !one.archived), noteIn).map((one) => one.id)
+    if (way.some((id) => !unfoldedRef.current.has(id))) setUnfolded(new Set([...unfoldedRef.current, ...way]))
+  }, [noteKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const foldOne = (id: string): void => {
     const next = new Set(unfolded)
     if (next.has(id)) next.delete(id)
@@ -197,10 +207,10 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
     const open = holds && unfolded.has(one.id)
     const kids = open ? inside(one.id) : inside(one.id).filter((kid) => path.includes(kid.id))
     return [
-      // One light: a note of its own open under it (noteRow) is the lit one, the folder kept beside it is not lit too.
-      <FolderRow key={one.id} folder={one} all={live} here={here === one.id && !(noteRow && noteIn === one.id)} n={counted ? deepCount(live, one.id) : null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => onOpen(one.id)}
+      // One light: the note lit among the things unfolded under it, or, the folder folded, the folder itself.
+      <FolderRow key={one.id} folder={one} all={live} foldsOnClick here={(here === one.id && !(noteLit && noteIn === one.id)) || (!!noteLit && noteIn === one.id && !open)} n={counted ? deepCount(live, one.id) : null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => onOpen(one.id)}
         // Drawn open whenever something shows under it: unfolded, or the way down to where you are (the owner, 8 Dec).
-        open={open} holds={holds} looksOpen={open || kids.length > 0 || (!!noteRow && one.id === noteIn)} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)} />,
+        open={open} holds={holds} looksOpen={open || kids.length > 0} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)} />,
       // Its own presses (lib/own-press.ts): a page carried from under it is that page, never the folder above it.
       ...(kids.length || open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="">
         <Branches className="ml-5 flex flex-col gap-px">
@@ -208,8 +218,6 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
           {open && <FolderThings key={`${one.id}:things`} folder={one} lit={litItem} onOpen={(type, id) => onOpenItem(type, id, one.id)} />}
         </Branches>
       </div>] : []),
-      // The note in front, under the folder it lives in, while the folder is folded: only that one row, lit.
-      ...(noteRow && one.id === noteIn && !open ? [<div key={`${one.id}:note`} data-no-twig=""><Branches className="ml-5 flex flex-col gap-px">{noteRow}</Branches></div>] : [])
     ]
   }
   // Many folders: the first 12, and the one you are in, the rest a press away, so they never push the sidebar long.
@@ -248,7 +256,7 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
 }
 
 /** One folder's lines in a menu, the same in the sidebar and on the All folders page. */
-export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void): RowItem[] {
+export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open'): RowItem[] {
   const level = pathOf(all, folder.id).length
   const tied = cals.filter((one) => one.folder === folder.id)
   // A calendar's event notes kept here, and its events on this folder's page: the calendar's own menu ties it too.
@@ -266,7 +274,7 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
     // Then in islands by what the person is doing (item 183), as a note's menu has them: opening it, arranging it,
     // working from it; deleting it last, alone.
     { island: 'Open', rows: [
-      { label: 'Open', run: onOpen },
+      { label: openLabel, run: onOpen },
       ...openItems('folder', `folders:${folder.id}`),
       copyLinkItem(`folder:${folder.id}`, folder.name)
     ] },
@@ -370,7 +378,9 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+  /** In the sidebar's notes tree, a press on the row folds it open or shut, as a file tree's does, and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. */
+  foldsOnClick?: boolean
   /** On a page, a folder unfolded under another: its fold sits with its "…" and "+", clear of the tree's lines. */
   inner?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
@@ -408,7 +418,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     chime('tap')
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
-  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(folder, all, onOpen, onRename, undefined, () => setPicking(true)))
+  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(folder, all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open'))
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
@@ -427,9 +437,9 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
       <div className="group/fold relative flex flex-col" style={{ '--tools': toolsRoom } as React.CSSProperties}
         onPointerEnter={() => kind?.spring && document.documentElement.dataset.dragging !== undefined && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
-        <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} title={folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined}
+        <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} title={folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined} aria-expanded={foldsOnClick && onFold ? open : undefined}
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
-          onClick={(event) => onPick?.(event) || (chime('page'), onOpen())}
+          onClick={(event) => onPick?.(event) || (foldsOnClick && !event.metaKey && !event.ctrlKey ? onFold?.() : (chime('page'), onOpen()))}
           className={page
             ? cn(ROW_SHAPE, ROW_PAD, roomy, 'cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]')
             : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]`}>

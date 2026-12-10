@@ -235,6 +235,7 @@ work) · **needs your OK** · **on ice**.
     move. Ask the owner.
     Still open 9 Dec: which of the two is wrong (the white shapes round the figure, or that it does not move) is the
     owner's to say; nothing was changed.
+    **10 Dec (h3), nothing changed:** best reading of "its a gif": it is a GIF, so it should move and its see-through colour should show the page, not white. Not reproduced (no screenshot survives; the code keeps a GIF whole and never makes a still of it). Still the owner's to say which of the two they see.
 
 18. "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
     Favorites, Recent and Tags folded). Not yet found. The page rows and section headings do have their menus in the code
@@ -249,6 +250,7 @@ work) · **needs your OK** · **on ice**.
     pages layout (Home, Inbox … Goals, then folded sections) nothing below the sections carries it, so a right-click
     there does nothing. Fix: the same menu on all of the sidebar's empty space, in every layout; then check rows and
     headings still give their own.
+    **Done 10 Dec (h3, branch worktree-agent-a34010c73adcbc0cd; built, walked once in a scratch probe that was then deleted):** the sidebar's own menu (New page, Customize the sidebar…, side, style, Import, Safe mode, Settings) now sits on the whole list, in every layout, and on the ribbon strip; a row or heading still gives its own, being nearer. The list is not shaded while its menu is open (`data-menu-room`).
 19. "there are countless ui bugs in the digest pages" (the owner, 7 Dec; the November Digest open over Home, two
     screenshots). Seen in them:
     - The page's words run off its foot: "You snagged more than last month." then a line cut in half by the page's edge
@@ -341,6 +343,7 @@ work) · **needs your OK** · **on ice**.
     windows first (the focus pill, quick capture's card, stickies, the toast, popovers), compare each beside Apple's at
     the same size, then decide where else it belongs (buttons, cards, the islands). A squircle looks smaller than a
     circle arc of the same radius, so each radius is checked by eye, not copied.
+    **Already done 7 Dec (9c3c484ce), checked 10 Dec (h3):** every corner is `corner-shape: superellipse(1.4)` app-wide (main.css, end), circles and capsules stay round; the probe reads it on the sidebar.
 
 29. "these screens confuse me because im done, but then it makes me feel like there is no straightforward way of being
     done and dismissing. i click skip recap and 'x' but there is another question after that" / "this experience can
@@ -350,6 +353,7 @@ work) · **needs your OK** · **on ice**.
     end screen holding everything still asked (recap and next step together, both optional), one "Done" that closes
     all of it, and × or Esc meaning the same "Done", never a new question. "Left out, not counted" only when the
     person asked to throw the session away, in plain words.
+    **Done 10 Dec (h3; no probe drives it, the standing focus-wave still passes by reading):** ending a session shows one end screen (focus-pill.tsx `EndScreen`): "How did it go?" with Go again or Keep going, "Where do you pick up next time?" beside one "Done", and, when time ran past, "You kept going N past time. Count it?" above them. "Done", the cross and Esc do the same, keep what was typed, and nothing is asked after. Left alone for a minute it closes; ended early it still folds away in 8 s. A practice (`WhatStuck`) is its own one screen and no longer asks the pick-up line after it. The over-time answer reads "The N past time are left out", never "Left out, not counted".
 
 30. "why on earth does confetti play on 'take a break'?" (the owner, 7 Dec, 18:39, the pill's "Stretch a little ·
     04:54 of 5 min break"). It is on purpose, and wrong: when a focus block ends and its break begins, sparks burst from
@@ -389,6 +393,7 @@ work) · **needs your OK** · **on ice**.
     - The same item is a link in the tab and the sidebar (link icon) and a picture in the list (its thumbnail), so it
       is not clear what kind of thing it is. One kind, one icon, everywhere it shows.
     Sweep: every folder in the sidebar with an open item; every tab opened from a folder's list.
+    **Done 10 Dec (h3), points 1 and 2:** a note open in a folder now opens its folder in the tree on all it holds, the note lit among them; folded by hand, the folder row itself is lit and nothing hangs alone under it (Gems' and Writing's groups too: the lone row is gone). Point 1 (the tab naming a note over a folder's list) no longer comes from the tree, which opens no list. Point 3 (one icon for a link, in the tab, the sidebar and the list) is not done: needs a decision on which icon a link wears.
 
 34. **Not found, 9 Dec** (50c0503f5, 758113c30): picking a section mid-glide now starts it at its top; the Settings scroll probe reaches the foot of every section without a snap. Question for the owner: was the "snap" the spring at the foot? "bug: i tried scrolling to the bottom, it glitches and snaps up" (the owner, 7 Dec, 19:25, Settings › Writing,
     dark, a narrow pane, scrolled to Voice notes with the ticks of the page's minimap down the right). Scrolling to the
@@ -400,6 +405,7 @@ work) · **needs your OK** · **on ice**.
     its foot, narrow and wide, and fails on any frame that steps back up. Fixed on the way: a section picked mid-glide
     set the scroll by hand under the smooth scrolling, which carried the new section on to where the old one was going
     (Settings and What Haligtree can do now jump through it).
+    **10 Dec (h3), nothing changed:** best reading: the "snap" is the app's overscroll spring at the foot (the page stretches past its end and springs back). Notes still scroll through Lenis (ui.tsx useSmoothScroll); no new evidence of a step back, so no change.
 
 35. Two sidebars in the writing-focused look (the owner, 7 Dec, 19:30, three shots: the sidebar's tree with
     agentic-work's seven notes, and beside it the folder's list pane with the same seven): "under the notes focused
@@ -411,6 +417,7 @@ work) · **needs your OK** · **on ice**.
     ⋯ (sort), ⌘-click to pick several in the tree, or "Show as a list" in a folder's menu for a whole-pane list. The
     other sidebar look (pages and places, no notes tree) keeps the list pane: there it is the only list. This also
     settles item 33's first point (a tab named for a note over a folder's list).
+    **Partly done 10 Dec (h3):** with item 85 the tree no longer opens the list pane: a folder pressed there folds, a note opens straight in the pane, and "Show as a list" in a folder's menu (or ⌘-click) opens the whole-pane list. Not built, waiting for the owner's yes (a cut): taking the list pane away in the writing-focused look altogether, and moving dates, tags, thumbnails, sort and picking several into the tree's rows and its ⋯.
 
 36. "updating the taste files you have been neglecting" (the owner, 7 Dec). Claude's job, not a helper's. The files:
     `~/.claude/skills/app-playbook/taste.md` and `mistakes.md`, `playbook/reference/look.md` and `interaction.md`, and
@@ -704,11 +711,13 @@ work) · **needs your OK** · **on ice**.
     "87", ↓: jump to the bookmarked page) does not appear in place: it flies in from elsewhere as the book opens. It
     should be in its place from the first frame, or fade in there; never travel. Read 50 ms frames of a PDF opening with
     a bookmark, light and dark, and sweep the PDF's other floating pills (page number, ↑ to top) for the same.
+    **Fixed 10 Dec (h3), not seen in frames:** the out-of-sight pill (pdf/ribbon.tsx) was shown on its first measure; opening a book moves the pages' box and the desk beside them for a few frames, so it showed and moved. It is now shown only once its place has held for 160 ms (`data-ready`), then fades in where it stays. A frame read of a real PDF opening with a ribbon was not made (no PDF with a ribbon in the sandbox), so the lead should look at one. The other pills in the reader (page, ↑ top) were not changed.
 
 79. "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
     Files › Reading's "Continue reading", and Home's: once the row turns into the curved cover carousel, a force click on
     a cover no longer does what a force click does on the plain row (Look Up / quick look). Make force click work the same
     on every carousel cover, on both pages.
+    **Done 10 Dec (h3):** the moving carousel's covers carried no mark a force click could read (the plain row's covers carry `data-drag-open`); the carousel now says which book is under the pointer (`data-force-open`) and answers the force click's own click by opening that book over the page, its release then opening nothing more. Home and Files › Reading both draw it from ReadingRow. Not tried on a trackpad (no way to press hard from a probe).
 
 80. "add a toggle for those that want to disable the pdf seeking func" (the owner, 8 Dec). A book's Details panel shows
     the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
@@ -719,6 +728,7 @@ work) · **needs your OK** · **on ice**.
     file", same size, same grey, centred, with a wide gap. The title should lead (larger, darker, the app's title weight)
     and the place in the book follow, smaller and muted, close under it. Also "p. C": the book's own page label (a cover
     or front page) shown as if a page number; say it in words or leave it out.
+    **Done 10 Dec (h3):** the carousel's caption (flex-carousel.tsx): the title is the app's title size, weight and ink, the place in the book sits close under it, smaller and muted. "p. C" (a cover's own mark) is no longer shown as a page: pageParts and pageAndCount keep digits and small roman numbers only, so it reads "p. 1 of 895".
 
 82. **Done 9 Dec** (6291bfd60): a page's count is a plain number, an off one struck through; the popover is wider so names show whole. The top island cut off under the header as it scrolls was not found in the code: needs frames. "i dont think these 2 work well together, something feels broken" (the owner, 8 Dec, 23:28, "Customize sidebar"
     popover). Each row carries two grey boxes side by side: the G + letter keycaps and a faded count pill ("4", "5", "45",
@@ -743,6 +753,7 @@ work) · **needs your OK** · **on ice**.
     notes tree, a click on a folder folds it open or shut, as Obsidian's does, and opens nothing in the main window; a
     note clicked there opens in the pane. The folder's own page stays reachable (its ⋯ menu or a ⌘-click), never by a
     plain click.
+    **Done 10 Dec (h3):** in the sidebar's notes tree (WritingFolders) a plain press on a folder folds it open or shut and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. An empty folder does nothing on a press (its "+" adds a page). qa/folders.mjs now ⌘-clicks where it opened a folder's page and checks the fold. Not changed: the folder rows on Writing's own page (there a press still opens the folder, being the list).
 
 86. **Done 9 Dec** (db270503b, c14438ae9, 556d35f85): folding is one motion; the tree lines fold with the rows in the same frame. "collapsing and uncollapsing a task with sub tasks looks terrible, and its almost like the skeleton ribs are left
     behind" (the owner, 8 Dec, 23:46, four frames of "haligtree polish", 0/8, in Today, dark). Folding: the subtasks
@@ -825,6 +836,7 @@ work) · **needs your OK** · **on ice**.
     The popover is about twice the height it needs: tall quick-pick tiles, day cells about 46 px apart, wide margins.
     Make it menu-tight: the quick picks one compact row, the calendar's days at menu-row size, the margins a menu's,
     the same in every place this picker opens (row chip, task pane, right-click "Date").
+    **Done 10 Dec (h3):** the date picker's calendar is at a menu's size (days 28px, weeks 2px apart, caption 6px over them), the quick picks are 36px tiles, the panel's padding 6px. One component serves the row chip, the task pane and the right-click "Date", so all three changed.
 
 98. A design language file (the owner, 9 Dec: "we need to create a comprehensive design language file, so that you do less
     guessing when creating new uis. a lot of the ui already on haligtree is all you need to reference for the most part

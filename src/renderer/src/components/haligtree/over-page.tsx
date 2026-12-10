@@ -267,8 +267,8 @@ export function OverPage({ nameOf, openMain }: {
       forced = false
       const bare = event.button === 0 && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
       down = bare ? rowThing(event.target) : null
-      card = bare && !down && event.target instanceof Element ? event.target.closest<HTMLElement>('[data-drag-open]') : null
-      if (card && !fitsOver(card.dataset.dragOpen?.split(':')[0] ?? '')) card = null
+      card = bare && !down && event.target instanceof Element ? event.target.closest<HTMLElement>('[data-drag-open], [data-force-open]') : null
+      if (card && !fitsOver((card.dataset.dragOpen ?? card.dataset.forceOpen)?.split(':')[0] ?? '')) card = null
       if (!!(down || card) !== claimed) window.api.claimForce?.((claimed = !!(down || card)))
     }
     const eat = (event: MouseEvent): void => {

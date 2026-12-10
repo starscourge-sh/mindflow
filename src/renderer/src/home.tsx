@@ -2475,7 +2475,7 @@ export function Home(): React.JSX.Element {
   ]
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
-    <div data-ribbon data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
+    <div data-ribbon data-menu-room data-row-drop="ribbon" aria-hidden={ribbonOpen ? undefined : true}
       className={`flex shrink-0 flex-col items-center overflow-x-hidden overflow-y-auto rounded-lg transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${ribbonOpen ? 'w-11' : 'w-0'}`}>
       <div className={`flex w-11 shrink-0 flex-col items-center pb-3 ${rowsLead ? 'pt-1' : favoritesLead ? 'pt-2.5' : 'pt-3'}`}>
         {/* Dragged as icons, as a Dock's are: the one carried lifts, the others glide apart (sortable.tsx `icons`). */}
@@ -2940,7 +2940,10 @@ export function Home(): React.JSX.Element {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MoreBelow target={sideList} foot={4} />
         {/* A place carried from the ribbon or the top is let go here to become a row (place-homes.tsx homePlaces). */}
-        <div ref={sideList} {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
+        {/* The sidebar's own menu on all its empty space, in every layout (the owner, 7 Dec: "why the heck cant i right click on the side bar"):
+            a row or heading still gives its own, being nearer. `data-menu-room`: the whole list is not shaded while it is open. */}
+        <RowMenu list items={spaceMenu}>
+        <div ref={sideList} data-menu-room {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
           // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
           // emptied; over a fade that ran to the edge the row under it stayed half inked, cut in two ("Quest↓s", 3 Dec).
           className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg px-2 pt-1 pb-3 transition-colors duration-150 data-[drop-hot]:bg-accent/40`}>
@@ -2985,19 +2988,6 @@ export function Home(): React.JSX.Element {
                 { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
               ]
             }
-            // The open note, under the folder it lives in, for as long as it is the one in front: not a file tree, only this one row.
-            const NoteIcon = noteNow?.name.icon
-            const noteRow = noteNow && NoteIcon && (
-              <RowMenu key="note-row" items={fullMenu(noteNow.type, noteNow.id, () => open(noteNow.type, noteNow.id)) ?? []}>
-                <button type="button" data-side-row data-side-note={noteNow.id} aria-current="page" data-private={noteNow.name.private ? '' : undefined} title={noteNow.name.private ? undefined : noteNow.name.title || undefined} onClick={() => open(noteNow.type, noteNow.id)}
-                  className="flex w-full min-w-0 items-start gap-2 rounded-md py-1 pr-2 pl-2 text-foreground">
-                  {/* A long title goes on to a second line, as a folder's name does, rather than being cut; the icon stays on its first. */}
-                  <span className="flex h-[1lh] w-4 shrink-0 items-center justify-center"><NoteIcon className="size-3.5 shrink-0" style={{ color: noteNow.name.tint }} /></span>
-                  {/* Its weight is the rows' around it, as Recent's lit row's is: the highlight says it is the one open. */}
-                  <span className="private-text min-w-0 flex-1 text-left truncate">{noteNow.name.title}</span>
-                </button>
-              </RowMenu>
-            )
             // A row glides when moved, but the copy left showing under a folded
             // group's heading does not share its name: while the group shuts, the row
             // is in both places, and a shared name made it fly up and drop back in.
@@ -3037,7 +3027,7 @@ export function Home(): React.JSX.Element {
               {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
               {list === 'article' && !narrow && (
                 <div data-own-press="">
-                  <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteRow={keptFolder && light.startsWith('kept:') ? noteRow : undefined}
+                  <WritingFolders open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteLit={!!keptFolder && light.startsWith('kept:')}
                     here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
                     onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
                 </div>
@@ -3046,7 +3036,7 @@ export function Home(): React.JSX.Element {
                 // Its own drags, not the row's: a folder pressed on is not Writing carried away (lib/own-press.ts). The
                 // press is not stopped: every open popover hears it, so a folder's icon picker shuts when another is pressed.
                 <div data-own-press="">
-                  <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} noteRow={light.startsWith('note:') && noteList === list ? noteRow : undefined} shown={shownIn(list, folders)}
+                  <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} shown={shownIn(list, folders)}
                     onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'article' ? addPage : undefined} />
                   {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
                   {pages.length > 0 && (
@@ -3066,7 +3056,7 @@ export function Home(): React.JSX.Element {
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
                 <RowMenu key={section.id} list items={spaceMenu}>
-                  <div data-side-tab-tree={section.id} data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
+                  <div data-side-tab-tree={section.id} data-menu-room data-writing-drop="" data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className="flex min-h-24 flex-1 flex-col rounded-md pb-6 transition-colors duration-80 data-[drop-hot]:bg-accent/40 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)]">
                     {tree}
                   </div>
@@ -3518,6 +3508,7 @@ export function Home(): React.JSX.Element {
         </TooltipProvider>
 
         </div>
+        </RowMenu>
         </div>
         </div>
         {/* Where a corner card lands (a milestone), Arc's way: at the sidebar's foot, the list above it giving up the
