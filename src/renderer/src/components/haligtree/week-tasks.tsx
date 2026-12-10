@@ -50,7 +50,7 @@ export function WeekTasks({ monday, onOpen }: { monday: string; onOpen?: (type: 
                   <Check className={`size-2.5 transition-opacity ${ticking(task.id) ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
                 </button>
                 <button type="button" onClick={() => onOpen?.('task', task.id)} className="min-w-0 flex-1 text-left">
-                  <span className="private-text flex items-center gap-1.5 text-[0.9375rem] text-foreground"><span data-task-title className={ticking(task.id) ? 'mf-strike' : undefined}>{taskName(task.title).text}</span><Tags tags={taskName(task.title).tags} /></span>
+                  <span className="private-text flex items-center gap-1.5 text-[0.9375rem] text-foreground"><span data-task-title><span className={ticking(task.id) ? 'mf-strike' : undefined}>{taskName(task.title).text}</span></span><Tags tags={taskName(task.title).tags} /></span>
                   <span data-task-meta className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground"><TaskWhen task={task} /><RepeatMark task={task} /><TaskSpent task={task} time={time} /></span>
                 </button>
               </li>

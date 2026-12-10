@@ -81,20 +81,17 @@ export function ScreenGlow(): React.JSX.Element | null {
   // Motion obeys Settings here too: no fade when it is off.
   useAppearance()
   const [glow, setGlow] = useState<{ tone: string; key: number; rounded: boolean } | null>(null)
-  // A break's sparks, at the pill's ring, drawn here over the whole screen so they fly out past the pill.
-  const [sparks, setSparks] = useState<{ x: number; y: number; key: number } | null>(null)
   // A goal reached (main: haligtree:goal-made): confetti over the screen until it has fallen, then the window is put away.
   const [confetti, setConfetti] = useState<number | null>(null)
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
-    return window.api.onGlow((tone, at, rounded) => (tone === 'break' ? at && !still() && setSparks({ ...at, key: Date.now() }) : tone === 'confetti' ? setConfetti(Date.now()) : setGlow({ tone, key: Date.now(), rounded: !!rounded })))
+    return window.api.onGlow((tone, rounded) => (tone === 'confetti' ? setConfetti(Date.now()) : setGlow({ tone, key: Date.now(), rounded: !!rounded })))
   }, [])
   return (
     <>
       {/* On a Mac's own screen, set in from the edge and rounded as its corners are, so no corner cuts the light off. */}
       {glow && <div key={glow.key} aria-hidden data-rounded={glow.rounded || undefined} className={`mf-glow mf-glow-${glow.tone}`} />}
-      {sparks && <><style>{BREAK_CSS}</style><Sparks key={sparks.key} x={sparks.x} y={sparks.y} /></>}
       {confetti && <Confetti key={confetti} onOver={() => (setConfetti(null), window.api.glowOver())} />}
     </>
   )
@@ -876,16 +873,14 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     ? haligtree.startRounds(focus.goal, { rounds: rounds.rounds, workMs: rounds.workMs, breakMs: rounds.breakMs, longMs: rounds.longMs })
     : haligtree.startTimer(focus.goal, (focus.plannedMs ?? 0) - (focus.extendedMs ?? 0))).then(() => (chime('anew'), glowScreen('done')))
   // --- a break arriving: a moment of its own, then calm. The pill springs a
-  // little, the cup pops into the ring with its steam starting, and a small
-  // burst of sparks leaves the ring. Once each time a break begins; nothing
+  // little and the cup pops into the ring with its steam starting. No sparks:
+  // they cheered the break. Once each time a break begins; nothing
   // moves with Motion off or Reduce motion (the colours still change).
   const [arrived, setArrived] = useState(0)
   const island = useRef<HTMLDivElement>(null)
   useEffect(() => void (onBreak && !over && setArrived((n) => n + 1)), [onBreak, focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!arrived || calm) return
-    // The sparks: on the screen's own glow layer, so they leave the pill rather than being clipped by it.
-    if (alive) glowScreen('break')
     const bounce = shell.current?.animate(
       // One swell and back, on the app's own curve: never past where it rests, never a second wobble.
       [{ transform: 'scale(1)' }, { transform: 'scale(1.035)', offset: 0.4 }, { transform: 'scale(1)' }],
@@ -1469,7 +1464,14 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 Paused, it steps out: "Paused" needs the room, and the goal keeps its words. */}
             {/* A chip on the pill (+10 min, Go again) takes the track's room: the track gives way, never the goal,
                 which was cut to its first letter beside both (3 Dec, "r…"). The ring still shows how far along it is. */}
-            {bubble !== 'circle' && !paused && !chipDue && (
+            {bubble === 'saber' && !paused && !chipDue && (
+              // The lightsaber: its blade out as far as the session has gone, full at time up. A press goes through it to
+              // the bubble (its hum is for the app's own bars), and it is silent here: the end has its own sound.
+              <span className="pointer-events-none shrink-0">
+                <ProgressBar as="saber" silent value={share === null ? 0 : over ? 1 : share} label="The session so far" thick={3} duration={0} className="w-[64px]" />
+              </span>
+            )}
+            {bubble !== 'circle' && bubble !== 'saber' && !paused && !chipDue && (
               <span className={`shrink-0 ${(over && !along) ? 'mf-bubble-still' : alive ? 'mf-bubble-run' : ''} ${over && along && alive ? 'mf-bubble-cheer' : ''}`}>
                 <ProgressBar as="dino" value={along ? (over ? 1 : share!) : 0} label="The session so far" duration={0} className={along ? 'w-[64px]' : 'w-[44px]'} />
               </span>
@@ -1948,7 +1950,6 @@ const BREAK_CSS = `@keyframes mf-break-breath { 0%, 100% { transform: translateX
 @keyframes mf-steam { 0% { transform: translateY(1.2px); opacity: 0 } 35% { opacity: .9 } 100% { transform: translateY(-1.8px); opacity: 0 } }
 @keyframes mf-break-line { from { opacity: 0; transform: translateY(5px) } to { opacity: 1; transform: none } }
 @keyframes mf-cup-pop { 0% { transform: scale(.2) translateY(2px); opacity: 0 } 60% { opacity: 1 } 100% { transform: none } }
-@keyframes mf-spark { 0% { transform: translate(0, 0) scale(.4); opacity: 0 } 10% { opacity: 1 } 70% { opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(.9) rotate(var(--turn)); opacity: 0 } }
 @keyframes mf-notch-breath { 0%, 100% { opacity: .55; transform: scaleX(.9) } 50% { opacity: 1; transform: scaleX(1.06) } }`
 function BreakSurface({ light, style, moving }: { light: boolean; style: Style; moving: boolean }): React.JSX.Element {
   const glow = light ? 'rgb(255 255 255 / 0.75)' : 'color-mix(in oklab, var(--mf-spark-mint) 28%, transparent)'
@@ -2019,38 +2020,4 @@ function BreakLine({ first, still }: { first: string; still: boolean }): React.J
     return () => (clearTimeout(soon), clearInterval(turn))
   }, [first, still])
   return <span key={line} data-break-line className="block truncate" style={still ? undefined : { animation: 'mf-break-line 420ms var(--mf-ease)' }}>{line}</span>
-}
-
-/**
- * A break's arrival: a dozen small sparks out of the ring, mint and warm
- * light, a few of them tiny stars, flying out and fading in under a second.
- * Played once, then gone; never with Motion off.
- */
-const SPARK_INKS = ['var(--mf-spark-mint)', 'var(--mf-spark-gold)', 'var(--mf-spark-coral)', 'var(--mf-spark-blue)']
-export function Sparks({ x, y }: { x: number; y: number }): React.JSX.Element | null {
-  const [gone, setGone] = useState(false)
-  useEffect(() => {
-    const done = setTimeout(() => setGone(true), 1400)
-    return () => clearTimeout(done)
-  }, [])
-  if (gone) return null
-  return (
-    <span aria-hidden data-sparks className="pointer-events-none absolute z-20" style={{ left: x, top: y }}>
-      {Array.from({ length: 22 }, (_, index) => {
-        const angle = (index / 22) * Math.PI * 2 + (index % 2 ? 0.22 : -0.12)
-        const reach = 46 + (index % 4) * 22
-        const star = index % 3 === 0
-        return (
-          <span key={index} className="absolute block" style={{
-            left: star ? -8 : -4, top: star ? -8 : -4, width: star ? 16 : 8, height: star ? 16 : 8,
-            borderRadius: star ? 0 : 999, background: SPARK_INKS[index % SPARK_INKS.length],
-            clipPath: star ? 'polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%)' : undefined,
-            ['--dx' as string]: `${Math.cos(angle) * reach * 1.25}px`, ['--dy' as string]: `${Math.sin(angle) * reach}px`, ['--turn' as string]: `${star ? 120 : 0}deg`,
-            boxShadow: star ? undefined : '0 0 6px 1px color-mix(in oklab, currentColor 40%, transparent)', color: SPARK_INKS[index % SPARK_INKS.length],
-            animation: `mf-spark ${900 + (index % 3) * 120}ms cubic-bezier(0.42, 0, 0.58, 1) ${(index % 4) * 30}ms both`
-          } as CSSProperties} />
-        )
-      })}
-    </span>
-  )
 }

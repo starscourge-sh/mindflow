@@ -1376,16 +1376,16 @@ function makeGlow(): BrowserWindow {
   load(glow, '?view=glow')
   return glow
 }
-function showGlow(tone: string, at?: { x: number; y: number }): void {
+function showGlow(tone: string): void {
   const win = makeGlow()
-  // The screen you are on: where the pointer is (for a spark burst, the screen it starts on).
-  const display = at ? screen.getDisplayNearestPoint(at) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  // The screen you are on: where the pointer is.
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   win.setBounds(display.bounds)
   win.showInactive()
   // A Mac's own screen has rounded corners (and a notch): the light follows them rather than being cut off there.
   const rounded = display.internal || !!process.env.HALIGTREE_QA_NOTCH
-  if (win.webContents.isLoading()) glowWaiting = at ? null : { tone, rounded }
-  else win.webContents.send('glow', tone, at && { x: at.x - display.bounds.x, y: at.y - display.bounds.y }, rounded)
+  if (win.webContents.isLoading()) glowWaiting = { tone, rounded }
+  else win.webContents.send('glow', tone, rounded)
   clearTimeout(glowHide)
   // Confetti runs its own length: the page says when it has fallen (glow:over) and the window is put away then.
   if (tone !== 'confetti') glowHide = setTimeout(() => glow?.hide(), 2200)
@@ -6655,17 +6655,7 @@ app.whenReady().then(() => {
   // Started again so a permission turned on since is live: the same book, sandbox or not.
   ipcMain.on('app:restart', () => (SANDBOX ? relaunch('sandbox') : restartNow()))
   // The end of a session or timer, said around the edge of the screen.
-  ipcMain.on('glow', (_event, tone: unknown) => (tone === 'break' ? breakSparks() : showGlow(tone === 'cancel' ? 'cancel' : 'done')))
-  // A break arriving: its sparks burst from the pill's ring on the glow's full-screen layer, so they fly out past the pill.
-  const breakSparks = (): void => {
-    if (!focusPill || focusPill.isDestroyed() || !focusPill.isVisible()) return
-    const tucked = notchScreen()
-    // Test runs park the pill off screen: there, where it would have been.
-    const { workArea, bounds } = tucked?.display ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    const at = process.env.HALIGTREE_QA_AWAY ? { x: bounds.x + Math.round(bounds.width / 2) - 170, y: tucked ? bounds.y : workArea.y + 6 } : focusPill.getBounds()
-    // The ring: 8px in from the pill's left (the window is 16px wider), 19px further, centred in the band.
-    showGlow('break', { x: at.x + 8 + (tucked ? 23 : 19), y: at.y + (tucked ? Math.round(tucked.height / 2) : 8 + 21) })
-  }
+  ipcMain.on('glow', (_event, tone: unknown) => showGlow(tone === 'cancel' ? 'cancel' : 'done'))
   powerMonitor.on('lock-screen', () => void (screenLocked = true))
   powerMonitor.on('unlock-screen', () => void (screenLocked = false))
   // The nudge card: what it was told before it could listen, its height as its cards change, and gone once empty.

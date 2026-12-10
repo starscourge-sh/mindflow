@@ -238,7 +238,7 @@ export function LoopBar({ style }: { style: BarStyle }): React.JSX.Element {
   }, [moving, round])
   return (
     <motion.span key={round} data-loop-bar={style} className="block w-full" initial={moving && round ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] as const }}>
-      <ProgressBar as={style} silent value={at} label={`${style} sample`} thick={3} fill="var(--primary)" blade="var(--tt-color-text-green)" />
+      <ProgressBar as={style} silent value={at} label={`${style} sample`} thick={3} fill="var(--primary)" />
     </motion.span>
   )
 }
@@ -259,7 +259,7 @@ export const barChoices = [
  * (stronger under the pointer, as it is).
  */
 export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
-  kind?: 'circle' | 'runner' | 'progress'
+  kind?: 'circle' | 'runner' | 'progress' | 'saber'
   gleam?: boolean
   smoke?: boolean
   count?: number | null
@@ -285,7 +285,11 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
       {gleam && shine > 0 && <Gleam key={shine} light={light} />}
       <Ring share={count !== null ? 0 : kind === 'circle' ? 0.62 : 0.62} over={false} paused={false} />
       <span className="min-w-0 flex-1 truncate font-medium">{goal}</span>
-      {kind !== 'circle' && count === null && (
+      {kind === 'saber' && count === null && (
+        // Its blade filling on a loop, as the real one does with the session's time.
+        <span className="pointer-events-none w-[52px] shrink-0"><LoopBar style="saber" /></span>
+      )}
+      {kind !== 'circle' && kind !== 'saber' && count === null && (
         <span className={`shrink-0 ${moving ? 'mf-bubble-run' : 'mf-bubble-still'}`}>
           <ProgressBar as="dino" silent value={kind === 'progress' ? 0.62 : 0} label="Sample" duration={0} className={kind === 'progress' ? 'w-[52px]' : 'w-[34px]'} />
         </span>
@@ -306,8 +310,9 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
 export const bubbleChoices = [
   { id: 'circle', label: 'Circle' },
   { id: 'runner', label: 'Runner' },
-  { id: 'progress', label: 'Runner as progress' }
-].map((one) => ({ ...one, show: <span className="absolute inset-0 flex items-center px-2"><MiniBubble kind={one.id as 'circle'} goal={one.id === 'circle' ? 'Essay' : ''} className="w-full" /></span> }))
+  { id: 'progress', label: 'Runner as progress' },
+  { id: 'saber', label: 'Lightsaber' }
+].map((one) => ({ ...one, show: <span className="absolute inset-0 flex items-center px-2"><MiniBubble kind={one.id as 'circle'} goal={one.id === 'circle' || one.id === 'saber' ? 'Essay' : ''} className="w-full" /></span> }))
 
 /**
  * The count in, played on asking: 5, 4, 3, 2, 1 with a tick each (heard with

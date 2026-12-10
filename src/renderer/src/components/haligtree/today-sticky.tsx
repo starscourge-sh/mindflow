@@ -18,7 +18,7 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { doneOnToday, kidsOpen, onToday, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
+import { doneOnToday, kidsOpen, onToday, spanOf, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
@@ -97,7 +97,8 @@ export function TodaySticky(): React.JSX.Element {
   const today = dayKey(now)
   const all = tasks ?? []
   // Only what is for today: late ones are not mixed in, but counted on one quiet line under the list that opens them.
-  const isLate = (task: Task): boolean => (dueDay(task) ?? today) < today
+  // A task over days is late once its last day is gone, never while it still runs.
+  const isLate = (task: Task): boolean => (spanOf(task)?.last ?? dueDay(task) ?? today) < today
   const doneToday = all.filter((task) => doneOnToday(task))
   const byId = new Map(doneToday.map((task) => [task.id, task]))
   // A tick made today, that is: one from yesterday fades with the rest.

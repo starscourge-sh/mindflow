@@ -400,7 +400,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
         // Read while the pointer rests on it: the click then opens it on its words in the same frame.
         onPointerEnter={() => readAhead('task', [task.id])} onClick={(event) => act.current.several.click(event, task.id) || act.current.onOpen(task.id)}>
         <p className="flex items-center gap-1.5">
-          <span data-task-title className={`truncate ${ticking ? 'mf-strike' : ''}`}>{taskName(task.title).text}</span>
+          <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : undefined}>{taskName(task.title).text}</span></span>
           <Tags tags={taskName(task.title).tags} />
         </p>
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

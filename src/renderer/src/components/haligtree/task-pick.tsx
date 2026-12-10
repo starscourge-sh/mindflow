@@ -6,7 +6,7 @@ import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
 import { binItem, moveToBin } from '@/lib/to-bin'
-import { toNoteItem, toFolderItem } from '@/lib/tasks'
+import { toNoteItem, toFolderItem, kidsSaid } from '@/lib/tasks'
 import { askProject, groupTasks, ungroupTasks } from '@/lib/projects'
 import { manyTaskItems } from './late-tasks'
 import { num } from '../../../../main/dates'
@@ -76,20 +76,20 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
 
   const picked = (): Task[] => shown.filter((task) => live.includes(task.id))
   // One notice for the lot, its sound, and an undo that puts each back as it was.
-  const all = async <T,>(work: (task: Task) => Promise<T>, undo: (task: Task, was: T) => unknown, said: (n: number) => string, cue: Cue): Promise<void> => {
+  const all = async <T,>(work: (task: Task) => Promise<T>, undo: (task: Task, was: T) => unknown, said: (n: number, was: T[]) => string, cue: Cue): Promise<void> => {
     const tasks = picked()
     if (!tasks.length) return
     setChosen([])
     const was = await Promise.all(tasks.map(work))
     chime(cue)
-    toast(said(tasks.length), () => void Promise.all(tasks.map((task, at) => undo(task, was[at]))))
+    toast(said(tasks.length, was), () => void Promise.all(tasks.map((task, at) => undo(task, was[at]))))
   }
   const done = (): Promise<void> => all((task) => haligtree.doneTask(task.id), (task, was) => haligtree.undoneTask(task.id, was), (n) => (n === 1 ? 'Done' : `${num(n)} done`), 'done')
   const move = (days: number): Promise<void> =>
     all(
       (task) => haligtree.saveTask(task.id, { due: shiftTo(days, task.dueAt) }).then((before) => ({ due: task.dueAt, plan: task.planFor, ...(before === true ? {} : before) })),
       (task, was) => haligtree.saveTask(task.id, was),
-      (n) => `${n === 1 ? 'Moved' : `Moved ${num(n)}`} to ${whenInLine(shiftTo(days), true)}`,
+      (n, was) => kidsSaid(`${n === 1 ? 'Moved' : `Moved ${num(n)}`} to ${whenInLine(shiftTo(days), true)}`, ...was),
       'move'
     )
 

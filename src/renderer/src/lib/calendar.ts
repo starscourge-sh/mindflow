@@ -1,6 +1,6 @@
 import { guarded, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
-import { atOn, makeTask, repeatAlone, timeAlone } from './tasks'
+import { atOn, makeTask, repeatAlone, timeAlone, kidsSaid } from './tasks'
 import { useLive, haligtree, whenInLine, type Task } from './haligtree'
 import { dayjs, dayKey } from '../../../main/dates'
 
@@ -44,7 +44,7 @@ export function moveToDay(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'
   const was = { due: task.dueAt, plan: task.planFor }
   void haligtree.saveTask(task.id, { due: to }).then((before) => {
     chime('tap')
-    toast(`Moved to ${whenInLine(to, !task.dueAt || !!task.allDay)}`, guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
+    toast(kidsSaid(`Moved to ${whenInLine(to, !task.dueAt || !!task.allDay)}`, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
 
@@ -92,7 +92,7 @@ export function placeTask(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'estimate
   if (was.due === to.due && was.allDay === to.allDay && was.estimate === to.estimate) return chime('stay')
   void haligtree.saveTask(task.id, to).then((before) => {
     chime('tap')
-    toast(said, guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }).then(() => chime('undo'))))
+    toast(kidsSaid(said, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }).then(() => chime('undo'))))
   })
 }
 

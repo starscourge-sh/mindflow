@@ -351,6 +351,7 @@ work) · **needs your OK** · **on ice**.
     and a person's letter (the "R" before "Claude Learning Note") pushes that row's title right of the others. "This is
     common": sweep every list row with a tile (Writing, folders, the Inbox, Gems, Recent, search, the box's lists),
     measure tile size, gap, and the words' centre against the tile, in numbers, and make them one.
+    DONE 10 Dec (h2): every list row with a tile is 38 px, gap 11 px, title left edge the same on every row, words centred on the tile within 1 px (measured on Inbox, Recent, Gems, Writing articles). A person's letter is now a small badge on the tile corner, so it no longer pushes a title right. Other tile rows (archive, kept groups, branches, side folders) not re-measured.
 
 27. "how does clicking 'reschedule' affect multi day tasks, i suspect a bug" (the owner, 7 Dec, 15:26, Tasks › Today with
     "clean out raycast notes, Day 2 of 2" and "hyperbolic chamber, Day 1 of 5" on the week strip, and "Overdue 20 ·
@@ -364,6 +365,7 @@ work) · **needs your OK** · **on ice**.
       its length (both days move together), and "Undo" put both back.
     Sweep: every other way a task is moved (drag on the Calendar, the date picker's Today/Tomorrow, "Spread over the
     next 3 days", the box) for the same two faults.
+    DONE 10 Dec (h2): “Reschedule” moves a multi-day task as a whole: its last day and its open subtasks move with it, and a running task never sits before today. Undo puts the task, its last day and its subtasks back.
 
 28. "why does the apple version have a better roundedness, yours almost seems like its got sharp edges before it starts
     curving" (the owner, 7 Dec, 15:48: the focus pill above macOS's own volume pill). Why: CSS rounds a corner with a
@@ -391,6 +393,7 @@ work) · **needs your OK** · **on ice**.
     for the block". Read as the person does, it cheers the break, and it fires every block, so it is noise, not reward.
     Cut it (a cut-the-fat case); a block's end is marked by the pill turning to the break and its sound alone. Keep the
     confetti only for a goal reached, which is rare and earned.
+    DONE 10 Dec (h2): “Take a break” no longer plays confetti; the glow is the plain done or cancel light.
 
 31. "the session pills dont have an option to close the task if the task has been completed though the session. i
     understand that maybe itll be a couple of sessions before completion so maybe we shouldnt put it all up in peoples
@@ -398,6 +401,7 @@ work) · **needs your OK** · **on ice**.
     at its end only, inside the one end screen of item 29, a quiet "Finished it" check beside the task's name (unticked
     by default, so "Done" alone keeps the task open for the next session). Also "Finished it" in the pill's right-click
     menu any time, for the person who knows mid-block. Ticking it closes the task with its sound, and "Undo" in the notice.
+    NOT DONE 10 Dec (h2): needs the owner, together with item 29 (what finishing a session should do to the task).
 
 32. DONE 7 Dec (⌘K searches inside quick capture, ↵ opens the note there; qa/box-any-note.mjs). Any note, in the small window (the owner, 7 Dec, 19:00, with a shot of Raycast Notes' own note finder): "one of
     the driving reasons that started me building hali is that i really loved obsidian and raycast but i hated that it
@@ -487,6 +491,7 @@ work) · **needs your OK** · **on ice**.
     middle: the name as an inline run with a line drawn per line (`box-decoration-break: clone`, a background line
     grown left to right), so one line or three strike alike. Sweep every `.mf-strike` (Tasks, Home, the Week, quick
     capture's Today, the sticky, the Journal's done tasks).
+    DONE 10 Dec (h2): the strike is a per-line gradient line (box-decoration-break: clone), so a name on two lines gets two clean strokes that draw in. Read frame by frame.
 40. From the 7 Dec oversight review: each list numbers its own rows (0, 1, 2...), so tasks placed in different lists
     share numbers and interleave when they meet on Today. Item 38's tie-break keeps a tick from moving anything, but
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
@@ -520,6 +525,7 @@ work) · **needs your OK** · **on ice**.
     the others with its live sample; check it running, on a break and at time up, light and dark.
     (Also seen in the same shot, smaller: on Goals the saber's colour differs per goal and from Settings' sample;
     "Further off" goals draw no bar; "Log progress" is a button on cards and an underlined link in rows.)
+    PART DONE 10 Dec (h2): the session bubble has a Lightsaber (pill and Settings sample, running and at time up). Goals “Further off” bar and “Log progress” consistency not touched.
 
 45. "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
     requests from woday comments https://www.woday.app/roadmap" under "solo founder playbook prep"). One subtask shows
@@ -527,6 +533,7 @@ work) · **needs your OK** · **on ice**.
     as a chip ("Solt Wagner (@soltwa...") in its small line. A third look in the same view: the task's own X link is a
     big card with a picture. Every link in a task or subtask name drawn one way (the chip, its page's name, never the
     raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
+    PART DONE 10 Dec (h2): a link typed into a task name shows as a link row, the same way everywhere. The task page's card look is not changed.
 
 46. **Done 9 Dec** (5162270d2): a ticked subtask goes and stays gone. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
     pops back in" (the owner, 7 Dec, 22:58, Today, Sort: Your order, ticked hidden, subtasks of "solo founder playbook
@@ -798,6 +805,7 @@ work) · **needs your OK** · **on ice**.
     list ends at the "31 Dec 1" heading, greyed under the bottom fade and the tab bar, and will not scroll to show its
     one task. The page's height stops short: the last group must scroll fully clear of the fade and the tab bar, as
     every list's foot does. Sweep Today, Later, Routines, All and Projects, and short windows, for the same.
+    ALREADY FIXED (commit 61408ebb6, 9 Dec); re-measured 10 Dec (h2): on every tab at 600 and 900 px high the last task ends clear above the floating tab bar.
 
 88. Subtasks move with their parent (the owner, 8 Dec, 23:51: "do we need clean way of understanding what to do when a
     parent task is moved but subtasks have a different date?"; on the rule below: "im happy with that, add to list").
@@ -810,6 +818,7 @@ work) · **needs your OK** · **on ice**.
     Every way a parent moves follows it: the When menu, drag on the week strip, typed dates, carry-over at midnight.
     Also check: in the owner's third frame the parent still read "Day 1 of 2" after the When menu offered "Tomorrow";
     find out whether a move of a spanning task silently did nothing.
+    DONE 10 Dec (h2): see 27. Subtasks move with the parent and are clamped only in parent moves; Undo restores them.
 
 89. **Done 9 Dec** (d557ddf20): a subtask being added is drawn as one more subtask. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
     "hyperbolic chamber" 0/4). The new-subtask field sits inside the parent's lit box, above the existing subtasks, off
@@ -842,6 +851,7 @@ work) · **needs your OK** · **on ice**.
     haligtree.ts, the `tasks` query, unless Settings' showSnoozed), and the box that shows them ("Also show what is
     hidden until a later day", SnoozedChip) appears only in the notes list. Wanted: All always lists hidden tasks, each
     marked "Hidden until …" (the quiet margin note rows already have); and Tasks gets the same box for its other tabs.
+    DONE 10 Dec (h2): All lists hidden tasks, marked “Hidden until”; Today, Upcoming and Later leave them out and offer the box.
 
 94. "add to list, i wont list them all, but it seems to be lacking recent tasks features" (the owner, 9 Dec, 00:16, a card in
     the Eisenhower matrix: "extract feature requests from woday comments https://www.woday.app/roadmap", High, Today).

@@ -270,6 +270,7 @@ Everything below is on main (no side branches held back except the list toolbar)
 
 ## Known failures
 
+- `qa/run-one.sh` makes its seed with `qa/make-seed.mjs`, which now sits in `qa/archive/`; in a fresh worktree the seed step fails. Copy `qa/local.noindex/seed` from the main checkout, or move the script back.
 None in the standing set (10 Dec: 42 of 42 pass). What follows was written against the 9 Dec baseline of 466 probes; most of
 the probes it names are now in `qa/archive/`.
 

@@ -589,9 +589,9 @@ const DEFAULTS = {
   folderLook: 'mac' as 'mac' | 'outline' | 'drawn',
   // How many top tasks a day holds on Today, 1 to 5 (the owner, 9 Dec: "i might want a top 5 instead of 3").
   topTasks: 3,
-  // The focus pill: its ring alone, or the progress bars' dinosaur beside it,
-  // running in place or along a line that fills with the session.
-  focusBubble: 'circle' as 'circle' | 'runner' | 'progress',
+  // The focus pill: its ring alone, the progress bars' dinosaur beside it (running in place or along a line that fills
+  // with the session), or a lightsaber's blade filling as the session's time goes.
+  focusBubble: 'circle' as 'circle' | 'runner' | 'progress' | 'saber',
   // Where a session's time shows: the floating bubble, a quiet footer under
   // the note being written in (the bubble then stays away), or both.
   focusShows: 'bubble' as 'bubble' | 'note' | 'both',
@@ -4800,11 +4800,11 @@ export function registerHaligtree(): void {
   // Each day a task is left undone past its day is one carry over, counted once a day;
   // and one held by a fresh start comes back by itself when a day after the fresh
   // start comes that it is for, or must be ready by. Late ones wait until opened.
-  handle('tasks', () => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
+  handle('tasks', (withHidden?: boolean) => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
     coalesce((select case when private then 'Private note' else ${LABEL} end from captures where id = ${FROM}), (select title from nuggets where id = ${FROM}), (select f.title from tasks f where f.id = ${FROM})) as fromTitle,
     case when exists (select 1 from tasks f where f.id = ${FROM}) then 'task' end as fromType
     from tasks where held_at is null and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
-    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed ? 1 : 0)))
+    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed || withHidden === true ? 1 : 0)))
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.
   handle('tasks:fresh-start', () => {
     const at = now()
@@ -4871,10 +4871,54 @@ export function registerHaligtree(): void {
     return write(task)
   })
   const TASK_COLUMNS = { stepOf: 'step_of', title: 'title', allDay: 'all_day', recurrence: 'recurrence', waitingOn: 'waiting_on', estimate: 'estimate', sortOrder: 'sort_order', important: 'important', deadline: 'deadline_at', deadlineTimed: 'deadline_timed', blocker: 'blocker', blockedBy: 'blocked_by', reschedules: 'reschedules', notify: 'notify', priority: 'priority', plan: 'plan_for', until: 'repeat_until', snoozedUntil: 'snoozed_until', getReady: 'get_ready', rollovers: 'rollovers', skips: 'skips', spanEnd: 'span_end', touched: 'touched', goal: 'goal_id', sitesThrough: 'sites_through' } as const
-  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; goal?: string | null; sitesThrough?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null }) => {
+  /** What a move changed besides the task's own day, given back so its Undo can put it all back. */
+  type Moved = { spanEnd?: string | null; kids?: { id: string; due: string | null }[] }
+  /**
+   * A task's first day moved (any way: the When menu, a drag, typed words, a picked day): a task over days keeps its
+   * length, its last day moves as far as its first; and its subtasks dated on or before its old last day move the same
+   * number of days, never to a day before its new first one (the owner, 8 Dec: "do we need clean way of understanding
+   * what to do when a parent task is moved but subtasks have a different date?"). One set later on purpose stays.
+   */
+  const movedWith = (id: string, patch: { due?: string | null; spanEnd?: string | null; kids?: unknown }): Moved => {
+    if (patch.due === undefined || patch.kids !== undefined) return {}
+    const row = db.prepare('select due_at, span_end from tasks where id = ?').get(id) as { due_at: string | null; span_end: string | null } | undefined
+    if (!row?.due_at) return {}
+    const moved: Moved = {}
+    // No day (or none before): nothing to keep the length of, nor subtasks to move along.
+    if (!patch.due) return {}
+    const first = dayjs(patch.due).startOf('day')
+    const days = first.diff(dayjs(row.due_at).startOf('day'), 'day')
+    if (!days) return moved
+    if (row.span_end && patch.spanEnd === undefined) {
+      db.prepare('update tasks set span_end = ? where id = ?').run(dayjs(row.span_end).add(days, 'day').format('YYYY-MM-DD'), id)
+      moved.spanEnd = row.span_end
+    }
+    const lastDay = row.span_end ?? dayjs(row.due_at).format('YYYY-MM-DD')
+    const kids: NonNullable<Moved['kids']> = []
+    for (let parents = [id]; parents.length;) {
+      const under = db.prepare(`select id, due_at from tasks where status = 'open' and step_of in (${parents.map(() => '?').join(',')})`).all(...parents) as { id: string; due_at: string | null }[]
+      const moving: string[] = []
+      for (const kid of under) {
+        if (!kid.due_at || dayjs(kid.due_at).format('YYYY-MM-DD') > lastDay) continue
+        moving.push(kid.id)
+        const at = dayjs(kid.due_at).add(days, 'day')
+        const to = at.isBefore(first) ? first.hour(dayjs(kid.due_at).hour()).minute(dayjs(kid.due_at).minute()) : at
+        db.prepare('update tasks set due_at = ?, notified_at = null where id = ?').run(to.startOf('minute').toISOString(), kid.id)
+        kids.push({ id: kid.id, due: kid.due_at })
+      }
+      parents = moving
+    }
+    if (kids.length) moved.kids = kids
+    return moved
+  }
+  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; goal?: string | null; sitesThrough?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null; kids?: { id: string; due: string | null }[] }) => {
     // What a move changes on its own (the reschedule count, whether it was told
     // about), given back so its undo can put both back exactly.
-    const before = db.prepare('select reschedules, notified_at as notifiedAt from tasks where id = ?').get(id) as { reschedules: number; notifiedAt: string | null } | undefined
+    const before = db.prepare('select reschedules, notified_at as notifiedAt from tasks where id = ?').get(id) as ({ reschedules: number; notifiedAt: string | null } & Moved) | undefined
+    // Its first day moved: a task over days keeps its length, and its subtasks go with it (what changed is told back, for Undo).
+    if (before) Object.assign(before, movedWith(id, patch))
+    // An Undo gives the subtasks' days back exactly as they were.
+    for (const kid of patch.kids ?? []) db.prepare('update tasks set due_at = ?, notified_at = null where id = ?').run(kid.due, kid.id)
     // A deadline moved by whole days keeps its time; one picked as a day has none.
     const clock = (iso: string | null | undefined): string => (iso ? new Date(iso).toTimeString().slice(0, 5) : '')
     if (patch.deadline !== undefined && patch.deadlineTimed === undefined) {

@@ -255,8 +255,8 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
           </button>
         </Tip>
         <span className="min-w-0 flex-1">
-          <span data-nudge-words className={`line-clamp-2 text-body leading-snug ${ticked ? 'mf-strike' : ''}`}>
-            {name}
+          <span data-nudge-words className="line-clamp-2 text-body leading-snug">
+            <span className={ticked ? 'mf-strike' : undefined}>{name}</span>
             {project && (
               <span data-nudge-project className="ml-2 inline-flex translate-y-[-1px] items-center gap-1 align-middle text-meta text-muted-foreground">
                 <ProjectMark project={project} className="size-3" />{project.name}

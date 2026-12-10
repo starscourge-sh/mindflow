@@ -227,7 +227,7 @@ export type Task = {
 /** A step as words and a tick: given to a save (`subtasks`), each becomes a light subtask under the task (main lightKids). */
 export type Subtask = { text: string; done: boolean }
 /** What a save changed on its own, for an undo to put back: the reschedule count and when it was last told about. */
-export type TaskWas = { reschedules: number; notifiedAt: string | null }
+export type TaskWas = { reschedules: number; notifiedAt: string | null; /** Its last day before a move that carried it along. */ spanEnd?: string | null; /** The subtasks a move carried along, and the days they had: given back, an Undo puts them there again. */ kids?: { id: string; due: string | null }[] }
 /** What a task was before it was done, so it can be put back. */
 export type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number }
 /** One side of two notes made one (lib/join-notes.ts): a capture, or a gem, page or other item. */
@@ -322,7 +322,7 @@ export type GoalTrail = { kind: 'done' | 'thought' | 'session'; id: string; task
 export type GoalAttention = { id: string; title: string; goalAt: string | null; createdAt: string; closedHow: string | null; done: number; added: number; steps: number; sessions: number; ms: number; logs: number; touched: string | null }
 
 /** What a task's save may change. */
-export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
+export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; kids: { id: string; due: string | null }[]; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */
@@ -485,6 +485,8 @@ export const haligtree = {
   /** `shown`: the date the pressed grade's button said, which the grade keeps (main `review:grade`). */
   grade: (id: string, grade: 1 | 2 | 3 | 4, ms: number, hints = 0, shown?: string | null) => call<string>('review:grade', id, grade, ms, hints, shown ?? null),
   tasks: () => call<Task[]>('tasks'),
+  /** Every task, those hidden until a later day too (Tasks › All lists them; its other tabs leave them out unless Settings' box is ticked). */
+  tasksWithHidden: () => call<Task[]>('tasks', true),
   /** A note hidden until a day ("2026-11-03"), or shown again (null). */
   snoozeCapture: (id: string, day: string | null) => call<boolean>('capture:snooze', id, day),
   /** The tasks and notes hidden until a later day. */

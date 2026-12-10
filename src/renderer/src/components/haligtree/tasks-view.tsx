@@ -13,6 +13,7 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMem
 import { showIn } from '@/lib/same-words'
 import { remindersItem } from '@/lib/reminders'
 import { useToday } from '@/lib/use-today'
+import { SnoozedChip } from './everything'
 import { PractiseIt } from './practise-it'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { Highlight, useFluidHover } from './glide'
@@ -25,6 +26,7 @@ import { tagTint } from './tag-icon'
 import { HaligtreeEditor } from '../haligtree'
 import { chime, step } from '@/lib/sound'
 import { LinkChip, TaskLink } from './task-site'
+import { addressesIn } from '../../../../main/task-links'
 import { typeSaid } from '@/lib/capture-links'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
 import { useOpened } from '@/lib/nav'
@@ -33,7 +35,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds } from '@/lib/tasks'
 import { dateIn, lengthApart, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, shutRows } from '@/lib/row-folds'
@@ -460,12 +462,11 @@ export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pi
  * time set gives it its hour on the calendar (no longer all day).
  */
 export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, due: string | null, timed = false): void {
-  const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay, ...(task.spanEnd ? { spanEnd: task.spanEnd } : {}) }
+  const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay }
   const allDay = timed ? false : !!task.allDay
-  // A task that runs over days keeps its length when its first day moves; with no day it runs over none.
-  const spanEnd = task.spanEnd && task.dueAt ? (due ? dayjs(task.spanEnd).add(dayjs(due).startOf('day').diff(dayjs(task.dueAt).startOf('day'), 'day'), 'day').format('YYYY-MM-DD') : null) : undefined
-  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}), ...(spanEnd !== undefined ? { spanEnd } : {}) }).then((before) => {
-    toast(due ? `Moved to ${whenInLine(due, allDay)}` : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
+  // A task that runs over days keeps its length when its first day moves, and its subtasks go with it (main, saveTask).
+  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
+    toast(due ? kidsSaid(`Moved to ${whenInLine(due, allDay)}`, before) : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
 
@@ -494,7 +495,7 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
   // Undone, the reschedule it counted and the reminder it reset go back too.
   return haligtree.saveTask(task.id, { due }).then((before) => {
     chime('tap')
-    toast(`Moved to ${whenInLine(due, !task.dueAt || !!task.allDay)}`, guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
+    toast(kidsSaid(`Moved to ${whenInLine(due, !task.dueAt || !!task.allDay)}`, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
   })
 }
 
@@ -773,7 +774,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
         <DatePicker chip quick time allDay={!!task.allDay} value={task.dueAt ?? null} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'm-0')}
           onChange={(due) => {
             const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
-            void freshCount(task).then(() => haligtree.saveTask(task.id, { due })).then(() => (chime('tap'), toast(due ? `Moved to ${whenInLine(due, !!task.allDay)}` : 'No date', () => void haligtree.saveTask(task.id, was))))
+            void freshCount(task).then(() => haligtree.saveTask(task.id, { due })).then((before) => (chime('tap'), toast(due ? kidsSaid(`Moved to ${whenInLine(due, !!task.allDay)}`, before) : 'No date', () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }))))
           }}>Another day…</DatePicker>
         <Button variant="ghost" size="sm" onClick={() => toSomeday(task)}>Maybe</Button>
         {/* The older answer, kept: smaller, by a new name. The name is selected to write over, wherever the task is open. */}
@@ -1136,7 +1137,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
 }): React.JSX.Element {
   // Tomorrow is the top of Upcoming: its tasks live there.
   const home = mode === 'tomorrow' ? 'upcoming' : mode
-  const every = useLive(haligtree.tasks, [] as Task[])
+  // Hidden until a later day: All always lists them, each marked; the other tabs leave them out unless the box under
+  // their list is ticked (the owner, 9 Dec: "hidden tasks can still be seen under the all screen right?").
+  const everyOne = useLive(haligtree.tasksWithHidden, [] as Task[])
+  const showHidden = !!useLive(haligtree.settings, null as Settings | null)?.showSnoozed
+  const listsHidden = mode === 'alltasks' && !project
+  const day = useToday()
+  const every = useMemo(() => (listsHidden || showHidden || unloaded(everyOne) ? everyOne : everyOne.filter((task) => !snoozed(task))), [everyOne, listsHidden, showHidden, day]) // eslint-disable-line react-hooks/exhaustive-deps
   const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
@@ -2482,6 +2489,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             </button>
           </p>
         )}
+        {/* What is hidden until a later day, on the tabs that leave it out: a box to tick, never one more tab (the same as the notes' list has). */}
+        {!listsHidden && !example && !reading && <div data-snoozed-row className="list-words mt-3 empty:hidden"><SnoozedChip /></div>}
         {!listShown ? null : rows.length ? (
           <Example on={example} tryIt={TRY_TASKS[mode]}>
           {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
@@ -2811,7 +2820,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const faded = !!sought && !hit ? 'opacity-45 transition-opacity duration-200' : 'transition-opacity duration-200'
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
-  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
+  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
@@ -2840,7 +2849,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               cuts the name short (work list 274). */}
           <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
             {frog && <FrogChip />}
-            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span>
+            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>
             <TaskLength task={task} />
           </span>
           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
@@ -3010,7 +3019,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         <div className="page-narrow mx-auto mb-2 w-full px-12 empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
         {/* Its linked page under the name, as the chip the add bar showed (task-site.tsx); taken off, its line folds away. */}
         <AnimatePresence initial={false}>
-          {task.link && (
+          {(task.link || addressesIn(task.title).length > 0) && (
             <motion.p key="link" data-task-link-row className="page-narrow mx-auto flex w-full min-w-0 items-center overflow-hidden px-12"
               initial={{ height: 0, opacity: 0, marginBottom: 0 }} animate={{ height: 'auto', opacity: 1, marginBottom: 8 }} exit={{ height: 0, opacity: 0, marginBottom: 0 }}
               transition={{ duration: 0.18, ease: EASE }}>

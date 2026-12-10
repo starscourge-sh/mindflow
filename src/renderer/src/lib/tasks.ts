@@ -4,7 +4,7 @@ import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack } from './room'
-import { askTaskLinks, splitTags, taskSaid, haligtree, type Made, type Task } from './haligtree'
+import { askTaskLinks, splitTags, taskSaid, haligtree, type Made, type Task, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
@@ -12,6 +12,7 @@ import { ago, dated, dayjs, dayKey, daysSince, num, startOfDay, whenInLine, plur
 import { tasksSaid, type ListTask } from '../../../main/day-lines'
 import { openSort } from './sort-out'
 import { quoted } from '../../../main/clip'
+import { withoutAddresses } from '../../../main/task-links'
 
 /**
  * Each priority its own colour from the theme, as Todoist's: Urgent red, High orange, Medium blue, Low grey (they were
@@ -245,7 +246,8 @@ export const picked = { ids: [] as string[], inbox: [] as string[], lit: null as
  */
 export function taskName(title: string): { text: string; tags: string[] } {
   const { text, tags } = splitTags(title)
-  return text ? { text, tags } : { text: title, tags: [] }
+  // Never a raw address in a name: it is drawn as a chip beside it, the page's name (task-site.tsx `linksOf`).
+  return text ? { text: withoutAddresses(text), tags } : { text: withoutAddresses(title), tags: [] }
 }
 
 /**
@@ -275,6 +277,8 @@ export const doneOnToday = (task: Pick<Task, 'id' | 'status' | 'completedAt' | '
  */
 export function placed(task: Pick<Task, 'dueAt' | 'deadline'> & Later): number | null {
   const days = [task.dueAt, task.deadline].filter((one): one is string => !!one).map((one) => new Date(one).getTime())
+  // A task over days that is running is for today, never late: it began on an earlier day and ends today or later.
+  if (task.dueAt && running(task) && days[0] < startOfDay()) days[0] = startOfDay()
   // Back from hiding: on the day it comes back, whatever its dates say.
   if (task.snoozedUntil === dayKey()) days.push(startOfDay())
   // Getting ready: from that day on, unless it has a day of its own to be done on.
@@ -427,6 +431,14 @@ export function touchToday(task: Pick<Task, 'id'> & Spanning, then?: () => void)
     const said = spanSaid(task)
     toast(on ? `Touched today${said ? `, ${said.toLowerCase()}` : ''}` : 'Not touched today', () => void haligtree.saveTask(task.id, { touched: was }).then(() => then?.()))
   })
+}
+/**
+ * A move said once, with the subtasks it carried along: "Moved to tomorrow, with 1 subtask". `was` is what each save of
+ * the move gave back (main moves them with their task, whatever way the task was moved); Undo puts them back too.
+ */
+export const kidsSaid = (said: string, ...was: (Pick<TaskWas, 'kids'> | true | undefined)[]): string => {
+  const n = was.reduce((sum: number, one) => sum + (one && one !== true ? (one.kids?.length ?? 0) : 0), 0)
+  return n ? `${said}, with ${plural(n, 'subtask')}` : said
 }
 /** Its last day moved (the strip's bar end dragged, or picked): with Undo. `first` moves its start too. */
 export function setSpan(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Spanning, last: string | null, first?: string, then?: () => void): void {

@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { ask, toast } from './ui'
-import { BUCKETS, planKey, taskName } from '@/lib/tasks'
+import { BUCKETS, planKey, spanOf, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 
@@ -18,9 +18,9 @@ import { dayjs, dayKey, num, plural } from '../../../../main/dates'
  * (and ⌘Z) puts every one back where it was.
  */
 
-/** Open tasks planned for a day gone by. */
+/** Open tasks planned for a day gone by: a task over days is late once its last day is gone, never while it still runs. */
 export const lateOnes = (tasks: Task[], today = dayKey()): Task[] =>
-  tasks.filter((task) => task.status === 'open' && !!task.dueAt && dayKey(task.dueAt) < today)
+  tasks.filter((task) => task.status === 'open' && !!task.dueAt && (spanOf(task)?.last ?? dayKey(task.dueAt)) < today)
 
 export type Where = 'today' | 'tomorrow' | 'week' | 'spread' | { day: string }
 const SAID: Record<Exclude<Where, { day: string }>, string> = { today: 'today', tomorrow: 'tomorrow', week: 'next week', spread: 'the next 3 days' }
@@ -42,7 +42,7 @@ async function rescheduleAll(list: Task[], where: Where, noun: [string, string] 
   }))
   chime('move')
   const said = typeof where === 'object' ? dayjs(where.day).format('dddd D MMMM') : SAID[where]
-  toast(`Moved ${list.length === 1 ? noun[0] : `${num(list.length)} ${noun[1]}`} to ${said}`, () =>
+  toast(kidsSaid(`Moved ${list.length === 1 ? noun[0] : `${num(list.length)} ${noun[1]}`} to ${said}`, ...before), () =>
     void haligtree.saveTasks(was.map((one, at) => ({ id: one.id, patch: { due: one.due, plan: one.plan, ...(before[at] === true ? {} : before[at]) } }))).then(() => chime('undo')))
 }
 

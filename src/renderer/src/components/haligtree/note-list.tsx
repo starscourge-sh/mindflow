@@ -696,13 +696,18 @@ export const tileClass = (at: boolean, open: boolean, picked: boolean): string =
  * Split, a row whose note is open in a pane says which: a small L, M or R
  * just before its title, in its own room, so it never covers the picture.
  */
-function PaneMark({ id }: { id: string }): React.JSX.Element | null {
+/**
+ * Which pane a note is open in: L, middle or R. Never in the title's line, where a letter pushed that one row's title
+ * right of every other (the owner, 7 Dec: "your button and content looks shitty with uneven spacing"): on the corner of
+ * the row's tile (`badge`), or at a one-line row's end.
+ */
+function PaneMark({ id, badge = false }: { id: string; badge?: boolean }): React.JSX.Element | null {
   const mark = usePaneMark(id)
   if (!mark) return null
   const side = mark === 'L' ? 'left' : mark === 'R' ? 'right' : 'middle'
   return (
     <span data-pane-mark={mark} role="img" aria-label={`Open in the ${side} pane`} title={`Open in the ${side} pane`}
-      className="pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] text-[10px] leading-none font-semibold mf-on-accent">
+      className={`pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] text-[10px] leading-none font-semibold mf-on-accent ${badge ? 'absolute -right-1 -bottom-1 z-10 ring-2 ring-background' : ''}`}>
       {mark}
     </span>
   )
@@ -753,22 +758,22 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
   if (wordRow(entry))
     return (
       <>
-        <PaneMark id={entry.id} />
         <span className="private-text flex min-w-0 flex-auto items-baseline gap-2 truncate">
           <span data-head-word className="shrink-0 font-heading text-heading font-semibold">{entry.head.word}</span>
           <Meaning head={entry.head} row className="min-w-0 truncate" />
         </span>
         <Tail entry={entry} lit={lit} />
+        <PaneMark id={entry.id} />
         <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"><Age entry={entry} /></span>
       </>
     )
   return (
     <>
       {entry.lead ? <span aria-hidden className="size-4 shrink-0" /> : <entry.icon className="size-4 shrink-0" style={{ color: entry.tint }} />}
-      <PaneMark id={entry.id} />
       <span className={`private-text min-w-0 flex-auto truncate ${entry.done ? DONE_WORDS : ''}`}><Named entry={entry} /></span>
       <Tags tags={entry.tags} max={2} />
       <Tail entry={entry} lit={lit} />
+      <PaneMark id={entry.id} />
       <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
         <Voice entry={entry} />
         <Age entry={entry} />
@@ -781,16 +786,18 @@ function CompactRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.E
 function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Element {
   // Every row leads with its picture or its kind's square: a word without one stood out of the title column, on the
   // list's own edge, in a list where every other row had its square (3 Dec pass, Inbox).
-  const lead = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead || entry.blank ? <span aria-hidden className="size-9 shrink-0 self-start" /> : <Lead entry={entry} />
+  const tile = entry.bare ? (entry.mark ? <span className="flex h-5 shrink-0 items-center self-start pt-px" style={{ marginTop: '0.375rem' }}>{entry.mark}</span> : null) : entry.lead || entry.blank ? <span aria-hidden className="size-9 shrink-0 self-start" /> : <Lead entry={entry} />
+  // The pane it is open in rides on the tile's corner; a row with no tile has it at its end.
+  const lead = tile ? <span className="relative flex shrink-0 self-start">{tile}<PaneMark id={entry.id} badge /></span> : null
   if (wordRow(entry))
     return (
       <>
       {lead}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
-          <PaneMark id={entry.id} />
           <span data-head-word className={`private-text min-w-0 flex-1 truncate font-heading text-heading font-semibold ${entry.done ? DONE_WORDS : ''}`}>{entry.head.word}</span>
           <Tail entry={entry} lit={lit} />
+          {!tile && <PaneMark id={entry.id} />}
         </span>
         <Meaning head={entry.head} row className="truncate" />
         <Under entry={entry} />
@@ -802,7 +809,6 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
       {lead}
       <span className={`flex min-w-0 flex-1 flex-col ${entry.mark ? 'gap-1 py-1.5' : 'gap-0.5'}`}>
         <span className="flex items-center gap-2">
-          <PaneMark id={entry.id} />
           <span
             className={`private-text min-w-0 flex-1 ${entry.wrap ? `${entry.wrap === 3 ? 'line-clamp-3' : 'line-clamp-2'} hyphens-auto [overflow-wrap:break-word]` : 'truncate'} ${entry.done ? DONE_WORDS : ''}`}
             style={entry.ink ? { color: entry.ink } : undefined}
@@ -810,6 +816,7 @@ function ListRow({ entry, lit }: { entry: Entry; lit: boolean }): React.JSX.Elem
             <Named entry={entry} />
           </span>
           <Tail entry={entry} lit={lit} />
+          {!tile && <PaneMark id={entry.id} />}
         </span>
         {entry.answer}
         <Under entry={entry} />

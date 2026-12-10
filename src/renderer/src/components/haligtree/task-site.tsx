@@ -9,7 +9,7 @@ import { isReadable, openArticle } from '@/components/pdf/pdf-reader'
 import { canSplit } from '@/lib/split'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, refuse, toast } from './ui'
-import { linkShown } from '../../../../main/task-links'
+import { addressesIn, linkShown } from '../../../../main/task-links'
 import { siteSaid } from '../../../../main/site-hosts'
 
 type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string; noteLinks?: string | null }
@@ -17,6 +17,8 @@ type Found = { href: string; title: string; icon: string | null; image: string |
 /** Its links in order: its own first, then those in its notes (main NOTE_LINKS), each once. */
 const linksOf = (task: Linked): Found[] => {
   const out: Found[] = task.link ? [{ href: task.link, title: pageName(task), icon: task.linkIcon ?? null, image: null, own: true }] : []
+  // Addresses left in its name (a name may hold two links, and main takes only the first out): each a chip of its own, never raw words.
+  for (const href of addressesIn(task.title ?? '')) if (!out.some((was) => was.href === href)) out.push({ href, title: siteName(href), icon: null, image: null, own: false })
   let said: unknown = []
   try { said = JSON.parse(task.noteLinks ?? '[]') } catch { said = [] }
   for (const one of Array.isArray(said) ? said : []) {

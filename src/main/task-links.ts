@@ -21,6 +21,25 @@ export function linkOut(text: string): { text: string; href: string | null } {
   return { text: text.slice(0, found.index) + ' '.repeat(raw.length) + text.slice(found.index + raw.length), href }
 }
 
+/** Every web address in a task's words, as links, each once: a name may hold more than the one `linkOut` takes. */
+export function addressesIn(text: string): string[] {
+  const out: string[] = []
+  for (const found of text.matchAll(new RegExp(ADDRESS.source, 'gi'))) {
+    const raw = found[0].replace(/[.,;:!?)\]]+$/, '')
+    const href = /^www\./i.test(raw) ? `https://${raw}` : raw
+    if (URL.canParse(href) && !out.includes(href)) out.push(href)
+  }
+  return out
+}
+
+/** The words with every address taken out, spaces closed up; the site and path when nothing else was said. */
+export function withoutAddresses(text: string): string {
+  const links = addressesIn(text)
+  if (!links.length) return text
+  const words = wordsLeft(text.replace(new RegExp(ADDRESS.source, 'gi'), (raw) => (URL.canParse(/^www\./i.test(raw) ? `https://${raw}` : raw) ? ' ' : raw)))
+  return words || linkName(links[0])
+}
+
 /** The words left once the address is out: spaces closed up, and no dash or colon left hanging at either end (nor a stop the address ended on). */
 export const wordsLeft = (text: string): string => text.replace(/\s+/g, ' ').trim().replace(/^[\s\-\u2013\u2014:|,\u00b7]+|[\s\-\u2013\u2014:|,.\u00b7]+$/g, '').trim()
 

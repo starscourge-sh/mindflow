@@ -2272,28 +2272,22 @@ html[data-card-focus] [data-cursor] {
    right, as the circle fills, and the words dim. With motion reduced or off
    the line is simply there. */
 .mf-strike {
-  position: relative;
   color: var(--muted-foreground);
   transition: color 200ms var(--mf-ease);
-}
-.mf-strike::after {
-  content: '';
-  position: absolute;
-  inset-inline: -1px;
-  top: 52%;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  transform-origin: left center;
+  /* One line per line of the name, through its own middle: the run is inline, and each fragment (box-decoration-break)
+     draws its own, so one line, two or three strike alike. Put it on a span inside the name, never on a block. */
+  background: linear-gradient(currentColor, currentColor) 0 52% / 100% 1.5px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   animation: mf-strike 220ms var(--mf-ease) both;
 }
 @keyframes mf-strike {
-  from { transform: scaleX(0); }
+  from { background-size: 0 1.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mf-strike::after { animation: none; }
+  .mf-strike { animation: none; }
 }
-:root[data-motion='off'] .mf-strike::after { animation: none; }
+:root[data-motion='off'] .mf-strike { animation: none; }
 
 /* A task ticked off leaves in one motion (the owner, 30 Nov: "all states are visible to the user and are confusing"):
    the circle fills and the line draws (above), it holds a moment ticked, then fades as its room closes up, so the
