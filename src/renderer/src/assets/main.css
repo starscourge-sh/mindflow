@@ -3983,6 +3983,18 @@ html:not([data-light]) {
   opacity: 0; pointer-events: none;
   transition: opacity 900ms ease-in-out;
 }
+/* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
+   transition inline, which outweigh any rule here, and its button asks for the pointer itself. So it says each thing
+   outright: fades with the rest, the lift's glide kept beside, its button and what is in it passing every click, and
+   hidden once faded so no key can reach it. Not the page root, which wears data-new-float too. */
+:root[data-day-open] [data-new-float]:not(:root) {
+  transition: opacity 800ms var(--mf-ease) 250ms, visibility 800ms var(--mf-ease) 250ms, translate 200ms var(--mf-ease) !important;
+}
+:root[data-day-writing] [data-new-float]:not(:root) {
+  opacity: 0 !important; visibility: hidden;
+  transition: opacity 900ms ease-in-out, visibility 900ms ease-in-out, translate 200ms var(--mf-ease) !important;
+}
+:root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
 /* With the sidebar gone the words slide calmly to the window's middle, and
    their line with them (--mf-day-shift, day-writing.tsx): the whole pane, as
    its card clips what passes its edge. A translate, so
@@ -4026,7 +4038,7 @@ html:not([data-light]) {
 :root[data-in-room] [data-writer-line] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-day-open] :is([data-day-path], [data-day-aside]) { transition-duration: 200ms !important; transition-delay: 0s !important; }
+  :root[data-day-open] :is([data-day-path], [data-day-aside], [data-new-float]:not(:root)) { transition-duration: 200ms !important; transition-delay: 0s !important; }
 }
 /* The day page's writer's line is the day page's own: never over the welcome laid across it. */
 /* Nor over anything laid across the page: the opening and leaving screens, a dialog or a sheet. */

@@ -1,7 +1,7 @@
-// Today's writing sits on the page itself, no box: one prompt, no caption
+// Today's writing sits on a quiet sheet of its own, no edge: one prompt, no caption
 // over it (the owner, 6 Dec), and while empty its placeholder types in a question for the
 // hour (DAY_QUESTIONS), holds it, erases it and types the next; a key stops it
-// on the whole question. No beam (the box it went round is gone). Typing a few
+// on the whole question. No beam. Typing a few
 // words fades the rest of the page to near nothing (opacity only), a pointer
 // move or a pause brings it back; the caret is an accent bar that glides, the
 // count stays at the window's foot (rolling on a pause), typewriter scrolling is on, and the
@@ -65,7 +65,10 @@ try {
     const words = getComputedStyle(document.querySelector('[data-day-write] .tiptap.ProseMirror'))
     return { border: one.borderTopWidth, fill: one.backgroundColor, size: parseFloat(words.fontSize), caption: document.querySelector('[data-day-caption]')?.textContent }
   })
-  check('1. no box: no edge, no fill', look.border === '0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(look.fill), JSON.stringify(look))
+  // The words sit on a sheet of their own, a shade lighter than the page and with no edge (the owner, 6 Dec, 17:30): a fill of
+  // a few percent, no border, no box drawn round it.
+  const alpha = Number(look.fill.match(/\/\s*([\d.]+)\)/)?.[1] ?? (/^rgba?\(.*, 0\)$/.test(look.fill) ? 0 : 1))
+  check('1. a sheet with no edge: a quiet fill of a few percent, no border', look.border === '0px' && alpha >= 0.01 && alpha <= 0.1, JSON.stringify(look))
   check('1. the words a touch larger than a note\'s 16px', look.size > 16, String(look.size))
   check('1. one prompt: no caption over the question (“Morning pages: …” asked it twice)', look.caption === undefined, String(look.caption))
   const typed = await samples(8, 120)
