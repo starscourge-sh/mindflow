@@ -2401,7 +2401,16 @@ export function glideTo(box: HTMLElement, top: number): void {
     }
     return
   }
-  if (lenis) return lenis.scrollTo(top, { duration: 0.4 })
+  if (lenis) {
+    // Sent to the foot (G): the foot wherever it is by the time the glide lands, as the plain glide below does it. A page
+    // whose lower parts are drawn or sized as they come into view (the Feed, Powers, Stats, Sources: about 90px of
+    // room was added on the way) is longer than it was at the press, and a glide to the old foot stopped short of it.
+    const toFoot = top >= box.scrollHeight - box.clientHeight - 1
+    let more = 3
+    const go = (to: number, duration: number): void =>
+      lenis.scrollTo(to, { duration, onComplete: () => { if (toFoot && more-- > 0 && box.scrollHeight - box.clientHeight - box.scrollTop > 2) go(box.scrollHeight - box.clientHeight, 0.25) } })
+    return go(top, 0.4)
+  }
   let from = box.scrollTop
   let to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight))
   const far = Math.abs(to - from)

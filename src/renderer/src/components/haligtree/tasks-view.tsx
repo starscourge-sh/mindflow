@@ -2244,13 +2244,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
               fold/collapse to the header"), then "move it right": between Sort and ⋯. Any shown,
               it folds them all; none shown, it unfolds them all. */}
-          {withKids.size > 0 && (() => {
+          {/* Always on the bar, dimmed when no task on this tab has subtasks: it came and went with them, and Display and the
+              search shifted 39px between Today and Later (qa/tasks-tabs-walk.mjs). */}
+          {(() => {
+            const none = withKids.size === 0
             const anyOpen = [...withKids].some((id) => kidsShown.has(id))
             return (
-              <Tip label={anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
-                <button type="button" data-fold-all={anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'}
-                  onClick={() => (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen))}
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+              <Tip label={none ? 'No task here has subtasks' : anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
+                <button type="button" data-fold-all={none ? 'none' : anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'} aria-disabled={none || undefined} tabIndex={none ? -1 : undefined}
+                  onClick={() => void (!none && (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen)))}
+                  className={`flex size-8 items-center justify-center rounded-md text-muted-foreground transition-opacity ${none ? 'cursor-default opacity-40' : 'cursor-pointer hover:bg-accent hover:text-foreground'}`}>
                   {anyOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
                 </button>
               </Tip>
