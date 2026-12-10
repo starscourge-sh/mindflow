@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PAGE_LOOK_KEYS } from '@/lib/page-look-keys'
 import { useReading } from '@/lib/reads-in'
 import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
@@ -13,8 +13,9 @@ import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { PROP_TYPES, readValue, type PropType } from '../../../../main/property-words'
 import { dayMonth } from '../../../../main/dates'
-import { TAGS_KEY, cleanTag, isTagsName, tagsKept } from '../../../../main/property-tags'
+import { TAGS_KEY, cleanTag, isTagsName, tagsBeside, tagsKept } from '../../../../main/property-tags'
 import { tagsIn } from '../../../../main/tag-words'
+import { plain } from '../../../../main/card-words'
 import { Chips } from './display'
 import { DatePicker } from './date-picker'
 import { AskKey, Grows, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Tip, openTag, toast } from './ui'
@@ -87,13 +88,16 @@ function LinkName({ link }: { link: string }): React.JSX.Element {
   return <>{target?.title || link}</>
 }
 
+/** The most words of a note read for its tags in the page itself: past it, the read in the reader thread answers. */
+const TAGS_AT_ONCE = 120_000
+
 /**
  * A note's properties, in a quiet strip under its title: each a name and a
  * value, pressed to change. What its super tags bring (a #book's Status, a
  * Check back's day) shows even while empty, faint, so you see what it asks
  * for; "Add property" (⌥⌘P) is always at the end, in the same place.
  */
-export function PropertyStrip({ table, id, kind, fields, text, created, updated, panel = false, sourced = false, cited = false }: {
+export function PropertyStrip({ table, id, kind, fields, text, body, created, updated, panel = false, sourced = false, cited = false }: {
   /** From a source: its page in it shows under its words as "p. 49" (source-page.tsx), so it is not a property too. */
   sourced?: boolean
   /** Names where it is from: its year is that source's (signature.tsx), so the quote's own Year is not offered too. */
@@ -104,6 +108,8 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   /** The note's properties and its words as the list already holds them: drawn in the first frame, read fresh after. */
   fields?: string | null
   text?: string
+  /** Its words as stored: the tags they hold are in the first frame, never read in a beat after it. */
+  body?: unknown
   /** When it was made and last changed: shown, read-only. */
   created?: string | null
   updated?: string | null
@@ -115,7 +121,18 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
    */
   panel?: boolean
 }): React.JSX.Element | null {
-  const known = text === undefined ? undefined : tagsIn(text)
+  // The tags as the book reads them (book-tags.ts noteTags): its name and words, then those kept in Properties. From the
+  // words it is given, so the first frame has the real row; a note too long to walk here (a whole book) waits for the read.
+  const known = useMemo(() => {
+    if (text === undefined) return undefined
+    let words = ''
+    if (body !== undefined && body !== null) {
+      const raw = typeof body === 'string' ? body : JSON.stringify(body)
+      if (raw.length > TAGS_AT_ONCE) return tagsIn(text)
+      try { words = plain(JSON.parse(raw)) } catch { words = plain(raw) }
+    }
+    return tagsBeside(tagsIn(`${text} ${words}`), fields)
+  }, [text, body, fields])
   const groups = useSuperTags(table, id, kind, known)
   const first = (): { of: string; values: Record<string, Value> } => {
     if (fields === undefined) return { of: '', values: {} }
@@ -124,7 +141,9 @@ export function PropertyStrip({ table, id, kind, fields, text, created, updated,
   const read = useLive(() => notes.fields(table, id).then((values) => ({ of: `${table}:${id}`, values: values as Record<string, Value> })), first(), [table, id])
   const names = useLive(() => notes.propNames().then((all) => (namesSeen = all)), namesSeen, [])
   // Its tags as read for this note; till then the ones its words name (a gem's tags are not all in its words).
-  const tagsRead = useLive(() => notes.tags(table, id).then((all) => ({ of: `${table}:${id}`, all })), null as { of: string; all: string[] } | null, [table, id])
+  // Kept under a name (with useSuperTags): the strip made again as a long note's first screen gives way to its editor
+  // starts on the tags this one read, never on the words' alone, which drew "Add a tag" a beat before the real row.
+  const tagsRead = useLive(() => notes.tags(table, id).then((all) => ({ of: `${table}:${id}`, all })), null as { of: string; all: string[] } | null, [table, id], undefined, 'note-tags')
   const tags = tagsRead?.of === `${table}:${id}` ? tagsRead.all : (known ?? [])
   const [open, setOpen] = useState<string | null>(null)
   // Folded shut or open, the same for every note, remembered.

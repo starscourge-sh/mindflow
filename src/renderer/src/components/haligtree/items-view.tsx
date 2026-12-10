@@ -1322,7 +1322,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           // A new page with no name starts in its words: its first line is its name.
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
           // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, body: item.body, titled: item.tier === 'article', created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
           caretOnOpen={!caretAsked(item.id)}
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).

@@ -69,7 +69,8 @@ const bare = async (bar, name) => {
     for (const one of dock.children) if (!one.classList.contains('mf-blur-edge')) one.style.visibility = 'hidden'
     // "Top" floats over the bar on purpose (its own line checks it clears the bar), and its soft shadow falls a few
     // pixels onto the band's top right: a control's shadow, not words passing under. Put away while the band is read.
-    for (const one of document.querySelectorAll('[data-back-to-top]')) one.style.visibility = 'hidden'
+    // So does the floating "New" over the page's corner (its shadow reaches the band's right end).
+    for (const one of document.querySelectorAll('[data-back-to-top], div[data-new-float]')) one.style.visibility = 'hidden'
     const r = dock.getBoundingClientRect()
     return { x: Math.ceil(r.left) + 16, y: Math.ceil(r.top) + 1, width: Math.floor(r.width) - 32, height: Math.floor(r.height) - 16 }
   }, bar)
@@ -77,7 +78,7 @@ const bare = async (bar, name) => {
   const png = await h.screenshot({ clip })
   // The band as measured, to read by eye: what made a step, if any.
   if (SHOTS && name) writeFileSync(join(SHOTS, `band-${name}.png`), png)
-  await h.evaluate((bar) => { for (const one of [...document.querySelector(bar).children, ...document.querySelectorAll('[data-back-to-top]')]) one.style.visibility = '' }, bar)
+  await h.evaluate((bar) => { for (const one of [...document.querySelector(bar).children, ...document.querySelectorAll('[data-back-to-top], div[data-new-float]')]) one.style.visibility = '' }, bar)
   const step = await electron.evaluate(({ nativeImage }, b64) => {
     const bits = nativeImage.createFromBuffer(Buffer.from(b64, 'base64')).toBitmap()
     const lo = [255, 255, 255], hi = [0, 0, 0]
@@ -120,8 +121,10 @@ try {
   for (let n = 0; n < 40; n++) content.push(p(`Line ${n + 1}. Words enough to fill the width of the page and more besides, read slowly and with care.`))
   const id = await v('article:new'); await v('item:save', id, { title: 'Long Scroll', body: { type: 'doc', content } })
   await send('article', id); await wait(2500)
-  const NOTE = '.haligtree-editor-content:has(.ProseMirror p)'
-  const LINES = '.note-pane .ProseMirror p'
+  // The note's own words and the box that scrolls them: never the title's one line above, nor the thought bar's own
+  // editor under them (its line sits at the bar by design: counted as the note's last line, it read as no room left).
+  const NOTE = '.haligtree-editor-wrapper.has-handles > .haligtree-editor-content'
+  const LINES = '.note-pane .haligtree-editor-wrapper:not(.is-plain, .is-line) .ProseMirror p'
 
   // --- A note, wide: the words scroll in the editor's own box.
   {
@@ -157,12 +160,12 @@ try {
     await h.evaluate(() => [...document.querySelectorAll('[aria-label="Read through"]')].find((one) => one.getClientRects().length)?.click()); await wait(1500)
     if (!(await h.evaluate(() => document.querySelector('.mf-read')))) { await h.keyboard.press('Meta+Shift+r'); await wait(1500) }
     const seen = await look('[data-read-dock]')
-    const passing = await under('.mf-read [data-dock-scroll]', '.mf-read .ProseMirror p', '[data-read-dock]')
+    const passing = await under('.mf-read [data-dock-scroll]', '.mf-read .haligtree-editor-wrapper:not(.is-plain, .is-line) .ProseMirror p', '[data-read-dock]')
     const flat = await flats('[data-read-dock]')
     await h.mouse.move(650, 700); await wait(400)
     await shot('read')
     const fr = await frames(650, 400)
-    const end = await toEnd('.mf-read [data-dock-scroll]', '.mf-read .ProseMirror p', '[data-read-dock]')
+    const end = await toEnd('.mf-read [data-dock-scroll]', '.mf-read .haligtree-editor-wrapper:not(.is-plain, .is-line) .ProseMirror p', '[data-read-dock]')
     await wait(300)
     await shot('read-end')
     report('read mode', seen, end, passing, fr, flat)

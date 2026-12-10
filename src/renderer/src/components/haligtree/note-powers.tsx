@@ -20,12 +20,14 @@ type NoteTable = 'captures' | 'nuggets'
  * `reading`: the note locked for reading. Nothing to edit, but words can
  * still be picked and kept as a capture or a gem (a reader keeps lines).
  */
-export function notePowers({ table, id, kind, fields, text, origin, onOpen, reading = false, titled = false, created, updated, cites, caption }: {
+export function notePowers({ table, id, kind, fields, text, body, origin, onOpen, reading = false, titled = false, created, updated, cites, caption }: {
   table: NoteTable
   id: string
   kind: string
   fields?: string | null
   text?: string
+  /** Its words as stored, so the strip under the title has the tags they hold from its first frame (property-strip.tsx). */
+  body?: unknown
   /** Where words lifted out of it point back to. */
   origin: Origin
   /** Where a tag or a link leads: the tag's page, another note. */
@@ -56,7 +58,7 @@ export function notePowers({ table, id, kind, fields, text, origin, onOpen, read
     offers: reading ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
     // Locked, the page is words only; the block comes with the keys.
     // Its source's card goes with it, locked or not.
-    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,
+    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,
     stripFirst: titled,
     onPropertyLine: keepPropertyLine(table, id),
     findNotes: findCaptures,

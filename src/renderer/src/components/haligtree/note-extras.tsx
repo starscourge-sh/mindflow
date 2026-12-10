@@ -154,7 +154,7 @@ const STATUS: Record<string, { said: string; cue: Cue }> = {
 let ownSeen: Record<string, Field[]> = {}
 export function useSuperTags(table: NoteTable, id: string, kind: string, known?: string[]): [name: string, fields: Field[]][] {
   // `known`: the tags as the list already read them, so the first frame has them.
-  const tagsRead = useLive(() => notes.tags(table, id).then((all) => ({ of: `${table}:${id}`, all })), null as { of: string; all: string[] } | null, [table, id])
+  const tagsRead = useLive(() => notes.tags(table, id).then((all) => ({ of: `${table}:${id}`, all })), null as { of: string; all: string[] } | null, [table, id], undefined, 'note-tags')
   const tags = tagsRead?.of === `${table}:${id}` ? tagsRead.all : (known ?? [])
   // The page waits for them: a #book's fields never come in under words already drawn.
   useReading(tagsRead?.of !== `${table}:${id}`)

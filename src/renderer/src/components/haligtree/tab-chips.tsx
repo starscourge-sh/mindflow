@@ -86,7 +86,8 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const mark = useRef<HTMLSpanElement>(null)
   // Its own pill, measured as itself: the first pill in the document was another pane's beside a split.
   const pill = useRef<HTMLDivElement>(null)
-  // Its spot in the line names its pill, so the line can count the pill's width (Page keeps its list as wide as it).
+  const placeNow = useRef<() => void>(() => undefined)
+  const measured = useRef(false)
   const id = useId()
   // `inline`: standing at the page's top, not floating. `seen`: measured once, so it never shows a frame in the wrong place.
   const [at, setAt] = useState<{ left: number; bottom: number; inline: boolean; seen: boolean } | null>(null)
@@ -129,6 +130,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
       if (!wide) requestAnimationFrame(place)
     }
+    placeNow.current = place
     requestAnimationFrame(place)
     place()
     const seen = new ResizeObserver(place)
@@ -145,16 +147,11 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   // The lists under a floating switch keep room for it at their foot, as they do for "New" (main.css), so the last row
   // scrolls clear; standing at the top, it needs none.
   useLayoutEffect(() => keepRoom(), [inline, !!at])
-  // Its pill is drawn a beat after its line is laid out, and grows with its counts: each size is told to the line it
-  // stands for (Page keeps its list as wide as the pill, ui.tsx), as an event that bubbles from its spot.
-  const drawn = !!(at && layer)
-  useLayoutEffect(() => {
-    const own = pill.current
-    if (!drawn || !own) return
-    const told = new ResizeObserver(() => mark.current?.dispatchEvent(new Event('haligtree:float-size', { bubbles: true })))
-    told.observe(own)
-    return () => told.disconnect()
-  }, [drawn, inline])
+  // Its pill is first drawn unseen, to be measured: placed again as it stands, before the frame is drawn, so a pill that
+  // does not fit stands at the top of its page in the very first frame, never floating there and then moving up (a page
+  // opened cold draws once, as it stays: qa/no-flash.mjs).
+  // Once only: a pane kept out of sight measures nothing, and asking again would never end.
+  useLayoutEffect(() => { if (at && !at.seen && !measured.current) (measured.current = true, placeNow.current()) }, [at])
   const top = (
     // At the page's top, centred on its column, fading in where it now stands.
     <div data-float-inline={id} className={`flex justify-center px-2 pt-3 pb-1 ${still() ? '' : 'animate-in fade-in-0 duration-300'}`}>
@@ -162,7 +159,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     </div>
   )
   return (
-    <span ref={mark} data-float-for={id} className="contents">
+    <span ref={mark} className="contents">
       {at && inline && (slot ? createPortal(top, slot) : top)}
       {at && !inline && layer && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>

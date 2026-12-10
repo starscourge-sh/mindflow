@@ -436,17 +436,12 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
     // from the first frame, at its widest (three figures, or more once there are more): a list sent here for one
     // note comes in a beat after it, and taking the count's room then moved the note over (a question, 39px).
     // Its tabs as drawn: a `contents` wrapper has no box of its own (its offsetWidth is 0), so its children's are read.
-    // Tabs that float at the list's foot (FloatingSwitch) are not on the line at all, and most lists put them in their
-    // content, not in `lead` (Tasks, Goals): wherever they stand in this column, the list is kept as wide as their pill.
-    // Read through `lead` alone, the need was 0 and the pill hung past the list on both sides (6 Dec).
-    const floating = (): HTMLElement | null => {
-      const spot = own.querySelector('[data-float-for]')?.getAttribute('data-float-for')
-      return spot ? document.querySelector<HTMLElement>(`[data-float-switch="${CSS.escape(spot)}"]`) : null
-    }
+    // Tabs that float at the list's foot (FloatingSwitch) are not on the line and ask the list for no width: a pill that
+    // does not fit its column stands at the column's top instead (tab-chips.tsx). Once it asked, and the list's width
+    // hung on the pill, the pill's on the list's width: a task opened beside the list drew it at one width, then
+    // another, then back, the open page sliding 140px as it did (qa/no-flash.mjs, 10 Dec).
     const measure = (): void => {
-      const pill = floating()
-      const floats = pill ? pill.offsetWidth + 16 - 48 : 0
-      if (!node) return setLeadNeed(Math.max(0, floats))
+      if (!node) return setLeadNeed(0)
       const tabs = drawnWidth(node)
       const header = node.closest('header')
       const count = header?.querySelector<HTMLElement>('[data-list-count]')
@@ -462,16 +457,14 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
       // A list's toolbar beside a note is drawn short (Page's `short` rule: no count, the main action its icon), so the list
       // keeps about the width it had before and the note its room: each control counted at an icon's width, never as it
       // is drawn now (measured while the line is still wide, it held the list wide, 3 Dec: a title took three lines).
-      if (group) return setLeadNeed(Math.max(floats, tabs + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 32, 40) + 10, 0) + 48))
-      setLeadNeed(Math.max(floats, tabs + (said ? said + 30 : 0) + more))
+      if (group) return setLeadNeed(tabs + [...group.children].filter((one) => !one.matches('[data-list-count]')).reduce((sum, one) => sum + Math.min((one as HTMLElement).offsetWidth || 32, 40) + 10, 0) + 48)
+      setLeadNeed(tabs + (said ? said + 30 : 0) + more)
     }
     const watch = new ResizeObserver(measure)
     // A `contents` element is never resized itself: its children are watched.
     for (const one of node ? drawnBoxes(node) : []) watch.observe(one)
-    // The floating pill tells its size as it is drawn and as its counts change (FloatingSwitch); its spot is in this column.
-    own.addEventListener('haligtree:float-size', measure)
     measure()
-    return () => (own.removeEventListener('haligtree:float-size', measure), watch.disconnect())
+    return () => watch.disconnect()
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
   // A list's toolbar (`tools` or `main` given): one shape in every state.
   const bar = tools !== undefined || main !== undefined
