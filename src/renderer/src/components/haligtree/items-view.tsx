@@ -569,7 +569,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const [sorting, setSorting] = useState<string[] | null>(null)
   // Every imported note left to sort, those inside folders too: since folders hold their notes, the list's rows are
   // the folders and loose notes alone, and read from them the count missed every note an import filed.
-  const unsorted = listed.filter((one) => one.unsorted && !one.archivedAt && !isGroup(one.id)).map((one) => one.id)
+  // Writing's top level lists only the loose notes (`inFolder` 'unfiled'), so it counts from every note; a folder's page, from its own.
+  const unsorted = (inFolder && inFolder.id !== 'unfiled' ? listed : all).filter((one) => one.unsorted && !one.archivedAt && !isGroup(one.id)).map((one) => one.id)
   const markSorted = (ids: string[], sorted: boolean): void =>
     void haligtree.sorted(ids, sorted).then(() => {
       chime(sorted ? 'done' : 'undo')

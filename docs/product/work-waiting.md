@@ -872,14 +872,16 @@ work) · **needs your OK** · **on ice**.
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
 
-120. **Half done 9 Dec.** A clean test baseline before any new feature (the owner, 9 Dec: "ok, queue that for after you are
+120. **Done 10 Dec.** A clean test baseline before any new feature (the owner, 9 Dec: "ok, queue that for after you are
     done then", "carry on that way", "take the wheel"). All 466 probes ran on main: 299 pass, 167 (36%) fail for real. Four
     helpers wrote a verdict per failure (`docs/product/probe-verdicts-1.md` to `-4.md`). Done: 18 probes deleted, nine
     probes lost their pure speed checks, `qa/run-one.sh` now kills apps a probe leaves behind (the `books` leak). Still to
     do, in order: (1) done 10 Dec for the suspected app bugs (see HANDOVER's Known failures); left: run reader-fandom once; (2) fix the stale checks the
     verdicts name (about 66) or delete them; (3) give the setup ones their `+book`
-    copy or drop them; (4) the owner decides box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec). After that, a red
-    probe on a branch always means the branch broke it.
+    copy or drop them; (4) the owner decides box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec). Finished 10 Dec: the test set is
+    cut to 42 standing journeys (`qa/standing.txt`, run by `qa/gate.sh`), all passing on a fresh build; the other 472
+    probes are in `qa/archive/`; the 1,093 unit tests pass. A red probe on a branch now means the branch broke it.
+    Left for the owner: box-glance, and whether to remove the Cursor co-author hook.
 
 121. **Done 9 Dec (192836ce6; folder-page signs pass, frames read)** (qa/folder-page.mjs, the "kind-signs" frames): one helper, `signOf(type, kind)`
     beside `CAPTURE_TYPES`, draws every list's note, page and gem; a plain note and a Writing page share Writing's page

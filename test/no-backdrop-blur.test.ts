@@ -5,10 +5,10 @@
 // shows the rows under it sharp, text over text. So no renderer file may use one,
 // except the files that only run in a window with real vibrancy behind it, and
 // the one frost material (main.css .mf-frost, in the main window only: quick
-// capture's words showed sharp through it), whose every surface qa/frost.mjs opens to check nothing
+// capture's words showed sharp through it), whose every surface qa/archive/frost.mjs (not run now) opened to check nothing
 // round it fades, masks, clips or filters (lib/frost-guard.ts marks any that do), and the edge
 // blur (main.css .mf-blur-edge), laid only where nothing round it fades, masks or filters for good: the Map's
-// canvas and the bars at a view's foot, whose parents qa/foot-blur.mjs looks at.
+// canvas and the bars at a view's foot, whose parents qa/archive/foot-blur.mjs (not run now) looked at.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'

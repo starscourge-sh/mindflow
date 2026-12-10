@@ -1,7 +1,7 @@
 // Run with: node --test test/faded-words.test.ts
 // Quiet words wear Faded Ink (`text-muted-foreground`) or its strong step, never an alpha on the ink or on Faded Ink:
 // `text-foreground/70` is 3.9:1 on Paper's page and 3.4:1 on a picked row, `text-muted-foreground/60` 2.6:1, under the
-// 4.5:1 small words need (DESIGN.md "Don't"; qa/faded-words.mjs measures them in the app). Nor an alpha on another ink
+// 4.5:1 small words need (DESIGN.md "Don't"; qa/archive/faded-words.mjs measured them in the app; not run now). Nor an alpha on another ink
 // (`text-primary-foreground/80` on a button, `text-white/90` over a picture), nor see-through (`opacity-70` on a key
 // hint, a count, a tooltip's second line, a row): a word's quietness is an ink, and on a fill the fill's own ink. An
 // alpha or see-through stays only where there are no words: an icon or a drawing, a lone dot or arrow between words, a
@@ -9,7 +9,7 @@
 // The Preview Miniature Rule).
 // What these checks read: class names written on an element in the .tsx files, with what the element holds on its own
 // line or the next. What they cannot see: see-through set in CSS files, in an inline `style={{ opacity }}`, by a motion
-// `animate` value, or in a class kept in a variable away from its element; qa/faded-words.mjs measures those as drawn.
+// `animate` value, or in a class kept in a variable away from its element; qa/archive/faded-words.mjs measured those as drawn; not run now.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'

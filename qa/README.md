@@ -8,6 +8,9 @@ npx electron-vite build --outDir out-x
 QA_DATA=<a copy of the seeded sandbox> QA_ARGS=--sandbox QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/box-parity.mjs
 ```
 
+The standing set is `standing.txt`; `gate.sh` runs it in one batch (three at a time, a red one rerun once alone) and
+prints one line each. Every other probe is in `archive/`, not run and not kept green (see `archive/README.md`).
+
 The probes walk the main journeys a person takes through the app, end to end
 (capturing, writing, reading, studying, finding, organising), plus the checks a
 rule or the app's own code names. The list of main journeys, and why every

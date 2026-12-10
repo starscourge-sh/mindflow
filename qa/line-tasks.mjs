@@ -204,7 +204,10 @@ await h.evaluate((t) => {
 }, '- Wash the car\n  - Buy sponges\n- Clean the windows')
 await wait(1500)
 const car = (await tasks()).find((one) => one.title === 'Wash the car')
-check('a list pasted into “Add a task” is a task a line, with steps', car && car.subtasks?.length === 1 && (await tasks()).some((one) => one.title === 'Clean the windows'))
+const everyTask = await tasks()
+// A step is a light subtask: a task row of its own under its task (stepOf).
+const kids = car ? everyTask.filter((one) => one.stepOf === car.id).map((one) => one.title) : []
+check('a list pasted into “Add a task” is a task a line, with steps', !!car && kids.length === 1 && kids[0] === 'Buy sponges' && everyTask.some((one) => one.title === 'Clean the windows' && !one.stepOf), JSON.stringify([car?.title, kids]))
 
 // A list written into a goal's log is a log a line.
 const goal = (await v('items', 'goal')).find((one) => !one.closedAt && !one.archivedAt)

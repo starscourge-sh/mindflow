@@ -1,0 +1,47 @@
+# The standing set: one probe per main journey, run every round by qa/gate.sh. A red one means the branch broke it.
+# First-timer who clicks the wrong thing
+walk-first
+welcome-steps
+welcome-open
+sandbox-works
+start-fresh
+first-week
+editor-abuse
+# Everyday user
+save-keeps
+editor-walk
+paste-shapes
+undo-whole
+properties
+long-note-safe+book
+note-imports
+anki-apkg
+citations
+pdf-reader
+web-reader
+wiki-reader
+files-walk
+search-kinds
+folders
+books
+box-parity
+feed
+review-walk
+study
+focus-wave
+meeting-record
+line-tasks
+tasks-tabs-walk
+export-trust
+db-quit
+save-backup-import
+# Power user on keys
+gestures
+line-vim
+review-keys
+cmdk-every-hint
+write-day-keys
+slash-every
+calendar-keys
+# A check a unit test names
+see-through

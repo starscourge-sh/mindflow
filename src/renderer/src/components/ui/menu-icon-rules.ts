@@ -210,6 +210,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^make it someday$/i, Telescope],
   [/^everything rated$|^rated$/i, Star],
   [/^footer as a strip$|^footer to the bottom$/i, PanelBottom],
+  // The contents rail beside a long note: standing open, or the line until pointed at (a note's menu).
+  [/^contents always open$|^contents when pointed at$/i, PanelRight],
   [/^smooth scrolling$/i, MousePointerClick],
   [/^what's new$|^what’s new$/i, Sparkles],
   // Maybe, one mark wherever it is offered: a cloud, a thought not yet a plan (the owner, 1 Dec: "cloud/thought icon for 'maybe'").

@@ -70,17 +70,29 @@ try {
     const mind = h.locator('[role="dialog"] input[placeholder^="A thought"]')
     await mind.click()
     await h.keyboard.type('Ask Mum about the garden 🌱')
-    // Enter in a text field moves the cursor on, never past the page.
+    // About you is five questions, one to a page ("About you · 1 of 5"). Enter in the first keeps it as the first note and
+    // goes on to the next question, never past You.
+    const on = async () => (await welcome()).match(/About you · (\d) of 5/)?.[1] ?? ''
+    // A key on the page (not in a field): a question on.
+    const nextQuestion = async () => { await h.locator('[role="dialog"]').focus(); await h.keyboard.press('ArrowRight'); await wait(900) }
     await h.keyboard.press('Enter')
-    await wait(500)
-    check('Enter in “What’s on your mind?” stays on You', (await chapter()).includes('You'), await chapter())
+    await wait(900)
+    check('Enter in “What’s on your mind?” goes on to question 2, still on You', (await chapter()).includes('You') && (await on()) === '2', `${await chapter()} / ${await on()}`)
     await h.getByRole('button', { name: 'Study', exact: true }).click()
+    await nextQuestion()
+    check('→ goes on to question 3', (await on()) === '3', await on())
     await h.getByRole('button', { name: 'Obsidian', exact: true }).click()
     await h.getByRole('button', { name: 'Apple Notes', exact: true }).click()
     await wait(400)
     await shot('02-you-filled')
-    // Back and forward again: what was typed is kept.
-    await h.locator('[role="dialog"]').focus()
+    await nextQuestion()
+    await nextQuestion()
+    check('→ twice more reaches question 5, the last', (await on()) === '5', await on())
+    // After the last, what the answers made is done and said, with its Undo.
+    await nextQuestion()
+    await waitFor(async () => (await welcome()).includes('is shaped for you now'), 10000)
+    check('after the last question the page says what the answers made', (await welcome()).includes('is shaped for you now'), (await welcome()).slice(0, 200))
+    await shot('02-you-summary')
     await onward()
     check('Next goes to Catch', (await chapter()).includes('Catch'), await chapter())
     // A second press inside 400ms of the last is taken as the same press (welcome.tsx, go): a moment between, as a person leaves.
@@ -88,15 +100,13 @@ try {
     await h.keyboard.press('ArrowLeft')
     await wait(900)
     check('← goes back to You', (await chapter()).includes('You'))
-    // Back first shows what your answers made ("shaped for you"), then the answers themselves.
-    await shot('02-you-summary')
-    await wait(600)
-    await h.keyboard.press('ArrowLeft')
-    await wait(900)
+    // Back first shows what your answers made, then the questions, last to first.
+    for (let i = 0; i < 7 && (await on()) !== '1'; i++) { await wait(600); await h.locator('[role="dialog"]').focus(); await h.keyboard.press('ArrowLeft'); await wait(900) }
+    check('Back through the questions reaches the first', (await on()) === '1', await on())
     check('what was typed in You is kept after Back', (await h.locator('[role="dialog"] input[placeholder^="A thought"]').inputValue().catch(() => '')) === 'Ask Mum about the garden 🌱')
     await h.locator('[role="dialog"]').focus()
-    // On through the answers' summary to Catch, one press at a time, as a person reads.
-    for (let i = 0; i < 5 && !(await chapter()).includes('Catch'); i++) (await h.keyboard.press('ArrowRight'), await wait(1300))
+    // On through the questions and the summary, one press at a time, as a person reads.
+    for (let i = 0; i < 8 && !(await chapter()).includes('Catch'); i++) { await h.locator('[role="dialog"]').focus(); await h.keyboard.press('ArrowRight'); await wait(1300) }
     check('on through the answers again, to Catch', (await chapter()).includes('Catch'), await chapter())
   })
 
@@ -104,11 +114,12 @@ try {
     // Let it play to its end, then try the real box.
     // Esc settles a chapter that is playing at its end (never a page on), as a person in a hurry would.
     await wait(1500)
-    await h.keyboard.press('Escape')
-    await waitFor(async () => (await welcome()).includes('Your turn'), 20000)
+    // Only while it is still playing: an Esc once it has ended asks to leave the welcome, and Enter would then leave it.
+    if (!(await welcome()).includes('Now you: press')) await h.keyboard.press('Escape')
+    await waitFor(async () => (await welcome()).includes('Now you: press'), 20000)
     await shot('03-catch')
     // A first thought written on You is not quick capture tried: the turn still waits.
-    check('Catch ends on “Your turn”, even after a first thought on You', (await welcome()).includes('Your turn'), (await welcome()).slice(-200))
+    check('Catch ends on “Now you: press …”, even after a first thought on You', (await welcome()).includes('Now you: press'), (await welcome()).slice(-200))
     await h.keyboard.press('Enter')
     await waitFor(() => box.evaluate(() => document.hasFocus()), 5000)
     await wait(800)
@@ -140,19 +151,26 @@ try {
     })
   }
 
+  // Out of the box, then Name it, Make it yours, Permissions and Your notes: each goes on with a press, to Ready.
+  await step('on to Ready', async () => {
+    for (let i = 0; i < 8 && !(await chapter()).includes('Ready'); i++) { await h.locator('[role="dialog"]').focus(); await onward(); await wait(900) }
+    check('a press at a time reaches Ready', (await chapter()).includes('Ready'), await chapter())
+  })
+
   await step('ready', async () => {
     await wait(1500)
     await shot('07-ready')
     const said = await welcome()
     console.log(`  ready: ${said.slice(0, 600)}`)
     check('Ready counts the notes written in the welcome', /Your first (two|2) notes are in it/i.test(said), said.slice(0, 300))
-    check('Ready offers the app named before', said.includes('Bring my notes from Obsidian'))
     for (const [w, hh] of [[900, 700], [1600, 1000]]) { await c.size(w, hh); await shot(`07-ready-${w}`) }
     await c.size(1100, 760)
-    await h.keyboard.press('3')
-    await wait(800)
+    // Bringing notes in is the chapter before Ready ("Your notes"), with the app named on You already chosen.
+    await h.locator('[role="dialog"]').focus()
+    await h.keyboard.press('ArrowLeft')
+    await wait(1200)
     await shot('07-ready-import')
-    check('3 shows what each thing becomes, on Obsidian', (await welcome()).includes('Choose your vault'), (await welcome()).slice(-300))
+    check('Your notes offers the app named before, with what each thing becomes', (await chapter()).includes('Your notes') && (await welcome()).includes('Choose your vault'), `${await chapter()} / ${(await welcome()).slice(-300)}`)
     await h.getByRole('button', { name: 'Choose your vault…' }).click()
   })
 
@@ -160,6 +178,10 @@ try {
     const picker = await waitFor(() => h.$('[data-vault-picker]'), 8000)
     check('the vault picker lists the vault from Obsidian', !!picker)
     await shot('08-vault-pick')
+    // A first run offers a test book of its own by default; this walk brings the notes into the book it is in.
+    check('the vault picker offers a test book of its own first', (await h.locator('[data-vault-picker] [data-chip="apart"]').getAttribute('aria-selected')) === 'true')
+    await h.locator('[data-vault-picker] [data-chip="here"]').click()
+    await wait(300)
     await h.locator('[data-vault]').first().click()
     await h.waitForSelector('[data-import-folders="choose"]', { timeout: 8000 })
     await wait(500)
@@ -217,7 +239,7 @@ try {
     await wait(500)
     const done = await h.textContent('[data-import-done]')
     console.log('  apple done:', done)
-    check('Apple Notes: three notes in, said where', /3 notes are in/.test(done) && /Apple Notes \/ Recipes/.test(done), done)
+    check('Apple Notes: three notes in, said where', /3 notes are in/.test(done) && /Apple Notes › Recipes/.test(done), done)
     await shot('10-apple-done')
     await h.getByRole('button', { name: 'Done' }).click()
   })
@@ -231,7 +253,7 @@ try {
     await wait(600)
     console.log('  files done:', said)
     await shot('11-files-done')
-    check('a Markdown file comes in and its card says where', /Reading list/.test(said ?? '') && /Inbox/.test(said ?? ''), said)
+    check('a Markdown file comes in and its card says where', /Reading list/.test(said ?? '') && /in Folders, under “Markdown”/.test(said ?? ''), said)
   })
 
   console.log('errors:', c.errors.join(' | ') || 'none')

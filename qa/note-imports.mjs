@@ -13,7 +13,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
 
-const shots = process.argv[2] ?? mkdtempSync(join(tmpdir(), 'note-imports-shots-'))
+const shots = process.argv[2] ?? process.env.QA_SHOTS ?? mkdtempSync(join(tmpdir(), 'note-imports-shots-'))
 mkdirSync(shots, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'note-imports-'))
 
@@ -243,7 +243,8 @@ try {
   check('8 notes in, said as kept in folders under “Obsidian”', /8 notes are in/.test(obsidian) && /kept in .*“Obsidian”/.test(obsidian), obsidian.slice(0, 300))
   const keptNow = await folderList()
   const obsidianTop = keptNow.find((one) => one.name === 'Obsidian' && !one.parent)
-  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id).map((one) => `${one.name}:${one.pages}`)
+  // The sandbox's own “Obsidian” folder already holds “Old reading notes”; the import adds to it.
+  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages}`)
   check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
   check('the chosen notes are articles, not yet sorted; Archive stayed out', vaultNotes.length === 8 && vaultNotes.every((one) => one.unsorted === 1) && !vaultNotes.some((one) => one.title.startsWith('Archive')), vaultNotes.map((one) => one.title).join(', '))

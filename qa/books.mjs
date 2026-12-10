@@ -212,36 +212,43 @@ let throwaway
   check('My book, for the pickers', (await shelf(c)).current === 'default')
   // Welcomed already, as a real My book is: the welcome is not over the list.
   await c.v('onboarding:set', { welcomed: new Date().toISOString() })
-  // The picker in both looks, opened from a row's menu each time.
+  // A row's own menu moves a note (“Move to book ▸”, no box); copying asks the box, from the selection bar's “More…”.
+  // The bar keeps its most used buttons in the line and puts “Copy to book…” under its own “More…”;
+  // in a narrow window the whole bar may fold into ⋯ first (the count stays out).
+  const copyFromBar = async (titles, seen) => {
+    // Nothing picked from before: a ⌘-click on a picked row would put it back.
+    await c.h.keyboard.press('Escape')
+    await c.h.waitForTimeout(300)
+    for (const title of titles) await row(c, title).click({ modifiers: ['Meta'] })
+    if (seen) await seen()
+    const more = c.h.locator('button', { hasText: /^More…$/ })
+    if (!(await more.first().isVisible().catch(() => false))) await c.h.locator('header button[aria-label="More"]').first().click()
+    await more.first().click()
+    await c.h.locator('[role="menuitem"]', { hasText: 'Copy to book…' }).click()
+  }
+  // The picker in both looks, opened from the bar each time, with one note picked.
   for (const look of ['light', 'dark']) {
     await c.theme(look)
     await c.go('inbox')
-    await row(c, 'Wall map of Rome').click({ button: 'right' })
-    // Copy to book… sits one level in, under Export (with what else takes a note elsewhere).
-    await c.h.locator('[role="menuitem"]', { hasText: /^Export$/ }).hover()
-    await c.h.locator('[role="menuitem"]', { hasText: 'Copy to book…' }).click()
+    await copyFromBar(['Wall map of Rome'])
     await picker(c).waitFor({ timeout: 4000 })
-    // Once the row's menu has finished going.
+    // Once the bar's menu has finished going.
     await c.h.waitForTimeout(400)
-    const menuGone = !(await c.h.locator('[data-slot="context-menu-content"]').count())
-    check(`the row menu is gone under the picker (${look})`, menuGone)
+    const menuGone = !(await c.h.locator('[role="menu"]').count())
+    check(`the bar's menu is gone under the picker (${look})`, menuGone)
     if (shots) await c.h.screenshot({ path: join(shots, `copy-picker-${look}.png`) })
     if (look === 'light') await c.h.keyboard.press('Escape')
   }
   const offered = await picker(c).locator('[data-book]').evaluateAll((all) => all.map((one) => one.getAttribute('data-book')))
   check('Copy to book offers the other books, not this one', offered.includes(second) && !offered.includes('default'), JSON.stringify(offered))
   await picker(c).locator(`[data-book="${second}"]`).click()
-  check('one copied from the row menu', await toasted(c, 'Copied one into Apple Notes test'))
+  check('one copied from the bar', await toasted(c, 'Copied one into Apple Notes test'))
   await c.h.waitForTimeout(600)
+  await c.go('inbox')
   // Three picked with ⌘-click, then the bar's Copy to book….
-  for (const title of ['Wall map of Rome', 'My real thought', 'See the passport']) await row(c, title).click({ modifiers: ['Meta'] })
-  check('three selected', await c.h.waitForFunction(() => /3\s*selected/.test(document.body.innerText), null, { timeout: 4000 }).then(() => true).catch(() => false))
-  // The bar keeps its most used buttons in the line and puts “Copy to book…” under its own “More…”;
-  // in a narrow window the whole bar may fold into ⋯ first (the count stays out).
-  const more = c.h.locator('button', { hasText: /^More…$/ })
-  if (!(await more.isVisible())) await c.h.locator('header button[aria-label="More"]').first().click()
-  await more.first().click()
-  await c.h.locator('[role="menuitem"]', { hasText: 'Copy to book…' }).click()
+  await copyFromBar(['Wall map of Rome', 'My real thought', 'See the passport'], async () => {
+    check('three selected', await c.h.waitForFunction(() => /3\s*selected/.test(document.body.innerText), null, { timeout: 4000 }).then(() => true).catch(() => false))
+  })
   await picker(c).locator(`[data-book="${second}"]`).click()
   check('three copied from the multi-selection', await toasted(c, 'Copied 3 into Apple Notes test'))
   // Import into a throwaway book, named in the picker: made, switched to, and the import asked for there.

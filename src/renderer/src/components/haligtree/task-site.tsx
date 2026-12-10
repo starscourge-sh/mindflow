@@ -176,7 +176,7 @@ function LinkStack({ task, links, edit }: { task: Linked & Pick<Task, 'id'>; lin
               ? <img src={picture} alt="" draggable={false} className="size-full rounded-full object-cover" />
               : one.icon ? <img src={one.icon} alt="" draggable={false} className="size-3.5 rounded-sm object-contain" /> : <span aria-hidden className="text-[0.625rem] font-semibold text-muted-foreground uppercase">{siteName(one.href).replace(/^www\./, '').slice(0, 1)}</span>}
             {picture && (
-              <span aria-hidden className="absolute -right-0.5 -bottom-0.5 grid size-3 place-items-center overflow-hidden rounded-full bg-background ring-1 ring-background">
+              <span aria-hidden className="absolute -right-0.5 -bottom-0.5 grid size-3 shrink-0 place-items-center overflow-hidden rounded-full bg-background ring-1 ring-background">
                 {one.icon ? <img src={one.icon} alt="" draggable={false} className="size-full object-contain" /> : <Link2 className="size-2 text-muted-foreground" />}
               </span>
             )}

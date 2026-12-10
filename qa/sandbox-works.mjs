@@ -249,12 +249,14 @@ try {
       await one.click({ force: true })
       await wait(500)
     }
-    await h.locator('aside').getByText('Leonardo', { exact: true }).first().click()
+    // The name's box runs the row's width, so its middle lies under the hover tools at the right: click at its left, where a person reads it.
+    await h.locator('aside').getByText('Leonardo', { exact: true }).first().click({ position: { x: 8, y: 6 } })
     await wait(900)
     await size(560, 400)
+    await h.locator('[data-folder-path] [data-path-top]').waitFor({ timeout: 8000 }).catch(() => {})
     await wait(500)
-    const root = await whole('[data-path-bar] [data-folder-back]')
-    const path = await h.evaluate(() => document.querySelector('[data-path-bar]')?.innerText.replace(/\s+/g, ' ').trim() ?? '')
+    const root = await whole('[data-folder-path] [data-path-top]')
+    const path = await h.evaluate(() => document.querySelector('[data-folder-path]')?.innerText.replace(/\s+/g, ' ').trim() ?? '')
     for (const name of ['light', 'dark']) { await look(name); await wait(250); await h.screenshot({ path: `${shots}/small-folder-path-${name}.png` }) }
     await look('light')
     check('at 560 by 400 a deep folder\'s path still says “Writing” whole', root?.text === 'Writing' && root.whole, `${JSON.stringify(root)} ; ${path}`)

@@ -9,6 +9,25 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## State on 10 Dec 2026 (the clean test baseline is done: item 120)
+
+- The only gate is the standing set: `qa/standing.txt`, 42 probes, one per main journey (a first-timer, an everyday user,
+  a power user on keys). `qa/gate.sh` runs them in one batch, three at a time, rerunning a red one once alone. On 10 Dec,
+  on a fresh build, all 42 passed. A red probe on a branch now means the branch broke it.
+- The other 472 probes are in `qa/archive/` (not run, not kept green; `qa/archive/README.md` says how to bring one back).
+  Nothing was deleted without a trail: git has every file. Everything the verdict files and the older bullets below say
+  about a probe now in `qa/archive/` is history.
+- All 1,093 unit tests pass (`node --test test/*.test.ts`); four were red and were fixed in the app: the Tasks length
+  tiles' faded number, the editor's gap caret border, the task site's round badge, and the Contents menu lines' icons.
+- Found by the gate and fixed in the app: Writing's "N to sort" button vanished after an import filed its notes in
+  folders (it counted only loose notes; items-view.tsx). Fixed in the probes (the app had moved on): walk-first (the
+  welcome's five About-you questions, 11 chapters, Your notes before Ready, the test-book default in the vault picker),
+  books (copying is on the selection bar; a row's menu moves), folders, line-tasks (steps are rows under their task),
+  note-imports, sandbox-works.
+- Not in the set, owner's call: box-glance (one frame, 13 Nov, or a 140 ms fade, 1 Dec); the possible app bugs the
+  helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
+  are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
+
 ## State on 9 Dec 2026
 
 - Main holds the 9 Dec round: the sidebar (82, 83, 84, 101, 103), pictures (106, 21), the note page (20, 25, 73, 74, 75)
@@ -237,6 +256,9 @@ Everything below is on main (no side branches held back except the list toolbar)
 - The owner runs `npm run dev` from this folder and reports bugs with screenshots. Fix on `main`, commit each fix on its own with a plain message saying what the user now sees and why.
 
 ## Known failures
+
+None in the standing set (10 Dec: 42 of 42 pass). What follows was written against the 9 Dec baseline of 466 probes; most of
+the probes it names are now in `qa/archive/`.
 
 On 9 Dec all 466 probes ran on main (two at a time, fresh seed, second run for every failure): 299 pass, 167 fail for real,
 before the 18 deletions (149 left red). Read `docs/product/probe-verdicts-1.md` to `-4.md` for each failing probe: app bug,

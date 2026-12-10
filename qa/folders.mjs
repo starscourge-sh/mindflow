@@ -190,7 +190,7 @@ try {
   await h.locator('[data-page="articles"] button[data-row][data-id]:not([data-group-row]):not([data-group-row] *)').first().click()
   await wait(1200)
   await shot('writing-open')
-  const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => one.getBoundingClientRect().width > 0).length > 0)
+  const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length > 0)
   const writingBeside = await listBeside()
   await h.locator(`[data-side-folder="${thesis.id}"]`).click()
   await wait(1200)

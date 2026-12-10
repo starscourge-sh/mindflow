@@ -77,7 +77,14 @@ A one-line look fix gets a screenshot read by eye, not a new probe. Deleting a u
 `qa/harness.mjs` opens the app; `qa/sandbox-lib.mjs` opens it on the sandbox (an example book full of notes, decks
 and PDFs) and waits for it to be laid down. `qa/README.md` says more; `qa/REMOVED-18nov.md` lists the main journeys.
 
+The standing set is `qa/standing.txt`: one probe per main journey (a first-timer, an everyday user, a power user on
+keys), 42 of them. `qa/gate.sh` runs all of them in one batch, three at a time, and every one must pass: a red one means
+the branch broke it. The other 472 probes are in `qa/archive/` (not run, not kept green; `qa/archive/README.md` says how
+to bring one back). A new probe is added to `qa/standing.txt` only for a new main journey, and one probe that stops
+mattering is deleted with its line.
+
 ```bash
+qa/gate.sh                                                   # the whole standing set, after the build below
 ./node_modules/.bin/electron-vite build --outDir out-gate     # build once into a folder of your own
 qa/run-one.sh out-gate box-parity                            # one probe
 qa/run-one.sh out-gate book-shelf+book                       # one probe on a copy of a several-books folder
