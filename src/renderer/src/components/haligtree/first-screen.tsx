@@ -1,10 +1,13 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react"
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/react"
 import type { EditorView } from "@tiptap/pm/view"
 import { PLACED, placeToOpen } from "@/lib/note-place"
 import { headingPending } from "@/extensions/note-link"
 import { markRoom } from "@/extensions/block-room"
-import { lineNumbersShown } from "@/extensions/line-numbers"
+import { countsFrom, labelMarks, lineNumbersShown, newMark, rowsOfElement, setMarks } from "@/extensions/line-numbers"
+import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
+import { WORDS_A_MINUTE, leaveStanding, railFoot, railRoom, storedHeadings, type Stood } from "@/components/toc/rail-first"
+import { linesOf, storedWords } from "@/lib/stored-size"
 
 /**
  * A long note's first screen of words, drawn at once, before its editor is made.
@@ -25,6 +28,11 @@ import { lineNumbersShown } from "@/extensions/line-numbers"
  *   table), so nothing drawn here moves when the editor comes; what comes after simply appears under it. The
  *   strip under the title is the note's own strip component, read-only, and the line numbers' room is worked out as
  *   line-numbers.ts works it out.
+ * Whichever it is drawn from, the three things the editor draws round the words are drawn here too, in the same places
+ * and sizes: the line numbers in the margin (line-numbers.ts `setMarks`, the one that sets them there), the contents
+ * rail at the right (table-of-contents.tsx's own rail, from the stored headings), and the note's size, in the page's bar
+ * (count/note-size.tsx, from the stored note). The first frame is the final layout, and the editor taking over changes
+ * nothing the eye can see: nothing pops in among the words.
  */
 
 /**
@@ -153,7 +161,8 @@ export function keepScreen(id: string, view: EditorView, scroller: HTMLElement):
     if (!one.classList.contains("ProseMirror-widget")) {
       try {
         const $at = view.state.doc.resolve(view.posAtDOM(one, 0))
-        index = $at.depth ? $at.index(0) : -1
+        // A block that is one thing whole (a picture, a card) is found between blocks, at depth 0: the block after that place.
+        index = $at.index(0) < view.state.doc.childCount ? $at.index(0) : -1
       } catch {
         index = -1
       }
@@ -292,30 +301,17 @@ function screenFrom(doc: Doc, from: number, strip: ReactNode, stripFirst: boolea
   return out
 }
 
-/** How many lines the margin numbers in a stored note: lib/note-size.ts `linesIn`, read from the stored blocks. */
-const LIST_KINDS = new Set(["bulletList", "orderedList", "taskList"])
-function linesOf(node: JSONContent): number {
-  if (LIST_KINDS.has(node.type ?? "")) return (node.content ?? []).reduce((sum, item) => sum + 1 + (item.content ?? []).reduce((inner, child) => inner + (LIST_KINDS.has(child.type ?? "") ? linesOf(child) : 0), 0), 0)
-  if (node.type === "blockquote") return Math.max(1, (node.content ?? []).reduce((sum, child) => sum + linesOf(child), 0))
-  return 1
-}
-
 /**
  * The room the line numbers take, as line-numbers.ts `roomy` gives it: the fold arrow's room, the column as wide as
  * the note's last number, the grip, 2px; the column's left room grows by what is missing. Worked out here from the
- * stored note, with a stand-in column of the same class measured in place, so the words wrap where the editor's will.
+ * stored note, with the column of numbers (`layer`, made with its digits) measured in place, so the words wrap where
+ * the editor's will.
  */
-function makeRoom(doc: Doc, wrapper: HTMLElement, scroller: HTMLElement, column: HTMLElement): void {
+function makeRoom(layer: HTMLElement, wrapper: HTMLElement, column: HTMLElement): void {
   column.setAttribute("data-lines", "")
-  const lines = doc.content.reduce((sum, one) => sum + linesOf(one), 0)
-  const layer = document.createElement("div")
-  layer.className = "mf-lines"
-  layer.style.setProperty("--mf-line-digits", String(Math.max(2, String(lines).length)))
-  scroller.append(layer)
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   const grip = wrapper.classList.contains("has-handles") ? 4 + 1.5 * rem : 0
   const need = 1.75 * rem + layer.getBoundingClientRect().width + grip + 2
-  layer.remove()
   column.style.paddingLeft = ""
   const edge = column.getBoundingClientRect().left - wrapper.getBoundingClientRect().left
   const base = parseFloat(getComputedStyle(column).paddingLeft) || 0
@@ -324,12 +320,69 @@ function makeRoom(doc: Doc, wrapper: HTMLElement, scroller: HTMLElement, column:
   wrapper.style.setProperty("--mf-lines-extra", `${extra}px`)
 }
 
+/** The blocks drawn, in order, each with its place among the note's top-level blocks (a widget is no block). */
+function drawnBlocks(column: HTMLElement, kept: Kept | null, from: number): { element: HTMLElement; index: number }[] {
+  const out: { element: HTMLElement; index: number }[] = []
+  let next = from
+  for (const [k, one] of [...column.children].entries()) {
+    if (!(one instanceof HTMLElement)) continue
+    if (kept) {
+      if ((kept.blocks[k] ?? -1) >= 0) out.push({ element: one, index: kept.blocks[k] })
+    } else if (!one.classList.contains("ProseMirror-widget")) out.push({ element: one, index: next++ })
+  }
+  return out
+}
+
+/**
+ * The margin's numbers for the blocks drawn, in the column of numbers the editor's gutter draws (`layer`): each on its
+ * block's first line, as line-numbers.ts sets them, the caret's line (the note's first, where the editor opens it)
+ * a step up. The first screen has the numbers of the blocks it shows; the editor adds those of the blocks below.
+ */
+function drawLines(doc: Doc, layer: HTMLElement, column: HTMLElement, drawn: { element: HTMLElement; index: number }[]): void {
+  const rows: HTMLElement[] = []
+  const numbers: number[] = []
+  let before = 0
+  let upTo = 0
+  for (const { element, index } of drawn) {
+    for (; upTo < index; upTo++) before += linesOf(doc.content[upTo] ?? {})
+    if (element.hasAttribute("data-off") || element.classList.contains("mf-fold-hidden") || element.classList.contains("mf-tags-twice")) continue
+    const start = rows.length
+    rowsOfElement(element, rows)
+    for (let n = start; n < rows.length; n++) numbers.push(before + 1 + n - start)
+  }
+  const marks = rows.map(() => layer.appendChild(newMark()))
+  setMarks(marks, rows, column.getBoundingClientRect().top, column.firstElementChild, new Map())
+  labelMarks(layer, marks, numbers, 1, countsFrom(column))
+}
+
+/**
+ * Where the reader is, as the rail's own reading says it (table-of-contents.tsx `useReading`): the last heading whose
+ * top has passed the reading line a little under the top of the scroller, and the minutes of words left from the block
+ * at the top of the view down. A note drawn here is long and its scroll height is only what is drawn, so the line
+ * sits at the top, where the editor's does but for the note's last screen.
+ */
+function readingOf(doc: Doc, heads: ReturnType<typeof storedHeadings>, drawn: { element: HTMLElement; index: number }[], box: HTMLElement, from: number): { at: number; minutes: number } {
+  const view = box.getBoundingClientRect()
+  const line = view.top + Math.min(120, view.height * 0.25)
+  const tops = new Map(drawn.map(({ element, index }) => [index, element]))
+  const first = drawn[0]?.index ?? 0
+  let at = -1
+  for (const [n, head] of heads.entries()) {
+    const element = head.block < first ? null : tops.get(head.block)
+    if (head.block >= first && (!element || element.getBoundingClientRect().top > line)) break
+    at = n
+  }
+  let words = 0
+  for (let i = from; i < doc.content.length; i++) words += storedWords(doc.content[i])
+  return { at, minutes: Math.ceil(words / WORDS_A_MINUTE) }
+}
+
 /**
  * The first screen itself: the editor's wrapper, scroller and column (`wrapperClass`, `contentClass`, as Surface
  * sets them), its blocks from the kept place, and the scroller moved so the kept block's top stands where
  * note-place.ts puts it (that far above the scroller's top edge).
  */
-export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style, strip, stripFirst = false }: { doc: Doc; documentId: string | number; wrapperClass: string; contentClass: string; style?: CSSProperties; /** The note's strip under its title (the editor's `belowTitle`). */ strip?: ReactNode; stripFirst?: boolean }): React.JSX.Element {
+export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style, strip, stripFirst = false, numbered = true, outline = true, railHead }: { doc: Doc; documentId: string | number; wrapperClass: string; contentClass: string; style?: CSSProperties; /** The note's strip under its title (the editor's `belowTitle`). */ strip?: ReactNode; stripFirst?: boolean; /** Whether the editor would number its lines (it can be written in, and is a page's note). */ numbered?: boolean; /** Whether the editor would draw its contents rail. */ outline?: boolean; /** The rail's head (toc/rail-head.tsx), handed in: it reaches this file through the page's parts. */ railHead: (minutes: number) => ReactNode }): React.JSX.Element {
   const id = String(documentId)
   const place = placeToOpen(id)
   const at = place ? indexOf(doc, place) : 0
@@ -341,6 +394,15 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
   const wrapper = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const column = useRef<HTMLDivElement>(null)
+  const nav = useRef<HTMLElement>(null)
+  const noRow = useRef<HTMLButtonElement>(null)
+  // The contents rail, as the editor's draws it (table-of-contents.tsx): from the stored headings, standing where it
+  // will stand once the room beside the words is measured, in this same frame.
+  const heads = useMemo(() => (outline ? storedHeadings(doc) : []), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const rail = useRailOn()
+  const stays = useRailStays()
+  const railDrawn = rail && heads.length >= 2
+  const [stood, setStood] = useState<Stood | null>(null)
   useLayoutEffect(() => {
     const box = scroller.current
     const holder = column.current
@@ -348,19 +410,46 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
     dress(wrapper.current, own?.wrapper, style)
     dress(box, own?.scroller)
     dress(holder, own?.column)
+    // The room at the right for the rail first: it narrows the words, and the numbers stand beside the words as laid out.
+    const wide = nav.current ? railRoom(nav.current, holder, rail, stays) : null
+    // The margin's numbers, when the editor would draw them: its column of numbers made here, with the digits of the
+    // note's last number, as line-numbers.ts makes it.
+    const lines = numbered && lineNumbersShown() && !wrapper.current.closest("[data-day-write], [data-room]")
+    const layer = document.createElement("div")
+    if (lines) {
+      layer.className = "mf-lines"
+      layer.setAttribute("aria-hidden", "true")
+      layer.style.setProperty("--mf-line-digits", String(Math.max(2, String(doc.content.reduce((sum, one) => sum + linesOf(one), 0)).length)))
+      box.append(layer)
+    }
     if (!kept) {
       markRoom(holder)
       // The block under the strip, as block-room.ts `under` marks it.
       holder.querySelector(":scope > .mf-property-holder + *")?.classList.add("mf-under-widget")
-      if (lineNumbersShown()) makeRoom(doc, wrapper.current, box, holder)
+      if (lines) makeRoom(layer, wrapper.current, holder)
     }
-    if (!place) return
-    // The kept block: its element among those kept, else the first drawn (drawn from the document, it is the first).
-    // Put there at once: the scroller may glide its scrolls (is-smooth).
-    const target = kept ? holder.children[kept.blocks.indexOf(at)] : holder.firstElementChild
-    if (target) box.scrollTo({ top: box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top + place.into, behavior: "instant" })
+    if (place) {
+      // The kept block: its element among those kept, else the first drawn (drawn from the document, it is the first).
+      // Put there at once: the scroller may glide its scrolls (is-smooth).
+      const target = kept ? holder.children[kept.blocks.indexOf(at)] : holder.firstElementChild
+      if (target) box.scrollTo({ top: box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top + place.into, behavior: "instant" })
+    }
+    const drawn = drawnBlocks(holder, kept, at)
+    if (lines) {
+      layer.style.setProperty("--mf-lines-pad", getComputedStyle(holder).paddingLeft)
+      drawLines(doc, layer, holder, drawn)
+    }
+    if (nav.current) {
+      const reading = readingOf(doc, heads, drawn, box, place ? at : 0)
+      const now = { wide, ...reading }
+      setStood(now)
+      leaveStanding(id, now)
+    }
+    // Made again as the effect runs twice (a development run's StrictMode): the column of numbers goes, a new one is made.
+    return () => layer.remove()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const columnProps = props(own?.column, "tiptap ProseMirror haligtree-editor")
+  const wideNow = stood?.wide
   return (
     <div ref={wrapper} data-first-screen-wrapper {...props(own?.wrapper, wrapperClass)} style={own?.wrapper.style == null ? style : undefined} data-document={id}>
       <div ref={scroller} role="presentation" {...props(own?.scroller, contentClass)} {...{ [PLACED]: "" }}>
@@ -370,6 +459,14 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
           <div ref={column} {...columnProps} data-first-screen="doc" aria-busy="true">{screenFrom(doc, at, strip ?? null, stripFirst)}</div>
         )}
       </div>
+      {railDrawn && (
+        <nav ref={nav} className="tiptap-toc mf-rail" data-wide={wideNow ? "" : undefined} data-settled="" style={wideNow ? { left: wideNow.left, right: "auto", maxWidth: wideNow.width } : undefined} tabIndex={-1} aria-label="Document outline">
+          <div className="tiptap-toc-list mf-more">
+            <TocRail entries={heads} active={stood?.at ?? -1} keyed={null} activeRef={noRow} rowId={(index) => `toc-${index}`} spread={!!wideNow}
+              head={railHead(stood?.minutes ?? 0)} foot={railFoot(stood && stood.at >= 0 ? heads[stood.at]?.text : undefined)} />
+          </div>
+        </nav>
+      )}
     </div>
   )
 }

@@ -6,14 +6,16 @@
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-graph/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=<dir> node qa/local-graph.mjs
 import { mkdirSync } from 'fs'
 import { sandbox } from './sandbox-lib.mjs'
+import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const dir = process.env.SHOTS ?? `${process.env.QA_DATA}/shots`
 mkdirSync(dir, { recursive: true })
 const c = await sandbox({ width: 1280, height: 860 })
 const { h, v, send } = c
-const fail = []
-const check = (ok, what) => (ok || fail.push(what), console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`))
+// PASS / FAIL lines, counted by qa/run-one.sh like every other probe's.
+const { check: line, done } = checks()
+const check = (ok, what) => line(what, ok)
 
 // Every name a canvas paints, as a box on the screen, kept per frame.
 const watchNames = () => h.evaluate(() => {
@@ -168,6 +170,10 @@ try {
   // --- the Map fading in: how much is painted, frame by frame
   const fadeIn = async (label) => {
     await c.go('home')
+    // A map made new: the last one is gone from the page, and the Motion switch has reached it (both are read, not
+    // waited for by time, so a loaded Mac cannot hand the sampler a map that was already there or one drawn at once).
+    await h.waitForFunction(() => !document.querySelector('[data-page=map]'), null, { timeout: 15000 })
+    await h.waitForFunction(() => ['on', 'off'].includes(document.documentElement.dataset.motion), null, { timeout: 15000 })
     await send('view', 'map')
     const samples = await h.evaluate(() => new Promise((done) => {
       const out = [], start = performance.now()
@@ -189,14 +195,18 @@ try {
     const first = samples.find(([, sum]) => sum > 0)
     const end = samples.at(-1)[1]
     const settled = samples.find(([, sum]) => sum >= end * 0.9)
-    console.log(label, 'first paint', first?.[0], 'ms at', Math.round(100 * (first?.[1] ?? 0) / end), '% of the end; 90% by', settled ? settled[0] - first[0] : '?', 'ms after')
-    return { start: (first?.[1] ?? 0) / end, rise: settled ? settled[0] - first[0] : 9999 }
+    // The longest stretch the page went without a frame before the map was whole: a fade is read from frames, and a
+    // page that stalled for most of it (a Mac under load) hands over its first frame late, with the fade already done.
+    let stall = 0
+    for (let i = 1; i < samples.length && samples[i - 1][0] < (settled?.[0] ?? 0); i++) stall = Math.max(stall, samples[i][0] - samples[i - 1][0])
+    console.log(label, 'first paint', first?.[0], 'ms at', Math.round(100 * (first?.[1] ?? 0) / end), '% of the end; 90% by', settled ? settled[0] - first[0] : '?', 'ms after; longest gap between frames', stall, 'ms')
+    return { start: (first?.[1] ?? 0) / end, rise: settled ? settled[0] - first[0] : 9999, stall }
   }
   await h.emulateMedia({ reducedMotion: 'no-preference' })
   await v('settings:set', { motion: true })
   await h.waitForTimeout(300)
   const on = await fadeIn('Motion on:')
-  check(on.start < 0.5 && on.rise >= 250 && on.rise <= 900, `Motion on: the map fades in (starts at ${Math.round(on.start * 100)}%, 90% after ${on.rise}ms)`)
+  check(on.start < 0.5 && on.rise >= 250 && on.rise <= 900, `Motion on: the map fades in (starts at ${Math.round(on.start * 100)}%, 90% after ${on.rise}ms, longest gap between frames ${on.stall}ms)`)
   // Frames of it, by a fresh map each time.
   for (const at of [0, 120, 260, 420, 800]) {
     await c.go('home')
@@ -226,5 +236,4 @@ try {
 } finally {
   await c.close()
 }
-console.log(fail.length ? `FAIL: ${fail.join('; ')}` : 'PASS')
-process.exit(fail.length ? 1 : 0)
+done()

@@ -1252,7 +1252,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           edited={item.updatedAt} captured={item.createdAt} made={item.tier === 'article' ? 'Started' : 'Saved'}
           source={{ who: item.attribution, where: item.medium, year: fieldOf(item.fields, 'year') }}
           pinned={!!item.pinnedAt} onPin={() => pin('nuggets', item.id, !item.pinnedAt)}
-          board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} />}
+          board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} body={item.body} />}
           menu={[
             ...(boardShown ? [
               ...(place ? [{ label: place.list ? 'Hide the list' : 'Show the list', run: () => (chime('tap'), place.onList(!place.list)) }] : []),

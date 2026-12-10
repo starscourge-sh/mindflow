@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { EditorView } from '@tiptap/pm/view'
 import { Ruler } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Pressed } from '@/components/haligtree/ui'
 import { caretLine, lineOf } from '@/extensions/line-numbers'
-import { minutesToRead } from '@/lib/note-size'
+import { minutesToRead, type Size } from '@/lib/note-size'
+import { storedSize } from '@/lib/stored-size'
 import { domOf } from '@/lib/editor-dom'
 import { openCue } from '@/lib/sound'
 import { frontPane } from '@/lib/split'
@@ -64,8 +65,11 @@ function usePlace(editor: Editor | null, open: boolean): number | null {
  * headings, pictures, links and the lines Review asks as cards, and how far in the reader is. Counted from the counts
  * kept block by block (lib/note-size.ts), so it moves as the words do, a key costing its one line.
  */
-export function NoteSize({ editor }: { editor: Editor | null }): React.JSX.Element | null {
-  const size = useCounts(editor)
+export function NoteSize({ editor, body }: { editor: Editor | null; /** The note as stored: it is counted from this for the bar until its editor is made (a long note's first screen has its bar too). */ body?: unknown }): React.JSX.Element | null {
+  const counted = useCounts(editor)
+  const stored = useMemo(() => (counted ? null : storedSize(body)), [counted, body])
+  // Its lines and words alone are drawn from the stored note; the card says the rest, so it waits for the editor's count.
+  const size: Size | null = counted ?? (stored && { lines: stored.lines, words: stored.words, characters: 0, headings: 0, pictures: 0, links: 0, cards: 0 })
   const [open, setOpen] = useState(false)
   // Asked for (a click, a key): it answers with the opening cue, and arrives at once when a key asked. Pointed at, it
   // comes silently, as every hover does.
@@ -109,7 +113,7 @@ export function NoteSize({ editor }: { editor: Editor | null }): React.JSX.Eleme
     ['Review cards', size.cards]
   ]
   return (
-    <Tooltip card open={open} onOpenChange={(next) => (next || !pressing.current) && show(next)} delayDuration={500}>
+    <Tooltip card open={open && !!counted} onOpenChange={(next) => (next || !pressing.current) && show(next)} delayDuration={500}>
       <TooltipTrigger asChild>
         <button type="button" data-note-size aria-label={`${lines}, ${words}`} aria-keyshortcuts="Shift+Meta+W"
           onPointerDown={() => {

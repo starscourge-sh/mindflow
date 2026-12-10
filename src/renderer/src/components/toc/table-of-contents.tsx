@@ -7,8 +7,9 @@ import { cue } from "@/lib/cues"
 import { glideIntoView } from "@/lib/glide-into-view"
 import { Tree, treeOf } from "@/components/haligtree/branches"
 import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
-import { Rolling } from "@/components/haligtree/ui"
 import { scrollerOf } from "@/lib/note-place"
+import { WORDS_A_MINUTE, railFoot, railRoom, standing, type Wide } from "@/components/toc/rail-first"
+import { railHead } from "@/components/toc/rail-head"
 
 type Outline = { headings: { level: number; text: string }[]; active: number }
 
@@ -22,16 +23,13 @@ function outlineOf(editor: Editor): Outline {
   }
 }
 
-/** A grown reader's pace, for "N min left". */
-const WORDS_A_MINUTE = 230
-
 /**
  * Where you are reading in a note, for the rail: the last heading whose top has passed a line a little under the top
  * of the scrolling box, and how many minutes of words are left from the top of the view down. Read on scroll, a frame
  * at a time; the words left at most four times a second (a long note's text read on every frame cost a scroll).
  */
-function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean, chosen: React.RefObject<number | null>): { at: number; minutes: number } {
-  const [reading, setReading] = useState({ at: -1, minutes: 0 })
+function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean, chosen: React.RefObject<number | null>, from: { at: number; minutes: number }): { at: number; minutes: number } {
+  const [reading, setReading] = useState(from)
   useEffect(() => {
     if (!on || !editor || !dom) return
     // The box the note scrolls in, as every part of the page finds it (a held one, not scrolling yet, counts too).
@@ -98,7 +96,7 @@ const same = (a: Outline, b: Outline): boolean =>
  * Return to go, Escape to come back. With `shown` off it is out of sight until
  * that key asks for it.
  */
-export function TableOfContents({ editor, shown = true }: { editor: Editor | null; shown?: boolean }): React.JSX.Element | null {
+export function TableOfContents({ editor, shown = true, documentId }: { editor: Editor | null; shown?: boolean; /** The note's own, to take over the rail its first screen drew (first-screen.tsx). */ documentId?: string | number | null }): React.JSX.Element | null {
   const activeRef = useRef<HTMLButtonElement>(null)
   const navRef = useRef<HTMLElement>(null)
   // The row the keys are on while the outline has them; null when it does not.
@@ -110,7 +108,9 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   // of what a key cost in a long note. Where each one is, is read on the way
   // there. In a long note the words catch up once the typing pauses: any redraw
   // while typing there costs a pass over the whole page.
-  const [state, setState] = useState<Outline | null>(null)
+  // Drawn with the note in its first frame, not a beat after it, and starting from the rail its first screen drew.
+  const [first] = useState(() => standing(documentId))
+  const [state, setState] = useState<Outline | null>(() => (editor && !editor.isDestroyed ? outlineOf(editor) : null))
   useEffect(() => {
     if (!editor) return setState(null)
     let later: ReturnType<typeof setTimeout> | undefined
@@ -138,13 +138,13 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
   const dom = useEditorDom(editor)
   const chosen = useRef<number | null>(null)
   // Where the rail stands open beside the note, when there is room for it; null folds it to the line at the edge.
-  const [wide, setWide] = useState<{ left: number; width: number } | null>(null)
+  const [wide, setWide] = useState<Wide | null>(first?.wide ?? null)
   // Seen only once it stands where it belongs and its line is drawn, then faded in: placed and drawn a frame or two
   // after the note, it flashed in at one place and jumped to another (the owner, 9 Dec: "dissolve in instead of
   // glitching in every time the app loads").
-  const [settled, setSettled] = useState(false)
+  const [settled, setSettled] = useState(!!first)
   const open = rail && !!wide
-  const reading = useReading(editor, dom, rail && shown, chosen)
+  const reading = useReading(editor, dom, rail && shown, chosen, first ?? { at: -1, minutes: 0 })
   const active = rail ? reading.at : state?.active ?? -1
   const lit = keyed ?? active
 
@@ -190,22 +190,8 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
     if (!drawn || !nav || !page) return
     const fit = (): void => {
       if (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide")) return
-      page.style.paddingRight = ""
-      const words = page.getBoundingClientRect().right - parseFloat(getComputedStyle(page).paddingRight)
-      // The rail, with room right of the words, stands open there, as uiarc's does: no fold to open, nothing moving.
-      if (!(rail && stays)) setWide(null)
-      if (rail && stays) {
-        const holder = (nav.offsetParent as HTMLElement | null)?.getBoundingClientRect()
-        // Only with room for its words (13 rem, so at every app size); short of it, it peeks: the line alone
-        // until pointed at (the owner, 9 Dec: "if there isn't enough space rather default to peeking").
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 17
-        const room = holder ? holder.right - words - 2 * rem : 0
-        const next = holder && room >= 13 * rem ? { left: Math.round(words - holder.left + 1.5 * rem), width: Math.round(Math.min(17 * rem, room)) } : null
-        setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
-        if (next) return
-      }
-      const over = words + 12 - nav.getBoundingClientRect().left
-      if (over > 0) page.style.paddingRight = `${parseFloat(getComputedStyle(page).paddingRight) + over}px`
+      const next = railRoom(nav, page, rail, stays)
+      setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
     }
     // Measured first by the observer itself, once the frame is laid out and before it is painted:
     // measured here, in the middle of drawing a note, it laid the whole window out an extra time.
@@ -274,9 +260,9 @@ export function TableOfContents({ editor, shown = true }: { editor: Editor | nul
     >
       <div className="tiptap-toc-list mf-more">
       {rail ? (
-        <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`}
-          head={<><span>On this page</span>{reading.minutes > 0 && <span data-rail-minutes><Rolling text={reading.minutes} /> min left</span>}</>}
-          foot={active >= 0 ? <>Reading <b>{headings[active]?.text}</b></> : undefined} />
+        <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`} spread={open}
+          head={railHead(reading.minutes)}
+          foot={railFoot(active >= 0 ? headings[active]?.text : undefined)} />
       ) : (
       /* Open, each level hangs off a thin trunk as the sidebar's trees do, the way down to the heading you are under lit. */
       <Tree

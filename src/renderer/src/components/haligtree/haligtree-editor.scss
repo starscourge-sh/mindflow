@@ -1128,7 +1128,7 @@
   color: var(--muted-foreground);
   white-space: nowrap;
 }
-:root:not([data-toc-minutes]) [data-rail-minutes] { display: none; }
+:root[data-toc-minutes='off'] [data-rail-minutes] { display: none; }
 // It dissolves in once placed and drawn (table-of-contents.tsx), never seen moving into place.
 .tiptap-toc.mf-rail:not(.mf-page-toc) {
   transition: background-color 120ms var(--mf-ease), box-shadow 120ms var(--mf-ease), opacity 450ms var(--mf-ease);

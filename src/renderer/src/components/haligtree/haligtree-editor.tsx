@@ -326,6 +326,7 @@ import { SpellPill } from "@/components/turn-into/spell-pill"
 import { WordCount } from "@/components/count/word-count"
 import { WordAim } from "@/components/count/word-aim"
 import { TableOfContents } from "@/components/toc/table-of-contents"
+import { railHead } from "@/components/toc/rail-head"
 import { OutlineKeys, goToHeading } from "@/components/toc/headings"
 import { SourceView } from "@/components/source/source-view"
 import { NoteLink, headingPending, kindsAsked, onKindsAsked, showingDocument, takePendingHeading, type NoteLinkOptions } from "@/extensions/note-link"
@@ -790,7 +791,7 @@ export function HaligtreeEditor({
  * Every other note is its editor from the first frame, as before.
  */
 function Opening(props: HaligtreeEditorProps): React.JSX.Element {
-  const { documentId, defaultContent, shape = "document", handles = true, className = "", style, belowTitle, stripFirst } = props
+  const { documentId, defaultContent, shape = "document", handles = true, className = "", style, belowTitle, stripFirst, lineNumbers, readOnly = false, outline = true } = props
   const [first] = useState(() => longDoc(defaultContent, shape, documentId ?? undefined))
   const [made, setMade] = useState(!first)
   useEffect(() => (made ? undefined : afterPaint(() => setMade(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -798,6 +799,7 @@ function Opening(props: HaligtreeEditorProps): React.JSX.Element {
   // The wrapper and scroller as Surface draws them for a note's page (has-handles, the scroller's padding), so its
   // words stand where the editor's will.
   return <FirstScreen doc={first} documentId={documentId} style={style} strip={belowTitle} stripFirst={stripFirst}
+    numbered={(lineNumbers ?? (shape === "document" && handles)) && !readOnly} outline={outline} railHead={railHead}
     wrapperClass={["relative haligtree-editor-wrapper", handles ? "has-handles" : "", className].filter(Boolean).join(" ")}
     contentClass="haligtree-editor-content relative p-3 overflow-auto" />
 }
@@ -2502,7 +2504,7 @@ function Surface({
         {floats && <ImageMenu editor={editor} />}
         <ImageLook editor={editor} />
 
-        {shape === "document" && <TableOfContents editor={editor} shown={outline} />}
+        {shape === "document" && <TableOfContents editor={editor} shown={outline} documentId={documentId} />}
         <TableControls editor={editor} />
         {floats && <TableMenu editor={editor} />}
 

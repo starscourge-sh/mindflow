@@ -23,7 +23,7 @@ export const useRailOn = (): boolean => useSyncExternalStore(watchToc, () => doc
 /** Whether the rail beside a note stands open where there is room ("Keep contents open" in a note's "…" › Look). */
 export const useRailStays = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.tocOpen !== 'hover')
 
-export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, foot }: {
+export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, foot, spread }: {
   entries: RailEntry[]
   /** The one you are on (reading, or chosen); -1 before the first. */
   active: number
@@ -34,6 +34,8 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
   rowId: (index: number) => string
   head?: React.ReactNode
   foot?: React.ReactNode
+  /** Whether the rail stands open or folded to its line: the line is drawn again at once when it changes, never a frame after. */
+  spread?: boolean
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const measure = useRef<SVGPathElement>(null)
@@ -89,7 +91,7 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
     const watch = new ResizeObserver(read)
     for (const row of rows) watch.observe(row)
     return () => watch.disconnect()
-  }, [entries, lit])
+  }, [entries, lit, spread])
 
   return (
     <div className="mf-rail-body">

@@ -1088,7 +1088,8 @@ export function useAppearance(): void {
     document.documentElement.dataset.tagLook = settings.tagLook ?? 'solid'
     document.documentElement.dataset.toc = settings.tocStyle ?? 'rail'
     document.documentElement.dataset.tocOpen = settings.tocOpen ?? 'stay'
-    document.documentElement.toggleAttribute('data-toc-minutes', settings.tocMinutes ?? true)
+    // Away from its default only when turned off: before the settings are read the rail already says its time left.
+    document.documentElement.dataset.tocMinutes = settings.tocMinutes === false ? 'off' : 'on'
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
     document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
     document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)

@@ -155,6 +155,7 @@ export async function launch({ timing = false } = {}) {
  * the way kills the app, so no window is left behind.
  */
 export async function boxOf(app) {
+  let logs = []
   try {
     // The box: the window with no view of its own. On a second run over the
     // same data the main window, left open last time, can come up first.
@@ -165,10 +166,12 @@ export async function boxOf(app) {
     let page = app.windows().find(isBox)
     for (let i = 0; !page && i < 300; i++) (await new Promise((done) => setTimeout(done, 100)), (page = app.windows().find(isBox)))
     if (!page) throw new Error('no box window')
-    const logs = watch(page)
+    logs = watch(page)
     await page.waitForSelector(EDITOR, { timeout: 30000 })
     return { app, page, logs }
   } catch (error) {
+    // What the box said before it failed: a page that threw never draws its editor, and the timeout alone says nothing.
+    if (logs.length) console.error(`The box's last words:\n${logs.slice(-8).join('\n')}`)
     try { app.process().kill('SIGKILL') } catch {}
     throw error
   }

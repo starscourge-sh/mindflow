@@ -37,6 +37,8 @@ let on = true
 /** Whether notes show line numbers now: a long note's first screen leaves their room before its editor is made (first-screen.tsx). */
 export const lineNumbersShown = (): boolean => on
 let counted = false
+/** Whether the numbers of the note at `dom` count out from the caret now (“Relative”, and the pane has the keys). */
+export const countsFrom = (dom: Element): boolean => counted && keysHere(dom.closest("[data-pane]")?.getAttribute("data-pane") ?? null)
 const views = new Set<EditorView>()
 /**
  * Each note's numbers as words again (`label`), told when another pane comes to the front: “Relative” counts out from
@@ -163,8 +165,82 @@ function rowsOf(desc: Desc, out: HTMLElement[]): void {
   } else out.push(desc.dom as HTMLElement)
 }
 
+/**
+ * The same rows, read from drawn elements alone: a long note's first screen has its blocks on the page before any
+ * editor owns them (first-screen.tsx), and numbers them in the order `rowsOf` does.
+ */
+export function rowsOfElement(element: HTMLElement, out: HTMLElement[]): void {
+  if (element.tagName === "UL" || element.tagName === "OL") {
+    for (const item of element.children) {
+      if (!(item instanceof HTMLElement) || item.tagName !== "LI") continue
+      out.push(item)
+      for (const inner of item.querySelectorAll<HTMLElement>(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) rowsOfElement(inner, out)
+    }
+  } else if (element.tagName === "BLOCKQUOTE") {
+    const before = out.length
+    for (const child of element.children) if (child instanceof HTMLElement) rowsOfElement(child, out)
+    if (out.length === before) out.push(element)
+  } else out.push(element)
+}
+
 /** Where a row's first line is set, and in what size: from the block that holds it. */
 type Line = { size: string; height: string; font: string }
+
+/** The words of each number: the caret's line its own, the others theirs or, with “Relative”, how far they are from it. */
+export function labelMarks(layer: HTMLElement, marks: HTMLElement[], numbers: number[], caret: number, relative: boolean): void {
+  layer.toggleAttribute("data-relative", relative)
+  for (let i = 0; i < marks.length; i++) {
+    const n = numbers[i]
+    const words = String(relative && n !== caret ? Math.abs(n - caret) : n)
+    const mark = marks[i]
+    const text = mark.firstChild as HTMLElement
+    if (text.textContent !== words) text.textContent = words
+    mark.toggleAttribute("data-here", n === caret)
+  }
+}
+
+/**
+ * Each number set on its row's first line, in that line's own size and height so the small number stands on its
+ * baseline: every place read first, then every number set (a number set between two readings had the browser lay the
+ * page out again for the next). `top` is the note's own top, `title` its first element (set larger), `kinds` the
+ * sizes read before. Shared with a long note's first screen (first-screen.tsx), which draws the same numbers in the
+ * same places before its editor is made, so nothing about them is new when the editor comes.
+ */
+export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number, title: Element | null, kinds: Map<string, Line>): void {
+  const places: { y: string; line: Line }[] = []
+  for (const row of rows) {
+    // Its first line: the block itself, or the first words inside one counted whole (a callout, a table).
+    const first = row.matches("p, h1, h2, h3, h4, h5, h6, li") ? row : (row.querySelector<HTMLElement>("p, h1, h2, h3, h4, h5, h6, pre") ?? row)
+    // By what holds it and what it is: a quote's or a callout's words may be set apart from the page's.
+    // The note's first line is its title, set larger (haligtree-editor.scss, `p:first-child`): a kind of its own, or
+    // every paragraph under it took the title's line height and its number stood half a line low.
+    const kind = `${row === title ? "title:" : ""}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
+    let line = kinds.get(kind)
+    if (!line) {
+      const text = first.tagName === "LI" ? (first.querySelector<HTMLElement>("p") ?? first) : first.tagName === "PRE" ? (first.querySelector<HTMLElement>("code") ?? first) : first
+      const style = getComputedStyle(text)
+      line = { size: style.fontSize, height: style.lineHeight, font: style.fontFamily }
+      kinds.set(kind, line)
+    }
+    const pad = first.tagName === "PRE" ? parseFloat(getComputedStyle(first).paddingTop) || 0 : 0
+    places.push({ y: `${Math.round((first.getBoundingClientRect().top - top + pad) * 100) / 100}px`, line })
+  }
+  places.forEach(({ y, line }, i) => {
+    const mark = marks[i]
+    if (mark.style.top !== y) mark.style.top = y
+    if (mark.style.fontSize !== line.size) mark.style.fontSize = line.size
+    if (mark.style.lineHeight !== line.height) mark.style.lineHeight = line.height
+    if (mark.style.fontFamily !== line.font) mark.style.fontFamily = line.font
+  })
+}
+
+/** One number's element, as the column of numbers holds it. */
+export function newMark(): HTMLElement {
+  const mark = document.createElement("div")
+  mark.className = "mf-line"
+  mark.append(document.createElement("span"))
+  return mark
+}
 
 /**
  * The drawn blocks of each long note, by its element. ProseMirror makes every plugin's view again when a plugin is
@@ -235,7 +311,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   // 7, 6, 5 ... 1, 8 down the page (the owner, 6 Dec, "...?").
   const shown = (): boolean => on && view.editable && !view.dom.closest("[data-day-write], [data-room]")
   // Counted out from the caret only in the pane with the keys (`relabels`); everywhere outside the panes, as set.
-  const countsHere = (): boolean => counted && keysHere(view.dom.closest("[data-pane]")?.getAttribute("data-pane") ?? null)
+  const countsHere = (): boolean => countsFrom(view.dom)
   const relabel = (): void => void (!frame && marks.length && countsHere() !== relative && label())
   relabels.add(relabel)
 
@@ -267,15 +343,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   const label = (): void => {
     caret = caretLine(view.state, linesBefore)
     relative = countsHere()
-    layer.toggleAttribute("data-relative", relative)
-    for (let i = 0; i < marks.length; i++) {
-      const n = numbers[i]
-      const words = String(relative && n !== caret ? Math.abs(n - caret) : n)
-      const mark = marks[i]
-      const text = mark.firstChild as HTMLElement
-      if (text.textContent !== words) text.textContent = words
-      mark.toggleAttribute("data-here", n === caret)
-    }
+    labelMarks(layer, marks, numbers, caret, relative)
   }
 
   /** Each number set on its block's first line: what is drawn is read once, after the browser has laid it out. */
@@ -292,9 +360,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     size()
     const top = view.dom.getBoundingClientRect().top
     while (marks.length < rows.length) {
-      const mark = document.createElement("div")
-      mark.className = "mf-line"
-      mark.append(document.createElement("span"))
+      const mark = newMark()
       layer.append(mark)
       marks.push(mark)
     }
@@ -311,34 +377,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // so a strip grown as it was placed again is told only by that first report.
     for (const row of rows) if (!watched.has(row)) (resized.observe(row), watched.add(row), fresh.add(row))
     for (const one of between) if (!watched.has(one)) (resized.observe(one), watched.add(one))
-    // Every place read first, then every number set: a number set between two readings had the browser lay the
-    // page out again for the next one, once per row (some 300 times in the largest note, as it opened and as its
-    // drawn blocks moved under a scroll).
-    const places: { y: string; line: Line }[] = []
-    for (const row of rows) {
-      // Its first line: the block itself, or the first words inside one counted whole (a callout, a table).
-      const first = row.matches("p, h1, h2, h3, h4, h5, h6, li") ? row : (row.querySelector<HTMLElement>("p, h1, h2, h3, h4, h5, h6, pre") ?? row)
-      // By what holds it and what it is: a quote's or a callout's words may be set apart from the page's.
-      // The note's first line is its title, set larger (haligtree-editor.scss, `p:first-child`): a kind of its own, or
-      // every paragraph under it took the title's line height and its number stood half a line low.
-      const kind = `${row === view.dom.firstElementChild ? "title:" : ""}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}`
-      let line = kinds.get(kind)
-      if (!line) {
-        const text = first.tagName === "LI" ? (first.querySelector<HTMLElement>("p") ?? first) : first.tagName === "PRE" ? (first.querySelector<HTMLElement>("code") ?? first) : first
-        const style = getComputedStyle(text)
-        line = { size: style.fontSize, height: style.lineHeight, font: style.fontFamily }
-        kinds.set(kind, line)
-      }
-      const pad = first.tagName === "PRE" ? parseFloat(getComputedStyle(first).paddingTop) || 0 : 0
-      places.push({ y: `${Math.round((first.getBoundingClientRect().top - top + pad) * 100) / 100}px`, line })
-    }
-    places.forEach(({ y, line }, i) => {
-      const mark = marks[i]
-      if (mark.style.top !== y) mark.style.top = y
-      if (mark.style.fontSize !== line.size) mark.style.fontSize = line.size
-      if (mark.style.lineHeight !== line.height) mark.style.lineHeight = line.height
-      if (mark.style.fontFamily !== line.font) mark.style.fontFamily = line.font
-    })
+    setMarks(marks, rows, top, view.dom.firstElementChild, kinds)
     label()
     told(true)
   }
