@@ -101,6 +101,8 @@ try {
     if (row && sc) sc.scrollTop += row.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 260)
   }, parent.id)
   await h.waitForTimeout(600)
+  // Subtasks start folded (5efaf1b63): a person presses the task's count once to see them, and the probe does too.
+  if ((await h.locator(`[data-kids-fold="${parent.id}"]`).getAttribute('aria-expanded')) !== 'true') { await h.locator(`[data-kids-fold="${parent.id}"]`).click(); await h.waitForTimeout(900) }
   const start = await order()
   check('set up: the task stands with its 7 subtasks open under it, then "update llm models"', kidsUnder(start, parent.id) && start[start.findIndex((one) => one.id === parent.id) + 8]?.id === a.id, JSON.stringify(start.slice(0, 14)))
 

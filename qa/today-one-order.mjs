@@ -49,6 +49,9 @@ try {
   // 1 Tasks › Today.
   await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1200)
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+  // Subtasks start folded (5efaf1b63): a person presses the task's count to see its subtask, so the probe does too.
+  const unfold = async (page) => { const count = page.locator(`[data-kids-fold="${catalog.id}"]`); if ((await count.getAttribute('aria-expanded')) !== 'true') { await count.click(); await page.waitForTimeout(700) } }
+  await unfold(h)
   const tasks = await ids(h, '[data-task-row][data-id]')
   check('Tasks › Today: the three first, the subtask right under its task', JSON.stringify(tasks.slice(0, 4)) === JSON.stringify([banner.id, catalog.id, extract.id, matus.id]), said(tasks.slice(0, 8)))
   check('Tasks › Today: the urgent and high ones after the three, in your order', tasks.indexOf(riaan.id) > tasks.indexOf(matus.id) && tasks.indexOf(llm.id) > tasks.indexOf(riaan.id), said(tasks))
@@ -62,6 +65,7 @@ try {
   check('a Today sticky opens', !!sticky)
   if (sticky) {
     await sticky.waitForLoadState('domcontentloaded'); await sticky.waitForTimeout(1500)
+    await unfold(sticky)
     const desk = await ids(sticky, '[data-sticky-row]')
     check('the sticky: the three first, the subtask right under its task', JSON.stringify(desk.slice(0, 4)) === JSON.stringify([banner.id, catalog.id, extract.id, matus.id]), said(desk.slice(0, 8)))
     check('the sticky: the same order as Tasks › Today (late ones counted on their own line, not mixed in)', JSON.stringify(desk) === JSON.stringify(shared(tasks, desk)) && [riaan, llm, marinate].every((one) => desk.includes(one.id)), `${said(desk)}  vs  ${said(shared(tasks, desk))}`)

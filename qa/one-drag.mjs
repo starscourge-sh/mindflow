@@ -518,8 +518,11 @@ await part('A task onto a task makes a subtask', async () => {
     await wait(100); await h.mouse.up(); await wait(1200)
     if (FILM) for (let i = 0; i < 8; i++) { await h.screenshot({ path: `${FILM}/nest-after-${look}-${i}.png` }); await wait(50) }
     const pots = await task(ids.pots)
-    check(`${look}: let go, it is a subtask of that task, still open, still on the list`, (await stepsOf(ids.water)).join() === 'Buy pots' && pots?.status === 'open' && (await order()).includes(ids.pots), JSON.stringify({ kids: await stepsOf(ids.water), status: pots?.status }))
+    check(`${look}: let go, it is a subtask of that task, still open`, (await stepsOf(ids.water)).join() === 'Buy pots' && pots?.status === 'open', JSON.stringify({ kids: await stepsOf(ids.water), status: pots?.status }))
     check(`${look}: the notice says so, with Undo`, (await toastSaid()).includes('Now a subtask of Water the plants') && (await toastSaid()).includes('Undo'), await toastSaid())
+    // Subtasks start folded under their task (since 3 Dec): a person presses the task's count to see it as a row.
+    const fold = h.locator(`[data-kids-fold="${ids.water}"]`)
+    if ((await fold.count()) && (await fold.getAttribute('aria-expanded')) !== 'true') { await fold.click(); await wait(900) }
     // A full row of its own, right under its task and indented, its day kept on its small line.
     const tree = await h.evaluate(([kid, parent]) => {
       const rowOf = (id) => document.querySelector(`[data-task-row][data-id="${id}"]`)
