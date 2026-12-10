@@ -128,7 +128,11 @@ const mode = (list) => { const n = new Map(); for (const [x, w] of list) { const
 const INK = await h.evaluate(() => { const s = getComputedStyle(document.documentElement); const rem = parseFloat(s.fontSize); return Math.round((parseFloat(s.getPropertyValue('--list-ink')) - parseFloat(s.getPropertyValue('--list-edge'))) * rem) || 8 })
 
 async function measure(page, width, note = false) {
-  const found = (await parts(note)).map((one) => ({ ...one, edge: one.panel ? one.left : one.left - INK }))
+  // A page that has not drawn its parts yet is waited for (a few half seconds at most), never read as empty; if it still
+  // shows none, the "every part starts on the column" check below fails loudly.
+  let raw = await parts(note)
+  for (let i = 0; i < 6 && !raw.some((one) => !one.line); i++) { await h.waitForTimeout(500); raw = await parts(note) }
+  const found = raw.map((one) => ({ ...one, edge: one.panel ? one.left : one.left - INK }))
   const excused = (one) => EXCEPTIONS.some((x) => (x.page === '*' || x.page === page || (x.page instanceof RegExp && x.page.test(page))) && (!x.words || !one.panel) && x.match.test(`${one.name} ${one.via ?? ''}`))
   const lines = found.filter((one) => one.line)
   const counted = found.filter((one) => !one.line && !excused(one))

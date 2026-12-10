@@ -11,6 +11,8 @@ const s = await sandbox({ width: 1300, height: 900 })
 const { h, v, go, close } = s
 const wait = (ms) => h.waitForTimeout(ms)
 const posts = () => h.evaluate(() => [...document.querySelectorAll('[data-feed] ol > li[data-feed-at], [data-feed] [data-feed-at]')].map((one) => one.innerText ?? ''))
+// The words of each post alone, without its buttons' labels ("Dismiss", "Journal"): a search is of what a post says.
+const wordsOf = () => h.evaluate(() => [...document.querySelectorAll('[data-feed] ol > li[data-feed-at], [data-feed] [data-feed-at]')].map((one) => { const copy = one.cloneNode(true); copy.querySelectorAll('button, [role="button"]').forEach((b) => b.remove()); return copy.textContent ?? '' }))
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   await go('feed'); await wait(2000)
@@ -19,7 +21,9 @@ try {
   const field = h.locator('input[placeholder="Search today\'s Feed"]')
   check('the Feed has a search field on its top line, as the Inbox has', (await field.count()) === 1)
   // A word one post has and most do not.
-  const word = all.map((one) => one.toLowerCase().match(/\b[a-z]{7,}\b/g) ?? []).flat().find((one, _, list) => list.filter((w) => w === one).length === 1 && all.filter((post) => post.toLowerCase().includes(one)).length < all.length / 2)
+  const said = await wordsOf()
+  const word = said.map((one) => one.toLowerCase().match(/\b[a-z]{7,}\b/g) ?? []).flat().find((one, _, list) => list.filter((w) => w === one).length === 1 && all.filter((post) => post.toLowerCase().includes(one)).length < all.length / 2)
+  if (!word) throw new Error('no word in the posts that only some of them hold')
   await field.click(); await h.keyboard.type(word, { delay: 15 }); await wait(400)
   const left = await posts()
   check('typed, only the posts holding the word stay', left.length >= 1 && left.length < all.length && left.every((one) => one.toLowerCase().includes(word)), `${word}: ${left.length} of ${all.length}`)

@@ -397,9 +397,13 @@ try {
 
   // --- milestones: right-click a day, or !milestone in quick capture; countdown on Home
   {
-    await box('!milestone Exam on 3 Dec')
+    // A day a few days ahead, so the marked day falls in this year whatever today is (a day already gone is read as next year's).
+    const soon = new Date(Date.now() + 3 * 86_400_000)
+    const said = `${soon.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][soon.getMonth()]}`
+    const tail = `-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`
+    await box(`!milestone Exam on ${said}`)
     const exam = (await v('milestones', null, null)).find((one) => one.title === 'Exam')
-    check('milestones', '!milestone Exam on 3 Dec in quick capture marks 3 December', !!exam && exam.day.endsWith('-12-03'), exam?.day)
+    check('milestones', `!milestone Exam on ${said} in quick capture marks that day`, !!exam && exam.day.endsWith(tail), exam?.day)
     await c.go('yearpage')
     await wait(1200)
     check('milestones', 'marked days stand tall on the year', (await h.locator('[data-year-marks]').count()) === 1 && (await h.locator('[data-year-marks]').textContent()).includes('Exam'))

@@ -1,5 +1,5 @@
-// An everyday person opening Haligtree in the morning: Home leads with the Brief (today's painting, the date up the
-// left margin and the time down the right, an italic line on what the day holds, one sticker), the sticker takes
+// An everyday person opening Haligtree in the morning: Home leads with the Brief (one sticker; the date and time
+// margins and the caption line were removed on purpose, 27 Nov), the sticker takes
 // them to the one thing to do (Review, with cards due), and Home ends with what it was made from. Then the What's
 // new page reads as a changelog: every release on one page, the month index beside it with the month in view marked,
 // and a click on a month glides to its release. Frames light and dark go to QA_SHOTS.
@@ -22,10 +22,6 @@ try {
   await wait(1500)
   const brief = h.locator('[data-home-brief]')
   check('Home leads with the Brief', await brief.isVisible())
-  const sides = await h.evaluate(() => ['[data-brief-date]', '[data-brief-time]'].map((one) => { const el = document.querySelector(one); return el ? { mode: getComputedStyle(el).writingMode, shown: el.checkVisibility() } : null }))
-  check('the date and the time stand in the margins, set upright', sides.every((one) => one?.shown && one.mode === 'vertical-rl'), JSON.stringify(sides))
-  const caption = (await h.locator('[data-brief-caption]').textContent()) ?? ''
-  check('the caption says what the day holds', /card|task|Inbox|Nothing is due/.test(caption), caption)
   await shot('brief')
   // One sticker, the day's one thing: the sandbox has cards due, so it is the review.
   check('one sticker on the page', (await h.locator('[data-brief-go]').count()) === 1)

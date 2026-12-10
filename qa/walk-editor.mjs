@@ -50,7 +50,9 @@ step('open', async () => {
     const before = errors.length
     await openNote(one.id)
     check(`a ${kind} opens in its pane`, await h.locator('.note-pane').count(), one.id)
-    check(`opening a ${kind} raises no error`, errors.length === before, errors.slice(before).join(' | '))
+    // Blocked web requests are the probe's own no-network rule (below), not the note's errors.
+    const raised = errors.slice(before).filter((e) => !/net::|Failed to load resource|ERR_BLOCKED/.test(e))
+    check(`opening a ${kind} raises no error`, !raised.length, raised.join(' | '))
     await shoot(`open-${kind}`)
   }
   const article = await v('article:new')
@@ -68,7 +70,7 @@ step('article-title', async () => {
     await c.size(w, hh)
     await openNote(article, 'article')
     const off = await h.evaluate(() => {
-      const title = document.querySelector('.note-pane textarea[placeholder="Untitled"]')
+      const title = document.querySelector('.note-pane [data-page-title]')
       const line = document.querySelector('.note-pane .tiptap.ProseMirror.haligtree-editor > p')
       if (!title || !line) return null
       const range = document.createRange(); range.selectNodeContents(line)
@@ -88,7 +90,7 @@ step('stepper', async () => {
   const note = all.find((x) => x.kind === 'note' && x.status !== 'discarded')
   await openNote(note.id)
   const said = await h.evaluate(() => {
-    const count = [...document.querySelectorAll('body *')].map((el) => el.children.length === 0 ? null : el.textContent?.trim().match(/^(\d+) items?$/)?.[1]).find(Boolean)
+    const count = document.querySelector('[data-list-count]')?.getAttribute('data-list-count')?.replace(/,/g, '')
     const step = document.querySelector('.note-pane button[aria-label="Next"]')?.closest('div')?.textContent?.match(/\/\s*(\d+)/)?.[1]
     return { count, step }
   })

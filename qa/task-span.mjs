@@ -120,8 +120,10 @@ try {
   await rows.first().click({ position: { x: 160, y: 12 } })
   await h.waitForTimeout(1200)
   const scheduled = await h.evaluate(() => {
-    const island = [...document.querySelectorAll('div[data-open] *')].find((one) => one.textContent === 'When')?.closest('[data-island], section, div')?.parentElement
-    const [doIt, due] = [...(island?.querySelectorAll('[data-date-picker]') ?? [])]
+    // The two rows of the "When" island, found by their own words ("Do it", "Due"), not by walking up from its title.
+    const pickers = [...document.querySelectorAll('div[data-open] [data-date-picker]')]
+    const doIt = pickers.find((one) => /^Do it/.test(one.textContent.trim()))
+    const due = pickers.find((one) => /^Due/.test(one.textContent.trim()))
     return { days: doIt?.className.includes('bg-secondary'), said: doIt?.textContent.trim(), due: due?.textContent.trim() }
   })
   check('"When" has two twin rows: "Do it" lit with its days ("Do it 2 to 6 Dec"), and "Due" under it', scheduled.days && /^Do it\s*(\d+ to \d+ \w{3}|\d+ \w{3} to \d+ \w{3})$/.test(scheduled.said ?? '') && /^Due\s*No due day$/.test(scheduled.due ?? ''), JSON.stringify(scheduled))

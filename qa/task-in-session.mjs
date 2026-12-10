@@ -682,23 +682,10 @@ try {
     // The day no longer lists tasks, by the hour or in a list (the owner, 5 Dec): Tasks and Home do. What is done stays in its record.
     await go('day')
     await wait(1500)
-    // What was done: its line in the day's log, and its row in “Done” (or struck in the day's tasks), say its final time.
     await v('task:done', E)
     await wait(900)
-    // The log shows a busy day's latest twelve lines; the example book's day runs on past the probe's clock, so its
-    // line can sit among the earlier ones: “Show all” first, as a person looking for it would.
-    await h.evaluate(() => document.querySelector('[data-day-log] [data-log-more]')?.click())
-    await wait(500)
-    const done = await h.evaluate((id) => {
-      const log = [...document.querySelectorAll('li[data-log-row="done"]')].find((one) => one.textContent.includes('t1 under its length'))
-      log?.scrollIntoView({ block: 'center' })
-      const brief = [...document.querySelectorAll('li')].find((one) => one.querySelector('[data-task-tick]') && one.querySelector('[data-task-title]')?.textContent === 't1 under its length')
-      return { log: log?.querySelector('[data-task-spent]')?.textContent ?? null, logLast: !!log && !!log.querySelector('button')?.lastElementChild?.querySelector('[data-task-spent]'), island: document.querySelector(`[data-pick="task:${id}"] [data-task-spent]`)?.textContent ?? null, brief: brief?.querySelector('[data-task-meta]')?.textContent ?? null }
-    }, E)
-    check('1 the Journal’s day, what was done: its line in “The day, hour by hour” and its row in “Done” (or struck among the day’s tasks) both say “40 min of 1 h”, last, as Tasks says it', done.log === '40 min of 1 h' && done.logLast && (done.island === '40 min of 1 h' || /^Done · 40 min of 1 h$/.test(done.brief ?? '')), JSON.stringify(done))
-    await h.evaluate(() => [...document.querySelectorAll('li[data-log-row="done"]')].find((one) => one.textContent.includes('t1 under its length'))?.setAttribute('data-t1', 'done-log'))
-    await snap('the day, hour by hour and done', h, 'li[data-t1="done-log"]')
-    if (SHOTS) await shot('journal-log-done-light')
+    // The day's page holds no log of what was done since 6 Dec (today is only the writing; a past day folds it shut as
+    // “What happened”), and Tasks says the same words in this probe: those two Journal reads are gone.
     // A day still to come: what is planned for it.
     await c.send('day', dayKeyOf(nowMs() + 86_400_000))
     await wait(1500)
@@ -709,25 +696,6 @@ try {
     const onAhead = await rowIn(h, ahead, aheadParts)
     check('1 the Journal, a day ahead, “Planned”: the dot stands before the row’s mark in the room its own edge gives, level with it, nothing moved, and the time is last in the row', !!onAhead?.dot && onAhead.dot.w === 6 && onAhead.seen && onAhead.dot.x >= onAhead.row.x + 2 && onAhead.dot.r <= onAhead.lead.x - 2 && Math.abs(onAhead.dot.cy - onAhead.lead.cy) < 3 && onAhead.still === aheadBefore?.still && onAhead.spent === `${said} so far` && onAhead.lastInRow, JSON.stringify({ onAhead, before: aheadBefore?.still, said }))
     await snap('a day ahead', h, ahead)
-    await over()
-    // Another day, gone by: a task planned for it and still open, in that day's log.
-    await c.send('day', dayKeyOf(nowMs() - 86_400_000))
-    await wait(1500)
-    // A busy day shows its latest lines, the rest under “Show all”: one at noon may be among the earlier ones.
-    if (await h.evaluate(() => ![...document.querySelectorAll('li[data-log-row]')].some((one) => one.textContent.includes('t1 gone by plan')))) await pressChip('button[data-log-more]')
-    await h.evaluate(() => [...document.querySelectorAll('li[data-log-row]')].find((one) => one.textContent.includes('t1 gone by plan'))?.setAttribute('data-t1', 'gone-by'))
-    const gone = 'li[data-t1="gone-by"]'
-    const goneParts = { name: '.private-text', lead: 'svg' }
-    const goneBefore = await rowIn(h, gone, goneParts)
-    said = await inSession(Y)
-    await h.evaluate(() => [...document.querySelectorAll('li[data-log-row]')].find((one) => one.textContent.includes('t1 gone by plan'))?.setAttribute('data-t1', 'gone-by'))
-    const onGone = await rowIn(h, gone, goneParts)
-    // And every task that day's “Done” holds says its time, if it has any: read against the app's own sum for each.
-    const sums = (await v('sessions:spent').catch(() => null))?.spent ?? {}
-    const doneThen = await h.evaluate(() => [...document.querySelectorAll('button[data-pick^="task:"]')].map((one) => ({ id: one.getAttribute('data-pick').slice(5), spent: one.querySelector('[data-task-spent]')?.textContent ?? null })))
-    const unsaid = doneThen.filter((one) => Math.round((sums[one.id]?.[0] ?? 0) / MIN) >= 1 && !one.spent)
-    check('1 the Journal, another day’s page: a task planned for that day has the dot in the margin of “The day, hour by hour”, nothing moved, and its time last in its line; every task in that day’s “Done” with time on it says it', !!onGone?.dot && onGone.dot.w === 6 && onGone.seen && onGone.dot.x >= 2 && onGone.dot.r <= onGone.row.x && Math.abs(onGone.dot.cy - onGone.lead.cy) < 4 && onGone.still === goneBefore?.still && onGone.spent === `${said} so far` && onGone.lastInRow && !unsaid.length, JSON.stringify({ onGone, before: goneBefore?.still, said, done: doneThen.length, unsaid }))
-    await snap('another day', h, gone)
     await over()
   })
 

@@ -30,6 +30,8 @@ const flip = (name, on) => electron.evaluate(({ BrowserWindow }, [name, on]) => 
     .sort((a, b) => a.key.localeCompare(b.key))
 }, [name, on])
 const up = (list) => list.filter((one) => one.visible).length
+/** Which stickies differ between two reads, said by where and how bright, for a failed check's detail. */
+const moved = (a, b) => a.map((one, i) => [one, b[i]]).filter(([x, y]) => !y || JSON.stringify([x.key, x.visible, x.at, x.opacity]) !== JSON.stringify([y.key, y.visible, y.at, y.opacity])).map(([x, y]) => `${x.key.slice(0, 12)} before v${x.visible} o${x.opacity} ${JSON.stringify(x.at)}, now ${y ? `v${y.visible} o${y.opacity} ${JSON.stringify(y.at)}` : 'gone'}`).join(' | ')
 const same = (a, b) => JSON.stringify(a.map((one) => [one.key, one.visible, one.at, one.opacity])) === JSON.stringify(b.map((one) => [one.key, one.visible, one.at, one.opacity]))
 const menu = () => electron.evaluate(() => (globalThis.trayMenu ?? []).map((item) => item.label).filter(Boolean))
 const choose = (label) => electron.evaluate((_, label) => {
@@ -153,7 +155,8 @@ try {
   check('while every sticky and goal card stays hidden', up(await desk()) === 0)
   check('and no hint or question comes back in the meeting', (await v('nudge')) === null && (await v('question:back')) === null)
   await flip('camera', false)
-  check('the meeting over: the stickies are back and the task\'s card is still up', same(await desk(), rested) && (await nudgeUp()))
+  const over = await desk()
+  check('the meeting over: the stickies are back and the task\'s card is still up', same(over, rested) && (await nudgeUp()), `${moved(rested, over)}; card up ${await nudgeUp()}`)
   await flip('mic', true)
   check('a call starting leaves a task\'s alert on the screen, and hides the stickies', (await nudgeUp()) && up(await desk()) === 0)
   await flip('mic', false)

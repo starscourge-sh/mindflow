@@ -191,7 +191,7 @@ try {
   check('highlights come up as posts', (await marks.count()) >= 1, await marks.count())
   if (await marks.count()) {
     const mark = marks.first()
-    check('a highlight reads as a quote with its PDF and page under it', (await mark.locator('[data-feed-quote]').count()) === 1 && /qa-reading/.test(await mark.locator('[data-feed-from]').innerText()) && (await mark.locator('[data-feed-from]').getAttribute('data-feed-from-page')) !== null)
+    check('a highlight reads as a quote with its PDF and page under it', (await mark.locator('[data-feed-quote]').count()) === 1 && /qa-reading/.test((await mark.locator('[data-feed-from]').getAttribute('data-feed-from')) ?? '') && (await mark.locator('[data-feed-from]').getAttribute('data-feed-from-page')) !== null)
   }
   const ids = await shownIds(h, v)
   check('no note twice in the newcomer’s Feed', new Set(ids).size === ids.length, `${ids.length} shown`)

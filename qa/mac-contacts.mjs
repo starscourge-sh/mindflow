@@ -77,7 +77,7 @@ try {
   await h.click('[data-contact-link]')
   await wait(800)
   const why = await h.$eval('[data-contact-why]', (one) => one.textContent).catch(() => '')
-  check('refused by the Mac: the real cause, with the way to Privacy & Security', why.startsWith('Your Mac does not let Haligtree read Contacts.') && !!(await h.$('[data-contact-privacy]')), why)
+  check('refused by the Mac: the real cause, with the way to Privacy & Security', why.startsWith('Contacts is off for Haligtree.') && !!(await h.$('[data-contact-privacy]')), why)
   if (process.env.QA_SHOTS) await c.both(join(process.env.QA_SHOTS, 'contact-denied'))
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
