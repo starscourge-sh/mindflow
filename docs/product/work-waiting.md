@@ -933,6 +933,16 @@ was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not 
 119. **Fixed 9 Dec by 6291bfd60**, read in the code: the popover went from w-72 to w-80 and the count column from w-14 to w-9, about 55px more for a name at 100% (12 and 17px were missing), all in rem so it holds at 150%. "Customize sidebar…" › More: "Week's p…" and "Month's …" cut (82 and 87px needed, 70 given). Likely fixed 9 Dec by
     item 82's wider popover (6291bfd60); check. (shots/bug-week-name.png)
 
+123. "col bug" (the owner, 10 Dec 23:17, screenshot kept at ~/Documents/haligtree/Studio/bug-shots/2026-12-10-col-bug.png): a note in the
+    dark look, "AI Apps for Mac Utilities" in the folder "app ideas", has a columns block that draws three empty dark
+    cards (two stacked on the left, one on the right, a divider between) under its first paragraph, while the words that
+    belong in the columns, "lksadfjadkjsadf" and "fadfasd", sit lower down in two plain columns on line 4 with no cards,
+    and the line numbers restart at 1 inside the empty cards. **Done 10 Dec** (haligtree-editor.scss): read from a copy of the owner's book, the note holds a "Cards in a row" block of three empty
+    cards inside a "text in two columns" section, so print's two columns dealt the cards out, two in the first column, one in
+    the second, with the column rule between. A Columns row inside a text-columns section now crosses every column
+    (`column-span: all`), so the three cards stand in one row, as frames before (688,320 / 688,385 / 1011,320) and after
+    (688, 902, 1116 at one top) show; no change to the owner's note.
+
 ## From the other session, 7 Dec (bugs that slip through, and its loose ends)
 
 Why the sneaky ones get through: tests take the path pictured, not fast hands or mixed keys ("press ⌘↵ within half a

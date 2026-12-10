@@ -295,6 +295,9 @@
   :is(h1, h2, h3, h4) { break-after: avoid; break-inside: avoid; }
   :is(img, figure, blockquote, pre, table, li) { break-inside: avoid; }
   p { orphans: 2; widows: 2; }
+  // A Columns row (columns.ts) inside the section is a row already: it crosses every column, so its cards are never dealt
+  // out one to a column of print (two cards in the first, one in the second: the owner, 10 Dec, "col bug").
+  > [data-columns] { column-span: all; }
 }
 
 @container page (width < 36rem) {
