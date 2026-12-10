@@ -249,8 +249,8 @@ try {
       await one.click({ force: true })
       await wait(500)
     }
-    // The name's box runs the row's width, so its middle lies under the hover tools at the right: click at its left, where a person reads it.
-    await h.locator('aside').getByText('Leonardo', { exact: true }).first().click({ position: { x: 8, y: 6 } })
+    // The name's box runs the row's width, so its middle lies under the hover tools at the right: click at its left, where a person reads it. A plain press on a folder in the tree folds it; ⌘-click opens its page.
+    await h.locator('aside').getByText('Leonardo', { exact: true }).first().click({ position: { x: 8, y: 6 }, modifiers: ['Meta'] })
     await wait(900)
     await size(560, 400)
     await h.locator('[data-folder-path] [data-path-top]').waitFor({ timeout: 8000 }).catch(() => {})

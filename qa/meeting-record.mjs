@@ -183,7 +183,7 @@ try {
   const task = tasks.find((one) => /^Thandi: .*send them/.test(one.title))
   check('an action becomes a task with its owner', tasks.length === before + 1 && !!task, tasks.at(-1)?.title)
   const friday = new Date(made.at ?? Date.now()); while (friday.getDay() !== 5) friday.setDate(friday.getDate() + 1)
-  check('and the day said (Friday)', !!task && JSON.stringify(task).includes(friday.toISOString().slice(0, 10)), JSON.stringify(task ?? {}).slice(0, 300))
+  check('and the day said (Friday)', !!task && JSON.stringify(task).includes(`${friday.getFullYear()}-${String(friday.getMonth() + 1).padStart(2, '0')}-${String(friday.getDate()).padStart(2, '0')}`), JSON.stringify(task ?? {}).slice(0, 300))
 
   // 9b. One person the Mac heard as two voices: "Same person as" folds one into the other; ⌘Z parts them again.
   const marco = voiceOf('marco')[0]
