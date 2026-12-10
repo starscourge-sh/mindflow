@@ -170,6 +170,11 @@ work) · **needs your OK** · **on ice**.
     blade alone, meant for a bar on an edge with no room above (a chip's or cover's foot). In a card with room, it reads as
     a broken saber beside whole ones. Sweep every `edge` bar for the same (pdf-library, read-through, import-done,
     day-writing, settings-show). Also: that card's bar is labelled "% read" for screen readers even on the Review card.
+    **Done 10 Dec (h4):** the shared card now passes `hilt` (progress-bar.tsx) so a saber keeps its whole hilt while a
+    dinosaur or line stays as an edge draws it; its track is 9px tall with -3px margins so the row keeps its height; the
+    bar says its own words ("N of M cards reviewed"). Swept: pdf-library, read-through, import-done are real edge bars
+    (a cover's or card's foot, a page's top); day-writing's 40px meter and settings-show's 22 to 28px samples have no room
+    for a 21px hilt, so they stay edge on purpose.
 
 15. A note's page, from the owner's walk on 7 Dec (eight screenshots, 07:05 to 07:25):
     a. The note bar's "Rate it, 1 to 7" and "Read" (read it through; Vim and ⌘L to edit; L opens links in place): "dont
@@ -206,6 +211,13 @@ work) · **needs your OK** · **on ice**.
        side, Open in a new window, Open in a small window, Add to queue, Read next, Copy link, Edit link text, Remove link,
        Note Link ›): "menus rarely need to be this thick". Eleven rows in one flat list, no islands; fold the five ways
        to open into one group or a submenu, and cut what is rarely used. Ties to the menu pass and item 6.
+    **Done 10 Dec (h4):** (b) the two lines are now "Links and mentions in a band" and "Links and mentions on full
+    paper" (note ⋯ menu and ⌘K); (e) the slash rows say "side by side, plain" and "three columns, each in a soft card"
+    (not folded: that needs the owner's yes); (f) the link menu folds the four other ways to open into "Open in…" and the
+    two queue lines into "Queue" (clicked.tsx, the shared `sub`). Not done, needs the owner's yes: (a) cutting "Rate it,
+    1 to 7" and "Read" (the case: the owner collapses the sidebars for quiet; Read's only keys are L and ⌘L, ratings show
+    in note lists and the Feed's "Everything rated"); (c) cutting "Subject and date" (the case: stamped form clutter). (d)
+    numbered room lines under every page's title are not built: the room is real (7 Dec) but unnumbered.
 
 16. Cut the fat (the owner, 7 Dec): "there is a bunch of stuff that is adding more noise than usefulness across the
     apps, which overcomplicates the app and makes it harder to use: we need to fix this, you need to dig for these
@@ -264,6 +276,15 @@ work) · **needs your OK** · **on ice**.
     - A wide empty band above the picture; the page's parts do not share one top line.
     Walk every page of the digest, both themes, and list the rest before fixing (the digest references in
     Studio/research/digest-refs-29nov apply).
+    **Part done 10 Dec (h4), walked on a build, every page light and dark (qa/h4-digest-look.mjs, 14 pages):** the foot's
+    "Esc or click outside to close" line is gone for a quiet × (Esc and the dim still close it); the foot's ‹ › are for a
+    window under 1151px only (above it the round side arrows are the one pair; the foot's stay for screen readers); the
+    contents count from 1 (the hidden title page took the 1); the contents run in two columns past nine rows so the
+    page's lead line is no longer cut at the foot (it ran 41px and 84px past it); the dates are said twice, not four
+    times (the banner's edge dates are gone, the month's dateline no longer says "December, 1 to 10 December");
+    the picture and the contents start under the label, on one top line. Still open: the small squiggle at the
+    progress line's start (the gull), the ‹ faintness (now hidden above 1150px), the "Figures" page's empty lower left, and
+    the pages' wide empty bands (Margins), none of which was changed.
 
 20. **Done 9 Dec** (5cbc1a0e2): the "said by" name shows its whole first letter. "im seeing the 'R' being cutoff there" (the owner, 7 Dec): in "said by [R] Ralph Waldo Emerson, 1841", the small
     square with the person's letter cuts its "R". Sweep every place a person's letter square is drawn.
@@ -282,6 +303,10 @@ work) · **needs your OK** · **on ice**.
     Haligtree", "Take it down", "Mark complete", "Delete", paper colours, "Tidy stickies down the right edge" and "Fold
     every card into its pill". Nothing says what kind of thing it is; "Mark complete" reads as a task's. A sticky shows
     what it is (a note, a task, a goal) and only that kind's actions; find what the "+" made.
+    **Done 10 Dec (h4):** the "+" makes a blank Note (main `stack:new-note`, a `capture`). Every sticky now wears its
+    kind's sign before its title (a note's page, a task's checklist, a gem), names it on hover, and its menu's first line
+    says it ("Note", "Task", "Gem", "Goal", "Today"; src/main/sticky-kind.ts). A note's "Mark complete" is "Archive"
+    (card foot, menu, and the card's "Put in the Archive" message); only a note has Archive and Delete.
 
 23. Dress the sandbox's pages as real commonplace pages (the owner, 7 Dec, 13:12, with a screenshot of "Start here": a
     picture with words wrapped beside it, a sticker of a pink singing creature at the margin). Their words, whole:
@@ -298,6 +323,7 @@ work) · **needs your OK** · **on ice**.
     - The tools already there: pictures with words wrapped beside them, stickers, columns and cards in a row, callouts,
       paper (dots, grid, crumpled), the rule under the title, pictures on film, the digest's look, the board.
     - The helper's brief carries this item whole, every owner message on the sandbox's look, and the three test lines.
+    **Not started 10 Dec (h4):** out of time in the round; the pages, stickers and layouts are still to dress.
 
 24. A sticker on a note (the owner, 7 Dec, 13:29, the pink singing sticker with its two square handles):
     - "dropping it should have a tap feedback": letting go of a sticker after a move, turn or resize gives a small
@@ -309,6 +335,10 @@ work) · **needs your OK** · **on ice**.
       each says what it does before it is used.
     - "opt+drag on it should work like in figma too": ⌥-drag a sticker leaves it where it was and drags a copy (the
       pointer shows the copy cursor while ⌥ is held), let go to place the copy; Esc mid-drag cancels.
+    **Done 10 Dec (h4, stickers.tsx and stickers.css):** the corner handle is a 9px white square with the resize
+    pointer; the turn handle is a 16px round knob with a turn arrow, on its stem, with a curved turn arrow as its pointer;
+    letting go after a turn or resize lifts and settles the sticker with the soft "settled" sound as a move does; Alt-drag
+    leaves a stand-in where it was, carries a copy (one undo step) with the copy pointer, and Esc mid-drag puts it back.
 
 25. **Done 9 Dec** (a690dcc6e): the list's ↓ ↑ never sit on the note's size. "ui bug" (the owner, 7 Dec, 15:06 and 15:08, three screenshots): in a note's top bar, the next and previous
     arrows (↓ ↑ beside "2 / 7") sit on top of the line count: "↓2 lines↑ · 34 words", "$ lines↑". Seen in a narrow

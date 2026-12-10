@@ -915,9 +915,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     })
   }
 
-  // The first time, the foot says how to close: there is no close button, the dim round the page and Esc close it.
-  const [hint] = useState(() => !localStorage.getItem(CLOSE_HINT))
-  useEffect(() => () => localStorage.setItem(CLOSE_HINT, '1'), [])
   const downOnDim = useRef(false)
   const settings = useLive(haligtree.settings, null as Settings | null)
   const grain = settings?.frameGrain !== false
@@ -1088,15 +1085,14 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[1.5%]" style={{ color: FOOT.ink, textShadow: FOOT.shadow }}
             initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-3" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
-            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[17px]`}>‹</button>
+            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>‹</button>
             {/* Where you are, said to a screen reader; to the eye the gull says it. */}
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="sr-only">{num(at + 1)} / {num(kinds.length)}</span>
             {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
                 skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
             <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
               clock={auto && kinds.length > 1 && at !== last ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
-            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px]`}>›</button>
-            {hint && <span data-wrap-close-hint className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Esc or click outside to close</span>}
+            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>›</button>
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
             <span className="contents [&>button]:size-7 [&>button:hover]:text-inherit [&>button:hover]:opacity-70">
               <WrapMusic span={id} at={at} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />
@@ -1108,6 +1104,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               {/* Soft fills, never a ring round a pill (no outlines), and never a solid cream slab. */}
               <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: FOOT.fill }}>Share…</button>
               {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={`${keepButton} font-semibold`} style={{ background: FOOT.lit }}>Finish</button>}
+              {/* The way out says itself as a mark, never as a line of instructions (Esc and the dim round the page close it too). */}
+              <Tip label="Close"><button type="button" data-wrap-close aria-label="Close" onClick={close} className={button}><X className="size-[14px]" strokeWidth={1.8} /></button></Tip>
             </span>
             </div>
           </motion.div>
@@ -1156,9 +1154,6 @@ const launchFrom = (from?: WrapFrom): { x: number; y: number; scale: number; far
   const rest = restBox()
   return { x: from.x + from.w / 2 - (rest.x + rest.w / 2), y: from.y + from.h / 2 - (rest.y + rest.h / 2), scale: Math.max(0.2, Math.min(0.94, from.w / rest.w)), far: true }
 }
-
-/** Set once the pages have been closed the first time: the foot's "Esc or click outside to close" is not said again. */
-const CLOSE_HINT = 'haligtree:wrap-close-hint'
 
 /** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
 const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity, '--wp-crumple': ink.crumple } as CSSProperties)
@@ -1435,14 +1430,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* The object is held up off the page as the welcome's postcard is, on its own slow clock (work list 148). With a
               picture of yours, the week and the month open as an issue of a brief, after the owner's Dia references
               (2026-11-25T1057-57, -58, -60: "The Monday Brief"): your picture as a banner with the title set in it in
-              two sizes and one warm ink, the dates up its edges, a caption and its credit under it; the stamp or the
+              two sizes and one warm ink, a caption and its credit under it; the stamp or the
               ticket laid over the banner's corner as the issue's seal, smaller, no longer the whole page (the owner,
               2 Dec, of both: "tacky"). The year keeps its cassette as the hero (it was "good"). */}
           {brief && picture ? (
-            <div data-wrap-brief className="my-auto">
+            <div data-wrap-brief className="mt-[1.2em]">
               <BriefBanner src={picture.stored ?? picture.src} title={picture.title}
-                lead={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : dayjs(f.from).format('MMMM')}
-                edges={[dayjs(f.from).format('D MMM YYYY').toUpperCase(), dayjs(f.to).format('D MMM').toUpperCase()]} at={accent} />
+                lead={f.period === 'week' ? `Week ${issueOf('week', f.from)}` : dayjs(f.from).format('MMMM')} at={accent} />
               {/* Under the banner, side by side and never over each other or over a word (the lead, 2 Dec: the ticket
                   sat over the caption): the caption and its credit on the left, the issue's seal on the right. */}
               <div className="mt-[0.7em] flex items-start gap-[1.2em]">
@@ -1455,9 +1449,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           ) : (
             <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]"><div className="w-full"><Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float></div></div>
           )}
-          <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? `${dayjs(f.from).format('MMMM')}, ${small}` : `${f.name}, ${small}`}</h1>
+          <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
         </>,
-        b: <div className="my-auto">
+        // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
+        b: <div className="-mt-[1em]">
           {f.period === 'year' && <div className="mb-[1.4em]"><Label className="mb-[0.6em]">The twelve months, by days you wrote on</Label><MonthSheet from={f.from} days={months} /></div>}
           {/* What is in this issue, as a book's contents page: each page's name and its number, and no figure yet (item
               132's roast: the title page spent every figure the last page then said again, so nothing was left to turn
@@ -1466,8 +1461,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {contents.length > 2 ? (
             <div data-wrap-contents>
               <Label className="mb-[0.6em]">In this issue</Label>
-              <ol className={`m-0 list-none border-t p-0 ${contents.length > 9 && f.period === 'year' ? 'columns-2 gap-[1.6em]' : ''}`} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
-                {contents.map((one, i) => one === 'intro' ? null : (
+              <ol className={`m-0 list-none border-t p-0 ${contents.length > 9 ? 'columns-2 gap-[1.6em]' : ''}`} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+                {contents.filter((one) => one !== 'intro').map((one, i) => (
                   <motion.li key={one} className="flex break-inside-avoid items-baseline gap-[0.7em] border-b py-[0.32em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}
                     initial={accent === undefined || still() ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + 0.06 * i }}>
                     <span className="w-[1.4em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
@@ -2100,20 +2095,17 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
 /**
  * The issue's banner (the owner's Dia "Monday Brief" references, 2026-11-25T1057-57, -58, -60): your picture across
  * the column, cropped round its faces, darkened toward its foot; the title set in it in two sizes of one warm ink, a
- * small italic "The" over the large roman name and "Digest"; the first and last dates run up its two edges in italic
- * capitals. The title rises in as the page's one accent.
+ * small italic "The" over the large roman name and "Digest". The span's dates are said once, in the page's dateline,
+ * never up the picture's edges too. The title rises in as the page's one accent.
  */
-function BriefBanner({ src, title, lead, edges, at }: { src: string; title: string; lead: string; edges: [string, string]; at?: number }): React.JSX.Element {
+function BriefBanner({ src, title, lead, at }: { src: string; title: string; lead: string; at?: number }): React.JSX.Element {
   const focus = useFaceFocus(src, 1.6)
   const framed = useFramed(src)
   const warm = '#f3d27a'
-  const edge = { fontFamily: TYPE.serif, fontStyle: 'italic', fontSize: '0.72em', letterSpacing: '0.12em', color: warm, writingMode: 'vertical-rl' } as const
   return (
     <figure data-wrap-banner className="relative m-0 aspect-[16/9] w-full overflow-hidden [container-type:inline-size] rounded-[6px] shadow-[0_14px_30px_-16px_rgb(0_0_0/0.6)]">
       <img src={src} alt={title} draggable={false} decoding="async" className="absolute inset-0 size-full object-cover transition-opacity duration-300" style={{ objectPosition: focus, opacity: framed ? 1 : 0 }} />
       <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(10 8 6 / 0.12) 0%, rgb(10 8 6 / 0.05) 40%, rgb(10 8 6 / 0.72) 100%)' }} />
-      <span aria-hidden className="absolute top-[6%] left-[2.5%]" style={{ ...edge, transform: 'rotate(180deg)' }}>{edges[0]}</span>
-      <span aria-hidden className="absolute top-[6%] right-[2.5%]" style={edge}>{edges[1]}</span>
       <motion.figcaption className="absolute right-[8%] bottom-[7%] left-[8%] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]" style={{ color: warm }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: ENTER, delay: at ?? 0 }}>
         <span className="block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
