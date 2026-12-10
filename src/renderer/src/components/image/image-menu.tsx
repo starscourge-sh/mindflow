@@ -1,13 +1,12 @@
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 import { NodeSelection } from "@tiptap/pm/state"
 import { EditorContext, useEditorState, type Editor } from "@tiptap/react"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AlignCenter, AlignLeft, AlignRight, Brush, Captions, Contrast, Scissors } from "lucide-react"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
-import { motionNow } from "@/lib/motion"
 import { toast } from "@/components/haligtree/ui"
 import { isKept, leftNoteSaid, refreshKept, seeUnlinked } from "@/lib/media-files"
 import DownloadIcon from "@/components/ui/download-icon"
@@ -109,11 +108,16 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   const [painting, setPainting] = useState(false)
   const [cutting, setCutting] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
-  // Placed once when a picture is picked, then held where it is on screen while its options are chosen: placed afresh
-  // after each change, the bar jumped (69px up at S) as the picture under it changed shape, though the picture and the
-  // page stayed still (the owner, 3 Dec: "snaps you down with a jolt"). It moves only when the picture itself moves on
-  // screen (scrolled, or words above it changed), and then glides there. One object for good: a new one each render
-  // had the menu reconfigure on every keystroke.
+  // Placed once when a picture is picked, then held where it is beside the picture while its options are chosen: placed
+  // afresh after each change, the bar jumped (69px up at S) as the picture under it changed shape, though the picture and
+  // the page stayed still (the owner, 3 Dec: "snaps you down with a jolt"). It moves only when the picture itself moves
+  // in its box (words above it changed), and then goes with it, never ahead or behind. One object for good: a new one
+  // each render had the menu reconfigure on every keystroke.
+  //
+  // The bar is laid in the box the note scrolls in, so its place is held in that box's own measure, never the window's:
+  // a long note's blocks above the picture settle their heights a moment after a change and the page scrolls by as much
+  // to keep the picture where the eye has it. A place held in the window's measure never saw that, and the bar sat that
+  // much off its picture (69px up, over the words, 10 Dec).
   const options = useMemo(() => {
     let held: { pos: number; pic: number; top: string; left: string; above: boolean } | null = null
     return {
@@ -130,32 +134,36 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
         const pos = editor.state.selection.from
         const dom = editor.view.nodeDOM(pos)
         if (!(dom instanceof HTMLElement)) return
-        const pic = dom.getBoundingClientRect().top
-        const { top, left } = el.style
+        // Where the picture stands in the box the bar is laid in (which scrolls with it).
+        const view = dom.getBoundingClientRect().top
+        const room = el.offsetParent
+        const pic = room ? view - room.getBoundingClientRect().top + room.scrollTop : view
         // Held only above the picture: one set beneath it (no room above) follows its foot, or a picture made larger
         // would grow under the bar.
-        if (held?.above && held.pos === pos && Math.abs(pic - held.pic) <= 2) {
-          // The same picture where it was: the bar kept on the spot it had, whatever the picture's new shape asked for.
-          // Put back before the frame is drawn, so the new place is never seen.
-          el.style.top = held.top
+        if (held?.above && held.pos === pos) {
+          // The same picture: the bar keeps its side and its distance from the picture's top, whatever the picture's new
+          // shape asked for, and goes as far as the picture went in the box (nothing, for a scroll or a change of size)
+          // when the words above it change. Put before the frame is drawn, so the place tiptap worked out is never seen.
+          const top = `${parseFloat(held.top) + pic - held.pic}px`
+          el.style.top = top
           el.style.left = held.left
+          held = { ...held, pic, top }
           return
         }
-        el.style.transition = "none"
-        const above = el.getBoundingClientRect().bottom <= pic + 1
-        // The same picture moved (scrolled, or words above it changed): the bar glides after it, never a jump. Drawn at
-        // its old place first with no transition, so the change from there is the one that glides. A new picture: there.
-        if (held?.pos === pos && motionNow() === "all" && (held.top !== top || held.left !== left)) {
-          el.style.top = held.top
-          el.style.left = held.left
-          void el.offsetTop
-          el.style.transition = "top 220ms cubic-bezier(0.42, 0, 0.58, 1), left 220ms cubic-bezier(0.42, 0, 0.58, 1)"
-          el.style.top = top
-          el.style.left = left
-        } else el.style.transition = ""
-        held = { pos, pic, top, left, above }
+        held = { pos, pic, top: el.style.top, left: el.style.left, above: el.getBoundingClientRect().bottom <= view + 1 }
       },
     }
+  }, [editor])
+  // Asked again when the note's height changes (blocks above the picture settling, words added or taken away): nothing
+  // else tells the bar, and it stayed where the page had been. Only a picture picked asks.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const watch = new ResizeObserver(() => {
+      if (editor.isDestroyed || !editor.isActive("image")) return
+      editor.view.dispatch(editor.state.tr.setMeta("imageMenu", "updatePosition"))
+    })
+    watch.observe(editor.view.dom)
+    return () => watch.disconnect()
   }, [editor])
   if (!editor || !attrs) return null
 
