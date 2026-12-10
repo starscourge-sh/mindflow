@@ -209,7 +209,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A goal's own lines: a someday goal wears the telescope wherever it shows; given a day, the calendar with a plus; settled, opened again.
   [/^make it someday$/i, Telescope],
   [/^everything rated$|^rated$/i, Star],
-  [/^footer as a strip$|^footer to the bottom$/i, PanelBottom],
+  [/^links and mentions (in a band|on full paper)$/i, PanelBottom],
   // The contents rail beside a long note: standing open, or the line until pointed at (a note's menu).
   [/^contents always open$|^contents when pointed at$/i, PanelRight],
   [/^smooth scrolling$/i, MousePointerClick],

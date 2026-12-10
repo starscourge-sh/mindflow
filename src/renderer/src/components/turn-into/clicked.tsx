@@ -259,10 +259,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       const box = editor.view.coordsAtPos(pos)
       followGhost(editor, { label, heading }, { x: box.left, y: box.bottom }, go)
     }
-    const lines: Array<Line | false> = [
-      !!id && !!open && { label: "Open", data: "open", run: () => open(id, heading || undefined) },
-      ghost && { label: "Open", data: "open", run: follow() },
-      // The other ways in, together under "Open" and in the order every row's menu keeps them (row-menu.tsx WAYS_TO_OPEN).
+    const openIn = ([
       !!id && canSplit() && { label: "Open in a new tab", data: "tab", run: landed(openNewTab) },
       ghost && canSplit() && { label: "Open in a new tab", data: "tab", run: follow(opened(openNewTab)) },
       // Beside the pane the note is in, not the one in front: that may be the pane last opened beside it.
@@ -270,11 +267,22 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       ghost && canSplit() && { label: "Open to the side", data: "aside", run: follow(opened((to, at) => openAside(to, at, editor.view.dom.closest("[data-pane]")?.getAttribute("data-pane")))) },
       !!id && own && { label: "Open in a new window", data: "apart", run: landed(openApart) },
       !!id && own && smallHolds(type) && { label: "Open in a small window", hint: "Keeps writing there while quick capture stays free", data: "small", run: landed(openSmall) },
+    ] as Array<Line | false>).filter((one): one is Line => !!one)
+    const queue: Line[] = !!id && own && type !== "goal" ? [
+      { label: "Add to queue", data: "queue", run: () => void enqueue([key]) },
+      { label: "Read next", data: "read-next", run: () => void enqueue([key], true) },
+    ] : []
+    const lines: Array<Line | false> = [
+      !!id && !!open && { label: "Open", data: "open", run: () => open(id, heading || undefined) },
+      ghost && { label: "Open", data: "open", run: follow() },
+      // The other ways in, folded into one line under "Open", in the order every row's menu keeps them (row-menu.tsx
+      // WAYS_TO_OPEN); the five stood in a row of their own, eleven lines in one list (the owner, 7 Dec: "menus rarely need to be this thick").
+      openIn.length > 1 && { label: "Open in…", data: "open-in", run: () => undefined, sub: openIn },
+      openIn.length === 1 && openIn[0],
       // A link to one line: that line shown here instead, live (what its preview card once offered).
       !!id && !!editor.state.doc.nodeAt(pos)?.attrs.block && { label: "Show the line here", edits: true, data: "line-here", run: () => showLineHere(editor, pos) },
-      // Spotify's two verbs, for the note it leads to.
-      !!id && own && type !== "goal" && { label: "Add to queue", data: "queue", run: () => void enqueue([key]) },
-      !!id && own && type !== "goal" && { label: "Read next", data: "read-next", run: () => void enqueue([key], true) },
+      // Spotify's two verbs, for the note it leads to, as one line, as every row's menu keeps them (row-menu.tsx "Queue").
+      queue.length > 0 && { label: "Queue", data: "queue", run: () => undefined, sub: queue },
       !!id && { label: "Copy link", data: "copy-link", run: () => copyLink(id, label) },
       !!id && type !== "capture" && own && {
         label: "Rename…", edits: true,

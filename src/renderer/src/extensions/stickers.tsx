@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { BLOCK_TYPES } from "@/extensions/block-ids"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Island, refuse, toast } from "@/components/haligtree/ui"
-import { ImagePlus } from "lucide-react"
+import { ImagePlus, RotateCw } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
@@ -170,7 +170,7 @@ function unmount(dom: Node): void {
 // --- Changing them ------------------------------------------------------------------------------------------------
 
 /** One sticker changed where it is kept (its line, or a new one), as one step to undo. */
-function change(view: EditorView, id: string, patch: Partial<Sticker>, to?: number): void {
+function change(view: EditorView, id: string, patch: Partial<Sticker>, to?: number, stay?: Sticker): void {
   const live = liveOf(view)
   const at = live?.stickers.get(id)
   if (!at) return
@@ -178,9 +178,11 @@ function change(view: EditorView, id: string, patch: Partial<Sticker>, to?: numb
   const tr = closeHistory(state.tr)
   const next = { ...at.sticker, ...patch }
   const here = listOf(state.doc.nodeAt(at.pos))
-  if (to == null || to === at.pos) setOn(tr, at.pos, here.map((one) => (one.id === id ? next : one)))
+  // An ⌥-drag leaves a copy where it was, in the same step: one Undo takes both back.
+  const left = stay ? [stay] : []
+  if (to == null || to === at.pos) setOn(tr, at.pos, [...here.map((one) => (one.id === id ? next : one)), ...left])
   else {
-    setOn(tr, at.pos, here.filter((one) => one.id !== id))
+    setOn(tr, at.pos, [...here.filter((one) => one.id !== id), ...left])
     setOn(tr, to, [...listOf(state.doc.nodeAt(to)), next])
   }
   view.dispatch(tr.setMeta(KEY, "edit"))
@@ -531,11 +533,28 @@ const useLive = (view: EditorView, id: string): Sticker | null => {
 const usePicked = (view: EditorView, id: string): boolean =>
   useSyncExternalStore((listen) => (pickListeners.add(listen), () => void pickListeners.delete(listen)), () => picked?.view === view && picked.id === id)
 
+/** While Alt is held over a sticker (or as it is carried) its pointer is the copy pointer, as Figma's. Returns how to stop. */
+function copyLook(element: HTMLElement, held = false): () => void {
+  const set = (on: boolean): void => void (on ? (element.dataset.copying = "") : delete element.dataset.copying)
+  const key = (event: KeyboardEvent): void => void (event.key === "Alt" && set(event.type === "keydown"))
+  set(held)
+  window.addEventListener("keydown", key, true)
+  window.addEventListener("keyup", key, true)
+  return () => {
+    window.removeEventListener("keydown", key, true)
+    window.removeEventListener("keyup", key, true)
+    delete element.dataset.copying
+  }
+}
+
 function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.Element | null {
   const sticker = useLive(view, id)
   const isPicked = usePicked(view, id)
   const outer = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  // Pointer over it with Alt held: the copy pointer (copyLook), kept only while it is over.
+  const hovering = useRef<(() => void) | null>(null)
+  useEffect(() => () => hovering.current?.(), [])
   const [lifted, setLifted] = useState<"placed" | "dropped" | null>(() => arriving.get(id) ?? null)
   // Arrived lifted (just stuck, or carried here from another line): it settles on the next frame, with the spring.
   useEffect(() => {
@@ -573,11 +592,28 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     let moved = false
     let lean = 0
     let last = { x: event.clientX, t: performance.now() }
+    // Alt held as it starts to move: the sticker stays where it was (a stand-in drawn there) and a copy is carried, as Figma's.
+    let copying = false
+    let stand: HTMLElement | null = null
+    const stopCopyLook = copyLook(element, event.altKey)
     const move = (now: PointerEvent): void => {
       const dx = now.clientX - start.x
       const dy = now.clientY - start.y
       if (!moved && Math.hypot(dx, dy) < 3) return
-      if (!moved) ((moved = true), element.dataset.held = "", chime("lift"))
+      if (!moved) {
+        moved = true
+        copying = now.altKey
+        if (copying) {
+          stand = element.cloneNode(true) as HTMLElement
+          stand.querySelectorAll(".hg-sticker-size, .hg-sticker-turn").forEach((one) => one.remove())
+          for (const mark of ["data-picked", "data-held", "data-copying", "data-sticker"]) stand.removeAttribute(mark)
+          stand.style.pointerEvents = "none"
+          stand.setAttribute("aria-hidden", "true")
+          element.parentElement?.insertBefore(stand, element)
+        }
+        element.dataset.held = ""
+        chime("lift")
+      }
       const t = performance.now()
       const speed = (now.clientX - last.x) / Math.max(8, t - last.t)
       last = { x: now.clientX, t }
@@ -585,10 +621,26 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       element.style.translate = `${dx}px ${dy}px`
       inner.style.setProperty("--lean", `${lean.toFixed(2)}deg`)
     }
-    const up = (now: PointerEvent): void => {
+    const stop = (): void => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
       window.removeEventListener("pointercancel", up)
+      window.removeEventListener("keydown", keydown, true)
+      stopCopyLook()
+    }
+    // Esc mid-drag puts it back and keeps nothing: no copy, no move, no step to undo.
+    const keydown = (key: KeyboardEvent): void => {
+      if (key.key !== "Escape" || !moved) return
+      key.preventDefault()
+      key.stopPropagation()
+      stop()
+      inner.style.setProperty("--lean", "0deg")
+      element.style.translate = ""
+      delete element.dataset.held
+      stand?.remove()
+    }
+    const up = (now: PointerEvent): void => {
+      stop()
       if (!moved) return
       inner.style.setProperty("--lean", "0deg")
       const box = element.getBoundingClientRect()
@@ -598,13 +650,15 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       const page = view.dom.getBoundingClientRect()
       const found = view.posAtCoords(centre) ?? view.posAtCoords({ left: Math.min(Math.max(centre.left, page.left + 8), page.right - 8), top: centre.top })
       element.style.pointerEvents = ""
-      const to = hostNear(view.state.doc, found?.pos ?? liveOf(view)?.stickers.get(id)?.pos ?? 0)
+      const live = liveOf(view)
+      const to = hostNear(view.state.doc, found?.pos ?? live?.stickers.get(id)?.pos ?? 0)
       const line = to == null ? null : (view.nodeDOM(to) as HTMLElement | null)
-      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.held)
+      if (to == null || !line) return void (element.style.translate = "", delete element.dataset.held, stand?.remove())
       const lineBox = line.getBoundingClientRect()
       const x = Math.round(Math.max(page.left - lineBox.left - box.width * 0.4, Math.min(box.left - lineBox.left, page.right - lineBox.left - box.width * 0.6)))
       const y = Math.round(box.top - lineBox.top)
-      const same = to === liveOf(view)?.stickers.get(id)?.pos
+      const here = live?.stickers.get(id)
+      const same = to === here?.pos
       if (!same) arriving.set(id, "dropped")
       // On its own line, where it now is is set first and its carry let go in the same frame: no jump between the
       // two. Carried to another line, it is drawn there afresh, lifted, and settles.
@@ -614,13 +668,23 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         element.style.translate = ""
         delete element.dataset.held
       }
-      change(view, id, { x, y }, to)
-      chime("settled")
+      if (copying && here) {
+        // The copy is the one carried (on top); the first stays where it was. One step, so one Undo takes both back.
+        const top = Math.max(0, ...[...(live?.stickers.values() ?? [])].map((one) => one.sticker.z))
+        change(view, id, { x, y, z: top + 1 }, to, { ...here.sticker, id: newId() })
+        // The stand-in is the first one's drawing until it has its own: taken away two frames on, never a frame bare.
+        requestAnimationFrame(() => requestAnimationFrame(() => stand?.remove()))
+        chime("stick")
+      } else {
+        change(view, id, { x, y }, to)
+        chime("settled")
+      }
       void now
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", up)
+    window.addEventListener("keydown", keydown, true)
   }
 
   /** A corner pulls it bigger or smaller; the knob above turns it. Kept on letting go. */
@@ -653,8 +717,11 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
       delete element.dataset.turning
-      if (next.w !== sticker.w || next.r !== sticker.r) change(view, id, next)
-      next = { w: sticker.w, r: sticker.r }
+      if (next.w === sticker.w && next.r === sticker.r) return
+      // Let go, it is pressed onto the page as a moved one is: a small lift that settles, and the soft sound.
+      setLifted("dropped")
+      chime("settled")
+      change(view, id, next)
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
@@ -697,6 +764,8 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
     <RowMenu items={editable ? items : []}>
       <div ref={outer} className="hg-sticker" data-sticker={id} data-picked={isPicked ? "" : undefined} data-lifted={lifted ?? undefined}
         tabIndex={isPicked ? 0 : -1} onKeyDown={keys} onPointerDown={grab}
+        onPointerEnter={(event) => editable && (hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
+        onPointerLeave={() => (hovering.current?.(), (hovering.current = null))}
         onContextMenu={() => editable && setPicked({ view, id })}
         style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
@@ -707,7 +776,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
           {isPicked && editable && (
             <>
               <span className="hg-sticker-size" aria-label="Resize" onPointerDown={handle("size")} />
-              <span className="hg-sticker-turn" aria-label="Turn" onPointerDown={handle("turn")} />
+              <span className="hg-sticker-turn" aria-label="Turn" onPointerDown={handle("turn")}><RotateCw aria-hidden strokeWidth={2.5} /></span>
             </>
           )}
         </div>

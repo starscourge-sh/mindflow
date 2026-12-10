@@ -76,7 +76,7 @@ function ArticleCover({ href, picture }: { href: string; picture?: string | null
   return <Cover kind="article" seed={href} picture={picture} icon={icon} />
 }
 
-function Card({ cover, title, where, onOpen, data, share, grows = true }: { cover: React.ReactNode; title: string; where: string; onOpen: () => void; data: string; /** It opens a page here, so it grows into it (lib/hero.ts); a draft opens in its own window. */ grows?: boolean; /** How far through, 0 to 1, drawn as a book's track is. */ share?: number }): React.JSX.Element {
+function Card({ cover, title, where, onOpen, data, share, label, grows = true }: { cover: React.ReactNode; title: string; where: string; onOpen: () => void; data: string; /** It opens a page here, so it grows into it (lib/hero.ts); a draft opens in its own window. */ grows?: boolean; /** How far through, 0 to 1, drawn as a book's track is. */ share?: number; /** What the bar says to a screen reader: how far through, in this card's own words. */ label?: string }): React.JSX.Element {
   return (
     <button type="button" className="continue-book" data-resume={data} onClick={(event) => (chime('open'), grows ? heroOpen(event, onOpen) : onOpen())}>
       {cover}
@@ -85,7 +85,7 @@ function Card({ cover, title, where, onOpen, data, share, grows = true }: { cove
         <span className="continue-book-where">{where}</span>
         {/* The track's room kept when there is none, so every title in the row sits on one line. */}
         <span className="continue-book-track" style={share === undefined ? { visibility: 'hidden' } : undefined}>
-          <ProgressBar edge value={share ?? 0} label={`${Math.round((share ?? 0) * 100)}% read`} thick={3} silent fill="var(--tt-brand-color-500)" className="w-full" />
+          <ProgressBar edge hilt value={share ?? 0} label={label ?? `${Math.round((share ?? 0) * 100)}% read`} thick={3} silent fill="var(--tt-brand-color-500)" className="w-full" />
         </span>
       </span>
     </button>
@@ -114,7 +114,7 @@ export function useResumeCards(onView: (id: string, focus?: string) => void): Re
   return [
     sitting.done > 0 && sitting.left > 0 && (
       <Card key="review" data="review" cover={<Cover kind="review" seed="review" picture={deckCover} />} title={`${plural(sitting.left, 'card')} left in Review`}
-        where={`${num(sitting.done)} done ${partOfDay(sitting.last)}`} share={sitting.done / (sitting.done + sitting.left)} onOpen={() => onView('review', ':today')} />
+        where={`${num(sitting.done)} done ${partOfDay(sitting.last)}`} share={sitting.done / (sitting.done + sitting.left)} label={`${num(sitting.done)} of ${num(sitting.done + sitting.left)} cards reviewed`} onOpen={() => onView('review', ':today')} />
     ),
     draft && (
       <Card key="draft" data="draft" cover={<Cover kind="draft" seed={`draft-${draft.slice(0, 20)}`} />} title={draft.length > 60 ? `${draft.slice(0, 60).trim()}…` : draft}

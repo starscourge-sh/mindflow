@@ -38,6 +38,8 @@ import { liftCard } from '@/lib/card-pointer'
 import { APP_NAME } from '../../../../main/name'
 import { num } from '../../../../main/dates'
 import { usePillWords } from './desk-pill'
+import { signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { stickyKindWord } from '../../../../main/sticky-kind'
 
 // The editor only once you edit: at rest a sticky is just the light drawing below.
 const HaligtreeEditor = lazy(() => import('@/components/haligtree').then((one) => ({ default: one.HaligtreeEditor })))
@@ -388,7 +390,7 @@ const FOOT_TINTS: [string, string, string][] = [['plain', 'Plain', 'var(--mf-pap
 
 /**
  * A note's foot, as the reference's stickies have it (work-waiting 81): its paper colours on the left, the chosen one
- * ringed, and on the right “Delete” (into the Bin) and “Mark complete” (into the Archive), each said on the card with
+ * ringed, and on the right “Delete” (into the Bin) and “Archive” (out of sight), each said on the card with
  * “Bring it back”. Shown while the pointer is on the card, fading in as the grip does, so a note at rest is its words
  * alone. The right-click menu keeps all three.
  */
@@ -413,7 +415,7 @@ function StickyFoot({ onComplete, onBin }: { onComplete: () => void; onBin: () =
       </div>
       <span className="flex-1" />
       <button type="button" data-sticky-bin onClick={onBin} className={`${word} text-(--tt-color-text-red)`}>Delete</button>
-      <button type="button" data-sticky-complete onClick={onComplete} className={`${word} text-foreground`}>Mark complete</button>
+      <button type="button" data-sticky-complete onClick={onComplete} className={`${word} text-foreground`}>Archive</button>
     </div>
   )
 }
@@ -467,9 +469,9 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   useAppearance()
   const note = useLive(
     () => (type === 'capture'
-      ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
-      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: found.tier as string, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
-    undefined as { title: string; body: unknown; private: boolean; tier: string; who: string | null; where?: string | null; year?: string | null; binned: boolean; done?: boolean } | null | undefined,
+      ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
+      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: found.tier as string, kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
+    undefined as { title: string; body: unknown; private: boolean; tier: string; kind?: string | null; who: string | null; where?: string | null; year?: string | null; binned: boolean; done?: boolean } | null | undefined,
     [type, id]
   )
   // A see-through window: only the card is drawn.
@@ -655,6 +657,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   titled.current = title
   // A task's or an Inbox note's #tags as tags after its words, never in its name, as on every list.
   const named = itemName(type, title)
+  const Sign = signOf(type, note?.kind)
   titleNow.current = named.text || title
   // Its window's name, as the menus list it.
   document.title = titleNow.current || 'A sticky note'
@@ -716,7 +719,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
         {/* The strip of tape that holds it up. While the card grows out of its pill it stays hidden until the clip has cleared it. */}
         <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape inside={GLASS} /></div>
         <Grabber label="Move this sticky" inside={GLASS} />
-        <StickyHead title={named.tags.length ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{named.text}</span><Tags tags={named.tags} go={false} /></span> : title} titleClass="private-text"
+        <StickyHead title={<span className="flex min-w-0 items-center gap-1.5">{/* What it is, before its words: its sign, and its name when pointed at (a note, a task, a gem). */}<Tip label={stickyKindWord(type, note?.kind)}><Sign className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /></Tip><span className="truncate">{named.tags.length ? named.text : title}</span>{named.tags.length > 0 && <Tags tags={named.tags} go={false} />}</span>} titleClass="private-text"
           // "All done" gives way first when the title needs the room, down to a ✓.
           slot={todos.length > 0 && !left ? 'basis-15' : ''}
           count={todos.length > 0 && (left ? (
@@ -807,7 +810,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
           // The paper itself, washed grey over its words: the same material, faded, not a panel laid over it.
           style={{ ...STILL, backgroundImage: 'linear-gradient(color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent), color-mix(in oklab, color-mix(in oklab, var(--mf-paper) 86%, var(--muted-foreground)) 84%, transparent))' }}>
           {gone && <>
-            <p className="text-control leading-snug font-medium text-foreground">{gone === 'bin' ? 'This note went to the Bin' : gone === 'done' ? 'Marked complete, kept in the Archive' : 'This note was deleted'}</p>
+            <p className="text-control leading-snug font-medium text-foreground">{gone === 'bin' ? 'This note went to the Bin' : gone === 'done' ? 'Put in the Archive' : 'This note was deleted'}</p>
             {(gone === 'bin' || gone === 'done') && (
               <button type="button" onClick={() => (chime('back'), void (gone === 'done' ? call('notes:archive', 'captures', [id], false) : haligtree.restore(note?.tier ?? type, id)))}
                 className="rounded-md px-1.5 py-0.5 -ml-1.5 text-control font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:bg-foreground/8 hover:decoration-foreground/60">
@@ -816,7 +819,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
             )}
           </>}
         </div>
-        {/* A note's foot, shown on hover as its grip is: its paper colours, “Delete” and “Mark complete”. */}
+        {/* A note's foot, shown on hover as its grip is: its paper colours, “Delete” and “Archive”. */}
         {type === 'capture' && !gone && !editing && <StickyFoot onComplete={complete} onBin={bin} />}
         {/* Its size, from the corner: shown on hover. */}
         <Grip />

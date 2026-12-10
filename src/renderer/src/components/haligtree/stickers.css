@@ -117,28 +117,48 @@
   filter: var(--hg-cut) drop-shadow(0 0 4px color-mix(in oklab, var(--tt-brand-color-500) 40%, transparent)) drop-shadow(0 14px 18px rgb(var(--hg-ink) / 0.24));
 }
 
-/* Its two handles, shown while picked: a corner to size it, a knob above to turn it (kept apart, so one never does the other). */
+/* Its two handles, shown while picked, drawn as Figma's so each says what it does before it is used: a small square at
+   the corner to size it (the resize pointer), a round knob on a stem above to turn it (the curved turn arrow as its pointer). */
 .hg-sticker-size,
 .hg-sticker-turn {
   position: absolute;
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
   background: var(--background);
-  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25);
   animation: hg-handle-in 160ms ease-out both;
 }
-.hg-sticker-size { right: -6px; bottom: -6px; cursor: nwse-resize; }
-.hg-sticker-turn { left: calc(50% - 5.5px); top: -24px; cursor: grab; }
+.hg-sticker-size {
+  right: -5px;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25);
+  cursor: nwse-resize;
+}
+.hg-sticker-turn {
+  left: calc(50% - 8px);
+  top: -30px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--tt-brand-color-500);
+  box-shadow: 0 0 0 1.5px var(--tt-brand-color-500), 0 1px 3px rgb(0 0 0 / 0.25);
+  /* Two arrowheads on an arc, white under black so it reads over any paper. Its middle is where it points. */
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='white' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M5.5 13.5A8 8 0 0 1 18.5 13.5'/%3E%3Cpath d='M2.5 13l6 0.2-3 4.8zM15.5 13.2l6-0.2-3 5z'/%3E%3C/g%3E%3Cg fill='black' stroke='black' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath fill='none' d='M5.5 13.5A8 8 0 0 1 18.5 13.5'/%3E%3Cpath d='M2.5 13l6 0.2-3 4.8zM15.5 13.2l6-0.2-3 5z'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab;
+}
+.hg-sticker-turn > svg { width: 9px; height: 9px; pointer-events: none; }
 .hg-sticker-turn::after {
   content: '';
   position: absolute;
-  left: 4.75px;
-  top: 11px;
+  left: 7.25px;
+  top: 16px;
   width: 1.5px;
-  height: 13px;
+  height: 14px;
   background: color-mix(in oklab, var(--tt-brand-color-500) 70%, transparent);
 }
+/* Alt held over a sticker, or as it is carried: it will be copied, as Figma's. */
+.hg-sticker[data-copying] { cursor: copy; }
 @keyframes hg-handle-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
 
 /* The caret under it: it fades to a ghost so the words being written show through. */

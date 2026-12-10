@@ -308,8 +308,8 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
     : { label: 'Full width', hint: 'The words across the whole window', cue: null, run: () => setFullWidth(true) }
   // The foot band's look (the owner, 27 Nov): the strip as it was, or running on to the foot of the page.
   const foot: Action = document.documentElement.dataset.footLook === 'full'
-    ? { label: 'Footer as a strip', hint: 'Links and mentions on a band under one rule', cue: null, run: () => (chime('fold'), void haligtree.setSettings({ noteFoot: 'strip' })) }
-    : { label: 'Footer to the bottom', hint: 'Links and mentions on paper that runs to the foot of the page', cue: null, run: () => (chime('slide'), void haligtree.setSettings({ noteFoot: 'full' })) }
+    ? { label: 'Links and mentions in a band', hint: 'Links and mentions on a band under one rule', cue: null, run: () => (chime('fold'), void haligtree.setSettings({ noteFoot: 'strip' })) }
+    : { label: 'Links and mentions on full paper', hint: 'Links and mentions on paper that runs to the foot of the page', cue: null, run: () => (chime('slide'), void haligtree.setSettings({ noteFoot: 'full' })) }
   // The page in front, read aloud by the Mac's voice, a word lit at a time; the same line stops it.
   const read: Action[] = frontEditor()?.textContent?.trim()
     ? [readingNow() ? { label: 'Stop reading', hint: 'The voice stops where it is', keys: 'esc', cue: null, run: stopReading } : { label: 'Read it to me', hint: 'Aloud, in your Mac\'s voice', cue: null, run: readFront }]

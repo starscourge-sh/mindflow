@@ -2679,7 +2679,9 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
 .continue-book-track {
   /* Room for the one progress bar (progress-bar.tsx) in any style, so the row never moves when the style changes. */
   display: flex;
-  height: 3px;
+  /* A lightsaber's hilt is 9px tall (progress-bar.tsx): its room, taken back from the gaps either side so the row keeps its height. */
+  height: 9px;
+  margin-block: -3px;
   align-items: center;
 }
 

@@ -788,8 +788,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
       <PageWidthMenu width={width} />
       {/* The foot of every note: the strip as it was, or paper running on to the page's foot (⌘K has both lines too). */}
       <DropdownMenuRadioGroup value={settings?.noteFoot ?? 'strip'} onValueChange={(next) => (chime(next === 'full' ? 'slide' : 'fold'), void haligtree.setSettings({ noteFoot: next as 'strip' | 'full' }))}>
-        <DropdownMenuRadioItem value="strip" data-menu-line="Footer as a strip" onSelect={(event) => event.preventDefault()}>Footer as a strip</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="full" data-menu-line="Footer to the bottom" onSelect={(event) => event.preventDefault()}>Footer to the bottom</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="strip" data-menu-line="Links and mentions in a band" onSelect={(event) => event.preventDefault()}>Links and mentions in a band</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="full" data-menu-line="Links and mentions on full paper" onSelect={(event) => event.preventDefault()}>Links and mentions on full paper</DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}

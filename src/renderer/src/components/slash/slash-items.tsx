@@ -326,7 +326,7 @@ const everyItem: SlashItem[] = [
   ...([2, 3, 'cards'] as const).map((count) => ({
     title: count === 'cards' ? 'Cards in a row' : `${count === 2 ? 'Two' : 'Three'} columns`,
     group: 'Layout',
-    hint: count === 'cards' ? 'side by side, each a card' : 'side by side',
+    hint: count === 'cards' ? 'three columns, each in a soft card' : 'side by side, plain',
     keywords: ['columns', 'layout', 'side by side', ...(count === 'cards' ? ['cards', 'panels', 'board'] : [])],
     icon: count === 2 ? <Columns2 /> : count === 3 ? <Columns3 /> : <GalleryHorizontal />,
     // Not in another row, nor in a table's cell.

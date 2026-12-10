@@ -114,7 +114,7 @@ const IGNITE = `transform 220ms ${SABER_OUT}`
 export function ProgressBar({
   value, label, className = '', thick = 4, fill = 'color-mix(in oklab, var(--foreground) 45%, transparent)',
   track = 'color-mix(in oklab, var(--foreground) 9%, transparent)', blade = 'var(--tt-color-text-blue)',
-  duration = 700, square = false, ignite = false, as, silent = false, ink = LINE_INK, edge = false
+  duration = 700, square = false, ignite = false, as, silent = false, ink = LINE_INK, edge = false, hilt: withHilt = false
 }: {
   /** How far, 0 to 1. */
   value: number
@@ -142,6 +142,8 @@ export function ProgressBar({
   ink?: string
   /** Along an edge with no room above it (a chip's foot, a cover's foot, a page's top): the saber is its blade alone, the dinosaur its ground. */
   edge?: boolean
+  /** A card with room for it: the saber keeps its whole hilt although the bar is an edge one (the dinosaur and the rest stay as an edge draws them). */
+  hilt?: boolean
 }): React.JSX.Element {
   const chosen = useSyncExternalStore(watch, style)
   const kind = as ?? chosen
@@ -193,11 +195,11 @@ export function ProgressBar({
     const hilt = core * 2 + 3
     return (
       <span {...bar} ref={self} data-charged={at >= CHARGE_FROM ? '' : undefined} className={`pb-saber relative flex cursor-pointer items-center ${className}`}
-        style={{ height: edge ? core : hilt, '--blade': blade, '--charge': charge(at) } as CSSProperties}
+        style={{ height: edge && !withHilt ? core : hilt, '--blade': blade, '--charge': charge(at) } as CSSProperties}
         // Its hum and glow on a press, never on a pointer only passing (the owner, 7 Dec: "makes a sound when hovered over,
         // it should only be when clicked").
         onClick={(event) => touched(event.currentTarget, !as)}>
-        {!edge && <Hilt height={hilt} />}
+        {(!edge || withHilt) && <Hilt height={hilt} />}
         <span aria-hidden className="relative h-full flex-1">
           {/* Unlit, the rest of the way: a faint line to say where it ends. */}
           <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 rounded-full bg-foreground/[0.12]" />

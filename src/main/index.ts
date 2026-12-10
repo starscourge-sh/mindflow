@@ -126,6 +126,7 @@ import { hideGuides, readyGuides, showGuides } from './guides'
 import { CARRIED, LEAVE, SNAP, cameOnto, guideLines, lineUp, type Held, type Line, type Lined, type Reach } from './snap-lines'
 import { throwSpot } from './throw-spot'
 import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
+import { stickyKindWord } from './sticky-kind'
 import { cardInView, cardOf, LIFT_MS, onFrames, outCubic, outQuart, outQuint, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
@@ -2383,14 +2384,17 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
         ]
       : params.selectionText ? [{ label: 'Copy', keys: '⌘C', run: edit('copy') }] : []
     // Its own: open it (its ↗) and take it down (its X, at once from here: choosing the line is the asking).
+    // It says what it is first (a note, a task, a gem, a goal), so its lines are read as that kind's.
+    const kind = type === 'capture' || type === 'nugget' ? (database().prepare(`select kind from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).get(id) as { kind?: string } | undefined)?.kind : undefined
     const own: PopupLine[] = [
+      { heading: stickyKindWord(type, kind) },
       // A pill's menu is its card's, and the way to keep the card open.
       ...(peeking.has(key) || fromPill.has(key) ? [{ label: 'Keep open', run: () => pinCard(key, win) }] : []),
       { label: `Open in ${APP_NAME}`, run: () => page.send('sticky:do', 'open') },
       { label: 'Take it down', keys: '⌘W', run: () => page.send('sticky:do', 'down') },
-      // A note's own end, as its foot has them: done with (into the Archive), or into the Bin; each says so on the card with “Bring it back”.
+      // A note's own end, as its foot has them: kept out of sight (into the Archive), or into the Bin; each says so on the card with “Bring it back”.
       ...(type === 'capture' ? [
-        { label: 'Mark complete', run: () => page.send('sticky:do', 'complete') },
+        { label: 'Archive', run: () => page.send('sticky:do', 'complete') },
         { label: 'Delete', danger: true, run: () => page.send('sticky:do', 'bin') }
       ] : [])
     ]
