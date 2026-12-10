@@ -14,6 +14,8 @@ const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok
 
 const c = await sandbox({ width: 1100, height: 900 })
 const { h, v, go, send } = c
+// Focus, routines and goals are on Stats' "Your month" tab (Stats has three tabs; it opens on "At a glance").
+const onStats = async () => { await go('stats'); await h.waitForTimeout(900); await h.locator('button[aria-label="Your month"]').first().click(); await h.waitForTimeout(900) }
 try {
   await v('settings:set', { motion: false, hintRate: 0 })
   const tasks = await v('tasks')
@@ -45,8 +47,8 @@ try {
     await h.evaluate((s) => localStorage.setItem('style', s), style)
     await c.theme(theme)
     await c.size(1100, 900)
-    await go('stats')
-    await h.waitForTimeout(1500)
+    await onStats()
+    await h.waitForTimeout(600)
     const focus = h.locator('[data-focus-chart]')
     await focus.scrollIntoViewIfNeeded()
     await h.waitForTimeout(400)
@@ -76,8 +78,7 @@ try {
   // The rest of what is done again and again: routines, reviews, reading.
   const habits = await v('habits:stats')
   check('Stats counts routines and reading', habits.routines > 0 && habits.doneWeek > 0 && habits.best?.run > 1 && habits.readAll > 0, JSON.stringify(habits))
-  await go('stats')
-  await h.waitForTimeout(1200)
+  await onStats()
   await h.evaluate(() => document.querySelector('[data-habits]')?.scrollIntoView({ block: 'center' }))
   check('Stats says it in “Kept up”', /Kept up/.test(await h.evaluate(() => document.body.innerText)))
   await h.screenshot({ path: `${dir}/habits-stats.png` })
@@ -102,8 +103,7 @@ try {
   await h.screenshot({ path: `${dir}/gem-reviews.png` })
   // Goals and tags: how goals ended, and each tag's captures dealt with or waiting.
   check('Stats tallies goals and tags', habits.goals.open > 0 && habits.tags.length >= 3 && habits.tags.every((one) => one.dealt + one.waiting > 0), JSON.stringify({ goals: habits.goals, tags: habits.tags }))
-  await go('stats')
-  await h.waitForTimeout(1200)
+  await onStats()
   const page = await h.evaluate(() => document.body.innerText)
   check('Stats shows “Goals” and “By tag”', /under way/.test(page) && (await h.locator('[data-tag-split]').count()) === 1)
   await h.evaluate(() => document.querySelector('[data-tag-split]')?.scrollIntoView({ block: 'center' }))

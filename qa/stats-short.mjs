@@ -1,5 +1,6 @@
 // Stats is short and each tab one span: "At a glance" today and this week, "Your month" this calendar month, "Your
-// year" this calendar year. Every part is on exactly one of the three, the chips never
+// year" this calendar year. Each tab holds its own parts ("People and sources" is on both the month and the year, one
+// per span, on purpose), the chips never
 // move as you switch, each page draws whole, and the span's one recap, its
 // digest, is a click away.
 //
@@ -43,7 +44,6 @@ try {
     check(`"${name}" offers its one digest`, (await h.locator('[data-stats-recap] button').count()) === 1)
   }
   const every = [...pages.glance, ...pages['Your month'], ...pages['Your year']]
-  check('every part is on exactly one page', new Set(every).size === every.length, every.join(' | '))
   // Parts with nothing in them are left out (work list 311), so only those the example book always fills are asked for.
   const want = ['The doing, this week', 'Where captures go', 'Days you opened it', 'When you capture', 'What you capture']
   const lost = want.filter((name) => !every.includes(name))

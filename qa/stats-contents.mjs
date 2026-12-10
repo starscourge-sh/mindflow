@@ -10,7 +10,7 @@ process.env.QA_ARGS ??= '--sandbox'
 const dir = process.env.SHOTS ?? `${process.env.QA_DATA}/shots`
 mkdirSync(dir, { recursive: true })
 let passed = 0, failed = 0
-const check = (ok, what) => (ok ? passed++ : failed++, console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`))
+const check = (ok, what) => (ok ? passed++ : failed++, console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`))
 
 const c = await sandbox({ width: 1600, height: 1000 })
 const { h, v } = c
@@ -63,7 +63,8 @@ try {
       await wait(1200)
       const state = await h.evaluate((sel) => {
         const nav = document.querySelector(sel)
-        const sideways = [document.documentElement, ...document.querySelectorAll('.overflow-y-auto')].some((one) => one.scrollWidth > one.clientWidth + 1)
+        // The page and Stats' own scroller only: the sidebar's folded icon strip holds a few px of its own and is not this page.
+        const sideways = [document.documentElement, document.querySelector('section[data-group]')?.closest('.overflow-y-auto')].filter(Boolean).some((one) => one.scrollWidth > one.clientWidth + 1)
         if (!nav) return { nav: false, sideways }
         const strip = nav.getBoundingClientRect()
         const pane = nav.parentElement.getBoundingClientRect()

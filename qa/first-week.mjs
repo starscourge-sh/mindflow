@@ -1,7 +1,7 @@
 // A first-timer's first Sunday: a brand-new book with one page in Writing ("Untitled") and nothing else (the user, 22 Nov).
 // Home has no week's digest at its top and no dot on Home in the sidebar (a week of one page has nothing to tell);
-// opening the week's digest anyway from ⌘K ("Your week’s digest") gives one honest card ("Not much to wrap yet this
-// week", the page by name) with nothing to share; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
+// opening the week's digest anyway from ⌘K ("Your week’s digest") gives one honest card ("A quiet week: 1 page begun, nothing reviewed",
+// the page by name) with nothing to share; Writing shows the page loose at its top level with "New folder" in its head, never "nothing".
 // Frames of each, light and dark, go to QA_SHOTS.
 // It always runs on a brand-new book of its own: a folder it makes beside QA_DATA (inside the same .noindex folder),
 // never the book QA_DATA holds, and without --sandbox, then deletes it. Given a seeded copy, the first run read two
@@ -80,7 +80,7 @@ try {
   await wait(1500)
   const kind = await h.getAttribute('[data-wrap-card]', 'data-wrap-card')
   const said = (await h.locator('[data-wrap-card]').innerText()).replace(/\s+/g, ' ')
-  check('the week\'s digest is one card, "Not much to wrap yet this week"', kind === 'quiet' && /Not much to wrap yet this week/.test(said), `${kind}: ${said} (${counts})`)
+  check('the week\'s digest is one card, "A quiet week"', kind === 'quiet' && /A quiet week/.test(said), `${kind}: ${said} (${counts})`)
   // The quiet page says what there is as it counts pages elsewhere in Wrapped ("Pages begun"), since b6b3a6293.
   check('…naming what there is: "1 page begun"', /\b1 page begun\b/.test(said), said)
   check('…no "None yet", no 0 as a hero, no empty cover', !/None yet|\b0 minutes\b/.test(said) && (await h.locator('[data-wrap-report], [data-wrap-cover]').count()) === 0, said)

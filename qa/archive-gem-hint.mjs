@@ -72,6 +72,8 @@ try {
 
   // The Archive page works as Writing does: the gem once, a press opens it beside the list (never Settings), still archived.
   await c.go('archived'); await wait(900)
+  // The Archive starts with every folder shut, "Not in a folder" included: a person presses "Open all" to see what is in them.
+  await h.locator('[data-archive-fold-all="open"]').click(); await wait(600)
   if (process.env.QA_SHOTS) await h.screenshot({ path: join(process.env.QA_SHOTS, 'archive-gem-hint.png') })
   await check('Archive lists the gem once, and not its note beside it',
     (await h.locator(`[data-archive-row][data-id="${gems.a}"]`).count()) === 1 && (await h.locator(`[data-archive-row][data-id="${a}"]`).count()) === 0)
