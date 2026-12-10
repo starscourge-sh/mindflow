@@ -2,9 +2,10 @@
 // row above its island on the panel's ground, the island holding only the rows, no title held over rows as they scroll;
 // the "↓" pill glides (scrollTop over many frames, no frame's step over 40px), leaves no ring after a click, and fades.
 // A reader who opens Files on Books, looks over a book, presses the pill, opens the book and its Details.
-// On a copy of the seeded sandbox, with three PDFs added (QA_PDFS: a folder holding them):
-//   QA_ARGS=--sandbox QA_DATA=<copy of sandbox-seed.noindex/c-tip> QA_PDFS=<folder> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/book-panel.mjs
-import { readdirSync } from 'fs'
+// On a copy of the seeded sandbox, with three PDFs the probe makes itself (inside its data folder) and adds:
+//   QA_ARGS=--sandbox QA_DATA=<copy of sandbox-seed.noindex/c-tip> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/book-panel.mjs
+import { mkdirSync, writeFileSync } from 'fs'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -20,8 +21,19 @@ const parts = (root) => h.evaluate((root) => [...document.querySelectorAll(`${ro
   return { title: sec.querySelector('h3')?.textContent?.trim(), gap: head && island ? Math.round(island.top - head.bottom) : null, inside: !!sec.querySelector('.read-details-island .read-details-heading'), sticky: getComputedStyle(sec.querySelector('.read-details-heading')).position === 'sticky' }
 }), root)
 try {
-  const dir = process.env.QA_PDFS
-  const pdfs = readdirSync(dir).filter((one) => one.endsWith('.pdf')).slice(0, 3).map((one) => `${dir}/${one}`)
+  // Three small books of five pages of words, made here (in the run's own data folder, which the runner deletes).
+  const dir = `${process.env.QA_DATA}/qa-pdfs`
+  mkdirSync(dir, { recursive: true })
+  const pdfs = []
+  for (const name of ['Probe Reader One', 'Probe Reader Two', 'Probe Reader Three']) {
+    const doc = await PDFDocument.create()
+    doc.setTitle(name)
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    for (let page = 1; page <= 5; page++) doc.addPage([504, 661]).drawText(`${name}, page ${page}. Sequences of outcomes, read slowly.`, { x: 40, y: 600, size: 12, font })
+    const file = `${dir}/${name.toLowerCase().replace(/ /g, '-')}.pdf`
+    writeFileSync(file, await doc.save())
+    pdfs.push(file)
+  }
   const told = await h.evaluate((list) => window.api.haligtree('media:add', list.map((path) => ({ path }))), pdfs)
   const book = told.added[0]
   const colours = [null, 'green', 'blue', 'later']

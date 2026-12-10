@@ -27,6 +27,15 @@ const paste = (text) => h.evaluate((t) => {
   data.setData('text/plain', t)
   document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
 }, text)
+// A size over the frames the page draws, read inside the page (a look sent from here is a round trip: 300ms or more on a
+// busy Mac, so a 200ms glide was over before the first read). Start it, act, then `frames()`.
+const record = (selector, what) => h.evaluate(([sel, key]) => {
+  window.__rec = []
+  const t0 = performance.now()
+  const tick = () => { window.__rec.push(Math.round(document.querySelector(sel)?.getBoundingClientRect()[key] ?? 0)); if (performance.now() - t0 < 700) requestAnimationFrame(tick) }
+  tick()
+}, [selector, what])
+const frames = async () => { await wait(800); return h.evaluate(() => window.__rec) }
 const rawShown = (text) => /https?:\/\/|harrypotter\.fandom\.com\/|wikipedia\.org\//.test(text)
 try {
   await electron.evaluate(({ ipcMain }, icon) => {
@@ -86,11 +95,12 @@ try {
   // 5b Taken off from the row's own ×: the chip folds away over frames (its width gliding), never gone in one.
   await row.locator('[data-task-link]').hover()
   await wait(250)
+  const wrap = `[data-task-row][data-id="${made.id}"] [data-task-link-wrap]`
+  const wasWide = Math.round((await row.locator('[data-task-link-wrap]').boundingBox())?.width ?? 0)
+  await record(wrap, 'width')
   await row.locator('[data-link-remove]').click()
-  // What the click did, said in the output: whether it reached unlinkTask, the link in the book, the notices up, where the page is.
-  const widths = []
-  for (let n = 0; n < 8; n++) { widths.push(Math.round((await row.locator('[data-task-link-wrap]').boundingBox({ timeout: 100 }).catch(() => null))?.width ?? 0)); await wait(30) }
-  check('5b removed from the row, the chip glides away rather than vanishing', widths[0] > 0 ? widths.some((one, n) => n > 0 && one > 0 && one < widths[0] - 2) : false, JSON.stringify(widths))
+  const widths = await frames()
+  check('5b removed from the row, the chip glides away rather than vanishing', wasWide > 0 && widths.some((one) => one > 0 && one < wasWide - 2), JSON.stringify({ wasWide, widths }))
   // The row's removal says so with Undo too; it is taken back by its button, or ⌘Z if the notice has gone.
   const undo = h.getByRole('button', { name: /^Undo/ }).first()
   if (await undo.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) await undo.click()
@@ -105,10 +115,10 @@ try {
   const form = h.locator('form:has(input[data-task-input])').first()
   const shut = (await form.boundingBox()).height
   await shoot('lc0-bar-shut')
+  // Read through the opening, frame by frame: the height moves in steps, never all at once.
+  await record('form:has(input[data-task-input])', 'height')
   await h.keyboard.press('Shift+Enter')
-  // Read through the opening: the height moves in steps, never all at once.
-  const heights = []
-  for (let n = 0; n < 8; n++) { heights.push(Math.round((await form.boundingBox()).height)); await wait(40) }
+  const heights = await frames()
   const open = (await form.boundingBox()).height
   const surface = await h.evaluate(() => {
     const box = document.querySelector('[data-task-details-box]')

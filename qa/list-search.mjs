@@ -20,7 +20,9 @@ try {
     // A word from the last row (so the first ones go), four letters or more.
     const word = (before.at(-1)?.match(/[A-Za-z]{4,}/g) ?? []).find((one) => !/^(Today|Late|Tomorrow|open)$/i.test(one))
     if (!word) { check(`${label}: a row to find`, false, JSON.stringify(before.slice(0, 3))); continue }
-    await field.click(); await h.keyboard.type(word, { delay: 20 }); await h.waitForTimeout(700)
+    // Where a list's toolbar keeps the search behind its magnifier, a press on that (the field's own label) opens it.
+    await (await field.evaluateHandle((one) => one.closest('label') ?? one)).asElement().click(); await h.waitForTimeout(300)
+    await h.keyboard.type(word, { delay: 20 }); await h.waitForTimeout(700)
     const after = await rows()
     check(`${label}: "${word}" typed, every row left holds it (${after.length} of ${before.length})`, after.length > 0 && after.every((one) => one.toLowerCase().includes(word.toLowerCase())), JSON.stringify(after.slice(0, 4)))
     await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.waitForTimeout(600)

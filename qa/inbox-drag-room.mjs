@@ -57,6 +57,8 @@ try {
     const t = Math.min(1, i / 18)
     const at = { x: from.x, y: from.y + (to.y - from.y) * t }
     await h.mouse.move(at.x, at.y)
+    // The carried row follows in the app's own next frame: read after it, never in the same breath as the move.
+    await h.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     if (i > 2) frames.push({ i, at, ...(await sample(at)) })
     await wait(50)
   }

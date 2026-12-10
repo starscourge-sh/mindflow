@@ -25,7 +25,7 @@ try {
   await v('item:save', id, { title: 'Outline', body: { type: 'doc', content: body } })
   for (const theme of ['light', 'dark']) {
     await c.theme(theme); await c.send('article', id); await wait(1500)
-    await h.locator('[data-slot=context-menu-trigger]').first().click({ button: 'right' }); await wait(450)
+    await h.locator('[data-slot=context-menu-trigger]:visible').first().click({ button: 'right', timeout: 8000 }); await wait(450)
     const gold = await h.evaluate(() => {
       const box = document.querySelector('[data-slot=context-menu-content], [data-slot=dropdown-menu-content]')
       const row = box?.querySelector('[role^=menuitem]')
@@ -37,6 +37,8 @@ try {
     await h.evaluate(() => { const ed = document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)').editor; let at = 0, n = 0; ed.state.doc.descendants((node, pos) => { if (node.type.name === 'heading' && ++n === 3) at = pos + 1 }); ed.commands.setTextSelection(at) })
     await wait(300)
     const strip = h.locator('.tiptap-toc').first()
+    // Said plainly, at once, if the lines-style outline is not drawn (it is the Settings choice, not the rail).
+    if (!(await strip.waitFor({ timeout: 8000 }).then(() => true, () => false))) { check(`${theme}: the outline strip is drawn (Contents style: lines)`, false, 'no .tiptap-toc'); continue }
     const box = await strip.boundingBox()
     await h.mouse.move(box.x + box.width - 4, box.y + 8); await wait(400)
     await h.locator('.tiptap-toc-item').nth(1).hover(); await wait(300)

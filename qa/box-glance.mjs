@@ -299,7 +299,10 @@ if (part('swap')) {
       frames += alphas.length
       const how = by === 'pointer' ? 'pointer' : by.replace('Meta+Shift+Bracket', '⇧⌘').replace('Right', ']').replace('Left', '[').replace('Control+Alt+Digit', '⌃⌥')
       alphas.forEach(([pill, ...tabs], index) => {
-        const off = tabs.flatMap((alpha, k) => (Math.abs(alpha - pill) > 16 ? [`${at.tabs[k >> 1].id} ${alpha}`] : []))
+        // The tab just chosen fades in over 140ms on purpose (the owner, 1 Dec: switching tabs "fades, never pops"): while it
+        // does, it is less than the pill's fill, never more; every other tab, and the chosen one's last frame, are whole.
+        const last = index === alphas.length - 1
+        const off = tabs.flatMap((alpha, k) => (Math.abs(alpha - pill) > 16 && !(at.tabs[k >> 1].id === to && alpha < pill && !last) ? [`${at.tabs[k >> 1].id} ${alpha}`] : []))
         if (off.length) bad.push(`${from} to ${to} by ${how}, frame ${index} of ${alphas.length}: ${[...new Set(off)].join(', ')} beside the pill's ${pill}`)
       })
       if (film) got.forEach((data, index) => writeFileSync(`${film}/swap-${theme}-${from}-to-${to}-${how.replace(/[^a-z0-9]/gi, (sign) => ({ '⇧': 'S', '⌘': 'M', '⌃': 'C', '⌥': 'A', ']': 'next', '[': 'back' })[sign] ?? '')}-${String(index).padStart(2, '0')}.png`, Buffer.from(data, 'base64')))

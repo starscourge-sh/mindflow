@@ -1,11 +1,16 @@
 // On a fresh book, a page made by following a [[link]] to nothing holds only its name: it is not a capture kept, so
 // no "Your first capture" card (or any milestone) shows for it. The first capture with words in it still gets the card.
-//   QA_DATA=<empty folder> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/link-note-no-cheer.mjs
+// It makes its own empty data folder (a fresh book is the point; the runner's seeded copy is not one) and deletes it after.
+//   QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/link-note-no-cheer.mjs
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
-process.env.QA_ARGS ??= ''
+process.env.QA_ARGS = ''
+process.env.QA_DATA = mkdtempSync(join(tmpdir(), 'link-note-no-cheer-'))
+const fresh = process.env.QA_DATA
 const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 760, seeded: false })
 const { h, page, v } = c
@@ -48,5 +53,6 @@ try {
   check('ran', false, error.stack)
 } finally {
   await c.close()
+  rmSync(fresh, { recursive: true, force: true })
 }
 done()

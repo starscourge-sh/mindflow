@@ -1,4 +1,4 @@
-// A right-click menu for 2 tasks picked in quick capture's Tasks tab is whole
+// A right-click menu for 2 tasks picked in quick capture's Today tab is whole
 // and on top inside the box's own window, however short the box is (280, its
 // smallest, and a few others), right-clicked near the top or the bottom.
 // Each line can be reached: seen, or scrolled to inside the menu.
@@ -42,7 +42,7 @@ try {
   for (let i = 0; i < 4; i++) await c.v('task:add', `Box menu probe task ${i + 1} today`, undefined, true)
   await page.evaluate(() => window.api.showPrompt())
   await wait(900)
-  await page.locator('[data-home="task"]').first().click()
+  await page.locator('[data-glance-tab="today"]').first().click()
   await wait(700)
   for (const height of [280, 300, 360]) {
     for (const where of ['top', 'bottom']) {

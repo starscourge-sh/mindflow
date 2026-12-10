@@ -90,10 +90,12 @@ const SURFACES = [
     await h.mouse.move(r.x - 20, r.y - 20)
     await h.mouse.move(r.x + 6, r.y + r.height / 2, { steps: 4 })
   }],
-  ['Display as a popover', '[data-slot="popover-content"]', async () => { await visible('[data-display]').click() }],
+  ['Display as a popover', '[data-slot="popover-content"]', async () => {
+    // Pages have no Display button of their own now: F opens it, anchored at the page's ⋯ (display.tsx).
+    await h.mouse.move(600, 790); await h.keyboard.press('f')
+  }],
   ['Display as a sheet', '[data-slot="sheet-content"]', async () => {
-    // With its button out of sight, Display is asked for from the page's ⋯ menu (F answers only where the button shows,
-    // 24 Nov); with nothing to sit by it opens as a sheet.
+    // Asked for as the page's ⋯ menu asks for it (openDisplay), with nothing to sit by it opens as a sheet.
     await h.evaluate(() => document.querySelectorAll('[data-display]').forEach((one) => (one.style.display = 'none')))
     await h.evaluate(() => window.dispatchEvent(new Event('haligtree:display')))
   }],

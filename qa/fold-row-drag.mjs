@@ -14,10 +14,14 @@ try {
   const box = await row.boundingBox()
   await h.evaluate(() => {
     window.__flips = []
+    let since = null
     const tick = () => {
       const row = document.querySelector('aside[data-chrome] [data-side-row][aria-label="Journal"]')
       const icon = row?.querySelector(':scope > span')
-      if (document.documentElement.hasAttribute('data-dragging') && icon) window.__flips.push(Number(getComputedStyle(icon).opacity))
+      // The pointer is on the row as the drag starts, so its icon comes back from the chevron in an 80ms fade (the glide the
+      // owner asked for): read from 120ms into the drag, when it is back and must stay.
+      if (!document.documentElement.hasAttribute('data-dragging')) since = null
+      else if (icon) { since ??= performance.now(); if (performance.now() - since > 120) window.__flips.push(Number(getComputedStyle(icon).opacity)) }
       if (window.__flips.length < 400) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)

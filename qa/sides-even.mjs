@@ -32,10 +32,10 @@ const tabs = () => h.evaluate(() => [...document.querySelectorAll('[data-tab]')]
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
   await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, pageHints: false })
-  await c.go('nuggets'); await wait(900)
+  await c.go('articles'); await wait(900)
   // A second tab, so an open one and another stand side by side.
   await h.keyboard.press('Meta+t'); await wait(700)
-  await c.go('nuggets'); await wait(900)
+  await c.go('articles'); await wait(900)
   await h.locator('[data-group-row]').first().dblclick({ position: { x: 120, y: 18 } }); await wait(900)
   check('a folder\'s page is open, its path over it', await h.locator('[data-path-bar] [data-folder-back]').count() === 1)
 

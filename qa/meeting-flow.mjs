@@ -29,7 +29,8 @@ export async function recorded({ lines, repeat = 1, long, speed, width = 1200, h
     await m.waitForSelector('[data-meeting-card="ready"]', { timeout: 8000 })
     if (before) await before(m)
     await m.click('[data-meeting-start]')
-    await m.waitForSelector('[data-meeting-card="live"]', { timeout: 8000 })
+    // Once it is on air the card tucks to its small pill (meeting-card.tsx), which holds the Stop button as the card does.
+    await m.waitForSelector('[data-meeting-card="live"], [data-meeting-card="pill"]', { timeout: 8000 })
     // The whole made-up meeting, by its own clock (a line said again in a later round looks like the last one).
     await c.h.waitForTimeout((made.seconds / (speed ?? 1)) * 1000 + 2500)
     await m.click('[data-meeting-stop]')

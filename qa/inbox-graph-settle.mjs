@@ -76,7 +76,8 @@ try {
     await h.reload(); await wait(1500)
     await c.go('inbox')
     console.log(JSON.stringify((await h.evaluate(async () => (await window.api.captures.list()).slice(0, 3).map((one) => [one.label, one.status, one.capturedAt])))))
-    if (!(await h.$('[data-inbox-graph]'))) await h.click('button:has-text("Graph")')
+    // The Graph switch lives in the page's ⋯ menu now (the tools sit behind the one ⋯).
+    if (!(await h.$('[data-inbox-graph]'))) { await h.click('header [data-fit-more]:visible'); await h.getByRole('menuitem', { name: 'Graph', exact: true }).click() }
     await h.waitForSelector('[data-inbox-graph] canvas', { timeout: 8000 })
     // Over all time ("All"), each of the graph's two views: the captures round their tags, and the tags alone.
     await h.click('[data-inbox-graph] button[aria-label="All"]')

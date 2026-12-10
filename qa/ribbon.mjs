@@ -34,7 +34,7 @@ const EDITOR = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
 /** Where the ribbon is drawn (its translate, so a sway's turn does not count as a move), and how it lies: `sx`, `sy`
  *  its top left on screen (its room's place plus its translate, scaled as the pages are), `stretch` its bounce, `chip`
  *  what the chip beside it says while it is carried. */
-const ribbon = () => h.evaluate(() => {
+const readRibbon = () => {
   const el = document.querySelector('.ribbon:not(.ribbon-tab)') ?? document.querySelector('.ribbon-tab')
   const at = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(el?.style.transform ?? '')
   const room = el?.parentElement
@@ -43,7 +43,8 @@ const ribbon = () => h.evaluate(() => {
   const stretch = Number(/scaleY\(([\d.]+)\)/.exec(el?.style.transform ?? '')?.[1] ?? 1)
   // `ms`: the page's own clock as it was read, so the time between samples is the real one, however slow the run.
   return el && at && r ? { x: Number(at[1]), y: Number(at[2]), sx: r.left + Number(at[1]) * scale, sy: r.top + Number(at[2]) * scale, scale, stretch, state: el.dataset.ribbon, at: el.dataset.ribbonAt, h: parseFloat(el.style.height), chip: document.querySelector('[data-ribbon-chip]')?.getAttribute('data-ribbon-chip') ?? null, ms: performance.now() } : null
-})
+}
+const ribbon = () => h.evaluate(readRibbon)
 
 /** The page under a point on screen (by x and y), or the nearest: what the chip should name. */
 const pageAt = (x, y) => h.evaluate(([x, y]) => {
@@ -69,21 +70,35 @@ const pill = () => h.evaluate(() => {
   return { shown: el.hasAttribute('data-shown') && getComputedStyle(el).opacity === '1', side: el.getAttribute('data-ribbon-away'), text: el.textContent, top: r.top - box.top, bottom: box.bottom - r.bottom, over }
 })
 
-/** Every 50 ms until stopped: the ribbon's place, and with QA_SHOTS a picture. At most 200 samples (10 s). */
+/**
+ * Every 50 ms until stopped: the ribbon's place, and with QA_SHOTS a picture. At most 200 samples (10 s). The reading is
+ * done inside the page, on its own frames: a look sent from here is a round trip, which took 350 ms or more on a busy Mac
+ * and left too few samples to tell a glide from a jump.
+ */
 function sampler(name) {
-  const samples = []
   let on = true
   let n = 0
-  const run = (async () => {
-    while (on && n < 200) {
-      const one = await ribbon()
-      samples.push({ ...one })
-      if (shots) await h.screenshot({ path: join(shots, `ribbon-${name}-${String(n).padStart(3, '0')}.png`) }).catch(() => {})
+  const started = h.evaluate(`(() => {
+    const read = (${readRibbon.toString()})
+    const seen = (window.__ribbonSamples = [])
+    window.__ribbonStop = false
+    let last = -100
+    const tick = () => {
+      if (window.__ribbonStop || seen.length >= 200) return
+      const now = performance.now()
+      if (now - last >= 50) { last = now; seen.push({ ...read() }) }
+      requestAnimationFrame(tick)
+    }
+    tick()
+  })()`)
+  const pictures = (async () => {
+    while (shots && on && n < 200) {
+      await h.screenshot({ path: join(shots, `ribbon-${name}-${String(n).padStart(3, '0')}.png`) }).catch(() => {})
       n++
       await wait(50)
     }
   })()
-  return async () => ((on = false), await run, samples)
+  return async () => ((on = false), await started, await pictures, await h.evaluate(() => ((window.__ribbonStop = true), window.__ribbonSamples)))
 }
 
 /** The page whose top is nearest the top of the pages: the one the reader landed on. */

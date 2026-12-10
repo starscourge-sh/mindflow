@@ -136,6 +136,8 @@ try {
   if (most > 2) console.log(`what moved the list:\n${await traced()}`)
   check('the ticked task leaves the list', await until(async () => !(await drawn()).some((one) => one.id === target)))
   // A few more draws (a save, the side panel, a minute's tick), then every row counted again, top to bottom.
+  // The list draws only the rows near the screen: the second one is wheeled to first, as a person would.
+  if (!(await reach(made.late[1]))) throw new Error('the second overdue task’s row never showed (drawn rows printed above)')
   await h.locator(`[data-task-row][data-id="${made.late[1]}"] [data-task-tick]`).click()
   await wait(1500)
   // Down to the open one: Tomorrow and Later are drawn there, side by side.

@@ -88,9 +88,10 @@ const start = async () => {
   await c.v('meeting:start', null)
   let card = null
   await until(() => (card = c.electron.windows().find((w) => w.url().includes('view=meeting'))))
-  const first = await card.waitForSelector('[data-meeting-card="ready"], [data-meeting-card="live"]', { timeout: 10000 })
+  const first = await card.waitForSelector('[data-meeting-card="ready"], [data-meeting-card="live"], [data-meeting-card="pill"]', { timeout: 10000 })
   if ((await first.getAttribute('data-meeting-card')) === 'ready') await card.click('[data-meeting-start]')
-  await card.waitForSelector('[data-meeting-card="live"]', { timeout: 10000 })
+  // On air the card tucks to its small pill at once (meeting-card.tsx), so either is "recording".
+  await card.waitForSelector('[data-meeting-card="live"], [data-meeting-card="pill"]', { timeout: 10000 })
   return card
 }
 const offers = () => c.h.locator('[data-recording-left]')
@@ -371,7 +372,7 @@ try {
   await launch()
   await c.v('meeting:start', null)
   await until(() => (card = c.electron.windows().find((w) => w.url().includes('view=meeting'))))
-  await card.waitForSelector('[data-meeting-card="ready"], [data-meeting-card="live"], text=Nothing was recorded', { timeout: 8000 }).catch(() => {})
+  await card.waitForSelector('[data-meeting-card="ready"], [data-meeting-card="live"], [data-meeting-card="pill"], text=Nothing was recorded', { timeout: 8000 }).catch(() => {})
   if (await card.locator('[data-meeting-start]').count()) await card.click('[data-meeting-start]')
   await card.waitForSelector('text=Nothing was recorded', { timeout: 8000 }).catch(() => {})
   check('10: it will not start: the card says so plainly', /could not start/.test(await card.locator('body').textContent()), await card.locator('body').textContent())

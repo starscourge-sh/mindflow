@@ -78,6 +78,7 @@ const INSTRUMENT = `(() => {
     page: () => { const was = new Set(document.querySelectorAll('[data-page]')); return () => [...document.querySelectorAll('[data-page]')].some((p) => !was.has(p) && p.getElementsByTagName('*').length >= 12) },
     menu: () => { const was = new Set(document.querySelectorAll('[role="menu"]')); return () => [...document.querySelectorAll('[role="menu"]')].some((m) => !was.has(m) && m.querySelector('[role^="menuitem"]')) },
     dialog: () => { const was = new Set(document.querySelectorAll('[role="dialog"]')); return () => [...document.querySelectorAll('[role="dialog"]')].some((m) => !was.has(m) && m.querySelector('input')) },
+    popover: () => { const was = new Set(document.querySelectorAll('[data-slot="popover-content"]')); return () => [...document.querySelectorAll('[data-slot="popover-content"]')].some((m) => !was.has(m)) },
     // Gone, or going: a menu told to close plays a short fade before it leaves the page.
     gone: (sel) => { const was = [...document.querySelectorAll(sel)]; return was.length ? () => was.every((one) => !one.isConnected || one.getAttribute('data-state') === 'closed') : () => false },
     flip: (sel, attr, pick) => { const el = pa.find(sel, pick); const was = el?.getAttribute(attr); return () => !!el && (!el.isConnected || el.getAttribute(attr) !== was) },
@@ -257,8 +258,9 @@ try {
   await key('Menu: Esc closes the header menu', 'Escape', ['gone', '[role="menu"]'])
   await click('Menu: the sidebar’s own', 'button[aria-label="Haligtree menu"]', ['menu'])
   await key('Menu: Esc closes the sidebar menu', 'Escape', ['gone', '[role="menu"]'])
-  await click('Display: open', '[data-page] [data-display]', ['flip', '[data-page] [data-display]', 'aria-expanded', 0])
-  await key('Display: Esc closes it', 'Escape', ['flip', '[data-page] [data-display]', 'aria-expanded', 0])
+  // Pages have no Display button of their own now: F opens it, anchored at the page's ⋯.
+  await key('Display: F opens it', 'KeyF', ['popover'])
+  await key('Display: Esc closes it', 'Escape', ['gone', '[data-slot="popover-content"]'])
 
   // ⌘K: opened, typed in, closed.
   await key('⌘K: open', 'Meta+KeyK', ['dialog'])
