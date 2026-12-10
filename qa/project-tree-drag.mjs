@@ -71,8 +71,9 @@ try {
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in Reading', await until(async () => (await parentOf(made.Novels)) === made.Reading))
 
-  // A sub-project carried out, beside a top project.
-  const out = await carry(row(made.Papers), row(made.Errands))
+  // A sub-project carried out, beside a top project: to the row's foot, below the middle that still reads as "going in"
+  // (a carry aimed at a row's middle stays going in until 88% down it, since 30 Nov).
+  const out = await carry(row(made.Papers), row(made.Errands), { at: 0.95 })
   check('beside a top project, the card says “Move out of”', /Move out of “Reading”/.test(out), out)
   check('Papers is at the top', await until(async () => (await parentOf(made.Papers)) === null))
 

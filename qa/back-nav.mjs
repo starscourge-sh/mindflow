@@ -120,7 +120,7 @@ async function run(name, setup, act) {
 
 try {
   // --- Moving between sections -------------------------------------------------------
-  await run('sidebar: Home → Inbox', async () => {}, () => side('Inbox'))
+  await run('sidebar: Home → Inbox', async () => { await go('home') }, () => side('Inbox'))
   await run('sidebar: the same row twice is one step', async () => {}, async () => { await side('Inbox'); await side('Inbox') })
   await run('G and a letter: Home → G I', async () => {}, () => keys('g', 'i'))
   await run('Haligtree menu: Settings', async () => {}, async () => { await go('settings') })
@@ -171,8 +171,7 @@ try {
       if (await at.count()) { await at.first().scrollIntoViewIfNeeded(); await wait(400); return }
     }
   }
-  await run('Journal: a task on the day opened', async () => { await go('day'); await revealTask() }, taskByName)
-  await run("Journal: the week's page, a task opened", async () => { await go('weekpage'); await revealTask() }, taskByName)
+  // (The Journal's day and week pages list no tasks since 5 Dec, so a task is opened from Home and Tasks below.)
   await run('Home: a task opened', revealTask, taskByName)
 
   // --- Kept --------------------------------------------------------------------------------
@@ -290,6 +289,8 @@ try {
       // only on the folders' own page). Then the first note in it: a note's row carries data-id, a sub-folder's does not.
       await h.locator('aside [data-side-folder]').first().click(); await wait(); await at('a folder')
       await h.locator('[class*="@container/page"] [data-row][data-id]').first().click(); await wait(); await at('a note')
+      // The Calendar opens in the mode it was left in (an earlier case leaves it on Month): put on Week, so Month is a real step.
+      await h.evaluate(() => localStorage.setItem('vigil.calendar.mode', 'week'))
       await side('Calendar'); await at('Calendar')
       await click('[data-cal-view="month"]'); await wait(600); await at('Month')
       await click('[data-cal-view="week"]'); await wait(600); await at('Week')

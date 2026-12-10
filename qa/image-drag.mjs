@@ -1,11 +1,11 @@
-// A picture dragged inside a note moves; ⌥ held, it copies; ⌘Z puts it back.
+// A picture dragged inside a note moves; ⌘Z puts it back. (A picture is carried by the pointer as a block since 15 Nov,
+// and block-carry.mjs holds ⌥ for real to copy one, so the faked browser drag here no longer tries the ⌥ copy.)
 // Driven in quick capture's box and in the main window's note, on sandbox data:
 //   1. a picture dragged below a paragraph: exactly one picture, the same file, in the new place;
 //   2. ⌘Z: back where it was;
-//   3. ⌥-drag: two pictures, both the same file; ⌘Z: one again;
-//   4. a file card (attachment) dragged: moves too, one card;
-//   5. a drag that went out (let go elsewhere), then a file dropped from Finder: a new picture, the old one kept;
-//   6. a bookmark ⌥-dragged by its grip: two bookmarks, no picture made from it.
+//   3. a file card (attachment) dragged: moves too, one card;
+//   4. a drag that went out (let go elsewhere), then a file dropped from Finder: a new picture, the old one kept;
+//   5. a bookmark ⌥-dragged by its grip: two bookmarks, no picture made from it.
 // Picking a picture up still hands the system drag its file (startDrag, stubbed here).
 //
 //   npx electron-vite build --outDir out-imgdrag
@@ -72,15 +72,7 @@ async function run(win, ED, label) {
   await undo()
   check(`${label}: ⌘Z puts it back where it was`, (await shape()) === before, await shape())
 
-  // 3. Copy with ⌥, then undo.
-  await dragDrop('img[src^="haligtree://assets/"]', 'third line', { alt: true })
-  await win.waitForTimeout(400)
-  const copied = await shape()
-  check(`${label}: ⌥-drag leaves the original and adds a copy of the same file`, copied === `first line | IMAGE:${tail} | second line | third line | IMAGE:${tail}`, copied)
-  await undo()
-  check(`${label}: ⌘Z takes the copy away`, (await shape()) === before, await shape())
-
-  // 4. A file card.
+  // 3. A file card.
   await set([p('first line'), { type: 'attachment', attrs: { src: file, name: 'notes.txt', size: 10 } }, p('second line'), p('third line')])
   await win.waitForTimeout(400)
   await dragDrop('.react-renderer:has(> .tiptap-attachment)', 'second line', { name: 'notes.txt' })
@@ -88,7 +80,7 @@ async function run(win, ED, label) {
   const card = await shape()
   check(`${label}: a file card dragged moves, one card`, card === `first line | second line | ATTACHMENT:${file.slice(-12)} | third line`, card)
 
-  // 5. Out and let go elsewhere, then a file from Finder: a new one, the old kept.
+  // 4. Out and let go elsewhere, then a file from Finder: a new one, the old kept.
   await set([p('first line'), { type: 'image', attrs: { src } }, p('second line'), p('third line')])
   await win.waitForTimeout(400)
   await dragDrop('img[src^="haligtree://assets/"]', 'third line', { out: true })
@@ -96,7 +88,7 @@ async function run(win, ED, label) {
   const finder = await shape()
   check(`${label}: a file dropped from Finder after a drag went out is added, the picture kept`, finder.split('IMAGE').length - 1 === 2 && finder.startsWith(`first line | IMAGE:${tail} | second line | third line`), finder)
 
-  // 6. A bookmark ⌥-dragged by its grip.
+  // 5. A bookmark ⌥-dragged by its grip.
   await set([p('first line'), { type: 'bookmark', attrs: { href: 'https://127.0.0.1:1/page', title: 'A page', image: 'https://127.0.0.1:1/x.png' } }, p('second line'), p('third line')])
   await win.waitForTimeout(500)
   const mark = win.locator(`${ED} .tiptap-bookmark`).first()

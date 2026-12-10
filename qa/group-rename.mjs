@@ -39,8 +39,8 @@ async function surface(list, view, label, { sort = 'manual', density = 'list', o
   const groups = Object.fromEntries(before.map((one) => [one.id, one.members]))
   await v('groups:arrange', list, { top: [`g:${gid}`, ...before.filter((one) => !one.parent).map((one) => `g:${one.id}`), ...loose], groups: { ...groups, [gid]: ids }, make: { id: gid, name: 'Group 1' } })
   await go('home'); await go(view); await wait(900)
-  // With a note open beside the list, as Writing usually is.
-  if (open) { await h.locator('[role="main"] [data-sortable-id]:not([data-sortable-id^="g:"])').first().click(); await wait(900) }
+  // With a note open beside the list, as Writing usually is: the last row, one that is not a member of the new group at the top.
+  if (open) { await h.locator('[role="main"] [data-sortable-id]:not([data-sortable-id^="g:"])').last().click(); await wait(900) }
   check(`${label}: the group shows`, (await head(gid).count()) === 1)
 
   // Double-click its name, type, Enter.

@@ -28,7 +28,13 @@ try {
   await wait(400)
   const scrolled = await read(rows)
   check('⌘K scrolled down: its top fades', scrolled?.scrolls && parseFloat(scrolled.top) > 0, JSON.stringify(scrolled))
-  await h.keyboard.type('zzqx dentist', { delay: 15 }); await wait(900)
+  // Typed letter by letter until the rows all fit, as a person narrows a list (the search now finds more rows than fit
+  // for a short word, so no fixed word is promised to leave only a few).
+  for (const letter of 'zzqx dentist 9q7') {
+    await h.keyboard.type(letter, { delay: 15 }); await wait(250)
+    if (!(await read(rows))?.scrolls) break
+  }
+  await wait(900)
   const narrowed = await read(rows)
   check('narrowed to rows that all fit: no fade left at either edge', flat(narrowed), JSON.stringify(narrowed))
   await h.screenshot({ path: `${shots}/fade-stale-palette.png` })

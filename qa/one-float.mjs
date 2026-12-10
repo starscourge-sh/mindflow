@@ -86,17 +86,21 @@ try {
     return { a: at(from), b: at(from + 'breach of duty'.length - 1) }
   }, EDITOR)
   await wait(400)
-  await h.mouse.move(span.a.x, span.a.y); await h.mouse.down(); await h.mouse.move(span.b.x + 4, span.b.y, { steps: 6 }); await h.mouse.up(); await wait(400)
-  const words = await pickedAt()
+  // Esc lets go of picked words (the app's rule), so a person picks them again before each right-click.
+  const pickWords = async () => {
+    await h.mouse.click(span.a.x, span.a.y); await wait(200) // a click first: it shuts any open menu and drops old picks, so the drag picks fresh
+    await h.mouse.move(span.a.x, span.a.y); await h.mouse.down(); await h.mouse.move(span.b.x + 4, span.b.y, { steps: 6 }); await h.mouse.up(); await wait(400)
+    return pickedAt()
+  }
   const said = []
   for (let n = 0; n < 3; n++) {
-    said.push(await rightClickAt(words.mid))
+    said.push(await rightClickAt((await pickWords()).mid))
     if (shots && n < 2) await h.screenshot({ path: `${shots}/note-words-${n + 1}.png` })
     await h.keyboard.press('Escape'); await wait(400)
   }
-  // And right-clicked again on the words with the menu still open (no Esc between): at the middle, then the start.
-  said.push(await rightClickAt(words.mid))
-  said.push(await rightClickAt(words.start))
+  // And right-clicked twice more with no Esc between: the words picked again (that click shuts the open menu), at the middle, then the start.
+  said.push(await rightClickAt((await pickWords()).mid))
+  said.push(await rightClickAt((await pickWords()).start))
   if (shots) await h.screenshot({ path: `${shots}/note-words-again.png` })
   await h.keyboard.press('Escape'); await wait(400)
   check('words in a note: five right-clicks (Esc between, then none), one menu, the same each time', said.every((one) => one === said[0]) && said[0].startsWith('note menu'), JSON.stringify(said))

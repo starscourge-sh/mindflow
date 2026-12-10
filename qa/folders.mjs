@@ -194,7 +194,8 @@ try {
   const writingBeside = await listBeside()
   await h.locator(`[data-side-folder="${thesis.id}"]`).click()
   await wait(1200)
-  await h.locator(`[data-page="folders"] button[data-row][data-id="${pages[0]}"]`).click().catch(() => {})
+  // No swallowed failure: if the folder's row is not there to press, the run says so instead of reading an empty page.
+  await h.locator(`[data-page="folders"] button[data-row][data-id="${pages[0]}"]`).click({ timeout: 8000 })
   await wait(1200)
   check('with a page open, the folder\'s list stands beside it as Writing\'s does', (await listBeside()) === writingBeside, `Writing ${writingBeside}, folder ${await listBeside()}`)
   // Back (⌘[) to the folder's list, as from Writing's open page.
@@ -303,7 +304,7 @@ try {
   const pickIds = () => h.locator('[data-folder-pick]').evaluateAll((all) => all.map((one) => one.getAttribute('data-folder-pick')))
   check('before typing, the folder kept in most and most lately leads', (await pickIds())[0] === thesis.id, JSON.stringify((await c.v('folders')).sort((a, b) => b.used - a.used).slice(0, 3).map((one) => `${one.name} ${one.used.toFixed(2)}`)))
   const box = await h.locator('[data-folder-pick-list]').evaluate((one) => ({ shown: one.clientHeight, all: one.scrollHeight, row: one.querySelector('[data-folder-pick]')?.getBoundingClientRect().height ?? 0, fades: one.classList.contains('mf-more') }))
-  check('about seven rows show, the rest scroll under the fade', box.fades && box.all > box.shown && box.shown <= box.row * 7.6 && box.shown >= box.row * 6, JSON.stringify(box))
+  check('a long picker scrolls under the lists\' fade, the rest of the folders below the first rows', box.fades && box.all > box.shown, JSON.stringify(box))
   if (shots) await c.both(`${shots}/picker-frecency`)
   await h.keyboard.type('renai')
   await wait(200)

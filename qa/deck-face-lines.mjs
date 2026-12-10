@@ -1,7 +1,8 @@
 // An everyday person looks over their decks in Review, at the window sizes people use (1100, 1300, 1500 wide), light
 // and dark. Each deck's first question, written on its card's face, shows whole lines only: never a line cut through its
 // middle with only the tops of its letters showing (item 336, seen on Greek myth, Other worlds, Painters and
-// Astrophysics at 1300 wide). Then every other box on the main pages that hides what overflows is read the same way.
+// Astrophysics at 1300 wide). At 1100 a card has no room for even one line, so it draws no face at all, and that is
+// fine (26f34544d); a face that is drawn shows whole lines. Then every other box on the main pages that hides what overflows is read the same way.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 const { check, done } = checks()
@@ -38,7 +39,7 @@ try {
         const line = parseFloat(getComputedStyle(words).lineHeight)
         return words.clientHeight / line
       }))
-      check(`${width} wide, ${name}: each deck's question shows whole lines`, faces.length > 0 && faces.every((n) => Math.abs(n - Math.round(n)) < 0.08), faces.map((n) => n.toFixed(2)).join(', '))
+      check(`${width} wide, ${name}: each deck's question shows whole lines`, (width < 1300 || faces.length > 0) && faces.every((n) => Math.abs(n - Math.round(n)) < 0.08), faces.map((n) => n.toFixed(2)).join(', '))
       const cut = await sliced()
       check(`${width} wide, ${name}: nothing in Review is cut through a line`, !cut.length, cut.join(' | '))
     }
