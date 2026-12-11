@@ -192,8 +192,10 @@ export function registerPdfHighlights(): void {
     const data = /^data:image\/jpeg;base64,(.+)$/.exec(String(image))?.[1]
     if (!name || !data) return false
     const file = `${name}.cover.jpg`
-    await writeFile(join(assetsDir(), file), Buffer.from(data, 'base64'))
+    const bytes = Buffer.from(data, 'base64')
+    await writeFile(join(assetsDir(), file), bytes)
     db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(String(src), file, String(author ?? ''), Number.isInteger(pages) ? pages! : null)
+    for (const tell of whenCoverKept) tell(String(src), bytes)
     return true
   })
   // The library: every PDF kept, once each, with what its card and inspector say: title, author,
@@ -268,12 +270,19 @@ export async function libraryRows(): Promise<LibraryRow[]> {
   })
 }
 
+/** How many books there are, for the sidebar's count: the same list as `libraryRows`, without its stats and counts. */
+export const libraryCount = async (): Promise<number> => (await ask('pdfs', [bookStamp()])).length
+
+/** Told each time a PDF's first page is drawn and kept as its cover, with the picture's bytes: the Books page takes its spine's colour from it (reading-shelf.ts). */
+const whenCoverKept: ((src: string, bytes: Buffer) => void)[] = []
+export const onCoverKept = (tell: (src: string, bytes: Buffer) => void): void => void whenCoverKept.push(tell)
+
 /**
  * An EPUB's cover, as a PDF's is kept: the book's own cover picture, read out of the file once (doc-imports.ts) and
  * kept beside it in the store, its title and author with it. A dark page never changes it: it is a picture, not a page.
  * A book with no cover picture answers once with none, and is drawn as a bound book with its title.
  */
-async function epubCover(src: string): Promise<{ image: string; title: string | null } | null> {
+export async function epubCover(src: string): Promise<{ image: string; title: string | null } | null> {
   const db = database()
   const name = /assets\/([a-f0-9]{64})\.epub$/i.exec(src)?.[1]
   if (!name) return null

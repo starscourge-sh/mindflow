@@ -34,24 +34,26 @@ export type SandboxLay = {
   collections: string[]
 }
 
-type Kept = { src: string; status: ReadingStatus | null; status_at: string | null; finished_at: string | null; genre: string | null; suggested_genre: string | null; year: number | null; original_title: string | null; spine: string | null }
+type Kept = { src: string; status: ReadingStatus | null; status_at: string | null; finished_at: string | null; genre: string | null; suggested_genre: string | null; year: number | null; original_title: string | null; spine: string | null; pinned_at: string | null }
 const SRC = /\.(pdf|epub)$/i
 const asSrcs = (given: string | string[]): string[] => [...new Set((Array.isArray(given) ? given : [given]).filter((one): one is string => typeof one === 'string' && SRC.test(one)))]
 
 /** Opens the page's tables on a database (pdf_reading is the reader's, made before this by registerPdfHighlights) and answers for it. */
 export function readingStore(db: DatabaseSync) {
   db.exec('create table if not exists reading_kept (src text primary key, status text, status_at text, finished_at text, genre text, suggested_genre text, year integer, original_title text, spine text)')
+  // Pinning arrived after the table did: a book kept before it gains the column.
+  if (!(db.prepare('pragma table_info(reading_kept)').all() as { name: string }[]).some((one) => one.name === 'pinned_at')) db.exec('alter table reading_kept add column pinned_at text')
   db.exec('create table if not exists reading_collections (id text primary key, name text not null, position real not null, created_at text not null)')
   db.exec('create table if not exists reading_collection_books (collection_id text not null, src text not null, position real not null, primary key (collection_id, src))')
   const hasPlace = (): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'pdf_reading'").get()
   const place = (src: string): { page: number; pages: number } | undefined => (hasPlace() ? (db.prepare('select page, pages from pdf_reading where src = ?').get(src) as { page: number; pages: number } | undefined) : undefined)
   const keptOf = (src: string): Kept | undefined => db.prepare('select * from reading_kept where src = ?').get(src) as Kept | undefined
   /** One field of what is kept for a book, the row made when there is none. */
-  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'year' | 'original_title' | 'spine', value: string | number | null): void => {
+  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'year' | 'original_title' | 'spine' | 'pinned_at', value: string | number | null): void => {
     db.prepare('insert or ignore into reading_kept (src) values (?)').run(src)
     db.prepare(`update reading_kept set ${field} = ? where src = ?`).run(value, src)
     // A row with nothing left in it is not kept.
-    db.prepare('delete from reading_kept where src = ? and status is null and finished_at is null and genre is null and suggested_genre is null and year is null and original_title is null and spine is null').run(src)
+    db.prepare('delete from reading_kept where src = ? and status is null and finished_at is null and genre is null and suggested_genre is null and year is null and original_title is null and spine is null and pinned_at is null').run(src)
   }
   const knownGenres = (): string[] => (db.prepare('select distinct genre from reading_kept where genre is not null').all() as { genre: string }[]).map((one) => one.genre)
 
@@ -80,6 +82,7 @@ export function readingStore(db: DatabaseSync) {
           year: mine?.year ?? null,
           decade: decadeOf(mine?.year ?? null),
           originalTitle: mine?.original_title ?? null,
+          pinned: !!mine?.pinned_at,
           spine: mine?.spine || null,
           spineChecked: mine?.spine != null,
           collections: ids
@@ -133,6 +136,14 @@ export function readingStore(db: DatabaseSync) {
       if ('year' in details) keep(src, 'year', details.year === null ? null : yearOf(details.year))
       if ('originalTitle' in details) keep(src, 'original_title', tidy(details.originalTitle, 120))
       return true
+    },
+
+    /** Pins a book to the Shelf's top row, or takes it off. Answers whether it was pinned, which is all Undo needs: setPinned(src, was). Null for what is not a book. */
+    setPinned(src: string, on: boolean): boolean | null {
+      if (!asSrcs(src).length) return null
+      const was = !!keptOf(src)?.pinned_at
+      keep(src, 'pinned_at', on ? new Date().toISOString() : null)
+      return was
     },
 
     /** The spine's colour from its cover, "#rrggbb"; the empty string says the cover was looked at and there is none. */

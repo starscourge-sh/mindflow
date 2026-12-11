@@ -6,4 +6,4 @@
  * (haligtree.ts, the default and the once-per-book reset) and the same list
  * as places.tsx's SHAPE.
  */
-export const SIDEBAR_SHAPE = ['inbox', 'home', 'day', 'articles', 'questions', 'nuggets', 'review', 'today', 'calendar', 'tags', 'discarded', 'powers']
+export const SIDEBAR_SHAPE = ['inbox', 'home', 'day', 'articles', 'questions', 'nuggets', 'review', 'today', 'calendar', 'reading', 'tags', 'discarded', 'powers']

@@ -1,11 +1,12 @@
-import { useMemo } from 'react'
-import { call } from '@/lib/haligtree'
+import { createContext, createElement, useMemo } from 'react'
+import { Folder, FolderMinus } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { useReadingShelf, readingActions, type ReadingEntry } from '@/lib/reading-shelf'
+import { useReadingShelf, readingActions, showBook, type ReadingEntry } from '@/lib/reading-shelf'
 import type { Book } from '@/components/pdf/book-head'
 import { openPdf } from '@/components/pdf/pdf-reader'
-import { titleOf } from '@/components/pdf/book-menu'
-import { refuse, toast } from '../ui'
+import { bookMenu, titleOf } from '@/components/pdf/book-menu'
+import { ask, toast } from '../ui'
+import type { RowItem } from '../row-menu'
 import { quoted } from '../../../../../main/clip'
 
 /**
@@ -66,21 +67,33 @@ export function openBook(one: Shelved, page: number | undefined = placeOf(one)):
   openPdf(one.book.src, one.book.name, page)
 }
 
-/** "Finished": its place on its last page, which takes it off Continue; Undo puts it back where it was. */
+/** "Finished": the person's word, which puts its place on its last page and takes it off Continue; Undo puts it back as it was. */
 export function markFinished(one: Shelved): void {
-  void call<number | null>('pdf:finished', one.book.src).then((was) => {
-    if (was == null) return refuse(`${quoted(one.title, 41)} has no place kept yet. Open it first`)
+  const src = one.book.src
+  void readingActions.setStatus(src, 'finished').then((was) => {
+    if (!was) return
     chime('done')
-    toast(`Marked ${quoted(one.title, 41)} as finished`, () => void call('pdf:finished', one.book.src, was).then(() => chime('undo')))
+    toast(`Marked ${quoted(one.title, 41)} as finished`, () => void readingActions.setStatus(src, was.status, { page: was.page }).then(() => chime('undo')))
   })
 }
 
-/** Finished set back: on its first page again, Undo returns it to its last. */
+/** Finished set back: reading again from its first page, Undo returns it to its last. */
 export function markUnfinished(one: Shelved): void {
-  void call<number | null>('pdf:finished', one.book.src, 1).then((was) => {
-    if (was == null) return
+  const src = one.book.src
+  void readingActions.setStatus(src, 'reading').then((was) => {
+    if (!was) return
     chime('tap')
-    toast(`${quoted(one.title, 41)} is back on your shelf`, () => void call('pdf:finished', one.book.src, was).then(() => chime('undo')))
+    toast(`${quoted(one.title, 41)} is back on your shelf`, () => void readingActions.setStatus(src, was.status, { page: was.page }).then(() => chime('undo')))
+  })
+}
+
+/** On or off the Shelf's top row; Undo puts back what it was. */
+export function setPinned(one: Shelved, on: boolean): void {
+  const src = one.book.src
+  void readingActions.setPinned(src, on).then((was) => {
+    if (was === null) return
+    chime(on ? 'on' : 'off')
+    toast(on ? `${quoted(one.title, 41)} is pinned to your shelf` : `${quoted(one.title, 41)} is off the top of your shelf`, () => void readingActions.setPinned(src, was).then(() => chime('undo')))
   })
 }
 
@@ -115,3 +128,56 @@ export function deleteCollection(id: string): void {
 
 /** "9 Jan", the day a book is on pace to be finished. */
 export const dayWord = (iso: string): string => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+/** The drawing on a collection's line, set as the menu sets its own (ui/menu-icon.tsx), so it keeps its place in the icons' column. */
+const FOLDER_ICON = { 'aria-hidden': true, 'data-menu-icon': '', className: 'size-3.5 shrink-0 text-muted-foreground' }
+
+/**
+ * A book's lines on the shelf, the island every menu of a book carries: pin it, put it on the Want to Read list, finish or
+ * read it again, and its collections. One list, so a spine, a cover, the panel, search, Recent and the sidebar say the same.
+ */
+export function shelfMenu(one: Shelved, collections: Collection[]): RowItem[] {
+  const finished = one.status === 'finished'
+  const pinned = one.entry.pinned
+  return [
+    { label: pinned ? 'Unpin from shelf' : 'Pin to shelf', hint: pinned ? undefined : 'Stands first on your Shelf', run: () => setPinned(one, !pinned) },
+    !finished && { label: one.status === 'want' ? 'Take off Want to Read' : 'Want to Read', run: () => setWant(one, one.status !== 'want') },
+    { label: finished ? 'Read again' : 'Mark as finished', hint: one.status === 'reading' || (one.status !== 'want' && (one.book.page ?? 0) > 0) ? 'Off Continue reading' : undefined, run: () => (finished ? markUnfinished(one) : markFinished(one)) },
+    {
+      label: 'Add to collection',
+      items: [
+        ...collections.map((each) => {
+          const inside = one.collections.includes(each.id)
+          return { label: inside ? `Take out of ${quoted(each.name, 30)}` : each.name, icon: createElement(inside ? FolderMinus : Folder, FOLDER_ICON), run: () => toggleInCollection(one, each.id) }
+        }),
+        ...(collections.length ? ['separator' as const] : []),
+        { label: 'New collection…', run: () => void newCollectionWith(one) }
+      ]
+    }
+  ]
+}
+
+/** Asks for a name, makes the collection, and puts the book in it. */
+export async function newCollectionWith(one: Shelved): Promise<void> {
+  const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
+  const id = name ? await createCollection(name) : null
+  if (id) toggleInCollection(one, id)
+}
+
+type BookMenuOptions = { details?: () => void; put?: () => void; held?: number }
+export type BookMenuFor = (book: Book, options?: BookMenuOptions) => RowItem[]
+
+/** A book's one menu, wherever it shows: the app's own (pdf/book-menu.tsx `bookMenu`) with the shelf's lines added when the Books page knows the book. */
+export const bookMenuFrom = ({ books, collections }: { books: Shelved[]; collections: Collection[] }): BookMenuFor => (book, options) => {
+  const one = books.find((each) => each.book.src === book.src)
+  return bookMenu(book, { details: () => showBook(book.src), ...options, shelf: one ? shelfMenu(one, collections) : undefined })
+}
+
+/** The Books page hands every card, spine and panel in it the same menu maker. */
+export const BookMenuContext = createContext<BookMenuFor>((book, options) => bookMenu(book, options))
+
+/** The menu maker for a place outside the Books page (search, Recent, the sidebar). */
+export function useBookMenu(): BookMenuFor {
+  const shelf = useReading()
+  return useMemo(() => bookMenuFrom(shelf), [shelf])
+}

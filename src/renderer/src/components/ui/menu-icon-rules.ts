@@ -343,7 +343,10 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^continue at your ribbon/i, Bookmark],
   [/^start from the beginning$/i, RotateCcw],
   [/^mark as finished$/i, CircleCheck],
-  [/^show details$/i, PanelRight],
+  [/^show details$|^book details$/i, PanelRight],
+  // The Books page's shelf lines (reading/use-reading.ts `shelfMenu`): the ribbon marks the want list, the pin the top row.
+  [/^want to read$/i, BookmarkPlus],
+  [/^take off want to read$/i, BookmarkMinus],
   [/^open at page|^open in the reader|^continue at p\./i, BookOpen],
   [/^open .*sandbox|sandbox/i, Shapes],
   [/^open|^go to|^show .*note|^read from here|^read the inbox|^write in it/i, ExternalLink],

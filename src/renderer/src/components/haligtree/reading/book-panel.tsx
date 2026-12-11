@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react'
-import { Check, Plus } from 'lucide-react'
+import { useContext, useEffect, useRef } from 'react'
+import { Check, Ellipsis, Pin, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { labelFor } from '@/components/pdf/pdf-labels'
-import { Island, PanelRow, CloseBeside, Tip, ask } from '../ui'
+import { Island, PanelRow, CloseBeside, Tip } from '../ui'
+import { RowMenu } from '../row-menu'
 import { num, plural } from '../../../../../main/dates'
 import { BookCover } from './cover'
-import { createCollection, markFinished, markUnfinished, openBook, placeOf, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
+import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setPinned, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
 
@@ -34,22 +35,39 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => void scroll.current?.scrollTo({ top: 0 }), [book.src])
   const finished = one.status === 'finished'
-  const placeless = !book.page || !book.pages
-  const newCollection = async (): Promise<void> => {
-    const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
-    const id = name ? await createCollection(name) : null
-    if (id) toggleInCollection(one, id)
+  const menu = useContext(BookMenuContext)
+  // The "…" opens the book's right-click menu, the one the cover has, beside the button.
+  const menuAt = useRef<HTMLDivElement>(null)
+  const openMenu = (event: React.MouseEvent<HTMLElement>): void => {
+    const box = event.currentTarget.getBoundingClientRect()
+    menuAt.current?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom + 4, button: 2 }))
   }
   return (
     <aside aria-label="About this book" data-reading-panel={book.src} className="reading-panel">
       <div ref={scroll} className="reading-panel-scroll" key={book.src}>
         <div className="flex items-start justify-between">
           <p className="reading-kicker">{one.format}{book.pages ? ` · ${plural(book.pages, 'page')}` : ''}</p>
-          <CloseBeside onClose={onClose} className="-mt-1.5 -mr-1.5" />
+          <div className="-mt-1.5 -mr-1.5 flex items-center gap-0.5">
+            <Tip label={one.entry.pinned ? 'Take it off the top of your shelf' : 'Pin it to the top of your shelf'}>
+              <button type="button" aria-label={one.entry.pinned ? 'Unpin from shelf' : 'Pin to shelf'} aria-pressed={one.entry.pinned} data-reading-pin onClick={() => setPinned(one, !one.entry.pinned)}
+                className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/[0.07] ${one.entry.pinned ? 'text-(--tt-brand-color-500)' : 'text-muted-foreground hover:text-foreground'}`}>
+                <Pin className="size-3.5" style={{ fill: one.entry.pinned ? 'currentColor' : 'none' }} />
+              </button>
+            </Tip>
+            <Tip label="More">
+              <button type="button" aria-label="More" data-reading-more onClick={openMenu}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
+                <Ellipsis className="size-4" />
+              </button>
+            </Tip>
+            <CloseBeside onClose={onClose} />
+          </div>
         </div>
-        <div className="mt-3 w-36">
-          <BookCover one={one} progress />
-        </div>
+        <RowMenu items={() => menu(book)}>
+          <div ref={menuAt} className="mt-3 w-36">
+            <BookCover one={one} progress />
+          </div>
+        </RowMenu>
         <h2 className="reading-hero-title !mt-4 !text-[1.5rem]">{one.title}</h2>
         {book.author ? <p className="reading-hero-by">{book.author}</p> : null}
 
@@ -62,9 +80,9 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
             </Button>
             </span>
           </Tip>
-          <Tip label={placeless ? 'Open it once first: finishing needs a place to start from' : finished ? 'Put it back on your shelf' : 'Take it off Continue'}>
+          <Tip label={finished ? 'Put it back on your shelf' : 'Take it off Continue'}>
             <span className="block [&>button]:w-full">
-              <Button variant="outline" size="sm" data-reading-finished aria-pressed={finished} disabled={placeless} className="cursor-pointer" onClick={() => (finished ? markUnfinished(one) : markFinished(one))}>
+              <Button variant="outline" size="sm" data-reading-finished aria-pressed={finished} className="cursor-pointer" onClick={() => (finished ? markUnfinished(one) : markFinished(one))}>
                 {finished ? <Check className="size-3.5" /> : null}Finished
               </Button>
             </span>
@@ -95,7 +113,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
                 </button>
               )
             })}
-            <button type="button" data-reading-new-collection onClick={() => (chime('open'), void newCollection())}
+            <button type="button" data-reading-new-collection onClick={() => (chime('open'), void newCollectionWith(one))}
               className="flex h-6 cursor-pointer items-center gap-1 rounded-full border border-dashed border-border px-2.5 text-control text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
               <Plus className="size-3" />{collections.length ? 'New' : 'New collection'}
             </button>

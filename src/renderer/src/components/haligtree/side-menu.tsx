@@ -10,7 +10,7 @@ import { exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
 import { binItem } from '@/lib/to-bin'
 import { moveOneToBookItem } from '@/lib/books'
-import { bookMenu } from '@/components/pdf/book-menu'
+import { useBookMenu } from './reading/use-reading'
 import { readLibrary, type Book } from '@/components/pdf/book-head'
 import { showBook } from '@/lib/reading-shelf'
 
@@ -24,10 +24,11 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
   const captures = useCaptures(true)
   const gems = useLive(() => Promise.all([haligtree.items('nugget'), haligtree.items('article')]).then((both) => both.flat()), [] as Item[], [], ['item'], 'items:gems-and-writing')
   const library = useLive(readLibrary, [] as Book[])
+  const bookMenu = useBookMenu()
   return (type, id, open, shown) => {
     // A book (`src|name`): its one menu, as the Books page and Home have it.
     const book = type === 'pdf' ? library.find((one) => one.src === id.split('|')[0]) : undefined
-    // "Show details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
+    // "Book details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
     const capture = type === 'capture' ? captures.find((one) => one.id === id) : undefined
     if (capture) return captureMenu(capture, open)

@@ -1,7 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { call, unloaded, useLive } from './haligtree'
-import { pdfCover } from '@/components/pdf/pdf-cover'
-import { spineOf } from './spine-of'
 import type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus } from '../../../main/reading-words'
 export type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus }
 
@@ -27,6 +25,8 @@ export const readingActions = {
   setStatus: (src: string, status: ReadingStatus | null, options?: { page?: number | null }) => call<{ status: ReadingStatus | null; page: number | null } | null>('reading:status', src, status, options),
   /** As typed; a genre already in use under other capitals is that genre. Null or empty takes it away. Answers the genre kept. */
   setGenre: (src: string, genre: string | null) => call<string | null | false>('reading:genre', src, genre),
+  /** Pins a book to the Shelf's top row, or takes it off. Answers whether it was pinned, so Undo is setPinned(src, was); null for what is not a book. */
+  setPinned: (src: string, on: boolean) => call<boolean | null>('reading:pinned', src, on),
   /** Year and original title, as typed; a field left out stays as it is. */
   setDetails: (src: string, details: { year?: number | string | null; originalTitle?: string | null }) => call<boolean>('reading:details', src, details),
   /** Puts books in a collection (one already in is not put in twice). Answers how many were added. */
@@ -41,18 +41,6 @@ export const readingActions = {
   deleteCollection: (collection: string) => call<{ name: string; srcs: string[] } | null>('reading:collection:delete', collection)
 }
 
-/** Each cover looked at once per window: its main colour is kept for the spine, "none" for a book with no cover. */
-const looked = new Set<string>()
-async function readSpine(entry: ReadingEntry): Promise<void> {
-  if (looked.has(entry.src)) return
-  looked.add(entry.src)
-  const cover = await pdfCover(entry.src, entry.name).catch(() => null)
-  // A PDF whose first page could not be drawn is looked at again another time, not called coverless; an EPUB with no picture has none.
-  if (!cover && !/\.epub$/i.test(entry.src)) return void looked.delete(entry.src)
-  const colour = cover ? await spineOf(cover.image) : null
-  await call('reading:spine', entry.src, colour ?? '')
-}
-
 export type ReadingShelfNow = ReadingShelf & {
   /** False until the first read comes back: show the orb, never an empty shelf. */
   loaded: boolean
@@ -60,12 +48,14 @@ export type ReadingShelfNow = ReadingShelf & {
 
 /** Every book on the Books page, its collections and genres, and the things the person can change. See the types in main/reading-words.ts. */
 export function useReadingShelf(): ReadingShelfNow {
-  const shelf = useLive(() => call<ReadingShelf>('reading:shelf'), EMPTY, [], undefined, 'reading-shelf')
-  // A cover not looked at yet gives its spine its colour, one at a time, in the background, so a shelf is drawn in colour whatever opened it.
+  // Spines are coloured in the background (main/reading-shelf.ts), and main says so at most once a second: the shelf is read again for that, not for each book.
+  const [coloured, setColoured] = useState(0)
   useEffect(() => {
-    const next = shelf.entries.find((one) => !one.spineChecked && !looked.has(one.src))
-    if (next) void readSpine(next)
-  }, [shelf])
+    const on = (): void => setColoured((n) => n + 1)
+    window.addEventListener('haligtree:reading-spines', on)
+    return () => window.removeEventListener('haligtree:reading-spines', on)
+  }, [])
+  const shelf = useLive(() => call<ReadingShelf>('reading:shelf'), EMPTY, [coloured], undefined, 'reading-shelf')
   return { ...shelf, loaded: !unloaded(shelf), ...readingActions }
 }
 

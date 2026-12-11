@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useHere } from '@/lib/split'
+import { useOpened, useStepped } from '@/lib/nav'
 import { menuOpen } from '@/lib/menu-keys'
 import { addFromPicker } from '@/lib/media-files'
 import { takeShownBook } from '@/lib/reading-shelf'
@@ -16,7 +17,7 @@ import { AllTab } from './all-tab'
 import { BookPanel } from './book-panel'
 import { EmptyLibrary } from './empty-shelf'
 import { HomeTab } from './home-tab'
-import { useReading, openBook, type Shelved } from './use-reading'
+import { useReading, bookMenuFrom, BookMenuContext, openBook, type Shelved } from './use-reading'
 import { ShelfTab, type ShelfEntry } from './shelf-tab'
 import './reading.css'
 
@@ -49,16 +50,19 @@ const keep = (key: string, value: string): void => {
  * its panel docked at the right; reading opens the app's own reader, never one of this page's. Everything it knows about a
  * book comes through use-reading.ts.
  */
-export function ReadingPage(): React.JSX.Element {
+export function ReadingPage({ focus }: { /** A book to open the panel on: the step's own, as Back and Forward keep it. */ focus?: string }): React.JSX.Element {
   const { books, collections, loaded } = useReading()
   const [tab, setTabNow] = useState<Tab>(() => (TABS.some((one) => one.value === kept(TAB, 'home')) ? (kept(TAB, 'home') as Tab) : 'home'))
   const [filter, setFilterNow] = useState(() => kept(FILTER, 'all'))
-  // A book asked for from outside (a menu's “Show details”) opens with its panel up.
-  const [pickedSrc, setPicked] = useState<string | null>(takeShownBook)
+  const [pickedSrc, setPicked] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const setTab = (next: Tab): void => (setTabNow(next), keep(TAB, next))
   const setFilter = (next: string): void => (setFilterNow(next), keep(FILTER, next))
+  // A book asked for from outside (a menu's “Book details”, search) opens with its panel up: the one that was asked for
+  // before this page was drawn, and any asked for while it is. Opening it is a step, so Back closes it.
   useEffect(() => {
+    const first = takeShownBook()
+    if (first) setPicked(first)
     const on = (event: Event): void => (takeShownBook(), setPicked((event as CustomEvent<string>).detail))
     window.addEventListener('haligtree:book-shown', on)
     return () => window.removeEventListener('haligtree:book-shown', on)
@@ -67,10 +71,14 @@ export function ReadingPage(): React.JSX.Element {
   useEffect(() => {
     if (loaded && filter.startsWith('c:') && !collections.some((one) => `c:${one.id}` === filter)) setFilter('all')
   }, [loaded, filter, collections]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The tab is a step (Back returns to the tab you left), and so is the book whose panel is open.
+  useStepped(tab, (held: string) => setTab(held as Tab))
+  useOpened(pickedSrc ?? undefined, focus, (id) => setPicked(id), () => setPicked(null))
   const picked = useMemo(() => books.find((one) => one.book.src === pickedSrc) ?? null, [books, pickedSrc])
   const onPick = (one: Shelved | null): void => setPicked(one ? one.book.src : null)
   // The Shelf draws plain rows: what it needs of a book, worked out here once.
-  const entries = useMemo<ShelfEntry[]>(() => books.map((one) => ({ id: one.book.src, name: one.book.name, title: one.title, author: one.book.author || null, pages: one.book.pages ?? 0, page: one.book.page ?? 0, readAt: one.book.readAt ? Date.parse(one.book.readAt) : null, addedAt: Date.parse(one.book.addedAt), status: one.status, genre: one.entry.genre, year: one.entry.year, collections: one.collections, coverUrl: null })), [books])
+  const entries = useMemo<ShelfEntry[]>(() => books.map((one) => ({ id: one.book.src, name: one.book.name, title: one.title, author: one.book.author || null, pages: one.book.pages ?? 0, page: one.book.page ?? 0, readAt: one.book.readAt ? Date.parse(one.book.readAt) : null, addedAt: Date.parse(one.book.addedAt), status: one.status, genre: one.entry.genre, year: one.entry.year, collections: one.collections, coverUrl: null, pinned: one.entry.pinned, spine: one.entry.spine })), [books])
+  const menu = useMemo(() => bookMenuFrom({ books, collections }), [books, collections])
   const showAll = (id: string): void => (chime('page'), setFilter(id), setTab('all'))
   // Esc puts the panel away, when nothing else is using it.
   const here = useHere()
@@ -98,12 +106,13 @@ export function ReadingPage(): React.JSX.Element {
   ) : tab === 'all' ? (
     <AllTab books={books} collections={collections} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} />
   ) : (
-    <ShelfTab entries={entries} onDetails={(one) => setPicked(one.id)} onOpen={(one) => { const found = books.find((each) => each.book.src === one.id); if (found) openBook(found) }} onAdd={() => (chime('open'), void addFromPicker())} />
+    <ShelfTab entries={entries} menuFor={(entry) => { const found = books.find((each) => each.book.src === entry.id); return found ? menu(found.book, { details: () => setPicked(entry.id) }) : [] }} onDetails={(one) => setPicked(one.id)} onOpen={(one) => { const found = books.find((each) => each.book.src === one.id); if (found) openBook(found) }} onAdd={() => (chime('open'), void addFromPicker())} />
   )
   return (
     <Page title="Books" dock waiting={!loaded} lead={tabs} count={books.length || undefined} unit={['book', 'books']}
       search={books.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by title or author" onChange={(next) => (setQuery(next), next && tab !== 'all' && setTab('all'))} onDone={() => undefined} />}
       main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
+      <BookMenuContext.Provider value={menu}>
       <div className="reading-room" data-reading-page>
         <div data-page-scroll="" className="reading-side">
           <div className="reading-column">{body}</div>
@@ -116,6 +125,7 @@ export function ReadingPage(): React.JSX.Element {
           ) : null}
         </AnimatePresence>
       </div>
+      </BookMenuContext.Provider>
     </Page>
   )
 }

@@ -273,6 +273,7 @@ const placeName = (view: View): string | null => {
   if (view.id === 'review') return reviewPlaceName(tab)
   if (view.id === 'feed') return ({ notes: 'Notes', reading: 'Reading', liked: 'Liked' } as Record<string, string>)[tab] ?? null
   if (view.id === 'stats') return ({ now: 'At a glance', month: 'Your month', year: 'Your year' } as Record<string, string>)[tab] ?? null
+  if (view.id === 'reading') return ({ home: 'Home', shelf: 'Shelf', all: 'All' } as Record<string, string>)[tab] ?? null
   if (view.id === 'media') return tab === 'all' ? 'All' : SHELVES.find((one) => one.id === tab)?.label ?? null
   // Settings' sections and What Haligtree can do's tabs are kept by the words they show.
   if (view.id === 'tags') return tab === 'manage' ? 'Manage' : 'Read'
@@ -636,7 +637,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'map' ? (
         <MapView onOpen={go} />
       ) : view.id === 'reading' ? (
-        <ReadingPage />
+        <ReadingPage focus={view.focus} />
       ) : view.id === 'media' ? (
         <MediaView onOpen={go} />
       ) : view.id === 'pdf' && view.focus ? (
@@ -1742,7 +1743,7 @@ export function Home(): React.JSX.Element {
 
   /** What a sidebar count counts, in words, for its tip. */
   const countSaid = (id: string, n: number): string => {
-    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page kept', 'pages kept'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'] }
+    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page kept', 'pages kept'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
     const [one, many] = said[id] ?? ['', '']
     return one ? plural(n, one, many) : ''
   }
@@ -1750,6 +1751,8 @@ export function Home(): React.JSX.Element {
   // Archived ones are out of sight in their lists, so out of the counts too.
   // Kept current: left open past midnight, the sidebar counts the new day.
   const today = useToday()
+  const shelfCount = useLive(() => call<{ n: number }>('reading:count'), { n: 0 }, [], undefined, 'reading-count')
+  const bookCount = shelfCount.n
   const counts: Record<string, number> = useMemo(() => ({
     review: due,
     // The one rule Tasks › Today's "to go", quick capture's Tasks tab and Today's brief count by (lib/tasks.ts onTodayIn).
@@ -1763,11 +1766,13 @@ export function Home(): React.JSX.Element {
     // Asked and not answered yet, as the Lookups page lists them.
     lookups: captures.filter((one) => one.lookup === 'asked' && one.status !== 'discarded' && !one.archivedAt).length,
     // Every person and work with a page, as the Sources page counts them.
-    sources: sourceList.length
+    sources: sourceList.length,
+    // Every PDF and EPUB the Books page lists.
+    reading: bookCount
   // Counted again only when a list or the day changes, not on every step.
-  }), [due, tasks, gems, articles, questions, goals, queued.queue.length, captures, sourceList, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [due, tasks, gems, articles, questions, goals, queued.queue.length, captures, sourceList, bookCount, today]) // eslint-disable-line react-hooks/exhaustive-deps
   // The counts come in together, once every one is read: never one number, then the next, down the sidebar.
-  const countsIn = dueRead !== null && ![tasks, gems, articles, questions, goals, queued, captures, sourceList].some(unloaded)
+  const countsIn = dueRead !== null && ![tasks, gems, articles, questions, goals, queued, captures, sourceList, shelfCount].some(unloaded)
   // The Dock icon's number, when it counts tasks, is this same Today count (Mac only; main's wearBadge keeps it): told
   // once it is read, and again whenever it changes, whether or not the sidebar shows counts.
   useEffect(() => void (countsIn && window.api.haligtree('dock:tasks', counts.today).catch(() => undefined)), [countsIn, counts.today])

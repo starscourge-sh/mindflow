@@ -45,9 +45,11 @@ function markFinished(one: Book): void {
  * sidebar (side-menu.tsx `useFullMenu`). As Apple Books has it: on at your place, then the other ways in, what you can do
  * with the book, and its link, the Bin last. `details`: show it in the Books page's panel (the page passes its own;
  * elsewhere the Books page opens on it). `put`: a picker of the caller's own. `held`: how many notes hold it, when known;
- * such a book stays, and its Bin line says why.
+ * such a book stays, and its Bin line says why. `shelf`: the Books page's own lines (pin, want to read, finished,
+ * collections: reading/use-reading.ts `useBookMenu`), the one island every place that shows a book adds, so a book's menu
+ * is the same wherever it opens.
  */
-export function bookMenu(one: Book, { details, put, held }: { details?: () => void; put?: () => void; held?: number } = {}): RowItem[] {
+export function bookMenu(one: Book, { details, put, held, shelf }: { details?: () => void; put?: () => void; held?: number; shelf?: RowItem[] } = {}): RowItem[] {
   const at = resumeAt(one)
   const focus = pdfFocus(one.src, one.name)
   const there = at && at > 1
@@ -60,11 +62,12 @@ export function bookMenu(one: Book, { details, put, held }: { details?: () => vo
       canSplit() && { label: "Open in a new tab", keys: "⌘-click", run: () => openNewTab("pdf", focus, at ? String(at) : undefined) },
       canSplit() && { label: "Open to the side", keys: "⌥-click", run: () => (chime("open"), openPdf(one.src, one.name, at, undefined, true)) }
     ] },
+    ...(shelf ? [{ island: "On your shelf", rows: shelf }] : []),
     { island: "This book", rows: [
-      { label: "Show details", hint: "Its panel on the Books page", run: details ?? (() => (chime("open"), showBook(one.src))) },
+      { label: "Book details", hint: "Its panel on the Books page", run: details ?? (() => (chime("open"), showBook(one.src))) },
       // Its picker is the main window's (put-book.tsx): a note's own window has none.
       (put || canSplit()) && { label: "Put in a note…", run: put ?? (() => window.dispatchEvent(new CustomEvent(PUT_BOOK, { detail: { one, title: titleOf(one) } }))) },
-      !!one.page && !!one.pages && one.page < one.pages && { label: "Mark as finished", hint: "Off Continue reading", run: () => markFinished(one) }
+      !shelf && !!one.page && !!one.pages && one.page < one.pages && { label: "Mark as finished", hint: "Off Continue reading", run: () => markFinished(one) }
     ] },
     { island: "Share", rows: [{ label: "Copy link", hint: "Paste it into any note to link to this book", run: () => copyBookLink(one) }] },
     "separator",

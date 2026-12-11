@@ -42,6 +42,8 @@ export type ReadingEntry = LibraryRow & {
   /** The year's decade: 1850 for 1857; null with no year. */
   decade: number | null
   originalTitle: string | null
+  /** Kept on the Shelf's top row by the person. */
+  pinned: boolean
   /** The cover's main colour as "#rrggbb", for its spine; null for a book with no cover or while its cover is not read yet (see `spineChecked`). */
   spine: string | null
   /** True once the cover was looked at: a null `spine` then means "no cover", a plain spine. */

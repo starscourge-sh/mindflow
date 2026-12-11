@@ -27,6 +27,12 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 [data-pane][data-width='full'] .reading-column {
   padding-left: 1.25rem;
 }
+/* Browse is a stage, not a list: it fills the side's height (a plain column is as tall as its rows, which left the stage none). */
+.reading-column:has([data-browsing]) {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 30rem;
+}
 
 /* The panel slides its room open, so the covers beside it glide over to make way. Its inside keeps one width. */
 .reading-panel-slot {
@@ -293,6 +299,24 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   align-items: baseline;
   gap: 0.25rem 0.875rem;
   margin-top: 1.25rem;
+}
+/* The shelf in small at the hero's right, on a wide page only; below that the other books in hand are a row of covers under it. */
+.reading-hero-side {
+  display: none;
+}
+@container reading (min-width: 64rem) {
+  .reading-hero {
+    grid-template-columns: minmax(8.5rem, 12.5rem) minmax(0, 1fr) auto;
+  }
+  .reading-hero-side {
+    display: block;
+    align-self: center;
+    min-width: 0;
+    max-width: 18rem;
+  }
+  .reading-also {
+    display: none;
+  }
 }
 @container reading (max-width: 36rem) {
   .reading-hero {

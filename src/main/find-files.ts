@@ -78,6 +78,15 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
     const title = titles.get(one.src) ?? (cleanTitle(one.name.replace(BOOK_END, '')) || one.name.replace(BOOK_END, '') || 'PDF')
     found.set(one.src, { type: 'pdf', id: `${one.src}|${one.name}`, number: null, kind: 'pdf', status: 'open', source: '', attribution: null, label: title, capturedAt: one.at, text: `${title} ${one.name}`.toLowerCase() })
   }
+  // A book is found by who wrote it too (the Books page's "Find by title or author"): the author the reader read from the file.
+  try {
+    for (const row of db.prepare("select src, author from pdf_covers where author != ''").all() as { src: string; author: string }[]) {
+      const one = found.get(row.src)
+      if (one) one.text += ` ${row.author.toLowerCase()}`
+    }
+  } catch {
+    // No covers kept yet in a book that never opened the reader: no authors to add.
+  }
   return [...found.values()]
 }
 

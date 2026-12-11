@@ -49,6 +49,14 @@ try {
   await h.waitForFunction((was) => [...document.querySelectorAll('[data-browse] > div:first-child > div')].some((one) => Number(getComputedStyle(one).opacity) > 0.99 && one.querySelector('span')?.textContent === was), first)
   check('the left arrow goes back to the first', (await titleNow()) === first)
 
+  // A right click on the book facing you is the book's one menu, the same as on the shelf; Esc shuts the menu and stays in Browse.
+  await h.locator('[data-browse-book]').nth(await h.evaluate(() => [...document.querySelectorAll('[data-browse-book]')].findIndex((one) => Number(getComputedStyle(one).opacity) > 0.99))).click({ button: 'right', force: true })
+  const menu = await h.getByRole('menuitem', { name: /^(Pin to shelf|Unpin from shelf)$/ }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+  check('a right click on the book facing you offers to pin it', menu)
+  await h.keyboard.press('Escape')
+  await h.waitForFunction(() => !document.querySelector('[role="menu"]'))
+  check('Esc shuts the menu and Browse stays', (await h.locator('[data-browse]').count()) === 1)
+
   // Enter on the book facing you asks for its details (the page's own panel).
   await h.keyboard.press('Enter')
   const details = await h.waitForSelector('[data-reading-panel]', { timeout: 8000 }).then(() => true, () => false)

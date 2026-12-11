@@ -1,6 +1,7 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { HUES, type Hue } from '@/lib/books'
 import { still } from '@/lib/motion'
+import { spineOf } from '@/lib/spine-of'
 import { clothOf, spineType } from '../book-box'
 
 /**
@@ -66,63 +67,40 @@ function oklchOf(r: number, g: number, b: number): [number, number, number] {
   return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180) / Math.PI + (Math.atan2(B, A) < 0 ? 360 : 0)]
 }
 
+/** A cover's main colour ("#rrggbb", main/reading-words.ts `spineColour`) set to the deep or pale cloth the type on it needs. */
+const toneOfColour = (hex: string): Tone => {
+  const n = parseInt(hex.slice(1), 16)
+  const [l, c, h] = oklchOf(n >> 16, (n >> 8) & 255, n & 255)
+  const pale = l >= 0.6
+  return { body: `oklch(${pale ? Math.min(0.88, Math.max(0.78, l)) : Math.min(0.46, Math.max(0.3, l))} ${Math.min(0.13, c)} ${h})`, pale }
+}
+
 const tones = new Map<string, Promise<Tone | null>>()
 /**
- * The cover's main colour, read once per cover: the cover drawn small, each pixel weighted by how much colour it has
- * (a white margin or a black frame says nothing about the book), then its average snapped to a deep or a pale cloth so
- * the type on it always reads. A cover the page may not read back (a canvas refuses one from another origin) gives
- * null and the book wears a plain cloth instead.
+ * The colour of a cover whose colour is not in the book's store yet, read once per cover by the rule the store's colours come
+ * from (spine-of.ts). A cover the page may not read back (a canvas refuses one from another origin) gives null and the book
+ * wears a plain cloth instead.
  */
 export function toneOfCover(url: string): Promise<Tone | null> {
   let one = tones.get(url)
-  if (!one) {
-    one = new Promise<Tone | null>((done) => {
-      const img = new Image()
-      img.onload = () => {
-        try {
-          const size = 12
-          const canvas = document.createElement('canvas')
-          canvas.width = canvas.height = size
-          const pen = canvas.getContext('2d', { willReadFrequently: true })
-          if (!pen) return done(null)
-          pen.drawImage(img, 0, 0, size, size)
-          const px = pen.getImageData(0, 0, size, size).data
-          let [r, g, b, w] = [0, 0, 0, 0]
-          for (let i = 0; i < px.length; i += 4) {
-            const hi = Math.max(px[i], px[i + 1], px[i + 2])
-            const lo = Math.min(px[i], px[i + 1], px[i + 2])
-            const weight = 0.15 + (hi - lo) / 255
-            r += px[i] * weight
-            g += px[i + 1] * weight
-            b += px[i + 2] * weight
-            w += weight
-          }
-          const [l, c, h] = oklchOf(r / w, g / w, b / w)
-          const pale = l >= 0.6
-          const body = `oklch(${pale ? Math.min(0.88, Math.max(0.78, l)) : Math.min(0.46, Math.max(0.3, l))} ${Math.min(0.13, c)} ${h})`
-          done({ body, pale })
-        } catch {
-          done(null)
-        }
-      }
-      img.onerror = () => done(null)
-      img.src = url
-    })
-    tones.set(url, one)
-  }
+  if (!one) tones.set(url, (one = spineOf(url).then((colour) => (colour ? toneOfColour(colour) : null))))
   return one
 }
 
-/** A book's tone: its plain cloth at once, its cover's colour as soon as it is read (a colour change, not a jump). */
-export function useSpineTone(title: string, cover: string | null | undefined): Tone {
+/**
+ * A book's tone: the colour kept for its cover (read once, in the background, by the main process, so a spine is drawn in
+ * colour in its first frame), else its cover's as soon as it is read, else its plain cloth (a colour change, not a jump).
+ */
+export function useSpineTone(title: string, cover: string | null | undefined, spine?: string | null): Tone {
+  const kept = useMemo(() => (spine ? toneOfColour(spine) : null), [spine])
   const [read, setRead] = useState<{ url: string; tone: Tone | null } | null>(null)
   useEffect(() => {
-    if (!cover) return undefined
+    if (!cover || kept) return undefined
     let live = true
     void toneOfCover(cover).then((tone) => live && setRead({ url: cover, tone }))
     return () => void (live = false)
-  }, [cover])
-  return (cover && read?.url === cover && read.tone) || plainTone(title)
+  }, [cover, kept])
+  return kept ?? ((cover && read?.url === cover && read.tone) || plainTone(title))
 }
 
 /** The marks on a spine, as steps of its body: the pale cloths take a deep ink, the deep ones a pale ink. */
@@ -144,6 +122,8 @@ type Props = {
   pages?: number | null
   /** The cover's picture: its colour is the spine's. None, and the spine wears a plain cloth. */
   cover?: string | null
+  /** The colour kept for it ("#rrggbb"): the spine's, in its first frame, before any picture is read. */
+  spine?: string | null
   state?: SpineState
   /** The spine's height in px; its width and type follow. */
   height?: number
@@ -152,8 +132,8 @@ type Props = {
 /** What the spine says to a screen reader, whatever state it is in. */
 export const spineLabel = (title: string, author?: string | null, year?: number | null): string => [title, author, year].filter(Boolean).join(', ')
 
-function Spine({ title, author, year, pages, cover, state = 'resting', height = SPINE_HIGH }: Props): React.JSX.Element {
-  const tone = useSpineTone(title, cover)
+function Spine({ title, author, year, pages, cover, spine, state = 'resting', height = SPINE_HIGH }: Props): React.JSX.Element {
+  const tone = useSpineTone(title, cover, spine)
   const k = height / SPINE_HIGH
   const wide = spineWide(pages ?? 300, height)
   const lean = state === 'leaning'
@@ -231,8 +211,8 @@ export const ReadingSpine = memo(Spine)
  * in the book's serif (the face a spine turns to in Browse and the grid's tile). Its corners are square at the spine
  * and a little round at the fore-edge, as the sidebar's hardbacks are.
  */
-export function ReadingCover({ title, author, cover, height, className = '' }: { title: string; author?: string | null; cover?: string | null; height: number; className?: string }): React.JSX.Element {
-  const tone = useSpineTone(title, cover)
+export function ReadingCover({ title, author, cover, spine, height, className = '' }: { title: string; author?: string | null; cover?: string | null; spine?: string | null; height: number; className?: string }): React.JSX.Element {
+  const tone = useSpineTone(title, cover, spine)
   const { ink, faint, edge } = inkOf(tone.pale)
   const k = height / SPINE_HIGH
   return (

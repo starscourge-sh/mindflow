@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { ArrowLeft, ArrowRight, ChevronLeft, GalleryHorizontal, LayoutGrid, Library, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { num } from '../../../../../main/dates'
 import { Chips, type Choice } from '../display'
 import { Empty, Tip, VirtualList } from '../ui'
 import { Orb } from '../orb'
+import { RowMenu, type RowItem } from '../row-menu'
 import { inked } from '../book-box'
 import { COVER_RATIO, ReadingCover, ReadingSpine, SPINE_HIGH, leanRoom, shortTitle, spineLabel, spineWide, surname, type SpineState } from './spine'
 
@@ -45,12 +46,21 @@ export type ShelfEntry = {
   name?: string
   /** Kept on the top shelf by the person. */
   pinned?: boolean
+  /** The colour kept for its spine ("#rrggbb"), so it stands in colour in its first frame. */
+  spine?: string | null
+}
+
+/** A book's one menu (use-reading.ts `useBookMenu`), the same on its spine, its cover and in Browse. */
+const MenuFor = createContext<(entry: ShelfEntry) => RowItem[]>(() => [])
+function Menu({ entry, children }: { entry: ShelfEntry; children: React.ReactElement }): React.JSX.Element {
+  const menuFor = useContext(MenuFor)
+  return <RowMenu items={() => menuFor(entry)}>{children}</RowMenu>
 }
 
 const GAP = 3
 /** Room over the spines for the ones lifted, and under the plank for its shadow. */
 const HEAD = 18
-const PLANK = 11
+export const PLANK = 11
 
 const decadeOf = (year: number): string => `${Math.floor(year / 10) * 10}s`
 const lastName = (entry: ShelfEntry): string => surname(entry.author ?? '').toLowerCase()
@@ -91,10 +101,10 @@ function useCoverOf(entry: ShelfEntry): string | null {
   return read?.image ?? entry.coverUrl
 }
 function CoveredSpine({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingSpine>, 'cover'>): React.JSX.Element {
-  return <ReadingSpine {...rest} cover={useCoverOf(entry)} />
+  return <ReadingSpine {...rest} spine={entry.spine} cover={useCoverOf(entry)} />
 }
 function CoveredCover({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingCover>, 'cover'>): React.JSX.Element {
-  return <ReadingCover {...rest} cover={useCoverOf(entry)} />
+  return <ReadingCover {...rest} spine={entry.spine} cover={useCoverOf(entry)} />
 }
 
 type Row = { key: string; entries: ShelfEntry[]; top?: boolean; at: number }
@@ -120,7 +130,7 @@ function rowsOf(entries: ShelfEntry[], wide: number, handId: string | undefined,
 }
 
 /** The plank: a shelf's board, drawn (a hue of the theme's own, lit along its front edge), never a picture. */
-function Plank(): React.JSX.Element {
+export function Plank(): React.JSX.Element {
   const wood = inked('orange', 0.6, 0.05)
   return (
     <div aria-hidden className="absolute inset-x-0 bottom-0 rounded-[1px]"
@@ -130,11 +140,13 @@ function Plank(): React.JSX.Element {
 
 const Spine = memo(function Spine({ entry, state, onPick, onHover }: { entry: ShelfEntry; state: SpineState; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
   return (
-    <button type="button" data-shelf-spine={entry.id} data-state={state} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
-      onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
-      className="cursor-pointer flex-none appearance-none border-0 bg-transparent p-0 text-left outline-none">
-      <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} state={state} />
-    </button>
+    <Menu entry={entry}>
+      <button type="button" data-shelf-spine={entry.id} data-state={state} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
+        onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
+        className="cursor-pointer flex-none appearance-none border-0 bg-transparent p-0 text-left outline-none">
+        <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} state={state} />
+      </button>
+    </Menu>
   )
 })
 
@@ -166,6 +178,7 @@ const TILE = Math.round(SPINE_HIGH * COVER_RATIO)
 const Tile = memo(function Tile({ entry, lifted, onPick, onHover }: { entry: ShelfEntry; lifted: boolean; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
   const progress = entry.pages > 0 && entry.page > 0 ? Math.min(1, entry.page / entry.pages) : 0
   return (
+    <Menu entry={entry}>
     <button type="button" data-shelf-tile={entry.id} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
       onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
       className="group flex cursor-pointer flex-col items-start gap-1.5 appearance-none border-0 bg-transparent p-0 text-left outline-none" style={{ width: TILE }}>
@@ -178,6 +191,7 @@ const Tile = memo(function Tile({ entry, lifted, onPick, onHover }: { entry: She
       <span className="line-clamp-2 min-h-[2.25rem] w-full text-control leading-[1.125rem] font-medium" style={{ fontFamily: "'Fraunces Variable', Georgia, serif" }}>{shortTitle(entry.title)}</span>
       <span className="line-clamp-1 w-full text-meta text-muted-foreground">{entry.author}</span>
     </button>
+    </Menu>
   )
 })
 
@@ -217,6 +231,7 @@ function BrowseBook({ entry, i, pos, high, left, wide, cover, onPick }: { entry:
   const floor = useTransform(t, (v) => v)
   const floorDown = useTransform(t, (v) => 16 * v)
   return (
+    <Menu entry={entry}>
     <motion.div data-browse-book={entry.id} className="absolute bottom-0 cursor-pointer [transform-style:preserve-3d]"
       style={{ left: wide / 2, x, y: rise, width, height: high, opacity, transformPerspective: 1400 }} onClick={() => onPick(i)}>
       {/* The shelf's shadow under the book, deepest on the one facing you. */}
@@ -230,6 +245,7 @@ function BrowseBook({ entry, i, pos, high, left, wide, cover, onPick }: { entry:
         <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: coverShade }} />
       </motion.div>
     </motion.div>
+    </Menu>
   )
 }
 
@@ -397,8 +413,10 @@ function LibraryArt(): React.JSX.Element {
   )
 }
 
-export function ShelfTab({ entries, loading = false, onDetails, onOpen, onAdd }: {
+export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetails, onOpen, onAdd }: {
   entries: ShelfEntry[]
+  /** A book's right-click menu: one list, whichever way the book is drawn. */
+  menuFor?: (entry: ShelfEntry) => RowItem[]
   loading?: boolean
   /** "Book details": the page's panel for this book. */
   onDetails?: (entry: ShelfEntry) => void
@@ -492,12 +510,15 @@ export function ShelfTab({ entries, loading = false, onDetails, onOpen, onAdd }:
 
   if (browsing !== null && flat.length)
     return (
-      <div data-shelf-tab data-browsing className="flex h-full min-h-0 flex-col">
-        <Browse key={view} list={flat} start={browsing} onIndex={(i) => setChosen(flat[i]?.id ?? null)} onDetails={(entry) => onDetails?.(entry)} onOpen={(entry) => onOpen?.(entry)} onExit={() => setBrowsing(null)} />
-      </div>
+      <MenuFor.Provider value={menuFor}>
+        <div data-shelf-tab data-browsing className="flex h-full min-h-0 flex-col">
+          <Browse key={view} list={flat} start={browsing} onIndex={(i) => setChosen(flat[i]?.id ?? null)} onDetails={(entry) => onDetails?.(entry)} onOpen={(entry) => onOpen?.(entry)} onExit={() => setBrowsing(null)} />
+        </div>
+      </MenuFor.Provider>
     )
 
   return (
+    <MenuFor.Provider value={menuFor}>
     <div data-shelf-tab className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-none items-center gap-3">
         <div className="min-w-0 flex-1">
@@ -543,6 +564,7 @@ export function ShelfTab({ entries, loading = false, onDetails, onOpen, onAdd }:
       {/* Under the shelf: the book pointed at or chosen, named; else how many there are. A fixed height, so nothing moves. */}
       {!empty && !loading && <Caption entry={named} count={kept.length} />}
     </div>
+    </MenuFor.Provider>
   )
 }
 

@@ -51,7 +51,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-111 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 111 pass every code check; 0 are flagged in the last column.
+112 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 112 pass every code check; 0 are flagged in the last column.
 
 ### Writing (17)
 
@@ -97,7 +97,7 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Highlights and cards `files` | Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards. | In Settings, “Import and backups”, choose “Files…”. |  |  | wired |
 | A scanned book you can search `scan` | A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other. | Open a scanned PDF and choose “Read the text on these pages”. |  |  | wired |
 
-### Reading and questions (9)
+### Reading and questions (10)
 
 Books and the questions you are holding open.
 
@@ -107,6 +107,7 @@ Books and the questions you are holding open.
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | Read through a list `readthrough` | Go through a list of notes or gems one at a time, full size, with nothing else on screen. | Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu. | ⇧⌘R |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
+| Books on a shelf `books` | Every PDF and EPUB stands as a spine on a shelf: pin the ones in hand, filter by status, genre and decade, or press Browse to slide through them. | Open Books, right-click a spine and choose “Pin to shelf”. | G ; |  | wired |
 | A ribbon to keep your place `ribbon` | Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it. | In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D. | ⌘D ⇧⌘D |  | wired |
 | Your pace through a book `pace` | After two days with a PDF, it says the day you will finish at the pages a day you read. | Read a PDF on two different days, then look under it on Home. |  |  | wired |
 | Translate on this Mac `translate` | Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere. | Pick some words in a PDF, right-click them and choose “Translate”. |  | macOS 26 and later | wired |

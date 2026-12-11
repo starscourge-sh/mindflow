@@ -160,3 +160,32 @@ test('a spine takes the cover\'s main colour, not its paper or its frame', () =>
   assert.equal(spineColour([]), null)
   assert.equal(spineColour(picture(() => [200, 20, 20, 0])), null)
 })
+
+test('everyday reader pins a book to the top of the shelf, takes it off, and Undo puts it back as it was', () => {
+  const store = readingStore(shelfDb())
+  const library = [row('emma'), row('walden'), row('dune')]
+  const [emma, walden] = library.map((one) => one.src)
+  const pinned = () => store.shelf(library).entries.filter((one) => one.pinned).map((one) => one.src)
+
+  // Nothing is pinned until they say so; a pin does not touch what they said about the book.
+  assert.deepEqual(pinned(), [])
+  store.setStatus(emma, 'want')
+  const was = store.setPinned(emma, true)
+  assert.equal(was, false)
+  assert.deepEqual(pinned(), [emma])
+  assert.equal(store.shelf(library).entries.find((one) => one.src === emma)!.status, 'want')
+
+  // Pinned twice is pinned once. Undo is setPinned(src, was): what it answered is all it needs.
+  assert.equal(store.setPinned(emma, true), true)
+  const before = store.setPinned(walden, true)
+  assert.deepEqual(pinned().sort(), [emma, walden].sort())
+  store.setPinned(walden, before as boolean)
+  assert.deepEqual(pinned(), [emma])
+
+  // Taking the status away does not take the pin with it (a book kept for its pin alone stays kept), and a file that is not a book cannot be pinned.
+  store.setStatus(emma, null)
+  assert.deepEqual(pinned(), [emma])
+  assert.equal(store.setPinned('haligtree://assets/photo.png', true), null)
+  store.setPinned(emma, false)
+  assert.deepEqual(pinned(), [])
+})
