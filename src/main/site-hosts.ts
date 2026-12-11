@@ -98,6 +98,11 @@ export function blockedSite(url: string | null | undefined, list: readonly strin
   } catch {
     return null
   }
+  // Allow-only: every site but the ones let through. Never this Mac's own pages (the block page is one), nor a number.
+  if (list.includes(ONLY)) {
+    if (host === 'localhost' || host.endsWith('.local') || /^[\d.]+$/.test(host) || host.startsWith('[')) return null
+    return list.some((entry) => (entry.startsWith('+') || entry.startsWith('-')) && within(host, entry.slice(1))) ? null : host
+  }
   const hits = sitesIn(list).filter((site) => within(host, site))
   return hits.sort((a, b) => b.length - a.length)[0] ?? null
 }
@@ -116,3 +121,37 @@ export const withThrough = (kept: string | null | undefined, site: string): stri
 /** The block list for a session on a task: its sites let through, whether named alone or in a collection. */
 export const letThrough = (list: readonly string[], through: readonly string[]): string[] =>
   through.length ? [...list.filter((entry) => !through.includes(entry)), ...through.filter((site) => !list.includes(`-${site}`)).map((site) => `-${site}`)] : [...list]
+
+/**
+ * Allow-only (the owner, 7 Dec: "just choose wikipedia and google home page ... but blocks out everything else"): the
+ * list a session reads when it is on. `ONLY` says every site is blocked; each `+site` is let through (a task's own
+ * sites let through come as `-site`, as they do for a block list).
+ */
+export const ONLY = '*only'
+export const onlyList = (allow: readonly string[]): string[] => [ONLY, ...allow.map((site) => `+${site}`)]
+
+/** Work hours: some days of the week, from one time of day to another (a night shift runs past midnight). */
+export type Hours = { on: boolean; days: readonly number[]; from: string; to: string }
+const minuteOf = (hhmm: string): number => {
+  const [hours, minutes] = String(hhmm).split(':').map(Number)
+  return (hours || 0) * 60 + (minutes || 0)
+}
+/** When the work hours running at `now` end (ms), or null when none run. Sunday is day 0, as `Date.getDay`. */
+export function hoursEnd(hours: Hours | undefined, now: Date): number | null {
+  if (!hours?.on || !hours.days.length) return null
+  const from = minuteOf(hours.from)
+  const to = minuteOf(hours.to)
+  if (from === to) return null
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const ends = (plusDays: number): number => {
+    const at = new Date(now)
+    at.setDate(at.getDate() + plusDays)
+    at.setHours(Math.floor(to / 60), to % 60, 0, 0)
+    return at.getTime()
+  }
+  const today = hours.days.includes(now.getDay())
+  const yesterday = hours.days.includes((now.getDay() + 6) % 7)
+  if (from < to) return today && minutes >= from && minutes < to ? ends(0) : null
+  if (today && minutes >= from) return ends(1)
+  return yesterday && minutes < to ? ends(0) : null
+}

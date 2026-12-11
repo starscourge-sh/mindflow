@@ -14,6 +14,7 @@ import { atomically, changed, database, setting } from './captures'
  */
 
 import { LIGHT } from './light-subtask'
+import { orderNumbers } from './task-order'
 import { GROUPS, LIST, PROJECT_DEPTH, SECTIONS, TOO_DEEP, type Project, type SectionWas, type TaskSection, type Was } from './project-shapes'
 export * from './project-shapes'
 
@@ -210,7 +211,8 @@ export function placeInSection(ids: string[], section: string | null, order: str
       if (row) was.push({ id, ...row })
     }
     for (const id of ids) db.prepare('update tasks set task_section = ? where id = ?').run(section, id)
-    order.forEach((id, at) => db.prepare('update tasks set sort_order = ? where id = ?').run(at, id))
+    // Only the rows out of place get a number, between their neighbours' (task-order.ts): one order for every list.
+    for (const [id, number] of orderNumbers(order, new Map(was.map((one) => [one.id, one.sortOrder])))) db.prepare('update tasks set sort_order = ? where id = ?').run(number, id)
   })
   changed()
   return was

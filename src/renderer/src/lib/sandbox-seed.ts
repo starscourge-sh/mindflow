@@ -8,6 +8,9 @@ import tabletUrl from '@/assets/sandbox/cuneiform-tablet.webp'
 import plaqueUrl from '@/assets/sandbox/odysseus-plaque.webp'
 import tabletStickerUrl from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
 import plaqueStickerUrl from '@/assets/sandbox/odysseus-plaque-sticker.webp'
+// The owner's own pixel stickers (~/Documents/img/captures), for this example book only: see assets/sandbox/SOURCES.txt.
+import bulbasaurUrl from '@/assets/sandbox/sticker-bulbasaur.webp'
+import sonicUrl from '@/assets/sandbox/sticker-sonic.webp'
 import headUrl from '@/assets/sandbox/marble-head.webp'
 import champollionUrl from '@/assets/sandbox/champollion.webp'
 import dotUrl from '@/assets/sandbox/pale-blue-dot.webp'
@@ -146,8 +149,15 @@ type SeedCounts = { captures: number; gems: number; tasks: number }
 /** Set the sandbox out. `read` turns Markdown into a document, as an open editor would. */
 export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // A picture given a width sits in the middle of the column, as a figure does.
-  const centred = (node: JSONContent): JSONContent =>
-    node.type === 'image' && node.attrs?.width ? { ...node, attrs: { ...node.attrs, align: 'center' } } : node.content ? { ...node, content: node.content.map(centred) } : node
+  // A picture written "sticker-left:" or "sticker-right:" in front of its words (`![sticker-right:A creature](…)`) is a
+  // cut-out stuck at that side of the page with the words running beside it (page-looks.css, `data-sticker`); any other
+  // sized picture sits in the middle.
+  const centred = (node: JSONContent): JSONContent => {
+    const stuckSide = node.type === 'image' ? /^sticker-(left|right):\s*(.*)$/.exec(String(node.attrs?.alt ?? '')) : null
+    if (stuckSide) return { ...node, attrs: { ...node.attrs, alt: stuckSide[2], sticker: true, align: stuckSide[1] } }
+    if (node.type === 'image' && node.attrs?.width) return { ...node, attrs: { ...node.attrs, align: 'center' } }
+    return node.content ? { ...node, content: node.content.map(centred) } : node
+  }
   const doc = (markdown: string): JSONContent => centred(read(markdown.trim()) ?? paragraphs(markdown))
   let captures = 0
   let gems = 0
@@ -161,6 +171,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     return id
   }
   const write = (id: string, markdown: string): Promise<unknown> => window.api.captures.save(id, { body: doc(markdown), fetched: true })
+  /** A note written with one sticker stuck over the first paragraph that starts with `words`, as a page that has been played with. */
+  const writeStuck = (id: string, markdown: string, words: string, sticker: { src: string; x: number; y: number; w: number; r: number }): Promise<unknown> => window.api.captures.save(id, { body: stuck(doc(markdown), words, sticker), fetched: true })
   // A sticker stuck over the first paragraph that starts with `words` (extensions/stickers.tsx): a cut-out from the
   // Met's open-access pictures, so a newcomer meets one already on the page.
   const stuck = (body: JSONContent, words: string, sticker: { src: string; x: number; y: number; w: number; r: number }): JSONContent => {
@@ -180,8 +192,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
   await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', goalsNearest: 2, bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
-  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker] = await Promise.all(
-    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl].map(picture))
+  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, bulbasaur, sonic] = await Promise.all(
+    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, bulbasaurUrl, sonicUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
@@ -496,6 +508,8 @@ This is someone else's book: their reading, films, questions, tasks and goals. L
 
 *A student's practice tablet, Babylon, about 3,800 years old. The Met, open access.*
 
+![sticker-right:A small green creature, drawn in pixels](${bulbasaur})
+
 Five thousand years ago, scribes in Sumer pressed lists into clay: grain, beer, debts, and later the first stories. In Sumerian, *an-ki*, heaven and earth, meant everything there is. ${APP_NAME}'s aim is smaller: everything you noticed.
 
 The notes are theirs, in their own words. How to use ${APP_NAME} is here, in this note: its last part, “Things to try”, goes through their book one note at a time.
@@ -606,7 +620,7 @@ Settled over film night, with a table, as all serious questions should be.
   await field(hal, 'back', at(30, '12:00'))
   await field(hal, 'ask', 'Is TARS still the one to fly the ship?')
 
-  await write(kessel, `
+  await writeStuck(kessel, `
 Kessel Run maths
 
 Checking the boasts.
@@ -628,7 +642,7 @@ royale = 4.50 EUR
 4 * royale in USD =
 
 A Royale with Cheese, four times, in dollars. Still cheaper than the cinema.
-`)
+`, 'Checking the boasts', { src: sonic, x: 300, y: -30, w: 84, r: -4 })
 
   await write(napoleon, `
 Never interrupt your enemy when he is making a mistake.
@@ -665,13 +679,15 @@ Tell me, O muse, of that ingenious hero who travelled far and wide after he had 
 `)
   // The book is said in where it is from, so its place there is only the lines: said once, not "Book 1 … Book 1".
   await field(odyssey, 'location', 'the opening lines')
+  // Set as a page of a commonplace book (page-looks.tsx): the margin column holds where the lines are from, in a hand.
+  await field(odyssey, '_margin', true)
 
   await write(leonardo, `
 Leonardo's notebooks
 
 He filled thousands of pages, and about 7,000 survive, most written right to left, in mirror writing.
 
-![The Annunciation, by Leonardo da Vinci](${annunciation})
+![The Annunciation, by Leonardo da Vinci|360](${annunciation})
 
 *The Annunciation, about 1472. He was barely twenty.*
 
@@ -683,6 +699,8 @@ He filled thousands of pages, and about 7,000 survive, most written right to lef
 
 *Mona Lisa. He kept working on her for about sixteen years, and never handed her over.*
 `)
+  // The head as a printed form, the day it was begun stamped, as the owner's Cleopatra page in ui references does (item 248).
+  await field(leonardo, '_form', true)
 
   await write(endurance, `
 Mission log, Endurance

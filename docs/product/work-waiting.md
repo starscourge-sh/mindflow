@@ -151,6 +151,13 @@ work) · **needs your OK** · **on ice**.
     code sessions)" (the owner, 7 Dec). Read the owner's Claude Code sessions for the moments they were confused and what
     explanation then landed, and turn that into how Haligtree explains and teaches (the how-to-explain skill, hint and
     review wording). Read-only on the session logs; no session text leaves the Mac.
+    **h14, 11 Dec: built the smallest version, all local and optional.** `scripts/mine-confusion.mjs` reads your own Claude Code
+    session logs (read-only, nothing is sent, runs only when you run it: `node scripts/mine-confusion.mjs --out digest.md`) and
+    prints how often you were confused and what answer landed next. Proven on a small made-up log (3 confused messages, 1 landed);
+    NOT run on the real logs (6.5 GB, the Mac was at load 100 to 270): run it once on a quiet Mac. `docs/product/how-i-understand.md`
+    turns the confusions already on the Mistakes page into how Haligtree words things (a table of what confused you, what landed, and
+    the rule for hints, counts and labels).
+
 12. "stricter, site blocking for sessions ... e.g whitelist mode. where i can e.g just choose wikipedia and google home page
     (for search results and a.i summaries) but blocks out everything else; also a version that blocks, sets a session
     for work hours" (the owner, 7 Dec). Today a focus session blocks a list of sites (src/main/site-hosts.ts: sites,
@@ -158,6 +165,11 @@ work) · **needs your OK** · **on ice**.
     - Allow-only mode: pick the few sites allowed (Wikipedia, Google's search page, so results and AI summaries still
       show), everything else blocked for the session.
     - Work hours: a set stretch of days and times that runs a blocking session on its own.
+    **h14, 11 Dec: built and seen in light and dark (the two new rows, chips and day buttons all read right).** Settings > Tasks > Blocking websites has two new rows. "Only allow some sites": on, a
+    session blocks every site except the ones listed (Wikipedia and Google to start; same chip field as the block list, `SiteBlockField allow`);
+    this Mac's own pages (the block page) are never blocked. "Work hours": days of the week and a from and to time; through them the same
+    blocking runs with no session started (a night shift past midnight works). Logic in `src/main/site-hosts.ts` (`blockedSite` with `ONLY`,
+    `hoursEnd`), read by `site-block.ts`; `test/site-allow-only.test.ts` written, not run (the lead runs it). Restart the dev app: main process.
 
 13. "why does the app crash now, when i try to switch to the sandbox" (the owner, 7 Dec, beta.231). Cause read from
     ~/Library/Logs/Haligtree/main-errors.log, 03:38 and 03:40: "Uncaught exception, Error: database is not open, at
@@ -343,6 +355,13 @@ work) · **needs your OK** · **on ice**.
     - The tools already there: pictures with words wrapped beside them, stickers, columns and cards in a row, callouts,
       paper (dots, grid, crumpled), the rule under the title, pictures on film, the digest's look, the board.
     - The helper's brief carries this item whole, every owner message on the sandbox's look, and the three test lines.
+    **h14, 11 Dec: partly done, read by eye in light and dark.** Done: "Start here" has the tablet photo centred with its caption and a
+    floated pixel Bulbasaur at the right margin with the words running round it (a sticker image, `![sticker-right:...](...)`);
+    "Leonardo's notebooks" wears the Subject and date stamp; "Kessel Run maths" has a Sonic sticker at its margin; the Odyssey
+    note has the margin for notes. Not done: the pink singing creature was not found among the 100 captures I looked at (I
+    read a few by eye, not all), so Bulbasaur and Sonic stand in; the picture-beside-words layout on Leonardo was dropped (an
+    ordinary picture does not wrap words, only a floated sticker does); no new paper, column or card-row layouts were added.
+    The stickers are the owner's own art and must be swapped before selling (SOURCES.txt).
     **Not started 10 Dec (h4):** out of time in the round; the pages, stickers and layouts are still to dress.
 
 24. A sticker on a note (the owner, 7 Dec, 13:29, the pink singing sticker with its two square handles):
@@ -519,7 +538,11 @@ work) · **needs your OK** · **on ice**.
     them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
     **h8, 11 Dec: not done** (ran out of time). Needs the owner's yes to the plan: one order number for all tasks, a drop writing a number between its neighbours.
     **h9, 11 Dec: not done** (out of time; the plan is unchanged: one order number for all tasks, a drop writing a number between its neighbours).
-
+    **h14, 11 Dec: decided and built (the owner said "take the wheel").** A drop no longer numbers the rows it can see 0 to n: it keeps every
+    number still in the right order and writes a number between the neighbours for the row out of place (`src/main/task-order.ts`, used by
+    Tasks' `place`, a line written on Today, and `placeInSection`). Rows never numbered, or with no room left between two numbers, are numbered
+    once as before. Existing data is untouched until a drop. `test/task-order.test.ts` written, not run. Subtask order under a parent is its own
+    order and unchanged.
 
 41. DONE 7 Dec (every subtask drawn under its task has the small circle; TaskLine `under`). "weird inconsistency in circle size" (the owner, 7 Dec, 21:03, a task's subtasks on Tasks: one subtask's tick is
     the full-size orange ring, its siblings small grey ones). Likely the two kinds of subtask: a full one (its own day,
@@ -877,6 +900,10 @@ work) · **needs your OK** · **on ice**.
     through the PDF. Add a setting to turn that seeking off, for those who do not want it.
     **h8, 11 Dec:** the reader's View menu has “Page strip in Details › Point to see a page, press to jump” (on by default, kept for every book, `paper.ts usePageStripSeeks`). Off, the strip only shows where you are and where highlights gather: no page picture, no tip, no jump. Typechecked only: no probe or frame of it yet (the strip is on the book's Details page, not in the reader window).
     **h9, 11 Dec: not checked** (out of time): the Details page strip with “Page strip in Details” off is still unseen.
+    **h14, 11 Dec: seen and fixed.** With it off, pointing at the strip showed no picture and no tip, and a click did not move the
+    book (page 12 stayed 12; on again, the same click opened page 96). It still swelled under the pointer, which promised a
+    jump that never came: fixed (`useSwell` only when seeking). The strip's own line now carries the switch ("Turn off pointing to see a
+    page" / "Turn on pointing to see a page"), so it is found where it is felt. Frames: strip-on and strip-off, light.
 
 
 81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the

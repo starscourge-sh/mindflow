@@ -27,6 +27,7 @@ import { HaligtreeEditor } from '../haligtree'
 import { chime, step } from '@/lib/sound'
 import { LinkChip, TaskLink } from './task-site'
 import { addressesIn } from '../../../../main/task-links'
+import { orderNumbers } from '../../../../main/task-order'
 import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
@@ -1845,10 +1846,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
   /** Your own order saved as these ids stand, drawn so at once (`placing`). */
   const place = (order: string[], also?: { id: string; patch: Partial<Task>; save: Promise<unknown> }): Promise<unknown> => {
-    const at = new Map<string, Partial<Task>>(order.map((one, n) => [one, { sortOrder: n }]))
+    // Only the rows out of place get a number, between their neighbours' (task-order.ts): one order for every list.
+    const numbers = orderNumbers(order, new Map(placed.map((one) => [one.id, one.sortOrder])))
+    const at = new Map<string, Partial<Task>>([...numbers].map(([one, sortOrder]) => [one, { sortOrder }]))
     if (also) at.set(also.id, { ...at.get(also.id), ...also.patch })
     setPlacing({ at, saved: false })
-    const ordered = order.length ? haligtree.saveTasks(order.map((one, n) => ({ id: one, patch: { sortOrder: n } }))) : Promise.resolve()
+    const ordered = numbers.size ? haligtree.saveTasks([...numbers].map(([one, sortOrder]) => ({ id: one, patch: { sortOrder } }))) : Promise.resolve()
     const saving = also ? Promise.all([ordered, also.save]) : ordered
     void saving.then(() => setPlacing((now) => (now?.at === at ? { at, saved: true } : now)), (error: unknown) => (setPlacing((now) => (now?.at === at ? null : now)), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     return saving
@@ -2156,7 +2159,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const order = ids.filter((id) => id !== made.id)
     const at = before ? order.indexOf(before) : after && order.includes(after) ? order.indexOf(after) + 1 : order.length
     order.splice(at >= 0 ? at : order.length, 0, made.id)
-    if (view.sort === 'manual') await haligtree.saveTasks(order.map((id, n) => ({ id, patch: { sortOrder: n } })))
+    if (view.sort === 'manual') await haligtree.saveTasks([...orderNumbers(order, new Map(real.map((one) => [one.id, one.sortOrder])))].map(([id, sortOrder]) => ({ id, patch: { sortOrder } })))
     // Seen being made, so no notice: ⌘Z takes it back.
     quietly(() => void haligtree.unmakeTask(made.id, false, [], []))
     return made.id

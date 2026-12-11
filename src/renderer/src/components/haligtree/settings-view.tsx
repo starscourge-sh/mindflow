@@ -2930,7 +2930,13 @@ const said = (names: string[]): string => new Intl.ListFormat('en', { type: 'con
 function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
   const refused = useBlockRefused()
   const on = settings.siteBlock
-  const none = !settings.alwaysBlock && !settings.blockSites.some((one) => !one.startsWith('-'))
+  const none = !settings.blockOnly && !settings.alwaysBlock && !settings.blockSites.some((one) => !one.startsWith('-'))
+  const hours = settings.blockHours
+  const flipDay = (day: number): void => {
+    const days = hours.days.includes(day) ? hours.days.filter((one) => one !== day) : [...hours.days, day]
+    if (days.length) set({ blockHours: { ...hours, days } })
+    else chime('nope')
+  }
   return (
     <Group section="Tasks" title="Blocking websites">
       <Setting title="Block websites in focus sessions" note="While a round runs, a blocked site's tab says until when; sites open again on breaks."
@@ -2947,6 +2953,34 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
       </Setting>
       <Setting under title="Sites to block" note="Blocked in every session: type a site and press Return, or add “Social media” in one click."
         keywords="website blocker block sites social media list add remove youtube x instagram" below={<SiteBlockField settings={settings} />} />
+      <Setting under title="Only allow some sites" note="Every other site is blocked in a session. Wikipedia and Google are allowed to start, so a search and its summaries still show."
+        more="On, the list above is set aside: only the sites below open, and every other one is sent away. Off, the list above is what is blocked."
+        off={!on && <Needs what="Block websites in focus sessions" turnOn={() => set({ siteBlock: true })} />}
+        keywords="allow only whitelist allowlist strict block everything except wikipedia google search"
+        below={settings.blockOnly ? <SiteBlockField settings={settings} allow /> : undefined}>
+        <Switch aria-label="Only allow some sites" disabled={!on} checked={settings.blockOnly === true} onCheckedChange={(blockOnly) => set({ blockOnly })} />
+      </Setting>
+      <Setting under title="Work hours" note="Blocking runs on its own on the days and hours you set, with no session started."
+        more="Through these hours the sites above (or only the allowed ones) stay blocked, as in a session. A session you start is blocked as always."
+        off={!on && <Needs what="Block websites in focus sessions" turnOn={() => set({ siteBlock: true })} />}
+        keywords="work hours schedule block automatically days times office nine to five"
+        below={hours.on ? (
+          <div data-work-hours className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex gap-1" role="group" aria-label="On these days">
+              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+                <button key={day} type="button" data-work-day={day} aria-pressed={hours.days.includes(day)} aria-label={dayjs().day(day).format('dddd')} onClick={() => flipDay(day)}
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-control font-medium hover:bg-accent aria-pressed:bg-foreground aria-pressed:text-background">{'SMTWTFS'[day]}</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-control text-muted-foreground">
+              <TimeField label="Work hours start" value={hours.from} onChange={(from) => set({ blockHours: { ...hours, from } })} />
+              <span>to</span>
+              <TimeField label="Work hours end" value={hours.to} onChange={(to) => set({ blockHours: { ...hours, to } })} />
+            </div>
+          </div>
+        ) : undefined}>
+        <Switch aria-label="Work hours" disabled={!on} checked={hours.on} onCheckedChange={(next) => set({ blockHours: { ...hours, on: next } })} />
+      </Setting>
       {refused.length > 0 && (
         <Setting title="Browser access" note={`**Your Mac did not let ${APP_NAME} read ${said(refused)}.** Sites stay open there.`}
           off={`Turn on ${APP_NAME} for ${said(refused)} in Privacy & Security, under Automation.`} keywords="permission automation privacy apple events browser access">

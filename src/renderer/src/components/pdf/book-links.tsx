@@ -219,10 +219,12 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   // As many hairlines as fit a stroke and a gap each, never more than the pages; spread across the whole (pinched) width.
   const count = Math.max(1, Math.min(pages, Math.floor((spread + GAP) / STEP)))
   const step = evenStep(count > 1 ? (spread - 1) / (count - 1) : STEP, count)
-  useSwell(strip, () => step / z)
+  // Turned off (here, or in the reader's View menu): the strip then only shows, it does not seek (paper.ts), and its
+  // strokes no longer stand up under the pointer, a cue that would promise a page it will not open.
+  const [seeks, setSeeks] = usePageStripSeeks()
+  const still = useRef<HTMLDivElement>(null)
+  useSwell(seeks ? strip : still, () => step / z)
   const calm = useStill()
-  // Turned off in the reader's View menu: the strip then only shows, it does not seek (paper.ts).
-  const [seeks] = usePageStripSeeks()
   const strokeOf = (p: number): number => Math.min(count - 1, Math.floor(((p - 1) * count) / Math.max(1, pages)))
   const stretches = useMemo(() => {
     const all = Array.from({ length: count }, (_, at) => ({ from: Math.floor((at * pages) / count) + 1, to: Math.max(Math.floor((at * pages) / count) + 1, Math.floor(((at + 1) * pages) / count)), marks: 0, notes: 0, cards: 0, first: 0 }))
@@ -292,7 +294,14 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
           <button type="button" className="book-bar-ribbon-go" data-book-ribbon-go title="Go to the ribbon  ⇧⌘D" onClick={() => (chime("open"), ribbon.go())}>Go to it</button>
         </p>
       )}
-      <StrokeRule>{seeks ? "Taller strokes hold highlights and notes; pinch to look closer" : "Taller strokes hold highlights and notes"}</StrokeRule>
+      {/* The switch sits where the strip is (the owner, 8 Dec: "a toggle for those that want to disable the pdf seeking"); the reader's View menu keeps the same one. */}
+      <StrokeRule>
+        {seeks ? "Taller strokes hold highlights and notes; pinch to look closer" : "Taller strokes hold highlights and notes"}
+        {" · "}
+        <button type="button" data-strip-seeks-switch aria-pressed={seeks} onClick={() => (chime("tap"), setSeeks(!seeks))} className="cursor-pointer text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground">
+          {seeks ? "Turn off pointing to see a page" : "Turn on pointing to see a page"}
+        </button>
+      </StrokeRule>
       <div ref={strip} className="book-bar-strip relative" data-swipe-own data-zoom-band={0} data-book-zoom={Math.round(z * 100) / 100} onDoubleClick={whole}>
         {width > 0 && (
           <>

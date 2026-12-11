@@ -50,8 +50,11 @@ export function SiteIcon({ site, size = 16 }: { site: string; size?: number }): 
 
 type Offer = { id: string; label: string; entry: string; site?: string; collection?: string; note?: string; /** The site as typed, not one Haligtree knows. */ typed?: boolean }
 
-export function SiteBlockField({ settings, compact = false }: { settings: Settings; compact?: boolean }): React.JSX.Element {
-  const list = settings.blockSites
+/** `allow`: the sites a session lets through when it blocks all the rest (Settings, “Only allow some sites”), not the ones it blocks. */
+export function SiteBlockField({ settings, compact = false, allow = false }: { settings: Settings; compact?: boolean; allow?: boolean }): React.JSX.Element {
+  const list = allow ? settings.allowSites : settings.blockSites
+  const verb = allow ? 'Allow' : 'Block'
+  const collections = allow ? [] : Object.entries(COLLECTIONS)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [lit, setLit] = useState(0)
@@ -61,7 +64,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
   const input = useRef<HTMLInputElement>(null)
   // What was taken off, newest last, for ⌘Z in the field.
   const taken = useRef<string[][]>([])
-  const save = (blockSites: string[]): Promise<unknown> => haligtree.setSettings({ blockSites })
+  const save = (sites: string[]): Promise<unknown> => haligtree.setSettings(allow ? { allowSites: sites } : { blockSites: sites })
   const blocked = sitesIn(list)
   const calm = still()
 
@@ -77,14 +80,14 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     const known = /^[a-z0-9-]+$/.test(word)
       ? SUGGESTED.filter((site) => [...site.split('.'), siteSaid(site).toLowerCase()].some((part) => part.startsWith(word))).sort((a, b) => rank(a) - rank(b)).slice(0, 4)
       : []
-    for (const site of known) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site, note: blocked.includes(site) ? 'Blocked already' : undefined })
-    if (host && !known.some((site) => siteSaid(site) === siteSaid(host))) offers.push({ id: `site:${host}`, label: `Block website: ${siteSaid(host)}`, entry: host, site: host, typed: true, note: blocked.includes(host) ? 'Blocked already' : undefined })
-    for (const [name, one] of Object.entries(COLLECTIONS))
+    for (const site of known) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site, note: blocked.includes(site) ? `${allow ? 'Allowed' : 'Blocked'} already` : undefined })
+    if (host && !known.some((site) => siteSaid(site) === siteSaid(host))) offers.push({ id: `site:${host}`, label: `${verb} website: ${siteSaid(host)}`, entry: host, site: host, typed: true, note: blocked.includes(host) ? `${allow ? 'Allowed' : 'Blocked'} already` : undefined })
+    for (const [name, one] of collections)
       if (!list.includes(`@${name}`) && one.name.toLowerCase().includes(word)) offers.push({ id: `@${name}`, label: `Block ${one.name}`, entry: `@${name}`, collection: name })
     for (const site of SUGGESTED)
       if (offers.length < 6 && site !== host && !known.includes(site) && (site.includes(word) || siteSaid(site).toLowerCase().includes(word)) && !blocked.includes(site)) offers.push({ id: `site:${site}`, label: siteSaid(site), entry: site, site })
   } else
-    for (const [name, one] of Object.entries(COLLECTIONS))
+    for (const [name, one] of collections)
       if (!list.includes(`@${name}`)) offers.push({ id: `@${name}`, label: `Block ${one.name}`, entry: `@${name}`, collection: name })
   const shown = open && (offers.length > 0 || (!!typed && !host))
   // Picked with ↑↓ since the last letter typed: then Return takes it even with nothing typed.
@@ -112,7 +115,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     setPicked([])
     if (opened && gone.includes(opened)) setOpened(null)
     const nameOf = (entry: string): string => `${quoted(collectionOf(entry) ? COLLECTIONS[collectionOf(entry)!].name : siteSaid(entry), 80)}`
-    toast(gone.length === 1 ? `${nameOf(gone[0])} is no longer blocked` : `${num(gone.length)} are no longer blocked`, () => {
+    toast(gone.length === 1 ? `${nameOf(gone[0])} is no longer ${allow ? 'allowed' : 'blocked'}` : `${num(gone.length)} are no longer ${allow ? 'allowed' : 'blocked'}`, () => {
       taken.current = taken.current.filter((one) => one !== before)
       void save(before)
     })
@@ -129,11 +132,11 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
     const name = collectionOf(entry)
     return name
       ? [{ label: opened === entry ? 'Hide its sites' : 'Show its sites', run: () => setOpened(opened === entry ? null : entry) }, 'separator', stopLine(entry, `Stop blocking ${quoted(COLLECTIONS[name].name, 80)}`)]
-      : [{ label: 'Copy site', run: () => copy(entry, `Copied ${quoted(entry, 80)}`) }, 'separator', stopLine(entry, `Stop blocking ${quoted(siteSaid(entry), 80)}`)]
+      : [{ label: 'Copy site', run: () => copy(entry, `Copied ${quoted(entry, 80)}`) }, 'separator', stopLine(entry, `Stop ${allow ? 'allowing' : 'blocking'} ${quoted(siteSaid(entry), 80)}`)]
   }
   // Right-click on one of several picked: the line takes them all off.
   const stopLine = (entry: string, one: string): RowItem =>
-    picked.length > 1 && picked.includes(entry) ? { label: `Stop blocking these ${num(picked.length)}`, run: () => remove(picked) } : { label: one, run: () => remove(entry) }
+    picked.length > 1 && picked.includes(entry) ? { label: `Stop ${allow ? 'allowing' : 'blocking'} these ${num(picked.length)}`, run: () => remove(picked) } : { label: one, run: () => remove(entry) }
   // A chip clicked is picked, as a row is: ⌘ or ⇧ adds it to the others.
   const pickChip = (entry: string, more: boolean): void => {
     chime('tap')
@@ -204,7 +207,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
   return (
     <div data-site-block className={compact ? '' : 'mt-2.5'}>
       {/* “Block the big three” on (Settings): said first, as what every session does. */}
-      {settings.alwaysBlock && (
+      {!allow && settings.alwaysBlock && (
         <p data-site-always className={`flex min-w-0 items-center gap-1.5 text-control text-foreground ${compact ? 'border-b border-border/60 px-2.5 py-2' : 'mb-2'}`}>
           {!compact && <span className="flex shrink-0 gap-0.5">{ALWAYS_BLOCKED.map((site) => <span key={site}><SiteIcon site={site} size={14} /></span>)}</span>}
           <span className="min-w-0 truncate"><span className="font-medium">{compact ? 'Always:' : 'Always blocking:'}</span> YouTube, Twitter and LinkedIn</span>
@@ -249,7 +252,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
                     <span className="min-w-0 truncate">{siteSaid(entry)}</span>
                   </>
                 )}
-                <Tip label={`Stop blocking ${quoted(name ? COLLECTIONS[name].name : siteSaid(entry), 80)}`}>
+                <Tip label={`Stop ${allow ? 'allowing' : 'blocking'} ${quoted(name ? COLLECTIONS[name].name : siteSaid(entry), 80)}`}>
                   <button type="button" data-site-remove onClick={() => remove(entry)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                     <X className="size-3.5" />
                   </button>
@@ -262,12 +265,12 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
         <input
           ref={input}
           data-site-input
-          aria-label="Add a website to block"
+          aria-label={`Add a website to ${verb.toLowerCase()}`}
           value={text}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          placeholder={chips.length ? 'Add a site' : 'Type a site, like youtube.com'}
+          placeholder={chips.length ? 'Add a site' : allow ? 'Type a site, like wikipedia.org' : 'Type a site, like youtube.com'}
           onChange={(event) => (setText(event.target.value), setOpen(true), setPicked([]))}
           onFocus={() => setOpen(true)}
           // Off to the chips' right-click menu, what is picked stays picked: its lines act on them.
@@ -278,7 +281,7 @@ export function SiteBlockField({ settings, compact = false }: { settings: Settin
       </div>
       {/* Nothing blocked yet: the collections are in sight, one click each, without clicking into the field first. */}
       <AnimatePresence initial={false}>
-        {!chips.length && !shown && (
+        {!allow && !chips.length && !shown && (
           <motion.div data-site-starters initial={calm ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={calm ? { opacity: 0 } : { opacity: 0, height: 0 }}
             transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="overflow-hidden">
             <div className={`flex flex-wrap gap-1.5 ${compact ? 'px-2 pb-2' : 'pt-2'}`}>

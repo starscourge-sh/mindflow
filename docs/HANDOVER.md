@@ -55,6 +55,20 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - The digest's last two pages (`next`, `letter`) do not turn by themselves: a person is writing on both (wrap-story.tsx, the clock effect).
 - The share card's rule: only theme names and counts, only the ticked ones, counts of non-private notes (share-card.tsx `into`).
 
+## Helper h14, 11 Dec (sandbox pages dressed, task order, strip switch, allow-only sites, work hours, mining confusion)
+
+- The sandbox seed changed (wrapped pictures, stickers, page looks): delete `qa/local.noindex/seed` before running probes.
+- In the seed a picture written `![sticker-right:words](...)` (or `sticker-left:`) is a floated cut-out with the words running round
+  it (`centred` in `sandbox-seed.ts`); an ordinary picture with `align` does NOT wrap words. `writeStuck` sticks one positioned sticker
+  over a paragraph (keep it inside the column: x past the page width leaves it off screen). Two stickers (Bulbasaur, Sonic) are the owner's
+  own pixel art from `~/Documents/img/captures` (assets/sandbox/SOURCES.txt says so): swap for drawn or public-domain art before selling.
+- The reader's page strip in Details has its own switch under the strip (`data-strip-seeks-switch`); off means no swell, no picture, no jump.
+- One order for all tasks: `src/main/task-order.ts` (`orderNumbers`): a drop writes a number between neighbours, never 0 to n.
+- Site blocking: `blockOnly` + `allowSites` (allow-only) and `blockHours` (work hours) in settings; `blockPrefs()` marks the list with
+  `ONLY` (site-hosts.ts) so `blockedSite` blocks all but the allowed; `site-block.ts` `workHoursRound` runs a round from the clock.
+  Main process: restart the dev app.
+- `scripts/mine-confusion.mjs` (item 11) is the optional, local mining of the owner's own Claude Code logs; not run on the real logs yet.
+
 ## Helper h10, 11 Dec (Mac-only extras: Thesaurus, Dock number, Touch ID; items 64, 65, 70, 76; 71 not built)
 
 - New helpers `resources/thesaurus` and `resources/unlock` (`sh native/build-thesaurus.sh`, `sh native/build-unlock.sh`; x86_64

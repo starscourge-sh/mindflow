@@ -69,7 +69,7 @@ import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './t
 import { tagLine } from './tags-off-name'
 import { mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
-import { withAlways } from './site-hosts'
+import { onlyList, withAlways } from './site-hosts'
 import { dueAt } from './session-log'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
@@ -640,6 +640,12 @@ const DEFAULTS = {
   siteBlock: true,
   // The sites blocked: "x.com", a collection ("@social"), or one taken out of it ("-reddit.com").
   blockSites: [] as string[],
+  // Allow-only (site-hosts.ts, ONLY): in a session every site is blocked except these, such as Wikipedia and Google's
+  // search page, so a search and its summaries still show. Off to start; the list is the two the owner named (7 Dec).
+  blockOnly: false,
+  allowSites: ['wikipedia.org', 'google.com'] as string[],
+  // Work hours: the same blocking on its own through set days and hours, with no session started (site-hosts.ts, hoursEnd).
+  blockHours: { on: false, days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' } as { on: boolean; days: number[]; from: string; to: string },
   // YouTube, Twitter (x.com) and LinkedIn blocked in every session whatever the list says
   // (site-hosts.ts, ALWAYS_BLOCKED). Off to start, on in the developer's own book.
   alwaysBlock: ownData(),
@@ -954,9 +960,11 @@ export const focusToolsOn = (): boolean => settings().focusTools === true
 /** Quick capture keeps the words you had picked in the app in front (Settings, “Keep the words you had picked”). */
 export const pickedOn = (): boolean => settings().captureSelection === true
 /** Whether websites are blocked in a focus round, and which (Settings, “Blocking websites”). */
-export const blockPrefs = (): Pick<Settings, 'siteBlock' | 'blockSites'> => {
-  const { siteBlock, blockSites, alwaysBlock, focusTools } = settings()
-  return { siteBlock: siteBlock && focusTools, blockSites: alwaysBlock ? withAlways(blockSites) : blockSites }
+export const blockPrefs = (): Pick<Settings, 'siteBlock' | 'blockSites' | 'blockHours'> => {
+  const { siteBlock, blockSites, alwaysBlock, focusTools, blockOnly, allowSites, blockHours } = settings()
+  // Allow-only: the list is the sites let through, marked so that everything else is blocked (site-hosts.ts, blockedSite).
+  const sites = blockOnly ? onlyList(allowSites) : alwaysBlock ? withAlways(blockSites) : blockSites
+  return { siteBlock: siteBlock && focusTools, blockSites: sites, blockHours }
 }
 
 /** Told when the stickies are shown or put away, or kept in or out of screen shares. */

@@ -9,7 +9,7 @@ import { changed, database } from './captures'
 import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './session-log'
-import { blockedSite, hostOf, letThrough, siteSaid, throughOf } from './site-hosts'
+import { blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Hours } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
@@ -425,7 +425,15 @@ addEventListener('pagehide', function () { navigator.sendBeacon('/haligtree-bloc
 
 /** The focus round running now, if one is: its session, and when it ends (null with no length). */
 type Round = { id: string; until: number | null; /** Its task's sites let through (site-hosts.ts throughOf). */ through: string[] }
-function runningRound(): Round | null {
+function runningRound(hours?: Hours): Round | null {
+  return sessionRound() ?? workHoursRound(hours)
+}
+/** Work hours running now (Settings, “Work hours”): the same blocking with no session started, until the hours end. */
+function workHoursRound(hours?: Hours): Round | null {
+  const end = hoursEnd(hours, new Date())
+  return end === null ? null : { id: `hours:${end}`, until: end, through: [] }
+}
+function sessionRound(): Round | null {
   const rows = database().prepare(`select id, task_id as taskId, started_at as startedAt, planned_ms as plannedMs, paused_ms as pausedMs, paused_at as pausedAt, rounds, kind
     from sessions where ended_at is null order by started_at desc`).all() as { id: string; taskId: string; startedAt: string; plannedMs: number | null; pausedMs: number; pausedAt: string | null; rounds: string | null; kind: string | null }[]
   for (const row of rows) {
@@ -506,8 +514,8 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
   })
   // Whether a site is still kept closed now, for the block page: a round running, the address on the list, not allowed.
   const stillBlocked = (site: string, to: string): { blocked: boolean; until: string | null } => {
-    const { siteBlock, blockSites: list } = blockPrefs()
-    const round = siteBlock && list.length ? runningRound() : null
+    const { siteBlock, blockSites: list, blockHours } = blockPrefs()
+    const round = siteBlock && list.length ? runningRound(blockHours) : null
     const blocked = !!round && blockedSite(to, letThrough(list, round.through)) === site && !((allowed.get(site) ?? 0) > Date.now())
     return { blocked, until: blocked && round?.until ? new Date(round.until).toISOString() : null }
   }
@@ -557,8 +565,8 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
 
   const tick = async (): Promise<void> => {
     if (going) return
-    const { siteBlock, blockSites: listed } = blockPrefs()
-    const round = siteBlock && listed.length ? runningRound() : null
+    const { siteBlock, blockSites: listed, blockHours } = blockPrefs()
+    const round = siteBlock && listed.length ? runningRound(blockHours) : null
     if (round && round.id !== roundOf) (roundOf = round.id, (allowed = new Map()), (told = new Set()))
     // The task in hand lets its own sites through: those are not blocked in its sessions.
     const list = round ? letThrough(listed, round.through) : listed
@@ -587,7 +595,8 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     if (!place) return
     sent.set(site, [...(sent.get(site) ?? []), { app: front, ...place, url, at: Date.now(), mark }])
     keep()
-    db.prepare('insert into session_blocks (session_id, site, count) values (?, ?, 1) on conflict (session_id, site) do update set count = count + 1').run(round.id, site)
+    // Work hours are no session: nothing is counted against one.
+    if (!round.id.startsWith('hours:')) db.prepare('insert into session_blocks (session_id, site, count) values (?, ?, 1) on conflict (session_id, site) do update set count = count + 1').run(round.id, site)
     if (told.has(site)) return
     told.add(site)
     notify({ kind: 'blocked', id: site, site, until: round.until ? new Date(round.until).toISOString() : null, allowMinutes: ALLOW_MINUTES })
