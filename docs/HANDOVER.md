@@ -29,6 +29,22 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
+## Helper h13, 11 Dec (design language, feature list, site docs page; items 98, 72, 8)
+
+- New: `docs/DESIGN-LANGUAGE.md` (start a new screen there: parts, sizes, states, real numbers read from the code) and
+  `docs/FEATURES.md` (the app's 110 features, each checked against the code by `node scripts/features-doc.mjs`; rerun it
+  whenever `lib/powers.ts` changes, then `npm run powers` in the site repo). `DESIGN.md` points to the first and its drift
+  note is true again.
+- Rule found: rem is 17px at 100%, so `h-7` is 29.75px; the one curve is `cubic-bezier(0.42, 0, 0.58, 1)` (`--mf-ease`).
+  `DESIGN.md`'s pixel figures are at a 16px rem. Page tabs default to the plain look.
+- The site's docs page was already built (9 Dec). On 11 Dec its list was copied again and three basics added, on branch
+  `docs-h13` of `~/Documents/forge/haligtree-site` (worktree `~/Documents/forge/haligtree-site-h13`; that checkout's own
+  working tree has someone else's uncommitted work, so it was not touched). Building the site in a worktree needs
+  `next build --webpack` (Turbopack refuses a linked `node_modules`).
+- Not done: trying each of the 110 features by hand (needs a real Mac; `qa/archive/powers-claims.mjs` is the nearest, not
+  run); Spotlight, Send to Haligtree and the Finder send have never been used by a person; the live in-app component
+  gallery of item 98.
+
 ## Helper h10, 11 Dec (Mac-only extras: Thesaurus, Dock number, Touch ID; items 64, 65, 70, 76; 71 not built)
 
 - New helpers `resources/thesaurus` and `resources/unlock` (`sh native/build-thesaurus.sh`, `sh native/build-unlock.sh`; x86_64

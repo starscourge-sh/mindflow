@@ -1,0 +1,198 @@
+# Haligtree's design language: the parts, and the numbers behind them
+
+Start here before drawing any new screen, panel, menu or control (work list item 98). `DESIGN.md` says how the app should
+feel and lists the rules. This file says which part to use for which job and what its real numbers are, so you guess less.
+Every number below was read from the code on 11 Dec 2026 (the file is named at each part), not from memory. Nothing was
+measured in a running window, so a part that looks off by a pixel is worth measuring, and this file corrected.
+
+Then look at the owner's reference board, `~/Documents/haligtree/Studio/ui references/` (the uiarc set, 9 Dec, is the
+closest to what item 98 asks for), and put a shot of the nearest existing screen beside yours.
+
+## How to read the numbers
+
+- **Sizes are in rem. In the main window 1 rem is 17px at 100%** (`lib/haligtree.ts` `rootSizeAt`), and "Text and
+  controls" in Settings moves it from 80% to 150%. So `h-7` (1.75rem) is 29.75px, not 28. `DESIGN.md` writes its pixel
+  figures as if 1 rem were 16px: read them as the shape of the scale, and these figures as the real ones.
+- Small windows (quick capture, the pill, stickies) stay at 100% whatever the setting.
+- The default theme is Paper (cream page, brown ink, golden brown accent); there are 14 themes and three styles
+  (Soft, Brutal, Paper). Never write a hex in a component: use the tokens (`bg-background`, `text-foreground`,
+  `text-muted-foreground`, `bg-accent`, `bg-primary`, `border-border`). The Paper theme's real colours are in
+  `assets/styles/_variables.scss` (page #f3ead7, ink #4a4034, accent #8f5c0c).
+
+## The scale
+
+| What | Value in code | At 100% | File |
+| --- | --- | --- | --- |
+| Type, `text-meta` | 0.75rem / 1rem | 12.8px | `assets/main.css` |
+| `text-key` (keycaps, tiny counts) | 0.6875rem | 11.7px | same |
+| `text-control` (buttons, menu rows, chips) | 0.8125rem / 1.125rem | 13.8px | same |
+| `text-body` | 0.875rem / 1.25rem | 14.9px | same |
+| `text-heading` | 0.9375rem / 1.25rem | 15.9px | same |
+| `text-reading` | 1.0625rem / 1.625rem | 18.1px | same |
+| `text-lead` | 1.25rem / 1.5rem | 21.3px | same |
+| `text-title` | 1.5rem / 1.875rem | 25.5px | same |
+| Corner base `--radius` | 0.8rem | 13.6px | `main.css:160` |
+| `rounded-sm` (menu rows, small marks) | radius x 0.4 | 5.4px | `main.css:259` |
+| `rounded-md` (buttons, inputs, field boxes) | radius x 0.8 | 10.9px | same |
+| `rounded-lg` | radius x 1 | 13.6px | same |
+| `rounded-xl` (an Island) | radius x 1.4 | 19.0px | same |
+| `rounded-float` (menus, popovers, hover cards) | radius x 0.6 | 8.2px | `main.css:164` |
+| `rounded-tip` (tooltips) | radius x 0.4 | 5.4px | `main.css:165` |
+| `rounded-full` | circles and chips | | |
+| The one curve `--mf-ease` | `cubic-bezier(0.42, 0, 0.58, 1)` (ease in and out) | | `main.css:377` |
+| Default transition | 120ms on that curve | | `main.css:254` |
+| Motion library default | 0.2s on that curve | | `main.tsx:190` |
+| Press | `active:scale-[0.97]` | | `ui/button.tsx` |
+| Floating material `FLOAT` | `mf-frost bg-popover text-popover-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10` | | `lib/float.ts:10` |
+| Panel shadow | `0 1px 2px` ink 16% + `0 12px 32px -6px` ink 32% | | `main.css:378` |
+| Room from a window edge | menus and popovers 12px, 52px from the top; tooltips 8px | | `ui/dropdown-menu.tsx:19`, `ui/tooltip.tsx:141` |
+| List insets | boxes 0.75rem in, words 1.25rem in (`--list-edge`, `--list-ink`) | | `main.css:122` |
+
+Squares: in the Paper and Brutal styles `--radius` is 0, so every corner above goes square by itself. Never write a pixel
+radius; use these names so a style can square them.
+
+## The parts
+
+Each part: the component to use, its sizes, its states, and what not to do. If a job is not here, find the nearest
+screen in the app, use its parts, and add the new part here in the same change.
+
+### Button (`components/ui/button.tsx`)
+- Sizes: `default` h-7 (29.75px), `sm` h-6 (25.5px), `xs` h-5 (21.3px), `lg` h-8 (34px); icon buttons are square at the
+  same sizes (`icon`, `icon-sm`, `icon-xs`, `icon-lg`). Icons 14px (`size-3.5`) in the default size. `text-control`,
+  weight 500, 8px side padding.
+- Variants: `default` (accent fill, 80% on hover), `secondary`, `outline`, `ghost` (washes on hover), `destructive` (a red
+  tint, never solid), `link`.
+- States: press scales to 0.97; keyboard focus draws a 2px ring of the accent at 30% (`focus-visible` only); disabled is
+  50% and says why in words nearby.
+- For an action in a page header that must fold into the page's ⋯ menu at a narrow width, use `Act` (`ui.tsx:215`), never
+  a bare Button.
+- Don't: put text and a count in a button that changes width (reserve the widest); wrap or cut a button's label.
+
+### Close button (`ui.tsx:704`, `CloseBeside`)
+- A square of `size-7` (29.75px), `rounded-md`, a 14px ✕ drawn by `AliveIcon`, quiet ink that turns to full ink with an
+  accent wash on hover. Its tip says "Close  Esc". It plays the fold sound. ✕ only ever means gone; "hide for now" is −.
+
+### Page tabs (`components/haligtree/tab-chips.tsx`, `TabChips`)
+- One switch for every page's own tabs (Review, Stats, Goals, Tasks, Questions, the Feed). Fixed at the left of the page's
+  line; per-view actions sit in their own group on the right.
+- Two looks, the owner's choice in Settings › Appearance › "Page tabs": **Plain** (the default): a 32px (`h-8`) row of
+  fully round tabs `h-7 px-3`, the chosen one a pill of `bg-accent`; **Boxed**: the same inside a track
+  (`SEG_TRACK`: `rounded-lg`, hairline, `bg-accent/40`, 2px padding) with the chosen tab a raised `SEG_LIT` pill
+  (`rounded-md`, hairline, `bg-background`, small shadow). A third, `float`, is a pill of the page's paper with the chosen
+  tab in solid ink, used where a switch floats at a pane's foot.
+- States: the chosen pill glides to the next tab over 0.35s on the one curve; the tab text changes colour in 120ms; a
+  press scales to 0.97. ← and → move along the row. A count after the label rolls; it takes the pill's own ink on the
+  `float` look.
+- `DESIGN.md` describes only the boxed look: the default is plain.
+- Don't: switch tabs with a pop or a fade-in of the pill's shape; move the row when a tab is chosen.
+
+### Pane tabs (`components/haligtree/tab-row.tsx`)
+- The row over each pane in the window: the open tab is part of its page (page fill, rounded top corners), other tabs are
+  quiet ink on the frame. Switching never animates; a press scales to 0.97. Back and Forward at the left, "+" and the
+  list of tabs at the right. Never reuse its `data-tabs` attributes for page tabs (those are `data-chips`).
+
+### Chips and single-choice rows (`Chips` in `components/haligtree/display.tsx`, `Choices` in `settings-show.tsx`)
+- Filter chips are fully round, hairline border, `text-control`; on, they take an accent border and a faint accent fill
+  and keep the same width on or off (the tick takes the mark's place). Single-choice rows are one row of round choices
+  with one highlight that glides between them. `Choices` takes a `label`, `options`, `on`, `pick`, and a `min` width.
+- Don't: show 100 or more tags or groups as a wrap of chips; put a chip row where a tab row is expected.
+
+### Switch (`components/ui/switch.tsx`)
+- 28 x 16.6px (24 x 14px small), round, the thumb 3.5 (3) units. Off is `bg-input`, on is `bg-primary`. It plays an "on" or
+  "off" sound, up for on and down for off, after the change. Its hit area reaches 0.75rem past each side and 0.5rem above and below.
+- Use it for a setting that is on or off and takes effect at once. A choice of three or more is `Choices`.
+
+### Text field (`components/ui/input.tsx`, `PropInput` in `ui.tsx`)
+- `h-7`, `rounded-md`, `border-input`, `bg-input/20`, 8px side padding; placeholder in `text-muted-foreground`. Focus turns
+  the border to `foreground/25`. Invalid is a red border and a 20% red ring. No stock spinners, clocks or datalist arrows.
+- Never fade a placeholder or hint with an alpha on the ink (`text-foreground/70`): they fall under 4.5:1 on Paper.
+
+### Menus: context menu, "…" menu, options menu
+- Shared by `components/ui/dropdown-menu.tsx`, `components/ui/context-menu.tsx`, `components/haligtree/row-menu.tsx`
+  (an item's right-click and its "…" are the same menu: one list, `RowItem`) and `options-menu.tsx`.
+- The sheet is `rounded-float` (8.2px) in the `FLOAT` material. A row is `min-h-7`, `rounded-sm`, `px-2 py-1`, `text-control`,
+  14px icon, `gap-2`; keys sit at the right as keycaps (`Kbd`). A row's own name is `MENU_LINE` (one line, cut with …); what
+  it means goes under it as `MENU_HINT`. Danger rows use `variant="destructive"` (red text and icon), never a red fill.
+- Group related rows in a labelled island (`{ island, rows }`), as the list's Sort and View menu does; one gliding
+  highlight per menu. They open at once and fade out in 60ms (`duration-60` in `dropdown-menu.tsx` and `context-menu.tsx`). A right-clicked row stays lit while its menu is
+  open.
+- Rules: never a menu or submenu of one row; a row may be left out (`can`) or greyed with a hint saying why, but never
+  offered and then refused.
+- Menus and popovers stay 12px from the window's edges and 52px below its top.
+
+### Island, panel rows and section heads (`ui.tsx`)
+- `Island` (`ui.tsx:3563`): a title (`text-body`, semibold, 8px under it) over a `rounded-xl` box that has a hairline,
+  `bg-accent/25`, and rows divided by hairlines at 60% (`ISLAND`). `compact` is for a narrow side column: `rounded-lg`, square
+  child rows, smaller title.
+- Inside a popover, use `PanelRow` (a name column `4.75rem` or wider, and the field on the right, `px-2 py-1`) and put its
+  islands at `rounded-sm` (`POP_ISLANDS`). Inside a page, use `IslandRow` (`px-4 py-2.5`, name `text-body`, a note under it
+  in `text-meta` quiet ink).
+- Every popover and panel groups its rows in islands; a bare run of rows reads dry. A gap or a divider between groups needs a
+  one-line reason; no reason, no gap.
+- `SectionHead` (`ui.tsx:3519`) heads a section on a page that holds several kinds of thing.
+
+### Tooltip (`Tip`, `ui.tsx:2796`, built on `components/ui/tooltip.tsx`)
+- `rounded-tip` (5.4px), `px-2.5 py-1.5`, `text-xs`, the `FLOAT` material, no wider than 20rem. Opens after 600ms of rest (at once if another tip closed in the last 400ms; `main.tsx:194`), 8px from the window's edge. It fades and grows in over 150ms and out over 100ms (`mf-pop`, `main.css:3826 to 3828`). Text is the action and its keys, two spaces apart: `"Close  Esc"`.
+- One floating thing at a time. Never on a menu row, never over an open menu or dialog, never on the thing a hover card
+  already covers. Every clickable thing without a visible name gets one.
+
+### Hover card (`components/haligtree/note-preview.tsx`)
+- For any hover that has content. `w-80` (20rem, 340px), `p-3`, `text-control`, the `FLOAT` material, a 150ms fade. A kind
+  line, a bold title with a small square picture (a person's is round), then up to six lines of the note. One per hover,
+  and no tip beside it.
+
+### Notice (`toast`, `ui.tsx:1229`)
+- `toast(text, undo?, tone?)`, the one notice, with Undo. A tone is `success`, `info`, `warning` or `error`; the colour means that
+  kind of event and no other (a plain fact is never a green success). Undo for a notice stays available on ⌘Z after it
+  goes. `news` is the quiet form. A failed save says "Not saved: …" with the real cause (`whyFailed`, `refuse`).
+
+### Questions and confirmations (`ask`, `askSure`, `renameHere`, `ui.tsx:1399`, `1620`, `1568`)
+- Never a browser `confirm` or `prompt`. `askSure(question, detail, yes, { danger, at })` for a delete or a replace (a
+  red button when it deletes); `ask` and `renameHere` for a typed answer, anchored at the thing (`at`) when there is one.
+
+### Keycap (`components/ui/kbd.tsx`, `Kbd` and `Pressed`)
+- `h-5`, `min-w-5`, `rounded-xs`, `bg-muted`, 0.625rem type, medium. Always draw a key as a keycap, even inside a sentence.
+
+### Empty state (`Empty`, `ui.tsx:609`)
+- A title (`text-title`, or `text-heading` in a narrow panel) over one plain line (typed in), and the one action with a small
+  hand-drawn arrow. A page of nothing says nothing: a figure of zero is left out. "Found nothing" (`found`) is words
+  alone, no painting.
+
+### Loading (`Orb`, `components/haligtree/orb.tsx`)
+- Every real wait (an import, an export, a search, a preview) is the dotted 20px orb with shimmering words beside it, and a
+  "Stop" after them where the job can be given up. A wait of a blink gets nothing. Never grey bars
+  (`test/no-grey-bars.test.ts`).
+
+### Lists and rows
+- Long lists use `VirtualList` (`ui.tsx:2942`: `estimate` 48px, rows `pb-0.5`); rows you can reorder use `SortableList`
+  (`sortable.tsx`); every drag uses `carry.tsx` and nothing else. Nested things are a tree: a trunk line and a fold chevron,
+  drawn without being asked.
+- A row is one shape: icon or thumbnail, a title on one line cut with …, one quiet line under it at most. Search rows
+  show a kind icon, the title, at most two tags then "+N", and the kind word at the right. Rows of one kind are one height.
+- Left edge: every block on a page starts on the one left edge, hover or not, and matches every other page within 2px.
+
+## What to check before a new screen is called done
+
+1. A part of this file exists for each thing you drew, and you used it, not a copy.
+2. Beside the nearest existing screen: same left edge, same column width, same type size (`playbook/handbook/3-check.md`).
+3. Light, dark, Paper, Soft, Brutal; 100% and 150%; narrow window; empty, one, many and thousands.
+4. Hand cursor on everything clickable; every move glides or fades, none jumps; nothing moves under the pointer; no outline
+   round a shaped thing.
+5. Words: plain English, no em dashes, every named button in curly quotes, every number formatted.
+
+## Where this file and `DESIGN.md` disagree
+
+`DESIGN.md` was last brought in line with the code on 1 Nov. These are the places the code has moved since; the code
+wins until `DESIGN.md` is rewritten (the first three were edited into it on 11 Dec):
+1. The one curve is ease in and out, `cubic-bezier(0.42, 0, 0.58, 1)` (382 uses; 1 left over: a comment in `mono-card.tsx`),
+   not `(0.16, 1, 0.3, 1)`. The playbook's `reference/tokens.md` line 132 still says the old curve.
+2. Pixel figures in `DESIGN.md` are at a 16px rem; the app is 17px.
+3. Page tabs default to the plain look, not the boxed one.
+4. Corners: `DESIGN.md` says 4 / 8 / 10 / 14. In code at 100%: tooltips 5.4, menu rows 5.4, menus 8.2, buttons and inputs
+   10.9, islands 19. The comment on `rounded-float` in `lib/float.ts` says "6px"; at the current radius it is 8.2.
+5. `lib/theme.ts` says "the default first" over a list that starts with GitHub, while `DEFAULT_THEME` is `paper`.
+
+## Not built yet (item 98's larger plan)
+
+A hidden in-app page that renders every part live (never redrawn copies), with a screenshot beside each spec, and a copy
+of this file as an artifact for the owner. The written spec above is the first half; the live page needs its own pass.

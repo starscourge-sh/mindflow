@@ -168,6 +168,8 @@ components:
 
 # Design System: Haligtree
 
+New screen? Start with `docs/DESIGN-LANGUAGE.md`: which part to use for which job, and its real sizes. This file is how it should feel and the rules.
+
 ## Overview
 
 **Creative North Star: "The Kept Book"**
@@ -379,7 +381,7 @@ The one look for any hover that has content: a 320px Parchment card (14px corner
 
 **The Native Not Stock Rule.** Every control looks as if macOS made it and is built from Haligtree's own pieces. A stock browser or third-party control, or a card bolted on in another material, is a bug.
 
-**The One Curve Rule.** Everything moves on `cubic-bezier(0.16, 1, 0.3, 1)`: 120ms by default, presses to 0.97, menus open at once and close in 60ms, and anything reached by a key does not move at all.
+**The One Curve Rule.** Everything moves on `cubic-bezier(0.42, 0, 0.58, 1)` (`--mf-ease`, ease in and out): 120ms by default, presses to 0.97, menus open at once and close in 60ms, and anything reached by a key does not move at all.
 
 ### Window frame
 - **Dark frame (on by default):** the window round the sidebar and the page is a dark shade of the theme's own accent colour, never grey or black (only its lightness drops, so the hue stays). "How dark" in Settings goes from a deep shade to all but black. The page and the sidebar are light cards on it; what sits on the frame (top bar, tab strip) is in light ink. A style's boxes (Brutal, Paper) on the frame are outlined in that light ink.
@@ -414,7 +416,7 @@ The one look for any hover that has content: a 320px Parchment card (14px corner
 - **Do** build controls that look native to macOS from Haligtree's own pieces (Button, Chips, Switch, Slider, Tip, the menus and popovers), so they share its type, radius, colour and sound.
 - **Do** put the one thing a screen needs the reader to know on its own line, larger, near its target, with a bold lead-in; a disabled control says why in Brown Ink, never in grey.
 - **Do** answer every press within 120ms: scale 0.97 and back over 120 to 150ms, its own quiet cue, a haptic tap where a row lands or a capture is made, an icon that moves when its control is pointed at.
-- **Do** move on one curve, `cubic-bezier(0.16, 1, 0.3, 1)`: 120ms transitions, 0.2s for the motion library, springs of 0.08s, 0.16s and 0.24s (bounce 0.12). Menus open at once and close in 60ms; enters take 150 to 220ms and exits about two thirds of that. The light under the pointer is the one quicker thing: on the same curve it is wholly on the row under the pointer within two frames (32ms), already moving in the frame the pointer crossed over, and it goes straight to a row it has fallen more than one behind; it is moved by the pointer's own event, never through React state.
+- **Do** move on one curve, `cubic-bezier(0.42, 0, 0.58, 1)`: 120ms transitions, 0.2s for the motion library, springs of 0.08s, 0.16s and 0.24s (bounce 0.12). Menus open at once and close in 60ms; enters take 150 to 220ms and exits about two thirds of that. The light under the pointer is the one quicker thing: on the same curve it is wholly on the row under the pointer within two frames (32ms), already moving in the frame the pointer crossed over, and it goes straight to a row it has fallen more than one behind; it is moved by the pointer's own event, never through React state.
 - **Do** let anything reached by a key arrive instantly; pointer gestures may slide.
 - **Do** switch themes with one 220ms crossfade (a 2px blur at the crossing); previews on hover switch instantly.
 - **Do** roll numbers when they change in view, type hint lines in about 0.6 to 1s after first paint, one voice per screen, and grow full-screen views out of their block (about 220ms).
@@ -453,4 +455,4 @@ The one look for any hover that has content: a 320px Parchment card (14px corner
 - **Don't** show tags or groups at 100+ as a wrap of chips.
 
 ### Known drift (code vs rules)
-None known. The shadow cascade, the editor's floating material, the radius scale, the one curve and the theme comment were brought into line on 1 November.
+The shadow cascade, the editor's floating material, the radius scale, the one curve and the theme comment were brought into line on 1 November; the code has moved since. On 11 Dec the one curve was found to be ease in and out (fixed above), and these are still out of line, read from the code: pixel figures here are at a 16px rem while the app's rem is 17px (so a 28px button is 29.75px); the page tabs' default look is plain, not the boxed track described under "Chip tabs"; corners at 100% are tooltips and menu rows 5.4px, menus 8.2px, buttons and inputs 10.9px, islands 19px, not 4 / 8 / 10 / 14. `docs/DESIGN-LANGUAGE.md` has the measured numbers and a part-by-part guide; start a new screen there.

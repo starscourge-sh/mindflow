@@ -1,0 +1,249 @@
+# Every Haligtree feature, written down
+
+Work list items 72 and 8. The owner, 8 Dec: "there are quite a few features that are buried into the app and ive forgotten
+they even are in there." This file is the answer to "what can it do, and does each thing work?" It has three parts:
+
+1. What has and has not been tried (kept by hand, below).
+2. The app's own feature list, 110 entries, each checked against the code (generated, below).
+3. What is built but not on that list, and what is promised but not built (kept by hand, at the foot).
+
+The website's docs page (`/docs`, in the site repo `haligtree-site`) is drawn from the same list and adds a few basics.
+When a feature changes, change `src/renderer/src/lib/powers.ts`, run `node scripts/features-doc.mjs` here, then
+`npm run powers` in the site repo. A new feature on the list needs a demo under the same id in
+`components/haligtree/power-demos.tsx` (`test/power-demos.test.ts` fails without it).
+
+## What "checked" means here
+
+A feature is **wired** when the code agrees with its card: the card has a demo; the page it opens exists; the Settings
+section and the setting it points at exist; every button or menu name in its words is somewhere in the app's own strings; and
+every key it names is handled somewhere other than the list. That is a read of the code, run by
+`scripts/features-doc.mjs` (`--check` fails when one breaks). It does not click anything. On 11 Dec all 110 were wired, after
+one fix (below).
+
+**Tried by a person on a real Mac: none, in this pass.** Nobody can drive a Mac's own boxes, microphone or Spotlight from a
+test without taking over the owner's screen, so this needs the owner or a quiet Mac. The nearest thing that exists is the
+archived probe set `qa/archive/powers-claims.mjs` (parts a, b and c), which does every card's "Try it" in the sandbox and
+reads back what happened. Its last known results (`docs/product/probe-verdicts-2.md`, `docs/HANDOVER.md`): part a 54 of 55
+(one step clicked the page first and so opened a note), part b failed on setup (the day's new-card allowance was used up),
+part c stopped at the Check back card. None has been run since the 10 Dec test cleanup; the lead can run them once
+(`PARTS=a,b,c node qa/archive/powers-claims.mjs`, built app, sandbox).
+
+### Found and fixed in this pass
+
+- "Send files from Finder" said “Send to Haligtree” in its first line. The Finder entry was renamed “Send files to Haligtree”
+  on 10 Dec (item 47: macOS finds a service by its name, and two with one name sent a file to the words' handler and lost
+  it). The line now says the new name.
+
+### Not tried, and why it might not work
+
+| Feature | What is known |
+| --- | --- |
+| Your notes in Spotlight (`spotlight`) | Built: `native/spotlight.mm`, `resources/spotlight.node`, `src/main/spotlight.ts`. Notes go into the Mac's own index a minute after the app starts, then every five minutes; private and `#bit` notes, the Bin and study cards never. Choosing one opens it (`index.ts:1093`). Only the installed app indexes: a dev build, and the sandbox, never do, so it cannot be seen from `npm run dev`. Nobody has searched for a note in ⌘Space and opened it. Held off the site (RETAKE.md). To try: install the built app, wait two minutes, press ⌘Space, type words from a note. |
+| Send to Haligtree, from any app (`services`) | Item 47, 10 Dec: words from `NSPerformService` landed as a quote on a packaged app on an isolated data folder. Not seen through a real right-click menu in a browser; the name of the page it came from ("Dia") was not seen. With `npm run dev` also running, macOS starts the built app as a second copy and the box opens empty (the owner's setup only). Held off the site. |
+| Send files from Finder (`finder`) | Same item: a PNG landed in Files from the real services call. Not driven from a real Finder right-click. Held off the site. |
+| Record a call or lecture (`calls`), Words in your pictures (`picturewords`), Words in a paused video (`videotext`), A scanned book you can search (`scan`), Translate on this Mac (`translate`), Faces framed (`faces`), Writing help (`writinghelp`), A name for a note with none (`untitled`) | These lean on the Mac's microphone, Vision, Translation or Apple Intelligence. They are marked with the Macs that get them (the Needs column) and are never shown as working on a Mac that lacks them. The Mac's permission boxes were never seen in a test. |
+| Hidden from screen recordings (`recordings`) | Its own words say "some recorders still show it, so try yours once." |
+| Collect what I copy (`collect`), Quick capture from any app (`box`), Sticky notes (`stickies`) | Global keys (⌃⌥⌘C, ⌘., ⌃⌥⌘N) are registered in `src/main/index.ts`; macOS can refuse a key another app owns, and then the card's key does nothing. |
+
+## The list (generated)
+
+Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features-doc.mjs`.
+
+<!-- features:start -->
+
+110 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 110 pass every code check; 0 are flagged in the last column.
+
+### Writing (17)
+
+A note is more than a page of text.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Properties `properties` | Give a note a name and a value, like Author or Rating, and a tag can bring its own to every note it is on. | In any note, type Author:: Ursula Le Guin on a line of its own and press ↵. | ⌥⌘P |  | wired |
+| Dates lit as you write `dates` | A date or a time in a note lights up as you type it, and resting on it says the day it means. | In any note, write “Essay due Friday 3pm” and rest the pointer on the date. |  |  | wired |
+| Offers from your own notes `offers` | Under a note, one quiet line offers what your other notes share with it: a link, a folder, a tag or a person. | Write a few lines that name another note’s title, then stop typing for a moment. |  |  | wired |
+| Writing help `writinghelp` | Hal AI on your Mac fixes, shortens or retells the words you pick, and ↵ takes the new wording while Esc keeps yours. | Pick a few sentences in a note and choose “Writing help” on the bar over them, or press ⌃⌘W. | ⌃⌘W | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| A name for a note with none `untitled` | A note that starts with a picture or a long paragraph is offered a name by Hal AI, and ⌘Z takes it back. | Open a note that starts with a picture, or with a whole paragraph, and wait a moment. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Drawings and graphs, full screen `drawings` | Draw or plot a graph right inside a note, then open it full screen when it needs the room. | In a note, type /drawing or /graph on a new line, then choose “Open in full screen” on its grip. |  |  | wired |
+| Lists become a board `board` | A note of headings with lists under them flips into columns of cards, and back again. | Open a note of headings with lists under them, or of bullets with bullets under them, then press ⌥⌘B. | ⌥⌘B |  | wired |
+| Every version, a slider away `versions` | Drag back through everything a note has been, so nothing you write is ever lost. | Open a note, then “Version history” in its ··· menu. |  |  | wired |
+| Read it to me `readaloud` | Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it. | Open a note, press ⌘K and choose “Read it to me”. | ⌘K |  | wired |
+| Find and replace `find` | Find a word in a long note and change every one of them at once. | In any note, press ⌥⌘F. | ⌥⌘F |  | wired |
+| Other names for a note `aliases` | Give a note its nicknames, and search, ⌘K and @ links find it by any of them. | Open a gem, click “Details” at its top right, open “Also called”, and add a name. |  |  | wired |
+| Sums as you type `calc` | Write a sum and an equals sign, and the answer appears; Tab keeps it. | Type 12 × 4 = on any line. |  |  | wired |
+| Fold a heading `fold` | Tuck everything under a heading out of the way while you work on the rest. | Put the cursor in a heading and press ⌥⌘[. | ⌥⌘[ |  | wired |
+| Merge two notes into one `merge` | Merge one note into another, found by its words, and both sets of words stay. | Open a note, click “Details”, choose “Merge into another note…” under “Where it goes”, and type a few of the other’s words. |  |  | wired |
+| #bit keeps it to yourself `bit` | Tag a note #bit and it stays blurred in every list until you point at it. | Tag a note #bit, then point at it in a list. |  |  | wired |
+| Faces framed `faces` | Wherever a picture is cut to a circle or a square, your Mac centres the cut on the face in it. | Give a person a photo: their round face is centred on them. |  |  | wired |
+| Obsidian embeds come with it `embeds` | Paste a note with ![[picture.png]] in it, and the pictures and files it points to come in too. | Paste a note with ![[a picture]] into any page. |  |  | wired |
+
+### Catching (12)
+
+Quick capture does more than keep words, and the notes you already have come in whole.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Quick capture, from any app `box` | One key opens quick capture over whatever you are doing, and ⌘↵ puts it away, noting the app you were in. | Write anything and press ⌘↵. | ⌘. |  | wired |
+| Collect what I copy `collect` | Turn it on, and everything you copy in any app goes into one note until you turn it off. | Press ⌃⌥⌘C, copy a few things in any app, then press ⌃⌥⌘C again. | ⌃⌥⌘C |  | wired |
+| Send to Haligtree, from any app `services` | Pick words in any app, right-click and choose “Send to Haligtree” to keep them as a quote, with where they came from. | Pick some words in Safari, right-click them, and choose “Services”, then “Send to Haligtree”. |  |  | wired |
+| Record a call or lecture `calls` | Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac. | Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”. | ⌃⌥⌘M |  | wired |
+| Letters to future you `letter` | Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back in the Journal. | Type Will I still want the farm? @1y and press ⌘↵. | ⌘. |  | wired |
+| The idea that keeps coming back `comingback` | Catch the same thought three times, in much the same words, and Haligtree puts it in front of you. | Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks. |  |  | wired |
+| Words in your pictures `picturewords` | Your Mac reads every screenshot, slide and photo of handwriting, so ⌘K finds a picture by what it says. | Press ⌘K and type a word written in one of your pictures. | ⌘K |  | wired |
+| Words in a paused video `videotext` | Pause a video, your own or a YouTube one in a note, and the words in its frame can be picked, to copy them or look them up. | Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner. |  |  | wired |
+| Pinch Files, as in Photos `pinch` | Pinch the pictures in Files to see fewer and larger or more and smaller, down to a mosaic of every one. | In Files, pinch the pictures in or out with two fingers on your trackpad. |  |  | wired |
+| An Obsidian vault or Notion export `vault` | Bring a whole folder of notes in at once, with its links and properties kept. | In Settings, “Import and backups”, choose “Obsidian or Notion…” and pick the folder; nothing in it is changed. |  |  | wired |
+| Highlights and cards `files` | Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards. | In Settings, “Import and backups”, choose “Files…”. |  |  | wired |
+| A scanned book you can search `scan` | A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other. | Open a scanned PDF and choose “Read the text on these pages”. |  |  | wired |
+
+### Reading and questions (9)
+
+Books, PDFs and the questions you are holding open.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. | Open a question and add a clue. |  |  | wired |
+| Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
+| Read through a list `readthrough` | Go through a list of notes or gems one at a time, full size, with nothing else on screen. | Press ⇧⌘R on a list of notes or gems, or pick “Read through” in the list’s ⋯ menu. | ⇧⌘R |  | wired |
+| A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
+| A ribbon to keep your place `ribbon` | Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it. | In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D. | ⌘D ⇧⌘D |  | wired |
+| Your pace through a book `pace` | After two days with a PDF, it says the day you will finish at the pages a day you read. | Read a PDF on two different days, then look under it on Home. |  |  | wired |
+| Translate on this Mac `translate` | Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere. | Pick some words in a PDF, right-click them and choose “Translate”. |  | macOS 26 and later | wired |
+| #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
+| A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
+
+### Remembering (27)
+
+What you keep comes back, so it stays with you.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Gems come back to you `review` | Give a gem a question and it returns as you start to forget it, and waits longer each time you remember it. | Answer from memory, then say how well it came back. |  |  | wired |
+| Lines that could be gems `gempicks` | A folder offers the lines in it worth keeping, and ↵ keeps one as a gem while ⌫ lets it go. | Open a folder in Writing: when lines in it could be gems, its head offers to show them. | ↵ ⌫ |  | wired |
+| Cards written in a note `linecards` | Write a line as question :: answer in any note and it becomes a review card, kept in step as you edit it. | Type a line like Capital of Peru :: Lima in any note. |  |  | wired |
+| Paste a list, get cards `listcards` | Paste lines of “term - meaning” into any note and a notice offers to make each one a card. | Paste a few lines like Ephemeral - lasting a very short time. |  |  | wired |
+| Terms and their meanings `glossary` | Keep a word with what it means, save it as a gem, and Review asks you for it until it sticks. | In quick capture, write a word on the first line and its meaning under it, then “Save as a gem” in its “Details”. |  |  | wired |
+| Fill in the blank `cloze` | Blank out a few words in a gem, and Review asks you to fill them back in. | Open a gem, select a word or two, click “Details” at its top right, then “Blank the selected words”. |  |  | wired |
+| Behind the answer `context` | Add the picture and the story behind a gem, and Review shows it after the answer so it still makes sense. | Open a gem, click “Details” at its top right, and open “Behind the answer” to fill it in. |  |  | wired |
+| Learn mode `learnmode` | New cards asked first as a choice of answers, then written out, until each is learnt and joins the schedule. | In Review, choose “Learn” at the top, beside “Practise”; it says how many cards are not studied yet. | 1 2 3 4 |  | wired |
+| Type the answer `typed` | Type your answer before you look, and Hal AI checks it by what it means and suggests a grade; the grade is yours. | In Review, type your answer in your own words before turning the card, then press ⌘↵. | ⌘↵ | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| A hint, not the answer `hint` | Stuck on a card, H gives a nudge built from the answer, never the answer itself; press it again for a stronger one. | Stuck on a card in Review, press H. | H | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Ask another way `anotherway` | A on a card opens a new one under it with the same context, source and tags, so you write only the new question. | Press A on a card in Review. | A |  | wired |
+| Star a card `star` | Press S to star a card, and “Starred” under “Practise” gives your starred cards a round of their own. | Press S on a card in Review. | S |  | wired |
+| Practise by focus `practice` | “Practise” at the top of Review opens short extra rounds: weak spots, ones still being learnt, old ones or new ones. | Choose “Practise”, then a round of up to ten. Only a grade moves a card’s next date. |  |  | wired |
+| Cards that keep slipping `slipping` | Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it. | Every card missed four times or more, with a way to pause it or bring it back. | 1 2 3 |  | wired |
+| Five cards from a chapter `chaptercards` | Hal AI drafts five cards from the chapter you are in, your highlights first, and none is made until you keep it. | In a PDF, choose the sparkles button in the reader’s bar, or right-click a page. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Blurt a tag `blurt` | Write all you remember about a tag in five minutes, then see which of its gems you left out. | Open a tag, choose “Study”, then “Blurt: write all you remember”. |  |  | wired |
+| Practise without counting `practisetag` | Go through a tag’s cards one after another, the answer on Space, with nothing graded or scheduled. | Open a tag, choose “Study”, then “Practise its cards”. | Space J K |  | wired |
+| Pause a tag, or keep it ticking `tagpriority` | Set a tag to “Maintaining” and its cards keep coming back but no new ones start; “Paused” stops them all. | Open a tag, choose “Manage”, then “Maintaining” or “Paused”. |  |  | wired |
+| Wrong? Keep the truth `wrong` | When something you saved turns out wrong, write what is true, and the old one stays, marked “Replaced”. | Open a gem, click “Details” at its top right, open “Wrong?” and choose “This turned out wrong…” to write what is true now. |  |  | wired |
+| Keep showing me, or pause it `suspend` | Pause a gem until you want it back, or have one with no question come back often. | Open a gem, click “Details”, open “Comes back” and choose “Not at all”, or “Often” for a gem with no question. |  |  | wired |
+| Let go of old gems `letgo` | Once a month, the Month page shows gems kept months ago and never revisited: tick the ones to keep. | Open this month’s page in the Journal: once a month, “Let go” sits on it. |  |  | wired |
+| A card’s own history `strength` | Every gem you review keeps its dated grades, and a line of how long it would hold after each one. | Open a gem you have reviewed, click “Details”, and open “Comes back”. |  |  | wired |
+| How it decides `howitdecides` | Under the grades, a fold says in plain words why this card comes back when it does. | Turn a card over in Review and open “How it decides”. |  |  | wired |
+| Review fitted to your memory `fit` | After a thousand reviews, Haligtree works out how long a new card lasts for you. | In Settings, Review, choose “Fit now” once you have a thousand reviews. |  |  | wired |
+| Days in a row, rest days in hand `daysinarow` | Review counts the days in a row you reviewed, and each full week banks a rest day, so one day off never ends the run. | The count sits at the top left of Review, and under Done, once you have two days in a row. |  |  | wired |
+| A reminder to review `reviewreminder` | At the time you pick, a notification says how many cards are due, and stays quiet when none are. | In Settings, turn on “Review reminder” and pick a time. |  |  | wired |
+| Learn Haligtree by reviewing it `learnhaligtree` | One click adds about twenty cards on what Haligtree does without showing it, a few a day. | Add the deck here, or from Getting started. |  |  | wired |
+
+### Tasks and time (25)
+
+Tasks, timers and goals that check in on you.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Write out your day `writeday` | Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it. | On Today, click the space under the list, then write a line and press ↵. | O ↵ ⇥ |  | wired |
+| Put it in a project with > `projectpicker` | Type > in a task and pick a project from the list that drops down, or name a new one. | Type a task, then > and the start of a project’s name, and pick it from the list. | > |  | wired |
+| Priority on the tick `prioritytick` | A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance. | End a task with !!! for Urgent, !! for High or ! for Medium. | ! |  | wired |
+| A project as a board `projectboard` | See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it. | Open a project and choose “Board” at its top. |  |  | wired |
+| Goals with a road there `goals` | Goals opens on the goal that needs you now, its days left large and “Log progress” under it. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
+| Routines `routines` | Say every day, every Monday or every 3 days, and the task comes back by itself. | Type a task that ends with every Monday. | G O |  | wired |
+| Practise a routine `practiseit` | Turn on “Practise it” on a repeating task, and at its time it offers five minutes with your material, then asks “What stuck?”. | Open a repeating task and turn on “Practise it”. |  |  | wired |
+| Later, not lost `later` | What has no day yet waits in This month, This year or Someday. | Type a task that ends with someday, then in Later press F and group “By list”. | G Z |  | wired |
+| Eisenhower matrix `matrix` | Your tasks in four boxes, by how soon and how much they matter. | Drag a task to another box, or pick one with J and K and press 1 to 4. | G Q |  | wired |
+| 1-3-5 `135` | Lay Today out as one big thing, three medium and five small, in the order you give them. | In Today, press F and pick “1-3-5” under “Grouping”. |  |  | wired |
+| Eat the frog `frog` | Mark the one task to do first, and it leads Today until the day is out. | Right-click a task and choose “Date”, then “Do this first today”. |  |  | wired |
+| How long a task takes `lengths` | Write ~30m on a task, and with planning hints on, Today sets the hours planned beside the hours left. | Type a task that ends with ~30m. |  |  | wired |
+| Reminders, loud or quiet `remind` | End a task with !alert to be interrupted, !quiet to have it counted in the menu bar, or !pull to see it only when you look. | Open a task to set how it reminds you, or add !alert, !quiet or !pull as you write it. |  |  | wired |
+| A task in your Reminders `reminders` | Put a task in your Mac’s Reminders to have it on your phone, and a tick in either place ticks both. | Right-click a task and choose “Add to Reminders”. |  |  | wired |
+| Tags that make a task `tagtask` | Mark a tag as one that makes tasks, and anything you write with it lands in your tasks. | Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”. |  |  | wired |
+| One task from many notes `onetask` | Pick a few notes that are really one job, and turn them into one task that links back to each. | ⇧-click a few rows to pick them, then ⌘K and “Make one task”. | ⌘K |  | wired |
+| Lines into tasks `linetasks` | Make several lines of a note tasks at once, each line keeping a box that ticks with its task. | Select three lines in a note and choose “3 tasks”. |  |  | wired |
+| Check back on a date `checkback` | Give a decision or a trial a date and a question, and on that day Haligtree asks you and keeps your answer. | In quick capture, pick the kind “Check back”, then set its day and its question under the title. |  |  | wired |
+| Close the day `closeday` | Each evening, a short look back sends each open task to tomorrow, next week or away, and picks tomorrow’s first. | Press ⌘K and choose “Close the day”. | ⌘K |  | wired |
+| Welcome back `away` | Back after hours away, one line says what came due, and a day your Mac slept never breaks a streak. | On, unless you turn it off here. |  |  | wired |
+| Timers in plain words `timer` | Type 5m tea in quick capture and a timer starts, with a bell when it is done. | Type 5m tea and press ⌘↵. | ⌘. |  | wired |
+| Focus on one task `focus` | Start a session on a task, and the session bubble floats over your screen until you are done. | Open a task, choose “Start a focus session”, then “Start”. |  |  | wired |
+| Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
+| Where you pick up `pickup` | As a focus session ends, say where you will pick up, and the task shows it when you next open it. | Finish a focus session, and answer “Where do you pick up next time?” |  |  | wired |
+| The five-second rule `countin` | A session can count 5, 4, 3, 2, 1 with a tick each before its clock starts. | In Settings, turn on “Count in a session”. |  |  | wired |
+
+### Days and seasons (9)
+
+Days add up to weeks, months and seasons.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| A page for every day, week and month `pages` | Write on today’s page in the Journal, then step back to the week, the month and the year. | Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal. | G P |  | wired |
+| Your month’s digest `wrapped` | Your week, month or year made into a book you page through: the lines you kept, what you read, your days. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
+| The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
+| Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
+| Your year in seasons `year` | Name each month’s season of life on its page, and see the year as the story it was. | Name a month’s season on its page, and it shows here. |  |  | wired |
+| Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page, and it goes in the summary only when you say. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Your Mac’s calendar `maccalendar` | Your calendar’s events in Today and the week, read only, once macOS has asked you. | In Settings, turn on “Your Mac's calendar”. |  |  | wired |
+| Evening at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, turn on “Evening at sunset”. |  |  | wired |
+| A weekly digest `digest` | On Sundays, your week’s digest arrives on Home: what you caught, kept, reviewed and finished, and a few pages on the week. | On by default; turn it off here. |  |  | wired |
+
+### Windows and your Mac (11)
+
+Haligtree outside its own window.
+
+| Feature | What it does | How to try it | Keys | Needs | Code check |
+| --- | --- | --- | --- | --- | --- |
+| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all. | Right-click a note and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
+| Splits and tabs `split` | Press ⌘\ to split the page and ⌘O to open anything beside it, each side with its own tabs. | Press ⌘\, then ⌘O, type the name of a page, then ↵. | ⌘\ ⌘O ⌃Tab |  | wired |
+| A note in its own window `window` | ⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing. | ⌥⌘-click a row to open it in its own window. |  |  | wired |
+| Your notes in Spotlight `spotlight` | ⌘Space finds your notes by their words from anywhere on your Mac, private and #bit notes never among them. | Press ⌘Space and type a few words from one of your notes. |  |  | wired |
+| Send files from Finder `finder` | Right-click any file in Finder and “Send files to Haligtree” puts it in Files, or makes Markdown and text a note. | In Finder, right-click any file, then Quick Actions or Services, “Send files to Haligtree”. |  |  | wired |
+| Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it, each kind of window with its own switch. | Before you share your screen, turn on “The main window” under “Hide from recordings”, or hide it all from ⌘K. |  |  | wired |
+| Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
+| The bubble in the notch `notch` | On a Mac with a notch, the session bubble can sit tucked around it and open when you point at it. | In Settings, set “Bubble sits” to “Under the notch”. |  |  | wired |
+| Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
+| One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
+| What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
+
+<!-- features:end -->
+
+## Built, but not on the list yet
+
+These work (by the work list) and have no card on "What Haligtree can do" yet, so the in-app list and the website's docs
+page do not say them. Adding a card needs a demo each (`power-demos.tsx`), so they wait for that.
+
+| Feature | Where it is | Item |
+| --- | --- | --- |
+| Journal moods, placed on a five-step scale by the Mac's own model (Apple Intelligence Macs) | `src/main/day-moods.ts`, Wrapped's mood page | 58 |
+| A drawn sun, cloud, rain, storm or snow on each Calendar day and Journal day; "You write brighter on sunny days" | `components/haligtree/sky.tsx`, `src/main/day-sky.ts`; capture weather needs wttr.in, which has no commercial licence: switch it off or replace it before selling | 59 |
+| Wrapped's music dims on the page that asks for your one goal, and a round song button at the card's top right (hover for the name, click to mute) | `components/haligtree/wrap-music.ts`, `components/haligtree/wrap-song.tsx` | 60, 61 |
+| Where you wrote it: each Journal day keeps its town (Mac only, off to start) | Settings › "Where you wrote it", `native/where.swift` | 63 |
+| The Mac's Thesaurus, a "Like:" line of similar words under a word's meaning, offline (Mac only) | `native/thesaurus.swift`, `src/main/mac-thesaurus.ts` | 64 |
+| Lock private notes with Touch ID or your Mac's password (Mac only, off to start) | Settings › "Lock private notes", `private-gate.tsx`, `src/main/private-lock.ts` | 65 |
+| Links that land on the exact sentence (`#:~:text=`), with Settings › "Keep the words you had picked" on | `src/main/captures.ts` | 66 |
+| One number on the Dock icon: cards due (to start), tasks due today, or none (Mac only) | Settings › "Dock number" | 70 |
+| "Keep what you wrote as a note" when a task with real writing in its notes is done | `src/main/task-notes.ts` | 48 |
+| "Like this note" says why ("Both say “rye”, “starter” and “flour”") | `src/main/likeness.ts` | 52 |
+| A page's own width from its "…" menu (a row of three small pages), and a margin for notes beside a note's blocks | `note-extras.tsx`, `extensions/margin-notes.ts` | 108, 109 |
+| Top tasks: 1 to 5 in Today's "…" menu and Settings | Settings › "Top tasks" | 92 |
+| A task's length from a pick or any minutes | the task's length chip | 96 |
+
+## Promised but not built
+
+- 62 A book from its barcode (Vision reads the ISBN, Open Library fills the rest).
+- 67 Mood of writing on any Mac (Natural Language's score, where the Apple Intelligence model is not there).
+- 68 Scanning from your iPhone (Continuity Camera: "Take Photo" and "Scan Documents" in a note).
+- 69 "Share › Haligtree" in the Share menu of Safari, Dia and most apps.
+- 71 A message to future you by paper plane.
+- 55's statistics line ("You kept 4 quotes from Sol Hyde this month").
+
+Not on the list on purpose: the 30 "basics" the website's docs page writes by hand (the "/" menu, links, tags, themes,
+Vim keys and so on; also, since 11 Dec, a note's own page width, the Dock number and the Touch ID lock): they are in
+`haligtree-site/lib/docs.ts`, each quoted label checked against the app's strings.
