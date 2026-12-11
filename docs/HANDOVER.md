@@ -39,6 +39,15 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   (HALIGTREE_QA_REAL_MOODS=1 for the real model, HALIGTREE_QA_CAPS=ai for a stand-in) walks the whole of it.
 - The seed changed (more Journal days, weather, places): delete `qa/local.noindex/seed` before running probes.
 
+## Helper h9, 11 Dec (margin notes, a note's own width, matrix cards, dinosaur)
+
+- A margin note is an attribute of its block (`margin`, extensions/margin-notes.ts), drawn in the one margin column of
+  page-looks.css; the “Margin” look (field `_margin`) is what draws that column, and a first note turns it on. A note's own page
+  width is the hidden field `_width`, applied by PageLooksMark to the pane's `data-width` (split.css draws the columns). Full is
+  `max-width: 100%`, not `none`, so widths glide.
+- Main-process lists of hidden look fields name `_width` now (notes.ts, book-find.ts): restart the dev app.
+- NOT yet seen by eye: the Matrix card (TaskLine), a task description's link chip, the dinosaur's jump, the Details page strip toggle (item 80).
+
 ## Bug round, 10 to 11 Dec (four helpers merged, items 123 and the 7 Dec reports)
 
 - Merged: h1 (capture, installer, mute mic), h3 (sidebar menu, plain press folds a folder, one end screen for the

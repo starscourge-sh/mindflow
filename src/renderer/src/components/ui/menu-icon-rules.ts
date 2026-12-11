@@ -280,6 +280,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^choose another folder/i, FolderInput],
   [/word aim/i, Target],
   [/caption/i, Type],
+  // A note of your own in the page's margin (extensions/margin-notes.ts).
+  [/margin note/i, PenLine],
   // A recording into words: someone speaking, never the cc of a video's captions.
   [/^transcribe/i, Speech],
   // A recording's words with the times they were said beside them, or not (lib/transcribe.ts).

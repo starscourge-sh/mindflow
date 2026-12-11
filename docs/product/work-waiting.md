@@ -134,6 +134,11 @@ work) · **needs your OK** · **on ice**.
     main.css). Run the choreograph skill on the jump: what moves, in what order, how much the parts overlap; then read
     50 ms frames through several jumps to catch the awkward one.
     **h8, 11 Dec: not done** (the choreograph skill was not run on the dinosaur jump).
+    **h9, 11 Dec: built, not seen by eye.** Causes found in the code: the legs ran on their own 0.34 s clock while the hop ran on 1.75 s (legs
+    kept stepping in the air), and reaching 100% removed the hop's class so the dinosaur dropped from up to 10 px in one frame. Now the legs are on the
+    hop's lap (three strides on the ground, tucked in the air), a full bar lets the hop finish to the ground first, and `syncRun` puts every piece of the
+    run back on one start when the bar runs again (progress-bar.tsx). Needs 50 ms frames through several jumps.
+
 
 11. "mine a.i for how i understand things, ask it what it has learned for what i needed when feeling confused (via claude
     code sessions)" (the owner, 7 Dec). Read the owner's Claude Code sessions for the moments they were confused and what
@@ -506,6 +511,8 @@ work) · **needs your OK** · **on ice**.
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
     them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
     **h8, 11 Dec: not done** (ran out of time). Needs the owner's yes to the plan: one order number for all tasks, a drop writing a number between its neighbours.
+    **h9, 11 Dec: not done** (out of time; the plan is unchanged: one order number for all tasks, a drop writing a number between its neighbours).
+
 
 41. DONE 7 Dec (every subtask drawn under its task has the small circle; TaskLine `under`). "weird inconsistency in circle size" (the owner, 7 Dec, 21:03, a task's subtasks on Tasks: one subtask's tick is
     the full-size orange ring, its siblings small grey ones). Likely the two kinds of subtask: a full one (its own day,
@@ -546,6 +553,10 @@ work) · **needs your OK** · **on ice**.
     raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
     PART DONE 10 Dec (h2): a link typed into a task name shows as a link row, the same way everywhere. The task page's card look is not changed.
     **h8, 11 Dec: not done.** Left: whether the big picture card for a link in a task's notes becomes the chip; that card is the notes' own bookmark block.
+    **h9, 11 Dec: built, not seen by eye.** Decided: a link in a task's description is the same chip every other surface wears. CSS only
+    (haligtree-editor.scss, `[data-document^="task-"] .tiptap-bookmark`): the same bookmark block (so its menu and copy still work), drawn as the
+    icon and title in a pill. Notes keep the card. Needs a look at a task page with a link in its description.
+
 
 46. **Done 9 Dec** (5162270d2): a ticked subtask goes and stays gone. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
     pops back in" (the owner, 7 Dec, 22:58, Today, Sort: Your order, ticked hidden, subtasks of "solo founder playbook
@@ -805,6 +816,8 @@ work) · **needs your OK** · **on ice**.
     the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
     through the PDF. Add a setting to turn that seeking off, for those who do not want it.
     **h8, 11 Dec:** the reader's View menu has “Page strip in Details › Point to see a page, press to jump” (on by default, kept for every book, `paper.ts usePageStripSeeks`). Off, the strip only shows where you are and where highlights gather: no page picture, no tip, no jump. Typechecked only: no probe or frame of it yet (the strip is on the book's Details page, not in the reader window).
+    **h9, 11 Dec: not checked** (out of time): the Details page strip with “Page strip in Details” off is still unseen.
+
 
 81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
     book in the middle is captioned in two lines that look alike: "Numerical Analysis, 9th ed." and "p. C · 1 of 895 in the
@@ -906,6 +919,10 @@ work) · **needs your OK** · **on ice**.
     chip (see 45); no duration pill, carried count, subtask count, time so far, sites let through or project. Make a
     matrix card show what a Today row shows, from the same pieces, and list each one missing before building.
     **h8, 11 Dec: not done** (ran out of time): the matrix card still lacks the link chip, duration pill, carried count, subtask count, time so far, sites let through and project.
+    **h9, 11 Dec: built, not seen by eye.** A matrix card is now the Today row's own TaskLine (compact, as the project board's cards): link chip,
+    length pill, priority, day, time so far, sites let through, project, plus “Carried N×” and the subtasks' count in the small line. It also has the
+    tick circle now. Needs a look at the Matrix in light and dark.
+
 
 95. DONE 9 Dec (a button left of Sort; no key of its own, ⌥-click on a count still works). "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
     "Fold all subtasks" and "Unfold all subtasks"). One button in Tasks' header bar, beside Sort and ⋯, that folds or
@@ -1000,6 +1017,11 @@ work) · **needs your OK** · **on ice**.
     Page width, and changes the whole window: every note, the journal's day writing, list headers and the dock).
     Moving between two notes of different widths glides, never jumps. Split panes keep their own, as now.
     **h8, 11 Dec: not done.**
+    **h9, 11 Dec: built.** A row of three pages (Narrow, Wide, Full) at the top of a note's “…” menu; the note keeps its own (field `_width`),
+    Settings keeps the default for every other page; a split pane keeps its own. The menu stays open so the glide is seen (frames: 774 774 774 786
+    888 988 1030 1046 px at 40 ms). Gap: moving between two notes of different widths still follows the pane (the pane's width attribute is set
+    when the note's field arrives), so it glides on arrival, not as a note-to-note animation of its own.
+
 
 109. A margin for annotations, part of the commonplace look (the owner, 9 Dec, with a commonplace book's ruled
     margin of cue words: "would be a great place to annotate and maybe even add stickers"; "we would have to be
@@ -1011,6 +1033,13 @@ work) · **needs your OK** · **on ice**.
     - Too narrow for the margin: each margin note folds to a small mark beside its block, opened on a click.
     - Stickers later, in the same column; writing in the margin comes first.
     **h8, 11 Dec: not done** (largest item: needs a shared margin column and the drag handle moved).
+    **h9, 11 Dec: built (branch worktree-agent-a065e794712a295c6).** A block's note is the block's own `margin` attribute (extensions/margin-notes.ts), so it
+    goes where the block goes; set from the grip's menu (“Margin note”, ⌥⌘M), written in at once, Enter keeps it. It stands in the one margin column
+    (page-looks.css, `--mf-margin-*`, the “Margin” look, which a first note turns on); a long note pushes the next one down, never over it; the + and
+    the grip stand at the margin's outer edge. Under 46rem each note is a small tab beside its block, opened on a click. Line numbers stay hidden
+    under the margin look (the margin takes their place, as on a printed page): not moved to the outer edge. Not done: stickers (said "later"),
+    margin notes in the Markdown export. qa/margin-notes.mjs (16 of 17 lines passed; the 17th was a wrong test expectation, fixed).
+
 
 110. A tag's page: no more blurred background made from a picture found in one of its notes (the owner, 9 Dec:
     "need to remove that tacky looking background built from a found image in one of the notes"). Show the pictures

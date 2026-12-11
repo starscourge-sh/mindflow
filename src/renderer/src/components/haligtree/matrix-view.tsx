@@ -18,9 +18,11 @@ import { useOpened } from '@/lib/nav'
 import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
-import { Page, Pressed, Rolling, Tags, Tip, listEnd, toast, typing } from './ui'
-import { TaskDetail, TaskPriority, TaskWhen, completeTask, taskMenu, useTaskNow } from './tasks-view'
-import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
+import { Page, Pressed, Rolling, Tip, listEnd, toast, typing } from './ui'
+import { TaskDetail, TaskLine, carried as carriedTimes, completeTask, taskMenu, useTaskNow } from './tasks-view'
+import { ListChecks, RotateCw } from 'lucide-react'
+import { num } from '../../../../main/dates'
+import { useTaskTime, type TaskTime } from './task-time'
 import { RowMenu } from './row-menu'
 import { MORE_STEP, ShowMore } from './show-more'
 import { CarriedCard, Clear, DropLine, HELD, OwnRoom } from './carry'
@@ -47,6 +49,7 @@ export const inBox = (a: Task, b: Task): number =>
   (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) || (placed(a) ?? Infinity) - (placed(b) ?? Infinity) || (a.priority || 5) - (b.priority || 5) || a.number - b.number
 /** Tasks in the Matrix's order: Do now, Plan, Hand off, Drop, each box as it sorts itself. */
 export const byMatrix = (tasks: Task[]): Task[] => QUADS.flatMap((quad) => tasks.filter((task) => quadrantOf(task) === quad.id).sort(inBox))
+const NO_KIDS = { done: 0, all: 0 }
 const important = (q: Quadrant): boolean => q === 'do' || q === 'plan'
 const urgent = (q: Quadrant): boolean => q === 'do' || q === 'handoff'
 
@@ -100,6 +103,12 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
   // The tasks Tasks' lists count "to go" (lib/tasks.ts standsIn: not in Maybe, not a light subtask, not a step of a task
   // already done), and none waiting on someone. Counting the rest the Matrix said "37 tasks" beside All's "26 to go" (UI pass, 3 Dec).
   const stands = standsIn(tasks)
+  // Each task's subtasks counted, done and all, for its card's small line.
+  const kidsOf = useMemo(() => {
+    const counts = new Map<string, { done: number; all: number }>()
+    for (const one of tasks) if (one.stepOf && one.status !== 'dropped') counts.set(one.stepOf, { done: (counts.get(one.stepOf)?.done ?? 0) + (one.status === 'done' ? 1 : 0), all: (counts.get(one.stepOf)?.all ?? 0) + 1 })
+    return counts
+  }, [tasks])
   const live = tasks.filter((task) => task.status === 'open' && !task.waitingOn && stands(task) && (!today || today.ids.includes(task.id)))
     .sort(inBox)
   const boxOf = (task: Task): Quadrant => (landing?.id === task.id ? landing.q : pushing?.task.id === task.id ? pushing.to : quadrantOf(task))
@@ -340,7 +349,7 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                       {between?.id === task.id && <DropLine how={between.after ? 'after' : 'before'} style={{ left: 12, zIndex: 10, top: between.after ? 'calc(100% + 2px)' : -2 }} />}
                       <Carried id={task.id}>
                         <RowMenu items={example ? [] : several.menu(task) ?? taskMenu(task, { open: () => (setAt({ q, id: task.id }), pick(task.id)), now: taskNow })}>
-                          <div><Card task={task} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
+                          <div><Card task={task} kids={kidsOf.get(task.id) ?? NO_KIDS} at={at.id === task.id && at.q === q} open={open?.id === task.id} picked={several.chosen.includes(task.id)} time={time} onClick={(event) => (setAt({ q, id: task.id }), several.click(event, task.id) || pick(task.id))} /></div>
                         </RowMenu>
                       </Carried>
                     </motion.div>
@@ -410,25 +419,28 @@ function TodayLine({ left, done, ready, onAll }: { left: number; done: number; r
   )
 }
 
-/** One task, as the week draws it: its priority, its name, and when. */
-function Card({ task, at, open, picked, time, onClick }: { task: Task; at: boolean; open: boolean; picked: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
-  const { text, tags } = taskName(task.title)
+/**
+ * One task as its Today row draws it (TaskLine, as the project board's cards do): its name with its link as the one
+ * chip, its length, priority and day, time so far, sites let through and project, and what the Matrix adds to the small
+ * line: how often it was carried over and its subtasks counted (item 94, the owner, 9 Dec: "it seems to be lacking
+ * recent tasks features"). The card's own frame is all this file draws.
+ */
+function Card({ task, kids, at, open, picked, time, onClick }: { task: Task; kids: { done: number; all: number }; at: boolean; open: boolean; picked: boolean; /** The time on the tasks here and the session running on one (task-time.tsx). */ time: TaskTime; onClick: (event: React.MouseEvent) => void }): React.JSX.Element {
+  const times = carriedTimes(task)
   return (
-    <button type="button" data-row data-id={task.id} data-picked={picked || undefined} data-cursor={at || undefined} onClick={onClick}
-      className={`relative flex w-full touch-none items-start gap-1.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED_ROW : ''}`}>
-      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-      <span data-task-title className="line-clamp-2 min-w-0 text-pretty hyphens-auto [overflow-wrap:break-word]">{text}</span>
-      <span data-task-meta className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
-        {/* A focus session running on it: the dot leads the card's line of marks (a card has no margin, and 8px at its edge). */}
-        <SessionDot id={task.id} time={time} className={DOT_IN_LINE} />
-        <TaskPriority task={task} />
-        <TaskWhen task={task} />
-        {!task.dueAt && !task.deadline && <span>No date</span>}
-        <Tags tags={tags} alone />
-        <TaskSpent task={task} time={time} />
-      </span>
-      </span>
-    </button>
+    <div data-card data-cursor={at || undefined}
+      className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED_ROW : ''}`}>
+      <TaskLine task={task} time={time} compact picked={picked} onTick={() => void completeTask(task)} onRow={onClick}
+        more={times > 0 || kids.all > 0}
+        extra={<>
+          {times > 0 && !task.recurrence && (
+            <Tip label="Times it was carried over: left undone past its day, or moved later">
+              <span data-carried={times} className="flex items-center gap-1 tabular-nums"><RotateCw className="size-3" />Carried {num(times)}×</span>
+            </Tip>
+          )}
+          {kids.all > 0 && <span data-kids-count={task.id} className="flex items-center gap-1 tabular-nums"><ListChecks className="size-3" />{num(kids.done)}/{num(kids.all)}</span>}
+        </>} />
+    </div>
   )
 }
 
@@ -441,7 +453,7 @@ function Card({ task, at, open, picked, time, onClick }: { task: Task; at: boole
  */
 function BoxList({ className, children }: { className: string; children: ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
-  const hover = useFluidHover(box, { items: '[data-row]' })
+  const hover = useFluidHover(box, { items: '[data-card]' })
   return <div ref={box} data-matrix-list {...hover.handlers} className={`relative ${className}`}>{children}</div>
 }
 

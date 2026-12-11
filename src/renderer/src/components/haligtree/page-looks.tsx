@@ -6,6 +6,8 @@ import { notes, type NoteTable } from '@/lib/notes'
 import { placeOf } from '@/lib/note-place'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
+import type { PageWidth } from '@/lib/reading'
+import { MARGIN_ASKED } from '@/extensions/margin-notes'
 import { toast } from './ui'
 import './page-looks.css'
 
@@ -13,8 +15,8 @@ import './page-looks.css'
  * How one note's page can look, from the owner's commonplace-book references (29 Nov: the Legacy and Heroine's Journey
  * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for, as “Scrapbook look” is:
  *  - “Subject and date”: the head as a printed form, the date it was begun set as a rubber stamp (item 248).
- *  - “Source in the margin”: where a quote or gem came from, in a hand, in a narrow margin column beside its words,
- *    and a quote's opening mark hung out into the margin (item 249).
+ *  - “Margin”: a narrow column beside the words: where a quote or gem came from, in a hand, and a quote's opening mark
+ *    hung out into it (item 249); and notes of your own beside a block (item 109, extensions/margin-notes.ts).
  *  - “Book furniture”: page numbers down a long note, its sections as printed tabs on the fore-edge, and a ribbon
  *    where you stopped reading (item 256).
  *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).
@@ -23,7 +25,7 @@ import './page-looks.css'
  * travels with the note.
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
-export type PageLooks = { form: boolean; margin: boolean; furniture: boolean; palette: Palette | null; entry: boolean }
+export type PageLooks = { form: boolean; margin: boolean; furniture: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
 const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
@@ -39,8 +41,15 @@ export const usePageLooks = (table: NoteTable | undefined, id: string): PageLook
     margin: !!fields[FIELD.margin],
     furniture: !!fields[FIELD.furniture],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
-    entry: !!fields[FIELD.entry]
+    entry: !!fields[FIELD.entry],
+    width: fields[FIELD.width] === 'narrow' || fields[FIELD.width] === 'wide' || fields[FIELD.width] === 'full' ? (fields[FIELD.width] as PageWidth) : null
   }
+}
+
+/** One note's own page width, kept with it (Settings keeps the width every other page has). */
+export function setNoteWidth(table: NoteTable, id: string, now: PageWidth | null, next: PageWidth): void {
+  chime('slide')
+  void notes.setField(table, id, FIELD.width, next).then(() => toast('This note keeps its own width', () => void notes.setField(table, id, FIELD.width, now)))
 }
 
 type Line = { label: string; hint: string; run: () => void; on: boolean; keep?: boolean }
@@ -60,10 +69,10 @@ export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, ha
     label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
   // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
-  const marginSaid = (): string => (marginFits(id) ? 'Its source sits in the margin now' : 'Source in the margin is on: it shows when the page is wider')
+  const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: write in it from a line’s “⋮⋮” menu') : 'The margin is on: it shows when the page is wider')
   return [
     line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
-    ...(has.source ? [line('margin', 'Source in the margin', 'Where it came from beside its words, in a hand', marginSaid, 'Its source is back under its words')] : []),
+    line('margin', 'Margin', 'A column beside the words for your own notes and where it came from', marginSaid, 'The margin is put away'),
     line('furniture', 'Book furniture', 'Page numbers, tabs for its sections, a ribbon where you stopped', 'Book furniture on, for this note only', 'Book furniture put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
@@ -86,7 +95,7 @@ function marginFits(id: string): boolean {
 }
 
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
-export const PAGE_LOOK_LABELS = /^(Subject and date|Source in the margin|Book furniture|Dictionary entry|Pictures’ palette)$/
+export const PAGE_LOOK_LABELS = /^(Subject and date|Margin|Book furniture|Dictionary entry|Pictures’ palette)$/
 
 /** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window. */
 function useFilters(): void {
@@ -109,9 +118,26 @@ function useFilters(): void {
 }
 
 /** The pane's marks for the looks on, read by page-looks.css; a hidden span, nothing drawn of its own. */
-export function PageLooksMark({ looks }: { looks: PageLooks }): React.JSX.Element {
+export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table: NoteTable; id: string } }): React.JSX.Element {
   const mark = useRef<HTMLSpanElement>(null)
   useFilters()
+  // A note asked for in this page's margin (extensions/margin-notes.ts): the margin has to be drawn for it to stand in.
+  useEffect(() => {
+    if (!own || looks.margin) return
+    const asked = (event: Event): void => {
+      if (mark.current?.closest('[data-open]')?.contains((event as CustomEvent<Node>).detail)) void notes.setField(own.table, own.id, FIELD.margin, true)
+    }
+    window.addEventListener(MARGIN_ASKED, asked)
+    return () => window.removeEventListener(MARGIN_ASKED, asked)
+  }, [own?.table, own?.id, looks.margin]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The note's own page width, over the one in Settings, on the pane that holds it: the columns the pane's own width
+  // draws (split.css). A split pane that was given a width of its own keeps that one (the pane's own attribute).
+  useLayoutEffect(() => {
+    const holder = mark.current?.closest<HTMLElement>('[data-pane]')
+    if (!holder || !looks.width || holder.hasAttribute('data-width')) return
+    holder.dataset.width = looks.width === 'narrow' ? 'page' : looks.width
+    return () => holder.removeAttribute('data-width')
+  }, [looks.width])
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-open]')
     if (!pane) return

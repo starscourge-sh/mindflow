@@ -2017,6 +2017,53 @@ html[data-link-pictures="whole"] .tiptap.ProseMirror.haligtree-editor .tiptap-bo
   border-radius: 0.125rem;
 }
 
+// A task's description draws a link as the one chip every task row, subtask and card draws it as (task-site.tsx
+// LinkChip: the page's icon, its title, a quiet pill), never the note's big picture card (item 45, the owner, 7 Dec:
+// "look at how inconsistently the link is displayed"). The same block, so the link is still opened, copied and turned
+// into other things from its menu; only its look is the chip's. Notes keep the card.
+.haligtree-editor-wrapper[data-document^="task-"] .tiptap.ProseMirror.haligtree-editor .tiptap-bookmark {
+  display: inline-flex;
+  container-type: normal;
+  max-width: min(100%, 12rem);
+  margin: 0.25em 0.25rem 0.25em 0;
+  border-radius: 9999px;
+  background-color: var(--background);
+
+  &:hover {
+    background-color: var(--accent);
+  }
+
+  .tiptap-bookmark-frame,
+  .tiptap-bookmark-description,
+  .tiptap-bookmark-copy {
+    display: none;
+  }
+
+  // The icon first, then the title; the site's name is the title's own business here, so the line says no more.
+  .tiptap-bookmark-body {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    font-size: var(--text-meta, 0.75rem);
+  }
+
+  .tiptap-bookmark-title {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tiptap-bookmark-site {
+    flex: none;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
 // Collapsible sections. The node view renders a `div[data-type=details]` - not
 // a real <details> - holding a bare <button> and a content wrapper, and puts
 // `is-open` on the outer div. The button has no glyph of its own.

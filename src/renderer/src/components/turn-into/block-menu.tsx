@@ -25,6 +25,7 @@ import { lookAtSelected } from "@/components/image/image-look"
 import { monoAt, paintAt } from "@/components/image/image-menu"
 import type { Tear } from "@/lib/painted"
 import { startCaption } from "@/extensions/caption"
+import { marginTarget, startMarginNote } from "@/extensions/margin-notes"
 import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
 import { host, said } from "@/lib/host"
@@ -309,6 +310,8 @@ export function BlockMenu({
     thing?.type.name === "image" ? thing.attrs.src : undefined
   // A recording has no caption shown: its words, written under it, are what it offers instead.
   const recording = isAudio(thing)
+  // A line, heading, quote or list on a note's page can carry a note of its own in the margin (extensions/margin-notes.ts).
+  const marginal = !many && thing && editor.isEditable && editor.view.dom.closest(".note-pane") ? marginTarget(editor.state, block ? block.pos + 1 : 0) : null
   const captionable =!!thing && !recording && ["image", "youtube", "attachment", "graph", "excalidraw"].includes(thing.type.name)
   /** A file block's own name for itself, the heading its own actions sit under, as Notion's menu does. */
   const fileName = String(thing?.attrs.name || thing?.attrs.src || "")
@@ -748,6 +751,23 @@ export function BlockMenu({
               <MenuGlyph label="Caption" />
               <span className="tiptap-slash-menu-title">Caption</span>
               <span className="tiptap-slash-menu-hint">⌥⌘M</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {marginal && matches("Margin note") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-margin-note-line onClick={() => at(() => startMarginNote(editor, marginal.pos))}>
+              <MenuGlyph label="Margin note" />
+              <span className="tiptap-slash-menu-title">{marginal.text ? "Edit the margin note" : "Margin note"}</span>
+              <span className="tiptap-slash-menu-hint">⌥⌘M</span>
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+        {marginal?.text && matches("Take away the margin note") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-margin-note-away onClick={() => at(() => void editor.chain().command(({ tr }) => (tr.setNodeAttribute(marginal.pos, "margin", null), true)).run())}>
+              <MenuGlyph label="Take away the margin note" />
+              <span className="tiptap-slash-menu-title">Take away the margin note</span>
             </button>
           </DropdownMenuItem>
         ) : null}

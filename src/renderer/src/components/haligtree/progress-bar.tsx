@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { byKeys, still } from '@/lib/motion'
 import { SABER_OUT, SANDBOX } from '@/lib/sandbox'
 import { chime, chimedWithin, saberCharged, saberTouch } from '@/lib/sound'
@@ -108,6 +108,39 @@ function filled(bar: HTMLElement, kind: BarStyle, quiet: boolean): void {
   bar.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, easing: 'cubic-bezier(0.42, 0, 0.58, 1)', pseudoElement: '::after' })
 }
 
+/** The run's own pieces: the hop, the cacti's and ground's slide, the legs and scarf (main.css). One lap each. */
+const runOf = (bar: HTMLElement): CSSAnimation[] =>
+  bar.getAnimations({ subtree: true }).filter((one): one is CSSAnimation => /^pb-(hop|scroll|frame-[ab])$/.test((one as CSSAnimation).animationName ?? ''))
+
+/** The hop's ground: the share of its lap the dinosaur is standing in (main.css, pb-hop). */
+const HOP_ON_GROUND = [0.1829, 0.8171]
+
+/**
+ * One clock for the run: every piece put on the start of the first, so the hop is always over the cactus however
+ * its parts came and went (the cacti and the legs are drawn anew each time the bar stops being full). Parts that began
+ * together stay together; this only brings back the ones that did not (item 10).
+ */
+function syncRun(bar: HTMLElement): void {
+  const run = runOf(bar)
+  const hop = run.find((one) => one.animationName === 'pb-hop')
+  if (!hop || hop.startTime === null) return
+  hop.effect?.updateTiming({ iterations: Infinity })
+  for (const one of run) one.startTime = hop.startTime
+}
+
+/**
+ * Reaching its flag mid-hop: the hop is let finish, to the ground, then it stays there (the sitting pose is drawn at
+ * once). Taking the hop's class away dropped it from up to 10px to the ground in one frame.
+ */
+function landRun(bar: HTMLElement): void {
+  const hop = runOf(bar).find((one) => one.animationName === 'pb-hop')
+  const time = hop?.effect?.getComputedTiming()
+  if (!hop || !time || time.progress == null || time.currentIteration == null) return
+  const [down, up] = HOP_ON_GROUND
+  const end = time.progress < down ? time.currentIteration + down : time.progress > up ? time.currentIteration + 1 + down : time.currentIteration + time.progress
+  hop.effect?.updateTiming({ iterations: end })
+}
+
 /** The ignition: quick and out, on the sandbox blade's own curve. */
 const IGNITE = `transform 220ms ${SABER_OUT}`
 
@@ -182,6 +215,13 @@ export function ProgressBar({
     // Only a change of value counts; the slide's length is read as it was.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, kind])
+  // The dinosaur: home on the ground when the bar is full, and, when it runs again, back on one clock with the cacti.
+  const home = at >= 1
+  useLayoutEffect(() => {
+    if (kind !== 'dino' || !self.current) return
+    if (home) landRun(self.current)
+    else syncRun(self.current)
+  }, [kind, home])
   const move = {
     // Grown by a click, a plain bar answers at once, as quickly as the other styles.
     transition: quick && kind === 'saber' ? IGNITE : quick && kind === 'dino' ? 'transform 600ms var(--mf-ease)' : quick ? 'transform 220ms var(--mf-ease)' : `transform ${duration}ms var(--mf-ease)`
@@ -328,7 +368,7 @@ const cells = (rows: string[], top = 0): string =>
 
 function Dino({ done }: { done: boolean }): React.JSX.Element {
   return (
-    <svg viewBox="0 0 16 12" width={24} height={18} shapeRendering="crispEdges" className={`absolute bottom-[3.5px] left-0 ${done ? '' : 'pb-hop'}`}>
+    <svg viewBox="0 0 16 12" width={24} height={18} shapeRendering="crispEdges" className="pb-hop absolute bottom-[3.5px] left-0">
       <g transform={done ? 'translate(0 2)' : undefined}>
         <path d={cells(BODY.slice(0, 9))} fill="currentColor" />
         <path d={done ? cells(SIT, 9) : cells(BODY.slice(9), 9)} fill="currentColor" />

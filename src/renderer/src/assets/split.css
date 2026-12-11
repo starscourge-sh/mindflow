@@ -97,7 +97,8 @@
 [data-pane][data-width='full'] .page-column,
 [data-pane][data-width='full'] .page-sheet,
 [data-pane][data-width='full'] .page-narrow {
-  max-width: none;
+  /* 100%, not none: a length glides from Narrow or Wide to it, "none" cannot (the width row in a note's menu). */
+  max-width: 100%;
 }
 [data-pane][data-width='full'] header.page-column {
   padding-inline: 1.25rem;

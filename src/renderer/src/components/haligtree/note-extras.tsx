@@ -4,7 +4,7 @@ import { CameBy } from './came-by'
 import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
-import { DictionaryEntry, FormHead, Furniture, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, usePageLooks } from './page-looks'
+import { DictionaryEntry, FormHead, Furniture, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -568,6 +568,30 @@ function WidthGlyph({ width }: { width: PageWidth }): React.JSX.Element {
 }
 
 /**
+ * The note's own page width as a row of three small pages at the top of its ⋯ menu, as Notion's “Appearance & layout”
+ * has one: the page now is lit, and the menu stays open so the page is seen gliding to its new width. In a split, the
+ * pane keeps its own (as before); otherwise the note keeps it, and Settings keeps the width every other page has.
+ */
+function WidthRow({ width, pick }: { width: PageWidth; pick: (next: PageWidth) => void }): React.JSX.Element {
+  return (
+    <div role="radiogroup" aria-label="Page width" data-menu-group="Page width" className="mb-1.5">
+      <div className={cn(ISLAND, 'flex divide-y-0 gap-0.5 rounded-sm p-0.5')}>
+        {PAGE_WIDTHS.map((one) => (
+          <DropdownMenuItem key={one.id} asChild onSelect={(event) => event.preventDefault()}>
+            <button type="button" role="radio" aria-checked={one.id === width} aria-label={`${one.label} page`} data-page-width-pick={one.id}
+              onClick={() => one.id !== width && pick(one.id)}
+              className={cn('flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground', one.id === width && 'bg-accent text-foreground')}>
+              <WidthGlyph width={one.id} />
+              {one.label}
+            </button>
+          </DropdownMenuItem>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Narrow, Wide or Full, in the note's ⋯ menu: a submenu with a tick on the
  * width now. The same choice as in Settings, kept for every note and every window.
  */
@@ -722,6 +746,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
+  const pane = usePaneWidth()
   // A capture's or gem's kind is picked in its details: ⌃L with them put away brings them out, the list open.
   useKindKeyBehindDetails(details && !detailsOut && (versions.table === 'captures' || versions.table === 'nuggets'), useCallback(() => showDetails(true, inPane), [inPane]))
   const settings = useLive(haligtree.settings, null)
@@ -785,7 +810,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   ]
   const lookExtra = (
     <>
-      <PageWidthMenu width={width} />
+      {/* A note that keeps its own width has it in the row at the top of this menu, not here. */}
+      {!ownTable && <PageWidthMenu width={width} />}
       {/* The foot of every note: the strip as it was, or paper running on to the page's foot (⌘K has both lines too). */}
       <DropdownMenuRadioGroup value={settings?.noteFoot ?? 'strip'} onValueChange={(next) => (chime(next === 'full' ? 'slide' : 'fold'), void haligtree.setSettings({ noteFoot: next as 'strip' | 'full' }))}>
         <DropdownMenuRadioItem value="strip" data-menu-line="Links and mentions in a band" onSelect={(event) => event.preventDefault()}>Links and mentions in a band</DropdownMenuRadioItem>
@@ -829,8 +855,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <>
     <CameBy id={String(versions.id)} />
     <ScrapbookMark on={scrapbook} />
-    {/* The margin column only where there is a source to stand in it (the line is offered only then, too). */}
-    <PageLooksMark looks={{ ...looks, margin: looks.margin && sourced }} />
+    <PageLooksMark looks={looks} own={ownTable ? { table: ownTable, id: String(versions.id) } : undefined} />
     <Gutters />
     <MarginSource on={looks.margin && sourced} who={source?.who} where={source?.where} year={source?.year} />
     <Furniture on={looks.furniture} place={`${versions.table === 'nuggets' ? 'item' : 'capture'}-${versions.id}`} />
@@ -882,6 +907,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 </DropdownMenuTrigger>
               </Tip>
               <DropdownMenuContent align="end" className="w-64">
+                {ownTable && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
                 {island('This note', false, rest.map((one) => entry(one)))}
                 {island(deals.some((one) => /^(Back to the Inbox|Open it again)$/.test(one.label)) ? 'Where it went' : 'Deal with it', true, deals.map((one) => entry(one)))}
                 {island('Open and look', false, [

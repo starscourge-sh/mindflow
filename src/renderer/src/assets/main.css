@@ -1455,6 +1455,13 @@ html:is([data-width='page'], [data-width='wide']) .haligtree-editor-wrapper:not(
   max-width: var(--mf-col-editor);
   margin-inline: auto;
 }
+/* A page's width changes by gliding, never by a jump (a note's own width from its menu, a note of another width opened
+   in the pane): every column that takes one is a length to glide between, Full included. */
+html[data-width='full'] .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor { max-width: 100%; }
+.haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor,
+.page-column, .page-sheet, .page-narrow {
+  transition: max-width 220ms var(--mf-ease, ease-in-out);
+}
 
 /* A long note draws only the blocks near the screen (extensions/long-document.ts): every other block is taken off
    the page, but for the note's first and any holding a video, a sound or a page of its own (which would stop or load
@@ -3233,11 +3240,15 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
    by at one speed, 64px a second, as in the game. A cactus every 112px, so
    one reaches the dinosaur every 1.75s, and it is at the top of its hop
    (10px on a true arc over 0.64s, clear of the 7px cactus) just as the cactus passes under its
-   feet. Everything starts half a lap in, so the dinosaur starts on the ground. */
-.pb-frame-a { animation: pb-frame-a 0.34s steps(1) infinite; }
-.pb-frame-b { animation: pb-frame-b 0.34s steps(1) infinite; opacity: 0; }
-@keyframes pb-frame-a { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes pb-frame-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+   feet. Everything starts half a lap in, so the dinosaur starts on the ground.
+   The legs and scarf are on the same lap (item 10, the choreography of the jump): on the ground three strides, a
+   footfall each 0.185s, and in the air the legs hold tucked (pose B), as the game's dinosaur holds still while it
+   is over the cactus; the first footfall is the landing. One lap, one clock: progress-bar.tsx `syncRun` puts every
+   piece of the run back on the same start whenever they could have drifted. */
+.pb-frame-a { animation: pb-frame-a 1.75s steps(1) -0.875s infinite; }
+.pb-frame-b { animation: pb-frame-b 1.75s steps(1) -0.875s infinite; opacity: 0; }
+@keyframes pb-frame-a { 0%, 71.14%, 100% { opacity: 0; } 18.29%, 39.43%, 60.57% { opacity: 1; } 28.86%, 50% { opacity: 0; } }
+@keyframes pb-frame-b { 0%, 71.14%, 100% { opacity: 1; } 18.29%, 39.43%, 60.57% { opacity: 0; } 28.86%, 50% { opacity: 1; } }
 .pb-scroll { animation: pb-scroll 1.75s linear -0.875s infinite; }
 @keyframes pb-scroll { to { transform: translateX(-112px); } }
 .pb-hop { animation: pb-hop 1.75s linear -0.875s infinite; }
