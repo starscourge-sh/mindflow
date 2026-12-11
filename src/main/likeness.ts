@@ -12,8 +12,15 @@ export const tokens = (text: string): string[] =>
 
 export type Doc = { type: string; id: string; title: string; kind: string; text: string }
 
-/** The `n` notes nearest `id` by their words, best first; none under a faint likeness. */
-export function similar(docs: Doc[], id: string, n = 4): { type: string; id: string; title: string; kind: string; score: number }[] {
+/** Fewer own words than this and a note is too short to judge: a seven-word quote shares one word with half the book. */
+const MIN_WORDS = 6
+/** A likeness needs at least this many words in common, so the one shared word ("hype") is never enough. */
+const MIN_SHARED = 2
+/** How many of the shared words are said, under the offer. */
+const SAID = 3
+
+/** The `n` notes nearest `id` by their words, best first; none under a faint likeness, none for a note too short to judge. `shared` is why: the words that tie them, the most telling first. */
+export function similar(docs: Doc[], id: string, n = 4): { type: string; id: string; title: string; kind: string; score: number; shared: string[] }[] {
   const counts = docs.map((doc) => {
     const tf = new Map<string, number>()
     for (const word of tokens(`${doc.title} ${doc.title} ${doc.text}`)) tf.set(word, (tf.get(word) ?? 0) + 1)
@@ -35,15 +42,23 @@ export function similar(docs: Doc[], id: string, n = 4): { type: string; id: str
   }
   const at = docs.findIndex((doc) => doc.id === id)
   if (at < 0) return []
+  if (counts[at].size < MIN_WORDS) return []
   const own = vector(counts[at])
   return docs
     .map((doc, index) => {
       if (index === at) return null
       let score = 0
-      for (const [word, weight] of vector(counts[index])) score += weight * (own.get(word) ?? 0)
-      return { type: doc.type, id: doc.id, title: doc.title, kind: doc.kind, score }
+      const common: [string, number][] = []
+      for (const [word, weight] of vector(counts[index])) {
+        const part = weight * (own.get(word) ?? 0)
+        score += part
+        if (part > 0) common.push([word, part])
+      }
+      const shared = common.sort((a, b) => b[1] - a[1]).map(([word]) => word)
+      return { type: doc.type, id: doc.id, title: doc.title, kind: doc.kind, score, shared: shared.slice(0, SAID), count: shared.length }
     })
-    .filter((one): one is NonNullable<typeof one> => !!one && one.score >= 0.08)
+    .filter((one): one is NonNullable<typeof one> => !!one && one.score >= 0.12 && one.count >= MIN_SHARED)
+    .map(({ count: _count, ...one }) => one)
     .sort((a, b) => b.score - a.score)
     .slice(0, n)
 }

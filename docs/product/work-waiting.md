@@ -1179,3 +1179,14 @@ the continuity pass, Wrapped, the Feed's insights.
 
 **Any agent** (clear and self-contained, checked against `playbook/handbook/3-check.md`): the part 3,
 4 and 5 ideas once the owner gives the go; the small fixes.
+
+## Helper h7, 11 Dec (sources and likeness; built, typechecked, NOT yet looked at on a build)
+
+- 48 built: a done task whose notes hold real writing (src/main/task-notes.ts: over 160 letters, or 3 lines with words, or a picture, link, table or drawing) is offered "Keep what you wrote as a note" on the finish notice (tick, the details, "End, and the task is done") and as a row in the done task's details. One click makes a note named for the task (in its project's linked folder, saying which task it came from), the task links to it, Undo takes it out. A routine or a line of notes is never asked.
+- 51 mostly built: a note's exact address and the page's own name now show wherever its source shows (a row in "More from this source", a chip in a quote's caption, for notes and gems, light and dark to be read). Gems read their capture's address, or the reader's own link in their words (backfilled once); imported bookmarks keep their address (backfilled once). NOT built: "More from this source" grouped by page with the site as the wider group (the Sources page lists notes flat).
+- 52 built: "Like this note" says why ("Both say “rye”, “starter” and “flour”"), needs two shared words, offers nothing for a note under six distinct words (likeness.ts).
+- 53 built: the page is a row under the words (with who and where) for every kind that has an address; the Details row stays.
+- 54 built, one part unproven: the saved address carries `?t=` (YouTube, Vimeo, Twitch videos), read from the player through the browser's own JavaScript (Apple Events); that needs the browser's "Allow JavaScript from Apple Events" switch on, else the address is kept as the tab has it. Not run against a real browser.
+- 55 half built: the "Who said it" chip now works for YouTube and Vimeo (their oEmbed answer: channel and title; Who = channel, Where from = the video's title). NOT built: the Digest and statistics lines ("You kept 4 quotes from Sol Hyde this month"); the Digest is mid-pass and a new page needs frames against its references.
+- 66 built: with the words you had picked kept, the saved address ends `#:~:text=…` (first and last five words for a long pick); not on a video or a page whose address already has its own `#`.
+- 102 built: Hal AI's tag picks are kept only when the note's words or source hold the tag, or the nearest notes carry it; its prompt now says no broad tag and none about the work the words came from; else the nearest notes' tags, else none.

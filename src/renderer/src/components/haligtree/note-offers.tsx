@@ -49,6 +49,20 @@ type Fit = { tag: string; notes: number; of: number; ai?: boolean }
  * Up to three of your own tags Hal AI picks for these words, on this Mac (main/write.ts `ai:tags`), those the note
  * carries already left out, most used offered to it first; null when it cannot pick (no Apple Intelligence, an error).
  */
+/**
+ * Whether a tag is earned by a note: each word of it is in the note's own words or its source line (a stem is enough:
+ * "painter" is in "painters"), or the notes nearest to it carry it too. Hal AI picked #ideas, #quest and #painters for one
+ * of Wilde's lines (9 Dec): a tag that fits anything, one with no tie, one about the novel and not the line. Better none.
+ */
+export const earned = (tag: string, words: string, near: Set<string>): boolean => {
+  if (near.has(tag)) return true
+  const read = words.toLowerCase()
+  return tag.split(/[-_]/).filter(Boolean).every((part) => {
+    const stem = part.slice(0, Math.max(4, part.length - 2)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?<![\\p{L}\\p{N}])${stem}`, 'iu').test(read)
+  })
+}
+
 async function tagsByAi(text: string, kept: string[]): Promise<Fit[] | null> {
   const has = new Set([...tagsIn(text), ...kept.map((one) => one.toLowerCase())])
   const yours = (await haligtree.tags().catch(() => [])).filter((one) => !has.has(one.tag) && one.tag !== 'bit').sort((a, b) => b.count - a.count).map((one) => one.tag)
@@ -292,7 +306,12 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // most like it carry, by shared words, as before.
       const picked = canName.current ? (picks.current ??= await (mine.tags ??= tagsByAi(text, [...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)]))) : null
       if (!live || turn !== asked.current) return
-      const tags = (picked?.length ? picked : found.tags).filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
+      // Hal AI's picks stand only where the words (or the source line) hold the tag or the notes nearest to it carry it:
+      // else the tags those notes carry are offered, and none at all when that is all there is (item 102).
+      const sourced = [item?.attribution, item?.medium, row?.attribution, row?.medium].filter(Boolean).join(' ')
+      const near = new Set(found.tags.map((one) => one.tag))
+      const earnedPicks = picked?.filter((one) => earned(one.tag, `${text} ${sourced}`, near))
+      const tags = (earnedPicks?.length ? earnedPicks : found.tags).filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
       const cast = found.characters.filter((one) => !linked.includes(`character:${one.name}`) && !gone.has(`${own}|character:${one.name}`))
       const all: Offer[] = [
         ...(found.same ? [{ kind: 'same' as const, ...found.same }] : []),

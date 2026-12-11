@@ -165,6 +165,17 @@ function from(kinds, picked) {
     var tab = kind === 'safari' ? Application(id).windows[0].currentTab : Application(id).windows[0].activeTab
     said.url = tab.url()
     said.page = kind === 'safari' ? tab.name() : tab.title()
+    // A video's player says the second it is at, if the browser lets Haligtree run a line in the page (Chrome, Arc and Dia:
+    // View > Developer > Allow JavaScript from Apple Events; Safari: Develop > Allow JavaScript from Apple Events). Without
+    // that, no time: the address is kept as the tab has it.
+    var link = String(said.url || '')
+    if (link.indexOf('youtube.com/') >= 0 || link.indexOf('youtu.be/') >= 0 || link.indexOf('vimeo.com/') >= 0 || link.indexOf('twitch.tv/videos') >= 0) {
+      try {
+        var line = "(function(){var v=document.querySelector('video');return v&&isFinite(v.currentTime)?String(Math.floor(v.currentTime)):''})()"
+        var second = kind === 'safari' ? Application(id).doJavaScript(line, { in: tab }) : tab.execute({ javascript: line })
+        said.at = String(second) !== '' && Number(second) >= 0 ? Number(second) : null
+      } catch (e3) { said.at = null }
+    }
     // A private window is never recorded: Chromium says so, and Safari's private start page says so.
     try {
       said.private = kind === 'safari' ? /private browsing/i.test(said.page || '') : String(Application(id).windows[0].mode()) === 'incognito'
@@ -241,7 +252,7 @@ const realLayer: Layer = {
   from: (browsers, patient, picked) => ask(['from', browsers, picked ? 'picked' : ''], patient ? 90_000 : 2500)
 }
 /** `win`, `tab`: which tab is in front; `back`: what putting a tab back finds, by default its tab still blank (restored). */
-type Fake = { app: string; picked?: string; url?: string | null; denied?: boolean; win?: number; tab?: number; back?: Back; name?: string; title?: string; page?: string; private?: boolean; wins?: SeenWindow[] }
+type Fake = { app: string; picked?: string; at?: number; url?: string | null; denied?: boolean; win?: number; tab?: number; back?: Back; name?: string; title?: string; page?: string; private?: boolean; wins?: SeenWindow[] }
 const fake = (): Fake | null => (globalThis as { siteBlockFake?: Fake | null }).siteBlockFake ?? null
 const fakeLayer: Layer = {
   // Each look counted, so a test can see one run a tick.
@@ -279,7 +290,7 @@ const fakeLayer: Layer = {
       app: now.app, name: now.name ?? '', pid: 0, displays: [{ x: 0, y: 0, w: 1440, h: 900 }], ...(picked && now.picked ? { picked: now.picked } : {}),
       wins: now.wins ?? [{ layer: 0, alpha: 1, x: 100, y: 60, w: 900, h: 700, name: now.title ?? '' }]
     }
-    return now.app in JSON.parse(browsers) ? { ...said, ...(now.denied ? { denied: true } : { url: now.private ? '' : (now.url ?? ''), page: now.private ? '' : (now.page ?? ''), private: !!now.private }) } : said
+    return now.app in JSON.parse(browsers) ? { ...said, ...(now.denied ? { denied: true } : { url: now.private ? '' : (now.url ?? ''), page: now.private ? '' : (now.page ?? ''), ...(now.at != null ? { at: now.at } : {}), private: !!now.private }) } : said
   }
 }
 const layer = TEST ? fakeLayer : realLayer
@@ -290,7 +301,7 @@ const layer = TEST ? fakeLayer : realLayer
  * browser that has let Haligtree read it once, its tab's address and name. A browser not asked yet is not spoken to
  * until `asking` (the chip's "Add the page"), which brings the Mac's own question; `ask` says which the chip offers.
  */
-export type BoxFrom = { app: string; title: string; url: string; page: string; browser: string; ask: '' | 'ask' | 'denied'; /** The words picked there, with Settings' “Keep the words you had picked” on; '' else. */ picked: string }
+export type BoxFrom = { app: string; title: string; url: string; page: string; browser: string; ask: '' | 'ask' | 'denied'; /** The words picked there, with Settings' “Keep the words you had picked” on; '' else. */ picked: string; /** The second a video in front was at, when its browser let Haligtree ask the player (page-address.ts). */ at?: number }
 /** The browsers that answered once, by bundle id, kept with the settings so the next capture reads them unasked. */
 const pageFrom = {
   read: (): string[] => {
@@ -329,7 +340,8 @@ export async function boxFrom(asking: boolean): Promise<BoxFrom | null> {
     browser: browser?.name ?? '',
     ask: hidden || !browser || url ? '' : said.denied ? 'denied' : allowed.includes(id) ? '' : 'ask',
     // A private window's words are never kept, as its page is not.
-    picked: hidden || !picking ? '' : (typeof said.picked === 'string' ? said.picked.trim().slice(0, 4000) : '')
+    picked: hidden || !picking ? '' : (typeof said.picked === 'string' ? said.picked.trim().slice(0, 4000) : ''),
+    ...(!hidden && typeof said.at === 'number' && Number.isFinite(said.at) ? { at: Math.floor(said.at) } : {})
   }
 }
 
@@ -613,10 +625,11 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
     if (how === 'open') void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility')
     return systemPreferences.isTrustedAccessibilityClient(how === 'ask')
   })
-  handle('box:said-from', (url: string) => saidOnPage(String(url ?? ''), async (href) => {
-    if (TEST) return (globalThis as { pageSaidFake?: Record<string, string> }).pageSaidFake?.[href] ?? null
+  handle('box:said-from', (url: string) => saidOnPage(String(url ?? ''), async (href, page) => {
+    // Under test the stand-in is keyed by the page's own address (a video's is its oEmbed answer, as JSON).
+    if (TEST) return (globalThis as { pageSaidFake?: Record<string, string> }).pageSaidFake?.[page] ?? null
     const got = await net.fetch(href, { signal: AbortSignal.timeout(4000) })
-    if (!got.ok || !/html/i.test(got.headers.get('content-type') ?? '')) return null
+    if (!got.ok || !/(html|json)/i.test(got.headers.get('content-type') ?? '')) return null
     return (await got.text()).slice(0, 1_500_000)
   }))
   // How often each site was sent away in a session, most first.

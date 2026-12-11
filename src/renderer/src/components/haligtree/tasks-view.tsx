@@ -27,6 +27,7 @@ import { HaligtreeEditor } from '../haligtree'
 import { chime, step } from '@/lib/sound'
 import { LinkChip, TaskLink } from './task-site'
 import { addressesIn } from '../../../../main/task-links'
+import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
 import { useOpened } from '@/lib/nav'
@@ -75,7 +76,7 @@ import { TaskLog } from './task-log'
 import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime } from './task-time'
 import { SiteBlockField } from './site-block-field'
 import { TaskSites } from './task-sites'
-import { Globe } from 'lucide-react'
+import { FileText, Globe } from 'lucide-react'
 import { siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
@@ -549,15 +550,36 @@ export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status
   return { ticking: (id) => ids.has(id), tickOff }
 }
 
+/**
+ * A task just done whose notes hold real writing (more than a line or two, or a picture or link): the one thing asked,
+ * "Keep what you wrote as a note" (item 48). Writing in the task stays the easy place while working; at its finish the
+ * writing can leave it as a note of its own, named for the task, in its project's folder, with the task linking to it.
+ * Never for a routine (it comes back), nor for a task with a line of notes. Undo takes the note back out.
+ */
+export async function keepNotesOffer(taskId: string): Promise<{ label: string; key: string; run: () => void } | undefined> {
+  const full = await haligtree.task(taskId)
+  if (!full || full.recurrence || !realNotes(full.notes)) return undefined
+  return {
+    label: 'Keep what you wrote as a note', key: 'K',
+    run: () => void haligtree.keepTaskNotes(taskId).then((kept) => {
+      if (!kept) return chime('nope')
+      chime('promote')
+      toast('Kept as a note, named for the task', () => void haligtree.unkeepTaskNotes(taskId, kept.id), 'success', { label: 'Open it', key: 'O', run: () => window.api.openInHome('capture', kept.id) })
+    })
+  }
+}
+
 export function completeTask(task: Task, heard = false): Promise<void> {
   if (!heard) chime('done')
   const today = onToday(task)
   return haligtree.doneTask(task.id).then(async (was) => {
     const back = (): void => void haligtree.undoneTask(task.id, was)
+    const keep = await keepNotesOffer(task.id)
     // The last of today's, from any list or window: the day is clear, and it gets an ending.
-    if (today && !(await haligtree.tasks()).some(onToday)) return dayCleared(back)
+    if (today && !(await haligtree.tasks()).some(onToday)) return dayCleared(back, keep)
     // A routine says when it is back.
     if (task.recurrence) return toast(`Done · next ${whenInLine((await haligtree.task(task.id))?.dueAt ?? null)}`, back)
+    if (keep) return toast('Done. There is writing in its notes', back, 'success', keep)
     quietly(back)
   })
 }
@@ -1021,12 +1043,12 @@ export { onToday }
  * the words, and one next step, Close the day, where that sheet lives and the
  * day is not closed yet. Today's page hears it too, and rises into its rest.
  */
-export function dayCleared(back: () => void): void {
+export function dayCleared(back: () => void, keep?: { label: string; key: string; run: () => void }): void {
   setTimeout(() => chime('clear'), 240)
   window.dispatchEvent(new CustomEvent('haligtree:day-cleared'))
   const home = new URLSearchParams(location.search).get('view') === 'home'
   toast('That is everything for today', back, 'success',
-    home && !dayClosed() ? { label: 'Close the day', key: 'c', run: () => openCloseDay() } : undefined)
+    keep ?? (home && !dayClosed() ? { label: 'Close the day', key: 'c', run: () => openCloseDay() } : undefined))
 }
 
 /**
@@ -3175,6 +3197,11 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           {show && <Prop icon={ListTree} onClick={show.run}>{show.label} <span className="font-normal text-muted-foreground">{show.keys}</span></Prop>}
           {/* Made a task by mistake: back in the Inbox as the note it was, the task gone, with Undo. */}
           {task.status === 'open' && <Prop icon={InboxIcon} onClick={() => void taskToNote([task.id], onClose)}>Turn back into a note</Prop>}
+          {/* Done, with real writing in its notes and no note made of it yet: the same one offer the finish made, still here
+              when the notice has gone. Its note is in the task's links once made. */}
+          {task.status === 'done' && !task.recurrence && realNotes(task.notes) && !task.linked.some((one) => one.kind !== 'task' && one.title === (task.title.replace(/\s+/g, ' ').trim() || 'Task notes')) && (
+            <Prop icon={FileText} data-keep-notes onClick={() => void keepNotesOffer(task.id).then((offer) => offer?.run())}>Keep what you wrote as a note</Prop>
+          )}
           {/* Closed, not deleted: it waits in the Bin, and comes back with Undo or Restore. */}
           <Prop
             icon={CircleX}
@@ -3336,7 +3363,9 @@ function Sessions({ taskId, title }: { taskId: string; title: string }): React.J
       chime(close ? 'done' : keep && recap.trim() ? 'promote' : 'resolve')
       // And the edge of the screen lights, as when the floating timer ends one.
       window.api.glow('done')
-      toast(close ? 'Done, with this session as how' : keep && recap.trim() ? 'Session saved, and the recap saved as a gem' : 'Session saved')
+      // The task done with the session's end: the one question about its notes, as at any finish.
+      void (close ? keepNotesOffer(taskId) : Promise.resolve(undefined)).then((offer) =>
+        toast(close ? 'Done, with this session as how' : keep && recap.trim() ? 'Session saved, and the recap saved as a gem' : 'Session saved', undefined, 'success', offer))
     })
 
   // Sent here from the bubble (its task's name clicked): the panel scrolls to this part.

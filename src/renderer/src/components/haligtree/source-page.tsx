@@ -45,6 +45,7 @@ import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { quoted } from '../../../../main/clip'
+import { clock, momentIn, readable } from '../../../../main/page-address'
 
 type PdfIn = ReturnType<typeof pdfIn>
 
@@ -72,14 +73,56 @@ export async function notAQuote(item: { type: string; id: string }): Promise<voi
   toast(item.type === 'capture' ? 'Not a quote: kept as a note of yours' : 'Not a quote: kept as a gem of yours', () => void call('notes:kind:undo', table, item.id, was))
 }
 
+/** The web page a note was written over: its address (exact: at a video's second or a picked sentence) and the page's own name. */
+export type PageIn = { url: string; name?: string | null }
+
+/** A note's page, from its fields (a capture's `pageUrl` and `windowTitle`, a gem's `pageUrl` and `pageName`); null when it has none. */
+export const pageIn = (url: string | null | undefined, name: string | null | undefined): PageIn | null => (url && /^https?:\/\//i.test(url) ? { url, name: name?.trim() || null } : null)
+
+/** What opening the address does beyond the page: "at 1:23" for a video, "at the words you had picked". */
+const placeOf = (url: string): string => {
+  const second = momentIn(url)
+  return second != null ? `at ${clock(second)}` : url.includes('#:~:text=') ? 'at the words you had picked' : ''
+}
+
+/** Opens the web page in the browser; the same click everywhere a page of a note is named. */
+const openPage = (url: string): void => (chime('page'), void window.open(url))
+
+/** One row: the page (its own name, else its address) and what opening it does. */
+function PageRow({ page }: { page: PageIn }): React.JSX.Element {
+  const place = placeOf(page.url)
+  return (
+    <button type="button" data-open-page={page.url} onClick={() => openPage(page.url)} title={readable(page.url)}
+      className="flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+      <Link2 className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+      <span className="grid min-w-0">
+        <span className="truncate font-medium text-foreground">{page.name || readable(page.url)}</span>
+        <span className="truncate text-control text-muted-foreground">{page.name ? `${readable(page.url)} · ` : ''}Open the page it came from{place ? `, ${place}` : ''}</span>
+      </span>
+    </button>
+  )
+}
+
+/** In a quote's caption, beside who said it and its page number: the page it was met on, one click. */
+function PageChip({ page }: { page: PageIn }): React.JSX.Element {
+  const place = placeOf(page.url)
+  return (
+    <button type="button" data-open-page={page.url} onClick={() => openPage(page.url)} title={`${readable(page.url)}. Opens the page it came from${place ? `, ${place}` : ''}`}
+      className="flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      <ArrowUpRight className="size-3.5 shrink-0" />
+      <span className="truncate">{page.name || readable(page.url)}{place ? ` · ${place.replace(/^at /, '')}` : ''}</span>
+    </button>
+  )
+}
+
 /**
  * Under a note's who and where, at its foot: "More from this source", a labelled part drawn as the mentions above it
  * are (a quiet heading, then one row each: the name, and under it what the row opens). Two loose grey links with no
  * heading floated under the mentions (25 Nov, the owner: "what the fuck is this").
  */
-function SourceLinks({ who, where, pdf }: { who?: string | null; where?: string | null; pdf?: PdfIn | null }): React.JSX.Element | null {
+function SourceLinks({ who, where, pdf, page }: { who?: string | null; where?: string | null; pdf?: PdfIn | null; page?: PageIn | null }): React.JSX.Element | null {
   const links = [who?.trim() && { field: 'attribution' as const, name: who.trim() }, where?.trim() && { field: 'medium' as const, name: where.trim() }].filter(Boolean) as { field: SourceField; name: string }[]
-  if (!links.length && !pdf) return null
+  if (!links.length && !pdf && !page) return null
   // The book's name, read as its source is named; else the file's.
   const book = bookOf(where) || pdf?.name.replace(/\.pdf$/i, '') || 'The PDF'
   const ROW = 'flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
@@ -92,6 +135,8 @@ function SourceLinks({ who, where, pdf }: { who?: string | null; where?: string 
   return (
     <section data-source-links className="text-body">
       <h3 className="mb-1 px-2 text-meta text-muted-foreground">More from this source</h3>
+      {/* The web page it came from, at the exact place it was written over (its video's second, its picked sentence). */}
+      {page && <PageRow page={page} />}
       {/* The page it came from, opened in the reader (⌥ beside), its pages previewed on hover. */}
       {pdf && (
         <button type="button" data-open-pdf-page={pdf.page} onClick={(event) => (chime('page'), openPdf(pdf.src, pdf.name, pdf.page, pdf.mark, event.altKey))}
@@ -118,26 +163,28 @@ function SourceLinks({ who, where, pdf }: { who?: string | null; where?: string 
  * with no source has drifted from whoever said it; a gem with none is only a
  * note of yours.
  */
-export function SourceFoot({ who, where, quote = false, gem = false, cite, body, part }: { who?: string | null; where?: string | null; quote?: boolean; gem?: boolean; /** The note itself, for the page in its source it is from. */ cite?: { table: NoteTable; id: string; fields?: string | null }; /** Its words: a link into a kept PDF in them shows here as the page it came from. */ body?: unknown
+export function SourceFoot({ who, where, quote = false, gem = false, cite, body, part, page }: { /** The web page it was written over, with its exact address; shown beside who and where, for every kind that has one. */ page?: PageIn | null; who?: string | null; where?: string | null; quote?: boolean; gem?: boolean; /** The note itself, for the page in its source it is from. */ cite?: { table: NoteTable; id: string; fields?: string | null }; /** Its words: a link into a kept PDF in them shows here as the page it came from. */ body?: unknown
   /** One half only: its facts (the page, or the line asking for a source) under the quote, or its links to each page in the page's foot (a gem's page, 17 Nov). */
   part?: 'facts' | 'links' | 'caption' }): React.JSX.Element | null {
   const pdf = useMemo(() => pdfIn(body), [body])
+  // Named: it says who or where it is from. A page alone (a note written over a web page) is where it was met, not yet whose.
   const sourced = !!(who?.trim() || where?.trim() || pdf)
   // Inside a quote's caption, right under it in the page (items-view.tsx): the page it is on, inline, with no column of its own.
   // The page it is on only where its source has pages: a book, a paper, a PDF. A website has none (the owner, 6 Dec, on a
   // quote from docs.aws.amazon.com: "whats that?" of its "Add page"). One already given always shows, to be changed.
   const web = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(where?.trim() ?? '')
   const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web))
-  if (part === 'caption' && sourced) return paged && cite ? <PageNumber {...cite} inline /> : null
-  if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} /> : (
+  if (part === 'caption' && sourced) return (paged && cite) || page ? <>{paged && cite && <PageNumber {...cite} inline />}{page && <PageChip page={page} />}</> : null
+  if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} page={page} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
       {paged && cite && <PageNumber {...cite} />}
-      {part !== 'facts' && <SourceLinks who={who} where={where} pdf={pdf} />}
+      {part !== 'facts' && <SourceLinks who={who} where={where} pdf={pdf} page={page} />}
     </div>
   )
-  if ((!quote && !gem) || part === 'links') return null
+  // Only a page, or nothing: the line asking for who (for a quote or a gem), and the page, one click, where it has one.
+  if (part === 'links') return page ? <SourceLinks page={page} /> : null
   const item = cite && { type: cite.table === 'captures' ? 'capture' : 'nugget', id: cite.id }
-  return (
+  const ask = (quote || gem) ? (
     <p data-chrome data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground'}>
       {quote ? 'No source yet. Say who said it in the details, so this quote stays with them.' : 'No source yet, so this counts as a note of yours. Say who or where it is from in the details to keep it as their idea.'}
       {/* A quote whose source nobody knows, or that was never a quote, has its way out right here. */}
@@ -146,7 +193,10 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
         {' · '}<button type="button" data-not-quote onClick={() => void notAQuote(item)} className="cursor-pointer text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Not a quote</button>
       </>}
     </p>
-  )
+  ) : null
+  if (!page) return ask
+  if (part === 'caption') return <>{ask}<PageChip page={page} /></>
+  return <>{ask}<div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]"><SourceLinks page={page} /></div></>
 }
 
 /** Where in its source a quote is: the quote kind's own "Page or place" (kind-fields.ts). */

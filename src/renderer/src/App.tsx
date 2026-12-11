@@ -126,6 +126,7 @@ import { RoundPair, ShotButton, type RoundChoice } from '@/components/haligtree/
 import { talkInto, useTalking } from '@/components/haligtree/talk'
 import { AppWindow, AudioLines, TextCursorInput } from 'lucide-react'
 import type { BoxFrom } from '../../main/site-block'
+import { exactAddress } from '../../main/page-address'
 import { putTag } from './components/haligtree/property-strip'
 
 /** The microphone's two ways, as the camera's two: a voice note kept as sound, or the words typed as you talk. */
@@ -803,7 +804,8 @@ export default function App(): React.JSX.Element {
     toast(`Tagged ${tags.map((tag) => `#${tag}`).join(' ')}`, () => editor.commands.undo())
   }
   const fromKept = (): BoxFrom | undefined => (from?.app && !fromOff && !SMALL ? from : undefined)
-  const fromSaid = (one: BoxFrom): { app: string; title: string; url: string; page: string; picked: string } => ({ app: one.app, title: one.title, url: one.url, page: one.page, picked: one.picked })
+  // The address is kept exact: at the second of a video, or at the words picked on the page (main/page-address.ts).
+  const fromSaid = (one: BoxFrom): { app: string; title: string; url: string; page: string; picked: string } => ({ app: one.app, title: one.title, url: exactAddress(one.url, { picked: one.picked, seconds: one.at }), page: one.page, picked: one.picked })
   /** The page in front as the note is saved. × leaves this note with none. A read that sees nothing keeps the chip's page. */
   const sourceNow = async (): Promise<ReturnType<typeof fromSaid> | undefined> => {
     if (fromOffNow.current || SMALL) return undefined
@@ -813,7 +815,9 @@ export default function App(): React.JSX.Element {
     if (said?.app) setFrom(said)
     // The words picked as the box came up, kept if the same app no longer shows them picked (its focus moved on).
     const before = fromNow.current
-    return fromSaid({ ...one, picked: one.picked || (before?.app === one.app ? before.picked : '') || '' })
+    // The second a video was at as the box came up, not as it is sent: the words were heard then.
+    const sameVideo = before?.url === one.url
+    return fromSaid({ ...one, picked: one.picked || (before?.app === one.app ? before.picked : '') || '', at: (sameVideo && before.at != null ? before.at : one.at) })
   }
   // Each time the window comes up, the box has the caret, ready to type, not
   // whichever button the focus was last left on.
@@ -938,12 +942,12 @@ export default function App(): React.JSX.Element {
   const [plan, setPlan] = useState<BoxPlan | null>(null)
   // A quote with no Who or Where yet, written with a web page in front: the author that page states (main's
   // page-said.ts), offered under the words for one click; never filled by itself, and nothing when the page names none.
-  const [pageSaid, setPageSaid] = useState<{ url: string; who: string; site: string } | null>(null)
+  const [pageSaid, setPageSaid] = useState<{ url: string; who: string; site: string; title?: string } | null>(null)
   const quoteUrl = !editing && (plan?.kind ?? kind) === 'quote' && !attribution.trim() && !medium.trim() ? (fromKept()?.url ?? '') : ''
   useEffect(() => {
     if (!quoteUrl) return
     let live = true
-    void window.api.haligtree<{ who: string; site: string } | null>('box:said-from', quoteUrl).then((said) => live && setPageSaid(said?.who ? { url: quoteUrl, ...said } : null), () => undefined)
+    void window.api.haligtree<{ who: string; site: string; title?: string } | null>('box:said-from', quoteUrl).then((said) => live && setPageSaid(said?.who ? { url: quoteUrl, ...said } : null), () => undefined)
     return () => void (live = false)
   }, [quoteUrl])
   const saidOffer = quoteUrl && pageSaid?.url === quoteUrl ? pageSaid : null
@@ -952,8 +956,10 @@ export default function App(): React.JSX.Element {
     chime('noted')
     setAskSource(true)
     setAttribution(saidOffer.who)
-    setMedium(saidOffer.site)
-    toast(`Who said it: ${saidOffer.who}, ${saidOffer.site}`, () => (setAttribution(''), setMedium('')))
+    // A video is its own source, as a book is: its title is where it was met; any other page, its site's name.
+    const where = saidOffer.title || saidOffer.site
+    setMedium(where)
+    toast(`Who said it: ${saidOffer.who}, ${where}`, () => (setAttribution(''), setMedium('')))
   }
   const [tokenHover, setTokenHover] = useState<{ token: BoxToken; rect: DOMRect } | null>(null)
   // Kept plain: said, with Undo, which lights it again.

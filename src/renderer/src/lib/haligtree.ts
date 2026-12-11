@@ -105,6 +105,9 @@ export type Item = {
   lineOf?: string | null
   /** Starred in Review (S): when, or null. */
   starredAt?: string | null
+  /** The page it was lifted from, its exact address (its own, else its capture's); and that page's own name. */
+  pageUrl?: string | null
+  pageName?: string | null
 }
 /** On a question, a gloss is a clue; one kept from a capture says which (`V-12`). */
 export type Gloss = { id: string; body: string; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null }
@@ -526,6 +529,9 @@ export const haligtree = {
   /** Tasks turned back into notes in the Inbox; what it gives back is for `unnoteTasks`. */
   taskToNote: (ids: string[]) => call<unknown[]>('task:to-note', ids),
   unnoteTasks: (kept: unknown[]) => call('task:to-note:undo', kept),
+  /** A done task's notes kept as a note of their own, named for the task; null when they hold no real writing or were kept already. */
+  keepTaskNotes: (id: string) => call<{ id: string; folder: string | null } | null>('task:keep-notes', id),
+  unkeepTaskNotes: (id: string, note: string) => call('task:keep-notes:undo', id, note),
   /** Reviews falling on each of the next `days` days, today with what is late. */
   reviewLoad: (days: number) => call<number[]>('review:load', days),
   tags: () => call<{ tag: string; count: number; later: number; /** When it was last written into anything. */ last: string | null; /** How many carrying it are from the last 30 days. */ recent: number; color: string | null; action: boolean; examAt: string | null; priority?: 'maintaining' | 'paused' | null; lands?: string | null }[]>('tags'),

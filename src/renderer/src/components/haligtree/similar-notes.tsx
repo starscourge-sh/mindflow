@@ -7,13 +7,16 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { Island, Tip, toast } from './ui'
 import { chime } from '@/lib/sound'
 
-type Like = { type: string; id: string; title: string; kind: string; score: number }
+type Like = { type: string; id: string; title: string; kind: string; score: number; /** The words the two share, the most telling first: why it is offered. */ shared: string[] }
+
+const words = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
 /**
  * Notes like this one, found on this Mac from their words alone (similar.ts
  * in main; no AI service). Read again a moment after you stop typing. Click
  * one to link it: a link to it goes at the end of the note, as @ would put it.
- * A note already linked from here is not offered.
+ * A note already linked from here is not offered. Each says why it is offered, the words the two share; a note too
+ * short to judge, or only faintly like another, is offered nothing (likeness.ts).
  */
 export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
   const [like, setLike] = useState<Like[]>([])
@@ -66,7 +69,11 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
         <div className="flex flex-col gap-px py-1">
           {shown.map((one) => (
             <div key={one.id} data-similar-row={one.id} className="group flex items-center gap-1 rounded-md px-2 py-1 hover:bg-accent/60">
-              <button type="button" onClick={() => onOpen?.(one.type, one.id)} className="min-w-0 flex-1 truncate text-left text-control text-foreground">{one.title || 'New note'}</button>
+              <button type="button" onClick={() => onOpen?.(one.type, one.id)} className="grid min-w-0 flex-1 cursor-pointer text-left">
+                <span className="truncate text-control text-foreground">{one.title || 'New note'}</span>
+                {/* Why it is offered: the words in common, said plainly. */}
+                {one.shared.length > 0 && <span data-similar-why className="truncate text-xs text-muted-foreground">Both say {words.format(one.shared.map((word) => quoted(word, 24)))}</span>}
+              </button>
               <Tip label="Link it from this note">
                 <button type="button" data-similar-link aria-label={`Link ${quoted(shownName(one.title), 200)}`} onClick={() => link(one)}
                   className="flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-foreground hover:bg-accent">

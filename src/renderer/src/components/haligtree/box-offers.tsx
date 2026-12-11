@@ -23,7 +23,7 @@ const COMMON = new Set('this that with from have what when where which will woul
 const stems = (text: string): Set<string> =>
   new Set((text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((word) => !COMMON.has(word)).map((word) => word.slice(0, 4)))
 
-type Offer = { kind: 'question'; one: PinnedQuestion; shared: number } | { kind: 'goal'; one: Item; shared: number } | { kind: 'ask'; one: { id: string; title: string }; shared: number } | { kind: 'tag'; one: { id: string; title: string }; tags: string[]; shared: number } | { kind: 'said'; one: { id: string; title: string }; who: string; site: string; shared: number }
+type Offer = { kind: 'question'; one: PinnedQuestion; shared: number } | { kind: 'goal'; one: Item; shared: number } | { kind: 'ask'; one: { id: string; title: string }; shared: number } | { kind: 'tag'; one: { id: string; title: string }; tags: string[]; shared: number } | { kind: 'said'; one: { id: string; title: string }; who: string; site: string; title?: string; shared: number }
 
 /** The first line that ends in "?", not a clue line ("+name: …"): what "Keep as a question" would keep. */
 export const askedLine = (words: string): string | null =>
@@ -41,7 +41,7 @@ const short = (text: string, n = 40): string => clip(text, n) || 'New note'
  * `all` shows them all as chips). With none of those, a line ending in "?"
  * is offered as a question of its own: "Keep as a question", on the same key.
  */
-export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, onTag, author, onSaid, quietAsk = false }: { /** A quote's author as the page in front states it (App.tsx pageSaid), and its site: offered first. */ author?: { who: string; site: string } | null; onSaid?: () => void; words: string; /** Put these tags on the words (the tags the notes most like them carry, from your own). */ onTag?: (tags: string[]) => void; /** Said on the line of what it will be (WillDo's "or a question"): Tab still takes it, nothing shown here. */ quietAsk?: boolean; /** The note as saved (JSON): what it links to already. */ linked?: string; all: boolean; onHidden: (count: number) => void; onClue: (question: PinnedQuestion) => void; onLog: (goal: Item) => void; /** Keep the box's words as a new question, this line its name. */ onAsk: (line: string) => void }): React.JSX.Element | null {
+export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, onTag, author, onSaid, quietAsk = false }: { /** A quote's author as the page in front states it (App.tsx pageSaid), and its site: offered first. */ author?: { who: string; site: string; title?: string } | null; onSaid?: () => void; words: string; /** Put these tags on the words (the tags the notes most like them carry, from your own). */ onTag?: (tags: string[]) => void; /** Said on the line of what it will be (WillDo's "or a question"): Tab still takes it, nothing shown here. */ quietAsk?: boolean; /** The note as saved (JSON): what it links to already. */ linked?: string; all: boolean; onHidden: (count: number) => void; onClue: (question: PinnedQuestion) => void; onLog: (goal: Item) => void; /** Keep the box's words as a new question, this line its name. */ onAsk: (line: string) => void }): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const pinned = useLive(haligtree.pinnedQuestions, [] as PinnedQuestion[])
   const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
@@ -78,7 +78,7 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, 
   const tagOffer: Offer | undefined = tagged && !taken.includes(tagged) ? { kind: 'tag', one: { id: tagged, title: near.map((tag) => `#${tag}`).join(' ') }, tags: near, shared: 0 } : undefined
   // Nothing it is about yet, and a line asks something: it can be a question of its own.
   const asked = askedLine(words)
-  const saidOffer: Offer | undefined = author?.who && onSaid ? { kind: 'said', one: { id: `said:${author.who}`, title: author.who }, who: author.who, site: author.site, shared: 0 } : undefined
+  const saidOffer: Offer | undefined = author?.who && onSaid ? { kind: 'said', one: { id: `said:${author.who}`, title: author.who }, who: author.who, site: author.site, title: author.title, shared: 0 } : undefined
   const best: Offer | undefined = saidOffer ?? matched ?? tagOffer ?? (all || long || !asked || taken.includes(`ask:${asked}`) ? undefined : { kind: 'ask', one: { id: `ask:${asked}`, title: asked }, shared: 0 })
   useEffect(() => onHidden(hidden), [hidden]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onHidden(0), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,9 +129,9 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, 
           {best.kind === 'said' ? (
             <>
               <Quote className="size-3.5 shrink-0" />
-              <span className="min-w-0 truncate">The page names its author: <span data-box-said className="text-(--mf-muted-strong)">{clip(best.who, 40)}</span>{best.site ? <>, on {clip(best.site, 30)}</> : null}</span>
+              <span className="min-w-0 truncate">{best.title ? 'The video names its channel: ' : 'The page names its author: '}<span data-box-said className="text-(--mf-muted-strong)">{clip(best.who, 40)}</span>{best.title ? <> · {clip(best.title, 44)}</> : best.site ? <>, on {clip(best.site, 30)}</> : null}</span>
               <span aria-hidden className="shrink-0">·</span>
-              <Tip label={`Read from the page's own author line, not guessed. Fills Who said it${best.site ? ' and Where from' : ''}`}>
+              <Tip label={best.title ? 'Read from the video page itself, not guessed. Fills Who said it with the channel and Where from with the video' : `Read from the page's own author line, not guessed. Fills Who said it${best.site ? ' and Where from' : ''}`}>
                 <button type="button" data-box-said-take onClick={take} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground">
                   Use it <Kbd>⇥</Kbd>
                 </button>

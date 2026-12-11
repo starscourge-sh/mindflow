@@ -139,7 +139,7 @@ export function registerWrite(): void {
     const words = String(text ?? '').trim().slice(0, 2400)
     const own = [...new Set((Array.isArray(tags) ? tags : []).map((one) => String(one ?? '').trim().toLowerCase()).filter(Boolean))].slice(0, 200)
     if (words.length < 12 || !own.length) return { error: 'Nothing to pick from' }
-    const said = await shaped<{ tags: string[] }>('You pick the tags that fit a note, choosing only among the person\'s own tags. Pick one to three, only those that clearly fit what the note is about; none if none fits.',
+    const said = await shaped<{ tags: string[] }>('You pick the tags that fit a note, choosing only among the person\'s own tags. Pick one to three, only those that clearly fit what the note\'s own words are about: never a tag so broad it fits any note, and never one about the book, film or story the words came out of rather than the words. Fewer is better, and none if none fits.',
       words, { type: 'object', properties: [{ name: 'tags', type: 'array', min: 0, max: 3, items: { type: 'string', choices: own }, description: 'Up to three of the given tags that fit the note' }] },
       // A test run's stand-in: the tags whose words the note holds.
       () => ({ tags: own.filter((tag) => tag.split(/[-_]/).every((part) => words.toLowerCase().includes(part))).slice(0, 3) }))

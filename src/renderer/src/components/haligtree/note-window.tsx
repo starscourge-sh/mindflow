@@ -9,7 +9,7 @@ import { CapturePlace, CaptureProps, captureDots } from './captures-view'
 import { ItemDetail } from './items-view'
 import { NotePreview } from './note-preview'
 import { Mentions } from './mentions'
-import { SourceFoot } from './source-page'
+import { SourceFoot, pageIn } from './source-page'
 import { PageThoughts } from './gloss-line'
 import { notePowers } from './note-powers'
 import { Tip, Toaster, pin, useEscapeLeavesEditor } from './ui'
@@ -288,7 +288,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}
-          after={<><SourceFoot who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={away} /></div></>}
+          after={<><SourceFoot page={capture.kind === 'link' ? null : pageIn(capture.pageUrl, capture.windowTitle)} who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={away} /></div></>}
           onReady={(ready) => (words.ready(ready), setEditor(ready))}
           onChange={words.save}
           foot={(ready) => <WordCount editor={ready} whole={false} />}

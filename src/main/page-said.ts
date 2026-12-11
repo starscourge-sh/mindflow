@@ -8,7 +8,7 @@ import { articleNames } from './article-names'
  * (Studio research, mac-features.md row "Who said it"). With no stated author there is no offer: a site's name alone
  * says where you met the words, not who said them. `site` is the page's own name for itself, the "where".
  */
-export type PageSaid = { who: string; site: string }
+export type PageSaid = { who: string; site: string; /** A video's own title, from the player's page: the work the words are from (item 55). */ title?: string }
 
 /** A name a person goes by: a few words, no address, no handle, not the site's own name. */
 const person = (name: string, site: string): string => {
@@ -68,13 +68,46 @@ export function pageSaid(html: string, url: string): PageSaid | null {
   return null
 }
 
+/**
+ * A video page states its channel and title to the player's own "oEmbed" address, not in the page's head (YouTube's page
+ * names its channel deep in its scripts, and asks a consent page first in some countries): `oembed` is where that answer
+ * is, null for a page that is not a video's.
+ */
+export const oembedOf = (url: string): string | null => {
+  let at: URL
+  try {
+    at = new URL(url)
+  } catch {
+    return null
+  }
+  const host = at.hostname.replace(/^(www|m|music)\./, '')
+  if (host === 'youtu.be' || (host === 'youtube.com' && /^\/(watch|live|shorts)/.test(at.pathname))) return `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`
+  if (host === 'vimeo.com' && /^\/\d+/.test(at.pathname)) return `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`
+  return null
+}
+
+/** The channel and title a video's oEmbed answer states; null when it names no one. */
+export function videoSaid(json: string, url: string): PageSaid | null {
+  try {
+    const one = JSON.parse(json) as { author_name?: unknown; title?: unknown; provider_name?: unknown }
+    const site = typeof one.provider_name === 'string' ? one.provider_name : ''
+    const who = person(typeof one.author_name === 'string' ? one.author_name : '', site)
+    if (!who) return null
+    const title = typeof one.title === 'string' ? one.title.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+    return { who, site: site || new URL(url).hostname.replace(/^www\./, ''), ...(title ? { title } : {}) }
+  } catch {
+    return null
+  }
+}
+
 /** Read one page's head for its author, at most once a page; nothing when it cannot be had in 4 seconds. */
 const read = new Map<string, Promise<PageSaid | null>>()
-export function saidOnPage(url: string, fetchPage: (url: string) => Promise<string | null>): Promise<PageSaid | null> {
+export function saidOnPage(url: string, fetchPage: (url: string, page: string) => Promise<string | null>): Promise<PageSaid | null> {
   if (!/^https?:\/\//i.test(url)) return Promise.resolve(null)
   let one = read.get(url)
   if (!one) {
-    one = fetchPage(url).then((html) => (html ? pageSaid(html, url) : null), () => null)
+    const video = oembedOf(url)
+    one = fetchPage(video ?? url, url).then((text) => (text ? (video ? videoSaid(text, url) : pageSaid(text, url)) : null), () => null)
     read.set(url, one)
     if (read.size > 50) read.delete(read.keys().next().value!)
   }

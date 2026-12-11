@@ -23,7 +23,7 @@ import { personKey } from '../../../../main/names'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { SameBook } from '@/components/pdf/same-book'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
-import { SourceFoot } from './source-page'
+import { SourceFoot, pageIn } from './source-page'
 import { SimilarNotes } from './similar-notes'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -1231,7 +1231,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // The quote's own caption, right under it in the page and apart from your words (25 Nov: the owner read four places
   // to write on a gem's page): who said it, signed in a pen's hand (a click changes it), then the page it is on.
   const signed = item.kind === 'quote' && !!item.attribution
-  const facts = <SourceFoot part="caption" who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
+  const facts = <SourceFoot part="caption" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
   const caption = (signed || item.tier === 'nugget' || item.kind === 'quote') ? (
     <>
       {signed && (
@@ -1381,7 +1381,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               <WorksCitedFoot editor={ready} />
               {later && <Mentions id={item.id} editor={ready} onOpen={onOpen} />}
               <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4.5rem] pt-3 empty:hidden [[data-mentions]+&]:-mt-2 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
-                <SourceFoot part="links" who={item.attribution} where={item.medium} />
+                <SourceFoot part="links" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} />
               </div>
             </div>
           </ReadsIn>}

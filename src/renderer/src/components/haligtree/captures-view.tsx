@@ -18,7 +18,7 @@ import { motion } from 'motion/react'
 
 import { HaligtreeEditor } from '../haligtree'
 import { ASKS, CAPTURE_TYPES, CaptureKindPicker, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
-import { SourceFoot } from './source-page'
+import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
@@ -47,6 +47,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
+import { readable } from '../../../../main/page-address'
 import { Act, ask, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
@@ -1021,7 +1022,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                     </Tip>
                   </div>
                 )}
-                {meta.kind !== 'todo' && <SourceFoot who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} cite={{ table: 'captures', id: open.id, fields: meta.fields }} body={open.body} />}
+                {meta.kind !== 'todo' && <SourceFoot page={meta.kind === 'link' ? null : pageIn(meta.pageUrl, meta.windowTitle)} who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} cite={{ table: 'captures', id: open.id, fields: meta.fields }} body={open.body} />}
                 {/* Named after its page: offered, in place, to be named after its topic. */}
                 <PageThoughts id={open.id} />
                 {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={open.id} /></div>}
@@ -1284,7 +1285,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
         <WritingSpent id={capture.id} took={capture.elapsedMs ?? 0} fallback={capture.elapsedMs ? <Prop icon={Timer}><Lead>Took</Lead>{capture.elapsedMs < 60000 ? `${Math.round(capture.elapsedMs / 1000)} sec` : hoursSaid(capture.elapsedMs / 60000)} to write</Prop> : null} />
         {capture.source && <Prop icon={FileText}><Lead>Came from</Lead>{capture.source.replace(/\.md$/, '')}{capture.windowTitle ? `: ${quoted(capture.windowTitle, 60)}` : ''}</Prop>}
         {/* The page quick capture was opened over, its address opened in the browser. */}
-        {capture.pageUrl && <Prop icon={Link} onClick={() => (chime('page'), void window.open(capture.pageUrl!))}><Lead>Page</Lead><span className="truncate">{capture.pageUrl.replace(/^https?:\/\/(www\.)?/, '')}</span></Prop>}
+        {capture.pageUrl && <Prop icon={Link} onClick={() => (chime('page'), void window.open(capture.pageUrl!))}><Lead>Page</Lead><span className="truncate">{readable(capture.pageUrl)}</span></Prop>}
         {/* The words you had picked there, with Settings' “Keep the words you had picked” on; whole in its tip. */}
         {capture.pickedText && <Prop icon={TextSelect} tip={clip(capture.pickedText, 400)}><Lead>You had picked</Lead><span data-picked-text className="truncate">{quoted(capture.pickedText, 80)}</span></Prop>}
         {/* Editable, because a system you can catch up on beats one you

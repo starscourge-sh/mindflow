@@ -965,6 +965,8 @@ export function importBookmarks(name: string, html: string): number {
     const body = quotes.length || tags.length ? { type: 'doc', content: [card, ...quotes, ...tagLine] } : url
     const { id, number } = insert({ title: title || url, kind: 'link', body, source: name }, saved ? new Date(Number(saved) * 1000).toISOString() : new Date().toISOString())
     where.run(host, id)
+    // Its exact address and the page's own name, kept as a note made over a page keeps them (item 51).
+    db.prepare('update captures set page_url = ?, window_title = ? where id = ?').run(url, title || null, id)
     const lines = quotes.map((one) => one.content!.map((line) => `> ${line.content![0].text}`).join('\n'))
     void writeMarkdown(number, [`[${title || url}](${url})`, ...lines, ...(tags.length ? [tags.map((tag) => `#${tag}`).join(' ')] : [])].join('\n\n'))
     added += 1
@@ -996,6 +998,15 @@ export function emptyNote(): string {
 /** A meeting just recorded (meeting.ts), kept as a note named for it, in the Inbox and on its day in the Journal. */
 export function keepMeeting(title: string, body: unknown): string {
   const { id, number } = insert({ title, kind: 'note', body: body as never, source: 'Meeting' }, new Date().toISOString())
+  db.prepare('update captures set named = 1 where id = ?').run(id)
+  void writeMarkdown(number, markdown(body as never))
+  changed()
+  return id
+}
+
+/** A finished task's own notes, kept as a note named for the task (item 48): in the Inbox until filed; the caller files it and links the task to it. */
+export function keepTaskNotes(title: string, body: unknown): string {
+  const { id, number } = insert({ title, kind: 'note', body: body as never, source: '' }, new Date().toISOString())
   db.prepare('update captures set named = 1 where id = ?').run(id)
   void writeMarkdown(number, markdown(body as never))
   changed()

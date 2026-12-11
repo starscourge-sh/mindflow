@@ -16,6 +16,10 @@ test('Similar notes: shared rare words rank first, unrelated ones never show', (
   assert.equal(out[0].id, 'b')
   assert.ok(!out.some((one) => one.id === 'c'))
   assert.deepEqual(similar(docs, 'missing'), [])
+  // Why it is offered: the words they share. One shared word is no likeness, and a note too short to judge gets none.
+  assert.ok(out[0].shared.includes('rye') && out[0].shared.length >= 2)
+  const short = [...docs, { type: 'capture', id: 'q', title: '', kind: 'quote', text: 'Maybe you are a hype chaser' }, { type: 'capture', id: 'r', title: '', kind: 'note', text: 'hype driven development' }]
+  assert.deepEqual(similar(short, 'q'), [])
 })
 
 test('Search forgives a slip of the keys, not a different short word', () => {

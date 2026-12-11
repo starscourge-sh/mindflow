@@ -18,7 +18,9 @@ import { reviewsADay } from './review-cost'
 import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
-import { LABEL, LIST, atomically, bookStamp, changed, database, movedOn, owedNoMore, quietly, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, movedOn, owedNoMore, quietly, type Change } from './captures'
+import { fileThings } from './folders'
+import { realNotes } from './task-notes'
 import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
 import { named as timed } from './stalls'
@@ -33,6 +35,7 @@ import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCo
 import { SANDBOX, bookRoot, handedOff, readShelf, writeShelf } from './sandbox'
 import { deletedName, differences, listDeleted, listSnapshots, pruneDeleted, safeFolder, saidDay, snapshotRow, snapshotRows, snapshotText } from './snapshots-read'
 import { openOutside } from './app-folder'
+import { addressInWords, nameInWords } from './page-address'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
@@ -1407,6 +1410,10 @@ export function registerHaligtree(): void {
   // What you were in as quick capture came up: its window's (or page's) name, and the page's address.
   column('captures', 'window_title text')
   column('captures', 'page_url text')
+  // A gem's own page and its address, when it was lifted from one in the reader (a capture's, when it was made from one,
+  // is read through `capture_id`): the exact place the words came from.
+  column('nuggets', 'page_url text')
+  column('nuggets', 'page_name text')
   // The words you had picked there, with “Keep the words you had picked” on.
   column('captures', 'picked_text text')
   column('captures', 'surfacing_weight real not null default 1')
@@ -1724,6 +1731,33 @@ export function registerHaligtree(): void {
     if (Array.isArray(shown) && !['today', 'week', 'upcoming'].some((id) => shown.includes(id)))
       db.prepare("update settings set value = ? where key = 'sidebarShown'").run(JSON.stringify([...shown, 'today', 'week', 'upcoming']))
     db.prepare("insert or replace into settings (key, value) values ('sidebarTasksBack', 'true')").run()
+  }
+  // Gems lifted from a page in the reader hold its address in their words: each gets it as its own, once (item 51).
+  // Gems made from a capture read the capture's page, so they need nothing here.
+  if (!db.prepare("select 1 from settings where key = 'gemPageUrlOnce'").get()) {
+    for (const gem of db.prepare("select id, body from nuggets where page_url is null and body like '%haligtree://article?href=%'").all() as { id: string; body: string }[]) {
+      const address = addressInWords(String(gem.body))
+      if (address) db.prepare('update nuggets set page_url = ? where id = ?').run(address, gem.id)
+    }
+    // An imported bookmark is a link note whose card holds its address; the page's name is the card's title. (Notes made over a
+    // page by quick capture already hold both.) Read from the body, once.
+    for (const note of db.prepare("select id, body from captures where kind = 'link' and page_url is null and source != '' and body like '%http%'").all() as { id: string; body: string }[]) {
+      let href = ''
+      let title = ''
+      try {
+        const body = JSON.parse(String(note.body)) as unknown
+        const find = (node: unknown): void => {
+          if (href || !node || typeof node !== 'object') return
+          const one = node as { type?: string; attrs?: { href?: string; title?: string }; content?: unknown[] }
+          if (one.type === 'bookmark' && one.attrs?.href) (href = one.attrs.href, title = one.attrs.title ?? '')
+          else one.content?.forEach(find)
+        }
+        if (typeof body === 'string') href = /^https?:\/\/\S+$/.test(body.trim()) ? body.trim() : ''
+        else find(body)
+      } catch { /* Not a body we can read: no address. */ }
+      if (/^https?:\/\//i.test(href)) db.prepare('update captures set page_url = ?, window_title = ? where id = ?').run(href, title && title !== href ? title : null, note.id)
+    }
+    db.prepare("insert or replace into settings (key, value) values ('gemPageUrlOnce', 'true')").run()
   }
   // The Calendar page arrived: a sidebar already set up shows it too, once.
   if (!db.prepare("select 1 from settings where key = 'sidebarCalendarOnce'").get()) {
@@ -2521,7 +2555,8 @@ export function registerHaligtree(): void {
     state is not null as reviewed, created_at as createdAt, updated_at as updatedAt, capture_id as captureId, remind_at as remindAt,
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
-    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy`
+    goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted, kept_why as keptWhy,
+    coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
   // A question's row says its answer (the page "Answered" made from it, its words after the question it quotes) and
   // when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
   const answerOf = (body: string | null, title: string): string =>
@@ -2962,8 +2997,10 @@ export function registerHaligtree(): void {
   handle('gem:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote'; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
     const id = randomUUID()
     const attribution = origin.attribution !== undefined ? origin.attribution : (origin.captureId ? (db.prepare('select attribution from captures where id = ?').get(origin.captureId) as { attribution: string | null } | undefined)?.attribution : null)
-    db.prepare("insert into nuggets (id, capture_id, kind, title, body, attribution, medium, passage, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, origin.captureId ?? null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), JSON.stringify(text), attribution?.trim() || null, origin.medium?.trim() || null, origin.passage?.trim() || null, now(), now())
+    // The page it was lifted from, exactly: the reader's own address, else the last web link in the words (item 51).
+    const address = addressInWords(text)
+    db.prepare("insert into nuggets (id, capture_id, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, origin.captureId ?? null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), JSON.stringify(text), attribution?.trim() || null, origin.medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
     if (origin.card && cardTier(origin.card.gem) === 'card') db.prepare("update nuggets set tier = 'card' where id = ?").run(id)
     resolveWaiting(linkOf('nuggets', id))
     // A long quote (what was an excerpt) is a container: once something is
@@ -5150,6 +5187,30 @@ export function registerHaligtree(): void {
       kept.push({ task, links, done, reopened, made })
     } })
     return write(kept)
+  })
+  // A done task's notes kept as a note of their own (item 48), named after the task, in its project's folder when that
+  // project has one, saying which task it is from; the task keeps a link to it. Null when its notes hold no real writing,
+  // or it already has such a note. The task itself is left as it is: its notes, sessions and focus time stay.
+  handle('task:keep-notes', (id: string) => {
+    const task = db.prepare('select title, notes, project_id as project from tasks where id = ?').get(id) as { title: string; notes: string | null; project: string | null } | undefined
+    if (!task || !realNotes(task.notes)) return write(null)
+    // Kept once: a note of the task's own name already linked to it is the one made before.
+    if (db.prepare('select 1 from task_links l join captures c on c.id = l.item_id where l.task_id = ? and c.named = 1 and c.title = ?').get(id, task.title.replace(/\s+/g, ' ').trim() || 'Task notes')) return write(null)
+    const doc = JSON.parse(String(task.notes)) as { type: string; content?: unknown[] }
+    const title = task.title.replace(/\s+/g, ' ').trim() || 'Task notes'
+    const body = { ...doc, content: [...(doc.content ?? []), { type: 'paragraph', content: [{ type: 'text', text: `Written in the task “${title}”, once it was done.`, marks: [{ type: 'italic' }] }] }] }
+    const note = keepTaskNotes(title, body)
+    db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(id, note)
+    const folder = task.project ? (db.prepare('select linked_folder as folder from note_groups where id = ?').get(task.project) as { folder: string | null } | undefined)?.folder ?? null : null
+    if (folder) fileThings([{ type: 'capture', id: note }], folder)
+    return write({ id: note, folder })
+  })
+  handle('task:keep-notes:undo', (id: string, note: string) => {
+    atomically(() => {
+      db.prepare("delete from task_links where task_id = ? and item_id = ?").run(id, note)
+      db.prepare('delete from captures where id = ?').run(note)
+    })
+    return write(true)
   })
   handle('task:to-note:undo', (kept: Kept[]) => {
     const put = (table: string, row: Record<string, unknown>): void => {
