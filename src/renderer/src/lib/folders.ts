@@ -198,7 +198,7 @@ export const folderNameOf = (tag: string): string => {
 /**
  * Everything carrying #tag kept in a folder, in one move with one notice and one Undo (`keepIn`): into `folder`, or
  * the folder picker asked, named after the tag. Notes and captures go (out of the Inbox); tasks stay in Tasks and the
- * notice says so; the tag stays on them all. The tag page's "Keep all in a folder…", a folder's "Gather a tag here…"
+ * notice says so; the tag stays on them all. The tag page's "Keep all in a folder…", a folder's "Gather a tag into …"
  * and a tag dropped on a folder in the sidebar all end here (the owner, 28 Nov: "gather items from tags").
  */
 export async function gatherTag(tag: string, folder?: { id: string; name: string } | null, at?: Element | null): Promise<void> {
@@ -209,9 +209,10 @@ export async function gatherTag(tag: string, folder?: { id: string; name: string
 }
 const FOLDER_KINDS: FolderKind[] = ['article', 'nugget', 'question', 'capture', 'task']
 
-/** A folder's "Gather a tag here…" (its menu, its page's): which tag is asked, tags offered as you type, then `gatherTag`. */
+/** A folder's "Gather a tag into …" (its menu, its page's): which tag is asked, tags offered as you type, then `gatherTag`. */
 export const gatherItem = (folder: { id: string; name: string }): { label: string; hint: string; run: () => void } => ({
-  label: 'Gather a tag here…',
+  // Names the folder: "here" read as no place at all when the menu was opened over a row (the owner, 11 Dec: "gather to where?").
+  label: `Gather a tag into “${folder.name}”…`,
   hint: 'Everything carrying it moves in',
   run: () => void ask(`Gather a tag into “${folder.name}”`, 'app-idea', { field: 'tag', action: 'Gather' }).then((tag) => {
     const name = tag?.trim().replace(/^#/, '').toLowerCase()

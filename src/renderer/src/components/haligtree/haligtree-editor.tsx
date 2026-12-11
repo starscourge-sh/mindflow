@@ -2669,6 +2669,10 @@ function Surface({
           // The scroller whose place lib/note-place.ts keeps (`useNotePlace` below is on for the same notes): the
           // pane leaves its scroll alone (panes.tsx), so a note's place has one owner.
           {...(shape === "document" && documentId != null ? { [PLACED]: "" } : {})}
+          // The room under the words for "New" is this scroller's own padding (main.css [data-dock-scroll]), so it is
+          // never marked for the spacer home.tsx gives a page on its first scroll: that spacer took 56px from the
+          // foot, which snapped up the moment the page was first scrolled (the owner, 11 Dec).
+          data-new-room="no"
           innerRef={contentRef}
           // The bare room under the words, in the same scroller, the holder of what comes after them and the page's
           // one wrapper in it included (a press on their own room, never on anything drawn in them): the note's end too.

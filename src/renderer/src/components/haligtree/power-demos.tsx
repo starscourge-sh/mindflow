@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type CSSProperties, typ
 import { LengthMark } from './length-mark'
 import { num } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
-import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Lock, Pause, Repeat, ScanText, Sparkles, Star, Unlock } from 'lucide-react'
+import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Link2, Lock, Pause, Repeat, ScanText, Share, Sparkles, Star, Unlock } from 'lucide-react'
 import { EASE, spring } from '@/lib/motion'
 import { timerFrom } from '@/lib/timer'
 import { clock } from './focus-pill'
@@ -2295,6 +2295,32 @@ const SplitDemo: Demo = ({ live }) => {
   )
 }
 
+/** A page open in Safari, shared with its Share button: it lands in the Inbox as a link to that exact page. */
+const ShareDemo: Demo = ({ live }) => {
+  const at = useSteps([1000, 1300, 2600], live, 2)
+  return (
+    <div className="relative h-[8.5rem] w-full max-w-[17rem]">
+      <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5">
+        <span className="min-w-0 flex-1 truncate text-control text-muted-foreground">en.wikipedia.org/wiki/Commonplace_book</span>
+        <Share className={`size-3.5 shrink-0 transition-colors ${at === 1 ? 'text-primary' : 'text-muted-foreground'}`} />
+      </div>
+      <AnimatePresence>
+        {at === 1 && (
+          <motion.div key="menu" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.06, ease: [0.42, 0, 0.58, 1] as const } }}
+            className={`absolute top-8 right-0 z-10 rounded-[10px] border bg-popover p-1 text-control ${POP}`}>
+            <div className="flex h-6 items-center rounded-md px-2 text-muted-foreground">Messages</div>
+            <div className="flex h-6 items-center rounded-md bg-accent px-2 whitespace-nowrap text-foreground">{APP_NAME}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className={`absolute inset-x-0 bottom-0 rounded-lg border bg-background px-2.5 py-1.5 transition-opacity duration-300 ${at === 2 ? '' : 'opacity-0'}`}>
+        <div className="text-meta text-muted-foreground">Inbox · just now</div>
+        <div className="flex items-center gap-1.5 text-control text-foreground"><Link2 className="size-3.5 text-muted-foreground" />Commonplace book, Wikipedia</div>
+      </div>
+    </div>
+  )
+}
+
 /** A file picked in Finder, sent by its right-click into Files. */
 const FinderDemo: Demo = ({ live }) => {
   const at = useSteps([1000, 1300, 2600], live, 2)
@@ -2643,7 +2669,7 @@ export const DEMOS: Record<string, Demo> = {
   ribbon: RibbonDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
   calls: CallsDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,
-  hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo,
+  hint: HintDemo, chaptercards: ChapterCardsDemo, anotherway: AnotherWayDemo, weekparagraph: WeekParagraphDemo, sun: SunDemo, split: SplitDemo, finder: FinderDemo, share: ShareDemo,
   offers: OffersDemo,
   scan: ScanDemo,
   dates: DatesDemo,

@@ -234,6 +234,27 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number,
   })
 }
 
+/** Lines a note is numbered to at least, the room under its words to write in (the title is the first). */
+const LEAST_LINES = 5
+
+/**
+ * The numbers for the lines a short note has no words in yet: as many as it lacks to reach `LEAST_LINES`, the first
+ * where the next line would begin and each a paragraph's step under the last. Nothing is added to the note for them;
+ * a press in that room begins a line there (lib/press-under.ts). A note with a page of its own under the title
+ * (`mf-canvas`), a long note and one numbered in part have none.
+ */
+function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], top: number, band: [number, number] | null): { lines: number; from: number; step: number; gap: number; line: Line } {
+  const none = { lines: 0, from: 0, step: 0, gap: 0, line: { size: "", height: "", font: "" } }
+  const last = rows.at(-1)
+  if (!last || band || view.dom.classList.contains("mf-canvas") || view.dom.hasAttribute("data-long")) return none
+  const lines = Math.max(0, LEAST_LINES - (numbers.at(-1) ?? 0))
+  if (!lines) return none
+  const style = getComputedStyle(last)
+  const gap = parseFloat(style.marginBottom) || 0
+  const high = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5
+  return { lines, from: last.getBoundingClientRect().bottom - top + gap, step: high + gap, gap, line: { size: style.fontSize, height: style.lineHeight, font: style.fontFamily } }
+}
+
 /** One number's element, as the column of numbers holds it. */
 export function newMark(): HTMLElement {
   const mark = document.createElement("div")
@@ -359,12 +380,17 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     }
     size()
     const top = view.dom.getBoundingClientRect().top
-    while (marks.length < rows.length) {
+    // The room a short note keeps under its words, numbered as its lines are (the owner, 7 and 11 Dec: "at least 5
+    // lines ... so the room shows as lines, numbered as the page's other lines are"). Read before anything is set.
+    const room = emptyRoom(view, rows, numbers, top, band)
+    const wanted = rows.length + room.lines
+    while (marks.length < wanted) {
       const mark = newMark()
       layer.append(mark)
       marks.push(mark)
     }
-    while (marks.length > rows.length) marks.pop()!.remove()
+    while (marks.length > wanted) marks.pop()!.remove()
+    for (let k = 0; k < room.lines; k++) numbers.push(numbers[rows.length - 1] + 1 + k)
     // Each numbered block watched for its size: one that grows a line moves those under it, and one made again by
     // its own view (a task, as the style or Vim changes) is told by the old one going to nothing.
     // And what the editor draws between blocks that is no block (a widget: the Properties strip under the title):
@@ -378,6 +404,15 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     for (const row of rows) if (!watched.has(row)) (resized.observe(row), watched.add(row), fresh.add(row))
     for (const one of between) if (!watched.has(one)) (resized.observe(one), watched.add(one))
     setMarks(marks, rows, top, view.dom.firstElementChild, kinds)
+    for (let k = 0; k < room.lines; k++) {
+      const mark = marks[rows.length + k]
+      const line = kinds.get("P") ?? room.line
+      const step = (parseFloat(line.height) || room.step - room.gap) + room.gap
+      mark.style.top = `${Math.round((room.from + k * step) * 100) / 100}px`
+      mark.style.fontSize = line.size
+      mark.style.lineHeight = line.height
+      mark.style.fontFamily = line.font
+    }
     label()
     told(true)
   }

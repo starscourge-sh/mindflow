@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 
+import { plural } from '../../../main/dates'
 import { call } from './haligtree'
 import { chime } from './sound'
 import { refuse, toast } from '@/components/haligtree/ui'
@@ -38,7 +39,7 @@ export async function fromIphone(editor: Editor): Promise<void> {
       const sources = await Promise.all(made.payload.map((one, at) => saveImage(new File([one.bytes as BlobPart], `iPhone ${at + 1}.${one.mime === 'image/jpeg' ? 'jpg' : 'png'}`, { type: one.mime }))))
       editor.chain().focus().insertContent(sources.map((src) => ({ type: 'image', attrs: { src } }))).run()
       chime('noted')
-      toast(sources.length === 1 ? 'Added from your iPhone' : `Added ${sources.length} pages from your iPhone`, () => editor.commands.undo())
+      toast(sources.length === 1 ? 'Added from your iPhone' : `Added ${plural(sources.length, 'page')} from your iPhone`, () => editor.commands.undo())
     } catch (cause) {
       chime('nope')
       refuse(`Not added: ${cause instanceof Error && cause.message ? cause.message : 'the picture could not be kept'}`)

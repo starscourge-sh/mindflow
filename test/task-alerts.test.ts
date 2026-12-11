@@ -43,7 +43,7 @@ test('every Mac notification follows the Sounds setting', () => {
   const loud: string[] = []
   for (const name of readdirSync(main).filter((one) => one.endsWith('.ts'))) {
     readFileSync(join(main, name), 'utf8').split('\n').forEach((line, i) => {
-      if (/new Notification\(/.test(line) && !/silent: !(settings\(\)\.)?sounds\b/.test(line)) loud.push(`${name}:${i + 1}`)
+      if (/new Notification\(/.test(line) && !/silent: !(settings\(\)\.sounds\b|setting\('sounds'|sounds\b)/.test(line)) loud.push(`${name}:${i + 1}`)
     })
   }
   assert.deepEqual(loud, [])

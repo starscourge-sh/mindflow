@@ -844,7 +844,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (pane) dropRef.current.onRow(what, pane, document.querySelectorAll(`[data-tab-row="${CSS.escape(pane)}"] [data-tab]`).length)
       } else if (!side && queued && what.open?.startsWith('tag:')) {
         // A tag from the sidebar onto a folder: everything carrying it gathers there (lib/folders.ts `gatherTag`), as the
-        // tag page's "Keep all in a folder…" and the folder's "Gather a tag here…" do. Anywhere else, said where it goes.
+        // tag page's "Keep all in a folder…" and the folder's "Gather a tag into …" do. Anywhere else, said where it goes.
         dropListDrag()
         event.preventDefault()
         const keep = queued.dataset.keepDrop
