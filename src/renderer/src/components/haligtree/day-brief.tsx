@@ -1,5 +1,5 @@
 import { FoldTitle, useFolded } from './fold-title'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
@@ -25,7 +25,7 @@ import { ArrowRight } from '@/components/ui/icons'
 
 /**
  * The top of today's page, as a diary page opens: the day's painting with the day's name across it ("Sunday,
- * 6 December") and the weather under the name, as an old diary notes it ("19°C, patchy rain"). Nothing about the app:
+ * 6 December"). Nothing about the app:
  * the time, the days left in the year and what waits to be tidied are Home's (the owner, 6 Dec: the Journal "can no
  * longer be defended as any kind of 'report'"). It scrolls away with the page, so writing below is never covered.
  */
@@ -33,8 +33,6 @@ import { ArrowRight } from '@/components/ui/icons'
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const say = (n: number): string => WORDS[n] ?? 'several'
 
-/** The weather as a diary notes it: "19°C, patchy rain", never the forecast's "patchy rain nearby" or "possible". */
-const diaryWeather = (said: string): string => said.replace(/\s+(nearby|possible)$/i, '')
 
 /** A row under the tasks: a decision or experiment back, the deciding pass, an idea that keeps coming back, a clue, the review. */
 type Row = { key: string; mark: ReactNode; title: string; text: string; run: () => void; extra?: ReactNode }
@@ -50,22 +48,6 @@ export function DayBrief({ day, onOpen, between }: {
   const [backFolded, foldBack] = useFolded('journal-tasks')
   const now = useMinute()
   const taskTime = useTaskTime()
-  // Today's weather, from the same source each capture's comes from; asked
-  // again every half hour, and simply left out when off or offline.
-  // Not asked yet (undefined) is not none (null): the line it ends is centred, so it waits for it.
-  const [sky, setSky] = useState<string | null | undefined>(undefined)
-  // Waited for only a moment: asked of the internet, it can be slow, and the page is not held for it.
-  const [skyWaited, setSkyWaited] = useState(false)
-  useEffect(() => {
-    const enough = setTimeout(() => setSkyWaited(true), 250)
-    return () => clearTimeout(enough)
-  }, [])
-  const half = Math.floor(now.getTime() / 1_800_000)
-  useEffect(() => {
-    let current = true
-    void haligtree.weatherNow().then((said) => current && setSky(said), () => current && setSky(null))
-    return () => void (current = false)
-  }, [half])
   // Its folders still being looked through ('coming', the first time, a whole folder): never waited for. The painting's
   // room and the title's place are kept, and the painting comes in place when found.
   const found = useDayScene(day)
@@ -93,10 +75,9 @@ export function DayBrief({ day, onOpen, between }: {
   const sessions = useSessionsSpan(dayFrom.valueOf(), dayFrom.add(1, 'day').valueOf())
   const lined = mac.events.length > 0 || sessions.length > 0
   // The day's page is drawn once all of these are in (lib/reads-in.tsx): drawn before, a question's clue and what comes
-  // back came in one by one and pushed the page down. The weather is waited for a quarter of a second at most, asked of
-  // the internet; its line's room is kept from the first frame, so it fades in late without moving the name.
+  // back came in one by one and pushed the page down.
   // The picture too: the words sit centred over it, or plain with none, so whether there is one is known first.
-  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || (sky === undefined && !skyWaited) || !settings || unloaded(waiting) || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(mac) || unloaded(sessions))
+  useReading((!looking && (scene === undefined || (!scene && !coversRead))) || !settings || unloaded(waiting) || unloaded(questions) || unloaded(back) || unloaded(repeats) || unloaded(mac) || unloaded(sessions))
   const deciding = settings?.weeklyReview !== false && now.getDay() === settings?.weeklyDay && waiting.decide > 0
   const repeat = Object.entries(repeats).filter(([, one]) => !one.article).sort((a, b) => b[1].n - a[1].n)[0]
   const week = dayjs(now).subtract(7, 'day').toISOString()
@@ -144,10 +125,6 @@ export function DayBrief({ day, onOpen, between }: {
   ]
   const named = sceneCredit(scene)
   const picture = !!scene || !!grain || looking
-  // The weather line keeps its room whenever the weather is asked for, so the name never moves as it comes in.
-  const weather = settings?.weather !== false
-  const skySaid = sky ? diaryWeather(sky) : null
-
   return (
     <div className="pt-5 @min-[66rem]/page:pt-8">
       <div className="relative">
@@ -179,13 +156,6 @@ export function DayBrief({ day, onOpen, between }: {
             style={{ fontFamily: 'var(--font-heading)' }}>
             {/* The day's own name over its painting, as a diary page is headed: "Sunday, 6 December". */}
             <span data-day-title className="font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance">{dayjs(day).format('dddd, D MMMM')}</span>
-            {/* Under it, the weather and nothing else, in plain diary words. Its room is kept while it is asked for, so it
-                fades in where it will stand and the name never moves; off or offline, the line stays empty. */}
-            {weather && (
-              <span data-today-line className="mt-2.5 min-h-[1.5em] font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em] tabular-nums" style={picture ? undefined : { color: 'var(--muted-foreground)' }}>
-                {skySaid && <span data-day-weather className="animate-in fade-in-0 duration-500">{skySaid}</span>}
-              </span>
-            )}
           </h2>
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
           {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}

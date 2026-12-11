@@ -189,7 +189,7 @@ export function BookMini({ big = false }: { /** The last page's: larger, the boo
           </span>
           <span className="flex flex-col gap-[0.45em]">
             <span className="flex items-baseline justify-between"><span className="font-medium">Read twelve books this year</span><span className="text-muted-foreground tabular-nums">7 of 12</span></span>
-            <ProgressBar as={(settings.progressBars ?? 'line') as BarStyle} silent value={7 / 12} label="Read twelve books this year" thick={4} fill="var(--primary)" blade="var(--primary)" />
+            <ProgressBar as={(settings.progressBars ?? 'line') as BarStyle} silent value={7 / 12} label="Read twelve books this year" thick={4} fill="var(--primary)" />
           </span>
           <span className="flex items-center gap-[0.5em]">
             <span className="flex size-[1.2em] items-center justify-center rounded-full" style={{ background: 'var(--primary)' }}><Check className="size-[0.85em] text-primary-foreground" strokeWidth={3} /></span>

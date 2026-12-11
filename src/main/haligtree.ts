@@ -7,7 +7,7 @@ import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './mee
 import { awayDays } from './away'
 import { countSpan, sessionMs, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
-import { Notification, app, dialog, ipcMain, net, session } from 'electron'
+import { Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
@@ -492,10 +492,6 @@ const DEFAULTS = {
   fsrsFirst: null as number[] | null,
   // Hints can be memories: this day last year, things from one source.
   memories: true,
-  // The weather outside, kept with each capture as context. It asks a weather
-  // service that guesses your town from your connection (wttr.in: no licence for a sold app is stated, so it must be
-  // replaced or switched off before selling; work list 59). A Journal day's own weather can always be set by hand (main/day-sky.ts).
-  weather: true,
   // Tasks and notes hidden until a later day show in the lists anyway.
   showSnoozed: false,
   // A new task lands at the top of its part in your own order (the user, 26 Nov: "feels more natural if new ones go
@@ -867,32 +863,6 @@ export type Settings = typeof DEFAULTS & {
   calendarHidden?: string[]
   /** The reader card's draw (Settings): its title and colours follow from it; unset, from the book's name. */
   readerSeed?: number
-}
-
-/**
- * The weather where you are, as a few words: "12°C, light rain". wttr.in
- * places you by your connection, so there is no key, no account and no
- * location permission. Asked at most every half hour; offline, or slow, it is
- * simply left out.
- */
-let weather: { said: string; at: number } | null = null
-let asking: Promise<string | null> | null = null
-async function weatherNow(): Promise<string | null> {
-  if (weather && Date.now() - weather.at < 30 * 60000) return weather.said
-  // Asked already and on its way (the app asked as it started): the same answer, not a second ask.
-  return (asking ??= ask().finally(() => void (asking = null)))
-}
-async function ask(): Promise<string | null> {
-  try {
-    const answer = await net.fetch('https://wttr.in/?format=j1', { signal: AbortSignal.timeout(5000) })
-    const now = ((await answer.json()) as { current_condition?: { temp_C?: string; weatherDesc?: { value?: string }[] }[] }).current_condition?.[0]
-    if (!now?.temp_C) return null
-    const sky = now.weatherDesc?.[0]?.value?.trim().toLowerCase()
-    weather = { said: sky ? `${now.temp_C}°C, ${sky}` : `${now.temp_C}°C`, at: Date.now() }
-    return weather.said
-  } catch {
-    return null
-  }
 }
 
 /** Told when safe mode goes on or off, however it was flipped: the windows follow it. */
@@ -2139,12 +2109,8 @@ export function registerHaligtree(): void {
   })
   // A capture made while a session runs belongs to it: what you noticed while
   // doing the work is the work's record too.
-  // The weather too, when that is on: filled in when it comes back, so the
-  // capture itself never waits on it.
   handle('capture:session', (id: string) => {
     db.prepare(`update captures set session_id = (select id from sessions where ended_at is null and ${FOCUSED} order by started_at desc limit 1) where id = ?`).run(id)
-    if (settings().weather)
-      void weatherNow().then((said) => said && write(db.prepare('update captures set weather = ? where id = ? and weather is null').run(said, id)))
   })
 
   // What you have typed before in a field, most used first: the autocomplete
@@ -3256,12 +3222,6 @@ export function registerHaligtree(): void {
     db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(id, itemId, text, now())
     return write(id)
   })
-  // The weather now, for the line under Today's title: only when the weather
-  // setting is on, and nothing at all when offline.
-  handle('weather:now', () => (settings().weather ? weatherNow() : null))
-  // Asked once as the app starts, so Today's line has it the first time it is drawn: asked
-  // only then, the internet's answer came a second after the page and the line changed under you.
-  setTimeout(() => void (settings().weather && weatherNow()), 0)
   // Reworded from the composer's history: the same row, its words put right.
   handle('gloss:edit', (gloss: string, text: string) => {
     const words = String(text ?? '').trim()

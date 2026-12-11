@@ -203,7 +203,7 @@ function Going(): React.JSX.Element | null {
           <p className="font-heading text-[clamp(1.5rem,4vw,2.5rem)] font-medium tracking-[-0.02em] text-foreground">{going.text}</p>
           {/* At rest where it starts; moment() moves it. Its room is held from the first frame, before the book's bars are known, so the words never shift. With Motion off, none. */}
           <div className="flex h-[22px] w-[min(26rem,70vw)] items-center">
-            {motionOn && going.bars && <ProgressBar as={going.bars} silent value={going.ms === 0 ? (grows(going) ? 1 : 0) : grows(going) ? 0 : 1} label={going.text} thick={4} blade="var(--primary)" className="w-full" />}
+            {motionOn && going.bars && <ProgressBar as={going.bars} silent value={going.ms === 0 ? (grows(going) ? 1 : 0) : grows(going) ? 0 : 1} label={going.text} thick={4} className="w-full" />}
           </div>
         </motion.div>
       )}

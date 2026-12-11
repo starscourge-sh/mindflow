@@ -115,7 +115,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
         <span className="text-control text-muted-foreground tabular-nums"><Rolling text={count} /> of {STEPS.length}</span>
         {/* The bar: a thin line of the accent, filling as the steps tick. */}
         <ProgressBar value={count / STEPS.length} label="Getting started" className="min-w-12 flex-1" thick={3} duration={500}
-          fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" blade="var(--tt-color-text-green)" />
+          fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" />
         {all
           ? <button type="button" onClick={hide} className="rounded-full px-2.5 py-1 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.07]">Hide this</button>
           : <MenuButton small items={[{ label: 'Hide Getting started', run: hide }]} />}

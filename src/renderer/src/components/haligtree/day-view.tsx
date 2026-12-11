@@ -31,7 +31,7 @@ import { Proofread } from './proofread'
 import { useWritingSound } from './writing-sound'
 import { DayMarks } from './milestones'
 import { markDay } from '@/lib/milestones'
-import { FlagTriangleRight, Link2 } from 'lucide-react'
+import { FlagTriangleRight, Link2, Maximize2, Mic } from 'lucide-react'
 import { SpokenThemes, speakEntry } from './spoken-entry'
 import { GoalStrip } from './goals-view'
 import { DaySessions } from './session-timeline'
@@ -163,7 +163,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
           // start (the owner, 6 Dec). A click anywhere on it puts the caret in.
           <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
-            className="relative mt-3 min-h-24 cursor-text rounded-2xl bg-foreground/[0.035] px-5 pt-3 pb-2 [--mf-padding:0.25rem_0]">
+            className="relative mt-3 min-h-24 cursor-text rounded-2xl border border-input bg-input/20 px-5 pt-3 pb-2 transition-colors duration-200 focus-within:border-foreground/25 focus-within:bg-input/30 [--mf-padding:0.25rem_0]">
           {room.on && <RoomFirst way={room.way} />}
           {/* One prompt: the question for the hour that types into the empty page (DayBreath). The still caption over it
               ("Morning pages: whatever is on your mind.") asked the same thing twice (the owner, 6 Dec). */}
@@ -351,12 +351,14 @@ function CaretIn({ editor, day }: { editor: Editor | null; day: string }): null 
  * while you write, as "Quiet room" in the bar did (the user, 20 Nov 2026: a faded way in took a click to bring back).
  */
 function WaysIn({ write, speak }: { write: () => void; speak: () => void }): React.JSX.Element {
-  const way = 'cursor-pointer rounded-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline active:scale-[0.97]'
+  // The app's own small chip (a menu row's size and text), icon first, on a hairline that sets the foot of the sheet apart
+  // from the words, as a composer's tools are set apart from its field (the owner, 11 Dec: the box looked "cheap" and
+  // matched no other input: a flat slab with two links at its foot).
+  const way = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]'
   return (
-    <p data-ways-in className="mt-3 flex items-center gap-2 text-sm animate-in fade-in-0 duration-300">
-      <button type="button" data-way-write className={way} onMouseDown={(event) => event.preventDefault()} onClick={write}>Write in the quiet room</button>
-      <span aria-hidden className="text-muted-foreground/60">·</span>
-      <button type="button" data-way-speak className={way} onMouseDown={(event) => event.preventDefault()} onClick={speak}>Speak instead</button>
+    <p data-ways-in className="mt-3 flex items-center gap-1 border-t border-foreground/10 pt-2 animate-in fade-in-0 duration-300">
+      <button type="button" data-way-write className={way} onMouseDown={(event) => event.preventDefault()} onClick={write}><Maximize2 aria-hidden className="size-3.5" />Quiet room</button>
+      <button type="button" data-way-speak className={way} onMouseDown={(event) => event.preventDefault()} onClick={speak}><Mic aria-hidden className="size-3.5" />Speak</button>
     </p>
   )
 }

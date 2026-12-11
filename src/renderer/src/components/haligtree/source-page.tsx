@@ -1,4 +1,5 @@
 import { PlainField, type PlainHandle } from './presets'
+import { meets, useCaps } from '@/lib/needs'
 import { Orb } from './orb'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hoverNote } from './note-preview'
@@ -1108,6 +1109,9 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const [allMissing, setAllMissing] = useState(false)
   const picking = usePicking(shown, live, setChosen)
   const [looking, setLooking] = useState(false)
+  // The barcode reader is built for Intel from macOS 13 (main/needs.ts); an older Intel Mac is told so on the row.
+  const caps = useCaps()
+  const barcodeOk = !caps || meets(caps, 'macos13')
   const [zotero, setZotero] = useState(false)
   return (
     // Waits for both its reads: drawn before, "No sources yet" showed for a beat, and the quotes with no source came in above the list.
@@ -1152,7 +1156,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
         <FoldItem icon={Plus} label="New person" onSelect={() => void make('attribution')} />
         <FoldItem icon={Plus} label="New book, film or place" onSelect={() => void make('medium')} />
         <FoldItem icon={BookMarked} label="Add a work from its DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
-        {isMac() && <FoldItem icon={ScanBarcode} label="Add a work from a photo of its barcode" disabled={looking} onSelect={() => void addWorkFromBarcode(setLooking)} />}
+        {isMac() && <FoldItem icon={ScanBarcode} label={barcodeOk ? 'Add a work from a photo of its barcode' : 'Add a work from a photo of its barcode: needs macOS 13 on an Intel Mac'} disabled={looking || !barcodeOk} onSelect={() => void addWorkFromBarcode(setLooking)} />}
         <FoldItem icon={Library} label="From Zotero" disabled={zotero} onSelect={() => void fromZotero(setZotero)} />
       </MenuRows>
     </>}>

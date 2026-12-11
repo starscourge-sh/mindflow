@@ -1,4 +1,4 @@
-import { meets, useCaps } from '@/lib/needs'
+import { lacks, meets, useCaps } from '@/lib/needs'
 import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
 import { folders, moveFoldersAgain, putFoldersBack } from '@/lib/folders'
@@ -1460,12 +1460,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <TimeGoneSample on={settings.homeTimeGone === true} />
             <Switch checked={settings.homeTimeGone === true} onCheckedChange={(homeTimeGone) => set({ homeTimeGone })} aria-label="Show the time gone in the Journal" />
           </Setting>
-          <Setting title="Each day's mood" note="Each day's page is read on this Mac and placed from low to bright. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. With Hal AI it adds one word for the feeling; on every other Mac the words are weighed by the Mac's own language tools, a gentler read with no word. The Week and Month pages show a dot a day, and the digest says what stands out once there are 20 days with a mood." keywords="mood feeling journal ai hal pattern">
-            <span aria-hidden data-mood-sample className="flex items-center gap-1" style={{ opacity: settings.dayMood === false ? 0.35 : 1 }}>
-              {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
-            </span>
-            <Switch checked={settings.dayMood !== false} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
-          </Setting>
+          <MoodSetting on={settings.dayMood !== false} set={set} />
           <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and goes nowhere; the ✕ beside it on a day forgets it. Only on a Mac." keywords="place location town where journal map day one">
             <Switch data-journal-place checked={settings.journalPlace === true} onCheckedChange={(journalPlace) => (set({ journalPlace }), journalPlace && void call('place:ask'))} aria-label="Where you wrote it" />
           </Setting>
@@ -1527,9 +1522,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Writing" title="With each capture">
-          <Setting title="Weather" note="Each capture keeps the weather when you caught it, like 12°C, light rain." more="Today's report shows it too. It asks wttr.in, which guesses your town from your connection with no account or location permission; left out when offline. A Journal day's weather can always be set by hand, under its words.">
-            <Switch checked={settings.weather} onCheckedChange={(weather) => set({ weather })} />
-          </Setting>
           <Setting title="Where your notes come from" note="Counts which app and web page each note saved in quick capture came from." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
             below={settings.captureApps === true && <FromStat />}>
             <Switch checked={settings.captureApps === true} onCheckedChange={(captureApps) => set({ captureApps })} />
@@ -3120,6 +3112,29 @@ function FinishSample({ look }: { look: Settings['reviewFinish'] }): React.JSX.E
       <span className="mf-pile w-9"><span className="mf-pile-room" /><span className="mf-pile-card mf-pile-edge" style={{ '--n': 1 } as React.CSSProperties} /><span className="mf-pile-top mf-metal" /></span>
       <span data-finish-face className="h-9 w-12 rounded-[6px] border" />
     </span>
+  )
+}
+
+/**
+ * "Each day's mood". An Intel Mac before macOS 13 has no language tool for it (main/needs.ts `macos13`; the owner,
+ * 11 Dec: "yes but say so"): one quiet line says so, with no switch, and a dot set by hand still counts.
+ */
+function MoodSetting({ on, set }: { on: boolean; set: (patch: { dayMood: boolean }) => void }): React.JSX.Element {
+  const caps = useCaps()
+  if (caps && !meets(caps, 'macos13')) return (
+    <div data-mac-needs="macos13" data-mac-lacking="">
+      <Setting title="Each day's mood" note={`${lacks(caps, 'macos13')}. This Mac cannot read a day's words for its mood; a dot you set yourself still counts.`} keywords="mood feeling journal pattern" />
+    </div>
+  )
+  return (
+    <div data-mac-needs="macos13">
+      <Setting title="Each day's mood" note="Each day's page is read on this Mac and placed from low to bright. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. With Hal AI it adds one word for the feeling; on every other Mac the words are weighed by the Mac's own language tools, a gentler read with no word. The Week and Month pages show a dot a day, and the digest says what stands out once there are 20 days with a mood." keywords="mood feeling journal ai hal pattern">
+        <span aria-hidden data-mood-sample className="flex items-center gap-1" style={{ opacity: !on ? 0.35 : 1 }}>
+          {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
+        </span>
+        <Switch checked={on} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
+      </Setting>
+    </div>
   )
 }
 
