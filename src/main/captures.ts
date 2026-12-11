@@ -1083,6 +1083,8 @@ export function captureSent(text: string, from: { app?: string; url?: string; ti
   const { id } = insert({ title: '', kind: 'quote', body: { type: 'doc', content: [...said, ...where] } as never }, new Date().toISOString())
   // Where it came from, said beside it in lists and search: the app (not an import, so no import date).
   if (from.app) db.prepare('update captures set source = ? where id = ?').run(from.app, id)
+  // The exact page and its own name, kept as a note made over a page keeps them (item 51): shown as the note's "Page" row.
+  if (url) db.prepare('update captures set page_url = ?, window_title = ? where id = ?').run(url, from.title?.trim() || null, id)
   recordOpen('services')
   changed()
   return id
