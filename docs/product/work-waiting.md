@@ -5,6 +5,13 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 11 Dec, afternoon (the owner's words; the owner: "take the wheel and stop lying to me")
+
+1. "begin work on the apple books inspired reader page" (with nine pictures); "dont gloss, and reference the ui references folder too / it must feel as premium and well thought out and playfull as the best parts of haligtree and in general too". The page is "Books". Plan: docs/product/reader-plan.md. **In progress 11 Dec**: three helpers (the data, the page with Home and All, the spine shelf); nothing merged yet.
+2. "there is a bug here where if i do a force click, and then close the pdf mini window, the slider assumes im still dragging to move it. so it scrolls with every mouse movement" (Continue reading, in Files). **Code fix 11 Dec (713c1af64), not yet seen working**: the sandbox shows no Continue reading row to press; run it again once the twelve-book sandbox is in.
+3. "did i not say we are unnecessarily duplicateing the file system" (the Writing page's folder rows beside the sidebar's identical tree; item 85 only did the sidebar half). **In progress 11 Dec**: one helper; the page stops listing folders while the sidebar shows the tree.
+4. "seems like everything i requested to be added to the list was ignored": the list's 129 numbered items, 88 with a done note (68.2%), 41 without (31.8%). Each of the 41 is to be taken in order, or marked as a cut or waiting on the owner with the reason.
+
 ## New, 7 Dec (the owner's words)
 
 1. **ask first.** "removing pdfs and epubs from files and creating a dedicated reader (apple books inspired), then
