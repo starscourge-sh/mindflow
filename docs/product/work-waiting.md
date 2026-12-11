@@ -43,6 +43,13 @@ work) · **needs your OK** · **on ice**.
 
 ## Caught while paused (7 Dec on; the owner's words)
 
+**Count, 12 Dec**: the section has 123 numbered items. 29 of them (23.6%) were re-read against the code on 12 Dec and carry a
+"**Checked 12 Dec**" line: 1, 7, 9, 11, 12, 13, 17, 34, 50, 54 to 57, 60 to 71, 78, 98, 110, 122. The other 94 (76.4%) were not
+re-read that day; they carry the done, cut or waiting note they had. Of the 29: built 19 (65.5%), partly built 8 (27.6%: 9, 11, 13, 34, 50, 55, 78, 98),
+not built 2 (6.9%: 7, 17). Still queued with a first step 12 (41.4% of the 29, 9.8% of all 123: 1, 7, 11, 50, 55, 62, 63, 65, 68, 69, 78, 98);
+waiting on one answer from the owner 3 (13, 17, 34); no step queued 14. Most "built" items were read in the code only and
+have not been seen in the running app.
+
 1. The install window (the .dmg, beta.230): "tacky and spacing is fucked up". Seen: the content sits in the left two
    thirds with a wide empty right side; the title, icons and "Then open it from your Applications folder" are not
    centred on one axis; the red ribbon labels under each icon and the "INSTALL" side label with its rule read as
@@ -54,6 +61,9 @@ work) · **needs your OK** · **on ice**.
    line x = 330; the red margin rule, "INSTALL", "HALIGTREE" and the red tape slips are gone (a plain taupe plate under
    each Finder name stays, so black or white names both read). build/dmg/render.mjs, electron-builder.yml. Not seen in a
    real Finder (no .dmg built this round): check the window's size in the next build.
+   **Checked 12 Dec**: built in the source, never seen in a real Finder. The picture build/dmg/background.png is 660 x 360 (the @2x is 1320 x 720)
+   and electron-builder.yml:123-130 asks for the same window (commit ba13bef93). No .dmg has been built since beta.231 (there is no dist folder),
+   so the window's real size is still unseen. Queued: the next `npm run build:mac`, then open the .dmg and read its window beside the picture.
 
 2. Quick capture's screenshot (the camera's "screen" and "area" picks): "it makes no sense that after using [it] to take
    a screen shot, the cursor is put behind the newly add image, meaning you are always adding backwards". The cursor
@@ -117,6 +127,10 @@ work) · **needs your OK** · **on ice**.
    the first line alone, is told only that a quote is "words someone else said or wrote", is never told "I" is the
    writer, and never sees the bullets under the line or that it came from Ghostty, so "i want to be the context
    machine ..." reads to a small model like something a person said.
+   **Checked 12 Dec**: not built. src/main/write.ts:158-160 (`ai:kind`) still gives the model the first line alone and still lets it answer
+   "quote"; the line still shows as "Hal AI's guess" (will-do.tsx:145). Queued, on the pick written above (the wording's own signs only): first step,
+   take "quote" out of the model's choices at write.ts:158 and out of the answer at write.ts:160, then a probe feeds "i want to be the context
+   machine ..." and expects a note, with a real quote (quotation marks, "said", "- name") still read as a quote by the wording's rules.
 
 8. "need to create a haligtree docs page and integrate it into the website" (the owner, 7 Dec). A help and guide section
    for people who use the app, part of the landing site (its own repo; the site's Apple-style rules and RETAKE.md apply:
@@ -146,6 +160,9 @@ work) · **needs your OK** · **on ice**.
    has a switch (`aboutYou`, on). The mood patterns are the digest's existing "How the days felt" page. Not built: a
    mood-by-topic insight ("which topics lift you"); it needs a model reading topics, which the owner's rule keeps to Apple
    Intelligence on this Mac.
+   **Checked 12 Dec**: built, in part. The digest page "What you keep returning to" is in wrap-story.tsx (kind `about`, line 371 and the page near 2003),
+   counted in src/main/wrap-book.ts:257 `aboutYou`, with the Settings switch at settings-view.tsx:1468 (commit c3ddbca42); the mood pattern is the existing
+   "How the days felt" page. Not built: the mood-by-topic insight (it needs the Mac's model reading topics). Nothing queued until the owner asks for it.
 
 10. "i think i need to run the choreography skill on the dyno jump animation - it moves awkwardly sometimes" (the owner,
     7 Dec). The dinosaur progress bar style (src/renderer/src/components/haligtree/progress-bar.tsx, its run in
@@ -168,6 +185,9 @@ work) · **needs your OK** · **on ice**.
     NOT run on the real logs (6.5 GB, the Mac was at load 100 to 270): run it once on a quiet Mac. `docs/product/how-i-understand.md`
     turns the confusions already on the Mistakes page into how Haligtree words things (a table of what confused you, what landed, and
     the rule for hints, counts and labels).
+    **Checked 12 Dec**: the smallest version is built, never run on the real logs. scripts/mine-confusion.mjs (72 lines, read-only, local) and
+    docs/product/how-i-understand.md (29 lines) exist (commit 8325f72ae). Queued: run `node scripts/mine-confusion.mjs --out digest.md` once on a quiet Mac,
+    then add what repeats to how-i-understand.md.
 
 12. "stricter, site blocking for sessions ... e.g whitelist mode. where i can e.g just choose wikipedia and google home page
     (for search results and a.i summaries) but blocks out everything else; also a version that blocks, sets a session
@@ -181,6 +201,9 @@ work) · **needs your OK** · **on ice**.
     this Mac's own pages (the block page) are never blocked. "Work hours": days of the week and a from and to time; through them the same
     blocking runs with no session started (a night shift past midnight works). Logic in `src/main/site-hosts.ts` (`blockedSite` with `ONLY`,
     `hoursEnd`), read by `site-block.ts`; `test/site-allow-only.test.ts` written, not run (the lead runs it). Restart the dev app: main process.
+    **Checked 12 Dec**: built, both halves. Settings has "Only allow some sites" and "Work hours" (settings-view.tsx:2948 and 2955), the logic is
+    `ONLY` and `hoursEnd` in src/main/site-hosts.ts:130 and :140, read by site-block.ts:433 (commit 8325f72ae). test/site-allow-only.test.ts exists and
+    has not been run by anyone yet; the lead's batch runs it. Not seen blocking in a real browser.
 
 13. "why does the app crash now, when i try to switch to the sandbox" (the owner, 7 Dec, beta.231). Cause read from
     ~/Library/Logs/Haligtree/main-errors.log, 03:38 and 03:40: "Uncaught exception, Error: database is not open, at
@@ -206,6 +229,10 @@ work) · **needs your OK** · **on ice**.
     and main-errors.log has no "database is not open" after 7 Dec. Every napi callback that outlives a run (services,
     glass scroll, force, in-use, spotlight) already has an env cleanup hook. If it happens again, send the newest file in
     ~/Library/Logs/DiagnosticReports and the dev terminal's last 30 lines.
+    **Checked 12 Dec**: the two causes found are fixed, the reported crash is not reproduced. Guard in src/main/index.ts:497-501 (`wearIcon` does nothing
+    once the book is shut, commit 186edb45a); `atomically` joins a write already open, src/main/captures.ts:245 (commit 8d4ddd3e6). No crash report and
+    no "database is not open" since 7 Dec. Waiting on the owner: if it crashes again, the newest file in ~/Library/Logs/DiagnosticReports and the
+    dev terminal's last 30 lines.
 
 14. "notice something?" (the owner, 7 Dec, two screenshots in the lightsaber style: Home's goal bars, each a blade with its
     hilt, and Home's "22 cards left in Review" card, a bare blue blade with no hilt). Cause: the Review card's bar
@@ -292,6 +319,8 @@ work) · **needs your OK** · **on ice**.
     Still open 9 Dec: which of the two is wrong (the white shapes round the figure, or that it does not move) is the
     owner's to say; nothing was changed.
     **10 Dec (h3), nothing changed:** best reading of "its a gif": it is a GIF, so it should move and its see-through colour should show the page, not white. Not reproduced (no screenshot survives; the code keeps a GIF whole and never makes a still of it). Still the owner's to say which of the two they see.
+    **Checked 12 Dec**: not built, and nothing can be until the owner answers. The code keeps a GIF whole and moving (lib/small-picture.ts:3), so a still
+    frame is not the cause. The one question: in that note, is the fault the white shapes round the figure, or that it does not move?
 
 18. "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
     Favorites, Recent and Tags folded). Not yet found. The page rows and section headings do have their menus in the code
@@ -496,6 +525,9 @@ work) · **needs your OK** · **on ice**.
     set the scroll by hand under the smooth scrolling, which carried the new section on to where the old one was going
     (Settings and What Haligtree can do now jump through it).
     **10 Dec (h3), nothing changed:** best reading: the "snap" is the app's overscroll spring at the foot (the page stretches past its end and springs back). Notes still scroll through Lenis (ui.tsx useSmoothScroll); no new evidence of a step back, so no change.
+    **Checked 12 Dec**: partly built. The one real fault found is fixed (a section picked mid-glide, commit 50c0503f5; the overscroll probe's Settings part
+    pushes to the foot, 758113c30, qa/overscroll-together.mjs). The owner's own "snap up at the foot" was never reproduced, and nothing was changed for it.
+    The one question: is the "snap" the page stretching past its foot and springing back, or a jump in the content itself?
 
 35. Two sidebars in the writing-focused look (the owner, 7 Dec, 19:30, three shots: the sidebar's tree with
     agentic-work's seven notes, and beside it the folder's list pane with the same seven): "under the notes focused
@@ -661,6 +693,10 @@ work) · **needs your OK** · **on ice**.
     (~/Library/Logs/Haligtree/freeze-main-window-2026-12-08T02-25-18-021Z.txt, 04:25). Read: its long frame was
     5.8 s with 8 ms of work, and main's worst pause 154 s, so the Mac was most likely asleep, not the app stuck; no
     fix unless it comes back while awake.
+    **Checked 12 Dec**: logging only, cause not found. src/renderer/src/main.tsx:100-104 now logs where an uncaught error was thrown (commit fa2567d04).
+    ~/Library/Logs/Haligtree/main-errors.log holds seven "Position N out of range" lines (lines 12147-12165, all 7 Dec) and no "thrown at:" line yet, so
+    the error has not been caught since the logging went in. Queued: the next time it comes, the "Uncaught, thrown at:" line names the editor; then clamp
+    the place there and add the shorten-a-note-and-return probe.
 
 51. Sources are kept as a site name, not the address (the owner, 8 Dec, 14:07 and 16:11: "it seems you save domains and
     not also the url so i cant go back to exactly where i captured"; reddit was one example, the note is general). In
@@ -689,12 +725,18 @@ work) · **needs your OK** · **on ice**.
 54. A quote from a video keeps the moment (the owner, 8 Dec: "yes, if possible"). Kept over a YouTube page, the saved
     address carries the time it was at (?t=), so opening it lands where the words were said. Other players too where
     their page says the time.
+    **Checked 12 Dec**: built, one part unproven. src/main/page-address.ts (`momentIn`, `withMoment`, `exactAddress`) puts `?t=` on YouTube, Vimeo and Twitch
+    addresses; quick capture uses it at App.tsx:809 (commits 9e1cbd5d0, 7dd562d56). Never run against a real browser: it needs the browser's "Allow JavaScript
+    from Apple Events" switch, which Settings (the "Keep the words you had picked" line) now explains.
 
 55. Who said it and Where from offered from the page, and used in the Digest and statistics (the owner, 8 Dec: "yes" to
     both). On saving a quote: a quiet chip with what the page states ("Sol Hyde · Exposing How Digital Nomads…" from
     YouTube's channel and title), one click to take it, never filled by itself (today box:said-from finds nothing on
     YouTube). Later: the Digest and statistics surprise with where lines came from ("You kept 4 quotes from Sol Hyde
     this month", "YouTube gave you more lines than books did"), only from sources really kept.
+    **Checked 12 Dec**: half built. Built: the quiet "Who said it" and "Where from" chip for YouTube and Vimeo (App.tsx:951 `box:said-from`,
+    src/main/page-said.ts:76-109 oEmbed) and the digest line "You kept N quotes from X" (wrap-story.tsx:1339, from wrap-book.ts `keptFrom`). Not built: the
+    statistics line (`keptFrom` is read nowhere but the digest). Queued: first step, add the same line to the statistics page from `keptFrom`.
 
 56. Wrapped: the pages the audience would love (the owner, 8 Dec: "add to cart", from my review of a list drawn from the
     Haligtree Audience page). New pages: "The idea you kept having" (the same idea written several times, the notes
@@ -714,6 +756,10 @@ work) · **needs your OK** · **on ice**.
     The rule, decided so no owner answer is needed: only a theme's name and a count may leave the page, and only for the ones you
     tick; never a word of any note or gem, no people's names, no dates but the span's; the counts are of notes and gems that are not
     private (wrap-book.ts), so nothing private is in it even as a number.
+    **Checked 12 Dec**: built. Pages "The idea you kept having", "The note that came back most", "Things you still know" are kinds `idea`, `back`, `known`
+    in wrap-story.tsx:362-384 (commit 4c1f13730); the themes page's meeting line and the lines page leading with the line you went back to most are at
+    wrap-story.tsx:1689 and wrap-book.ts:80; "Share what I'm into" is wrap-story.tsx:1792 and lib/share-card.tsx:991 (commit d4767c098). The opens count starts
+    from the build that added `note_open_days` (haligtree.ts:6247). Read in the code only, not seen in the running app.
 
 57. Wrapped: "Your kind of curious" (the owner, 8 Dec: "i'm not against it, i like 'The Rabbit-Hole Diver'"; the book
     already gets a made title). A friendly type from what you did, worked out from counts, never AI: The Rabbit-Hole
@@ -723,6 +769,8 @@ work) · **needs your OK** · **on ice**.
     this"; the page shows only when some do.
     BUILT 11 Dec (same branch): the page, wrap-curious.ts (eight types from counts; the Rabbit-Hole Diver is a chain of notes each
     linking on, from the notes' own links). "Saved, and why" still waits on use.
+    **Checked 12 Dec**: built. src/renderer/src/components/haligtree/wrap-curious.ts (eight types from counts, "The Rabbit-Hole Diver" among them) and the digest
+    page `curious` (wrap-story.tsx:384, commit 4c1f13730). "Saved, and why" still waits on use, as written above: nothing to queue until some gem has a "Why I kept this".
 
 58. Journal moods, seen for real (the owner, 8 Dec: "add to list because ive never seen it because sandbox probably does
     not use journal option yet, and make sure that things are actually generated by macos. i dont want your
@@ -756,6 +804,8 @@ work) · **needs your OK** · **on ice**.
     you turn back; never a jump (wrap-music.ts).
     BUILT 11 Dec (same branch): 8 dB down over 3 s on the page that asks for your one goal ("next"), back up over 3 s when you
     turn away; only where that page exists (a digest of a span already past has no goal page and no dip).
+    **Checked 12 Dec**: built. The thinking page's level is 8 dB under the digest's own, reached over 3 s, and comes back when you turn away
+    (components/haligtree/wrap-music.ts:37 and :61, commit 4c1f13730).
 
 61. Wrapped shows the song playing (the owner, 8 Dec: "lets subtly display the current playing song somewhere, maybe even
     a music icon circle button on the top right of the page and when hovered it shows a marquee of the song name -
@@ -766,6 +816,8 @@ work) · **needs your OK** · **on ice**.
     BUILT 11 Dec (same branch): wrap-song.tsx, the round button in the card's top right; the foot's speaker is gone (the bar's
     goes), so the button is the one switch (the `wrapMusic` setting). The piece's name opens beside it when pointed at, and by
     itself for 4 s when a piece leads into the next.
+    **Checked 12 Dec**: built. components/haligtree/wrap-song.tsx draws the round button at the card's top right with the name as a Marquee (line 62), a click
+    mutes through the one `wrapMusic` setting (wrap-music.ts:219-251, settings-view.tsx:1139); the foot's speaker is gone (commit 4c1f13730).
 
 62. A book from its barcode (the owner, 8 Dec: "add to list"). A photo of a book's back, or the iPhone's camera: Vision
     reads the ISBN (the only missing piece) and the existing lookup (main/cite.ts, Open Library) fills in the title,
@@ -775,6 +827,8 @@ work) · **needs your OK** · **on ice**.
     photo held upside down reads the same; a code that is not a book's, a book the lookup does not know, and a picture
     with no code each say so and keep nothing. No cover is kept (the publishers' covers are not ours to ship).
     NOT seen with a real iPhone.
+    **Checked 12 Dec**: built, Mac only, not seen with a real iPhone. Sources › New has "From a photo of its barcode…" and "From its barcode, with your iPhone…"
+    (source-page.tsx:1141-1142, commit 104c13623), filled in by the existing Open Library lookup. Queued: one look with a real iPhone and a real book.
 
 63. Where you wrote it (the owner, 8 Dec: "add to list"). A place on each Journal entry, as Day One keeps one; off until
     turned on, the Mac's own location asked for only then.
@@ -784,6 +838,8 @@ work) · **needs your OK** · **on ice**.
     to forget it. The location entitlement and usage text are in build/entitlements.mac.plist and electron-builder.yml.
     NOT exercised: the macOS permission box itself (it would appear on the owner's screen); only `where --status` was run
     ("not-determined"). Look at it once by hand before shipping.
+    **Checked 12 Dec**: built, Mac only, the permission box never shown. Settings › In the Journal › "Where you wrote it" (settings-view.tsx:1464, off to start),
+    native/where.swift, resources/where (commit c3ddbca42); it survived the weather removal of 11 Dec. Queued: turn it on once by hand and read the Mac's own box.
 
 64. The Mac's own dictionary, offline (the owner, 8 Dec: "yes"). Word lookups (word-define.tsx) use macOS's built-in
     dictionary and thesaurus, instant and with no connection, instead of api.dictionaryapi.dev.
@@ -792,6 +848,8 @@ work) · **needs your OK** · **on ice**.
     native/build-thesaurus.sh to resources/thesaurus), reads a "Like: contented, cheerful, merry" line under the meaning
     (word-define.tsx; main/mac-thesaurus.ts). It uses Dictionary Services' own list of dictionaries, which Apple does not
     document: a Mac without the Thesaurus downloaded, or a future macOS without those calls, simply shows no line.
+    **Checked 12 Dec**: built. The Dictionary half was already the Mac's own first; the Thesaurus "Like:" line is word-define.tsx:342, native/thesaurus.swift,
+    resources/thesaurus, src/main/mac-thesaurus.ts (commit ee0d6b0c4). A Mac without the Thesaurus downloaded shows no line, by design. To see in the next build.
 
 65. Touch ID for private notes (the owner, 8 Dec: "add to list"). Private notes open only after the fingerprint (or the
     Mac's password); nothing locks them today.
@@ -801,10 +859,15 @@ work) · **needs your OK** · **on ice**.
     shut. Open until the screen locks, the Mac sleeps or Haligtree quits. Not gated: the Reader, previews and search results
     still show private notes blurred as before. The Mac's real box was never shown in testing (only `unlock --status`);
     look at it once by hand. qa/mac-extras.mjs walks it with a stand-in.
+    **Checked 12 Dec**: built, Mac only, the Mac's own Touch ID box never shown. Settings "Lock private notes" (settings-view.tsx:794, off to start),
+    components/haligtree/private-gate.tsx, lib/apart.tsx:241, src/main/private-lock.ts, native/unlock.swift (commit ee0d6b0c4). Previews, search and the Reader still show
+    private notes blurred, as written above. Queued: one look at the real Touch ID box by hand.
 
 66. Links that land on the exact sentence (the owner, 8 Dec: "add to list"). With the words you had picked kept
     (Settings' "Keep the words you had picked"), the saved page address gets #:~:text=those words, so opening it
     scrolls to and lights the sentence in Dia, Chrome, Arc and Safari. Pairs with item 51.
+    **Checked 12 Dec**: built. `withWords` in src/main/page-address.ts:87 adds `#:~:text=` (first and last five words of a long pick), used by `exactAddress`
+    at App.tsx:809 under Settings' "Keep the words you had picked" (commits 9e1cbd5d0, 7dd562d56). Not opened in a real Dia, Chrome, Arc or Safari.
 
 67. Mood of writing on any Mac (the owner, 8 Dec: "add to list"). Day moods (item 58) need Apple Intelligence's model;
     macOS's Natural Language framework also scores a passage from negative to positive on every Mac, offline (no
@@ -814,12 +877,17 @@ work) · **needs your OK** · **on ice**.
     sentence, gently (a clear lean is needed to call a day low or bright); the panel says "Your Mac's read", Hal AI reads
     it again once it is there, and your own dot always wins. Journal days only: a note or quote has no mood on screen, so
     nothing was added for passages.
+    **Checked 12 Dec**: built for Journal days only. src/main/day-moods.ts:102 reads the day with the Natural Language scorer (`sentiments`, src/main/understand.ts)
+    when Apple Intelligence is absent, and mood.tsx:26 says "Your Mac's read" (commit 104c13623). Not built, on purpose: a mood for a single note or quote (nothing on screen would
+    show it).
 
 68. Scanning from your iPhone (the owner, 8 Dec: "add to list"). Right-click in a note: "Take Photo" or "Scan Documents"
     with the iPhone (Continuity Camera), and the page lands in the note, its words read by the app's Live Text.
     **Built 11 Dec (h11), Mac only:** a note's block menu has "From your iPhone…" (Continuity Camera's own "Import from
     iPhone or iPad"); the picture lands in the note as an app-kept image and its words come from Live Text. NOT seen with a
     real iPhone (none to hand): look at it once by hand with a phone nearby.
+    **Checked 12 Dec**: built, Mac only, not seen with a real iPhone. The note's block menu has "From your iPhone…" (turn-into/block-menu.tsx:1027, Mac only),
+    the picture lands in the note and Live Text reads it (commit 104c13623). Queued: one look with a phone nearby.
 
 69. "Share › Haligtree" (the owner, 8 Dec: "add to list"). A Share menu entry in Safari, Dia and most apps, which passes
     the exact page address with the words: fixes item 51 at the source, and may replace the broken "Send to
@@ -828,12 +896,17 @@ work) · **needs your OK** · **on ice**.
     name and picked words into a folder the app watches; a page alone becomes a link, words become a quote with their site.
     A drop folder, not a link scheme, so a web page can never fill the Inbox. NOT seen in a real Share sheet (it would open
     on the owner's screen): look at it once in Safari from /Applications. Item 47's old "Send to Haligtree" is untouched.
+    **Checked 12 Dec**: built, Mac only, never opened in a real Share sheet. native/share and build/share/HaligtreeShare.appex are in the repo, packed into the app by
+    electron-builder.yml:112-113, and src/main/share.ts (`registerShare`, called at index.ts:6056) turns the dropped page into a link or a quote (commit 104c13623).
+    Queued: open Safari from /Applications, share a page and some picked words, read the Inbox.
 
 70. A Dock badge (the owner, 8 Dec: "cards or tasks"). One number on the Dock icon; cards due by default, tasks due today
     as the other choice in Settings, or off.
     **Built 11 Dec (helper h10), to see in the next build.** Settings › Appearance › "Dock number" (Mac only): Cards due (to
     start), Tasks due today (the sidebar's Today count, sent by the main window), No number; gone at zero; 10,000 reads
     "10k". main/index.ts `wearBadge`.
+    **Checked 12 Dec**: built, Mac only. Settings › Appearance › "Dock number" (settings-view.tsx:774) with cards due, tasks due today or none, and
+    `wearBadge` (src/main/index.ts:5738), which shows no badge at zero (commit ee0d6b0c4). To see in the next build.
 
 71. A message to future you, by paper plane (the owner, 8 Dec: "beautiful, add to list, and keep all the context, while
     we can't copy the code, i want the plane to look exactly the same"). The reference: Aceternity UI's "Paper Plane
@@ -856,6 +929,9 @@ work) · **needs your OK** · **on ice**.
     next digest of the same kind comes out. Decided: the card holds 280 letters (one side of a postcard); a fresh start keeps postcards
     (they are your words, not stats); "put away" hides one from Home, it stays in the table. Probe: qa/future-letter.mjs.
     NOT BUILT: a page to read put-away postcards again; the plane has no sound of its own beyond the fold and the post's.
+    **Checked 12 Dec**: built, and on main (the "not yet merged" above is out of date). Commit d4767c098: components/haligtree/postcard.tsx,
+    home-letter.tsx, main/future-notes.ts, the last digest page (wrap-story.tsx FutureLetter), qa/future-letter.mjs. Not built, as written above: a page to read put-away
+    postcards again, and a sound for the plane. Whether the plane looks exactly like Aceternity's is the owner's to judge.
 
 72. Every feature written down, and a docs page on the site (the owner, 8 Dec: "making sure that all this is added to the
     how haligtree works, im afraid there are quite a few features that are buried into the app and ive forgotten they
@@ -912,6 +988,9 @@ work) · **needs your OK** · **on ice**.
     a bookmark, light and dark, and sweep the PDF's other floating pills (page number, ↑ to top) for the same.
     **Fixed 10 Dec (h3), not seen in frames:** the out-of-sight pill (pdf/ribbon.tsx) was shown on its first measure; opening a book moves the pages' box and the desk beside them for a few frames, so it showed and moved. It is now shown only once its place has held for 160 ms (`data-ready`), then fades in where it stays. A frame read of a real PDF opening with a ribbon was not made (no PDF with a ribbon in the sandbox), so the lead should look at one. The other pills in the reader (page, ↑ top) were not changed.
     **h8, 11 Dec:** the 160 ms timer is gone. The cause, seen in frames (page 1 a different size from the rest): a sheet is first drawn as a copy of page 1's size, and the pill is placed beside the sheet you are on, so when that sheet is drawn at its own size the pill's place moved (950 px to 908 px in 50 ms). A sheet now carries `data-own` once drawn at its own size, the reader gives the ribbon no desk until then, and the pill fades in only then (`ribbon.tsx`, `pdf-pages.tsx`, `pdf-reader.tsx`). Frames read light and dark: one place from the first visible frame to the last. The page pill and the up-to-top pill were not looked at.
+    **Checked 12 Dec**: built for the bookmark pill, not for its siblings. ribbon.tsx:344-352 shows the pill only once its sheet carries `data-own`
+    (pdf-pages.tsx:931, commit 06f6939e8); frames read light and dark by h8. The sweep the owner's words ask for (the page pill and the up-to-top pill) was not looked at.
+    Queued: read 50 ms frames of the page pill and the up-to-top pill opening a book.
 
 79. "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
     Files › Reading's "Continue reading", and Home's: once the row turns into the curved cover carousel, a force click on
@@ -1080,6 +1159,9 @@ work) · **needs your OK** · **on ice**.
     is ease in and out, not the old curve; pixel figures are at a 16px rem while the app's is 17px; page tabs default to
     plain; corner sizes; the theme comment); the first and `DESIGN.md`'s own drift note were fixed, the rest are listed in
     the new file. NOT built: the hidden in-app gallery that renders each part live with a screenshot, and the artifact copy.
+    **Checked 12 Dec**: half built. The written spec is docs/DESIGN-LANGUAGE.md (198 lines), pointed to from DESIGN.md:171 and AGENTS.md:27 (commit 30042613c). Not built:
+    the hidden in-app page that draws each real part, and the artifact copy for the owner (a grep for a design-language or gallery page in src finds none).
+    Queued: first step, one hidden page that renders the parts DESIGN-LANGUAGE.md names (button, close button, tabs, chips, switch, field, menus, islands), then the artifact.
 
 99. Hunt down every bug like the three of 9 Dec (the owner: "we need to hunt down all such and similar bugs"). Fixed
     9 Dec: Upcoming stopped scrolling with its last task under the floating tab bar (the fit check counted the covered
@@ -1177,6 +1259,8 @@ work) · **needs your OK** · **on ice**.
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
     **h8, 11 Dec:** the blurred background is gone. The pictures found in its notes are a row under the tag's head: the first 4 with their note's name, then a last tile that only says “+N” (all of them when there are five or fewer); a tile opens its note; it scrolls away with the page so the held band stays one line tall (`tag-read.tsx TagPictures`). Decided: 4 pictures plus the +N tile as the fifth.
+     **Checked 12 Dec**: built. src/renderer/src/components/haligtree/tag-read.tsx:645-670 `TagPictures`: the first 4 pictures with their note's name and a "+N" tile
+     (all of them when five or fewer); no blurred background is left in that file (commit 06f6939e8). Read in the code only, not seen in the running app.
 
 120. **Done 10 Dec.** A clean test baseline before any new feature (the owner, 9 Dec: "ok, queue that for after you are
     done then", "carry on that way", "take the wheel"). All 466 probes ran on main: 299 pass, 167 (36%) fail for real. Four
@@ -1206,6 +1290,8 @@ work) · **needs your OK** · **on ice**.
 
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.
+     **Checked 12 Dec**: built. The two generic fallbacks now say "That did not go through: <cause>" (ui.tsx:1936, main.tsx:90); "Not saved" is left only where the caller
+     knows it was a save (App.tsx:2228, practice-now.tsx:53, nudge-card.tsx:147 and :379) (commit 06f6939e8).
 
 111. **Done 9 Dec** (qa/large-size-fit.mjs 7/7, frames read): a tab's least width is measured from its own name, and the ✕'s room is in rem, so it grows with the app's size. The page tabs' names cut off by their close button at 150% in a 900x700 window, dark: "Hon", "Tas", "Inb"; the
     name's box 38px, the × over it. Should: the whole name, the × beside it. (shots/bug-tab-home.png)
