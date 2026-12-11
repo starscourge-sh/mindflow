@@ -83,10 +83,11 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
   const name = top ? 'Writing' : folder?.name ?? 'Folder'
   const shown = (items ?? []).filter((one) => !one.archived && one.type !== 'task')
-  // Writing's top level beside the sidebar's tree has no Pages tab: the tree already is every page and its folder, and
-  // Recent is the same pages newest-edited first, so a Pages list over them was the file system drawn twice (the owner,
-  // 11 Dec: "why file system is still duplicated", then "so you dont realise what ive been complaining about"). What it
-  // keeps is Recent, then Gems (counted whole, filed or not). A group opened from the sidebar still shows its pages.
+  // Writing's top level beside the sidebar's tree has one list of pages, not two: the tree already is every page and its
+  // folder, so a "Pages" tab and a "Recent" tab over the same notes drew the file system twice (the owner, 11 Dec: "why file
+  // system is still duplicated", then "so you dont realise what ive been complaining about"). The one list stays the real
+  // one (picking, sorting, "to sort"), every page newest edited first with its folder as a label, and is called Recent.
+  // Gems keep their tab, counted whole. A group opened from the sidebar still shows its pages.
   const everyOne = !!onlyLoose && top && !group
   const whole = useLive(() => (everyOne ? haligtree.items('nugget') : Promise.resolve(null)), null as Item[] | null, [everyOne], ['item'], 'folder:every')
   const counted = KIND_TABS.map((kind) => ({ ...kind, n: whole && kind.id === 'gems' ? whole.filter((one) => !one.archivedAt).length : shown.filter((one) => kind.types.includes(one.type)).length }))
@@ -100,7 +101,8 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   const stay = showing?.id === id ? showing.on : null
   const islands = counted.filter((one) => (one.n || one.id === stay) && !(everyOne && one.id === 'pages'))
   const recentTab = { id: 'recent' as const, label: 'Recent', types: [] as FolderKind[], n: undefined }
-  const tabs = everyOne ? [recentTab, ...islands] : [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
+  const pagesAsRecent = { ...counted.find((one) => one.id === 'pages')!, label: 'Recent' }
+  const tabs = everyOne ? [pagesAsRecent, ...islands] : [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
   // Beside the tree a note opened at Writing's top is read in its own list's page (a gem in Gems', else Pages'), never

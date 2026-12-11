@@ -82,7 +82,7 @@ try {
   check('beside the tree, Writing has no Pages tab, only Recent', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
   const filedNow = await c.v('folders:of', 'nuggets')
   const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
-  const row = await reveal(`[data-recent] button[data-row][data-id="${page}"]`)
+  const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
   await menu(row, 'Keep in folder…')
   check('"Keep in folder…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
   // Beside the row it was asked from, the window never dimmed (the gate's first rule).
@@ -105,13 +105,13 @@ try {
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
   // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
   // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
-  check('beside the tree, it stays in Writing\'s Recent, naming Thesis on its row', await until(async () => ((await h.locator(`[data-recent] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
+  check('beside the tree, it stays in Writing\'s Recent, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'nuggets'))[page]), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
   // Again, from its own row (in Pages, not necessarily first).
-  await menu(await reveal(`[data-recent] button[data-row][data-id="${page}"]`), 'Keep in folder…')
+  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), 'Keep in folder…')
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
   await wait(700)
@@ -119,7 +119,7 @@ try {
   // Recent lists it, wherever it is kept, naming its folder on its meta line.
   await h.locator('[data-folder-kinds] [aria-label^="Recent"]').click({ timeout: 1500 }).catch(() => {}) // the only tab when no gem exists
   await wait(700)
-  check('Recent lists it, naming Thesis', ((await (await reveal(`[data-recent] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
+  check('Recent lists it, naming Thesis', ((await (await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
   await shot('writing-recent')
 
   // A gem, into a new folder made from the picker's last row.
@@ -201,7 +201,7 @@ try {
   // A page kept in no folder, so it opens at Writing's top (one kept in Thesis would open on Thesis' own page).
   const filedAll = await c.v('folders:of', 'nuggets')
   const loose = (await c.v('items', 'article')).find((one) => !filedAll[one.id])?.id
-  await (await reveal(`[data-recent] button[data-row][data-id="${loose}"]`)).click()
+  await (await reveal(`[data-page="articles"] button[data-row][data-id="${loose}"]`)).click()
   await wait(1200)
   await shot('writing-open')
   const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length)

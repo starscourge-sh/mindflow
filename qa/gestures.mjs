@@ -155,8 +155,9 @@ try {
     ['Inbox, dealt with too', 'all'], ['Inbox', 'inbox'], ['Archived', 'archived'], ['Gems', 'nuggets'], ['Writing', 'articles'],
     ['Questions', 'questions'], ['Goals', 'goals'], ['Tasks', 'today'], ['Upcoming', 'upcoming'], ['Routines', 'routines'], ['Later', 'later'], ['Home', 'home']
   ]
+  // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
-  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home', emptied: id === 'inbox' })
+  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
 
   // Quick capture's lists: its Inbox, and Saved.
   await box.evaluate(() => window.api.showPrompt())
