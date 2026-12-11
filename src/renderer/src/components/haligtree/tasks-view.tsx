@@ -1364,7 +1364,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // on the tab its heading says so.
   const heldShown = heldOpen
   const onlyHeld = !open_.some((task) => !task.heldAt && (mode === 'alltasks' || homeOf(task) === home))
-  const heldGroup: [string, Task[], string?][] = !example && held.length ? [[ON_HOLD, heldShown ? held : [], 'held']] : []
+  // Maybe, found by the same typed words as every other row: a search that matches none of it leaves no "Maybe 1" folded
+  // under "Nothing matches" (the owner, 9 Dec: hunt down every list that shows something a search should have hidden).
+  const heldHere = held.filter(found)
+  const heldGroup: [string, Task[], string?][] = !example && heldHere.length ? [[ON_HOLD, heldShown ? heldHere : [], 'held']] : []
   const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task) && !(stay && doneNow(task))).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
   // Done, by when (the owner, 30 Nov: "so where does this end? ... what is the time window too?"): This week, Last
   // week, then each month, every one folded with its count and only the latest open. The last two weeks show at
@@ -1527,7 +1530,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: held.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: heldHere.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows, or at the end of the day's own tasks. A subtask being
   // written is one more subtask: under the last of its task's subtasks, where ↵ adds the next, on their tree line at
   // their indent (the owner, 8 Dec: "why does the 'subtask being added' not look like the subtasks already there?").
@@ -2584,10 +2587,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
                   // Its own menu brings every one of them back at once (the owner, 30 Nov).
-                  <RowMenu list items={[{ label: held.length === 1 ? 'Bring it back' : `Bring all back (${num(held.length)})`, hint: 'Out of “Maybe”, counted in your list again', id: 'bring-all-back', run: () => void bringAllBack(held) }]}>
+                  <RowMenu list items={[{ label: heldHere.length === 1 ? 'Bring it back' : `Bring all back (${num(heldHere.length)})`, hint: 'Out of “Maybe”, counted in your list again', id: 'bring-all-back', run: () => void bringAllBack(heldHere) }]}>
                   <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
                     {/* The words on the same edge as every heading; the fold's chevron after the count. */}
-                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(held), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer items-center gap-1 text-left">
+                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer items-center gap-1 text-left">
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                       <span className="ml-auto font-normal text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else on this tab · drag one up when you mean to do it' : 'Not counted · drag one up when you mean to do it'}</span>
@@ -2725,8 +2728,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           </Sought.Provider>
           </div>
           </Example>
-        ) : reading ? null : mode === 'today' && dayDone > 0 ? (
-          // Everything for today done: not an empty list but the end of the day's list, said as one.
+        ) : reading ? null : mode === 'today' && dayDone > 0 && !sought ? (
+          // Everything for today done: not an empty list but the end of the day's list, said as one. Not while a search is
+          // typed: words that match nothing say "Nothing matches", never "All four done" over the day's tasks.
           <Rest seed="today">
             <motion.div data-day-cleared initial={cleared ? { opacity: 0, transform: shift('translateY(8px)') } : false} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ duration: 0.3, ease: EASE, delay: 0.12 }}>
               <Empty shaped title={dayDone === 1 ? 'The one task, done' : dayDone === 2 ? 'Both done' : `All ${dayDone < WORDS.length ? WORDS[dayDone] : num(dayDone)} done`}
