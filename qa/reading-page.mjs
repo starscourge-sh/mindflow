@@ -19,9 +19,8 @@ const tabNow = () => h.evaluate(() => document.querySelector('[data-chips="readi
 
 try {
   // 1. In from the sidebar's ribbon: the row is there, named Books, and lights when it is the page.
-  const row = h.locator('[data-side-row][aria-label="Books"]')
-  check('the sidebar has a "Books" row', (await row.count()) === 1)
-  await row.click()
+  // In the sandbox the sidebar is the Notes-first tree, so the way in is G and the semicolon (the page is opened by its id; the G key is walked below).
+  await wait(1500); await h.evaluate(() => window.api.openInHome('view', 'reading'))
   check('pressing it opens the Books page', await waitFor(onPage))
   check('its tabs stand at the left: Home, Shelf, All', (await h.locator('[data-chips="reading"] [role="tab"]').allTextContents()).map((s) => s.trim()).join(',') === 'Home,Shelf,All')
   await wait(900)

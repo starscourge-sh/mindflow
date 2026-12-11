@@ -1756,6 +1756,15 @@ export function registerHaligtree(): void {
       db.prepare("update settings set value = ? where key = 'sidebarShown'").run(JSON.stringify([...shown, 'calendar']))
     db.prepare("insert or replace into settings (key, value) values ('sidebarCalendarOnce', 'true')").run()
   }
+  // The Books page arrived (the owner, 7 Dec: "including its tab in the ribbon"): a sidebar already set up shows it too, once.
+  if (!db.prepare("select 1 from settings where key = 'sidebarBooksOnce'").get()) {
+    const saved = db.prepare("select value from settings where key = 'sidebarShown'").get() as { value: string } | undefined
+    let shown: unknown = null
+    try { shown = saved && JSON.parse(saved.value) } catch { /* Unreadable: the default. */ }
+    if (Array.isArray(shown) && !shown.includes('reading'))
+      db.prepare("update settings set value = ? where key = 'sidebarShown'").run(JSON.stringify([...shown, 'reading']))
+    db.prepare("insert or replace into settings (key, value) values ('sidebarBooksOnce', 'true')").run()
+  }
   // Questions left Writing's row for a row of its own: a sidebar set up before shows it too, once, just under Writing.
   if (!db.prepare("select 1 from settings where key = 'sidebarQuestionsOnce'").get()) {
     const read = (key: string): unknown => { try { return JSON.parse((db.prepare('select value from settings where key = ?').get(key) as { value: string } | undefined)?.value ?? 'null') } catch { return null } }
