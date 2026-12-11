@@ -462,7 +462,7 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
     <div data-writer-line data-in-use={inUse || undefined} data-covered={covered || undefined} inert={!inUse} className="pointer-events-none fixed z-40 flex flex-col items-center pt-4 pb-[1.125rem] text-sm text-muted-foreground tabular-nums"
       style={{ left: column.left, width: column.width, bottom: column.foot }}>
       <BlurEdge bar hide={!inUse} />
-      <span className="relative flex items-center justify-center gap-3 transition-opacity duration-300 motion-reduce:transition-none" style={{ opacity: inUse ? 1 : 0 }}>
+      <span className="relative flex whitespace-nowrap items-center justify-center gap-3 transition-opacity duration-300 motion-reduce:transition-none" style={{ opacity: inUse ? 1 : 0 }}>
         {[
           words > 0 && <span key="words" data-writer-words className="inline-flex items-center gap-2">
             <span><Rolling text={num(words)} /> {words === 1 ? 'word' : 'words'}{aim ? ` of ${num(aim.words)}` : ''}</span>
