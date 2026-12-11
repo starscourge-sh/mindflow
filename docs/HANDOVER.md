@@ -9,6 +9,24 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 3. `docs/product/work-waiting.md`: everything queued, split into what any agent can take and what needs Claude or the owner. Start with its "Any agent" list.
 4. `playbook/handbook/3-check.md`: the gate every change passes before it is called done.
 
+## Lead, 11 Dec (late: foot snap, numbered room, tips that glide, gather label)
+
+- A note's foot no longer snaps up on the first scroll of a short note: the 56px spacer that `home.tsx` `roomOnWheel`
+  added on the first wheel is switched off for the note editor (`data-new-room="no"` in `haligtree-editor.tsx`).
+- The room under a short note is now five numbered lines (the owner: "im still not seeing the minimul line change").
+  `extensions/line-numbers.ts` `emptyRoom()` adds phantom marks up to `LEAST_LINES = 5`; nothing empty is saved. Not on
+  canvas pages, long notes or a note with a foot band.
+- **Rule (owner, 11 Dec): a popover that breaks the line looks cheap.** Every tip's words stay on one line at a set width
+  and glide to their end (`Marquee` with `tip`, in `components/ui/kbd.tsx` `TipText`): they start at once and the pointer
+  never freezes them. Word definitions (`term.tsx`) and the read-from tip (`App.tsx`) do the same. Still to sweep: the
+  tips in `hint-card.tsx`, `selection-actions.tsx`, `button.tsx`, `note-size.tsx` and the note-preview hover card.
+- The folder menu says “Gather a tag into “<folder>”…” (the owner: "gather to where?"). The Share card has a demo in
+  `power-demos.tsx`. The iPhone toast pluralises ("Added 1 page from your iPhone").
+- Open question for the owner: Vim `J` on a line with a soft break joins after the whole line (`vim-mode.ts` `joinLines`).
+  Proposed: count each row after a soft break as its own line. Not changed until they say.
+- Not looked at by eye yet: the mood panel, the Post page and Home letter in the dark look, the Share sheet and the
+  iPhone scan on real devices. macOS 11 and 12 Intel Macs lose barcode, mood and Share (the local toolchain).
+
 ## State on 10 Dec 2026 (the clean test baseline is done: item 120)
 
 - The only gate is the standing set: `qa/standing.txt`, 42 probes, one per main journey (a first-timer, an everyday user,

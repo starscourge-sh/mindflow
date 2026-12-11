@@ -231,7 +231,8 @@ work) · **needs your OK** · **on ice**.
        **Room done 7 Dec** (the owner: "add the minimum line change now"): every page with a writing hint under its title
        (a gem's, a word's, any "What you make of it" page, extensions/body-hint.ts `mf-canvas`) now has the same room as
        a note, the hint line and four more; a click in it writes on line 2. This undoes the 2 Dec rule that left gem
-       pages out ("a gem page should read as one card"). Still open: the empty lines are room, not numbered lines.
+       pages out ("a gem page should read as one card"). **Numbered 11 Dec**: a short note now shows numbered lines up
+       to five (`line-numbers.ts` `emptyRoom`); the footer no longer snaps up on the first scroll.
     e. The slash menu's "Three columns" ("side by side") and "Cards in a row" ("side by side, each a card"): "what exactly
        is the difference here". The only difference is that each column of "Cards in a row" sits in a quiet card of its
        own (columns.ts); the two lines don't say so. Fold into one ("Columns", with a "Cards" choice on the row's own
