@@ -51,7 +51,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-110 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 110 pass every code check; 0 are flagged in the last column.
+111 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 111 pass every code check; 0 are flagged in the last column.
 
 ### Writing (17)
 
@@ -77,7 +77,7 @@ A note is more than a page of text.
 | Faces framed `faces` | Wherever a picture is cut to a circle or a square, your Mac centres the cut on the face in it. | Give a person a photo: their round face is centred on them. |  |  | wired |
 | Obsidian embeds come with it `embeds` | Paste a note with ![[picture.png]] in it, and the pictures and files it points to come in too. | Paste a note with ![[a picture]] into any page. |  |  | wired |
 
-### Catching (12)
+### Catching (13)
 
 Quick capture does more than keep words, and the notes you already have come in whole.
 
@@ -86,6 +86,7 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Quick capture, from any app `box` | One key opens quick capture over whatever you are doing, and ⌘↵ puts it away, noting the app you were in. | Write anything and press ⌘↵. | ⌘. |  | wired |
 | Collect what I copy `collect` | Turn it on, and everything you copy in any app goes into one note until you turn it off. | Press ⌃⌥⌘C, copy a few things in any app, then press ⌃⌥⌘C again. | ⌃⌥⌘C |  | wired |
 | Send to Haligtree, from any app `services` | Pick words in any app, right-click and choose “Send to Haligtree” to keep them as a quote, with where they came from. | Pick some words in Safari, right-click them, and choose “Services”, then “Send to Haligtree”. |  |  | wired |
+| Share to Haligtree, from Safari, Dia and most apps `share` | Share a page, or words picked on it, to Haligtree: it keeps the page’s exact address and name, as a quote or a link. | In Safari or Dia, open a page, click the Share button and choose “Haligtree”. (Mac only. If it is not listed, turn it on in System Settings, Extensions, Sharing.) |  |  | wired |
 | Record a call or lecture `calls` | Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac. | Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”. | ⌃⌥⌘M |  | wired |
 | Letters to future you `letter` | Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back in the Journal. | Type Will I still want the farm? @1y and press ⌘↵. | ⌘. |  | wired |
 | The idea that keeps coming back `comingback` | Catch the same thought three times, in much the same words, and Haligtree puts it in front of you. | Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks. |  |  | wired |
