@@ -8,6 +8,8 @@ import { FlagTriangleRight } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, type Recent } from '@/lib/haligtree'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
+import { SKY_WORD, SkyMark } from './sky'
+import type { DaySky } from '../../../../main/sky'
 import { findCaptures, follow } from '@/lib/capture-links'
 import { MARK_COLORS, MARK_ICONS, countdown, inkOf, markDay, marks, nextOf, onDay, openMark, useMilestones, type Milestone } from '@/lib/milestones'
 import { Button } from '@/components/ui/button'
@@ -316,6 +318,9 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
   // Each day's mood (main/day-moods.ts), a small dot by its date: the day's own cell, never a second strip of days.
   const moods = useLive(() => call<Mood[]>('mood:span', days[0], days[days.length - 1]), [] as Mood[], [days[0], days[days.length - 1]])
   const moodOn = new Map(moods.map((one) => [one.day, one]))
+  // Each day's weather (main/day-sky.ts), drawn small in the corner of a Calendar day: yours, else the first a capture kept.
+  const skies = useLive(() => (calendar ? call<DaySky[]>('sky:span', days[0], days[days.length - 1]) : Promise.resolve([] as DaySky[])), [] as DaySky[], [calendar, days[0], days[days.length - 1]], ['capture'])
+  const skyOn = new Map(skies.map((one) => [one.day, one]))
   return (
     <div role="grid" aria-label={label} className="select-none">
       {/* A month is the Calendar's month (month-plan.tsx): fine lines, "Wk" and its numbers, "Mon" to "Sun". Two month
@@ -340,6 +345,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
           const due = calendar && day === today ? (load[0] ?? 0) : 0
           const page = calendar && pages.has(day)
           const mood = moodOn.get(day)
+          const sky = skyOn.get(day)
           // A calendar day: reviews done tint it, a marked day rings it; elsewhere a mark tints it, as before. Every day
           // has its cell, quiet when empty and today's stronger, so the row reads as one even strip: with a box only on
           // the day something was kept, the other days were bare numbers and the row looked broken (the user's "when
@@ -360,6 +366,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             page && 'a page written',
             reviews && `${plural(reviews, 'review')} done`,
             due && `${plural(due, 'card')} due`,
+            sky && `${SKY_WORD[sky.sky]}${sky.own ? ', set by you' : ''}`,
             mood && `felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? ` (${mood.word})` : ''}${mood.own ? ', set by you' : ', as Hal AI read it'}`
           ].filter(Boolean)
           // Each new week starts with its number, as in the Calendar's month.
@@ -402,6 +409,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   <>
                     {exams.length > 0 && <DayFlags marks={exams} named className="max-w-full" />}
                     {own.length > 0 && <span className="max-w-full truncate text-[0.6875rem] leading-tight font-medium" style={{ color: inkOf(own[0]) }}>{own[0].icon ? `${own[0].icon} ` : ''}{own[0].title}</span>}
+                    {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="absolute top-1.5 right-1.5 grid"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
                     {page && <span data-page-dot aria-hidden className="absolute bottom-1.5 left-1.5 size-[5px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
                   </>
                 ) : <DayFlags marks={here} named className="max-w-full" />}
@@ -413,7 +421,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
         {/* The last week filled out to its Sunday, so the lines close round it. */}
         {calendar && Array.from({ length: (7 - ((lead + days.length) % 7)) % 7 }, (_, at) => <span key={`tail-${at}`} data-day-out className="bg-background" />)}
       </div>
-      {calendar && <CalendarKey />}
+      {calendar && <CalendarKey weather={skies.length > 0} />}
       {/* The mood dots' key, only once a day here has one. */}
       {moods.length > 0 && (
         <div data-mood-key className="list-ink mt-2 flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
@@ -427,7 +435,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
 }
 
 /** What the month's marks mean, small, under the days: loose words, so on the word edge, in from the days' box edge. */
-function CalendarKey(): React.JSX.Element {
+function CalendarKey({ weather }: { weather: boolean }): React.JSX.Element {
   const item = 'flex items-center gap-1.5'
   return (
     <div data-month-legend className="list-ink mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-muted-foreground">
@@ -436,6 +444,7 @@ function CalendarKey(): React.JSX.Element {
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)' }} />A marked day</span>
       <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-[var(--tt-brand-color-400)]" fill="currentColor" />An exam</span>
       <span className={item}><span aria-hidden className="font-medium text-foreground">N cards</span>Due for review, on today</span>
+      {weather && <span className={item}><SkyMark sky="sun" size={12} />The day’s weather, from a capture or set by you</span>}
       <span>Click a day to open it</span>
     </div>
   )

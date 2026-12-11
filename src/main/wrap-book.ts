@@ -68,6 +68,21 @@ export type WrapBook = {
   nights: { well: { day: string; text: string }[]; learned: { day: string; text: string }[] }
   /** The season's habits ticked in the span, most ticked first: each with the days it was ticked (journal.ts habit_days). */
   habits: { name: string; days: string[] }[]
+  /** What your own journal and tasks show about you over time (work list 9), counted on this Mac; null when turned off or nothing to say. */
+  about: AboutYou | null
+}
+
+/**
+ * Patterns in your own words, each counted from the entries and shown with the lines it rests on, so you can check it
+ * (the owner, 7 Dec). No diagnoses and no labels, and no model writes any of it: words counted, weeks counted, tasks counted.
+ */
+export type AboutYou = {
+  /** Words your journal came back to in three or more different weeks, with the weeks counted and a line each came from. */
+  returning: { word: string; weeks: number; days: number; line: string; day: string }[]
+  /** Words written on three or more days of the span against the tasks closed (and still open) with that word in them. */
+  doing: { word: string; wrote: number; closed: number; open: string | null; line: string; day: string }[]
+  /** The same weeks a year before against now: days written a week and words an entry; and a line from then. */
+  lastYear: { then: { days: number; perWeek: number; words: number }; now: { days: number; perWeek: number; words: number }; line: string; day: string } | null
 }
 
 const parse = (text: string | null): unknown => {
@@ -198,6 +213,90 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   }
 }
 
+/** The lines of a day's words that hold a word, as sentences (a stem of it, in any form). */
+const lineWith = (text: string, stem: string): string => {
+  const hit = text.split(/(?<=[.!?])\s+|\n+/).map((one) => withoutTags(one).trim()).filter((one) => one.length >= 20 && (one.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
+  return (hit.sort((a, b) => Math.abs(a.length - 90) - Math.abs(b.length - 90))[0] ?? '').slice(0, 180)
+}
+/** Words a journal is full of without being about them ("Read: chapter 15", "Glad of: the answer"): never a theme you keep returning to. */
+const FILLER = new Set(['chapter', 'chapters', 'answer', 'answers', 'lecture', 'lectures', 'lecturer', 'before', 'early', 'later', 'started', 'finished', 'finish', 'began', 'begin', 'again', 'together', 'people', 'person', 'always', 'enough', 'actually', 'which', 'learnt', 'learned', 'wrote', 'writing', 'reading', 'coffee', 'minute', 'minutes', 'hour', 'hours'])
+/** The words of a text worth counting: five letters or more, not the common words, the filler nor the app's own. */
+const stems = (text: string, least = 5): Set<string> => {
+  const out = new Set<string>()
+  for (const raw of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    const word = raw.replace(/['’]s$/, '')
+    if (word.length < least || STOP.has(word) || TOOLING.has(word) || FILLER.has(word)) continue
+    out.add(word.length > 5 ? stemOf(word) : word)
+  }
+  return out
+}
+
+/**
+ * Patterns across your journal and your tasks (work list 9, the owner's 7 Dec shape): what you keep coming back to, what
+ * you write about against what you did, and this span against the same one a year ago. Journal days are the pages
+ * you wrote; nothing here is private beyond the journal itself, which stays on this Mac and is read by no model and no
+ * outside tool. Null when turned off in Settings, or when the book has too little to say.
+ */
+function aboutYou(from: string, to: string): AboutYou | null {
+  const db = database()
+  const on = db.prepare("select value from settings where key = 'aboutYou'").get() as { value: string } | undefined
+  if (on && JSON.parse(on.value) === false) return null
+  const pages = (db.prepare(`select day, body from day_pages where day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(to) as { day: string; body: string }[])
+    .map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
+  const inSpan = pages.filter((one) => one.day >= from)
+
+  // 1. What you keep returning to: a word in three or more different weeks of your journal, and in this span.
+  const weeksOf = new Map<string, Set<string>>()
+  const daysOf = new Map<string, string[]>()
+  for (const one of pages) {
+    const week = dayKey(dayjs(one.day).startOf('week'))
+    for (const stem of stems(one.text)) {
+      weeksOf.set(stem, (weeksOf.get(stem) ?? new Set()).add(week))
+      daysOf.set(stem, [...(daysOf.get(stem) ?? []), one.day])
+    }
+  }
+  const nowStems = new Set(inSpan.flatMap((one) => [...stems(one.text)]))
+  const returning = [...weeksOf].filter(([stem, weeks]) => weeks.size >= 3 && nowStems.has(stem))
+    .sort((a, b) => b[1].size - a[1].size || (daysOf.get(b[0])?.length ?? 0) - (daysOf.get(a[0])?.length ?? 0) || a[0].localeCompare(b[0])).slice(0, 3)
+    .flatMap(([stem, weeks]) => {
+      const days = daysOf.get(stem) ?? []
+      // The line is the latest one that holds it, so what you see is what you wrote most recently.
+      const day = [...days].reverse().find((one) => lineWith(pages.find((page) => page.day === one)?.text ?? '', stem))
+      const line = day ? lineWith(pages.find((page) => page.day === day)!.text, stem) : ''
+      const shown = pages.flatMap((page) => (page.text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
+      const word = [...new Set(shown)].sort((a, b) => shown.filter((x) => x === b).length - shown.filter((x) => x === a).length)[0] ?? stem
+      return line && day ? [{ word, weeks: weeks.size, days: days.length, line, day }] : []
+    })
+
+  // 2. What you wrote about against what you did: words on three or more journal days of the span, and the tasks closed with that word.
+  const closed = db.prepare(`select t.title, count(*) n from task_done d join tasks t on t.id = d.task_id where date(d.done_at, 'localtime') between ? and ? and t.status != 'dropped' group by t.id`).all(from, to) as { title: string; n: number }[]
+  const open = db.prepare("select title from tasks where status = 'open'").all() as { title: string }[]
+  const closedBy = new Map<string, number>()
+  for (const one of closed) for (const stem of stems(withoutTags(one.title), 4)) closedBy.set(stem, (closedBy.get(stem) ?? 0) + one.n)
+  const openBy = new Map<string, string>()
+  for (const one of open) for (const stem of stems(withoutTags(one.title), 4)) if (!openBy.has(stem)) openBy.set(stem, withoutTags(one.title).trim())
+  const wroteBy = new Map<string, string[]>()
+  for (const one of inSpan) for (const stem of stems(one.text, 4)) wroteBy.set(stem, [...(wroteBy.get(stem) ?? []), one.day])
+  const doing = [...wroteBy].filter(([stem, days]) => days.length >= 3 && (closedBy.has(stem) || openBy.has(stem)))
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3)
+    .flatMap(([stem, days]) => {
+      const day = [...days].reverse().find((one) => lineWith(inSpan.find((page) => page.day === one)?.text ?? '', stem))
+      const line = day ? lineWith(inSpan.find((page) => page.day === day)!.text, stem) : ''
+      const word = (line.toLowerCase().match(/\p{L}+/gu) ?? []).find((one) => one.length > 3 && (one.length > 5 ? stemOf(one) : one) === stem) ?? stem
+      return line && day ? [{ word, wrote: days.length, closed: closedBy.get(stem) ?? 0, open: closedBy.has(stem) ? null : openBy.get(stem) ?? null, line, day }] : []
+    })
+
+  // 3. This time last year: the same span a year before, as days a week and words an entry.
+  const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
+  const before = pages.filter((one) => one.day >= then0 && one.day <= then1)
+  const weeks = Math.max(1, dayjs(to).diff(dayjs(from), 'day') / 7 + 1 / 7)
+  const figures = (list: { text: string }[]): { days: number; perWeek: number; words: number } => ({ days: list.length, perWeek: Math.round((list.length / weeks) * 10) / 10, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
+  const fullest = [...before].sort((a, b) => wordsIn(b.text).length - wordsIn(a.text).length)[0]
+  const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: firstLine(fullest.text).slice(0, 180), day: fullest.day } : null
+
+  return returning.length || doing.length || lastYear ? { returning, doing, lastYear } : null
+}
+
 export function wrapBook(from: string, to: string): WrapBook {
   const db = database()
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
@@ -322,7 +421,8 @@ export function wrapBook(from: string, to: string): WrapBook {
       last: journalDays.length > 1 ? { day: journalDays.at(-1)!.day, line: lastLine(journalDays.at(-1)!.text) } : null,
       written: journalDays.map((one) => one.day),
       insight: journalInsight(journalDays, from, to)
-    }
+    },
+    about: aboutYou(from, to)
   }
 }
 

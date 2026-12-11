@@ -484,7 +484,8 @@ const DEFAULTS = {
   // Hints can be memories: this day last year, things from one source.
   memories: true,
   // The weather outside, kept with each capture as context. It asks a weather
-  // service that guesses your town from your connection; off in Settings.
+  // service that guesses your town from your connection (wttr.in: no licence for a sold app is stated, so it must be
+  // replaced or switched off before selling; work list 59). A Journal day's own weather can always be set by hand (main/day-sky.ts).
   weather: true,
   // Tasks and notes hidden until a later day show in the lists anyway.
   showSnoozed: false,
@@ -698,6 +699,10 @@ const DEFAULTS = {
   // How much of the day, week, month and year has gone, on Home: off until turned on in Settings.
   /** Each Journal day's mood, read by Hal AI on this Mac or set by you (main/day-moods.ts): on until turned off. */
   dayMood: true,
+  /** The town each Journal entry was written in, asked of this Mac's own location (main/day-sky.ts): off until turned on. */
+  journalPlace: false,
+  /** What the digest notices about you across your journal and tasks, counted on this Mac (main/about-you.ts): on until turned off. */
+  aboutYou: true,
   // What the Week page shows, from its ⋯ (the owner, 6 Dec: "i dont want to keep the eye sore for people who did not want
   // it at all"). The week's subject board is off until asked for, except in a book that already filled one in (settings()).
   weekSubject: false,
@@ -2027,7 +2032,7 @@ export function registerHaligtree(): void {
   })
 
   // A few capture fields set one at a time from the properties column.
-  const CAPTURE_FIELDS = { attribution: 'attribution', medium: 'medium', capturedAt: 'captured_at', origin: 'origin_id' } as const
+  const CAPTURE_FIELDS = { attribution: 'attribution', medium: 'medium', capturedAt: 'captured_at', origin: 'origin_id', weather: 'weather' } as const
   // Many at once, from a selection: a tag added to each, or one date for all,
   // for filling in when a batch of old things was really written.
   handle('captures:bulk', (ids: string[], change: { tag?: string; capturedAt?: string }) => {

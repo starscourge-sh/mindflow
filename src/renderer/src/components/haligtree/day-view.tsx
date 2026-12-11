@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DatedThisDay } from './dated-this-day'
 import { MoodRead } from './mood'
+import { DaySky } from './sky'
 import type { Editor } from '@tiptap/react'
 import type { JSONContent } from '@tiptap/core'
 import { MeetingItems } from './meeting-items'
@@ -248,7 +249,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
           {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
-          <MoodRead day={day} className="mt-6" />
+          <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} /></div>
           {record}
           {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
           <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
@@ -265,7 +266,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* What the day is marked for, if anything: a chip each, to change it. */}
         {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
         {day !== today && writing}
-        {day !== today && !ahead && <MoodRead day={day} className="mt-6" />}
+        {day !== today && !ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} /></div>}
         {day !== today && record}
         {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
         {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}

@@ -29,6 +29,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
+## Helper h6, 11 Dec (Journal: moods, weather, place, about you)
+
+- Weather is five kinds (`src/main/sky.ts`), from your own pick or the first capture's weather; nothing is fetched for it.
+  wttr.in (capture weather, on by default) has no stated commercial licence: switch it off or replace it before selling.
+- Place needs `resources/where` (rebuild with `sh native/build-where.sh`; x86_64 needs macOS 13 as its target) and is never
+  asked in the sandbox or under HALIGTREE_QA_AWAY. The permission box was not seen.
+- The sandbox asks the Mac's model for every Journal day's mood once the days are laid down; `qa/journal-sky.mjs`
+  (HALIGTREE_QA_REAL_MOODS=1 for the real model, HALIGTREE_QA_CAPS=ai for a stand-in) walks the whole of it.
+- The seed changed (more Journal days, weather, places): delete `qa/local.noindex/seed` before running probes.
+
 ## Bug round, 10 to 11 Dec (four helpers merged, items 123 and the 7 Dec reports)
 
 - Merged: h1 (capture, installer, mute mic), h3 (sidebar menu, plain press folds a folder, one end screen for the

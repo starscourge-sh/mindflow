@@ -121,6 +121,13 @@ work) · **needs your OK** · **on ice**.
    or personality labels, only patterns in your own words. Journals are the most private part of a book, so: Apple
    Intelligence on this Mac only, never MCP, and a clear switch. It would sit well in Wrapped or a monthly review.
    Waits for the Feed's work to land, then the owner's go.
+   **Built 11 Dec (h6), small:** the digest has a page, "What you keep returning to" (kind `about`, wrap-story.tsx; counted
+   in main/wrap-book.ts `aboutYou`): words your journal came back to in three or more different weeks, words written about
+   against the tasks closed or still open with them, and this span against the same one a year ago; each with the line it
+   rests on. No model writes it (counted words, weeks and tasks), it is never offered to MCP, and Settings › In the Journal
+   has a switch (`aboutYou`, on). The mood patterns are the digest's existing "How the days felt" page. Not built: a
+   mood-by-topic insight ("which topics lift you"); it needs a model reading topics, which the owner's rule keeps to Apple
+   Intelligence on this Mac.
 
 10. "i think i need to run the choreography skill on the dyno jump animation - it moves awkwardly sometimes" (the owner,
     7 Dec). The dinosaur progress bar style (src/renderer/src/components/haligtree/progress-bar.tsx, its run in
@@ -647,12 +654,25 @@ work) · **needs your OK** · **on ice**.
     Make them reachable (the sandbox book has Journal days, and its moods are asked of the Mac's own model, never
     filled by hand), then walk it as the owner: a Journal day's mood, Wrapped's mood page, the patterns, on this Mac.
     Report what the Mac really returned, with frames; if the model is not there, say so and show what the person sees.
+    **Done 11 Dec (h6):** the sandbox now has 30 Journal days with words and its moods are asked of the Mac's own model as soon as the
+    days are laid down (main/day-moods.ts `readTheDays`, called from the sandbox's `seeded`; a test run asks only with
+    HALIGTREE_QA_REAL_MOODS=1 or a stand-in). On this Mac (macOS 27.2, Apple Intelligence available) the model read 28 of
+    the days in about a minute: e.g. 11 Nov "tired", 13 Nov "bright", 15 Nov "upset"; one oddity, 8 Dec ("Book club ...
+    Glad of: people who argue kindly") came back "low, heavy". qa/journal-sky.mjs walks it.
 
 59. Weather in the Calendar and the Digest (the owner, 8 Dec: "add to list"). A small drawn weather icon in the corner of
     each Calendar day (sun, cloud, rain, in Haligtree's own drawing), from the first weather kept that day (captures'
     "Weather then"); a day with none shows none. Weather on the Digest's Journal pages. One pattern line, counted, never
     written: "You write brighter on sunny days, 7 of 9" (moods from item 58 against the day's weather). Before selling:
     check wttr.in's terms for commercial use; if they do not allow it, move to Apple's WeatherKit.
+    **Done 11 Dec (h6):** a drawn sun, cloud, rain, storm and snow (components/haligtree/sky.tsx) in the corner of each
+    Calendar month day and of the Journal's month grid, on a Journal day's page (one click sets your own), and in the
+    digest's journal squares; the pattern lines ("You write brighter on sunny days: 7 of 11 sunny days read good or bright,
+    against 2 of 16 other days") are counted in day-moods.ts `patterns`. Source: your own pick for the day, else the first
+    capture's "Weather then" (main/day-sky.ts). wttr.in states no commercial licence and its data is WorldWeatherOnline's,
+    and WeatherKit needs a paid Apple Developer team and a signed entitlement this build does not have (it is signed with
+    `-`), so no new weather is fetched: **before selling, capture weather (Settings › Weather, still on by default) must be
+    switched off or replaced.** Left to the owner.
 
 60. Wrapped's music dims on the last page (the owner, 8 Dec, on "Your one goal for January?": "i think the music should
     dim a bit on the final page giving you thinking time for your input"). Glides down when that page comes, back up if
@@ -671,6 +691,12 @@ work) · **needs your OK** · **on ice**.
 
 63. Where you wrote it (the owner, 8 Dec: "add to list"). A place on each Journal entry, as Day One keeps one; off until
     turned on, the Mac's own location asked for only then.
+    **Built 11 Dec (h6), Mac only:** Settings › In the Journal › "Where you wrote it" (off). Turning it on asks macOS once
+    (native/where.swift, built by native/build-where.sh into resources/where; CoreLocation and Apple's own place names,
+    never leaves the Mac); after that each day's page keeps the town it was first written in, shown under its words with a ✕
+    to forget it. The location entitlement and usage text are in build/entitlements.mac.plist and electron-builder.yml.
+    NOT exercised: the macOS permission box itself (it would appear on the owner's screen); only `where --status` was run
+    ("not-determined"). Look at it once by hand before shipping.
 
 64. The Mac's own dictionary, offline (the owner, 8 Dec: "yes"). Word lookups (word-define.tsx) use macOS's built-in
     dictionary and thesaurus, instant and with no connection, instead of api.dictionaryapi.dev.

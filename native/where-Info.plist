@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.starskourge.haligtree.where</string>
+  <key>CFBundleName</key>
+  <string>Haligtree</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.</string>
+</dict>
+</plist>

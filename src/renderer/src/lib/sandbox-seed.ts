@@ -2362,6 +2362,38 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     [-38, 'Started a lore deck for Dune and Middle-earth, in my own words, so I stop looking things up mid-chapter.'],
     [-41, 'Began a Greek myth deck, after the Odyssey kept naming people I could not place. Prometheus first, then the Muses.']
   ] as const) await call('notes:day:save', day(n), { body: doc(words), reviewed: true })
+  // More of the last month's days, in their own words and in every mood (a journal is not all bright), so the moods Hal AI
+  // reads off them have a month of days to be counted over: no mood is written in here, the Mac's own model reads each one.
+  for (const [n, words] of [
+    [-5, "Slept badly and the deck was a slog. Reviewed forty cards and got the Fates wrong again. Tired all day, and short with everyone, which I hate. Ten minutes at the wall anyway, because six days running is six days running."],
+    [-7, "Walked the long way to the library in the sunshine. Finished Book 11 on a bench and cried a little at Anticleia. Good tired, the best kind.\n\n**Glad of:** a bench in the sun."],
+    [-9, "Nothing happened. Emails, laundry, a card review done half asleep. A day like a beige wall. Ten minutes at the wall, my one win."],
+    [-11, "Argued with myself about the essay for an hour and wrote two sentences. Frustrated, and cold, and nothing I wrote sounded like me."],
+    [-13, "Sunday market. Bought too many plums and a small print of a Dürer rabbit, and called Mum from the bench. Everything felt easy today.\n\n**Glad of:** plums, honestly."],
+    [-14, "Back-to-back lectures. Took notes by hand again. A quiet evening, a bit flat, nothing wrong with it."],
+    [-15, "Woke up anxious about the exam and could not shake it. Made a list, which helped a little. Ate toast standing up and forgot to eat lunch."],
+    [-17, "Finished the Vasari chapter on Brunelleschi and drew the dome from memory. Proud of how close it came. I could have shouted about it."],
+    [-18, "Sat in the garden with the physics deck. The blue sky card finally stuck. Happy, and a little sunburnt."],
+    [-19, "Long grey day. The lecture dragged and I kept losing the thread. Home by six, and glad of it."],
+    [-20, "Stayed in, made soup, read Dorian Gray under a blanket. Cosy, if a little lonely by the evening."],
+    [-21, "Missed the bus and was late to the club. Embarrassed for ten minutes, then fine once the argument started."],
+    [-24, "A run along the river before breakfast, the first in weeks. Felt strong and clear-headed all day. I should do this every morning."],
+    [-26, "Power cut halfway through the review and the streak went with it. Unreasonably upset about it, which made me more upset."],
+    [-28, "Birthday dinner with friends. They gave me a second-hand Meditations with someone's notes in the margin. Glad all evening.\n\n**Glad of:** the margins."],
+    [-30, "Bored at my desk with nothing to say. Scrolled instead of writing, and then felt bad about the scrolling."]
+  ] as const) await call('notes:day:save', day(n), { body: doc(words), reviewed: true })
+  // The weather those days kept. Some came with a capture made that day (the way a capture keeps "Weather then"); the rest
+  // are the person's own pick on the day's page. Written as a person would: nothing here says how a day felt.
+  for (const [id, said] of [[duneNotes, '12°C, overcast'], [noFace, '17°C, sunny'], [rick, '13°C, cloudy'], [gilgamesh, '19°C, sunny'], [akkadian, '9°C, light rain'], [wildeCapture, '18°C, clear']] as const)
+    await call('capture:set', id, 'weather', said)
+  for (const [n, sky] of [
+    [-2, 'sun'], [-5, 'rain'], [-7, 'sun'], [-9, 'cloud'], [-11, 'rain'], [-12, 'rain'], [-13, 'sun'], [-14, 'cloud'], [-15, 'rain'], [-16, 'cloud'],
+    [-17, 'sun'], [-18, 'sun'], [-19, 'cloud'], [-20, 'rain'], [-21, 'cloud'], [-22, 'rain'], [-24, 'sun'], [-26, 'storm'], [-28, 'sun'], [-30, 'cloud'], [-38, 'sun']
+  ] as const) await call('sky:set', day(n), sky)
+  // Where some of those entries were written, as Day One keeps one (kept only if turned on in Settings); the example book has it on.
+  await call('settings:set', { journalPlace: true })
+  for (const [n, place] of [[-2, 'Leeds, United Kingdom'], [-3, 'Leeds, United Kingdom'], [-4, 'Leeds, United Kingdom'], [-6, 'Florence, Italy'], [-7, 'Leeds, United Kingdom'], [-13, 'Leeds, United Kingdom'], [-18, 'Leeds, United Kingdom'], [-28, 'York, United Kingdom']] as const)
+    await call('place:seed', day(n), place)
   const weekBack = (weeks: number): string => {
     const when = new Date(`${monday()}T12:00:00`)
     when.setDate(when.getDate() - 7 * weeks)

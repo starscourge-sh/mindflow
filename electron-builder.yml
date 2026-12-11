@@ -76,6 +76,9 @@ mac:
     NSAudioCaptureUsageDescription: Haligtree records the sound from this Mac (the other side of a call, in its app or the browser) only while you record a meeting. Everything stays on this Mac and is sent nowhere.
     # Asked once, the first time a voice note is turned into words; the words are made on this Mac (native/transcribe.swift).
     NSSpeechRecognitionUsageDescription: Haligtree turns your voice notes into words on this Mac, only when you ask. Nothing is sent anywhere.
+    # Asked only if the person turns on "Where you wrote it" in Settings; the town is kept on this Mac (native/where.swift).
+    NSLocationUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.
+    NSLocationWhenInUseUsageDescription: Haligtree keeps the town you wrote a Journal entry in, only if you turn that on. The place stays on this Mac.
     NSBluetoothAlwaysUsageDescription: null
     NSBluetoothPeripheralUsageDescription: null
     NSCameraUsageDescription: Haligtree uses the camera only when you snap something you are holding, a page or a sketch, into the log of the task you are focused on. Nothing is recorded or sent anywhere.

@@ -34,7 +34,9 @@ import { monthHere } from '@/lib/calendar-scope'
 import { useHere } from '@/lib/split'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { calendarInk, useCalendars } from '@/lib/events'
-import { unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
+import { SKY_WORD, SkyMark } from './sky'
+import type { DaySky } from '../../../../main/sky'
 import { dayjs, type Dayjs, dayKey, num, plural } from '../../../../main/dates'
 import { PLACED } from '@/lib/note-place'
 import { APP_NAME } from '../../../../main/name'
@@ -197,6 +199,9 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
   const opens = useMemo(() => new Map((stats?.opens ?? []).map((one) => [one.day, one.n])), [stats])
   const counting = settings?.monthCaptures === true
   const caught = useCaptureMarks(from, to, counting)
+  // Each day's weather (main/day-sky.ts), drawn small in the day's corner: yours, else the first a capture kept; a day with none shows none.
+  const skies = useLive(() => call<DaySky[]>('sky:span', from, to), [] as DaySky[], [from, to], ['capture'])
+  const skyOn = useMemo(() => new Map(skies.map((one) => [one.day, one])), [skies])
   const on = useMemo(() => byDay(tasks, back), [tasks, back])
   // Everything drawn on the month's days: tasks, the Calendar's events (chips and bars across days) and milestones. Tasks
   // alone said "Nothing planned in December" over a month of holidays and a reading plan (the user, 22 Nov).
@@ -333,7 +338,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
     const said: unknown[] = [today, marks, adding, drawn?.kind, draftColor, marking, counting, wide, !onTask, ...extraSaid]
     for (let at = 0; at < 7; at++) {
       const key = dayKey(monday.add(at, 'day'))
-      said.push(on.get(key), caught.get(key), opens.get(key), pictures?.get(key))
+      said.push(on.get(key), caught.get(key), opens.get(key), pictures?.get(key), skyOn.get(key)?.sky)
     }
     return said
   }
@@ -352,7 +357,7 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
         </Tip>
         {weekDays.map((day) => {
           const key = dayKey(day)
-          return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} flags={marksOn(marks, key)}
+          return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}
             room={room - laid.lanes} reserve={laid.lanes} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
             // The draft of what is being made here leads the day's things, and the popover is tied to it.
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
@@ -836,7 +841,7 @@ function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.El
   )
 }
 
-function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture, fresh: made }: {
+function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture, fresh: made }: {
   fresh?: string[] | null
   /** The picture the day earned, under its date and things. */
   picture?: DayPicture
@@ -856,6 +861,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, ad
   count: number
   /** Captures that day; 0 a day with none, undefined no mark. */
   caught?: number
+  /** The weather the day kept, drawn in its corner. */
+  sky?: DaySky
   flags: ReturnType<typeof marksOn>
   adding: boolean
   onAdd: () => void
@@ -932,6 +939,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, flags, ad
             <button type="button" data-day-dots tabIndex={-1} onClick={() => (chime('open'), onDay(key))} className="flex h-5 items-center rounded-sm px-1 transition-colors hover:bg-accent"><DayDots opened={count} caught={caught} /></button>
           </Tip>
         )}
+        {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
         {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
         {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}
       </div>

@@ -5,6 +5,8 @@ import { changed, database } from './captures'
 import { linesIn } from './blocks'
 import { shaped } from './understand'
 import { dayjs, num, plural } from './dates'
+import { skies } from './day-sky'
+import type { Sky } from './sky'
 
 /**
  * A mood for each Journal day (the owner, 5 Dec: "wouldnt a journaler want to see a summary of that kind of info e.g in a
@@ -34,6 +36,10 @@ const SHAPE = {
 
 const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
 
+let readTheDaysNow: () => Promise<void> = async () => undefined
+/** Ask the Mac for a mood for every Journal day not yet read (the sandbox, once its days are laid down). */
+export const readTheDays = (): Promise<void> => readTheDaysNow()
+
 export function registerMoods(): void {
   const db = database()
   db.exec('create table if not exists day_moods (day text primary key, sign text, mood integer, word text, own integer, at text not null)')
@@ -53,16 +59,19 @@ export function registerMoods(): void {
   const kept = (day: string): Row | undefined => db.prepare('select day, sign, mood, word, own from day_moods where day = ?').get(day) as Row | undefined
   const said = (row: Row | undefined): (Mood & { read: number | null }) | null =>
     !row || (row.own ?? row.mood) == null ? null : { day: row.day, mood: (row.own ?? row.mood)!, word: row.own != null ? null : row.word, own: row.own != null, read: row.mood }
-  const reading = new Set<string>()
+  /** The days the model is reading now, each with the read to wait on. */
+  const reading = new Map<string, Promise<void>>()
 
-  /** The day's mood as kept, asking the model again in the background when the words changed and have been still a minute. */
-  const moodOf = (day: string): (Mood & { read: number | null; reading: boolean }) | null => {
+  /**
+   * The day's mood as kept, asking the model again in the background when the words changed and have been still a minute
+   * (`now`: without the minute, for a book laid down whole, the sandbox's).
+   */
+  const moodOf = (day: string, now = false): (Mood & { read: number | null; reading: boolean }) | null => {
     const row = kept(day)
     const page = textOf(day)
     const sign = page && page.text.length >= LEAST ? createHash('sha1').update(ASK).update(page.text).digest('hex') : null
-    if (sign && sign !== row?.sign && page!.still && !reading.has(day)) {
-      reading.add(day)
-      void shaped<{ mood: number; word: string }>(ASK, page!.text.slice(0, 4000), SHAPE,
+    if (sign && sign !== row?.sign && (page!.still || now) && !reading.has(day)) {
+      reading.set(day, shaped<{ mood: number; word: string }>(ASK, page!.text.slice(0, 4000), SHAPE,
         // The stand-in for probes: brighter for "glad", lower for "tired", else even; marked as a stand-in's word.
         () => ({ mood: /glad|happy|great|bright/i.test(page!.text) ? 5 : /tired|sad|awful|low/i.test(page!.text) ? 2 : 3, word: 'stand-in' }))
         .then((answer) => {
@@ -73,12 +82,25 @@ export function registerMoods(): void {
             on conflict (day) do update set sign = excluded.sign, mood = excluded.mood, word = excluded.word, at = excluded.at`).run(day, sign, mood, word, new Date().toISOString())
           changed()
         })
-        .finally(() => reading.delete(day))
+        .finally(() => reading.delete(day)))
     }
     const out = said(row)
     // A page emptied of words has no mood of the model's; one the person set stays theirs.
     if (out && !out.own && !sign) return null
     return out ? { ...out, reading: reading.has(day) } : null
+  }
+
+  /**
+   * Every Journal day's page read by the Mac's own model, one after another and at once, not a minute after each was
+   * written: for the sandbox, whose example days are laid down whole and have never been read (the owner, 8 Dec: "i want
+   * to see what macos will actually generate"). The moods are the model's, never filled in by hand.
+   */
+  readTheDaysNow = async (): Promise<void> => {
+    if (!on()) return
+    for (const one of db.prepare('select day from day_pages order by day desc').all() as { day: string }[]) {
+      moodOf(one.day, true)
+      await reading.get(one.day)
+    }
   }
 
   ipcMain.handle('haligtree:mood:day', (_event, day: unknown) =>
@@ -98,7 +120,13 @@ export function registerMoods(): void {
       return one ? [{ day: one.day, mood: one.mood, word: one.word, own: one.own }] : []
     })
   ipcMain.handle('haligtree:mood:span', (_event, from: unknown, to: unknown) => (on() ? span(String(from), String(to)) : []))
-  ipcMain.handle('haligtree:mood:patterns', (_event, to: unknown) => (on() ? patterns(span('0000-01-01', String(to))) : null))
+  ipcMain.handle('haligtree:mood:patterns', (_event, to: unknown) =>
+    on() ? patterns(span('0000-01-01', String(to)), new Map(skies('0000-01-01', String(to)).map((one) => [one.day, one.sky]))) : null)
+  // The sandbox, opened again after its days were laid down but before all were read (a quit half way): the rest are read
+  // now, with no wait for an event, since laying them down is what 'seeded' (sandbox.ts) says. A test run does this only
+  // when it stands the model in or says it wants the real one.
+  if (process.argv.includes('--sandbox') && db.prepare("select 1 from settings where key = 'sandboxSeededAt'").get()
+    && (!process.env.HALIGTREE_QA_AWAY || process.env.HALIGTREE_QA_CAPS || process.env.HALIGTREE_QA_REAL_MOODS)) void readTheDaysNow()
 }
 
 /**
@@ -106,7 +134,7 @@ export function registerMoods(): void {
  * the days of the week that read highest and lowest, and the months, when there are enough of each to say. Only from
  * PATTERNS_FROM days with a mood; null before.
  */
-export function patterns(moods: Mood[]): { days: number; lines: string[]; words: { word: string; n: number }[] } | null {
+export function patterns(moods: Mood[], weather: Map<string, Sky> = new Map()): { days: number; lines: string[]; words: { word: string; n: number }[] } | null {
   if (moods.length < PATTERNS_FROM) return null
   const average = (list: number[]): number => list.reduce((sum, n) => sum + n, 0) / list.length
   const said = (n: number): string => n.toFixed(1)
@@ -135,6 +163,18 @@ export function patterns(moods: Mood[]): { days: number; lines: string[]; words:
   const [late, early] = [moods.filter((one) => one.day > cut).map((one) => one.mood), moods.filter((one) => one.day <= cut).map((one) => one.mood)]
   if (late.length >= 7 && early.length >= 7 && Math.abs(average(late) - average(early)) >= 0.5)
     lines.push(`The last two weeks read ${average(late) > average(early) ? 'brighter' : 'lower'} than before: ${said(average(late))} against ${said(average(early))} out of 5, over ${num(late.length)} and ${plural(early.length, 'day')}.`)
+  // The weather the day kept (main/day-sky.ts) against how it read: counted, never guessed. Sunny days against all the others,
+  // five or more of each, and a gap of half a step or more; the days that read 4 or 5 are said as a count of each.
+  const weatherLine = (kind: Sky, word: string, brighter: boolean): void => {
+    const [here, other] = [moods.filter((one) => weather.get(one.day) === kind), moods.filter((one) => weather.has(one.day) && weather.get(one.day) !== kind)]
+    if (here.length < 5 || other.length < 5) return
+    const gap = average(here.map((one) => one.mood)) - average(other.map((one) => one.mood))
+    if (brighter ? gap < 0.5 : gap > -0.5) return
+    const high = (list: Mood[]): number => list.filter((one) => (brighter ? one.mood >= 4 : one.mood <= 2)).length
+    lines.push(`You write ${brighter ? 'brighter' : 'lower'} on ${word} days: ${high(here)} of ${num(here.length)} ${word} days read ${brighter ? 'good or bright' : 'low or a bit down'}, against ${high(other)} of ${num(other.length)} other days.`)
+  }
+  weatherLine('sun', 'sunny', true)
+  weatherLine('rain', 'rainy', false)
   const counts = new Map<string, number>()
   for (const one of moods) if (one.word && one.word !== 'stand-in') counts.set(one.word, (counts.get(one.word) ?? 0) + 1)
   const words = [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([word, n]) => ({ word, n }))

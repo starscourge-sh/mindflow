@@ -7,6 +7,7 @@ import { join } from 'path'
 
 import { changed, database, shutDatabase } from './captures'
 import { retireKinds } from './kinds'
+import { readTheDays } from './day-moods'
 import { dayKey } from './dates'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
@@ -508,6 +509,9 @@ export function registerSandbox(): void {
     } catch {
       // Not counted yet.
     }
+    // The example Journal days' moods, asked of the Mac's own model now they are all laid down (day-moods.ts): in the
+    // background, never held up for. A test run asks only when it stands the model in (HALIGTREE_QA_CAPS) or says so (HALIGTREE_QA_REAL_MOODS), so no probe waits on a real one unasked.
+    if (!process.env.HALIGTREE_QA_AWAY || process.env.HALIGTREE_QA_CAPS || process.env.HALIGTREE_QA_REAL_MOODS) void readTheDays()
     changed()
     return true
   })

@@ -11,6 +11,7 @@ import { celebrateAfter, watches } from './celebrate'
 import { assetsDir, known, smallCopy } from './pictures'
 import { gate, plain, tellGoals } from './haligtree'
 import { syncLineCards } from './line-cards'
+import { wroteDay } from './day-sky'
 import { centredOn, glide, stillNow } from './glide'
 
 /** How far a note's own window rises into place as it opens. */
@@ -560,6 +561,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       on conflict (day) do update set body = excluded.body, reviewed = excluded.reviewed, updated_at = excluded.updated_at`).run(day, body, reviewed, now())
     // Its "question :: answer" lines kept as review cards.
     if (patch.body !== undefined) syncLineCards(`day:${day}`, empty ? '' : patch.body)
+    if (!empty) wroteDay(day)
     changed()
     return true
   })

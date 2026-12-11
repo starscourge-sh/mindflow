@@ -39,6 +39,8 @@ import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
+import { SKY_WORD, SkyMark } from './sky'
+import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
 import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
@@ -232,6 +234,8 @@ type Facts = {
   thin: boolean
   /** The span's day moods, and the patterns in every mood up to its end (null before there are enough to say). */
   moods?: { days: Mood[]; patterns: MoodPatterns | null }
+  /** The span's weather, day by day (main/day-sky.ts): the person's own pick, else the first a capture kept that day. */
+  skies?: DaySky[]
   /** Every goal under way in the span and what it got there, its own logs and its steps' work (main's goals:attention). */
   goals: GoalAttention[]
 }
@@ -242,7 +246,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
   const mondays: string[] = []
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
-  const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns, goals] = await Promise.all([
+  const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns, skies, goals] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
     // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
     haligtree.counts({ from: since, to: until }),
@@ -256,6 +260,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     // The span's moods, and what all of them up to its end show (main/day-moods.ts): counted there, never the model's words.
     call<Mood[]>('mood:span', from, to),
     call<MoodPatterns | null>('mood:patterns', to),
+    call<DaySky[]>('sky:span', from, to),
     haligtree.goalsAttention(since, until)
   ])
   const minutes = new Map<string, number>()
@@ -291,6 +296,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
     moods: { days: moodDays, patterns: moodPatterns },
+    skies,
     goals
   }
 }
@@ -350,27 +356,28 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next'
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
-  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt',
+  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
   hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next'
 }
 /**
  * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
- * more since "Your goals" came (6 Dec), so it adds its page rather than taking "How the days felt" out of a full month.
+ * more since "Your goals" came (6 Dec), so it adds its page rather than taking "How the days felt" out of a full month; one more again
+ * for "What you keep returning to" (work list 9), for the same reason.
  */
-const MOST = 13
+const MOST = 14
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'hours', 'focus', 'sites', 'plan', 'goals', 'figures', 'next']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'goals', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -395,6 +402,8 @@ const kindsOf = (f: Facts): Kind[] => {
     days: b.wroteOn.length >= 2,
     // Only once there are enough days with a mood to say anything over time (main/day-moods.ts PATTERNS_FROM).
     moods: !!f.moods?.patterns && (f.moods.patterns.lines.length > 0 || f.moods.days.length >= 3),
+    // What your own journal and tasks show about you (work list 9): only with something counted to say, and when it is on.
+    about: !!f.book.about && (f.book.about.returning.length > 0 || f.book.about.doing.length > 0),
     hours: f.hour !== null,
     well: f.well.length + b.nights.well.length > 0,
     focus: f.minutes >= 1,
@@ -1824,6 +1833,43 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         </>
       })
     }
+    case 'about': {
+      // What you keep returning to, what you wrote about against what you did, and this time last year (work list 9):
+      // each sentence counted from your own journal and tasks, each with the line it rests on, never a label or a guess.
+      const a = f.book.about!
+      return sheet({
+        ratio: '1fr',
+        a: <>
+          <Heading title="What you keep returning to" wash={WASH.sienna} />
+          <div data-wrap-about className="max-w-[36em] space-y-[1.3em]">
+            {a.returning.map((one) => (
+              <div key={one.word} data-wrap-returning={one.word}>
+                <Label>“{one.word}”, in {num(one.weeks)} different weeks</Label>
+                <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.45em] leading-[1.22] text-pretty" />
+                <p className="m-0 mt-[0.15em]" style={ROLE.small}>{dayFull(one.day)}, and {plural(one.days, 'day')} in all</p>
+              </div>
+            ))}
+            {a.doing.length > 0 && <div data-wrap-doing>
+              <Label>What you wrote about, and what you did</Label>
+              {a.doing.map((one) => (
+                <div key={one.word} className="mt-[0.7em]">
+                  <p className="m-0 text-pretty" style={ROLE.body}>You wrote about “{one.word}” on {plural(one.wrote, 'day')}{one.closed ? ` and closed ${plural(one.closed, 'task')} with it` : one.open ? `; “${cut(one.open, 60)}” is still open` : ''}.</p>
+                  <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(one.line, 110)}”, {dayFull(one.day)}</p>
+                </div>
+              ))}
+            </div>}
+            {a.lastYear && <div data-wrap-last-year>
+              <Label>This time last year</Label>
+              <p className="m-0 mt-[0.4em] text-pretty" style={ROLE.body}>
+                {a.lastYear.then.perWeek} {a.lastYear.then.perWeek === 1 ? 'day' : 'days'} a week then, {a.lastYear.now.perWeek} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
+              </p>
+              <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
+            </div>}
+          </div>
+          <Note className="mt-[1.2em]">Counted on this Mac from your own journal and tasks. No model wrote it, and nothing leaves the Mac. Settings › In the Journal turns it off.</Note>
+        </>
+      })
+    }
     case 'hours': {
       const hour = f.hour ?? 0
       // One column: the words, then the day's hours printed across the page under them (the 3 Dec critique: a black
@@ -2211,6 +2257,8 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
  */
 function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): React.JSX.Element {
   const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
+  // The weather the day kept, drawn small in the corner of its square (the owner, 8 Dec), where it kept one.
+  const skies = new Map((f.skies ?? []).map((one) => [one.day, one.sky]))
   const first = dayjs(f.from)
   const days = Array.from({ length: dayjs(f.to).diff(first, 'day') + 1 }, (_, i) => dayKey(first.add(i, 'day')))
   const lead = (first.day() + 6) % 7
@@ -2234,9 +2282,12 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center text-[0.62em] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600 }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
-          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
+          <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), position: 'relative', fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
             initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }}>{dayjs(day).date()}</motion.span>
+            transition={{ duration: 0.3, ease: EASE, delay: (at ?? 0) + 0.02 * i }}>
+            {dayjs(day).date()}
+            {skies.has(day) && <span data-wrap-sky={skies.get(day)} className="absolute top-[0.1em] right-[0.1em] grid" title={SKY_WORD[skies.get(day)!]}><SkyMark sky={skies.get(day)!} size={11} ink="var(--wp-ink)" /></span>}
+          </motion.span>
         ))}
       </div>
       <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>
@@ -2245,6 +2296,7 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
         <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
         {/* Every mark on the grid is in the key: the small dots too. */}
         {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }} />not written</span>}
+        {skies.size > 0 && <span className="inline-flex items-center gap-[0.35em]"><SkyMark sky="sun" size={11} ink="var(--wp-ink)" />the day’s weather</span>}
       </div>
     </div>
   )

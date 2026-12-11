@@ -1450,6 +1450,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             </span>
             <Switch checked={settings.dayMood !== false} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
           </Setting>
+          <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and goes nowhere; the ✕ beside it on a day forgets it. Only on a Mac." keywords="place location town where journal map day one">
+            <Switch data-journal-place checked={settings.journalPlace === true} onCheckedChange={(journalPlace) => (set({ journalPlace }), journalPlace && void call('place:ask'))} aria-label="Where you wrote it" />
+          </Setting>
+          <Setting title="What your journal shows about you" note="The digest notices what you keep returning to, what you wrote about against what you did, and this time last year." more="Counted on this Mac from your own journal and tasks, and shown with the lines it came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
+            <Switch data-about-you checked={settings.aboutYou !== false} onCheckedChange={(aboutYou) => set({ aboutYou })} aria-label="What your journal shows about you" />
+          </Setting>
           <Setting title="What the Week page shows" note="The same switches as the Week page's ⋯ menu." more="“The week's subject” gives the week to one thing, a column a day with a picture and a name. Turning a part off only hides it: what you wrote there stays." keywords="week page subject board atlas goals due tasks hal ai read hide show">
             <span className="flex flex-col items-end gap-1.5">
               {([['weekSubject', 'The week’s subject', settings.weekSubject === true], ['weekGoals', 'Goals due', settings.weekGoals !== false], ['weekTasks', 'This week’s tasks', settings.weekTasks !== false], ['weekRead', 'Hal AI’s read of the week', settings.weekRead !== false]] as const).map(([id, label, on]) => (
@@ -1505,7 +1511,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
 
         <Group section="Writing" title="With each capture">
-          <Setting title="Weather" note="Each capture keeps the weather when you caught it, like 12°C, light rain." more="Today's report shows it now. It asks wttr.in, which guesses your town from your connection with no account or location permission; left out when offline.">
+          <Setting title="Weather" note="Each capture keeps the weather when you caught it, like 12°C, light rain." more="Today's report shows it too. It asks wttr.in, which guesses your town from your connection with no account or location permission; left out when offline. A Journal day's weather can always be set by hand, under its words.">
             <Switch checked={settings.weather} onCheckedChange={(weather) => set({ weather })} />
           </Setting>
           <Setting title="Where your notes come from" note="Counts which app and web page each note saved in quick capture came from." more="Off to start. Each note keeps the app and page on its chip already, and × in quick capture leaves them off that note. A private browser window is never read, so its pages are never kept or counted. Nothing leaves this Mac." keywords="apps links pages websites sites stat statistics source from capture where browser private incognito count"
