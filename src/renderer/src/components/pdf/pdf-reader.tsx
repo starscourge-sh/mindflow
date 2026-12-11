@@ -39,7 +39,7 @@ import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
 import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
 
-import { LAYOUTS, LOOKS, useDarkPages, useOneInColour, usePageLayout, usePageLook, usePaperPages, type PageLayout, type PageLook } from "./paper"
+import { LAYOUTS, LOOKS, useDarkPages, useOneInColour, usePageLayout, usePageLook, usePageStripSeeks, usePaperPages, type PageLayout, type PageLook } from "./paper"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
@@ -229,6 +229,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   const [dark] = useDarkPages()
   const [look, setLook] = usePageLook()
   const [oneInColour, setOneInColour] = useOneInColour()
+  const [stripSeeks, setStripSeeks] = usePageStripSeeks()
   const [layout, setLayout] = usePageLayout(src)
   // The View menu's "Continuous Scroll", "Single Page" and "Two Pages" (app-menu.ts).
   const layoutNow = useRef(setLayout)
@@ -1253,6 +1254,12 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
         Only this page in colour
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
+      {/* The page strip in Details: pointed at it shows a page, pressed it opens there; a switch for those who want it still (paper.ts). */}
+      <DropdownMenuLabel>Page strip in Details</DropdownMenuLabel>
+      <DropdownMenuCheckboxItem checked={stripSeeks} data-strip-seeks-choice onSelect={(event) => event.preventDefault()} onCheckedChange={(on) => (chime("tap"), setStripSeeks(on))}>
+        Point to see a page, press to jump
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
       <DropdownMenuLabel>Ribbon</DropdownMenuLabel>
       <DropdownMenuItem data-ribbon-lay disabled={!doc} onSelect={() => ribbonHere()}>Lay the ribbon here<DropdownMenuShortcut>⌘D</DropdownMenuShortcut></DropdownMenuItem>
       {ribbon && <DropdownMenuItem data-ribbon-go onSelect={goRibbon}>Go to the ribbon, p. {label(ribbon.page)}<DropdownMenuShortcut>⇧⌘D</DropdownMenuShortcut></DropdownMenuItem>}
@@ -1418,7 +1425,10 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
             // The row you are reading: its page and the one beside it in two pages, on screen.
             const sheet = scroller.current?.querySelector<HTMLElement>(`.pdf-page[data-page="${page}"]`)
             if (!sheet) return null
-            const row = [sheet.previousElementSibling, sheet, sheet.nextElementSibling].filter((one): one is HTMLElement => one instanceof HTMLElement && !!one.dataset.page && one.offsetTop === sheet.offsetTop).map((one) => one.getBoundingClientRect())
+            const sheets = [sheet.previousElementSibling, sheet, sheet.nextElementSibling].filter((one): one is HTMLElement => one instanceof HTMLElement && !!one.dataset.page && one.offsetTop === sheet.offsetTop)
+            // A sheet not yet drawn at its own size is a copy of page 1's: its edges are not final, so there is no desk yet.
+            if (sheets.some((one) => one.dataset.own === undefined)) return null
+            const row = sheets.map((one) => one.getBoundingClientRect())
             return { left: Math.min(...row.map((one) => one.left)), right: Math.max(...row.map((one) => one.right)) }
           }}
           bounce={ribbonBounce}

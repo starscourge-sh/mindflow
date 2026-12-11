@@ -190,12 +190,6 @@ export function Ribbon({
   const lastSide = useRef<Side>('down')
   /** The pill's width, wide and stood on end, measured once each (0: not yet); measured again when its words change. */
   const pillW = useRef({ wide: 0, narrow: 0 })
-  /** The pill is shown only once its place has stopped changing: opening a book moves the pages' box and the desk beside
-   *  them for a few frames, and a pill shown on the way was seen travelling to its corner (the owner, 8 Dec: "fly to the
-   *  bottom right from somewhere (jankily)"). It then fades in where it stays. */
-  const pillSettle = useRef<{ done: boolean; key: string; timer?: ReturnType<typeof setTimeout> }>({ done: false, key: '' })
-  useEffect(() => () => clearTimeout(pillSettle.current.timer), [])
-  useEffect(() => void (!away && ((pillSettle.current.done = false), (pillSettle.current.key = ''))), [!!away]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => void (pillW.current = { wide: 0, narrow: 0 }), [away?.label])
   const [menuAt, setMenuAt] = useState<Point | null>(null)
 
@@ -350,16 +344,12 @@ export function Ribbon({
                 : right - w - 6
       const y = lastSide.current === 'up' ? v.top + 12 : v.top + view.clientHeight - p.offsetHeight - 12
       p.style.transform = `translate3d(${x - box.left}px, ${y - box.top}px, 0)`
-      const settle = pillSettle.current
-      const key = `${Math.round(x)}|${Math.round(y)}|${narrow}`
-      // A reader that has a desk but has not laid it out yet has no place to give: waited for.
+      // Shown only once the place it is given is the final one: a reader that has a desk but has not laid it out yet, or
+      // whose page has not been drawn at its own size (a sheet is first a copy of page 1's, so the desk beside it shifts
+      // when its own comes), has no place to give; the pill waits for it, then fades in where it stays (the owner,
+      // 8 Dec: "fly to the bottom right from somewhere (jankily)").
       const placed = !reads.current.desk || cols !== null
-      if (!settle.done && (key !== settle.key || !placed)) {
-        settle.key = placed ? key : ''
-        clearTimeout(settle.timer)
-        if (placed) settle.timer = setTimeout(() => ((settle.done = true), paints.current()), 160)
-      }
-      p.toggleAttribute('data-ready', settle.done && placed)
+      p.toggleAttribute('data-ready', placed)
     }
   }
   const paints = useRef(paint)
@@ -376,7 +366,11 @@ export function Ribbon({
     if (hostEl) grows.observe(hostEl)
     else if (box?.firstElementChild) grows.observe(box.firstElementChild)
     if (frame.current) grows.observe(frame.current)
+    // A page drawn at its own size moves the desk beside it without moving the pages' box (pdf-pages.tsx `data-own`).
+    const sized = new MutationObserver(draw)
+    if (hostEl) sized.observe(hostEl, { attributes: true, subtree: true, attributeFilter: ['data-own'] })
     return () => {
+      sized.disconnect()
       off.forEach((stop) => stop())
       box?.removeEventListener('scroll', draw)
       grows.disconnect()

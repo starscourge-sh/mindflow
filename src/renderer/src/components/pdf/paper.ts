@@ -72,6 +72,29 @@ export function useOneInColour(): [boolean, (on: boolean) => void] {
   return [on, set]
 }
 
+/** Told when the page strip's seeking is turned on or off. */
+const STRIP_SEEKS = "haligtree:pdf-strip-seeks"
+
+/**
+ * The page strip in a book's Details seeks, on unless turned off (the owner, 8 Dec: "add a toggle for those that want to
+ * disable the pdf seeking func"): pointed at, a stroke shows its page; pressed, it opens there. Off, the strip only shows
+ * where you are and where highlights gather. One setting for every book.
+ */
+export function usePageStripSeeks(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => localStorage.getItem("pdf-strip-seeks") !== "0")
+  useEffect(() => {
+    const read = (): void => setOn(localStorage.getItem("pdf-strip-seeks") !== "0")
+    window.addEventListener(STRIP_SEEKS, read)
+    window.addEventListener("storage", read)
+    return () => (window.removeEventListener(STRIP_SEEKS, read), window.removeEventListener("storage", read))
+  }, [])
+  const set = (to: boolean): void => {
+    localStorage.setItem("pdf-strip-seeks", to ? "1" : "0")
+    window.dispatchEvent(new CustomEvent(STRIP_SEEKS))
+  }
+  return [on, set]
+}
+
 /** How pages look, one choice of three as Preview's: "Paper pages", "White pages" or "Dark pages". */
 export type PageLook = "paper" | "white" | "dark"
 export const LOOKS: { id: PageLook; label: string }[] = [

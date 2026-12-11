@@ -928,6 +928,7 @@ const PdfPage = memo(function PdfPage({ doc, page, scale, guess, rank, marks, fl
       ref={sheet}
       className="pdf-page"
       data-page={page}
+      data-own={own ? "" : undefined}
       style={{ width: size.w * scale, height: size.h * scale, "--total-scale-factor": scale } as React.CSSProperties}
     >
       {rank !== undefined && <PageDrawing sheet={sheet} doc={doc} page={page} scale={scale} rank={rank} marks={marks} flash={flash} onWords={onWords} dark={dark} onOwn={setOwn} />}

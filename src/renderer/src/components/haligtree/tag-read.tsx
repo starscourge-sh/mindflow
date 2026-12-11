@@ -275,9 +275,14 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const facts = useMemo(() => {
     const together = new Map<string, number>()
     for (const item of items ?? []) if (!item.later) for (const other of item.tags) together.set(other, (together.get(other) ?? 0) + 1)
-    // Behind the head, the newest picture among them, faded into the page; none when no note has one.
-    const wash = (items ?? []).filter((item) => !item.private).map((item) => pictureIn(item.body)).find(Boolean) ?? null
-    return { often: [...together].sort((a, b) => b[1] - a[1]).slice(0, 8), wash }
+    // The pictures found in its notes, one per picture, each with the note it was found in: shown as a row under the head.
+    const seen = new Set<string>()
+    const pictures: { id: string; src: string; title: string }[] = []
+    for (const item of items ?? []) {
+      const src = item.private ? null : pictureIn(item.body)
+      if (src && !seen.has(src)) (seen.add(src), pictures.push({ id: item.id, src, title: itemName(item.type, item.title || item.label).text }))
+    }
+    return { often: [...together].sort((a, b) => b[1] - a[1]).slice(0, 8), pictures }
   }, [items])
   // The words of each, for the filter, only once something is looked for.
   const texts = useMemo(() => (query.trim() && items ? new Map(items.map((item) => [item.id, `${item.title} ${item.label} ${textIn(item.body)}`.toLowerCase()])) : null), [items, query.trim() !== ''])
@@ -439,7 +444,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   return (
     <div data-tag-page className="flex w-full flex-col pb-16">
       {reading && <ReadThrough items={reading.list} start={reading.start} onClose={() => setReading(null)} />}
-      <TagBand wash={facts.wash}>
+      <TagBand>
       <TagHead tag={tag} color={color ?? null}
         meta={<>
           <span data-tag-held className="font-semibold text-foreground">{`${plural(counted.length, unit[0], unit[1])} with #${tag}`}</span>
@@ -479,6 +484,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         </span>
       </div>
       </TagBand>
+      <TagPictures pictures={facts.pictures} onOpen={(id) => byId(id) && open(byId(id)!)} />
       {/* What is picked, and what can be done with it all: held at the top while you scroll, opaque. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-(--tag-band) z-10 mt-1 w-full border-y bg-background">
@@ -558,8 +564,7 @@ function TagHead({ tag, color, meta, actions }: { tag: string; color: string | n
           <span className="min-w-0 truncate pb-[0.2em] -mb-[0.2em]">{tag}</span>
         </h1>
       </div>
-      {/* Over a picture's wash the grey is ink, so the line reads at 4.5:1 on any picture. */}
-      <p data-tag-meta className="flex flex-wrap items-center gap-y-0.5 text-body text-muted-foreground group-data-washed/wash:text-(--mf-muted-strong)">{meta}</p>
+      <p data-tag-meta className="flex flex-wrap items-center gap-y-0.5 text-body text-muted-foreground">{meta}</p>
       {actions && <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
@@ -570,17 +575,15 @@ const STUCK_TITLE = 20
 
 /**
  * The head and its toolbar, held at the top of the page while the rows scroll
- * under it: one opaque band in the page's own colour, with the newest picture
- * among the notes faded in behind it when there is one. As the page scrolls,
+ * under it: one opaque band in the page's own colour. As the page scrolls,
  * the band rises by the room its big name takes over a one-line name and the
  * name shrinks into that line with the scroll, so nothing in the page moves
  * but the scroll itself; held, it wears a hairline and a soft edge. With
  * Reduce motion or Motion off the name is set small at the first scroll.
  * The band's held height is `--tag-band` on the page, for what sticks below it.
  */
-function TagBand({ wash, children }: { wash: string | null; children: React.ReactNode }): React.JSX.Element {
+function TagBand({ children }: { children: React.ReactNode }): React.JSX.Element {
   const band = useRef<HTMLDivElement>(null)
-  const [broken, setBroken] = useState<string | null>(null)
   useLayoutEffect(() => {
     const box = band.current
     const title = box?.querySelector<HTMLElement>('[data-tag-title]')
@@ -630,19 +633,45 @@ function TagBand({ wash, children }: { wash: string | null; children: React.Reac
       scroller.style.scrollPaddingTop = ''
     }
   }, [])
-  const shown = wash && broken !== wash ? wash : null
   return (
-    <div ref={band} data-tag-band data-washed={shown ? '' : undefined}
-      className="group/wash sticky z-20 bg-background transition-shadow duration-200 ease-in-out data-stuck:shadow-[0_1px_0_var(--border),0_8px_16px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
-      {shown && (
-        <div aria-hidden data-backdrop className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(180deg,transparent_0%,black_18%,black_55%,transparent_100%)]">
-          <img src={small(shown, 640)} alt="" draggable={false} onError={() => setBroken(shown)} className="size-full scale-110 object-cover opacity-90 blur-md" />
-          {/* The page's colour over it, so plain and grey words still read on any picture, light theme or dark: at 78% the
-              count line read 4.49:1 on the loudest picture's darkest pixel in light (qa/tag-page.mjs), at 80% over 4.5:1. */}
-          <div className="absolute inset-0 bg-[color-mix(in_oklab,var(--background)_80%,transparent)]" />
-        </div>
+    <div ref={band} data-tag-band
+      className="sticky z-20 bg-background transition-shadow duration-200 ease-in-out data-stuck:shadow-[0_1px_0_var(--border),0_8px_16px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
+      {children}
+    </div>
+  )
+}
+
+/** How many pictures a tag's row shows before the last tile says how many more. */
+const PICTURES_SHOWN = 4
+
+/**
+ * The pictures found in a tag's notes, as a row under its head (a TV app's "Continue watching" row): the first few, each
+ * with the name of the note it was found in, then a last tile that only says "+N" for the rest. Pressed, a tile opens
+ * its note. Not held with the band: it scrolls away with the page, so the held band stays one line tall.
+ */
+function TagPictures({ pictures, onOpen }: { pictures: { id: string; src: string; title: string }[]; onOpen: (id: string) => void }): React.JSX.Element | null {
+  const [broken, setBroken] = useState<string[]>([])
+  const all = pictures.filter((one) => !broken.includes(one.src))
+  if (!all.length) return null
+  // All of them when they fit the row (the 5th tile is the "+N" only when there are more than five).
+  const more = all.length > PICTURES_SHOWN + 1 ? all.length - PICTURES_SHOWN : 0
+  const shown = more ? all.slice(0, PICTURES_SHOWN) : all
+  const TILE = 'w-[clamp(5.5rem,18%,9.5rem)] shrink-0'
+  return (
+    <div data-tag-pictures className="list-words flex items-start gap-3 pt-3 pb-1">
+      {shown.map((one) => (
+        <button key={one.src} type="button" data-tag-picture={one.id} title={one.title} onClick={() => (chime('open'), onOpen(one.id))} className={`${TILE} group/pic flex cursor-pointer flex-col gap-1.5 text-left`}>
+          <span className="block aspect-[16/10] w-full overflow-hidden rounded-md bg-foreground/[0.05] ring-1 ring-foreground/10 transition-[filter] duration-150 ease-in-out group-hover/pic:brightness-110">
+            <Decoded src={small(one.src, 320)} onError={() => setBroken((list) => [...list, one.src])} className="size-full object-cover" />
+          </span>
+          <span className="private-text truncate text-meta text-muted-foreground">{one.title}</span>
+        </button>
+      ))}
+      {more > 0 && (
+        <span data-tag-picture-more className={TILE}>
+          <span className="flex aspect-[16/10] w-full items-center justify-center rounded-md bg-foreground/[0.05] text-lead font-semibold text-muted-foreground tabular-nums ring-1 ring-foreground/10">+{num(more)}</span>
+        </span>
       )}
-      <div className="relative">{children}</div>
     </div>
   )
 }

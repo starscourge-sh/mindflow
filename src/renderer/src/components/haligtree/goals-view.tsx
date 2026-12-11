@@ -1823,12 +1823,16 @@ function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (
     : <span data-goal-last-log>No log yet{onLog && <> · <span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}
-        className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-2 transition-colors hover:decoration-foreground">log progress</span></>}</span>
+        className="-mx-1 inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 text-foreground transition-colors hover:bg-foreground/[0.06]"><Plus className="size-3" />Log progress</span></>}</span>
   return (
-    <span data-goal-mark="dated" className="inline-flex min-w-0 items-center gap-1.5">
-      {onLog ? <GoalDayChip day={day} onPick={(to) => saveDay(item, today, to)} /> : <span data-goal-day>{dayFull(day)}</span>}
-      <span aria-hidden className="text-muted-foreground/60">·</span>
-      {left < 0 ? <span className="font-medium text-foreground">Did you make it?</span> : logs}
+    <span className="flex min-w-0 flex-col gap-1.5">
+      <span data-goal-mark="dated" className="inline-flex min-w-0 items-center gap-1.5">
+        {onLog ? <GoalDayChip day={day} onPick={(to) => saveDay(item, today, to)} /> : <span data-goal-day>{dayFull(day)}</span>}
+        <span aria-hidden className="text-muted-foreground/60">·</span>
+        {left < 0 ? <span className="font-medium text-foreground">Did you make it?</span> : logs}
+      </span>
+      {/* The card's fine bar of the time gone, on the row too: a goal further off is drawn as one that needs you now is. */}
+      {left >= 0 && <GoalBar left={left} way={wayThrough(item.goalFrom ?? dayKey(item.createdAt), target)} className="w-72 max-w-full" />}
     </span>
   )
 }

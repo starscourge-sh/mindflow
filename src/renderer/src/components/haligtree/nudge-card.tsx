@@ -151,7 +151,7 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
   if (nudge.kind === 'practice') return <PracticeOffer nudge={nudge} wait={wait} onDone={onDone} onSaid={setSaid} />
   if (nudge.kind === 'failed') return (
     <div {...wait} data-nudge-failed-save role="alert" className={`${SHEET} px-3.5 pt-3 pb-3`}>
-      <Head icon={TriangleAlertIcon} lead="Not saved" words={nudge.text}>
+      <Head icon={TriangleAlertIcon} lead="That did not go through" words={nudge.text}>
         <Tip label="Got it"><button type="button" aria-label="Got it" onClick={() => act(() => Promise.resolve(), 'fold')}
           className="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
           <AliveIcon icon={XIcon} size={14} />

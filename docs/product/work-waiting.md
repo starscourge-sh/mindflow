@@ -126,6 +126,7 @@ work) · **needs your OK** · **on ice**.
     7 Dec). The dinosaur progress bar style (src/renderer/src/components/haligtree/progress-bar.tsx, its run in
     main.css). Run the choreograph skill on the jump: what moves, in what order, how much the parts overlap; then read
     50 ms frames through several jumps to catch the awkward one.
+    **h8, 11 Dec: not done** (the choreograph skill was not run on the dinosaur jump).
 
 11. "mine a.i for how i understand things, ask it what it has learned for what i needed when feeling confused (via claude
     code sessions)" (the owner, 7 Dec). Read the owner's Claude Code sessions for the moments they were confused and what
@@ -366,6 +367,7 @@ work) · **needs your OK** · **on ice**.
     Sweep: every other way a task is moved (drag on the Calendar, the date picker's Today/Tomorrow, "Spread over the
     next 3 days", the box) for the same two faults.
     DONE 10 Dec (h2): “Reschedule” moves a multi-day task as a whole: its last day and its open subtasks move with it, and a running task never sits before today. Undo puts the task, its last day and its subtasks back.
+    **h8, 11 Dec:** one permanent probe, `qa/task-move-whole.mjs` (7 checks): right-click a four-day task with three subtasks on Tasks › Today, “Tomorrow” under When; both ends move, two subtasks go with it, one set a week on stays, the notice says “with 2 subtasks”, one Undo puts all back. Passed on this build (not run on the build before the fix). Not in qa/standing.txt.
 
 28. "why does the apple version have a better roundedness, yours almost seems like its got sharp edges before it starts
     curving" (the owner, 7 Dec, 15:48: the focus pill above macOS's own volume pill). Why: CSS rounds a corner with a
@@ -496,6 +498,7 @@ work) · **needs your OK** · **on ice**.
     share numbers and interleave when they meet on Today. Item 38's tie-break keeps a tick from moving anything, but
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
     them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
+    **h8, 11 Dec: not done** (ran out of time). Needs the owner's yes to the plan: one order number for all tasks, a drop writing a number between its neighbours.
 
 41. DONE 7 Dec (every subtask drawn under its task has the small circle; TaskLine `under`). "weird inconsistency in circle size" (the owner, 7 Dec, 21:03, a task's subtasks on Tasks: one subtask's tick is
     the full-size orange ring, its siblings small grey ones). Likely the two kinds of subtask: a full one (its own day,
@@ -526,6 +529,7 @@ work) · **needs your OK** · **on ice**.
     (Also seen in the same shot, smaller: on Goals the saber's colour differs per goal and from Settings' sample;
     "Further off" goals draw no bar; "Log progress" is a button on cards and an underlined link in rows.)
     PART DONE 10 Dec (h2): the session bubble has a Lightsaber (pill and Settings sample, running and at time up). Goals “Further off” bar and “Log progress” consistency not touched.
+    **h8, 11 Dec:** “Further off” goal rows now draw the card's fine bar of the time gone under their day line, one length for every row; the row's “log progress” link is the day chip's own look (a Plus and “Log progress”, a soft fill on hover, no underline). Left, a choice for the owner: the saber's colour follows how near the day is (warm as it nears, blue when far), so it differs per goal on purpose and from Settings' sample; say if it should be one colour.
 
 45. "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
     requests from woday comments https://www.woday.app/roadmap" under "solo founder playbook prep"). One subtask shows
@@ -534,6 +538,7 @@ work) · **needs your OK** · **on ice**.
     big card with a picture. Every link in a task or subtask name drawn one way (the chip, its page's name, never the
     raw address), the same in the list, the details' Subtasks and the card; check a name with two links.
     PART DONE 10 Dec (h2): a link typed into a task name shows as a link row, the same way everywhere. The task page's card look is not changed.
+    **h8, 11 Dec: not done.** Left: whether the big picture card for a link in a task's notes becomes the chip; that card is the notes' own bookmark block.
 
 46. **Done 9 Dec** (5162270d2): a ticked subtask goes and stays gone. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
     pops back in" (the owner, 7 Dec, 22:58, Today, Sort: Your order, ticked hidden, subtasks of "solo founder playbook
@@ -749,6 +754,7 @@ work) · **needs your OK** · **on ice**.
     should be in its place from the first frame, or fade in there; never travel. Read 50 ms frames of a PDF opening with
     a bookmark, light and dark, and sweep the PDF's other floating pills (page number, ↑ to top) for the same.
     **Fixed 10 Dec (h3), not seen in frames:** the out-of-sight pill (pdf/ribbon.tsx) was shown on its first measure; opening a book moves the pages' box and the desk beside them for a few frames, so it showed and moved. It is now shown only once its place has held for 160 ms (`data-ready`), then fades in where it stays. A frame read of a real PDF opening with a ribbon was not made (no PDF with a ribbon in the sandbox), so the lead should look at one. The other pills in the reader (page, ↑ top) were not changed.
+    **h8, 11 Dec:** the 160 ms timer is gone. The cause, seen in frames (page 1 a different size from the rest): a sheet is first drawn as a copy of page 1's size, and the pill is placed beside the sheet you are on, so when that sheet is drawn at its own size the pill's place moved (950 px to 908 px in 50 ms). A sheet now carries `data-own` once drawn at its own size, the reader gives the ribbon no desk until then, and the pill fades in only then (`ribbon.tsx`, `pdf-pages.tsx`, `pdf-reader.tsx`). Frames read light and dark: one place from the first visible frame to the last. The page pill and the up-to-top pill were not looked at.
 
 79. "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
     Files › Reading's "Continue reading", and Home's: once the row turns into the curved cover carousel, a force click on
@@ -759,6 +765,7 @@ work) · **needs your OK** · **on ice**.
 80. "add a toggle for those that want to disable the pdf seeking func" (the owner, 8 Dec). A book's Details panel shows
     the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
     through the PDF. Add a setting to turn that seeking off, for those who do not want it.
+    **h8, 11 Dec:** the reader's View menu has “Page strip in Details › Point to see a page, press to jump” (on by default, kept for every book, `paper.ts usePageStripSeeks`). Off, the strip only shows where you are and where highlights gather: no page picture, no tip, no jump. Typechecked only: no probe or frame of it yet (the strip is on the book's Details page, not in the reader window).
 
 81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
     book in the middle is captioned in two lines that look alike: "Numerical Analysis, 9th ed." and "p. C · 1 of 895 in the
@@ -819,6 +826,7 @@ work) · **needs your OK** · **on ice**.
     Also check: in the owner's third frame the parent still read "Day 1 of 2" after the When menu offered "Tomorrow";
     find out whether a move of a spanning task silently did nothing.
     DONE 10 Dec (h2): see 27. Subtasks move with the parent and are clamped only in parent moves; Undo restores them.
+    **h8, 11 Dec:** covered by `qa/task-move-whole.mjs` (see 27).
 
 89. **Done 9 Dec** (d557ddf20): a subtask being added is drawn as one more subtask. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
     "hyperbolic chamber" 0/4). The new-subtask field sits inside the parent's lit box, above the existing subtasks, off
@@ -858,6 +866,7 @@ work) · **needs your OK** · **on ice**.
     The matrix's cards are their own drawing (matrix-view.tsx) and lag the task row: the link shows as raw text, not a
     chip (see 45); no duration pill, carried count, subtask count, time so far, sites let through or project. Make a
     matrix card show what a Today row shows, from the same pieces, and list each one missing before building.
+    **h8, 11 Dec: not done** (ran out of time): the matrix card still lacks the link chip, duration pill, carried count, subtask count, time so far, sites let through and project.
 
 95. DONE 9 Dec (a button left of Sort; no key of its own, ⌥-click on a count still works). "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
     "Fold all subtasks" and "Unfold all subtasks"). One button in Tasks' header bar, beside Sort and ⋯, that folds or
@@ -951,6 +960,7 @@ work) · **needs your OK** · **on ice**.
     the top of the note's "…" menu as a row of width pictures (today it is buried in "…" › Open and look › Look ›
     Page width, and changes the whole window: every note, the journal's day writing, list headers and the dock).
     Moving between two notes of different widths glides, never jumps. Split panes keep their own, as now.
+    **h8, 11 Dec: not done.**
 
 109. A margin for annotations, part of the commonplace look (the owner, 9 Dec, with a commonplace book's ruled
     margin of cue words: "would be a great place to annotate and maybe even add stickers"; "we would have to be
@@ -961,6 +971,7 @@ work) · **needs your OK** · **on ice**.
     - The drag handle and line numbers move to the margin's outer edge: one place to grab, nothing under a note.
     - Too narrow for the margin: each margin note folds to a small mark beside its block, opened on a click.
     - Stickers later, in the same column; writing in the margin comes first.
+    **h8, 11 Dec: not done** (largest item: needs a shared margin column and the drag handle moved).
 
 110. A tag's page: no more blurred background made from a picture found in one of its notes (the owner, 9 Dec:
     "need to remove that tacky looking background built from a found image in one of the notes"). Show the pictures
@@ -969,6 +980,7 @@ work) · **needs your OK** · **on ice**.
     few pictures, each with its note's name, then a last tile that just says "+N" for the rest ("maybe we show the
     first 3 and then the 5th is a block that just says +N"; the count shown is to be settled when built). The same
     idea as a task's links shown as a stack with "+N" (item 100).
+    **h8, 11 Dec:** the blurred background is gone. The pictures found in its notes are a row under the tag's head: the first 4 with their note's name, then a last tile that only says “+N” (all of them when there are five or fewer); a tile opens its note; it scrolls away with the page so the held band stays one line tall (`tag-read.tsx TagPictures`). Decided: 4 pictures plus the +N tile as the fifth.
 
 120. **Done 10 Dec.** A clean test baseline before any new feature (the owner, 9 Dec: "ok, queue that for after you are
     done then", "carry on that way", "take the wheel"). All 466 probes ran on main: 299 pass, 167 (36%) fail for real. Four
@@ -994,6 +1006,7 @@ work) · **needs your OK** · **on ice**.
     a read: on 9 Dec the margin's lookup failed ("no such column: page.fields", fixed in ef2c51bf0) and the owner saw
     "Not saved" while their words were saved. Say "Not saved" only for a write; a failed read names what could not be
     shown, with its real cause (Name the failure rule).
+    **h8, 11 Dec:** the generic fallbacks (ui.tsx `onFail`, main.tsx's nudge card) no longer say “Not saved”: they say “That did not go through” with the real cause, since 861 channels are named every way and a read cannot be told from a write there. Places that know it was a save (a send, a practice answer, a due task) still say “Not saved”. Option not taken: mark each handler read or write in main.
 
 Found by the Grok bug hunt (9 Dec; the owner: "here is the output for the bug hunt by grok ... add to list"). Each
 was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not in git). Not yet reproduced by Claude.

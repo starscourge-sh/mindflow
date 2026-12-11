@@ -17,7 +17,7 @@ import { SWELL, useSwell, useYearZoom } from "@/components/haligtree/year-zoom"
 import { useStill } from "@/lib/motion"
 import { pdfCover } from "./pdf-cover"
 import { drawnPage, pageImage } from "./pdf-peek"
-import { useDarkPages, usePaperPages } from "./paper"
+import { useDarkPages, usePageStripSeeks, usePaperPages } from "./paper"
 import { ribbonInk } from "./ribbon"
 import type { Hue } from "@/lib/books"
 
@@ -221,6 +221,8 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
   const step = evenStep(count > 1 ? (spread - 1) / (count - 1) : STEP, count)
   useSwell(strip, () => step / z)
   const calm = useStill()
+  // Turned off in the reader's View menu: the strip then only shows, it does not seek (paper.ts).
+  const [seeks] = usePageStripSeeks()
   const strokeOf = (p: number): number => Math.min(count - 1, Math.floor(((p - 1) * count) / Math.max(1, pages)))
   const stretches = useMemo(() => {
     const all = Array.from({ length: count }, (_, at) => ({ from: Math.floor((at * pages) / count) + 1, to: Math.max(Math.floor((at * pages) / count) + 1, Math.floor(((at + 1) * pages) / count)), marks: 0, notes: 0, cards: 0, first: 0 }))
@@ -290,7 +292,7 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
           <button type="button" className="book-bar-ribbon-go" data-book-ribbon-go title="Go to the ribbon  ⇧⌘D" onClick={() => (chime("open"), ribbon.go())}>Go to it</button>
         </p>
       )}
-      <StrokeRule>Taller strokes hold highlights and notes; pinch to look closer</StrokeRule>
+      <StrokeRule>{seeks ? "Taller strokes hold highlights and notes; pinch to look closer" : "Taller strokes hold highlights and notes"}</StrokeRule>
       <div ref={strip} className="book-bar-strip relative" data-swipe-own data-zoom-band={0} data-book-zoom={Math.round(z * 100) / 100} onDoubleClick={whole}>
         {width > 0 && (
           <>
@@ -300,18 +302,19 @@ export function PageBar({ src, name, pages, page, ribbon, cited, marks, onPage }
                 style={{ ...ribbonInk(ribbon.hue), transform: `translateX(${strokeOf(ribbon.page) * step - pan - 2}px)` }} />
             )}
             <div data-zoom-clip className="overflow-hidden pb-0.5 [contain:layout_paint]">
-              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className="cursor-pointer"
+              <Strokes count={count} step={step} shift={pan} view={width} height={STRIP_ROOM} role="img" aria-label={page ? pageAndCount(src, page, pages) : `${num(pages)} pages`} className={seeks ? "cursor-pointer" : undefined}
                 ink={(i) => (i === here ? STROKE_INK.here : stretches[i].marks + stretches[i].notes + stretches[i].cards ? "var(--foreground)" : i < here ? STROKE_INK.gone : STROKE_INK.ahead)}
                 tall={(i) => { const all = stretches[i].marks + stretches[i].notes + stretches[i].cards; return all ? Math.round(Math.sqrt(all / most) * 6) : i === here || (calm && i === lit) }}
                 attrs={(i) => { const one = stretches[i]; const all = one.marks + one.notes + one.cards; return { "data-here": i === here ? page ?? undefined : undefined, "data-gone": i < here ? "" : undefined, "data-tick": all ? (one.notes ? "note" : one.marks ? "mark" : "card") : undefined, "data-tick-page": all ? one.first : undefined } }}
                 onPointerMove={(event) => {
+                  if (!seeks) return
                   const i = at(event.clientX, event.currentTarget)
                   pointed.current = i === null ? null : pageOf(i)
                   // A page already drawn goes onto the picture now, from this event; React follows with the rest.
                   if (i !== null && i !== lit) quick.current?.(pageOf(i), i * step - pan)
                   setAim(event.clientX - event.currentTarget.getBoundingClientRect().left)
                 }} onPointerLeave={() => ((pointed.current = null), setAim(null))}
-                onClick={(event) => { const i = at(event.clientX, event.currentTarget); const to = pointed.current ?? (i === null ? null : pageOf(i)); if (to !== null) go(to) }} />
+                onClick={(event) => { if (!seeks) return; const i = at(event.clientX, event.currentTarget); const to = pointed.current ?? (i === null ? null : pageOf(i)); if (to !== null) go(to) }} />
             </div>
             {lit !== null && (
               <>

@@ -1924,15 +1924,16 @@ export function Toaster(): React.JSX.Element | null {
       if (document.hidden) at.held.add('hidden')
       if (!at.held.size) at.timer = setTimeout(() => (at.timer = undefined, at.left = 0, expire()), at.left)
     }
-    // A save that failed on the way to the database says so, rather than the
-    // success toast just never coming.
+    // A call to the database that failed with nobody to catch it says so, rather than a success toast just never
+    // coming. Whether it was a read or a write is not known here (861 channels, named every way), so it never says
+    // "Not saved": that is said only where the caller knows it was a save. It says the real cause.
     const onFail = (event: PromiseRejectionEvent): void => {
       const message = String(event.reason?.message ?? event.reason ?? '')
       if (!message.includes('Error invoking remote method')) return
       // The window was updated but the app behind it was not (a new build half-loaded, or a dev reload): nothing was
-      // lost, and "Not saved" would be untrue for a read. Say the real cause once.
+      // lost, and "Not saved" would be untrue. Say the real cause once.
       if (message.includes('No handler registered')) return void refuse('Restart Haligtree to finish updating: part of it is still the older version.', 'warning')
-      refuse(`Not saved: ${whyFailed(event.reason)}.`, 'error')
+      refuse(`That did not go through: ${whyFailed(event.reason)}.`, 'error')
     }
     // Closed by whoever showed it; with words given, only while those words are the ones shown.
     const onGone = (event: Event): void => {

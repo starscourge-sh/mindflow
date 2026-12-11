@@ -86,11 +86,11 @@ applyTheme(currentTheme())
 // once, so the two never disagree.
 // An imported theme added or taken away there is painted here as well.
 window.addEventListener('storage', (event) => (event.key === 'theme' || event.key === 'custom-themes' || event.key === 'style') && applyTheme(currentTheme(), false))
-// A save that failed in a window with no notices of its own (the pill, a goal's
-// card, the meeting card): said on the nudge card with its sound, never lost.
+// A call that failed in a window with no notices of its own (the pill, a goal's card, the meeting card): said on the
+// nudge card with its sound, never lost. Read or write is not known here, so the card does not say "Not saved".
 window.addEventListener('unhandledrejection', (event) => {
   if (toasters || !String(event.reason?.message ?? event.reason ?? '').includes('Error invoking remote method')) return
-  // The card's lead already says "Not saved": its words say why, and what to do.
+  // The card's lead already says it did not go through: its words say why, and what to do.
   const why = whyFailed(event.reason)
   const text = `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
   chime('nope')
