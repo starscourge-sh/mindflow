@@ -918,6 +918,8 @@ export default function FlexCarousel({
       const hit = instances.find((inst) => inst.index === underCard)
       if (!hit) return
       forced = true
+      // The press is handed to what opens: the release may never reach here, so a drag is not left waiting for it.
+      onPointerCancel()
       openRef.current?.(hit.index, onScreen(hit))
     }
     const onPointerDown = (e: PointerEvent): void => {
@@ -941,6 +943,9 @@ export default function FlexCarousel({
       pointer.x = x
       pointer.y = y
       pointer.over = true
+      // A move with no button held while a press is still remembered: the release never came (a force click opens the
+      // book over the page and the window it opens takes the release), so the press is over, not a drag to follow.
+      if (pointer.down && e.buttons === 0) onPointerCancel()
       if (pointer.down && e.pointerId === pointer.id) {
         const dx = x - pointer.startX
         const dy = y - pointer.startY
