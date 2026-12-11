@@ -11,6 +11,10 @@ work) · **needs your OK** · **on ice**.
 2. "there is a bug here where if i do a force click, and then close the pdf mini window, the slider assumes im still dragging to move it. so it scrolls with every mouse movement" (Continue reading, in Files). **Code fix 11 Dec (713c1af64), not yet seen working**: the sandbox shows no Continue reading row to press; run it again once the twelve-book sandbox is in.
 3. "did i not say we are unnecessarily duplicateing the file system" (the Writing page's folder rows beside the sidebar's identical tree; item 85 only did the sidebar half). **In progress 11 Dec**: one helper; the page stops listing folders while the sidebar shows the tree.
 4. "seems like everything i requested to be added to the list was ignored": the list's 129 numbered items, 88 with a done note (68.2%), 41 without (31.8%). Each of the 41 is to be taken in order, or marked as a cut or waiting on the owner with the reason.
+5. "[Image] use book icon please" (Books wore the shelf-of-upright-books glyph, which is also Gems'). **Done 11 Dec (28c08a6d3)**: Books wears the open book in the sidebar, the tab bar and Customize sidebar.
+6. "dragging items is very glitchy here" (the sidebar's tree: a note carried from under a folder). **Looking into it 11 Dec**: a probe drags a row in small steps and logs where the carried card sits against the cursor and whether rows shift.
+7. "can you explain why file system is still duplicated" (Writing's page lists the one loose note, "jackhammer catagories x catalogue desigh", while the sidebar tree lists it too, with every folder and note beside it). Only folder rows were taken off Writing's page (75f56f815); the loose note and a folder's own subfolders still show twice. Needs one decision from the owner on what Writing's page shows once the sidebar already is the tree.
+8. "very confusing behaviour" (two pictures of Writing: the page's Pages, Gems, Recent tabs and its one row beside the sidebar's identical tree; what exactly is confusing is not said).
 
 ## New, 7 Dec (the owner's words)
 
