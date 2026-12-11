@@ -56,7 +56,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
             </Tip>
             <Tip label="More">
               <button type="button" aria-label="More" data-reading-more onClick={openMenu}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
                 <Ellipsis className="size-4" />
               </button>
             </Tip>
