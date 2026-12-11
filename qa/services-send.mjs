@@ -30,9 +30,8 @@ try {
   check('…keeping the exact page address, not only its site', made?.pageUrl === 'https://example.org/dinner-talk#:~:text=temptation', JSON.stringify(made?.pageUrl))
 
   // Words with no page (a plain app): still kept, still a quote, no address invented.
-  await electron.evaluate((_, text) => globalThis.servicesSend(text, ''), ['A line picked in a plain text app, with no page behind it'])
+  await electron.evaluate((_, [text]) => globalThis.servicesSend(text, ''), ['A line picked in a plain text app, with no page behind it'])
   await wait(2000)
-  console.log('newest', JSON.stringify((await h.evaluate(() => window.api.captures.list())).slice(0, 4).map((one) => [one.kind, one.label, one.source])))
   const plain = (await h.evaluate(() => window.api.captures.list())).find((one) => (one.label ?? '').includes('plain text app'))
   check('words from an app with no page land as a quote with no address', plain?.kind === 'quote' && !plain.pageUrl, JSON.stringify({ kind: plain?.kind, url: plain?.pageUrl }))
 
