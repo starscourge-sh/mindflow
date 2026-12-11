@@ -37,3 +37,12 @@ export const TYPE = {
   // The person's own hand from Settings › Appearance › “Handwriting” (main.css, --mf-hand), Caveat to start.
   hand: "var(--mf-hand, 'Caveat', 'Fraunces Variable', Georgia, serif)"
 } as const
+
+/**
+ * A postcard to future you (postcard.tsx): Wrapped's cream laid paper a shade lighter than the page it lies on, its dashed
+ * edge, the typed ink, and one stamp blue. In a dark room the same card is the dark laid paper, lifted.
+ */
+export const CARD = {
+  light: { paper: '#fcf9f1', back: '#ebe4d4', edge: '#d9cfb9', ink: PAPER.ink, quiet: PAPER.quiet, stamp: '#3b63c4' },
+  dark: { paper: '#383229', back: '#2b2620', edge: '#51493d', ink: '#efe7d8', quiet: '#b0a595', stamp: '#6b8fe6' }
+} as const

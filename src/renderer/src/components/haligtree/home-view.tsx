@@ -53,6 +53,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { PowersLine } from './powers-view'
 import { WhatsNewCard } from './whats-new'
 import { HomeBrief, MadeFrom } from './home-brief'
+import { HomeLetter } from './home-letter'
 import { TodaysFeedLine } from './feed-view'
 import { CloseDayOffer } from './close-day'
 import { PracticeNow } from './practice-now'
@@ -1025,6 +1026,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
         style={{ backgroundColor: band ?? 'transparent', maskImage: 'linear-gradient(to bottom, black 0%, black 20%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 20%, transparent 100%)' }} />
       {opened && <BookOpened opened={opened} />}
       {/* The morning brief: today's painting, the date and time in its margins, and the day's one thing to do. */}
+      {/* A postcard you wrote to yourself, once its day has come: at the very top, the day's first thing (home-letter.tsx). */}
+      <HomeLetter />
       {/* A digest out takes Start here's card for the day (wrap-story.tsx useDigestCall). */}
       {!empty && <HomeBrief onView={onView} inbox={inboxOpen} digest={digest} more={<><WelcomeBack onOpen={onOpen} onView={onView} /><InboxLine onOpen={() => onView('inbox')} onResting={() => onView('archived')} /><TodaysFeedLine onView={onView} /></>} />}
       {/* Your goals, quiet, above everything else, once asked for: the nearest few or the ones chosen (Settings, “Goals on Home”; a goal's “Show on Home”). */}

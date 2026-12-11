@@ -6,6 +6,7 @@ import { ANCHOR } from './tagline'
 import { registerWrite } from './write'
 import { registerReminders } from './reminders'
 import { registerAway } from './away'
+import { registerFutureNotes } from './future-notes'
 import { registerMacCalendar } from './mac-calendar'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { app, shell, BrowserWindow, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, screen, session, systemPreferences, Tray } from 'electron'
@@ -5982,6 +5983,7 @@ app.whenReady().then(() => {
   registerSandbox()
   atLogin()
   registerHome()
+  registerFutureNotes()
   registerSpelling()
   registerNotes({ load, guard, home: (type, id) => sendHome(type, id, undefined, 'window'), homeWindow: () => (home && !home.isDestroyed() ? home : null) })
   smallWindows = registerSmallWindows({ load, guard, keepAside, passThrough, parked: parkedBy })

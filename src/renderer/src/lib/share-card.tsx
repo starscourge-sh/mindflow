@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Button } from '@/components/ui/button'
-import { refuse, toast } from '@/components/haligtree/ui'
+import { Island, refuse, toast } from '@/components/haligtree/ui'
 import { Orb } from '@/components/haligtree/orb'
 import { FLOAT } from '@/lib/float'
 import { chime } from '@/lib/sound'
@@ -25,7 +25,13 @@ export type CardQuote = { words: string; who?: string | null; from?: string | nu
   /** The note's page in this window ("capture-…" or "item-…"), when it is open: the sheet then offers the whole note as it reads, its drawings and graphs too. */
   document?: string
   /** A digest's span, drawn as a postage stamp instead of a quote (work list 244): its one big figure and what it counts. */
-  stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' } }
+  stamp?: { figure: string; label: string; span: string; period: 'week' | 'month' | 'year' }
+  /**
+   * "What I'm into" (work list 56): the themes of a digest, to pick from. The one rule of this card: only a theme's name and
+   * a count may leave the page, and only for the ones you tick. Never a word of any note or gem, and the counts are of
+   * notes and gems that are not private (main/wrap-book.ts), so nothing private is in it, not even as a number.
+   */
+  into?: { span: string; period: 'week' | 'month' | 'year'; themes: { name: string; n: number }[]; picked: string[] } }
 
 const SIZES = {
   spread: { label: 'Spread', width: 1600, height: 1100, type: 46 },
@@ -323,6 +329,10 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   canvas.width = width
   canvas.height = height
   const ink = canvas.getContext('2d')!
+  if (quote.into) {
+    await document.fonts.ready
+    return drawInto(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
+  }
   if (quote.stamp) {
     await document.fonts.ready
     return drawStamp(ink, quote, size, fontOf('--mf-heading-font', '') || 'Fraunces, Georgia, serif', fontOf('--mf-font', '') || '-apple-system, system-ui, sans-serif')
@@ -493,6 +503,103 @@ export const issueOf = (period: 'week' | 'month' | 'year', from: string): number
   if (period === 'year') return d.year()
   return Math.floor(d.diff(d.startOf('year').startOf('week'), 'day') / 7) + 1
 }
+/** A flat colour for a desk, its fine grain (the same every time) and the lamp's light across it. */
+function layDesk(ink: CanvasRenderingContext2D, width: number, height: number, colour: string): void {
+  ink.fillStyle = colour
+  ink.fillRect(0, 0, width, height)
+  // The desk's grain: a fine scatter of darker specks, the same every time (seeded by place).
+  ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
+  for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
+  const lit = ink.createRadialGradient(width / 2, height * 0.4, Math.min(width, height) * 0.1, width / 2, height / 2, Math.max(width, height) * 0.75)
+  lit.addColorStop(0, 'rgba(255, 252, 244, 0.16)')
+  lit.addColorStop(1, 'rgba(20, 12, 6, 0.28)')
+  ink.fillStyle = lit
+  ink.fillRect(0, 0, width, height)
+}
+
+/**
+ * "What I'm into" (work list 56): a sheet of the digest's squared paper lying on the span's desk, its red margin rule,
+ * and the themes you ticked set as lines of a notebook, each with how many notes and gems carried it. Nothing else is
+ * on it: no words of any note, no names of people, no dates but the span's (CardQuote.into).
+ */
+function drawInto(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
+  const { width, height } = SIZES[size]
+  const into = quote.into!
+  layDesk(ink, width, height, ({ week: '#c9472f', month: '#2e4a3f', year: '#d9a93c' } as const)[into.period])
+  const tall = size === 'story'
+  const sh = height * (tall ? 0.6 : 0.84)
+  const sw = Math.min(width * 0.86, sh * 0.82)
+  ink.save()
+  ink.translate(width / 2, height * (tall ? 0.46 : 0.5))
+  ink.rotate(-0.018)
+  ink.shadowColor = 'rgba(40, 25, 10, 0.3)'
+  ink.shadowBlur = 36
+  ink.shadowOffsetY = 14
+  ink.fillStyle = '#fbf7ee'
+  ink.fillRect(-sw / 2, -sh / 2, sw, sh)
+  ink.shadowColor = 'transparent'
+  // The squared paper, and the red rule down its margin.
+  ink.strokeStyle = 'rgba(60, 45, 30, 0.08)'
+  ink.lineWidth = 1.5
+  const grid = sw / 22
+  for (let x = -sw / 2 + grid; x < sw / 2; x += grid) (ink.beginPath(), ink.moveTo(x, -sh / 2), ink.lineTo(x, sh / 2), ink.stroke())
+  for (let y = -sh / 2 + grid; y < sh / 2; y += grid) (ink.beginPath(), ink.moveTo(-sw / 2, y), ink.lineTo(sw / 2, y), ink.stroke())
+  const margin = -sw / 2 + sw * 0.13
+  ink.strokeStyle = 'rgba(156, 58, 42, 0.6)'
+  ink.lineWidth = 2.5
+  ink.beginPath()
+  ink.moveTo(margin, -sh / 2)
+  ink.lineTo(margin, sh / 2)
+  ink.stroke()
+  const left = margin + sw * 0.05
+  const right = sw / 2 - sw * 0.07
+  ink.textBaseline = 'alphabetic'
+  ink.textAlign = 'left'
+  const caps = (line: string, x: number, y: number, px: number, colour: string, align: 'left' | 'right' = 'left'): void => {
+    ink.font = `600 ${Math.round(px)}px ${text}`
+    ink.fillStyle = colour
+    const word = line.toUpperCase()
+    const spaced = [...word].reduce((sum, letter) => sum + ink.measureText(letter).width + px * 0.14, 0)
+    let along = align === 'right' ? x - spaced : x
+    for (const letter of word) (ink.fillText(letter, along, y), (along += ink.measureText(letter).width + px * 0.14))
+  }
+  caps('What I’m into', left, -sh / 2 + sh * 0.1, sh * 0.026, '#9c3a2a')
+  caps(into.span, right, -sh / 2 + sh * 0.1, sh * 0.02, 'rgba(34, 29, 26, 0.55)', 'right')
+  // The ticked themes, most first, one to a line.
+  const picked = into.themes.filter((one) => into.picked.includes(one.name)).slice(0, 6)
+  const top = -sh / 2 + sh * 0.2
+  const step = Math.min(sh * 0.12, (sh * 0.62) / Math.max(1, picked.length))
+  picked.forEach((one, at) => {
+    const y = top + step * (at + 1)
+    const count = `${one.n} ${one.n === 1 ? 'note or gem' : 'notes and gems'}`.toUpperCase()
+    // The name gives way to its count: the count is measured as it will be drawn (letter by letter, spaced), and the name
+    // is shrunk until it ends well before it.
+    ink.font = `600 ${Math.round(sh * 0.02)}px ${text}`
+    const countWide = [...count].reduce((sum, letter) => sum + ink.measureText(letter).width + sh * 0.02 * 0.14, 0)
+    let px = step * 0.52
+    for (; px > 12; px -= 2) {
+      ink.font = `500 ${px}px ${heading}`
+      if (ink.measureText(`#${one.name}`).width <= right - left - countWide - sw * 0.04) break
+    }
+    ink.fillStyle = '#221d1a'
+    ink.fillText(`#${one.name}`, left, y)
+    caps(count, right, y, sh * 0.02, 'rgba(34, 29, 26, 0.55)', 'right')
+    ink.strokeStyle = 'rgba(34, 29, 26, 0.22)'
+    ink.lineWidth = 1.5
+    ink.beginPath()
+    ink.moveTo(left, y + step * 0.2)
+    ink.lineTo(right, y + step * 0.2)
+    ink.stroke()
+  })
+  if (!picked.length) {
+    ink.font = `italic 500 ${sh * 0.04}px ${heading}`
+    ink.fillStyle = 'rgba(34, 29, 26, 0.5)'
+    ink.fillText('Tick what goes on it', left, top + step)
+  }
+  ink.restore()
+  return sign(ink, 'rgba(247, 241, 227, 0.8)', width - 72, height - 64, 40, heading, text)
+}
+
 async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, heading: string, text: string): Promise<void> {
   const { width, height } = SIZES[size]
   const stamp = quote.stamp!
@@ -505,16 +612,7 @@ async function drawStamp(ink: CanvasRenderingContext2D, quote: CardQuote, size: 
   const said = stamp.period === 'year' ? '#221d1a' : '#f7f1e3'
   const paper = '#fbf7ee'
   const words = '#221d1a'
-  ink.fillStyle = desk
-  ink.fillRect(0, 0, width, height)
-  // The desk's grain: a fine scatter of darker specks, the same every time (seeded by place).
-  ink.fillStyle = 'rgba(60, 45, 30, 0.05)'
-  for (let i = 0; i < 2400; i++) ink.fillRect((i * 7919) % width, (i * 104729) % height, 2, 2)
-  const lit = ink.createRadialGradient(width / 2, height * 0.4, Math.min(width, height) * 0.1, width / 2, height / 2, Math.max(width, height) * 0.75)
-  lit.addColorStop(0, 'rgba(255, 252, 244, 0.16)')
-  lit.addColorStop(1, 'rgba(20, 12, 6, 0.28)')
-  ink.fillStyle = lit
-  ink.fillRect(0, 0, width, height)
+  layDesk(ink, width, height, desk)
 
   // The stamp's box: as large as the shape allows, a stamp's own proportion (taller than wide), a slight tilt.
   // The stamp and the sentence each get their own room, never one over the other: on a square or a story the stamp
@@ -797,7 +895,10 @@ export function shareAsCard(quote: CardQuote): void {
   root.render(<CardSheet quote={quote} onClose={() => (root.unmount(), host.remove())} />)
 }
 
-function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
+function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
+  // "What I'm into": the three strongest themes are ticked to begin with; what is ticked is all that goes on the card.
+  const [picked, setPicked] = useState<string[]>(() => asked.into?.themes.slice(0, 3).map((one) => one.name) ?? [])
+  const quote = useMemo(() => (asked.into ? { ...asked, into: { ...asked.into, picked } } : asked), [asked, picked])
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState<Shape>('spread')
   // The whole note, drawn once it is asked for, as its page reads (note-picture.ts); offered only while its page is open.
@@ -885,6 +986,22 @@ function CardSheet({ quote, onClose }: { quote: CardQuote; onClose: () => void }
             </span>
           )}
         </div>
+        {asked.into && (
+          <Island title="What goes on it">
+            <div data-card-picks className="flex flex-wrap gap-1.5 px-4 py-3">
+              {asked.into.themes.map((one) => {
+                const on = picked.includes(one.name)
+                return (
+                  <button key={one.name} type="button" aria-pressed={on} data-card-pick={one.name}
+                    onClick={() => (chime('tap'), setPicked(on ? picked.filter((name) => name !== one.name) : picked.length < 6 ? [...picked, one.name] : picked))}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 text-control transition-colors active:scale-[0.97] ${on ? 'bg-foreground text-background' : 'bg-accent/60 text-muted-foreground hover:text-foreground'}`}>
+                    #{one.name} <span className="tabular-nums opacity-70">{one.n}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </Island>
+        )}
         <div role="radiogroup" aria-label="Picture shape" className="flex gap-1 self-start rounded-lg bg-accent/60 p-1">
           {shapes.map((one) => (
             <button key={one} type="button" role="radio" aria-checked={size === one} data-card-size={one}

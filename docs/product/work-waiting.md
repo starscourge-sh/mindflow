@@ -661,8 +661,12 @@ work) · **needs your OK** · **on ice**.
     "The note that came back most", "Things you still know"), the themes page's meeting line, the lines page leading with the line
     you went back to most (and saying so). Facts come from main/wrap-book.ts (`again`, `back`, `known`, `links`). The page "The
     note that came back most" counts hints, Feed days and days opened; note_open_days is new, so opens count only from this build on.
-    NOT BUILT: the shareable "What I'm into" card (a pick sheet over the themes, then the share sheet's stamp); it needs a picker
-    in the app's own look and a new canvas card, and was left for the next round.
+    BUILT 11 Dec (helper h12, same branch as 71): the shareable "What I'm into" card. On the themes page, "Share what I’m into" opens the
+    share sheet with a pick row ("What goes on it": a chip per theme, the three strongest ticked, at most six) and draws a sheet of
+    squared paper on the span's desk with the ticked themes as notebook lines, each with its count (lib/share-card.tsx drawInto).
+    The rule, decided so no owner answer is needed: only a theme's name and a count may leave the page, and only for the ones you
+    tick; never a word of any note or gem, no people's names, no dates but the span's; the counts are of notes and gems that are not
+    private (wrap-book.ts), so nothing private is in it even as a number.
 
 57. Wrapped: "Your kind of curious" (the owner, 8 Dec: "i'm not against it, i like 'The Rabbit-Hole Diver'"; the book
     already gets a made title). A friendly type from what you did, worked out from counts, never AI: The Rabbit-Hole
@@ -795,11 +799,16 @@ work) · **needs your OK** · **on ice**.
     look exactly as the reference, drawn in our own code (its code is a paid kit, never copied). Agreed changes: no
     globe, as it is sent through time, not to a place (the plane crosses the coming days instead); the card's paper is
     Wrapped's cream. Checked side by side with the reference, frame by frame.
-    **NOT built (helper h10, 11 Dec).** Nothing of it exists yet: it is a large job (a postcard, a folding and flying plane
-    that matches the reference frame by frame, a store for the message, its landing at the top of Home, and a last digest
-    page, in the 2,500-line wrap-story.tsx), and the 90 minutes went on 64, 65, 70 and 76. Frames of the reference's flight
-    were cut at 2 a second for the next helper (not kept in the repo). Start with a `future_notes` table (id, body, written_at,
-    arrives_on, opened_at), the postcard component, then Home's card.
+    **BUILT 11 Dec (helper h12, branch worktree-agent-a14194618b7550c2b, not yet merged).** `future_notes` (id, body, written_at,
+    arrives_on, opened_at; main/future-notes.ts), the postcard (components/haligtree/postcard.tsx: cream paper, dashed edge, mono date,
+    perforated stamp with a paper plane and AIR MAIL, our own Postmark, typed words; a real 3D fold: corners to the middle, a crease,
+    the halves back into a dart, a turn, a flight along a glowing comet trail), a last digest page "Write to next week's / month's / year's
+    you" (wrap-story.tsx FutureLetter: the postcard is the field, ⌘ Return sends, the plane crosses a strip of the days ahead and lands on
+    the day it arrives with a pin, then a postmark is struck where it lay) and Home's card (home-letter.tsx: on the day, the plane comes in
+    from the top right, opens its wings, unfolds and shows the words and the day written; "Put it away" with Undo). It arrives on the day the
+    next digest of the same kind comes out. Decided: the card holds 280 letters (one side of a postcard); a fresh start keeps postcards
+    (they are your words, not stats); "put away" hides one from Home, it stays in the table. Probe: qa/future-letter.mjs.
+    NOT BUILT: a page to read put-away postcards again; the plane has no sound of its own beyond the fold and the post's.
 
 72. Every feature written down, and a docs page on the site (the owner, 8 Dec: "making sure that all this is added to the
     how haligtree works, im afraid there are quite a few features that are buried into the app and ive forgotten they

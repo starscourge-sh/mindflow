@@ -45,6 +45,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   run); Spotlight, Send to Haligtree and the Finder send have never been used by a person; the live in-app component
   gallery of item 98.
 
+## Helper h12, 11 Dec (a message to future you by paper plane, item 71; "What I'm into" card, item 56)
+
+- Postcards are rows in `future_notes` (main/future-notes.ts, channels `future:list|write|put-away|recall`); a fresh start keeps them.
+  A card holds 280 letters. It arrives on the day the next digest of its kind comes out (wrap-story.tsx `arrivesOn`, the same windows as
+  `dueWraps`). Restart the dev app: a new main-process module.
+- The fold is real 3D CSS (postcard.tsx `PaperPlane`): every piece has a front and a back, one clock (`PlaneRun`) drives fold, path, turn and trail.
+  Anything with `clip-path`, `overflow` or a filter between the 3D pieces flattens them, so those sit only on the leaf faces.
+- The digest's last two pages (`next`, `letter`) do not turn by themselves: a person is writing on both (wrap-story.tsx, the clock effect).
+- The share card's rule: only theme names and counts, only the ticked ones, counts of non-private notes (share-card.tsx `into`).
+
 ## Helper h10, 11 Dec (Mac-only extras: Thesaurus, Dock number, Touch ID; items 64, 65, 70, 76; 71 not built)
 
 - New helpers `resources/thesaurus` and `resources/unlock` (`sh native/build-thesaurus.sh`, `sh native/build-unlock.sh`; x86_64

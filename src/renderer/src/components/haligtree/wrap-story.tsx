@@ -39,6 +39,8 @@ import { pictureOfElement } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapStamp, WrapTicket } from './wrap-stamp'
+import { H as CARD_H, PlaneRun, PostcardFace, W as CARD_W, type Run } from './postcard'
+import { Postmark } from './memory-postcard'
 import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
@@ -357,26 +359,27 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'idea' | 'back' | 'known' | 'curious'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
 /**
  * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
  * more since "Your goals" came (6 Dec), so it adds its page rather than taking "How the days felt" out of a full month; one more again
- * for "What you keep returning to" (work list 9), for the same reason.
+ * for "What you keep returning to" (work list 9), for the same reason; and once more for the last page, the postcard to
+ * future you (work list 71), which takes no page's place.
  */
-const MOST = 16
+const MOST = 17
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next', 'letter']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
 const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
@@ -421,7 +424,7 @@ const kindsOf = (f: Facts): Kind[] => {
   const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
   // The last page asks for one goal for the span after this one, as a bank's year in review asks for next year's
   // (the owner, 4 Dec); only while that span is still ahead, never for one already gone.
-  return ORDER.filter((one) => one === 'intro' || one === 'figures' || (one === 'next' && nextOf(f).end >= dayKey()) || kept.has(one))
+  return ORDER.filter((one) => one === 'intro' || one === 'figures' || ((one === 'next' || one === 'letter') && nextOf(f).end >= dayKey()) || kept.has(one))
 }
 
 /** The span after this digest's: its first and last day and its name ("next week", "January", "2027"). */
@@ -587,6 +590,141 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         {!kept && <div className="mt-[1em]"><Note>{week ? `It goes to Tasks, across next week, ${span}.` : `It goes to Goals, due ${due}.`}</Note></div>}
       </div>
     </>
+  )
+}
+
+/**
+ * The day the next digest of this kind comes out (dueWraps' own windows: a week's on its Sunday, a month's from its second
+ * to last day, a year's from 20 December): the day a postcard written at the end of this digest lands on Home.
+ */
+export const arrivesOn = (f: Pick<Facts, 'period' | 'to'>): string => {
+  const next = nextOf(f)
+  if (f.period === 'month') return dayKey(dayjs(next.end).subtract(1, 'day'))
+  if (f.period === 'year') return `${dayjs(next.start).year()}-12-20`
+  const first = dayjs(next.start)
+  return dayKey(first.add((7 - first.day()) % 7, 'day'))
+}
+
+/** What was sent from each digest this session, so turning back to its page shows the card sent, never a blank one. */
+const sentFrom = new Map<string, { id: string; body: string; at: string }>()
+/** One side of a postcard holds this much; the card on the page is no bigger (main/future-notes.ts MOST_WORDS). */
+const CARD_MOST = 280
+
+/**
+ * The last page (work list 71, the owner, 8 Dec: "a message to future you, by paper plane"): a postcard to write to the
+ * next digest's you. Sent, it folds where it lies, flies off over the days ahead on a glowing trail and lands on the day
+ * it will arrive, a pin popping up; on that day it is at the top of Home (home-letter.tsx). Never written by Hal AI,
+ * never counted, and only you read it. Reduce motion: it is simply sent, with the pin already there.
+ */
+function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
+  const key = `${f.period}:${f.from}`
+  const arrives = arrivesOn(f)
+  const whose = f.period === 'week' ? 'next week’s you' : f.period === 'month' ? 'next month’s you' : 'next year’s you'
+  const lands = dayjs(arrives).format('dddd D MMMM')
+  const today = dayKey()
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(() => sentFrom.get(key) ?? null)
+  const [run, setRun] = useState<Run | null>(null)
+  const [landed, setLanded] = useState(() => sentFrom.has(key))
+  const box = useRef<HTMLDivElement>(null)
+  const slot = useRef<HTMLDivElement>(null)
+  const mark = useRef<HTMLSpanElement>(null)
+  const fly = (): void => {
+    const root = box.current
+    const card = slot.current
+    const end = mark.current
+    if (still() || !root || !card || !end) return setLanded(true)
+    const r = root.getBoundingClientRect()
+    const c = card.getBoundingClientRect()
+    const e = end.getBoundingClientRect()
+    setRun({ mode: 'out', from: [c.left - r.left + c.width / 2, c.top - r.top + c.height / 2], to: [e.left - r.left + e.width / 2, e.top - r.top + e.height / 2], em: parseFloat(getComputedStyle(card).fontSize) })
+  }
+  // One send at a time: a second press (or ⌘ Return held down) while the first is being written is the same postcard.
+  const sending = useRef(false)
+  const send = async (): Promise<void> => {
+    const body = text.trim()
+    if (sending.current || sent) return
+    if (!body) return chime('nope')
+    sending.current = true
+    const id = await haligtree.writeFutureNote(body, arrives).catch(() => null)
+    if (!id) return (sending.current = false, chime('nope'), void toast('The postcard was not saved: try again'))
+    const one = { id, body, at: new Date().toISOString() }
+    sentFrom.set(key, one)
+    setSent(one)
+    chime('fold')
+    fly()
+    toast(`On its way: it lands on ${lands}`, () => {
+      void haligtree.recallFutureNote(id)
+      sentFrom.delete(key)
+      sending.current = false
+      setSent(null)
+      setRun(null)
+      setLanded(false)
+    })
+  }
+  const another = (): void => (chime('tap'), sentFrom.delete(key), (sending.current = false), setText(''), setSent(null), setRun(null), setLanded(false))
+  const ticks = Array.from({ length: 15 }, (_, n) => n)
+  const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today}>{body}</PostcardFace>
+  const typed = (body: string): React.JSX.Element => <p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{body}</p>
+  return (
+    <div ref={box} data-letter={sent ? 'sent' : 'writing'} className="relative flex min-h-0 flex-1 flex-col">
+      <Label>Post</Label>
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-[2.6em]">
+        <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
+          {!sent && (
+            <div className="absolute inset-0" style={{ boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 14px 30px -12px rgb(0 0 0 / 0.38)' }}>
+              {paper(
+                <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
+                  placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-40" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+              )}
+            </div>
+          )}
+          {/* On its way, the card is the plane; landed, its postmark is struck where it lay: it was posted. */}
+          {sent && landed && (
+            <div aria-hidden data-letter-posted className="absolute inset-0 grid animate-in place-items-center duration-500 fade-in" style={{ transform: 'rotate(-7deg)' }}>
+              <Postmark at={dayKey(sent.at)} color="var(--wp-red)" className="w-full" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0">
+          {sent ? (
+            <>
+              <Heading title="On its way" note={<>It lands at the top of Home on {lands}, with the day you wrote it, {dayjs(sent.at).format('D MMMM')}.</>} />
+              <button type="button" data-letter-again onClick={another} className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full border px-[1.1em] text-[0.85em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
+                style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Write another</button>
+            </>
+          ) : (
+            <>
+              <Heading title={`Write to ${whose}`} note={<>It comes to the top of Home on {lands}, with the day you wrote it. Only you will ever read it.</>} />
+              <Tip label="Send it (⌘ Return)">
+                <button type="button" data-letter-send disabled={!text.trim()} onClick={() => void send()}
+                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35" style={{ background: 'var(--wp-red)' }}>Send it</button>
+              </Tip>
+            </>
+          )}
+        </div>
+      </div>
+      {/* The days ahead, from today to the day it lands: the plane crosses them. */}
+      <div data-letter-days className="relative mt-[1.2em] h-[3.6em] shrink-0">
+        <div aria-hidden className="absolute inset-x-0 top-[1.5em] h-px" style={{ background: 'color-mix(in srgb, var(--wp-ink) 26%, transparent)' }} />
+        {ticks.map((n) => (
+          <span key={n} aria-hidden className="absolute w-px" style={{ left: `${(n / 14) * 100}%`, top: n === 14 ? '1.05em' : '1.25em', height: n === 14 ? '0.95em' : '0.5em', background: n === 14 ? 'var(--wp-red)' : 'color-mix(in srgb, var(--wp-ink) 34%, transparent)' }} />
+        ))}
+        <span ref={mark} aria-hidden data-letter-mark className="absolute size-[0.6em] -translate-x-1/2 -translate-y-1/2" style={{ left: '100%', top: '1.5em' }} />
+        <Label className="absolute left-0 top-[3.5em]">Today</Label>
+        <Label className="absolute right-0 top-[3.5em] whitespace-nowrap">{lands}</Label>
+        {landed && (
+          <motion.svg aria-hidden data-letter-pin viewBox="0 0 24 32" className="absolute w-[1.5em] -translate-x-1/2" style={{ left: '100%', top: '-1.1em', transformOrigin: '50% 100%', color: 'var(--wp-red)' }}
+            initial={still() ? false : { scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }}>
+            <path d="M12 31C12 31 2 19.5 2 12.2 2 6.3 6.5 2 12 2s10 4.3 10 10.2C22 19.5 12 31 12 31z" fill="currentColor" />
+            <circle cx="12" cy="12" r="4" fill="var(--wp-page)" />
+          </motion.svg>
+        )}
+      </div>
+      {run && sent && <PlaneRun run={run} accent="var(--wp-red)" face={paper(typed(sent.body))} onDone={() => (setRun(null), setLanded(true))} />}
+    </div>
   )
 }
 
@@ -831,7 +969,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   useEffect(() => {
     setClock(null)
     // Never before the arrival has ended and the page is up (`arrived`): the first page's clock starts at its rest.
-    if (!auto || !arrived || !kinds.length || at === last || stage === 'room') return
+    if (!auto || !arrived || !kinds.length || at === last || kinds[at] === 'next' || stage === 'room') return
     // Measured once the page has come to rest, so its own words are on it.
     const measure = setTimeout(() => {
       const words = (card.current?.querySelector('[data-wrap-page-area]')?.textContent ?? '').split(/\s+/).filter(Boolean).length
@@ -1088,7 +1226,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         {/* The music, and its one switch: a round button at the page's top right, the piece's name running beside it when
             pointed at (wrap-song.tsx). Mounted with the pages, so the music lives exactly as long as they are open; on the
             page that asks for your one goal it glides down a little, to leave room to think (wrap-music.ts). */}
-        {facts && !facts.thin && rise && <WrapMusic span={id} at={at} dim={kind === 'next'} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />}
+        {facts && !facts.thin && rise && <WrapMusic span={id} at={at} dim={kind === 'next' || kind === 'letter'} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />}
         {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the page carries the
             mark in its corner, so a page pasted anywhere says where it came from. */}
         <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[7px]" style={{ color: ink.quiet }}>
@@ -1110,7 +1248,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
                 skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
             <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
-              clock={auto && kinds.length > 1 && at !== last ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
+              clock={auto && kinds.length > 1 && at !== last && kinds[at] !== 'next' ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>›</button>
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
@@ -1648,6 +1786,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <div data-wrap-countdown className="my-auto"><ThemeCountdown themes={shown} at={accent} /></div>
           {/* Where two themes met, said as one line, never drawn as a map (the owner, 8 Dec). */}
           {b.links.meeting && <p data-wrap-themes-met className="m-0 mt-[0.8em] text-pretty" style={ROLE.body}>Your #{b.links.meeting.a} notes linked to your #{b.links.meeting.b} notes {times(b.links.meeting.n)}.</p>}
+          {/* "What I'm into" as a picture to share (work list 56): the sheet lets you tick which themes go on it; only their names and counts do. */}
+          <button type="button" data-wrap-into-share onClick={() => (chime('tap'), shareAsCard({ words: 'What I’m into', title: 'What I’m into', into: { span: spanSaid(f), period: f.period, themes: ranked.map((one) => ({ name: one.name, n: one.n })), picked: [] } }))}
+            className="mt-[1em] h-[2.2em] cursor-pointer self-start rounded-full border px-[1.1em] text-[0.85em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
+            style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Share what I’m into</button>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">
           {tagStamp(f, one, accent === undefined ? undefined : accent + 0.35 * shown.length + 0.5)}
@@ -1986,6 +2128,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({ a: <GoalsTouched f={f} />, b: <GoalsUntouched f={f} /> })
     case 'next':
       return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })
+    case 'letter':
+      return sheet({ a: <FutureLetter f={f} />, ratio: '1fr' })
     case 'own':
       // From the old month slideshow, kept (work list 303): one whole sentence of your own, set large, nothing else.
       return sheet({
