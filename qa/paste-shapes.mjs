@@ -76,6 +76,23 @@ try {
   check('lines that are only arrows stay three lines', lines.length === 3, JSON.stringify(lines))
   lines = await paste('see [[Plans]]\n→ then this\nand that')
   check('Markdown with an arrow line keeps the lines apart', lines.length === 3, JSON.stringify(lines))
+  // A bold heading and its words, a line break between them as a chat or a web page puts it: two lines, each its own.
+  lines = await paste('A heading\nits words', '<p><strong>A heading</strong><br>its words</p><p>next line</p>')
+  check('a line break inside a pasted paragraph makes a new line, not a soft break', lines.length === 3 && lines[0].text === 'A heading' && lines[1].text === 'its words', JSON.stringify(lines))
+  // A snippet pasted into a code block: the code, not its fence, and no band of blank lines under it.
+  const fenced = '```json\n{\n  "a": 1\n}\n```\n\n\n'
+  const id = await v('article:new')
+  await v('item:save', id, { title: 'Code', body: { type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'json' } }] } })
+  await c.send('article', id); await wait(1400)
+  const code = await h.evaluate(([sel, words]) => {
+    const ed = document.querySelector(sel).editor
+    ed.commands.setTextSelection(1)
+    const data = new DataTransfer()
+    data.setData('text/plain', words)
+    ed.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    return new Promise((done) => setTimeout(() => done(ed.getJSON().content[0].content?.map((one) => one.text).join('') ?? ''), 500))
+  }, [EDITOR, fenced])
+  check('pasted into a code block, a fenced snippet loses its fence and its trailing blank lines', code === '{\n  "a": 1\n}', JSON.stringify(code))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/paste-shapes.png` })
 } finally {
   await c.close()

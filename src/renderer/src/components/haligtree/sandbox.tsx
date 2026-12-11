@@ -261,6 +261,15 @@ export function SandboxHost(): React.JSX.Element | null {
       // Anything caught for real while practising, offered once you are back.
       void (window.api.haligtree<{ title: string }[]>('sandbox:carried')).then((carried) => {
         if (!carried.length) return
+        // Asked once for each lot that waits: an offer let go by was asked again at every start, for good (the owner,
+        // 11 Dec: "for how long will I continue to see this?"). What was caught stays kept either way.
+        const lot = JSON.stringify(carried.map((one) => `${one.title}`))
+        try {
+          if (localStorage.getItem('sandbox-carried-asked') === lot) return
+          localStorage.setItem('sandbox-carried-asked', lot)
+        } catch {
+          // Asked this once more; nothing worse.
+        }
         const things = carried.length === 1 ? '1 thing' : `${num(carried.length)} things`
         setTimeout(() => toast(`You caught ${things} in the sandbox. Bring ${carried.length === 1 ? 'it' : 'them'} into your notes?`, undefined, 'info', {
           label: carried.length === 1 ? 'Bring it' : 'Bring them', key: 'B',

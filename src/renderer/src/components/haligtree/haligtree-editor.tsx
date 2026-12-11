@@ -1332,7 +1332,32 @@ function Surface({
       // Word's lists made lists again, a web page's menus and buttons left behind (lib/paste-tidy.ts).
       transformPastedHTML: tidyPastedHtml,
       transformPasted: (slice, view, plain) => {
+        // Into a code block: the code and nothing around it. A snippet copied out of a chat or a README comes with its
+        // fence ("```json" over it, "```" under it) and trailing blank lines, which landed in the code as words and as
+        // a band of empty lines at the foot (the owner, 11 Dec).
+        if (view.state.selection.$from.parent.type.spec.code) {
+          const text = slice.content.textBetween(0, slice.content.size, "\n", "\n")
+          const code = text.replace(/^[ \t]*(?:`{3,}|~{3,})[\w+#.-]*[ \t]*\r?\n/, "").replace(/\r?\n[ \t]*(?:`{3,}|~{3,})[ \t]*\s*$/, "").replace(/\s+$/, "")
+          return new Slice(Fragment.from(view.state.schema.text(code || text)), 0, 0)
+        }
         const blocks: ProseMirrorNode[] = []
+
+        // A line break inside a pasted paragraph ("A heading in bold" <br> "its first words", as a chat or a web page puts
+        // it) is a new line here, as every line in a note is its own numbered one: left as a soft break, the two drew
+        // one under the other and counted as a single line (the owner, 11 Dec).
+        const lines: ProseMirrorNode[] = []
+        slice.content.forEach((node) => {
+          if (node.type.name !== "paragraph" || !node.content.content.some((part) => part.type.name === "hardBreak") || node.content.content.every((part) => part.type.name === "hardBreak")) return void lines.push(node)
+          let run: ProseMirrorNode[] = []
+          const flush = () => lines.push(node.type.create(node.attrs, run))
+          node.content.forEach((part) => {
+            if (part.type.name === "hardBreak") (flush(), (run = []))
+            else run.push(part)
+          })
+          flush()
+        })
+        const split = Fragment.fromArray(lines)
+        slice = new Slice(split, slice.openStart, slice.openEnd)
 
         slice.content.forEach((node) => {
           const previous = blocks[blocks.length - 1]
