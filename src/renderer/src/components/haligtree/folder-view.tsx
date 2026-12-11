@@ -37,11 +37,11 @@ import { dayjs, num } from '../../../../main/dates'
 export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup, sideTree }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
   /** At the top level: one of Writing's groups opened from the sidebar (⌘G's groups, not folders), and the way back out. */
   group?: string; onGroup?: (id: string | null, reveal?: boolean) => void
-  /** The sidebar beside the page shows Writing's folders as a tree: the top level then lists only what is in no folder. */
+  /** The sidebar beside the page shows Writing's folders as a tree: no page draws a folder row then. Writing's top level lists every page and gem, newest-edited first, each naming its folder; a folder's page lists only its own notes. */
   sideTree?: boolean }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={top && sideTree} />
+  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={sideTree} />
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */
@@ -83,7 +83,11 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
   const name = top ? 'Writing' : folder?.name ?? 'Folder'
   const shown = (items ?? []).filter((one) => !one.archived && one.type !== 'task')
-  const counted = KIND_TABS.map((kind) => ({ ...kind, n: shown.filter((one) => kind.types.includes(one.type)).length }))
+  // Writing's top level beside the sidebar's tree lists every page and gem, filed or not (items-view.tsx `every`): its tabs
+  // count them all, so Gems is a tab whenever a gem exists, not only when one is in no folder.
+  const everyOne = onlyLoose && top
+  const whole = useLive(() => (everyOne ? Promise.all([haligtree.items('article'), haligtree.items('nugget')]) : Promise.resolve(null)), null as Item[][] | null, [everyOne], ['item'], 'folder:every')
+  const counted = KIND_TABS.map((kind) => ({ ...kind, n: whole && (kind.id === 'pages' || kind.id === 'gems') ? whole[kind.id === 'pages' ? 0 : 1].filter((one) => !one.archivedAt).length : shown.filter((one) => kind.types.includes(one.type)).length }))
   // Only the kinds it holds are tabs ("Pages 0" offered nothing); holding nothing, its list is Pages', where "New page"
   // is. Writing's top level always has Recent last: every page and gem, wherever it is kept.
   // The kind on show stays a tab while you are on it, emptied or not (the owner, 6 Dec: the last page in Writing put in
@@ -106,7 +110,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
           "Gems 122" counts them all: "Gems 115" beside it read as a wrong number (3 Dec). So the tab carries no count:
           it is the plain "Pages" or "Gems" (the owner, 3 Dec, of "Unfiled pages": "wtf is this?"), the count is the
           line's ("11 pages, 7 folders"), and its tip says it holds what is in no folder. */}
-      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
+      <TabChips name="folder-kinds" tabs={tabs.map((one) => ({ value: one.id, label: one.label, count: top ? undefined : one.n, ...(top && !everyOne && one.n !== undefined ? { tip: `${num(one.n)} in no folder; the sidebar counts those inside folders too` } : {}) }))} value={on} onChange={(next) => onTab(next)} />
     </div>
   ) : undefined
   // Asked for, never offered as chips: quiet icons in the head's actions, seen while the head is pointed at (the user,
@@ -192,8 +196,8 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   // between the two, over the folders, never tucked under them (the owner, 29 Nov: "weird place to put the filter").
   // 16px under the path: in and out, nothing moves. Always there (a folder made here is named in its row, FolderRows),
   // its height gliding as folders come and go.
-  // Writing's top level beside the sidebar's own tree of the same folders (`onlyLoose`): no folder rows, only what is in
-  // no folder; they glide shut as the tree comes on show and open as it goes (the sidebar hidden, folded or narrow). A
+  // A page beside the sidebar's own tree of the same folders (`onlyLoose`): no folder rows, in Writing's top level or inside
+  // a folder; they glide shut as the tree comes on show and open as it goes (the sidebar hidden, folded or narrow). A
   // folder made while they are shut is named in the sidebar's tree (newFolderHere).
   const rows = on !== 'recent' && (
     <AnimatePresence initial={false}>
@@ -205,7 +209,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
       )}
     </AnimatePresence>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0 }
+  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose && !top ? inside.length : 0, every: onlyLoose && top }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null

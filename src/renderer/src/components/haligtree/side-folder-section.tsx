@@ -693,7 +693,7 @@ function PageThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onO
  * keeps the page's starting order, newest first.
  */
 const inListOrder = (list: FolderItem[]): FolderItem[] => {
-  let sort = 'newest'
+  let sort = 'changed'
   try {
     sort = (JSON.parse(localStorage.getItem('view:article') ?? '{}') as { sort?: string }).sort ?? 'newest'
   } catch {

@@ -1,6 +1,6 @@
 // Folders, one tree for the whole book (src/main/folders.ts, side-folder-section.tsx, folder-view.tsx,
 // folder-picker.tsx), along a person's path on the sandbox: make a folder from the sidebar and name it in place, keep
-// a Writing page in it with "Keep in folder…" (typed, ↵): it leaves Writing's top level and Recent names its folder;
+// a Writing page in it with "Keep in folder…" (typed, ↵): beside the tree it stays in Writing's Pages naming its folder, and Recent names it too;
 // keep a gem in a new folder made from the picker's last row (Gems lists it with a quiet folder label), open the
 // folder (only what is in it), take a page out; Undo (⌘Z) of each. Folders live in Writing since 22 Nov: no Folders
 // section, no "Not in a folder" row, no "All folders…" page.
@@ -99,13 +99,14 @@ try {
   await wait(700)
   check('↵ keeps it there, said with its notice', await until(async () => /Moved the page into “Thesis”/.test(await said())), await said())
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
-  // Folders isolate: it shows inside Thesis, not loose at Writing's top level.
-  check('it leaves Writing\'s top level', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
+  // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
+  // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
+  check('beside the tree, it stays in Writing\'s Pages, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'nuggets'))[page]), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
-  // Again, from its own row (back at the top level, not necessarily first).
+  // Again, from its own row (in Pages, not necessarily first).
   await menu(h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`), 'Keep in folder…')
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
@@ -339,6 +340,7 @@ try {
 
   // The tree's own drag: a page under Thesis carried onto Reading list goes into it; onto Writing's row, out of every
   // folder; ⌘Z puts it back. The app's one carry (split-drop.tsx), as a pin's.
+  let seen = []
   const drag = async (from, to) => {
     // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
     // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
@@ -348,7 +350,13 @@ try {
     const b = await to.boundingBox()
     await h.mouse.move(a.x + 30, a.y + a.height / 2)
     await h.mouse.down()
-    for (let i = 1; i <= 14; i++) await (h.mouse.move(a.x + 30 + (b.x + 40 - a.x - 30) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14)), wait(30))
+    // The card in the hand after each step: carried from the first move, over rows that are no place too, never coming and going.
+    seen = []
+    for (let i = 1; i <= 14; i++) {
+      await h.mouse.move(a.x + 30 + (b.x + 40 - a.x - 30) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14))
+      await wait(30)
+      seen.push(await h.locator('[data-split-card]').count())
+    }
     await wait(250)
     if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
     await h.mouse.up()
@@ -363,6 +371,7 @@ try {
   await wait(700)
   await drag(h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`), h.locator(`[data-side-folder="${reading.id}"]`))
   check('a page carried in the tree onto another folder goes into it', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+  check('its card was in the hand from the first moves to the folder, never coming and going on the rows between', seen.length === 14 && seen.slice(3).every((n) => n === 1), JSON.stringify(seen))
   await h.locator(`[data-side-folder="${reading.id}"]`).hover()
   await h.locator(`aside [data-folder-fold="${reading.id}"]`).click()
   await wait(700)

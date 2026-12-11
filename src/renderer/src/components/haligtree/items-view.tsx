@@ -294,7 +294,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
   inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number
-    /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number }
+    /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number
+    /** Writing's top level beside the sidebar's tree: every one of its kind, whatever folder it is in, each row naming its folder; the tree already is the file system. */ every?: boolean }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
   /** Over the list: a folder's fact line and the folders inside it. */
@@ -339,6 +340,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const shelf = useGroups(tier)
   const opened = sideFolder ? shelf.find((one) => one.id === sideFolder) : undefined
   const listed = useMemo(() => {
+    if (inFolder?.every) return all
     if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? !folderOfItem[one.id] : folderOfItem[one.id] === inFolder.id))
     if (!opened) return all
     const under = new Set([opened.id])
@@ -349,7 +351,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder || !!inFolder.every, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -744,10 +746,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     return (
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
-      <PlaceChip label={inFolder && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
-        icon={inFolder && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
+      <PlaceChip label={inFolder && !inFolder.every && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
+        icon={inFolder && !inFolder.every && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--mf-icon-tint, var(--tt-color-text-${section.tint}))` }} />}
         items={[
-          folder && !inFolder && { heading: `Kept in ${folder.name}` },
+          folder && (!inFolder || inFolder.every) && { heading: `Kept in ${folder.name}` },
           { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },
           folder && { label: `Take out of ${folder.name}`, hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems', run: () => void keepIn([thing], null) }
         ]} />
@@ -782,7 +784,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // unless Display's "Show folder" is off for this list.
   const placed = (entry: Entry, one: Item): Entry => {
     // On the folder's own page every row is in it: saying so on each row only repeats the page's name.
-    const home = inFolder || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
+    const home = (inFolder && !inFolder.every) || view.folders === false ? undefined : folderById.get(folderOfItem[one.id] ?? '')
     return home ? { ...entry, end: <FolderCue home={home} /> } : entry
   }
   const sourced = (entry: Entry, one: Item): Entry => {
@@ -979,8 +981,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         ) : all.length && query.trim() ? (
           <Empty found title="Nothing matches">No title here has those words. Escape clears the search.</Empty>
         ) : inFolder?.aside && !unloaded(all) ? (
-          // Everything is in a folder, and the sidebar beside the page already shows them: words only, no made-up pages.
-          <Empty found title="Nothing outside a folder">Every page, note and gem is in a folder, in the sidebar.</Empty>
+          // A folder holding only folders, which the sidebar beside the page already shows: words only, no made-up pages.
+          <Empty found title="Only folders in here">Its folders are in the sidebar, under {inFolder.name}.</Empty>
         ) : unloaded(all) ? null : (inFolder && inFolder.id !== 'unfiled') || (!opened && noteGroups.length) ? null : (
           // A folder made, even an empty one, is something made here: its own row stands alone above, its "Empty" saying
           // the rest, and the made-up pages go (the owner, 28 Nov: "should placeholder content be still showing now that
@@ -1848,7 +1850,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
   // then each year): a sort or grouping the person chose is kept as theirs (useView).
   // Words, as Looked up: A to Z under their letters (a list of its own, so Open and Answered keep theirs).
-  const [kept, keep] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: 'newest', group: 'date' })
+  const [kept, keep] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: name === 'article' ? 'changed' : 'newest', group: 'date' })
   // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
   // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
@@ -1936,7 +1938,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     manual: ownOrder
   }, {
     kind: (one) => CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes',
-    date: (one) => period(one.createdAt),
+    // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
+    date: (one) => period(view.sort === 'changed' || view.sort === 'untouched' ? one.updatedAt ?? one.createdAt : one.createdAt),
     letter: (one) => letterOf(word(one)),
     ...(sourced ? { source: sectionOf } : {})
   })

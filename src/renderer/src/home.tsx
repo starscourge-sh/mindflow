@@ -2208,9 +2208,10 @@ export function Home(): React.JSX.Element {
   }
   const foldersOn = (list: 'article' | 'nugget'): boolean => !narrow && settings?.sidebarFolders?.[list] !== false
   // Writing's folders are on show as a tree in the sidebar beside the page: as Writing's row unfolded, or as the top's
-  // tab picked (Notes first's usual). The tree is the file system, so Writing's page does not list the same folders
-  // again (the owner, 11 Dec: "we are unnecessarily duplicateing the file system"). Hidden, folded, narrow or on
-  // another tab, it is not there to read, and the page lists them (folder-view.tsx).
+  // tab picked (Notes first's usual). The tree is the file system, so no page draws its folders again, and Writing's
+  // Pages is every page newest-edited first with its folder as a quiet label, what a tree cannot show (the owner, 11 Dec:
+  // "we are unnecessarily duplicateing the file system"). Hidden, folded, narrow or on another tab, it is not there to
+  // read, and the page lists them (folder-view.tsx).
   const writingTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('articles') === 'sidebar' && shown.includes('articles') && articleFolders))
   const recentOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[1].id) && !quiet && !narrow
   const pinsOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[0].id) && !quiet && !narrow
