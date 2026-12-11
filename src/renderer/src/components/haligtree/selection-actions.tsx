@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/core'
 
 import { ToolbarGroup, ToolbarSeparator } from '@/components/tiptap-ui-primitive/toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/tiptap-ui-primitive/tooltip'
-import { ShortcutDisplay } from '@/components/tiptap-ui-primitive/button/button'
+import { TipText } from '@/components/ui/kbd'
 import { makeTask } from '@/lib/tasks'
 import { lineTasksSaid, linesIn, makeLineTasks } from '@/lib/line-tasks'
 import { makeLineCaptures } from '@/lib/line-captures'
@@ -70,7 +70,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
                 <FileOutput /> <span className="tiptap-button-text">Move out</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>Move to a new page<span className="block text-muted-foreground">The words go there; a link stays here</span></TooltipContent>
+            <TooltipContent><TipText text={`Move to a new page\nThe words go there; a link stays here`} /></TooltipContent>
           </Tooltip>
           </>}
           <CopyAsPicture editor={editor} />
@@ -81,7 +81,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
                 <Quote /> <span className="tiptap-button-text">Card</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>Share as card<span className="block text-muted-foreground">These words as a quote card to post, square or story</span></TooltipContent>
+            <TooltipContent><TipText text={`Share as card\nThese words as a quote card to post, square or story`} /></TooltipContent>
           </Tooltip>
           {/* Apple Intelligence on this Mac, all in one place (⌃⌘W): only the keeping ones on a note locked for reading. */}
           <WritingHelp editor={editor} reading={reading} />
@@ -195,7 +195,7 @@ function CopyAsPicture({ editor, always = false }: { editor: Editor; always?: bo
           <Camera /> <span className="tiptap-button-text">Copy as picture</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent>Copy as picture<span className="block text-muted-foreground">The whole block, not only the words picked, drawn on the note&apos;s own paper: its shape kept, to paste in a chat</span></TooltipContent>
+      <TooltipContent><TipText text={`Copy as picture\nThe whole block, not only the words picked, drawn on the note's own paper: its shape kept, to paste in a chat`} /></TooltipContent>
     </Tooltip>
   )
 }
@@ -219,7 +219,7 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
             <Copy /> <span className="tiptap-button-text">Copy</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Copy <ShortcutDisplay shortcuts={['⌘C']} /><span className="block text-muted-foreground">The words picked, as text</span></TooltipContent>
+        <TooltipContent><TipText text={`Copy  ⌘C\nThe words picked, as text`} /></TooltipContent>
       </Tooltip>
       <CopyAsPicture editor={editor} always />
       {ask && (
@@ -230,7 +230,7 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
               <Sparkles /> <span className="tiptap-button-text">Ask about this</span>
             </button>
           </TooltipTrigger>
-          <TooltipContent>Ask about this<span className="block text-muted-foreground">A question this code raises, to hold and gather clues: Hal AI, on this Mac</span></TooltipContent>
+          <TooltipContent><TipText text={`Ask about this\nA question this code raises, to hold and gather clues: Hal AI, on this Mac`} /></TooltipContent>
         </Tooltip>
       )}
     </ToolbarGroup>
@@ -270,7 +270,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
             <Inbox /> <span className="tiptap-button-text">{lines} captures</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Each line its own capture<span className="block text-muted-foreground">Each keeps its words and tags; its kind is read from them</span></TooltipContent>
+        <TooltipContent><TipText text={`Each line its own capture\nEach keeps its words and tags; its kind is read from them`} /></TooltipContent>
       </Tooltip>
     )
   // A single word, or a question: what is looked up. Other words keep the bar as it was.
@@ -283,7 +283,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
           <Bookmark /> <span className="tiptap-button-text">Look up</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent>Look it up<span className="block text-muted-foreground">Its meaning and Wikipedia, here; Keep puts it in Lookups, a question kept as asked</span></TooltipContent>
+      <TooltipContent><TipText text={`Look it up\nIts meaning and Wikipedia, here; Keep puts it in Lookups, a question kept as asked`} /></TooltipContent>
     </Tooltip>
   )
 }
@@ -311,7 +311,7 @@ function TaskButton({ editor, origin, button, words }: { editor: Editor; origin:
             <ListTodo /> <span className="tiptap-button-text first-letter:uppercase">{plan.said}</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Make {plan.said}<span className="block text-muted-foreground">Each line a task; an indented line is a subtask of the line above</span></TooltipContent>
+        <TooltipContent><TipText text={`Make ${plan.said}\nEach line a task; an indented line is a subtask of the line above`} /></TooltipContent>
       </Tooltip>
     )
   return (

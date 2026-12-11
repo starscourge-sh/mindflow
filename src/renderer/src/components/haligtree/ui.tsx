@@ -69,6 +69,7 @@ import { near } from '../../../../main/near'
 import { asideItem, canSplit, openAside, useHere, usePane } from '@/lib/split'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
+import { windowRow } from '@/lib/window-row'
 import { hoverNote } from './note-preview'
 import { quoted } from '../../../../main/clip'
 import { ArrowDown, ArrowUp } from '@/components/ui/icons'
@@ -1259,8 +1260,7 @@ const madeMenu = (made: Made, done: () => void): RowItem[] => {
     { label: 'Open', run: () => (done(), openMade(made)) },
     aside && { ...aside, run: () => (done(), aside.run()) },
     // A person, a tag or a task is a page in the main window, with no window of its own.
-    !page && !['task', 'person', 'character', 'tag', 'event', 'day', 'pdf', 'web'].includes(made.type) && { label: 'Open in a new window', run: () => (done(), openApart(made.type, made.id)) },
-    !page && smallHolds(made.type) && made.type !== 'task' && { label: 'Open in a small window', run: () => (done(), openSmall(made.type, made.id)) },
+    !page && !['task', 'person', 'character', 'tag', 'event', 'day', 'pdf', 'web'].includes(made.type) && windowRow(() => (done(), openApart(made.type, made.id)), smallHolds(made.type) && made.type !== 'task' ? () => (done(), openSmall(made.type, made.id)) : null, {}),
     link && link !== 'separator' && { ...link, run: () => (done(), link.run()) }
   ]
 }

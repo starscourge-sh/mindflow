@@ -16,6 +16,7 @@ import { KindBack, backLine, returningHint, type Returning } from './haligtree/k
 import { GlossLine, useGlossKey } from './haligtree/gloss-line'
 import { Postcarded, usePostcard } from './haligtree/memory-postcard'
 import { keyFor } from '@/lib/keys'
+import { TipText } from './ui/kbd'
 import { ArrowUpRight, EyeOff, Pencil, ThumbsDown, ThumbsUp, Trash2, X } from '@/components/ui/icons'
 import { RotateCcw } from 'lucide-react'
 
@@ -302,8 +303,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {tip}
-                      {keys && keyFor(keys) && <kbd className="ml-2 font-sans text-key text-muted-foreground">{keyFor(keys)}</kbd>}
+                      <TipText text={keys && keyFor(keys) ? `${tip}  ${keyFor(keys)}` : tip} />
                     </TooltipContent>
                   </Tooltip>
                 )

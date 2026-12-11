@@ -5368,3 +5368,8 @@ aside[data-side-on='window'][data-book-tint] {
 /* Only boxes that clip are asked: a bare :has() on every element made each one look through all it holds on every
    change, in a book of thousands of notes. */
 :where(:is(.overflow-hidden, .overflow-clip, .overflow-auto, .overflow-y-auto):has(.mf-blur-edge)) { corner-shape: round; }
+
+/* A toolbar menu that drops down in a column ("Aa": strikethrough, hands, alignment) has the rows every other menu has
+   (min-h-7, the control text size), not the toolbar button's 2rem: the owner, 11 Dec, asked why it had "way more spacing
+   and padding than needed". */
+[data-bar-column] > .tiptap-button { height: 1.75rem; padding-inline: 0.5rem; font-size: var(--text-control); line-height: var(--text-control--line-height); }

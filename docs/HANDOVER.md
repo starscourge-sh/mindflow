@@ -22,6 +22,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   tips in `hint-card.tsx`, `selection-actions.tsx`, `button.tsx`, `note-size.tsx` and the note-preview hover card.
 - The folder menu says “Gather a tag into “<folder>”…” (the owner: "gather to where?"). The Share card has a demo in
   `power-demos.tsx`. The iPhone toast pluralises ("Added 1 page from your iPhone").
+- **One window row (owner, 11 Dec: "is this not technically the same thing? with different modes"):** "Open in a new
+  window" and "Open in a small window" are one row, with a “Small” chip beside it for the kinds that can be small
+  (`lib/window-row.tsx` `windowRow`; used by `open-ways.ts`, `notes.ts`, `clicked.tsx`, `ui.tsx`). The chip only
+  says which mode, then the row's own select runs it, so the menu closes as before. Quick capture's own menu keeps
+  “Open in a small window” (a different move: it promotes that note).
+- The "Aa" menu, "Keep as" and "Writing help" (column toolbar menus) now use the app's menu row height and text size,
+  not the toolbar button's 2rem (`main.css`, `data-bar-column`). Tips in the hint card, the selection bar and toolbar
+  buttons are one-line gliding tips too.
+- Code blocks: the top 3.25rem is the always-kept header row (name, language, copy). Blank lines at the end of the
+  code itself (often from a paste) show as empty space; not trimmed. Waiting on the owner.
 - Open question for the owner: Vim `J` on a line with a soft break joins after the whole line (`vim-mode.ts` `joinLines`).
   Proposed: count each row after a soft break as its own line. Not changed until they say.
 - Not looked at by eye yet: the mood panel, the Post page and Home letter in the dark look, the Share sheet and the

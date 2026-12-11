@@ -63,6 +63,7 @@ export function lookUpIn(editor: Editor, from: number, to: number, words: string
 }
 import { canSplit, openAside, openNewTab } from "@/lib/split"
 import { openApart, openSmall, smallHolds } from "@/lib/apart"
+import { windowRow } from "@/lib/window-row"
 import { keptAs } from "@/lib/capture-links"
 import { followGhost } from "@/extensions/note-link"
 import { chime } from "@/lib/sound"
@@ -265,8 +266,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       // Beside the pane the note is in, not the one in front: that may be the pane last opened beside it.
       !!id && canSplit() && { label: "Open to the side", data: "aside", run: landed((to, at) => openAside(to, at, editor.view.dom.closest("[data-pane]")?.getAttribute("data-pane"))) },
       ghost && canSplit() && { label: "Open to the side", data: "aside", run: follow(opened((to, at) => openAside(to, at, editor.view.dom.closest("[data-pane]")?.getAttribute("data-pane")))) },
-      !!id && own && { label: "Open in a new window", data: "apart", run: landed(openApart) },
-      !!id && own && smallHolds(type) && { label: "Open in a small window", hint: "Keeps writing there while quick capture stays free", data: "small", run: landed(openSmall) },
+      !!id && own && windowRow(landed(openApart), smallHolds(type) ? landed(openSmall) : null, { data: "apart" }),
     ] as Array<Line | false>).filter((one): one is Line => !!one)
     const queue: Line[] = !!id && own && type !== "goal" ? [
       { label: "Add to queue", data: "queue", run: () => void enqueue([key]) },

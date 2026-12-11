@@ -7,6 +7,8 @@ import {
   TooltipTrigger,
 } from "@/components/tiptap-ui-primitive/tooltip"
 
+import { TipText } from "@/components/ui/kbd"
+
 // --- Icons ---
 import { CheckIcon } from "@/components/tiptap-icons/check-icon"
 
@@ -144,7 +146,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           {content}
         </TooltipTrigger>
         <TooltipContent>
-          {tooltip}
+          {typeof tooltip === 'string' ? <TipText text={tooltip} /> : tooltip}
           <ShortcutDisplay shortcuts={shortcuts} />
         </TooltipContent>
       </Tooltip>
