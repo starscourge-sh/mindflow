@@ -184,7 +184,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
         </Command>
         {/* The sidebar card's foot (peek.tsx `PeekCard`): what it is for, its words bold first, and its key. */}
         <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Keep ${what} in a folder.`}</strong> Type to find one, or a new name to make it.</p>
+          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Keep ${what} in a folder.`}</strong> Type to find one, or a new name to make it.</p>
           <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
         </div>
       </div>

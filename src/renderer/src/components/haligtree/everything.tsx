@@ -260,7 +260,7 @@ function TaskTick({ task, tick }: { task: Task; tick: Tick }): React.JSX.Element
           if (done) return notDone(task)
           tick.tickOff(task)
         }}
-        className="group/tick relative flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
+        className="group/tick relative flex size-[1.0588rem] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
         style={going || done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
         <Check className={`size-3 transition-opacity ${going || done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
       </button>

@@ -230,7 +230,7 @@ function InAnotherBook({ focus, now, notch }: { focus: Elsewhere; now: number; n
     <div data-clear className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: notch ? notch + 4 : TOP }}>
       <button type="button" data-focus-elsewhere={focus.book} onClick={() => (chime('tap'), void window.api.haligtree('books:go', focus.book))}
         style={{ backgroundImage: SOLID, backgroundColor: 'Canvas', filter: lift() }}
-        className="flex h-[34px] max-w-[300px] items-center gap-2 rounded-full [corner-shape:superellipse(1.4)] border px-3 font-sans text-[13px] text-foreground transition-transform duration-150 active:scale-[0.97]">
+        className="flex h-[34px] max-w-[300px] items-center gap-2 rounded-full [corner-shape:superellipse(1.4)] border px-3 font-sans text-[0.7647rem] text-foreground transition-transform duration-150 active:scale-[0.97]">
         <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: focus.color ? hueVar(focus.color as Hue) : 'var(--tt-brand-color-400)' }} />
         <span className="shrink-0 font-semibold">In {focus.bookName}</span>
         <span className="min-w-0 truncate">{focus.goal}</span>
@@ -988,7 +988,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const newest = [...entries].reverse().slice(0, 3)
   const more = entries.length - newest.length
 
-  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)] [&_svg]:size-3'
+  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)] [&_svg]:size-3'
   // Past the end: how it went, and how long ago, once that is a minute or more. A session you keep working in says
   // instead how many minutes you have worked past it, counted only while the Mac is in use (main/overrun.ts).
   const overMin = over ? Math.floor(-(left ?? 0) / 60_000) : 0
@@ -1070,7 +1070,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       inert={!open}
       data-island-panel
       onMouseDown={(event) => event.target === event.currentTarget && !timer && (event.preventDefault(), field.current?.focus())}
-      className={`${tucked ? 'px-[14px] pb-[14px]' : 'px-3 pb-3'} transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
+      className={`${tucked ? 'px-[0.8235rem] pb-[0.8235rem]' : 'px-3 pb-3'} transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
     >
       {/* Under the notch the ring and the time sit in the wings beside it, as
           the island's own leading and trailing items do; below them, one line
@@ -1080,16 +1080,16 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       {tucked ? (
         <div data-notch-head className="flex items-center gap-3 pt-1 pb-3">
           <span className="min-w-0 flex-1">
-            <span data-timeup={over || undefined} className="flex min-w-0 text-[15px] leading-5 font-semibold">
+            <span data-timeup={over || undefined} className="flex min-w-0 text-[0.8824rem] leading-5 font-semibold">
               {over ? <span className="truncate">{onBreak ? "Break's over" : "Time's up"}</span> : onBreak ? <span className="min-w-0 truncate"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : 'Off the clock for a bit'} still={calm || paused} /></span> : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), '')}
             </span>
-            <span className="block truncate text-[12px] leading-4 text-muted-foreground">
+            <span className="block truncate text-[0.7059rem] leading-4 text-muted-foreground">
               {over ? (onBreak ? overSaid : <span data-over-counting={counting ? overWorked : undefined}>{`${focus.goal || 'Timer'}${pastSaid}`}</span>) : count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}
             </span>
           </span>
           {span}
           {over && focus.plannedMs !== null && (
-            <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className="flex h-7 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] px-3 text-[12px] font-semibold text-foreground tabular-nums transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)]">
+            <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className="flex h-7 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] px-3 text-[0.7059rem] font-semibold text-foreground tabular-nums transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)]">
               +10 min
             </button></Tip>
           )}
@@ -1097,8 +1097,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       ) : (
       <div className="flex items-end justify-between gap-2 pt-0.5 pb-2">
         <span className={`flex items-baseline gap-2 ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}>
-          {over ? <span data-timeup className="text-[20px] leading-[24px] font-semibold">{onBreak ? "Break's over" : "Time's up"}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
-          <span data-over-counting={counting ? overWorked : undefined} className={`text-[12px] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
+          {over ? <span data-timeup className="text-[1.1765rem] leading-[1.4118rem] font-semibold">{onBreak ? "Break's over" : "Time's up"}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
+          <span data-over-counting={counting ? overWorked : undefined} className={`text-[0.7059rem] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
         </span>
         {span && <span className="mb-px">{span}</span>}
       </div>
@@ -1107,9 +1107,9 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       {/* The 5 minutes up: keep going toward the target, or stop there. Left alone it keeps running. */}
       {practiceTarget !== null && guard.five && !guard.asking && (
         <div data-practice-five role="group" aria-label="Keep going?" className="mb-2 flex flex-col gap-1.5 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] py-2 pr-1.5 pl-3">
-          <span className="text-[13px] leading-[18px] font-semibold text-foreground">{START_MIN} minutes done. Keep going{practiceTarget > START_MIN ? ` to ${practiceTarget}` : ''}?</span>
+          <span className="text-[0.7647rem] leading-[1.0588rem] font-semibold text-foreground">{START_MIN} minutes done. Keep going{practiceTarget > START_MIN ? ` to ${practiceTarget}` : ''}?</span>
           {/* What leaving it does, on its own line: never squeezed into a column beside the buttons. */}
-          <span data-practice-five-said className="text-[12px] leading-4 text-muted-foreground">Leave it and the timer keeps running.</span>
+          <span data-practice-five-said className="text-[0.7059rem] leading-4 text-muted-foreground">Leave it and the timer keeps running.</span>
           <span className="flex items-center justify-end gap-1">
             <button type="button" data-practice-five-stop onClick={() => end()} className={WORD_BUTTON}><Kbd className="mr-1">S</Kbd>Stop here</button>
             <button type="button" data-practice-five-yes onClick={guard.carryOn} className={PRIMARY}><Kbd className="mr-1 border-current/30 bg-transparent text-current">↵</Kbd>Keep going</button>
@@ -1119,7 +1119,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       {/* Twice the target: one gentle ask, once, in case it was left running. Never at the target. */}
       {practiceTarget !== null && guard.asking && (
         <div data-practice-still className="mb-2 flex items-center gap-2 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)] py-1.5 pr-1.5 pl-3">
-          <span className="min-w-0 flex-1 text-[13px] leading-[18px] font-semibold text-foreground">Still going? {lengthSaid(done)} in.</span>
+          <span className="min-w-0 flex-1 text-[0.7647rem] leading-[1.0588rem] font-semibold text-foreground">Still going? {lengthSaid(done)} in.</span>
           <button type="button" data-practice-still-stop onClick={() => end()} className={WORD_BUTTON}>Stop here</button>
           <button type="button" data-practice-still-yes onClick={guard.keepGoing} className={PRIMARY}>Still going</button>
         </div>
@@ -1132,8 +1132,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         <div data-stop-ask role="alertdialog" aria-label="End early?" className={`${tucked ? 'ml-0' : 'ml-0.5'} flex flex-col gap-2`}>
           <div className="flex items-start gap-2">
             <span className="min-w-0 flex-1">
-              <span data-stop-question className="block text-[13px] leading-5 font-semibold text-foreground">End early?</span>
-              <span className="block text-[12px] leading-4 text-muted-foreground">{done < 60_000 ? 'Under a minute' : lengthSaid(done)} so far.</span>
+              <span data-stop-question className="block text-[0.7647rem] leading-5 font-semibold text-foreground">End early?</span>
+              <span className="block text-[0.7059rem] leading-4 text-muted-foreground">{done < 60_000 ? 'Under a minute' : lengthSaid(done)} so far.</span>
             </span>
             <Tip label="Keep going  Esc"><button type="button" data-stop-back aria-label="Back: keep it running" onClick={() => (chime('fold'), setStopping(false))} className={`${ICON_BUTTON} -mt-1 -mr-1`}>
               <X className="size-3.5" />
@@ -1225,13 +1225,13 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       {moment && onBreak && !over && (
         <div data-break-moment className="mt-2 rounded-[14px] bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] py-1.5 pr-1 pl-3">
           <div className="flex items-center gap-2">
-            <span data-break-moment-label className="min-w-0 flex-1 truncate text-[12px] leading-5 font-semibold text-foreground">{moment.label}</span>
+            <span data-break-moment-label className="min-w-0 flex-1 truncate text-[0.7059rem] leading-5 font-semibold text-foreground">{moment.label}</span>
             <Tip label="Not now"><button type="button" data-break-moment-skip aria-label="Not now" onClick={() => (chime('fold'), letMomentGo())} className={`${ICON_BUTTON} size-6`}>
               <X className="size-3" />
             </button></Tip>
           </div>
           <button type="button" data-break-moment-open disabled={!moment.open} onClick={() => moment.open && (chime('open'), window.api.openInHome(moment.open.type, moment.open.id), letMomentGo())}
-            className="line-clamp-3 w-full pr-2 pb-0.5 text-left text-[13px] leading-[18px] text-foreground enabled:hover:underline enabled:decoration-foreground/30 enabled:underline-offset-2">
+            className="line-clamp-3 w-full pr-2 pb-0.5 text-left text-[0.7647rem] leading-[1.0588rem] text-foreground enabled:hover:underline enabled:decoration-foreground/30 enabled:underline-offset-2">
             {moment.text}
           </button>
         </div>
@@ -1241,7 +1241,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       {newest.length > 0 && (
         <ol data-island-log className="mt-2 border-t border-border pt-1.5">
           {newest.map((entry) => (
-            <li key={entry.id} className="group/entry flex h-[22px] items-center gap-2 text-[12px]">
+            <li key={entry.id} className="group/entry flex h-[22px] items-center gap-2 text-[0.7059rem]">
               <time dateTime={entry.at} className="min-w-9 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{clockTime(entry.at)}</time>
               <span className="min-w-0 flex-1 truncate">{entry.text || entry.assetName || 'Picture'}</span>
               {entry.asset && /\.(png|jpe?g|gif|webp|avif|bmp|heic|svg)$/i.test(entry.asset)
@@ -1255,7 +1255,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           ))}
           {more > 0 && (
             <li>
-              <button type="button" onClick={openSession} className="h-[18px] text-[12px] text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={openSession} className="h-[18px] text-[0.7059rem] text-muted-foreground hover:text-foreground">
                 {more} more
               </button>
             </li>
@@ -1270,7 +1270,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           {/* On the bubble's own surface, as the time row is: no fill or box of its own, only a fine line under it while you type (or carry a file over). */}
           <label className={`flex h-8 items-center gap-1.5 border-b pr-1 transition-colors ${carried ? 'border-[var(--tt-brand-color-400)]' : 'border-transparent focus-within:border-border'}`}>
             <span className="relative min-w-0 flex-1">
-              {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-[13px] leading-[20px] text-muted-foreground">{carried ? 'Drop it into the log' : attached ? 'Say what it is, or just press Enter' : 'Add a thought'}</span>}
+              {!words && <span aria-hidden className="pointer-events-none absolute inset-0 truncate text-[0.7647rem] leading-[1.1765rem] text-muted-foreground">{carried ? 'Drop it into the log' : attached ? 'Say what it is, or just press Enter' : 'Add a thought'}</span>}
               <input
                 ref={field}
                 value={words}
@@ -1288,7 +1288,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                   if (event.key === 'Enter' && !event.nativeEvent.isComposing) (event.preventDefault(), void add())
                   if (event.key === 'Escape') (event.preventDefault(), collapse())
                 }}
-                className="block h-5 w-full bg-transparent text-[13px] outline-none"
+                className="block h-5 w-full bg-transparent text-[0.7647rem] outline-none"
               />
             </span>
             <Tip label="Snap what you are holding"><button type="button" data-take-selfie aria-label="Snap what you are holding" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setDenied(false), setSelfie(!selfie))} className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5 ${selfie ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
@@ -1301,11 +1301,11 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
             {/* Something to keep: filled in the accent, plainly a button. Nothing yet: quiet, and only then. */}
             <Tip label="Add to the log"><button type="button" data-island-send data-ready={words.trim() || attached ? '' : undefined} aria-label="Keep it in the log" onClick={(event) => (event.preventDefault(), void add(), field.current?.focus())}
               className={`flex h-6 shrink-0 items-center justify-center rounded-full transition-[background-color,opacity,filter] ${words.trim() || attached ? 'bg-[var(--tt-brand-color-400)] px-2 mf-on-accent hover:brightness-110' : 'px-0.5 hover:bg-accent'}`}>
-              {words.trim() || attached ? <span aria-hidden className="text-[12px] leading-none font-semibold">↵</span> : <Kbd>↵</Kbd>}
+              {words.trim() || attached ? <span aria-hidden className="text-[0.7059rem] leading-none font-semibold">↵</span> : <Kbd>↵</Kbd>}
             </button></Tip>
           </label>
           {attached && (
-            <span data-island-attached className="mt-1.5 flex h-7 items-center gap-2 pl-1 text-[12px] text-muted-foreground">
+            <span data-island-attached className="mt-1.5 flex h-7 items-center gap-2 pl-1 text-[0.7059rem] text-muted-foreground">
               {attached.picture ? <img src={attached.url} alt="" className="h-7 w-10 shrink-0 rounded-[4px] border object-cover" /> : <Paperclip className="size-3.5 shrink-0" />}
               <span className="min-w-0 flex-1 truncate">{attached.name}</span>
               <button type="button" aria-label="Leave it out" onClick={() => (setAttached(null), chime('away'), field.current?.focus())} className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground">
@@ -1315,7 +1315,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           )}
           {selfie && <Selfie onKeep={selfieKept} onClose={() => (setSelfie(false), field.current?.focus())} primary={PRIMARY} plain={button} />}
           {denied && (
-            <span role="status" data-screen-denied className="mt-1.5 flex items-center gap-2 pl-1 text-[12px] leading-4 text-muted-foreground">
+            <span role="status" data-screen-denied className="mt-1.5 flex items-center gap-2 pl-1 text-[0.7059rem] leading-4 text-muted-foreground">
               {denied === 'restart' ? (
                 <>
                   <span className="min-w-0 flex-1"><b className="font-semibold text-foreground">Allowed. Restart {APP_NAME} to use it</b>, as macOS asks.</span>
@@ -1396,7 +1396,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         // window behind show through the pill, lines and text and all.
         // Time up: an accent wash over the solid, so the pill says so from across the room.
         style={{ backgroundImage: `${over && !tucked ? `${TIMEUP_WASH}, ` : ''}${SOLID}`, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[13px] text-foreground ${over && !tucked ? 'mf-timeup' : ''}`}
+        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground ${over && !tucked ? 'mf-timeup' : ''}`}
       >
         {onBreak && <style>{BREAK_CSS}</style>}
         {/* Under the notch the pill stays the notch's black; a break glows mint from its lower edge, breathing. */}
@@ -1438,13 +1438,13 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         >
           {/* Under the notch: the ring and rounds in the left wing, the time in the right, the notch clear between. */}
           {tucked && (
-            <div data-notch-band className="flex items-center justify-between px-[14px]" style={{ height: notch }}>
+            <div data-notch-band className="flex items-center justify-between px-[0.8235rem]" style={{ height: notch }}>
               <span className="flex items-center gap-1.5">
                 {onBreak ? <BreakRing key={arrived} share={over ? 1 : share} paused={paused} moving={alive} pop={arrived > 0 && !calm} /> : practiceTarget ? <PracticeBar ms={done} target={practiceTarget} paused={paused} /> : <Ring share={over ? 1 : share} over={over} paused={paused} quiet={open && over} />}
                 {rounds && rounds.rounds > 1 && <RoundDots at={rounds} />}
               </span>
               {/* At rest the wing says it in the accent; open, the button below does, so the wing is plain. */}
-              <span className={`flex items-center text-[12px] font-semibold ${(over || last) && !open ? 'text-[var(--tt-brand-color-400)]' : paused || (over && open) ? 'text-muted-foreground' : ''}`}>
+              <span className={`flex items-center text-[0.7059rem] font-semibold ${(over || last) && !open ? 'text-[var(--tt-brand-color-400)]' : paused || (over && open) ? 'text-muted-foreground' : ''}`}>
                 {over ? 'Up' : <DotMatrix text={clock(leftShown ?? done)} className="h-[12px]" />}
               </span>
             </div>
@@ -1491,7 +1491,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
             <span
               aria-live="off"
               aria-hidden={open}
-              className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[13px] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}
+              className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}
             >
               {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
               {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? (onBreak ? '' : "Time's up") : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
@@ -1578,7 +1578,7 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
         data-island-frame
         data-after={leaving ? 'leaving' : stage}
         style={{ clipPath: shape.clip, backgroundImage: SOLID, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[13px] text-foreground`}
+        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground`}
       >
         {/* Time's up was an accent wash: it fades off rather than snapping. */}
         {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5, ease: [0.42, 0, 0.58, 1] as const }} />}
@@ -1611,12 +1611,12 @@ const EARLY_SHOWN = 8000
 const SLEPT_BAND = 92
 
 /** A small answer on the pill at rest: “+10 min”, or “Go again” filled. */
-const CHIP = 'flex h-6 shrink-0 items-center rounded-full bg-accent px-2 text-[12px] font-semibold text-foreground tabular-nums transition-[filter,background-color] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-const CHIP_PRIMARY = 'flex h-6 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-2.5 text-[12px] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
+const CHIP = 'flex h-6 shrink-0 items-center rounded-full bg-accent px-2 text-[0.7059rem] font-semibold text-foreground tabular-nums transition-[filter,background-color] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
+const CHIP_PRIMARY = 'flex h-6 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-2.5 text-[0.7059rem] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
 /** The one answer a band or Time's up hopes for: filled with the accent. */
-const PRIMARY = 'flex h-7 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-3 text-[12px] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
+const PRIMARY = 'flex h-7 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-3 text-[0.7059rem] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
 const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
+const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
 const OUTLINED = `${WORD_BUTTON} border border-[color-mix(in_oklab,var(--foreground)_32%,transparent)] text-foreground hover:border-[color-mix(in_oklab,var(--foreground)_50%,transparent)]`
 
@@ -1679,13 +1679,13 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
     <span data-end-screen {...wait} className="flex min-w-0 flex-1 flex-col self-start">
       {ms > 0 && (
         <span data-over-ask={chose ?? ''} role={chose ? 'status' : 'group'} aria-label={chose ? undefined : 'Count the time past the end?'} className="flex flex-col justify-center gap-1.5" style={{ height: OVER_ROW }}>
-          <span className="block truncate leading-[18px] font-semibold" data-over-question>
+          <span className="block truncate leading-[1.0588rem] font-semibold" data-over-question>
             {chose === 'counted' ? `${minutes} past time counted` : chose === 'left' ? `The ${minutes} past time are left out` : `You kept going ${minutes} past time. Count it?`}
           </span>
           <span className="flex items-center justify-end gap-1">
             {chose ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : 'The rest of your focus time is as it was'}</span>
+                <span className="min-w-0 flex-1 truncate text-[0.7059rem] text-muted-foreground">{chose === 'counted' ? 'In your focus time now' : 'The rest of your focus time is as it was'}</span>
                 <button type="button" data-over-undo onClick={() => (chime('undo'), void takeBack())} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
               </>
             ) : (
@@ -1698,7 +1698,7 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
         </span>
       )}
       <span data-how-did-it-go className="flex items-center gap-2.5" style={{ height: REST }}>
-        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] mf-on-accent">
+        <span className="flex size-[1.2941rem] shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] mf-on-accent">
           <Check className="size-3" strokeWidth={3} />
         </span>
         {field(recap, setRecap, 'How did it go?', () => (bare ? closes() : nextField.current?.focus()), undefined, true)}
@@ -1710,7 +1710,7 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
         </button></Tip>
       </span>
       <span data-pickup className="flex items-center gap-2.5" style={{ height: REST }}>
-        <span className="size-[22px] shrink-0" />
+        <span className="size-[1.2941rem] shrink-0" />
         {bare
           ? <span className="min-w-0 flex-1 truncate text-muted-foreground">Saved in today’s log</span>
           : field(next, setNext, 'Where do you pick up next time?', closes, nextField)}
@@ -1773,7 +1773,7 @@ function AwayBand({ away, onDone }: { away: Away; onDone: () => void }): React.J
     <span data-away data-slept={away.choice} role="status" className="flex min-w-0 flex-1 flex-col gap-2 pl-1.5">
       {/* Cut short in a narrow bubble, the whole of it on hover. */}
       <Tip label={sleptSaid(away).join(', ')}>
-        <span className="min-w-0 pt-0.5 pr-1 leading-[18px]">
+        <span className="min-w-0 pt-0.5 pr-1 leading-[1.0588rem]">
           <span data-slept-at className="block truncate font-semibold">{sleptSaid(away)[0]},</span>
           <span data-slept-did className="block truncate">{sleptSaid(away)[1]}</span>
         </span>
@@ -1892,13 +1892,13 @@ function RoundDots({ at }: { at: RoundsAt }): React.JSX.Element {
   const said = `Round ${at.round} of ${at.rounds}${at.phase === 'work' ? '' : ', on a break'}`
   return (
     <Tip label={said}>
-    <span data-round-dots role="img" aria-label={said} className="flex shrink-0 items-center gap-[3px]">
+    <span data-round-dots role="img" aria-label={said} className="flex shrink-0 items-center gap-[0.1765rem]">
       {Array.from({ length: at.rounds }, (_, index) => {
         const n = index + 1
         const done = n < at.round || (n === at.round && at.phase !== 'work')
         const now = n === at.round && at.phase === 'work'
         return (
-          <span key={n} className="block size-[6px] rounded-full"
+          <span key={n} className="block size-[0.3529rem] rounded-full"
             style={{
               background: done ? 'var(--tt-brand-color-400)' : 'transparent',
               border: `1.25px solid ${done || now ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--muted-foreground) 55%, transparent)'}`
@@ -1920,7 +1920,7 @@ export function Ring({ share, over, paused, quiet = false }: { share: number | n
   // The pill's one colour: the accent while the time runs, grey while it waits.
   const tone = quiet || (paused && !over) ? 'var(--foreground)' : 'var(--tt-brand-color-400)'
   return (
-    <svg viewBox="0 0 22 22" className="size-[22px] shrink-0 -rotate-90" aria-hidden>
+    <svg viewBox="0 0 22 22" className="size-[1.2941rem] shrink-0 -rotate-90" aria-hidden>
       <circle cx="11" cy="11" r={r} fill="none" stroke="var(--border)" strokeWidth="2.5" />
       {share === null ? (
         <circle cx="11" cy="11" r="3" fill={tone} opacity={paused ? 0.35 : 0.8} />
@@ -1981,7 +1981,7 @@ function BreakRing({ share, paused, moving, pop = false }: { share: number | nul
   const around = 2 * Math.PI * r
   const steam = (delay: number): CSSProperties => (moving && !paused ? { animation: `mf-steam 2.6s ease-in-out ${delay}s infinite`, transformBox: 'fill-box' } : { opacity: 0.6 })
   return (
-    <svg data-break-ring viewBox="0 0 22 22" className="size-[22px] shrink-0 overflow-visible" aria-hidden>
+    <svg data-break-ring viewBox="0 0 22 22" className="size-[1.2941rem] shrink-0 overflow-visible" aria-hidden>
       <circle cx="11" cy="11" r={r} fill="none" stroke="var(--border)" strokeWidth="1.75" />
       {share !== null && (
         <circle cx="11" cy="11" r={r} fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="1.75" strokeLinecap="round" transform="rotate(-90 11 11)"

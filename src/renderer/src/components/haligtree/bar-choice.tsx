@@ -74,7 +74,7 @@ function TinyBar({ words }: { words: boolean }): React.JSX.Element {
   const parts = PARTS.filter((part) => ['bold', 'italic', 'task'].includes(part.id))
   return (
     <span className="absolute inset-0 grid place-items-center">
-      <span className="flex items-center gap-0.5 rounded-md border px-1 py-0.5 text-[11px] leading-none text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
+      <span className="flex items-center gap-0.5 rounded-md border px-1 py-0.5 text-[0.6471rem] leading-none text-muted-foreground shadow-xs" style={{ background: 'color-mix(in srgb, var(--accent) 55%, var(--background))' }}>
         {parts.map((part) => (
           <span key={part.id} className="flex h-5 items-center gap-1 rounded px-1"><part.icon className="size-3" />{words && part.label}</span>
         ))}

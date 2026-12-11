@@ -96,7 +96,7 @@ export function CollectPill(): React.JSX.Element | null {
       role="status"
       aria-live="polite"
       style={beside ?? undefined}
-      className={`fixed right-5 bottom-5 z-30 flex max-w-[calc(100vw-24px)] flex-col rounded-2xl text-[13px] transition-opacity duration-200 ${leaving ? 'opacity-0' : 'animate-in fade-in-0 slide-in-from-bottom-2'} ${FLOAT}`}
+      className={`fixed right-5 bottom-5 z-30 flex max-w-[calc(100vw-24px)] flex-col rounded-2xl text-[0.7647rem] transition-opacity duration-200 ${leaving ? 'opacity-0' : 'animate-in fade-in-0 slide-in-from-bottom-2'} ${FLOAT}`}
     >
       <div className="flex min-w-0 items-center gap-2 py-1.5 pr-1.5 pl-3.5">
         <span

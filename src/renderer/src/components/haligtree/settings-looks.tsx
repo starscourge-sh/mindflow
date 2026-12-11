@@ -39,7 +39,7 @@ function Samples({ covers, empty }: { covers: Cover[]; empty?: string }): React.
     <span className="grid grid-cols-4 gap-1.5">
       {TINTS.map((tint, n) => (
         <span key={tint} className="relative aspect-[4/3] overflow-hidden rounded-md" style={{ background: `color-mix(in oklab, ${tint} 22%, var(--background))` }}>
-          {covers.length ? <GrainFill cover={covers[(n * 3) % covers.length]} tint={tint} shade="none" /> : n === 0 && empty ? <span className="absolute inset-0 flex items-center justify-center px-1 text-center text-[10px] leading-tight text-muted-foreground">{empty}</span> : null}
+          {covers.length ? <GrainFill cover={covers[(n * 3) % covers.length]} tint={tint} shade="none" /> : n === 0 && empty ? <span className="absolute inset-0 flex items-center justify-center px-1 text-center text-[0.5882rem] leading-tight text-muted-foreground">{empty}</span> : null}
         </span>
       ))}
     </span>

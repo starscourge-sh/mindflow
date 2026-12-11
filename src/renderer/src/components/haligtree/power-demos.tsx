@@ -1425,11 +1425,11 @@ const RoundsDemo: Demo = ({ live }) => {
         <Pill>
           <Ring share={stretch.work ? 0.35 : 0.6} tint={stretch.work ? 'var(--primary)' : 'var(--tt-color-text-green)'} />
           <span className="min-w-0 flex-1 truncate font-medium text-foreground"><Rolling text={stretch.work ? 'essay' : 'Break'} by="word" /></span>
-          <span className="flex items-center gap-[3px]">
+          <span className="flex items-center gap-[0.1765rem]">
             {[1, 2, 3, 4].map((n) => {
               const done = n < stretch.round || (n === stretch.round && !stretch.work)
               const now = n === stretch.round && stretch.work
-              return <span key={n} className="block size-[6px] rounded-full transition-colors duration-300" style={{ background: done ? 'var(--tt-brand-color-400)' : 'transparent', border: `1.25px solid ${done || now ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--muted-foreground) 55%, transparent)'}` }} />
+              return <span key={n} className="block size-[0.3529rem] rounded-full transition-colors duration-300" style={{ background: done ? 'var(--tt-brand-color-400)' : 'transparent', border: `1.25px solid ${done || now ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--muted-foreground) 55%, transparent)'}` }} />
             })}
           </span>
           <span className="w-10 text-right font-semibold tabular-nums text-foreground">{stretch.work ? '16:12' : '3:05'}</span>
@@ -1684,7 +1684,7 @@ const MonthDemo: Demo = ({ live }) => {
   const today = 17
   return (
     <div className="flex w-full max-w-[17rem] flex-col gap-1.5">
-      <div className="grid grid-cols-7 gap-[3px]">
+      <div className="grid grid-cols-7 gap-[0.1765rem]">
         {MONTH_DAYS.map((d) => {
           if (d < 1 || d > 31) return <span key={d} />
           const reviewed = d < today && d % 4 !== 3 ? 8 + ((d * 7) % 5) * 4 : 0
@@ -1693,11 +1693,11 @@ const MonthDemo: Demo = ({ live }) => {
           const exam = d === 28
           const due = d > today && d % 5 === 1 ? 4 + (d % 7) : 0
           return (
-            <div key={d} className="relative flex h-[1.15rem] items-start justify-between rounded-[3px] px-[3px] pt-px text-[0.5625rem] leading-none tabular-nums transition-[background,outline-color] duration-300"
+            <div key={d} className="relative flex h-[1.15rem] items-start justify-between rounded-[3px] px-[0.1765rem] pt-px text-[0.5625rem] leading-none tabular-nums transition-[background,outline-color] duration-300"
               style={{ background: at >= 1 && reviewed ? `color-mix(in oklab, var(--tt-color-text-purple) ${reviewed}%, transparent)` : 'color-mix(in oklab, var(--foreground) 3%, transparent)',
                 outline: `1.5px solid ${at >= 2 && marked ? 'var(--tt-brand-color-400)' : 'transparent'}`, outlineOffset: '-1.5px', color: d === today ? 'var(--primary)' : 'var(--muted-foreground)' }}>
               <span className={d === today ? 'font-semibold' : ''}>{d}</span>
-              {page && <span className="mt-px size-[4px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
+              {page && <span className="mt-px size-[0.2353rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
               {exam && <FlagTriangleRight className={`size-2.5 text-[var(--tt-brand-color-400)] transition-opacity duration-300 ${at >= 3 ? 'opacity-100' : 'opacity-0'}`} fill="currentColor" />}
               {due > 0 && <span className={`absolute right-[3px] bottom-px font-medium text-foreground transition-opacity duration-300 ${at >= 4 ? 'opacity-100' : 'opacity-0'}`}>{due}</span>}
             </div>
@@ -1766,7 +1766,7 @@ const NotchDemo: Demo = ({ live }) => {
       <div aria-hidden className="absolute inset-x-0 top-0 flex h-[18px] items-center justify-between border-b border-foreground/[0.06] px-2.5"><span className="flex gap-2"><span className="h-1.5 w-5 rounded-full bg-foreground/15" /><span className="h-1.5 w-7 rounded-full bg-foreground/10" /></span><span className="flex gap-2"><span className="h-1.5 w-4 rounded-full bg-foreground/10" /><span className="h-1.5 w-6 rounded-full bg-foreground/15" /></span></div>
       {/* One box the size of the island open; the shape seen is a clip of it and
           its wings move by transform, so nothing is laid out while it springs. */}
-      <motion.div className="absolute top-0 left-1/2 h-16 w-[208px] -translate-x-1/2 overflow-hidden bg-black text-[11px] text-white" initial={false}
+      <motion.div className="absolute top-0 left-1/2 h-16 w-[208px] -translate-x-1/2 overflow-hidden bg-black text-[0.6471rem] text-white" initial={false}
         animate={{ clipPath: tucked ? `inset(0px ${open ? 0 : 20}px ${open ? 0 : 46}px ${open ? 0 : 20}px round 0px 0px 12px 12px)` : 'inset(36px 16px 0px 16px round 14px 14px 14px 14px)' }}
         transition={spring.moderate}>
         <motion.div className="flex h-[18px] items-center justify-between" initial={false} animate={{ transform: `translateY(${tucked ? 0 : 41}px)` }} transition={spring.moderate}>
@@ -1851,7 +1851,7 @@ const PictureWordsDemo: Demo = ({ live }) => {
     <Col>
       <div className="flex items-center gap-2.5 rounded-lg border bg-background px-2.5 py-2">
         <span aria-hidden className="relative h-10 w-14 shrink-0 overflow-hidden rounded-[4px] border bg-[repeating-linear-gradient(to_bottom,transparent_0_8px,color-mix(in_oklab,var(--tt-color-text-blue)_30%,transparent)_8px_9px)]">
-          <span className="absolute top-[3px] left-1 font-[Bradley_Hand,cursive] text-[0.5rem] leading-[9px] text-foreground/80">the Stoics<br />Marcus</span>
+          <span className="absolute top-[3px] left-1 font-[Bradley_Hand,cursive] text-[0.5rem] leading-[0.5294rem] text-foreground/80">the Stoics<br />Marcus</span>
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-control text-foreground">Lecture notes</span>
@@ -2079,7 +2079,7 @@ const WritingHelpDemo: Demo = ({ live }) => {
   const was = 'I think that we should probably meet again sometime next week to talk it over.'
   return (
     <Col>
-      <div className="rounded-lg border bg-background px-3 py-2 font-serif text-[12px] leading-snug text-foreground">
+      <div className="rounded-lg border bg-background px-3 py-2 font-serif text-[0.7059rem] leading-snug text-foreground">
         {at < 2 ? (
           <span className={at === 1 ? 'bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)]' : 'bg-[color-mix(in_oklab,var(--accent)_70%,transparent)]'}>{was}</span>
         ) : (

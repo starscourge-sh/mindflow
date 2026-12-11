@@ -148,8 +148,8 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
           <button type="button" aria-label="Not now" title="Not now  (Esc)" onClick={close} className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full shrink-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             <X className="size-3.5" />
           </button>
-          <p className="pr-6 text-[13px] font-semibold leading-5 text-foreground">{stage === 'none' ? 'No camera found' : `${APP_NAME} can’t use the camera yet`}</p>
-          <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+          <p className="pr-6 text-[0.7647rem] font-semibold leading-5 text-foreground">{stage === 'none' ? 'No camera found' : `${APP_NAME} can’t use the camera yet`}</p>
+          <p className="mt-0.5 text-[0.7059rem] leading-4 text-muted-foreground">
             {stage === 'none' ? 'Plug one in, or paste or drop a picture instead.' : `Turn ${APP_NAME} on under “Camera” in Privacy settings, then try again.`}
           </p>
           <div className="mt-2 flex items-center gap-1">
@@ -163,12 +163,12 @@ export function Selfie({ onKeep, onClose, primary, plain }: {
             {/* Mirrored, as a selfie camera shows you. */}
             <video ref={video} muted playsInline aria-label="Camera preview" className={`absolute inset-0 size-full -scale-x-100 object-cover ${stage === 'shot' ? 'invisible' : ''}`} />
             {stage === 'shot' && shotUrl && <img data-selfie-shot src={shotUrl} alt="Your picture" className="absolute inset-0 size-full object-cover" />}
-            {stage === 'asking' && <span className="absolute inset-0 flex items-center justify-center text-[12px] text-muted-foreground">Turning the camera on…</span>}
+            {stage === 'asking' && <span className="absolute inset-0 flex items-center justify-center text-[0.7059rem] text-muted-foreground">Turning the camera on…</span>}
             {stage === 'counting' && count > 0 && (
               <motion.span
                 key={count}
                 aria-live="polite"
-                className="absolute inset-0 flex items-center justify-center text-[56px] font-semibold text-white tabular-nums [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
+                className="absolute inset-0 flex items-center justify-center text-[3.2941rem] font-semibold text-white tabular-nums [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]"
                 initial={calm ? false : { opacity: 0, scale: 1.15 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.25, ease: [0.42, 0, 0.58, 1] as const }}

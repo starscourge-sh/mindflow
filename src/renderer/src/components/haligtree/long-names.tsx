@@ -15,8 +15,8 @@ type Row = Long & { to: string; on: boolean }
 /** A long name and, on, the short one Apple Intelligence gives it, the long one kept under it. */
 const LongNamesSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="long-names" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-center overflow-hidden rounded-md border bg-background px-2 leading-none">
-    <span className={`truncate text-[10px] font-semibold text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>Build a database in Go</span>
-    <span className="mt-[3px] truncate text-[9px] text-muted-foreground">Go: Code a database in 45 steps: a series of…</span>
+    <span className={`truncate text-[0.5882rem] font-semibold text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>Build a database in Go</span>
+    <span className="mt-[0.1765rem] truncate text-[0.5294rem] text-muted-foreground">Go: Code a database in 45 steps: a series of…</span>
   </span>
 )
 

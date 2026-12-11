@@ -258,7 +258,7 @@ export function DeskPill(): React.JSX.Element | null {
             are its ring's and its card's (and in its label): set across a tab this narrow they wrapped past its edge. */}
         <span className="relative flex min-h-0 flex-1 flex-col items-center gap-1.5 transition-opacity duration-150 ease-in-out motion-reduce:transition-none" style={{ opacity: out ? 1 : 0 }}>
           {!more && <PillMark words={words} />}
-          <span data-pill-words className="min-h-0 flex-1 truncate text-[10.5px] leading-none font-semibold tracking-[0.04em] uppercase [writing-mode:vertical-rl]">{name}</span>
+          <span data-pill-words className="min-h-0 flex-1 truncate text-[0.6176rem] leading-none font-semibold tracking-[0.04em] uppercase [writing-mode:vertical-rl]">{name}</span>
         </span>
       </motion.button>
       {/* The stack's “+”, under its last tab: a new note, out on the desktop. Out with the tabs, gone with them. */}

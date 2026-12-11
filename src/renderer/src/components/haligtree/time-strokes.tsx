@@ -134,7 +134,7 @@ export function StrokeAxis({ ticks, width, lit, from = -Infinity, to = Infinity,
     return [{ ...one, left }]
   })
   return (
-    <div aria-hidden data-stroke-axis className={`relative mt-1 h-3.5 text-[11px] leading-none text-muted-foreground ${className}`} style={{ width, ...style }}>
+    <div aria-hidden data-stroke-axis className={`relative mt-1 h-3.5 text-[0.6471rem] leading-none text-muted-foreground ${className}`} style={{ width, ...style }}>
       {shown.map((one) => <span key={`${one.text}${one.x}`} className={`absolute top-0 whitespace-nowrap ${one.text === lit ? 'text-foreground transition-none' : 'transition-colors duration-[120ms]'}`} style={{ left: one.left, opacity: one.fade }}>{one.text}</span>)}
     </div>
   )

@@ -180,8 +180,8 @@ function around({ words, sentence }: Picked): [string, string, string] {
   return [before.length > 50 ? `…${before.slice(-50).replace(/^\S*\s+/, "")}` : before, short(words), after.length > 50 ? `${after.slice(0, 50).replace(/\s+\S*$/, "")}…` : after]
 }
 const lit = (color: string): React.CSSProperties => ({ backgroundColor: `color-mix(in oklab, ${color} 32%, transparent)`, borderRadius: 2 })
-const Before = ({ children }: { children: React.ReactNode }): React.JSX.Element => <p className="font-serif text-[11px] leading-snug">{children}</p>
-const Arrow = (): React.JSX.Element => <div className="my-1 text-center text-[10px] text-muted-foreground">↓</div>
+const Before = ({ children }: { children: React.ReactNode }): React.JSX.Element => <p className="font-serif text-[0.6471rem] leading-snug">{children}</p>
+const Arrow = (): React.JSX.Element => <div className="my-1 text-center text-[0.5882rem] text-muted-foreground">↓</div>
 /** The picked words in their sentence, the words drawn as the action leaves them. */
 function Words({ picked, style, className }: { picked: Picked; style?: React.CSSProperties; className?: string }): React.JSX.Element {
   const [before, words, after] = around(picked)
@@ -203,10 +203,10 @@ function readPeeks(picked: Picked, keyed = true): Record<string, MenuPeekEntry> 
   const all: Record<string, MenuPeekEntry> = {
     ...colours,
     highlight: { text: "**The words get a colour that stays on the page.** H uses the last colour; 1 to 5 pick one.", whole: true, fit: true, art: () => (<><Before>{before}{words}{after}</Before><Arrow /><Words picked={picked} style={lit(markCss(lastColor()))} /></>) },
-    keep: { text: "**The words become a gem, with where they came from.** It comes back in Home and the Feed.", keys: "K", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[11px] leading-snug">{quoted(words, 80)}</p><p className="mt-1 text-[9.5px] text-muted-foreground">{picked.where}</p></MCard>) },
+    keep: { text: "**The words become a gem, with where they came from.** It comes back in Home and the Feed.", keys: "K", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{quoted(words, 80)}</p><p className="mt-1 text-[0.5588rem] text-muted-foreground">{picked.where}</p></MCard>) },
     later: { text: "**Mark words to turn into cards later, all at once.** “Make your marked cards” asks for each.", keys: "6", whole: true, fit: true, art: () => <Words picked={picked} className="border-b border-dashed" style={{ borderColor: "var(--tt-brand-color-500, #c08a2e)" }} /> },
-    cite: { text: "**Copied with where they came from,** ready to paste into an essay.", keys: "⇧⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[11px] leading-snug">{quoted(words, 80)} ({where})</p></MCard>) },
-    copy: { text: "**Just the words, copied as they are.**", keys: "⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[11px] leading-snug">{words}</p></MCard>) },
+    cite: { text: "**Copied with where they came from,** ready to paste into an essay.", keys: "⇧⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{quoted(words, 80)} ({where})</p></MCard>) },
+    copy: { text: "**Just the words, copied as they are.**", keys: "⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{words}</p></MCard>) },
   }
   // A highlight's own menu has no keys (they act on picked words): its cards show none.
   return keyed ? all : Object.fromEntries(Object.entries(all).map(([id, one]) => [id, { ...one, keys: undefined, foot: undefined }]))

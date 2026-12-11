@@ -286,7 +286,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
           {/* Why it is here, read first: on its own line above the words, in the text's own colour. The two votes
               sit at its right on hover, so no empty row is kept for them under the words. */}
           {!asking && (
-            <div className="mb-1 flex min-h-6 items-center gap-1 text-[13px]">
+            <div className="mb-1 flex min-h-6 items-center gap-1 text-[0.7647rem]">
               <span data-hint-mark className={`mr-auto inline-flex min-w-0 items-center gap-1.5 font-medium ${hint.memory ? 'text-[var(--tt-brand-color-400)]' : 'text-foreground'}`}>
                 {!hint.memory && <RotateCcw aria-hidden className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
                 <span className="truncate">{hint.memory ?? (hint.id === hint.captureId ? 'Still in your Inbox' : 'Came back')}</span>

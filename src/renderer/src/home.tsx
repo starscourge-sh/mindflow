@@ -342,13 +342,13 @@ const NARROW_ICON = 'mx-auto size-8 shrink-0 justify-center rounded-full p-0'
 function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[number] }): React.JSX.Element {
   const name = taskName(title).text.trim()
   const emoji = name.match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)?.[0]
-  if (emoji) return <span aria-hidden data-rail-pin-emoji className="grid size-4 shrink-0 place-items-center text-[15px] leading-none">{emoji}</span>
+  if (emoji) return <span aria-hidden data-rail-pin-emoji className="grid size-4 shrink-0 place-items-center text-[0.8824rem] leading-none">{emoji}</span>
   const letter = name.match(/[\p{L}\p{N}]/u)?.[0]?.toLocaleUpperCase()
   if (!letter || kind.id !== 'note') return <kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} />
   return (
-    <span aria-hidden data-rail-pin-letter={letter} className="relative grid size-[18px] shrink-0 place-items-center" style={{ color: kind.tint }}>
-      <BlankPage className="absolute inset-0 size-[18px]" strokeWidth={1.75} />
-      <span className="relative mt-[3px] text-[9px] leading-none font-semibold text-foreground">{letter}</span>
+    <span aria-hidden data-rail-pin-letter={letter} className="relative grid size-[1.0588rem] shrink-0 place-items-center" style={{ color: kind.tint }}>
+      <BlankPage className="absolute inset-0 size-[1.0588rem]" strokeWidth={1.75} />
+      <span className="relative mt-[0.1765rem] text-[0.5294rem] leading-none font-semibold text-foreground">{letter}</span>
     </span>
   )
 }

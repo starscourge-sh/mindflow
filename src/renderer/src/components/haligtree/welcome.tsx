@@ -904,7 +904,7 @@ function Progress({ at, sub, seen, onBack, onGo }: { at: number; /** How far alo
           // Each mark is a button the height of a finger, its line drawn in the middle: easy to hit, quiet to look at.
           <button key={name} type="button" data-mark-to={i + 1} aria-label={`${name}${i + 1 === at ? ', here' : ''}`} aria-current={i + 1 === at ? 'step' : undefined} onClick={() => onGo(i + 1)}
             // A click leaves the keys where they were: ↵ after it still means Continue, not this mark again.
-            tabIndex={-1} onMouseDown={(event) => event.preventDefault()} className="flex h-7 items-center px-[3px]">
+            tabIndex={-1} onMouseDown={(event) => event.preventDefault()} className="flex h-7 items-center px-[0.1765rem]">
             <motion.span className="relative block h-[3px] w-5 origin-left overflow-hidden rounded-full" initial={false}
               animate={{ opacity: i + 1 === at ? 1 : seen.has(i + 1) ? 0.4 : 0.16, scaleX: i + 1 === at ? 1 : 0.55, backgroundColor: i + 1 !== at ? 'var(--foreground)' : sub === undefined ? 'var(--primary)' : 'color-mix(in oklab, var(--primary) 30%, transparent)' }} transition={spring.moderate}
               whileHover={{ opacity: i + 1 === at ? 1 : 0.7 }}>
@@ -2286,7 +2286,7 @@ function IntroSpark({ onDone, inMist = false }: { onDone?: () => void; inMist?: 
       <span ref={halo} className="col-start-1 row-start-1 size-36 shrink-0 rounded-full opacity-0"
         style={{ background: 'radial-gradient(circle, rgb(255 233 168 / 0.42) 0%, rgb(250 189 47 / 0.16) 38%, rgb(250 189 47 / 0.05) 62%, transparent 74%)' }} />
       {/* The point itself: a hot white-gold core, glimmering slightly, squeezed and then flashing as it lets go. */}
-      <span ref={core} className="col-start-1 row-start-1 size-[6px] rounded-full bg-[#fffaf0] opacity-0"
+      <span ref={core} className="col-start-1 row-start-1 size-[0.3529rem] rounded-full bg-[#fffaf0] opacity-0"
         style={{ boxShadow: '0 0 5px 2px rgb(255 240 200 / 0.85), 0 0 14px 5px rgb(250 189 47 / 0.4), 0 0 28px 10px rgb(250 189 47 / 0.16)' }} />
     </span>
   )

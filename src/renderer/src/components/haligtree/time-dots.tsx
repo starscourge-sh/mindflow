@@ -31,7 +31,7 @@ export function DotRule({ children, className = '' }: { children: ReactNode; cla
 /** The words at the two ends of a row of dots, and between them, when given, where you are. */
 export function DotEnds({ left, middle, right }: { left: string; middle?: ReactNode; right: string }): React.JSX.Element {
   return (
-    <p data-dot-ends className="mt-1 flex justify-between gap-2 text-[11px] leading-none text-muted-foreground tabular-nums">
+    <p data-dot-ends className="mt-1 flex justify-between gap-2 text-[0.6471rem] leading-none text-muted-foreground tabular-nums">
       <span>{left}</span>{middle}<span>{right}</span>
     </p>
   )

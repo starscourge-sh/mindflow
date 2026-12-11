@@ -187,7 +187,7 @@ export function TaskLog({ taskId }: { taskId: string }): React.JSX.Element {
                 <>
                   <MessageSquareText className="size-3 shrink-0" />
                   <span className="truncate tabular-nums">{when(one.at, false)}</span>
-                  {one.gloss?.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[10px] leading-4 tracking-wide uppercase">AI</span>}
+                  {one.gloss?.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[0.5882rem] leading-4 tracking-wide uppercase">AI</span>}
                 </>
               )}
             </p>

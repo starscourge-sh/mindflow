@@ -832,10 +832,10 @@ function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.El
   const tilt = [-3, 2, -1.5, 3, -2.5, 1.5, -1][day.date() % 7]
   return (
     <span aria-hidden data-day-picture-room className="pointer-events-none flex min-h-0 flex-1 basis-0 items-end justify-end pt-1.5 pr-0.5 pb-0.5">
-      <span data-day-picture={one.more || ''} className="relative block h-full max-h-24 aspect-[4/5] rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_1px_2px_rgb(40_30_20/0.25),0_4px_10px_-4px_rgb(40_30_20/0.3)] transition-opacity duration-300"
+      <span data-day-picture={one.more || ''} className="relative block h-full max-h-24 aspect-[4/5] rounded-[2px] bg-[#fbf8f1] p-[0.1765rem] shadow-[0_1px_2px_rgb(40_30_20/0.25),0_4px_10px_-4px_rgb(40_30_20/0.3)] transition-opacity duration-300"
         style={{ rotate: `${tilt}deg`, opacity: small ? 1 : 0 }}>
         {small && <img src={small} alt="" draggable={false} decoding="async" className="size-full rounded-[1px] object-cover" />}
-        {one.more > 0 && <span className="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-[10px] leading-4 font-semibold text-background tabular-nums">+{num(one.more)}</span>}
+        {one.more > 0 && <span className="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-[0.5882rem] leading-4 font-semibold text-background tabular-nums">+{num(one.more)}</span>}
       </span>
     </span>
   )

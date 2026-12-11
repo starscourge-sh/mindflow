@@ -809,7 +809,7 @@ html[data-overhang] [data-control-name] {
   top: calc(var(--mf-room-top) + calc(var(--mf-pill-h) / 2));
   right: calc(var(--mf-room-right) + 84px);
   transform: translateY(-50%);
-  font-size: 15px;
+  font-size: 0.8824rem;
   color: var(--muted-foreground);
   opacity: 0;
   pointer-events: none;
@@ -825,7 +825,7 @@ html[data-overhang] [data-ctrl-tab-hint] {
   z-index: 20;
   top: calc(var(--mf-room-top) - 24px);
   transform: translateY(-50%);
-  font-size: 13px;
+  font-size: 0.7647rem;
   color: var(--muted-foreground);
   opacity: 0;
   pointer-events: none;
@@ -2614,7 +2614,7 @@ input[type='number']::-webkit-outer-spin-button {
   align-items: center;
   gap: 6px;
   min-height: 20px;
-  font-size: 13px;
+  font-size: 0.7647rem;
   line-height: 16px;
 }
 }
@@ -4359,7 +4359,7 @@ html[data-overhang]:not([data-controls-above]) .app-container[data-one-line][dat
 html[data-overhang]:not([data-controls-above]) .app-container[data-one-line][data-pill] :is(.mf-pill button, [data-aside] > *) {
   height: var(--mf-pill-h);
   min-width: var(--mf-pill-h);
-  font-size: 15px;
+  font-size: 0.8824rem;
   padding-inline: 20px;
 }
 html[data-overhang]:not([data-controls-above]) .app-container[data-one-line][data-pill] .mf-pill button {
@@ -4383,7 +4383,7 @@ html[data-overhang] body > [data-leftover-row] {
 html[data-overhang] body > [data-leftover-row] [data-leftover] {
   height: 32px;
   padding-inline: 14px;
-  font-size: 13px;
+  font-size: 0.7647rem;
   background: color-mix(in oklab, var(--foreground) 9%, var(--background));
   box-shadow: var(--mf-round-shadow);
 }
@@ -4805,11 +4805,11 @@ textarea[data-talking]::selection {
 .mf-meeting-line { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 0.75rem; margin: 0.1em 0 0; }
 .mf-meeting-line:not([data-same]) { margin-top: 0.7em; }
 .mf-meeting-gutter { display: flex; align-items: baseline; justify-content: space-between; gap: 0.375rem; min-width: 0; user-select: none; padding-top: 0.1em; }
-.mf-meeting-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 13px; font-weight: 600; color: var(--foreground); cursor: pointer; border-radius: 4px; }
+.mf-meeting-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.7647rem; font-weight: 600; color: var(--foreground); cursor: pointer; border-radius: 4px; }
 .mf-meeting-name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); }
 .mf-meeting-line[data-who='you'] .mf-meeting-name { cursor: text; text-decoration: none; }
 .mf-meeting-line[data-same] .mf-meeting-name { visibility: hidden; }
-.mf-meeting-time { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); cursor: pointer; border-radius: 4px; }
+.mf-meeting-time { flex-shrink: 0; font-size: 0.7059rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); cursor: pointer; border-radius: 4px; }
 .mf-meeting-time:hover { color: var(--foreground); }
 .mf-meeting-line[data-marked] .mf-meeting-time { color: var(--tt-brand-color-500); font-weight: 600; }
 .mf-meeting-words { min-width: 0; }

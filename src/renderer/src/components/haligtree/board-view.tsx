@@ -950,7 +950,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
       at < last && { label: 'Move to bottom', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, last]))) },
       shape.lanes.length > 1 && {
         label: 'Move to list',
-        items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', icon: <span aria-hidden className="mx-[3px] size-2 shrink-0 rounded-full" style={{ background: hueTint(hueOf(to)) }} />, run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
+        items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', icon: <span aria-hidden className="mx-[0.1765rem] size-2 shrink-0 rounded-full" style={{ background: hueTint(hueOf(to)) }} />, run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
       },
       { label: 'Delete card', keys: '⌫', danger: true, run: () => remove(lane, at) }
     ]
@@ -1410,7 +1410,7 @@ function CardBox({ id, place, lane, editor, card, here, editing, disabled, onPic
         {task && (
           <button type="button" role="checkbox" aria-checked={checked} aria-label={checked ? 'Not done' : 'Done'} onClick={(event) => (event.stopPropagation(), onTick())}
             onPointerDown={(event) => event.stopPropagation()}
-            className="group/tick relative after:absolute after:-inset-1 after:rounded-full mt-[3px] flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/50 transition-colors hover:border-[var(--tt-color-text-green)]"
+            className="group/tick relative after:absolute after:-inset-1 after:rounded-full mt-[0.1765rem] flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/50 transition-colors hover:border-[var(--tt-color-text-green)]"
             style={checked ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : undefined}>
             <Check className={`size-2.5 transition-opacity ${checked ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} strokeWidth={3} />
           </button>

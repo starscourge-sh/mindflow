@@ -147,7 +147,7 @@ export function BoxGlance({ on, pick, captures, onOpen }: {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(one.id)}
                 // Pressed from its foot, so the chosen one never lifts off the pill as it answers.
-                className={`relative flex shrink-0 origin-bottom cursor-pointer items-center px-3 whitespace-nowrap transition-[scale] duration-[120ms] outline-none active:scale-[0.97] mb-[7px] h-6 ${chosen ? 'text-foreground' : 'rounded-full text-muted-foreground hover:text-foreground'}`}>
+                className={`relative flex shrink-0 origin-bottom cursor-pointer items-center px-3 whitespace-nowrap transition-[scale] duration-[120ms] outline-none active:scale-[0.97] mb-[0.4118rem] h-6 ${chosen ? 'text-foreground' : 'rounded-full text-muted-foreground hover:text-foreground'}`}>
                 {/* The chosen one stands on the pill in the pill's own material, the app's tab shape: tab and line are
                     one surface. Its glass (windows/box.tsx) runs a little way into the pill, so the two join. The
                     others are a round of the same material (main.css, data-glance-round). Each look is a shape of its

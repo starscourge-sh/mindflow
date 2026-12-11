@@ -241,7 +241,7 @@ export function SiteBlockField({ settings, compact = false, allow = false }: { s
                           narrow session panel its box's heading says “Blocking” instead, so the name has the room. */}
                       <span className={`flex min-w-0 ${compact ? 'flex-1 flex-col' : 'items-baseline gap-1.5'}`}>
                         <span data-site-group-name className="truncate font-medium whitespace-nowrap">{compact ? '' : 'Blocking: '}{COLLECTIONS[name].name}</span>
-                        <span data-site-group-count className={`truncate whitespace-nowrap text-muted-foreground tabular-nums ${compact ? 'text-[12px] leading-4' : ''}`}>{compact ? (left ? `${sites.length - left} of ${num(sites.length)} blocked` : `All ${num(sites.length)} blocked`) : `(${left ? `${sites.length - left} of ${sites.length}` : sites.length})`}</span>
+                        <span data-site-group-count className={`truncate whitespace-nowrap text-muted-foreground tabular-nums ${compact ? 'text-[0.7059rem] leading-4' : ''}`}>{compact ? (left ? `${sites.length - left} of ${num(sites.length)} blocked` : `All ${num(sites.length)} blocked`) : `(${left ? `${sites.length - left} of ${sites.length}` : sites.length})`}</span>
                       </span>
                       <span data-site-chevron className="grid size-6 shrink-0 place-items-center"><ChevronDown className={`size-3.5 text-muted-foreground transition-transform ${opened === entry ? 'rotate-180' : ''}`} /></span>
                     </button>

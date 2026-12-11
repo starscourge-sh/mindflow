@@ -116,7 +116,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             const date = dayjs(day)
             const lit = day === today
             return (
-              <span key={day} data-span-day={day} className={`pb-2 text-center text-[11px] tabular-nums leading-5 ${lit ? 'font-semibold text-(--tt-brand-color-400)' : 'text-muted-foreground'}`}>
+              <span key={day} data-span-day={day} className={`pb-2 text-center text-[0.6471rem] tabular-nums leading-5 ${lit ? 'font-semibold text-(--tt-brand-color-400)' : 'text-muted-foreground'}`}>
                 {weeks === 1 ? `${date.format('ddd')} ${date.format('D')}` : date.format('D')}
               </span>
             )
@@ -146,12 +146,12 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                   {...grab(task, span, 'move')} />
                 {!openStart && (
                   <span data-span-start={task.id} aria-hidden className={`absolute top-1.5 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center ${glide}`} style={{ left }} {...grab(task, span, 'start')}>
-                    <span className="size-[7px] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45]" />
+                    <span className="size-[0.4118rem] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45]" />
                   </span>
                 )}
                 {days.map((day, index) => {
                   if (day < span.first || day > end || day === span.first || day === end) return null
-                  return touched.includes(day) ? <span key={day} aria-hidden data-span-touched={day} className="absolute top-1.5 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--tt-color-text-green)" style={{ left: middle(index) }} /> : null
+                  return touched.includes(day) ? <span key={day} aria-hidden data-span-touched={day} className="absolute top-1.5 size-[0.2941rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--tt-color-text-green)" style={{ left: middle(index) }} /> : null
                 })}
                 {/* Today's dot on a running rule: press it to say you touched it today. */}
                 {said && at(today) >= 0 && today !== end && (
@@ -160,7 +160,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                       onClick={() => touchToday(task)}
                       style={{ left: middle(at(today)) }}
                       className="absolute top-1.5 flex size-4 shrink-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full">
-                      <span className={`size-[9px] rounded-full border-[1.5px] border-(--tt-color-text-green) transition-colors duration-150 ${touched.includes(today) ? 'bg-(--tt-color-text-green)' : 'bg-background'}`} />
+                      <span className={`size-[0.5294rem] rounded-full border-[1.5px] border-(--tt-color-text-green) transition-colors duration-150 ${touched.includes(today) ? 'bg-(--tt-color-text-green)' : 'bg-background'}`} />
                     </button>
                   </Tip>
                 )}
@@ -176,7 +176,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                         event.preventDefault()
                         setSpan(task, dayjs(span.last).add(event.key === 'ArrowRight' ? 1 : -1, 'day').format('YYYY-MM-DD'))
                       }}>
-                      <span className="size-[7px] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45]" />
+                      <span className="size-[0.4118rem] rounded-full bg-foreground transition-transform duration-150 group-hover/rule:scale-[1.45]" />
                     </button>
                   </Tip>
                 )}
@@ -185,7 +185,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                     starts, so they never run off the edge ("Day 1 of" on a Sunday, the owner, 6 Dec) and a rule that starts
                     early keeps its words at its start. Width at most 1/(1 + x) of the strip: with that lean it always fits. */}
                 <button type="button" data-span-name={task.id} onClick={() => (chime('open'), onPick(task.id))}
-                  className={`absolute top-3 flex min-w-0 cursor-pointer items-baseline gap-2 text-left text-[13px] leading-5 ${still() ? '' : 'transition-[left,transform] duration-200 ease-in-out'}`}
+                  className={`absolute top-3 flex min-w-0 cursor-pointer items-baseline gap-2 text-left text-[0.7647rem] leading-5 ${still() ? '' : 'transition-[left,transform] duration-200 ease-in-out'}`}
                   style={{ left: openStart ? '0%' : `calc(${middle(from)} - 3px)`, transform: `translateX(-${lean(from, openStart) ** 2 * 100}%)`, maxWidth: `${100 / (1 + lean(from, openStart))}%` }}>
                   {/* Under way, so its name shimmers as the app's own waits do (the owner, 4 Dec: "add the text shimmer/thinking
                       animation to the labels of the tasks here"); still with Motion off or Reduce motion. */}

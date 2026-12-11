@@ -48,7 +48,7 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
   const step = (n: number): number => (n <= 0 ? 0 : Math.min(4, Math.ceil((n / most) * 4)))
   const radius = 2
   const grid = (
-    <div data-days-heatmap className="grid w-fit grid-flow-col gap-[3px]" style={{ gridTemplateRows: `repeat(7, ${cell}px)`, gridAutoColumns: `${cell}px` }}>
+    <div data-days-heatmap className="grid w-fit grid-flow-col gap-[0.1765rem]" style={{ gridTemplateRows: `repeat(7, ${cell}px)`, gridAutoColumns: `${cell}px` }}>
       {days.map((day) => {
         const n = amount?.[day] ?? 0
         const on = amount ? n > 0 : lit.has(day)
@@ -75,12 +75,12 @@ export function DaysHeatmap({ opened = [], amount, unit = ['word', 'words'], wee
   })
   return (
     // The weekdays stay in view; in a narrow window it is the oldest weeks that go, never the names.
-    <div ref={box} data-days-year data-weeks={shown} className={`grid w-fit max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[11px] leading-none text-muted-foreground ${className}`}>
-      <div aria-hidden className="grid gap-[3px] self-start" style={{ gridTemplateRows: `repeat(7, ${cell}px)` }}>{rows.map((name, at) => <span key={at} className="flex items-center">{name}</span>)}</div>
+    <div ref={box} data-days-year data-weeks={shown} className={`grid w-fit max-w-full grid-cols-[auto_minmax(0,auto)] gap-x-1.5 text-[0.6471rem] leading-none text-muted-foreground ${className}`}>
+      <div aria-hidden className="grid gap-[0.1765rem] self-start" style={{ gridTemplateRows: `repeat(7, ${cell}px)` }}>{rows.map((name, at) => <span key={at} className="flex items-center">{name}</span>)}</div>
       <div className="flex min-w-0 overflow-hidden">
         <div className="grid shrink-0 gap-y-1">
           {grid}
-          <div aria-hidden data-year-months className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${shown}, ${cell}px)` }}>{months.map((name, week) => <span key={week} className="overflow-visible whitespace-nowrap">{name}</span>)}</div>
+          <div aria-hidden data-year-months className="grid gap-[0.1765rem]" style={{ gridTemplateColumns: `repeat(${shown}, ${cell}px)` }}>{months.map((name, week) => <span key={week} className="overflow-visible whitespace-nowrap">{name}</span>)}</div>
         </div>
       </div>
     </div>

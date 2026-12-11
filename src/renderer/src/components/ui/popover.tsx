@@ -98,7 +98,7 @@ function PopoverArrow({ className }: { className?: string }) {
   return (
     <PopoverPrimitive.Arrow asChild>
       <span data-slot="popover-arrow" aria-hidden className="block h-[7px] w-[14px] overflow-hidden">
-        <span className={cn("mf-frost block size-[10px] translate-x-[2px] -translate-y-[5px] rotate-45 bg-popover ring-1 ring-foreground/10", className)} />
+        <span className={cn("mf-frost block size-[0.5882rem] translate-x-[2px] -translate-y-[5px] rotate-45 bg-popover ring-1 ring-foreground/10", className)} />
       </span>
     </PopoverPrimitive.Arrow>
   )

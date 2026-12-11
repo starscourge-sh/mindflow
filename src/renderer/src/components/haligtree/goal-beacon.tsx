@@ -67,7 +67,7 @@ function Desk({ shown, children, onEnter, onLeave }: { shown: number; children: 
       transition={{ duration: 0.24, ease: EASE }}
       // Paper keeps room round the card for its shadow (main's insetOf); glass is the card.
       data-clear
-      className={GLASS ? 'group h-screen' : 'group h-screen p-[20px]'}
+      className={GLASS ? 'group h-screen' : 'group h-screen p-[1.1765rem]'}
       onPointerEnter={(event) => (onEnter?.(), GLASS && liftCard(event))}
       onPointerMove={GLASS ? liftCard : undefined}
       onPointerLeave={onLeave}

@@ -36,19 +36,19 @@ export function PeekCard({ art, text, keys, foot, fit = false, whole = false }: 
     <div data-peek-card className="flex flex-col gap-0">
       {/* A picture of the thing, never a control: nothing in it can be reached. */}
       {art !== undefined && (
-        <div aria-hidden inert className={`pointer-events-none relative ${fit ? 'max-h-[8.75rem] min-h-[4rem]' : 'h-[8.75rem]'} overflow-hidden rounded-sm border border-foreground/[0.08] bg-background px-3 py-2.5 text-[10.5px] leading-[1.4] text-foreground select-none ${whole ? '' : '[mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),rgb(0_0_0/0.25))]'}`}>
+        <div aria-hidden inert className={`pointer-events-none relative ${fit ? 'max-h-[8.75rem] min-h-[4rem]' : 'h-[8.75rem]'} overflow-hidden rounded-sm border border-foreground/[0.08] bg-background px-3 py-2.5 text-[0.6176rem] leading-[1.4] text-foreground select-none ${whole ? '' : '[mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),rgb(0_0_0/0.25))]'}`}>
           {art}
         </div>
       )}
       <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-        <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
           {lead && <strong className="font-semibold text-foreground">{lead}</strong>}
           {lead && rest && ' '}
           {rest && <WithMarks text={rest} />}
         </p>
         {keys && <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys={keys} /></span>}
       </div>
-      {foot && <p className="px-1.5 pb-1 text-[12px] leading-snug text-muted-foreground">{foot}</p>}
+      {foot && <p className="px-1.5 pb-1 text-[0.7059rem] leading-snug text-muted-foreground">{foot}</p>}
     </div>
   )
 }
@@ -155,15 +155,15 @@ const wash = (tint: string, amount = 14): CSSProperties => ({ backgroundColor: `
 export function MTitle({ children, count }: { children: ReactNode; count?: string | number }): React.JSX.Element {
   return (
     <div className="mb-1.5 flex items-baseline gap-1.5">
-      <span className="text-[12.5px] font-semibold tracking-tight">{children}</span>
-      {count !== undefined && <span className="text-[9.5px] text-muted-foreground tabular-nums">{count}</span>}
+      <span className="text-[0.7353rem] font-semibold tracking-tight">{children}</span>
+      {count !== undefined && <span className="text-[0.5588rem] text-muted-foreground tabular-nums">{count}</span>}
     </div>
   )
 }
 
 /** A plain heading over a group of rows, in sentence case. */
 export function MLabel({ children, className = '' }: { children: ReactNode; className?: string }): React.JSX.Element {
-  return <div className={`mt-1.5 mb-0.5 text-[11px] font-semibold text-muted-foreground ${className}`}>{children}</div>
+  return <div className={`mt-1.5 mb-0.5 text-[0.6471rem] font-semibold text-muted-foreground ${className}`}>{children}</div>
 }
 
 /** A list row: an icon or a box to tick, the words, and something at its end. */
@@ -171,11 +171,11 @@ export function MRow({ icon: Icon, tint = 'gray', check, children, meta, faded, 
   icon?: LucideIcon; tint?: string; check?: boolean | 'done'; children: ReactNode; meta?: ReactNode; faded?: boolean; struck?: boolean
 }): React.JSX.Element {
   return (
-    <div data-set-aside={faded ? '' : undefined} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[3px] last:border-b-0">
+    <div data-set-aside={faded ? '' : undefined} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
       {check !== undefined && <MCheck done={check === 'done'} tint={tint} />}
       {Icon && <Icon className="size-3 shrink-0" style={tinted(tint)} strokeWidth={2.2} />}
       <span className={`min-w-0 flex-1 truncate ${struck ? 'line-through decoration-foreground/40' : ''}`}>{children}</span>
-      {meta !== undefined && <span className="shrink-0 text-[9.5px] text-muted-foreground tabular-nums">{meta}</span>}
+      {meta !== undefined && <span className="shrink-0 text-[0.5588rem] text-muted-foreground tabular-nums">{meta}</span>}
     </div>
   )
 }
@@ -191,7 +191,7 @@ export function MCheck({ done = false, tint = 'gray' }: { done?: boolean; tint?:
 
 /** A small pill: a tag, a count, a state. */
 export function MChip({ tint = 'gray', children, className = '' }: { tint?: string; children: ReactNode; className?: string }): React.JSX.Element {
-  return <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-medium ${className}`} style={{ ...wash(tint), ...tinted(tint) }}>{children}</span>
+  return <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[0.5294rem] font-medium ${className}`} style={{ ...wash(tint), ...tinted(tint) }}>{children}</span>
 }
 
 /** A raised card inside the picture: a Review card, a tile. */

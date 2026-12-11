@@ -160,7 +160,7 @@ function Pointer({ aim, sels, pressed }: { aim: Aim; sels: Record<string, Sel>; 
     <motion.div data-cursor={aim.to} aria-hidden className="pointer-events-none absolute top-0 left-0 z-30"
       initial={{ opacity: 0, x: x + 36, y: y + 64 }} animate={{ opacity: 1, x, y }} exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE } }}
       transition={{ ...move, opacity: { duration: 0.2, ease: EASE } }}>
-      <motion.svg viewBox="0 0 20 22" className="-mt-[2px] -ml-[3px] block h-[22px] w-5 origin-top-left drop-shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
+      <motion.svg viewBox="0 0 20 22" className="-mt-[2px] -ml-[0.1765rem] block h-[22px] w-5 origin-top-left drop-shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
         animate={{ scale: pressed ? 0.84 : 1 }} transition={{ duration: 0.12, ease: EASE }}>
         <path d="M3 2v15.5l4.1-3.9 2.9 6.6 2.7-1.2-2.9-6.4H16z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.3" strokeLinejoin="round" />
       </motion.svg>
@@ -343,7 +343,7 @@ export function FlowTree({ shot, quiet }: { shot: FlowShot; quiet: boolean }): R
             <div className={`${CARD} px-4 pt-3 pb-4`}>
               <div className="flex items-start gap-3.5">
                 {/* A print from the book, set in first as the page is written: a small framed picture, as a postcard's stamp is. */}
-                <motion.div data-print={words.id} className="mt-0.5 shrink-0 -rotate-2 rounded-[3px] bg-white p-[3px] shadow-[0_1px_3px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]"
+                <motion.div data-print={words.id} className="mt-0.5 shrink-0 -rotate-2 rounded-[3px] bg-white p-[0.1765rem] shadow-[0_1px_3px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]"
                   initial={false} animate={{ opacity: shot.body >= 1 ? 1 : 0, scale: shot.body >= 1 ? 1 : 0.92 }} transition={fade}>
                   <img src={print.src} alt={`An illustration from ${words.book}`} draggable={false} className="block h-[clamp(4.25rem,11vh,6rem)] w-[clamp(3.4rem,8.8vh,4.8rem)] rounded-[1px] object-cover" style={{ objectPosition: print.focus }} />
                 </motion.div>

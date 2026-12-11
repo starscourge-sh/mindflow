@@ -521,7 +521,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
             </>
           )}
           {/* On the islands' own line: their buttons sit inside a hairline and 2px of room, so these drop by the same. */}
-          <span className="mb-[3px] flex items-center gap-1">
+          <span className="mb-[0.1765rem] flex items-center gap-1">
             <Action label="Next" keycap="↵" keyName="Return" tip={`${tidy ? 'Tidied: on to the next' : 'On to the next'}. Back is ${vim ? 'K' : '⇧↵'}`} run={() => go(at + 1)} />
             <Action label="Done" keycap="Esc" keyName="Escape" tip={tidy ? 'Stop for now: what is left waits for next time' : 'Close'} run={onClose} />
           </span>

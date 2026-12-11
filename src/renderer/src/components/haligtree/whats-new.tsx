@@ -59,7 +59,7 @@ function Entry({ news, first, onShow }: { news: News; first: boolean; onShow: (n
       <div className="relative pl-5">
         {/* The line down the timeline, and this entry's dot on it. */}
         <span aria-hidden className="absolute top-0 -bottom-5 left-[3px] w-px bg-border group-last/news:hidden" />
-        <span aria-hidden className="absolute top-[0.4rem] left-0 size-[7px] rounded-full border border-background" style={{ background: first ? 'var(--tt-brand-color-400)' : 'var(--muted-foreground)' }} />
+        <span aria-hidden className="absolute top-[0.4rem] left-0 size-[0.4118rem] rounded-full border border-background" style={{ background: first ? 'var(--tt-brand-color-400)' : 'var(--muted-foreground)' }} />
         <p className="text-body leading-snug text-foreground">
           <strong className="font-semibold">{news.lead}</strong> <span className="text-muted-foreground">{news.text}</span>
         </p>

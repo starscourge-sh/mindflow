@@ -818,7 +818,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
                 <button key={one.id} type="button" aria-label={one.label} aria-pressed={on} onClick={() => !on && onType(one.id)}
                   className={`flex flex-col items-center justify-center gap-1 rounded-md px-0.5 pt-1.5 pb-1 transition-colors ${on ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'}`}>
                   <KindIcon className="size-4" />
-                  <span className="text-[11px] leading-none whitespace-nowrap">{one.label}</span>
+                  <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label}</span>
                 </button>
               )
             })}

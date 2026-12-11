@@ -48,10 +48,10 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       {/* Said for the hour it is: "Good morning" stood there at night (the owner, 1 Dec). */}
       <MTitle>{dayjs().hour() < 12 ? 'Good morning' : dayjs().hour() < 18 ? 'Good afternoon' : 'Good evening'}</MTitle>
-      <MCard className="mb-2"><div className="mb-0.5 text-[9px] text-muted-foreground">Coming back today</div><div className="truncate font-medium">{ideas()[2].title}</div></MCard>
+      <MCard className="mb-2"><div className="mb-0.5 text-[0.5294rem] text-muted-foreground">Coming back today</div><div className="truncate font-medium">{ideas()[2].title}</div></MCard>
       <div className="grid grid-cols-3 gap-1.5">
         {[['Gems', 'pink', '18'], ['Questions', 'gray', '4'], ['Writing', 'brown', '3']].map(([name, tint, count]) => (
-          <MCard key={name} className="px-1.5 py-1"><div className="text-[9.5px] font-medium" style={tinted(tint)}>{name}</div><div className="text-[13px] font-semibold tabular-nums">{count}</div></MCard>
+          <MCard key={name} className="px-1.5 py-1"><div className="text-[0.5588rem] font-medium" style={tinted(tint)}>{name}</div><div className="text-[0.7647rem] font-semibold tabular-nums">{count}</div></MCard>
         ))}
       </div>
     </>)
@@ -74,7 +74,7 @@ const PEEKS: Record<string, PagePeek> = {
       </MCard>
       <div className="grid grid-cols-2 gap-1">
         {[['Forgot', 'red', 1], ['Got it', 'green', 3]].map(([word, tint, key]) => (
-          <span key={word} className="flex items-center justify-center gap-1 rounded border border-foreground/10 py-0.5 text-[9px]"><span style={tinted(String(tint))}>{key}</span>{word}</span>
+          <span key={word} className="flex items-center justify-center gap-1 rounded border border-foreground/10 py-0.5 text-[0.5294rem]"><span style={tinted(String(tint))}>{key}</span>{word}</span>
         ))}
       </div>
     </>)
@@ -83,7 +83,7 @@ const PEEKS: Record<string, PagePeek> = {
     text: "**Journal: the day's writing, then its tasks.** Write a line in the box; today's tasks are under it, and what you caught and finished gathers below.",
     art: () => (<>
       <MTitle>{dayjs().format('dddd, D MMMM')}</MTitle>
-      <p className="mb-1 font-serif text-[11px]">Finished Frankenstein on the train. The creature is the one who reads Milton.</p>
+      <p className="mb-1 font-serif text-[0.6471rem]">Finished Frankenstein on the train. The creature is the one who reads Milton.</p>
       <MLabel>Caught</MLabel>
       <Capture kind="quote">It is a truth universally acknowledged…</Capture>
       <Capture kind="word">Soliloquy</Capture>
@@ -96,10 +96,10 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle count={thisWeekSpan()}>Week {dayjs().isoWeek()}</MTitle>
       <MLabel>What matters</MLabel>
-      <p className="font-serif text-[11px]">Finish the Frankenstein essay. Read Act 3 before Thursday.</p>
+      <p className="font-serif text-[0.6471rem]">Finish the Frankenstein essay. Read Act 3 before Thursday.</p>
       <MLabel>How it went</MLabel>
-      <p className="font-serif text-[11px] text-muted-foreground">Slow start, strong finish. The essay found its ending.</p>
-      <div className="mt-1.5 flex gap-1">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, n) => <span key={n} className={`grid size-4 place-items-center rounded text-[8px] ${n < 5 ? 'bg-foreground/10' : 'border border-foreground/10'}`}>{day}</span>)}</div>
+      <p className="font-serif text-[0.6471rem] text-muted-foreground">Slow start, strong finish. The essay found its ending.</p>
+      <div className="mt-1.5 flex gap-1">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, n) => <span key={n} className={`grid size-4 place-items-center rounded text-[0.4706rem] ${n < 5 ? 'bg-foreground/10' : 'border border-foreground/10'}`}>{day}</span>)}</div>
     </>)
   },
   monthpage: {
@@ -107,9 +107,9 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle>{dayjs().format('MMMM')}</MTitle>
       <MLabel>This month was</MLabel>
-      <p className="font-serif text-[11.5px] italic">{exampleMonth.season}</p>
+      <p className="font-serif text-[0.6765rem] italic">{exampleMonth.season}</p>
       <MLabel>Aiming for</MLabel>
-      <p className="font-serif text-[11px]">{exampleMonth.focus}</p>
+      <p className="font-serif text-[0.6471rem]">{exampleMonth.focus}</p>
     </>)
   },
   today: {
@@ -126,8 +126,8 @@ const PEEKS: Record<string, PagePeek> = {
       <div className="grid grid-cols-4 gap-1">
         {[['Mon', 4], ['Tue', 0], ['Wed', 9], ['Thu', 5]].map(([day, id]) => (
           <MCard key={day as string} className="min-h-10 px-1 py-0.5">
-            <div className="text-[9px] font-semibold">{day as string}</div>
-            {id ? <div className="line-clamp-2 text-[9px] leading-tight">{tasks()[(id as number) - 1].title.replace(/\s#\w+/g, '')}</div> : null}
+            <div className="text-[0.5294rem] font-semibold">{day as string}</div>
+            {id ? <div className="line-clamp-2 text-[0.5294rem] leading-tight">{tasks()[(id as number) - 1].title.replace(/\s#\w+/g, '')}</div> : null}
           </MCard>
         ))}
       </div>
@@ -157,14 +157,14 @@ const PEEKS: Record<string, PagePeek> = {
       <MCard className="flex flex-col gap-1">
         <div className="flex items-start gap-1.5">
           <Gem className="mt-[2px] size-3 shrink-0" style={tinted('pink')} strokeWidth={2.2} />
-          <span className="line-clamp-2 font-serif text-[11px] leading-snug">Soliloquy: a speech made alone, so we hear what a character really thinks.</span>
+          <span className="line-clamp-2 font-serif text-[0.6471rem] leading-snug">Soliloquy: a speech made alone, so we hear what a character really thinks.</span>
         </div>
         <div className="border-t border-dashed border-foreground/15" />
         <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 text-[9px] font-semibold" style={tinted('purple')}>Review asks</span>
+          <span className="shrink-0 text-[0.5294rem] font-semibold" style={tinted('purple')}>Review asks</span>
           <span className="min-w-0 truncate font-medium">What is a soliloquy?</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[9.5px] text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[0.5588rem] text-muted-foreground">
           <MChip tint="blue">Back in 3 days</MChip>
           <span>then less often, as it sticks</span>
         </div>
@@ -177,7 +177,7 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle count={3}>Pages</MTitle>
       {exampleWriting().map((one) => <MRow key={one.id} icon={FileText} tint="brown" meta={one.attribution ?? ''}>{one.title}</MRow>)}
-      <MCard className="mt-2"><div className="mb-1 font-serif text-[11.5px] font-semibold">Why Hamlet waits</div><MLines widths={[95, 88, 70]} /></MCard>
+      <MCard className="mt-2"><div className="mb-1 font-serif text-[0.6765rem] font-semibold">Why Hamlet waits</div><MLines widths={[95, 88, 70]} /></MCard>
     </>)
   },
   questions: {
@@ -196,8 +196,8 @@ const PEEKS: Record<string, PagePeek> = {
         const gone = Math.min(1, Math.max(0, -days(one.goalFrom) / total))
         return (
           <div key={one.id} className="mb-1.5">
-            <div className="flex items-center gap-1.5"><Flag className="size-3 shrink-0" style={tinted('orange')} /><span className="min-w-0 flex-1 truncate">{one.title}</span><span className="text-[9.5px] text-muted-foreground">in {days(one.goalAt)} days</span></div>
-            <div className="mt-0.5 ml-[18px] h-1 overflow-hidden rounded-[2px] bg-foreground/10"><div className="h-full rounded-[2px]" style={{ width: `${gone * 100}%`, backgroundColor: 'var(--tt-color-text-orange)' }} /></div>
+            <div className="flex items-center gap-1.5"><Flag className="size-3 shrink-0" style={tinted('orange')} /><span className="min-w-0 flex-1 truncate">{one.title}</span><span className="text-[0.5588rem] text-muted-foreground">in {days(one.goalAt)} days</span></div>
+            <div className="mt-0.5 ml-[1.0588rem] h-1 overflow-hidden rounded-[2px] bg-foreground/10"><div className="h-full rounded-[2px]" style={{ width: `${gone * 100}%`, backgroundColor: 'var(--tt-color-text-orange)' }} /></div>
           </div>
         )
       })}
@@ -208,11 +208,11 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle count={4}>Queue</MTitle>
       {[['The Rosetta Stone, found in 1799', 'Website', '6 min'], ['Dune, chapter 1', 'Book', '40 min'], ['Hamlet at the Globe', 'Video', '2 h'], ['How Mary Shelley wrote Frankenstein', 'Website', '9 min']].map(([title, medium, time], n) => (
-        <div key={title} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[3px] last:border-b-0">
+        <div key={title} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
           <GripVertical className="size-3 text-muted-foreground/60" />
-          <span className="w-2.5 text-[9.5px] text-muted-foreground tabular-nums">{n + 1}</span>
+          <span className="w-2.5 text-[0.5588rem] text-muted-foreground tabular-nums">{n + 1}</span>
           <span className="min-w-0 flex-1 truncate">{title}</span>
-          <span className="text-[9.5px] text-muted-foreground">{medium}, {time}</span>
+          <span className="text-[0.5588rem] text-muted-foreground">{medium}, {time}</span>
         </div>
       ))}
     </>)
@@ -222,7 +222,7 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle count={7}>Tags</MTitle>
       <div className="flex flex-wrap gap-1">
-        {exampleTags().map((one) => <MChip key={one.tag} tint={one.color ?? 'gray'} className="text-[10px]"><Hash className="size-2.5" />{one.tag}<span className="ml-0.5">{one.count}</span></MChip>)}
+        {exampleTags().map((one) => <MChip key={one.tag} tint={one.color ?? 'gray'} className="text-[0.5882rem]"><Hash className="size-2.5" />{one.tag}<span className="ml-0.5">{one.count}</span></MChip>)}
       </div>
       <MCard className="mt-2"><div className="mb-0.5 font-medium" style={tinted('brown')}>#book</div><MLines widths={[90, 72]} /></MCard>
     </>)
@@ -231,11 +231,11 @@ const PEEKS: Record<string, PagePeek> = {
     text: `**Stats: how you've been using ${APP_NAME}, in plain figures.** Your month and your year, played back.`,
     art: () => (<>
       <MTitle>Stats</MTitle>
-      <div className="flex items-baseline gap-1.5"><span className="text-[22px] leading-none font-semibold tabular-nums">23</span><span className="text-muted-foreground">things captured this week, 4 more than last</span></div>
-      <div className="mt-2 flex h-12 items-end gap-[3px]">
+      <div className="flex items-baseline gap-1.5"><span className="text-[1.2941rem] leading-none font-semibold tabular-nums">23</span><span className="text-muted-foreground">things captured this week, 4 more than last</span></div>
+      <div className="mt-2 flex h-12 items-end gap-[0.1765rem]">
         {[2, 4, 3, 6, 5, 7, 3, 2, 5, 8, 6, 4, 7, 9].map((height, n) => <span key={n} className="flex-1 rounded-sm" style={{ height: `${height * 10}%`, backgroundColor: n === 13 ? 'var(--tt-brand-color-400)' : 'color-mix(in oklab, var(--foreground) 22%, transparent)' }} />)}
       </div>
-      <div className="mt-1 text-[9.5px] text-muted-foreground">You remember 86% of what comes back.</div>
+      <div className="mt-1 text-[0.5588rem] text-muted-foreground">You remember 86% of what comes back.</div>
     </>)
   },
   map: {
@@ -261,7 +261,7 @@ const PEEKS: Record<string, PagePeek> = {
     art: () => (<>
       <MTitle>Feed</MTitle>
       {[['You', '2d', ideas()[0].title], ['Seneca', '1w', 'We suffer more in imagination than in reality.']].map(([who, when, line]) => (
-        <MCard key={who} className="mb-1.5"><div className="mb-0.5 flex justify-between text-[9px] text-muted-foreground"><span className="font-medium text-(--mf-muted-strong)">{who}</span><span>{when}</span></div><div className="line-clamp-2 leading-snug">{line}</div></MCard>
+        <MCard key={who} className="mb-1.5"><div className="mb-0.5 flex justify-between text-[0.5294rem] text-muted-foreground"><span className="font-medium text-(--mf-muted-strong)">{who}</span><span>{when}</span></div><div className="line-clamp-2 leading-snug">{line}</div></MCard>
       ))}
     </>)
   },
@@ -286,7 +286,7 @@ const PEEKS: Record<string, PagePeek> = {
       <div className="grid grid-cols-2 gap-1.5">
         {[[Sparkles, 'green', 'Hints', 'An old gem, as you write'], [Lock, 'purple', 'Private', 'Blurred until you look'], [Bell, 'orange', 'Reminders', "'in 2 hours' just works"], [BookOpen, 'blue', 'Reader', 'Read a link without the clutter']].map(([Icon, tint, name, line]) => {
           const Drawn = Icon as typeof Sparkles
-          return <MCard key={name as string} className="px-1.5 py-1"><Drawn className="mb-0.5 size-3.5" style={tinted(tint as string)} /><div className="text-[10px] font-semibold">{name as string}</div><div className="text-[9px] leading-tight text-muted-foreground">{line as string}</div></MCard>
+          return <MCard key={name as string} className="px-1.5 py-1"><Drawn className="mb-0.5 size-3.5" style={tinted(tint as string)} /><div className="text-[0.5882rem] font-semibold">{name as string}</div><div className="text-[0.5294rem] leading-tight text-muted-foreground">{line as string}</div></MCard>
         })}
       </div>
     )

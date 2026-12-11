@@ -69,7 +69,7 @@ export function PrivateShut({ said, again }: { said: string | null; again: () =>
         <AliveIcon icon={LockIcon} size={20} />
       </span>
       <div className="flex max-w-sm flex-col gap-1.5">
-        <p className="text-[15px] leading-snug font-semibold text-foreground">This note is private</p>
+        <p className="text-[0.8824rem] leading-snug font-semibold text-foreground">This note is private</p>
         <p data-private-said className="text-sm leading-relaxed text-muted-foreground">{said ?? 'It opens with Touch ID, or your Mac’s password.'}</p>
       </div>
       <Button ref={button} size="lg" data-private-unlock onClick={() => (chime('tap'), again())} className="cursor-pointer gap-1.5 focus-visible:ring-0">

@@ -336,7 +336,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
         {busiest && (
           <Section title="When you capture" big={{ value: `Around ${hourSaid(busiest.hour)}`, label: `your busiest hour in ${dayjs().year()}` }}>
             {/* Pills of the one ink on the card's own surface; an hour with none draws nothing. */}
-            <div data-chart="hours" className="flex h-16 items-end gap-[3px] border-b border-foreground/20 pt-5">
+            <div data-chart="hours" className="flex h-16 items-end gap-[0.1765rem] border-b border-foreground/20 pt-5">
               {year.hours.map((n, hour) => (
                 <Tip key={hour} label={`${hourSaid(hour)} · ${num(n)}`}>
                   <div className="flex h-full flex-1 items-end justify-center">

@@ -261,7 +261,7 @@ function Trace({ type, id, title, hidden }: { type: string; id: string; title: s
         <AppWindowIcon className="size-5" strokeWidth={1.6} />
       </span>
       <div className="flex max-w-sm flex-col gap-1.5">
-        <p className="text-[15px] leading-snug font-semibold text-foreground">
+        <p className="text-[0.8824rem] leading-snug font-semibold text-foreground">
           {title ? <><span data-private={hidden ? '' : undefined} className="private-text">{quoted(title, 80)}</span> is open in its own window</> : 'This note is open in its own window'}
         </p>
         <p className="text-sm leading-relaxed text-muted-foreground">Write there, or bring it back here with the caret where you left it.</p>

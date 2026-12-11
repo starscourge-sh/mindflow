@@ -152,7 +152,7 @@ export function MeetingCard(): React.JSX.Element {
 /** How loud one side is, as three bars grown by scale (never height: it moves ten times a second). Flat when silent, so a quiet side is seen. */
 function Level({ value, label, who, big = false }: { value: number; label: string; /** Your side in the accent, the others in blue: told apart at a glance. */ who: 'you' | 'others'; big?: boolean }): React.JSX.Element {
   return (
-    <span role="img" aria-label={`${label}: ${value > 0.05 ? 'heard' : 'quiet'}`} className={cn('flex items-center', big ? 'h-8 gap-[3px]' : 'h-3 gap-[2px]')} style={{ color: who === 'you' ? 'var(--tt-brand-color-500)' : 'var(--tt-color-text-blue)' }}>
+    <span role="img" aria-label={`${label}: ${value > 0.05 ? 'heard' : 'quiet'}`} className={cn('flex items-center', big ? 'h-8 gap-[0.1765rem]' : 'h-3 gap-[2px]')} style={{ color: who === 'you' ? 'var(--tt-brand-color-500)' : 'var(--tt-color-text-blue)' }}>
       {[0.55, 1, 0.75, 0.4].slice(0, big ? 4 : 3).map((share, at) => (
         <span key={at} className={cn('origin-center rounded-full bg-current transition-transform duration-100 ease-in-out', big ? 'h-8 w-[3px]' : 'h-3 w-[2px]')} style={{ transform: `scaleY(${Math.max(0.12, Math.min(1, value * 1.4) * share)})` }} />
       ))}

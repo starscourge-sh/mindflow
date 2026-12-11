@@ -446,7 +446,7 @@ function TaskRow({ task, actions, time }: { task: Task; actions: Actions; /** Th
       {time && <SessionDot id={task.id} time={time} className="absolute right-full mr-1 flex w-3 items-center justify-end top-2 h-5" />}
       <Tip label={tickSaid('Mark it done', task.priority)}>
         <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid('Complete', task.priority)} onClick={() => tickOff(task)}
-          className="group/tick relative mt-0.5 flex size-[18px] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
+          className="group/tick relative mt-0.5 flex size-[1.0588rem] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
           style={done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
           <Check className={`size-3 transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
         </button>

@@ -141,7 +141,7 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
             <span aria-hidden data-preview className={`mf-swatch-${theme} relative flex h-14 flex-col justify-between overflow-hidden rounded-lg border p-2 transition-[box-shadow,border-color] duration-150 ${chosen ? 'border-transparent ring-2 ring-[var(--tt-brand-color-400)]' : 'group-hover:border-foreground/30'}`}
               style={{ background: 'var(--sw-bg)', color: 'var(--sw-ink)' }}>
               <span className="flex items-start justify-between">
-                <span className="text-[15px] leading-none font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))', color: 'var(--sw-heading)' }}>Aa</span>
+                <span className="text-[0.8824rem] leading-none font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))', color: 'var(--sw-heading)' }}>Aa</span>
                 <span data-tile-accent className="h-2 w-5 rounded-full transition-[background-color] duration-200" style={{ background: 'var(--sw-accent)' }} />
               </span>
               <span className="flex flex-col gap-1">
@@ -201,7 +201,7 @@ export function ThemeFileGuide(): React.JSX.Element {
           <Chips options={[{ id: 'json', label: 'JSON file' }, { id: 'css', label: 'CSS file' }]} on={(id) => id === kind} pick={(id) => setKind(id as 'json' | 'css')} />
           <Button variant="ghost" size="sm" className="h-7" onClick={() => void navigator.clipboard.writeText(text).then(() => (chime('copy'), toast(kind === 'json' ? 'Copied the JSON example' : 'Copied the CSS example')), () => refuse('Could not copy it', 'error'))}>Copy</Button>
         </div>
-        <pre data-theme-sample={kind} className="overflow-x-auto px-3 py-2.5 font-mono text-[12px] leading-[1.6] text-foreground">{text.trimEnd().split('\n').map((line, index) => <Line key={index} text={line} />)}</pre>
+        <pre data-theme-sample={kind} className="overflow-x-auto px-3 py-2.5 font-mono text-[0.7059rem] leading-[1.6] text-foreground">{text.trimEnd().split('\n').map((line, index) => <Line key={index} text={line} />)}</pre>
       </div>
       <p className="mt-2 text-[0.8125rem] text-foreground"><b className="font-semibold">Needed:</b> bg (the page), ink (the words) and accent (links, buttons, the cursor).</p>
       <p className="mt-0.5 text-[0.8125rem] text-(--mf-muted-strong)"><b className="font-semibold text-foreground">Optional:</b> name, and any of red, orange, yellow, green, blue, purple, pink, brown and gray for coloured text. Yellow colours headings, green colours quotes.</p>
@@ -280,7 +280,7 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
   }, [gleam])
   return (
     <span data-mini-bubble={kind} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}
-      className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[12px] text-foreground ${SHADOW} ${className}`}
+      className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[0.7059rem] text-foreground ${SHADOW} ${className}`}
       style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}>
       {smoke && moving && <Wisps light={light} />}
       {gleam && shine > 0 && <Gleam key={shine} light={light} />}
@@ -426,7 +426,7 @@ export const folderChoices = [
 ].map((one) => ({
   ...one,
   show: (
-    <span data-folders-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-2 px-3 text-[12px] leading-none text-foreground">
+    <span data-folders-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-2 px-3 text-[0.7059rem] leading-none text-foreground">
       <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} className="h-[0.6875rem] w-3.5" /></span>Reading</span>
       <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} open className="h-[0.6875rem] w-3.5" /></span>Writing</span>
     </span>
@@ -464,7 +464,7 @@ export const menuIconChoices = (): { id: string; label: string; show: ReactNode 
   [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({
     ...one,
     show: (
-      <span data-menu-icons-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[12px] leading-none text-foreground">
+      <span data-menu-icons-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7059rem] leading-none text-foreground">
         {SECTIONS.filter((place) => ['inbox', 'day', 'nuggets'].includes(place.id)).map((place) => (
           <span key={place.id} className="flex items-center gap-2">
             {one.id === 'emoji' ? <span className="mf-emoji-icon flex size-3.5 items-center justify-center text-[0.8125rem]">{place.emoji}</span> : <place.icon className="size-3.5 text-muted-foreground" />}
@@ -495,7 +495,7 @@ export const highlightChoices = (dark: boolean): { id: string; label: string; sh
     return {
       ...one,
       show: (
-        <span data-hl-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[13px] leading-none text-foreground">
+        <span data-hl-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7647rem] leading-none text-foreground">
           <span><Marked hue="yellow" weight={weight}>kept</Marked> and <Marked hue="green" weight={weight}>found</Marked></span>
           <span><Marked hue="blue" weight={weight}>read</Marked> <Marked hue="pink" weight={weight}>again</Marked></span>
         </span>
@@ -520,7 +520,7 @@ export const tagLookChoices = [
 ].map((one) => ({
   ...one,
   show: (
-    <span data-tag-look-sample={one.id} className="absolute inset-0 flex flex-wrap items-center justify-center gap-1.5 px-2 text-[12px] leading-none">
+    <span data-tag-look-sample={one.id} className="absolute inset-0 flex flex-wrap items-center justify-center gap-1.5 px-2 text-[0.7059rem] leading-none">
       <SampleTag look={one.id} tag="reading" hue="blue" />
       <SampleTag look={one.id} tag="ideas" hue="green" />
     </span>
@@ -560,7 +560,7 @@ export const citeStyleChoices = STYLES.map((one) => ({
   id: one.id,
   label: one.label,
   show: (
-    <span data-cite-sample={one.id} className="absolute inset-1.5 flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border bg-popover px-2 text-left text-[9px] leading-snug">
+    <span data-cite-sample={one.id} className="absolute inset-1.5 flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border bg-popover px-2 text-left text-[0.5294rem] leading-snug">
       <span className="text-foreground">…a new life {inText(SAMPLE_WORK, one.id)}.</span>
       <span className="truncate text-muted-foreground">{entry({ ...SAMPLE_WORK, page: '' }, one.id).map((run, at) => (run.italic ? <em key={at}>{run.text}</em> : run.text))}</span>
     </span>
@@ -570,7 +570,7 @@ export const citeModeChoices = MODES.map((one) => ({
   id: one.id,
   label: one.label,
   show: (
-    <span data-cite-mode-sample={one.id} className="absolute inset-1.5 flex flex-col justify-between overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-left text-[9px] leading-snug">
+    <span data-cite-mode-sample={one.id} className="absolute inset-1.5 flex flex-col justify-between overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-left text-[0.5294rem] leading-snug">
       <span className="text-foreground">…a new life{one.id === 'in-text' ? ' (Shelley, 1831).' : <><sup>1</sup>.</>}</span>
       {/* A footnote at the page's foot, an endnote after a line that says the piece has ended. */}
       {one.id === 'in-text' ? <span className="h-[3px] w-[60%] rounded-full bg-foreground/20" />
@@ -644,7 +644,7 @@ export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => 
   <span data-preview="tempus" className="flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-control text-foreground">
     Day
     {dots ? (
-      <span className="flex gap-[3px]">{Array.from({ length: 10 }, (_, i) => <span key={i} className={`size-[5px] rounded-full ${i < 6 ? 'bg-foreground' : 'bg-foreground/20'}`} />)}</span>
+      <span className="flex gap-[0.1765rem]">{Array.from({ length: 10 }, (_, i) => <span key={i} className={`size-[0.2941rem] rounded-full ${i < 6 ? 'bg-foreground' : 'bg-foreground/20'}`} />)}</span>
     ) : (
       <span className="relative block h-[5px] w-[67px] overflow-hidden rounded-full bg-foreground/15"><span className="absolute inset-y-0 left-0 w-[60%] rounded-full bg-foreground" /></span>
     )}
@@ -654,7 +654,7 @@ export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => 
 
 /** Today's lines over its list, small: "2 of 5 done" with its bar, and the day's hours. Faded while they are off. */
 export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[3px] rounded-md border bg-background px-2.5 text-[10px] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
+  <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[0.1765rem] rounded-md border bg-background px-2.5 text-[0.5882rem] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
     <span className="flex items-center gap-1.5">2 of 5 done<span className="w-[28px]"><ProgressBar edge silent value={0.4} label="2 of 5 done" thick={3} duration={0} /></span></span>
     <span style={{ color: 'var(--tt-color-text-orange)' }}>2 h planned, 4 h left</span>
   </span>
@@ -662,9 +662,9 @@ export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
 
 /** Home's four bars of time gone, small: the day, the week, the month and the year. Faded while it is off. */
 export const TimeGoneSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="home-time-gone" className={`flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-[11px] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
+  <span data-preview="home-time-gone" className={`flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-[0.6471rem] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
     {([['D', 60], ['W', 40], ['M', 70], ['Y', 80]] as const).map(([name, share]) => (
-      <span key={name} className="flex flex-col items-center gap-[3px] leading-none">
+      <span key={name} className="flex flex-col items-center gap-[0.1765rem] leading-none">
         <span className="flex h-[4px] w-[22px] items-center"><ProgressBar edge silent value={share / 100} label={`${share}% gone`} thick={4} duration={0} className="w-full" /></span>
         {name}
       </span>
@@ -675,9 +675,9 @@ export const TimeGoneSample = ({ on }: { on: boolean }): React.JSX.Element => (
 /** A heading with its arrow, folded or not: on, the arrow is there and its lines can fold away; off, no arrow. */
 export const FoldSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="fold" className="flex h-9 w-40 items-center gap-1 rounded-md border bg-background px-2 text-control font-semibold text-foreground">
-    <span aria-hidden className={`inline-block w-3 text-[10px] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>▸</span>
+    <span aria-hidden className={`inline-block w-3 text-[0.5882rem] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>▸</span>
     Chapter one
-    <span className={`ml-1 flex flex-col gap-[3px] transition-opacity duration-200 ${on ? 'opacity-25' : ''}`}>
+    <span className={`ml-1 flex flex-col gap-[0.1765rem] transition-opacity duration-200 ${on ? 'opacity-25' : ''}`}>
       <span className="block h-[2px] w-8 rounded-full bg-foreground/50" />
       <span className="block h-[2px] w-6 rounded-full bg-foreground/50" />
     </span>
@@ -695,7 +695,7 @@ export const LineNumbersSample = ({ on, relative, both = false }: { on: boolean;
       <span key={number} className="flex items-center gap-1.5">
         {/* The type ramp's smallest size, 11px, the three rows a pixel apart so the sample keeps its 36px. */}
         {(both ? [false, true] : [relative]).map((counted) => (
-          <span key={String(counted)} data-chosen={(both && counted === relative) || undefined} className={`w-4 text-right text-[11px] leading-none tabular-nums transition-opacity duration-200 ${both ? (counted === relative ? 'text-foreground' : 'text-muted-foreground') : i === 1 ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'} ${on ? '' : 'opacity-0'}`}>{counted ? away : number}</span>
+          <span key={String(counted)} data-chosen={(both && counted === relative) || undefined} className={`w-4 text-right text-[0.6471rem] leading-none tabular-nums transition-opacity duration-200 ${both ? (counted === relative ? 'text-foreground' : 'text-muted-foreground') : i === 1 ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'} ${on ? '' : 'opacity-0'}`}>{counted ? away : number}</span>
         ))}
         <span className="block h-[2px] rounded-full bg-foreground/40" style={{ width }} />
       </span>
@@ -710,7 +710,7 @@ export const LineJumpSample = ({ on }: { on: boolean }): React.JSX.Element => (
     <span className="flex flex-col justify-center gap-px">
       {([['1', 64], ['', 32], ['2', 48]] as const).map(([number, width], i) => (
         <span key={i} className="flex items-center gap-1.5">
-          <span className="w-4 text-right text-[11px] leading-none tabular-nums text-muted-foreground">{number}</span>
+          <span className="w-4 text-right text-[0.6471rem] leading-none tabular-nums text-muted-foreground">{number}</span>
           <span className="relative block h-[2px] rounded-full bg-foreground/40" style={{ width }}>
             {i === (on ? 2 : 1) && <span className="absolute -top-1 left-0 h-2.5 w-1.5 rounded-[1px] bg-(--tt-cursor-color)" />}
           </span>
@@ -723,7 +723,7 @@ export const LineJumpSample = ({ on }: { on: boolean }): React.JSX.Element => (
 /** A video and a line being written under it: on, the video shows paused and the line starts with its time; off, it plays on and the line is plain. */
 export const TypePauseSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="type-pause" data-on={on || undefined} className="flex h-9 w-40 items-center gap-2 rounded-md border bg-background px-2 text-control text-foreground">
-    <span aria-hidden className="flex h-5 w-7 shrink-0 items-center justify-center rounded-[4px] bg-foreground/80 text-[9px] text-background">{on ? '❙❙' : '▶'}</span>
+    <span aria-hidden className="flex h-5 w-7 shrink-0 items-center justify-center rounded-[4px] bg-foreground/80 text-[0.5294rem] text-background">{on ? '❙❙' : '▶'}</span>
     <span className="truncate">{on && <span className="text-primary underline decoration-primary/40 underline-offset-2">[4:05]</span>} tides turn</span>
   </span>
 )
@@ -748,7 +748,7 @@ export const DatesSample = ({ on }: { on: boolean }): React.JSX.Element => (
 export const OffersSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="offers" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-center gap-1 rounded-md border bg-background px-2">
     <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
-    <span className={`flex items-center gap-1 rounded-[4px] border px-1 text-[9px] leading-[13px] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>
+    <span className={`flex items-center gap-1 rounded-[4px] border px-1 text-[0.5294rem] leading-[0.7647rem] text-muted-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>
       <b className="font-medium text-foreground">Names “Stoicism”.</b> Link it
     </span>
   </span>
@@ -759,17 +759,17 @@ export const ThoughtBarSample = ({ on }: { on: boolean }): React.JSX.Element => 
   <span data-preview="thought-bar" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-end gap-1 overflow-hidden rounded-md border bg-background px-2 pb-1">
     <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
     <span className="block h-[2px] w-[60%] rounded-full bg-foreground/30" />
-    <span className={`flex items-center rounded-full border px-1.5 text-[9px] leading-[13px] text-muted-foreground transition-[opacity,translate] duration-200 ${on ? '' : 'translate-y-1 opacity-0'}`}>A thought for later…</span>
+    <span className={`flex items-center rounded-full border px-1.5 text-[0.5294rem] leading-[0.7647rem] text-muted-foreground transition-[opacity,translate] duration-200 ${on ? '' : 'translate-y-1 opacity-0'}`}>A thought for later…</span>
   </span>
 )
 
 /** The top bar once a note has scrolled: its first line there, faintly, or the bar left plain. */
 export const TitleTopSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span data-preview="title-top" className="flex h-9 w-40 flex-col overflow-hidden rounded-md border bg-background">
-    <span className="flex h-3.5 shrink-0 items-center border-b px-1.5 text-[9px] leading-none text-muted-foreground">
+    <span className="flex h-3.5 shrink-0 items-center border-b px-1.5 text-[0.5294rem] leading-none text-muted-foreground">
       <span className={`transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>Weekend in Lisbon</span>
     </span>
-    <span className="flex flex-1 flex-col justify-center gap-[3px] px-1.5">
+    <span className="flex flex-1 flex-col justify-center gap-[0.1765rem] px-1.5">
       <span className="block h-[2px] w-[85%] rounded-full bg-foreground/30" />
       <span className="block h-[2px] w-[65%] rounded-full bg-foreground/30" />
     </span>
@@ -826,7 +826,7 @@ export function DimLinesSample({ on }: { on: boolean }): React.JSX.Element {
   }, [quiet])
   const widths = [78, 62, 84, 54]
   return (
-    <span data-preview="dim-lines" className="flex h-9 w-28 flex-col justify-center gap-[5px] rounded-md border bg-background px-2">
+    <span data-preview="dim-lines" className="flex h-9 w-28 flex-col justify-center gap-[0.2941rem] rounded-md border bg-background px-2">
       {widths.map((width, i) => (
         <span key={i} className="block h-[2px] rounded-full bg-foreground/70 transition-opacity duration-300" style={{ width: `${width}%`, opacity: on && i !== at ? 0.2 : 1 }} />
       ))}
@@ -866,7 +866,7 @@ export function TypingSample({ on }: { on: boolean }): React.JSX.Element {
 // A desktop picture for the sticky samples: bright, so what each material does to it shows.
 const WALL = 'linear-gradient(135deg, #5b7fd4 0%, #b77fc0 45%, #f2a65e 100%)'
 const NOTE_LINES = (ink: string): React.JSX.Element => (
-  <span className="flex flex-col gap-[3px] p-1.5">
+  <span className="flex flex-col gap-[0.1765rem] p-1.5">
     <span className="block h-[2px] w-[80%] rounded-full" style={{ background: ink }} />
     <span className="block h-[2px] w-[60%] rounded-full" style={{ background: ink }} />
     <span className="block h-[2px] w-[70%] rounded-full" style={{ background: ink }} />
@@ -929,7 +929,7 @@ function Desk({ level }: { level: DeskLevel }): React.JSX.Element {
       {/* The app, where you work. */}
       <span className="absolute top-2 left-2 block h-10 w-14 rounded-[4px] bg-background shadow-[0_4px_10px_-3px_rgb(0_0_0/0.4)]">{NOTE_LINES('color-mix(in oklab, var(--foreground) 45%, transparent)')}</span>
       {level !== 'calm' && (
-        <span className="absolute top-2 right-1.5 flex flex-col items-end gap-[3px]">
+        <span className="absolute top-2 right-1.5 flex flex-col items-end gap-[0.1765rem]">
           <span className={pill} />
           {level === 'present' && <span className={pill} />}
         </span>
@@ -996,22 +996,22 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
     <span data-win className={`${/\b(absolute|fixed|relative)\b/.test(className) ? '' : 'relative'} flex flex-col overflow-hidden rounded-md ${className}`}
       style={{ background: dark ? 'oklch(from color-mix(in oklab, var(--primary) 35%, var(--background)) calc(l * 0.3) calc(c * 0.8) h)' : 'color-mix(in oklab, var(--foreground) 7%, var(--background))' }}>
       {/* A Mac window keeps its buttons top-left whichever side the sidebar is on: over the page when it is on the right. */}
-      {side && right && <span data-win-lights className="absolute top-[6px] left-[6px] z-10 flex gap-[2px]">{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>}
-      <span className={`flex min-h-0 flex-1 gap-[3px] p-[3px] ${right ? 'flex-row-reverse' : ''}`}>
+      {side && right && <span data-win-lights className="absolute top-[6px] left-[6px] z-10 flex gap-[2px]">{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[0.1765rem] rounded-full" style={{ background: one }} />)}</span>}
+      <span className={`flex min-h-0 flex-1 gap-[0.1765rem] p-[0.1765rem] ${right ? 'flex-row-reverse' : ''}`}>
         {side && (
-          <span data-win-side className={`flex ${ribbon ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[3px] rounded-[3px] px-[3px] pt-[3px] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
+          <span data-win-side className={`flex ${ribbon ? 'w-[34%]' : 'w-[26%]'} shrink-0 flex-col gap-[0.1765rem] rounded-[3px] px-[0.1765rem] pt-[0.1765rem] transition-[width,background-color] duration-200 ${sideCard ? 'bg-background/90' : ''}`}>
             {/* The window's three buttons, where the sidebar leaves room for them. */}
             <span className={`mb-[2px] flex items-center gap-[2px] ${right ? 'flex-row-reverse' : ''}`}>
-              <span className={`flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[3px] rounded-full" style={{ background: one }} />)}</span>
+              <span className={`flex gap-[2px] ${right ? 'invisible' : ''}`}>{['#ff5f57', '#febc2e', '#28c840'].map((one) => <i key={one} className="block size-[0.1765rem] rounded-full" style={{ background: one }} />)}</span>
             </span>
-            <span className={`flex min-h-0 flex-1 gap-[3px] ${right ? 'flex-row-reverse' : ''}`}>
-              {ribbon && <span data-win-ribbon className="flex shrink-0 flex-col items-center gap-[3px]">{[0, 1, 2, 3, 4].map((one) => <i key={one} className={`block size-[3px] rounded-[1px] ${one === 1 ? (sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60') : sideCard ? 'bg-foreground/25' : ink}`} />)}</span>}
-              <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+            <span className={`flex min-h-0 flex-1 gap-[0.1765rem] ${right ? 'flex-row-reverse' : ''}`}>
+              {ribbon && <span data-win-ribbon className="flex shrink-0 flex-col items-center gap-[0.1765rem]">{[0, 1, 2, 3, 4].map((one) => <i key={one} className={`block size-[0.1765rem] rounded-[1px] ${one === 1 ? (sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60') : sideCard ? 'bg-foreground/25' : ink}`} />)}</span>}
+              <span className="flex min-w-0 flex-1 flex-col gap-[0.1765rem]">
                 <span className={`-mx-[2px] block rounded-[2px] px-[2px] py-[1.5px] ${sideCard ? 'bg-foreground/10' : dark ? 'bg-white/15' : 'bg-foreground/10'}`}><span className={`block h-[2px] w-[80%] rounded-full ${sideCard ? 'bg-foreground/60' : dark ? 'bg-white/75' : 'bg-foreground/60'}`} /></span>
                 {/* Notes first: the sidebar is your notes' tree, a folder open with its pages hung off a line under it. */}
                 {ribbon ? (<>
                   <span className={`block h-[2px] w-[75%] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} />
-                  <span data-win-tree className={`ml-[2px] flex flex-col gap-[3px] border-l-[0.5px] pl-[3px] ${sideCard ? 'border-foreground/25' : dark ? 'border-white/40' : 'border-foreground/25'}`}>
+                  <span data-win-tree className={`ml-[2px] flex flex-col gap-[0.1765rem] border-l-[0.5px] pl-[0.1765rem] ${sideCard ? 'border-foreground/25' : dark ? 'border-white/40' : 'border-foreground/25'}`}>
                     {[70, 55].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
                   </span>
                   {[65, 80].map((w) => <span key={w} className={`block h-[2px] rounded-full ${sideCard ? 'bg-foreground/25' : ink}`} style={{ width: `${w}%` }} />)}
@@ -1022,7 +1022,7 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
         )}
         <span className="flex min-w-0 flex-1 flex-col">
           {tabs && (
-            <span className={`flex h-[7px] shrink-0 items-end gap-[2px] ${side && right ? 'pl-[18px]' : 'pl-[3px]'}`}>
+            <span className={`flex h-[7px] shrink-0 items-end gap-[2px] ${side && right ? 'pl-[1.0588rem]' : 'pl-[0.1765rem]'}`}>
               <span className="block h-full w-[30%] rounded-t-[2px] bg-background" />
               <span className={`mb-[2px] block h-[2px] w-[18%] rounded-full ${ink}`} />
               <span className={`mb-[2px] block h-[2px] w-[14%] rounded-full ${ink}`} />
@@ -1040,8 +1040,8 @@ export function Win({ children, side = true, right = false, tabs = false, sideCa
 /** A page's words in small: a real heading word in the heading font, then soft lines, in a column `width` wide, centred. */
 export const Words = ({ width = '80%', title = 'Notes', lines = [100, 92, 97, 70], top = 5 }: { width?: string; title?: string; lines?: number[]; top?: number }): React.JSX.Element => (
   <span className="absolute inset-x-0 flex justify-center transition-[top] duration-200" style={{ top }}>
-    <span className="flex flex-col gap-[3px] transition-[width] duration-200" style={{ width }}>
-      <span className="block truncate text-[7px] leading-[8px] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>{title}</span>
+    <span className="flex flex-col gap-[0.1765rem] transition-[width] duration-200" style={{ width }}>
+      <span className="block truncate text-[0.4118rem] leading-[0.4706rem] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>{title}</span>
       {lines.map((w, i) => <span key={i} className="block h-[2px] rounded-full bg-foreground/30" style={{ width: `${w}%` }} />)}
     </span>
   </span>
@@ -1082,11 +1082,11 @@ export const boxScreenChoices = [
 const NoteWindow = ({ bubble, foot }: { bubble: boolean; foot: boolean }): React.JSX.Element => (
   <Screen>
     {bubble && <span className="absolute top-[9px] left-1/2 flex h-2.5 w-11 -translate-x-1/2 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" /></span>}
-    <span className="absolute inset-x-5 top-[24px] flex flex-col gap-[3px]">
+    <span className="absolute inset-x-5 top-[24px] flex flex-col gap-[0.1765rem]">
       <span className="block h-[2px] w-[80%] rounded-full bg-foreground/45" />
       <span className="block h-[2px] w-[65%] rounded-full bg-foreground/30" />
     </span>
-    {foot && <span className="absolute inset-x-5 bottom-1.5 flex items-center gap-1 border-t border-foreground/15 pt-1"><span className="flex gap-[2px]">{[1, 1, 1, 0, 0].map((lit, i) => <span key={i} className={`size-[3px] rounded-full ${lit ? 'bg-[var(--tt-brand-color-400)]' : 'bg-foreground/25'}`} />)}</span><span className="ml-auto text-[8px] leading-none text-muted-foreground tabular-nums">18:24</span></span>}
+    {foot && <span className="absolute inset-x-5 bottom-1.5 flex items-center gap-1 border-t border-foreground/15 pt-1"><span className="flex gap-[2px]">{[1, 1, 1, 0, 0].map((lit, i) => <span key={i} className={`size-[0.1765rem] rounded-full ${lit ? 'bg-[var(--tt-brand-color-400)]' : 'bg-foreground/25'}`} />)}</span><span className="ml-auto text-[0.4706rem] leading-none text-muted-foreground tabular-nums">18:24</span></span>}
   </Screen>
 )
 export const timerShowsChoices = [
@@ -1097,7 +1097,7 @@ export const timerShowsChoices = [
 export const pillSitsChoices = [
   {
     id: 'notch', label: 'Under the notch',
-    show: <Screen><span className="absolute top-0 left-1/2 flex h-[9px] w-[74px] -translate-x-1/2 items-center justify-between rounded-b-[5px] bg-black px-1"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="text-[6px] leading-none font-semibold text-white">18:24</span></span></Screen>
+    show: <Screen><span className="absolute top-0 left-1/2 flex h-[9px] w-[74px] -translate-x-1/2 items-center justify-between rounded-b-[5px] bg-black px-1"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="text-[0.3529rem] leading-none font-semibold text-white">18:24</span></span></Screen>
   },
   {
     id: 'free', label: 'Where I put it',
@@ -1130,7 +1130,7 @@ export const Column = ({ width, title = 'Notes' }: { width: string; title?: stri
 /** A page with a picture on it, as wide as each “Pictures in notes” choice draws one: one of Haligtree's own drawings. */
 const PicturedPage = ({ width }: { width: string }): React.JSX.Element => (
   <Win side={false} tabs>
-    <span className="absolute inset-x-2 top-[4px] flex flex-col gap-[3px]">
+    <span className="absolute inset-x-2 top-[4px] flex flex-col gap-[0.1765rem]">
       <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
       <img src={PICTURE} alt="" draggable={false} className="block h-6 rounded-[2px] object-cover" style={{ width }} />
       <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
@@ -1145,22 +1145,22 @@ export const pictureSizeChoices = [
 /** A note in small, its title, its words, and its Properties (two quiet rows) above the words or in the right margin. */
 const PropsPage = ({ beside }: { beside: boolean }): React.JSX.Element => {
   const rows = (
-    <span className="flex flex-col gap-[3px] rounded-[3px] bg-foreground/[0.07] p-[3px]">
+    <span className="flex flex-col gap-[0.1765rem] rounded-[3px] bg-foreground/[0.07] p-[0.1765rem]">
       {[0, 1].map((row) => (
-        <span key={row} className="flex gap-[3px]"><span className="block h-[2px] w-[35%] rounded-full bg-foreground/35" /><span className="block h-[2px] w-[45%] rounded-full bg-[color-mix(in_oklab,var(--tt-color-text-blue)_55%,transparent)]" /></span>
+        <span key={row} className="flex gap-[0.1765rem]"><span className="block h-[2px] w-[35%] rounded-full bg-foreground/35" /><span className="block h-[2px] w-[45%] rounded-full bg-[color-mix(in_oklab,var(--tt-color-text-blue)_55%,transparent)]" /></span>
       ))}
     </span>
   )
   return (
     <Win side={false} tabs>
-      <span className="absolute top-[4px] left-2 flex flex-col gap-[3px] transition-[right] duration-200" style={{ right: beside ? '38%' : '0.5rem' }}>
-        <span className="block truncate text-[7px] leading-[8px] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>Notes</span>
+      <span className="absolute top-[4px] left-2 flex flex-col gap-[0.1765rem] transition-[right] duration-200" style={{ right: beside ? '38%' : '0.5rem' }}>
+        <span className="block truncate text-[0.4118rem] leading-[0.4706rem] font-semibold" style={{ fontFamily: 'var(--mf-heading-font, var(--mf-font))' }}>Notes</span>
         {!beside && rows}
         <span className="block h-[2px] w-[90%] rounded-full bg-foreground/30" />
         <span className="block h-[2px] w-[80%] rounded-full bg-foreground/30" />
         <span className="block h-[2px] w-[85%] rounded-full bg-foreground/30" />
       </span>
-      {beside && <span className="absolute top-[10px] right-1.5 w-[30%] border-l border-foreground/15 pl-[3px]">{rows}</span>}
+      {beside && <span className="absolute top-[10px] right-1.5 w-[30%] border-l border-foreground/15 pl-[0.1765rem]">{rows}</span>}
     </Win>
   )
 }

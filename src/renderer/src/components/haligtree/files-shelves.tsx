@@ -475,7 +475,7 @@ export function PictureMonths({ files, across, width, cursor, chosen, keyOf, men
             return (
               <span key={keyOf(one)} className="relative block">
                 <Square one={one} here={index === cursor} picked={chosen.includes(keyOf(one))} ways={ways} small />
-                {label && <span data-mosaic-label className="pointer-events-none absolute top-1 left-1 z-[1] rounded-full bg-background px-1.5 py-px text-[11px] font-semibold whitespace-nowrap text-foreground shadow-sm">{label}</span>}
+                {label && <span data-mosaic-label className="pointer-events-none absolute top-1 left-1 z-[1] rounded-full bg-background px-1.5 py-px text-[0.6471rem] font-semibold whitespace-nowrap text-foreground shadow-sm">{label}</span>}
               </span>
             )
           })}
@@ -530,13 +530,13 @@ const Square = memo(function Square({ one, here, picked, ways, small = false }: 
         onClick={(event) => ways.current.onClick(one, event)}
         className={`files-square group/sq relative block aspect-square w-full cursor-pointer overflow-hidden ${small ? 'rounded-[2px]' : 'rounded-[6px]'} bg-accent text-left outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[6px] after:ring-inset ${picked ? 'after:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_22%,transparent)] after:ring-2 after:ring-[var(--tt-brand-color-400)]' : here ? 'after:ring-2 after:ring-ring' : 'after:ring-1 after:ring-foreground/10'}`}>
         <Cover one={one} className="size-full" />
-        {(one.kind === 'gif' || one.kind === 'video') && <span className="absolute top-1.5 left-1.5 rounded-[3px] bg-background px-1 text-[11px] font-medium">{kindWord(one)}</span>}
+        {(one.kind === 'gif' || one.kind === 'video') && <span className="absolute top-1.5 left-1.5 rounded-[3px] bg-background px-1 text-[0.6471rem] font-medium">{kindWord(one)}</span>}
         {/* Pointed at, its name rises out of a frosted foot, the blur thinning as it rises (the Map's own): no band. */}
         {!small && <span data-square-foot className="files-square-foot pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-2 pt-8 pb-1.5 text-white">
           <span aria-hidden className="mf-blur-edge files-square-blur"><span /><span /><span /><span /></span>
           {/* A picture with no name of its own is called after its note: then the note is said once. */}
           {nameOf(one) !== one.uses[0]?.title && <span dir="auto" data-media-name className={`relative truncate text-xs font-medium ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>}
-          <span data-media-where className={`relative truncate ${nameOf(one) !== one.uses[0]?.title ? 'text-[11px] text-white' : 'text-xs font-medium'}`}>{whereOf(one)}</span>
+          <span data-media-where className={`relative truncate ${nameOf(one) !== one.uses[0]?.title ? 'text-[0.6471rem] text-white' : 'text-xs font-medium'}`}>{whereOf(one)}</span>
         </span>}
       </button>
     </RowMenu>

@@ -1437,12 +1437,12 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
                   )
                 })}
               </svg>
-              <div aria-hidden className="relative mt-1 h-3.5 text-[11px] leading-none text-muted-foreground" style={{ width: mapWidth }}>
+              <div aria-hidden className="relative mt-1 h-3.5 text-[0.6471rem] leading-none text-muted-foreground" style={{ width: mapWidth }}>
                 {under.map((month) => <span key={month.x} className="absolute top-0 whitespace-nowrap" style={month.x + month.label.length * 6.5 + 2 > mapWidth ? { right: 0 } : { left: month.x }}>{month.label}</span>)}
               </div>
               {/* The marks named where they are, under their dots. */}
               {wordsUnder(band).length > 0 && (
-                <div data-road-names className="relative mt-1 h-3.5 text-[11px] leading-none font-medium" style={{ width: mapWidth }}>
+                <div data-road-names className="relative mt-1 h-3.5 text-[0.6471rem] leading-none font-medium" style={{ width: mapWidth }}>
                   {wordsUnder(band).map((one) => (
                     <span key={one.word} data-road-label className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, ...(one.end ? { right: mapWidth - one.x - dot / 2 } : { left: one.x - dot / 2 }) }}>{one.word}</span>
                   ))}

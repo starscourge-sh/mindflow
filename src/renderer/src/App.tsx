@@ -522,21 +522,21 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded
               “Auto-size”). In its bottom row it pushed “Close note” past the edge; floated, it covered the row. */}
           {onAutoSize && (
             <Tip label="Auto-size: grow with the words again">
-              <button type="button" tabIndex={-1} aria-label="Auto-size" data-small-auto className="mf-seg relative flex size-[22px] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/60"
+              <button type="button" tabIndex={-1} aria-label="Auto-size" data-small-auto className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/60"
                 onMouseDown={(event) => event.preventDefault()} onClick={onAutoSize}>
                 <ArrowUpDown className="size-3.5" strokeWidth={1.75} />
               </button>
             </Tip>
           )}
           <Tip label={SMALL ? 'New note in this window  ⌘N' : 'New capture  ⌘N'}>
-            <button type="button" tabIndex={-1} aria-label={SMALL ? 'New note' : 'New capture'} className="mf-seg relative flex size-[22px] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            <button type="button" tabIndex={-1} aria-label={SMALL ? 'New note' : 'New capture'} className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
               onMouseDown={(event) => event.preventDefault()} onClick={onNew}>
               <AliveIcon icon={PenIcon} size={14} />
             </button>
           </Tip>
           {onBrowse && (
             <Tip label="Another note in this window  ⌘P">
-              <button type="button" tabIndex={-1} aria-label="Browse notes" data-small-browse className="mf-seg relative flex size-[22px] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              <button type="button" tabIndex={-1} aria-label="Browse notes" data-small-browse className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
                 onMouseDown={(event) => event.preventDefault()} onClick={onBrowse}>
                 <Layers2 className="size-3.5" strokeWidth={1.75} />
               </button>
@@ -546,7 +546,7 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded
 {onPanel && (
           <Tip label={`${panel ? 'Hide' : 'Show'} Inbox, Tasks, Review, Saved and Recent  ⌘\\`}>
             <button type="button" tabIndex={-1} data-lesson="hide" aria-label={panel ? 'Hide the side panel' : 'Show the side panel'} aria-pressed={panel}
-              className="mf-seg relative flex size-[22px] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-pressed:text-foreground"
+              className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-pressed:text-foreground"
               onMouseDown={(event) => event.preventDefault()} onClick={onPanel}>
               <AliveIcon icon={LayoutSidebarRightIcon} size={14} />
             </button>
@@ -2636,7 +2636,7 @@ export default function App(): React.JSX.Element {
               <button type="button" tabIndex={-1} aria-label={label} disabled={!trail.stack[trail.at + by] && trail.stack[trail.at + by] !== null}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => travel(trail.at + by)}
-                className="mf-seg flex size-[18px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:opacity-35">
+                className="mf-seg flex size-[1.0588rem] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:opacity-35">
                 <Icon className="size-3.5" />
               </button>
             </Tip>
@@ -2677,7 +2677,7 @@ export default function App(): React.JSX.Element {
           icon={<AliveIcon icon={GearIcon} size={14} />}
           side="bottom"
           align="end"
-          className="relative size-[22px] flex-none after:absolute after:-inset-0.5 after:rounded-full rounded-full hover:bg-accent/60"
+          className="relative size-[1.2941rem] flex-none after:absolute after:-inset-0.5 after:rounded-full rounded-full hover:bg-accent/60"
           // One menu for every tweak, in four parts: the note, what it starts, quick capture's switches, the window.
           sections={[
             noteSection,
@@ -3094,7 +3094,7 @@ export default function App(): React.JSX.Element {
                   stops the other and keeps what it had. */}
               {!locked && (
                 <span data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex">
-                  <RoundPair label="Record or dictate" icon={<MicIcon className="size-[15px]" />} button={{ 'data-record-button': true }} choices={VOICE_CHOICES}
+                  <RoundPair label="Record or dictate" icon={<MicIcon className="size-[0.8824rem]" />} button={{ 'data-record-button': true }} choices={VOICE_CHOICES}
                     onPick={(id) => editorRef.current && void (id === 'record' ? recordInto(editorRef.current, recordSlot.current) : talkInto('tap', editorRef.current))} />
                 </span>
               )}

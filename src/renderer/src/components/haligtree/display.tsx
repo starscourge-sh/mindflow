@@ -739,7 +739,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
               >
                 <one.icon className="size-4" />
                 {/* Named under its picture: four icons alone were guessed at. */}
-                <span className="text-[11px] leading-none whitespace-nowrap">{one.label}</span>
+                <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label}</span>
               </button>
             </Tip>
           ))}

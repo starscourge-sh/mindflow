@@ -96,7 +96,7 @@ export function NudgeCards(): React.JSX.Element {
   // newest nearest the pill, and the window grows upward, so a card already up never moves.
   const above = cards.some((card) => card.kind === 'blocked' && card.above)
   return (
-    <div data-clear data-above={above || undefined} className={`mf-floating flex h-screen flex-col overflow-hidden p-[10px] font-sans text-[13px] text-foreground ${above ? 'justify-end' : ''}`}>
+    <div data-clear data-above={above || undefined} className={`mf-floating flex h-screen flex-col overflow-hidden p-[0.5882rem] font-sans text-[0.7647rem] text-foreground ${above ? 'justify-end' : ''}`}>
       <div ref={box} data-clear className={`flex gap-2 ${above ? 'flex-col-reverse' : 'flex-col'}`}>
         <AnimatePresence initial onExitComplete={() => setCards((all) => (all.length ? all : (window.api.nudgeSize(0), all)))}>
           {cards.slice(0, SHOWN).map((nudge) => (
@@ -172,8 +172,8 @@ function Card({ nudge, onDone }: { nudge: Nudge; onDone: () => void }): React.JS
           <AliveIcon icon={XIcon} size={14} />
         </button></Tip>
       </Head>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}
-      <div className="mt-2.5 flex items-center gap-1 pl-[26px]">
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.5294rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
+      <div className="mt-2.5 flex items-center gap-1 pl-[1.5294rem]">
         {nudge.kind === 'sticky' && (
           <button type="button" data-nudge-unhide onClick={() => act(async () => window.api.unhideSticky(nudge.id), 'back')} className={PRIMARY}>Bring it back</button>
         )}
@@ -247,7 +247,7 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
       <div className="flex items-start gap-3">
         <Tip label={tickSaid('Complete', task?.priority)}>
           <button type="button" data-nudge-done data-task-tick data-priority={task?.priority || undefined} role="checkbox" aria-checked={ticked} aria-label={tickSaid(name, task?.priority)} onClick={tick}
-            className="group/tick relative mt-px flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
+            className="group/tick relative mt-px flex size-[1.0588rem] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
             style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : tickRing(task?.priority)}>
             {ticked
               ? <motion.span initial={calm ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="flex text-white"><Check className="size-3" strokeWidth={3} /></motion.span>
@@ -278,12 +278,12 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
           </button>
         </Tip>
       </div>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[30px] text-[13px] leading-snug text-foreground">{failed}</p>}
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.7647rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
       <AnimatePresence initial={false}>
         {later && (
           <motion.div key="later" data-nudge-later-menu role="menu" onClick={(event) => event.stopPropagation()}
             initial={calm ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={calm ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="cursor-default overflow-hidden pl-[30px]">
+            transition={calm ? { duration: 0.12, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} className="cursor-default overflow-hidden pl-[1.7647rem]">
             <div className={`${ISLAND} mt-2.5 rounded-lg`}>
               {laterChoices(new Date()).map((choice) => (
                 <button key={choice.label} type="button" role="menuitem" data-later={choice.label} onClick={() => act(() => haligtree.alertLater(nudge.id, choice.at.getTime() - Date.now()), 'fold')}
@@ -332,9 +332,9 @@ function Blocked({ nudge, wait, act }: { nudge: Extract<Nudge, { kind: 'blocked'
           <AliveIcon icon={XIcon} size={14} />
         </button></Tip>
       </div>
-      {missed && <p data-nudge-missed className="mt-2 pl-[26px] text-[13.5px] leading-[18px] font-semibold">{APP_NAME} could not open the page again. Open it in your browser.</p>}
+      {missed && <p data-nudge-missed className="mt-2 pl-[1.5294rem] text-[0.7941rem] leading-[1.0588rem] font-semibold">{APP_NAME} could not open the page again. Open it in your browser.</p>}
       {!allowed && (
-        <div className="mt-2.5 flex items-center gap-1 pl-[26px]">
+        <div className="mt-2.5 flex items-center gap-1 pl-[1.5294rem]">
           <button type="button" data-nudge-allow onClick={allow} className={WORD}>Allow {nudge.allowMinutes} min</button>
         </div>
       )}
@@ -386,15 +386,15 @@ function PracticeOffer({ nudge, wait, onDone, onSaid }: { nudge: Extract<Nudge, 
   return (
     <div {...wait} data-nudge-practice data-practice-offer={offer.id} role="group" aria-label={offerSaid(offer, now)} className={`${SHEET} px-3.5 pt-3 pb-3`}>
       <Head icon={ClockIcon} lead={offerLead(offer, now)} mark={OFFER_LENGTH} words={offer.name} />
-      <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[26px]">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1 pl-[1.5294rem]">
         <button type="button" data-practice-start onClick={() => void startPractice(offer.id).then(onDone, refused)} className={PRIMARY}>Start</button>
         <button type="button" data-practice-skip onClick={() => answer('skip')} className={WORD}>Not today</button>
         <button type="button" data-practice-later onClick={() => answer('later')} className={WORD}>In 30 min</button>
       </div>
-      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[26px] text-[13px] leading-snug text-foreground">{failed}</p>}
+      {failed && <p role="status" data-nudge-failed className="mt-2 pl-[1.5294rem] text-[0.7647rem] leading-snug text-foreground">{failed}</p>}
       {offer.suggest && (
-        <div data-practice-suggest className="mt-2.5 ml-[26px] border-t pt-2">
-          <p className="text-[13px] leading-[18px] text-foreground">{suggestSaid(offer.suggest)} Move it?</p>
+        <div data-practice-suggest className="mt-2.5 ml-[1.5294rem] border-t pt-2">
+          <p className="text-[0.7647rem] leading-[1.0588rem] text-foreground">{suggestSaid(offer.suggest)} Move it?</p>
           <div className="mt-1.5 flex gap-1">
             <button type="button" data-practice-move onClick={() => move(offer.suggest!.to)} className={PRIMARY}>Move to {timeSaid(offer.suggest.to)}</button>
             <button type="button" data-practice-keep-time onClick={() => move(null)} className={WORD}>Keep {timeSaid(offer.suggest.from)}</button>

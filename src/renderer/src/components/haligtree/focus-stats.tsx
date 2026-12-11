@@ -59,7 +59,7 @@ export function Bars({ values, tips, tint, className, highlight, peak, every }: 
       <span data-focus-peak className="pointer-events-none absolute top-0 text-xs font-medium whitespace-nowrap text-foreground tabular-nums"
         style={{ left: `${at}%`, transform: `translateX(${at < 12 ? '-10%' : at > 88 ? '-90%' : '-50%'})` }}>{peak(values[top])}</span>
     )}
-    <div data-focus-bars data-chart="focus-bars" className={cn('flex items-end gap-[3px]', className)}>
+    <div data-focus-bars data-chart="focus-bars" className={cn('flex items-end gap-[0.1765rem]', className)}>
       {values.map((value, index) => (
         <Tip key={index} label={tips[index]}>
           {/* Full height, scaled from the foot: a change grows on the compositor, not by laying the row out again each frame. */}
@@ -414,7 +414,7 @@ export function RoutineNumbers({ done, recurrence }: { done: { at: string }[]; r
           </p>
         )}
         {recurrence && (
-          <div data-chart="kept-up" className="grid w-fit grid-flow-col grid-rows-1 gap-[3px]" role="img" aria-label="The last four weeks">
+          <div data-chart="kept-up" className="grid w-fit grid-flow-col grid-rows-1 gap-[0.1765rem]" role="img" aria-label="The last four weeks">
             {grid.map((day) => (
               <Tip key={day} label={`${dated(day, 'ddd D MMM')} · ${days.has(day) ? 'done' : 'not done'}`}>
                 <div {...(days.has(day) ? { 'data-mark': '' } : {})} className="size-2.5 rounded-[2px]" style={{ background: days.has(day) ? INK : INK_NONE }} />

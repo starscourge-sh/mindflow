@@ -139,7 +139,7 @@ export function StampLedger(): React.JSX.Element | null {
       <ul className="m-0 list-none border-t border-border/70 p-0">
         {rows.map((one) => (
           <li key={one.said} data-stamp={one.said} data-earned={one.done || undefined} className="flex items-center gap-3 border-b border-border/70 py-1.5">
-            <span className={`grid size-[26px] shrink-0 place-items-center rounded-full font-mono text-[0.5625rem] font-medium tracking-tight ${one.done ? 'border border-foreground/60 text-foreground' : 'border border-dashed border-foreground/25 text-muted-foreground'}`}>{one.label}</span>
+            <span className={`grid size-[1.5294rem] shrink-0 place-items-center rounded-full font-mono text-[0.5625rem] font-medium tracking-tight ${one.done ? 'border border-foreground/60 text-foreground' : 'border border-dashed border-foreground/25 text-muted-foreground'}`}>{one.label}</span>
             <span className={`min-w-0 flex-1 text-control ${one.done ? 'text-foreground' : 'text-muted-foreground'}`}>{one.said}</span>
             <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{one.done ? 'Earned' : one.far ?? 'Not yet'}</span>
           </li>
@@ -311,7 +311,7 @@ export function CardFace({ seed, name, facts, small = false }: { seed: number; n
               <Tip key={one.said} label={small ? '' : one.said}>
                 <span
                   data-reader-stamp={one.said}
-                  className="grid size-[26px] place-items-center rounded-full border border-current/60 font-mono text-[0.5625rem] font-medium tracking-tight"
+                  className="grid size-[1.5294rem] place-items-center rounded-full border border-current/60 font-mono text-[0.5625rem] font-medium tracking-tight"
                 >{one.label}</span>
               </Tip>
             ))}
@@ -478,7 +478,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
     { tip: 'Copy as picture', icon: <AliveIcon icon={CopyIcon} size={15} />, data: 'data-reader-copy', run: () => void shareCard(book.current, false, name, settle).finally(unsettle) },
     { tip: 'Save as picture…', icon: <AliveIcon icon={DownloadIcon} size={15} />, data: 'data-reader-save', run: () => void shareCard(book.current, true, name, settle).finally(unsettle) },
     {
-      tip: 'Randomize', icon: <Shuffle className="size-[15px]" />, data: 'data-reader-randomize', run: () => {
+      tip: 'Randomize', icon: <Shuffle className="size-[0.8824rem]" />, data: 'data-reader-randomize', run: () => {
         let next = seed
         // A new draw, never the one on show.
         while (cardOf(next).title === title) next = Math.floor(Math.random() * 2 ** 31)
@@ -492,7 +492,7 @@ export function ReaderCard({ seed: saved, point, named, bare = false, arrive, wa
       {/* The pointer is read on a wrapper that never tips, as Tilt does: read on the card, a corner tips out from under it and flickers. */}
       {/* A press nudges the book where it is pressed, a little further back and a touch smaller, and on letting go it
           springs back to lean toward the pointer again. */}
-      <div ref={book} data-reader-hold className="relative mb-[34px]" onPointerEnter={() => ((over.current = true), shooting.current || face())} onPointerMove={(event) => {
+      <div ref={book} data-reader-hold className="relative mb-[2rem]" onPointerEnter={() => ((over.current = true), shooting.current || face())} onPointerMove={(event) => {
           const held = grab.current
           if (shooting.current) return
           if (held) return void (spinY.set(held.ry + (event.clientX - held.x) * 0.6), spinX.set(Math.max(-70, Math.min(70, held.rx - (event.clientY - held.y) * 0.4))))

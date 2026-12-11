@@ -23,7 +23,7 @@ export function SpanPill({ from, to, className = '' }: { from: number; to: numbe
   const said = `${clock(from)} → ${to === null ? 'no end set' : clock(to)}`
   return (
     <Tip label={to === null ? `Started at ${clock(from)}, with no end set` : `From ${clock(from)} to ${clock(to)}`}>
-      <span data-span-pill className={`inline-flex h-6 shrink-0 items-center rounded-full bg-accent px-2.5 text-[12px] font-semibold whitespace-nowrap text-foreground tabular-nums ${className}`}>
+      <span data-span-pill className={`inline-flex h-6 shrink-0 items-center rounded-full bg-accent px-2.5 text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums ${className}`}>
         {said}
       </span>
     </Tip>

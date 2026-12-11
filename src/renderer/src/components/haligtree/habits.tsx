@@ -204,7 +204,7 @@ export function HabitGrid(): React.JSX.Element | null {
               <span className="font-semibold text-foreground">{name}</span>
               {!habits.includes(name) && <span className="text-control">not this season</span>}
             </p>
-            <div className="grid w-fit grid-flow-col grid-rows-7 gap-[3px]">
+            <div className="grid w-fit grid-flow-col grid-rows-7 gap-[0.1765rem]">
               {grid.map((day) => <HabitDay key={day} day={day} done={days.has(day)} future={day > today} />)}
             </div>
             <p data-habit-numbers data-run={n.run} data-best={n.best} data-gap={n.gap} data-last30={n.last30}>

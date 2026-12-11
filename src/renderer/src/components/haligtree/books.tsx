@@ -194,8 +194,8 @@ export function BookAsker(): React.JSX.Element | null {
       <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={() => answer(null)}>
         <div role="dialog" aria-modal="true" aria-label="A focus session is running" data-book-running className="w-[min(26rem,90vw)] rounded-xl bg-popover p-4 shadow-(--mf-panel-shadow)" onMouseDown={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.key === 'Escape' && (event.stopPropagation(), answer(null))}>
-          <p className="text-[15px] leading-5 font-semibold">A focus session is running in {running.book}</p>
-          <p className="mt-1 truncate text-[14px] leading-5">{running.goal}</p>
+          <p className="text-[0.8824rem] leading-5 font-semibold">A focus session is running in {running.book}</p>
+          <p className="mt-1 truncate text-[0.8235rem] leading-5">{running.goal}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" data-running-choice="end" onClick={() => answer('end')}>End it</Button>
             <Button autoFocus data-running-choice="keep" onClick={() => answer('keep')}>Keep it running</Button>

@@ -204,7 +204,7 @@ export function Cover({
       {picture !== null && (
         <span
           style={paper ? { color: PAPER_INK } : undefined}
-          className={`private-text relative whitespace-pre-line ${paper ? '' : grain ? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]' : 'text-muted-foreground'} ${large ? 'line-clamp-5 text-xs leading-snug' : 'line-clamp-4 text-[11px] leading-snug'}`}
+          className={`private-text relative whitespace-pre-line ${paper ? '' : grain ? 'text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]' : 'text-muted-foreground'} ${large ? 'line-clamp-5 text-xs leading-snug' : 'line-clamp-4 text-[0.6471rem] leading-snug'}`}
         >
           {/* A large tile's foot names it: with no more words than its name, the cover says nothing rather than the name twice.
               A question's card says the question itself, never the first words of what it holds (its first line was
@@ -707,7 +707,7 @@ function PaneMark({ id, badge = false }: { id: string; badge?: boolean }): React
   const side = mark === 'L' ? 'left' : mark === 'R' ? 'right' : 'middle'
   return (
     <span data-pane-mark={mark} role="img" aria-label={`Open in the ${side} pane`} title={`Open in the ${side} pane`}
-      className={`pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] text-[10px] leading-none font-semibold mf-on-accent ${badge ? 'absolute -right-1 -bottom-1 z-10 ring-2 ring-background' : ''}`}>
+      className={`pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] text-[0.5882rem] leading-none font-semibold mf-on-accent ${badge ? 'absolute -right-1 -bottom-1 z-10 ring-2 ring-background' : ''}`}>
       {mark}
     </span>
   )
@@ -930,7 +930,7 @@ function FolderTile({ entry, large }: { entry: Entry; large: boolean }): React.J
           <Count n={folder.count} className="shrink-0 text-xs text-muted-foreground" />
         </span>
       ) : (
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-linear-to-t from-black/70 to-transparent px-2 pt-4 pb-1.5 text-[11px] font-semibold text-white">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 truncate bg-linear-to-t from-black/70 to-transparent px-2 pt-4 pb-1.5 text-[0.6471rem] font-semibold text-white">
           <span className="min-w-0 flex-1 truncate">{entry.title}</span>
           <Count n={folder.count} />
         </span>
@@ -947,7 +947,7 @@ function SmallTile({ entry, words }: { entry: Entry; words?: string }): React.JS
           Only over a picture: a tile of words already says them, and a second copy over the first read as neither. */}
       <span
         data-tile-name
-        className={`private-text pointer-events-none absolute inset-x-0 bottom-0 line-clamp-3 hidden bg-linear-to-t from-black/75 via-black/55 to-transparent px-2 pt-5 pb-1.5 text-[11px] leading-snug font-medium hyphens-auto [overflow-wrap:break-word] text-white opacity-0 transition-opacity duration-150 [.tile-pic+&]:block group-hover/row:opacity-100 group-data-[cursor]/row:opacity-100`}
+        className={`private-text pointer-events-none absolute inset-x-0 bottom-0 line-clamp-3 hidden bg-linear-to-t from-black/75 via-black/55 to-transparent px-2 pt-5 pb-1.5 text-[0.6471rem] leading-snug font-medium hyphens-auto [overflow-wrap:break-word] text-white opacity-0 transition-opacity duration-150 [.tile-pic+&]:block group-hover/row:opacity-100 group-data-[cursor]/row:opacity-100`}
       >
         <Named entry={entry} />
         {/* An answered question's answer, under its name, in the same caption. */}

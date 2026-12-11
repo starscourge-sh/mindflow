@@ -330,7 +330,7 @@ export function GlossTimeline({ id }: { id: string }): React.JSX.Element {
             <p className="private-text whitespace-pre-line wrap-break-word">{one.body}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="tabular-nums">{when(one.createdAt)}</span>
-              {one.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[10px] leading-4 tracking-wide uppercase">AI</span>}
+              {one.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[0.5882rem] leading-4 tracking-wide uppercase">AI</span>}
             </p>
           </motion.div>
         ))}
@@ -394,7 +394,7 @@ export function GlossComposer({ id, keys = ';', className, field: withField = tr
                   <p className="private-text text-control whitespace-pre-line wrap-break-word text-foreground">{one.body}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-meta text-muted-foreground">
                     <span className="tabular-nums">{when(one.createdAt)}</span>
-                    {one.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[10px] leading-4 tracking-wide uppercase">AI</span>}
+                    {one.author === 'ai' && <span className="rounded border border-border/80 px-1 text-[0.5882rem] leading-4 tracking-wide uppercase">AI</span>}
                   </p>
                 </div>
               </motion.li>

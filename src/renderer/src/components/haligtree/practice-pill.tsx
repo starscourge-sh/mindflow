@@ -144,7 +144,7 @@ export function WhatStuck({ id, ended, onDone }: { id: string; ended: Ended | nu
   return (
     <span data-what-stuck={stage} {...(kept === null ? wait : {})} className="flex min-w-0 flex-1 items-center gap-2.5">
       <span data-practice-ended={stage} title={ended ? `${ended.minutes} min` : undefined}
-        className="flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-semibold tabular-nums"
+        className="flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2 text-[0.7059rem] font-semibold tabular-nums"
         style={{ background: stage === 'partial' ? 'color-mix(in oklab, var(--foreground) 10%, transparent)' : GOLD, color: stage === 'partial' ? 'var(--foreground)' : 'var(--mf-gold-ink)', boxShadow: stage === 'met' ? `0 0 8px 1px ${GLOW}` : undefined }}>
         {stage !== 'partial' && <Check className="size-3" strokeWidth={3} />}
         {ended ? `${ended.minutes} min` : ''}
@@ -167,7 +167,7 @@ export function WhatStuck({ id, ended, onDone }: { id: string; ended: Ended | nu
       ) : (
         <span data-stuck-kept {...wait} className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="min-w-0 flex-1 truncate font-medium"><Typed text="Kept as a gem" step={35} delay={0} /></span>
-          <button type="button" onClick={() => (chime('undo'), void takeBack())} className="flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => (chime('undo'), void takeBack())} className="flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             Undo
           </button>
         </span>

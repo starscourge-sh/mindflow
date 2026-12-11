@@ -154,7 +154,7 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1)' : undefined }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
-        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[3px]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
+        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[0.1765rem]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
           // Carrying: no hover lights, and the row makes way together (Chrome's and Safari's tabs).
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.42, 0, 0.58, 1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}
@@ -290,7 +290,7 @@ function StepButton({ by, label, keys, icon, pane, actions }: { by: -1 | 1; labe
           }}
           onPointerUp={letGo} onPointerLeave={letGo}
           onClick={() => (held.current ? (held.current = false) : actions.step(pane, by))}
-          className="relative flex size-[22px] cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-[160ms] ease-(--mf-ease) active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 group-data-[state=open]/step:scale-[1.22] group-data-[state=open]/step:bg-accent group-data-[state=open]/step:text-foreground">
+          className="relative flex size-[1.2941rem] cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-[160ms] ease-(--mf-ease) active:scale-[0.97] after:absolute after:-inset-0.5 after:rounded-full hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 group-data-[state=open]/step:scale-[1.22] group-data-[state=open]/step:bg-accent group-data-[state=open]/step:text-foreground">
           <AliveIcon icon={icon} size={14} />
         </button>
       </Tip>

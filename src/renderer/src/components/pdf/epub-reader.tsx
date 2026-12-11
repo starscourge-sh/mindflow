@@ -1125,8 +1125,8 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
             <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               {LOOKS.map((one) => (
                 <button key={one.id} type="button" aria-pressed={look === one.id} data-reading-look={one.id} className={tile(look === one.id)} onClick={() => pick(() => onLook(one.id))}>
-                  <span aria-hidden className="grid h-7 w-10 place-items-center rounded-sm border text-[13px] font-medium" style={{ background: PAGE_COLOURS[one.id].background, color: PAGE_COLOURS[one.id].foreground }}>Aa</span>
-                  <span className="text-[11px] leading-none whitespace-nowrap">{one.label.replace(" pages", "")}</span>
+                  <span aria-hidden className="grid h-7 w-10 place-items-center rounded-sm border text-[0.7647rem] font-medium" style={{ background: PAGE_COLOURS[one.id].background, color: PAGE_COLOURS[one.id].foreground }}>Aa</span>
+                  <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label.replace(" pages", "")}</span>
                 </button>
               ))}
             </div>
@@ -1135,8 +1135,8 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
             <div className="grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1 p-1">
               {FONTS.map((one) => (
                 <button key={one.id} type="button" aria-pressed={reading.font === one.id} data-reading-font={one.id} className={tile(reading.font === one.id)} onClick={() => pick(() => onReading({ font: one.id }))}>
-                  <span aria-hidden className="text-[17px] leading-6" style={{ fontFamily: one.id === "app" ? app : one.family ?? undefined, fontStyle: one.id === "book" ? "italic" : undefined }}>Aa</span>
-                  <span className="text-[11px] leading-none whitespace-nowrap">{one.label}</span>
+                  <span aria-hidden className="text-[1rem] leading-6" style={{ fontFamily: one.id === "app" ? app : one.family ?? undefined, fontStyle: one.id === "book" ? "italic" : undefined }}>Aa</span>
+                  <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label}</span>
                 </button>
               ))}
             </div>
@@ -1151,7 +1151,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
               <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1">
                 {SPACINGS.map((one) => (
                   <button key={one.id} type="button" aria-pressed={reading.spacing === one.id} className={tile(reading.spacing === one.id)} onClick={() => pick(() => onReading({ spacing: one.id }))}>
-                    <span className="text-[12px] leading-none whitespace-nowrap">{one.label}</span>
+                    <span className="text-[0.7059rem] leading-none whitespace-nowrap">{one.label}</span>
                   </button>
                 ))}
               </div>
@@ -1165,14 +1165,14 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
                   <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
                   <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
                 </span>
-                <span className="text-[11px] leading-none whitespace-nowrap">Scroll</span>
+                <span className="text-[0.6471rem] leading-none whitespace-nowrap">Scroll</span>
               </button>
               {([1, 2] as const).map((n) => (
                 <button key={n} type="button" aria-pressed={!reading.scroll && reading.pages === n} data-reading-pages={n} className={tile(!reading.scroll && reading.pages === n)} onClick={() => pick(() => onReading({ scroll: false, pages: n }))}>
                   <span aria-hidden className="flex h-6 items-center gap-0.5">
                     {Array.from({ length: n }, (_, i) => <span key={i} className="h-6 w-[18px] rounded-[2px] border border-current/40" />)}
                   </span>
-                  <span className="text-[11px] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages"}</span>
+                  <span className="text-[0.6471rem] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages"}</span>
                 </button>
               ))}
             </div>

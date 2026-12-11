@@ -152,7 +152,7 @@ export function GoalStepsSection(): React.JSX.Element | null {
               <span className="max-w-full truncate text-foreground">{one.title}</span>
               {/* Four marks, one a week, oldest first: a week with none is a faint stub, never a printed 0. */}
               <span className="flex w-full items-center gap-3 text-meta text-muted-foreground">
-                <span data-goal-weeks aria-label={`${plural(one.weeks.reduce((sum, n) => sum + n, 0), 'step')} in the last four weeks`} className="flex h-4 items-end gap-[3px]">
+                <span data-goal-weeks aria-label={`${plural(one.weeks.reduce((sum, n) => sum + n, 0), 'step')} in the last four weeks`} className="flex h-4 items-end gap-[0.1765rem]">
                   {one.weeks.map((n, at) => <span key={at} data-mark className="w-1.5 rounded-none bg-foreground" style={{ height: n ? `${Math.max(30, (n / Math.max(...one.weeks)) * 100)}%` : 2, opacity: n ? 1 : 0.2 }} />)}
                 </span>
                 <span>{plural(one.weeks.reduce((sum, n) => sum + n, 0), 'step')} in four weeks · {weeksLeft(one.day)}</span>

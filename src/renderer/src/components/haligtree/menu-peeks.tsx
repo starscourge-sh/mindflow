@@ -27,21 +27,21 @@ const Toggle = ({ on }: { on: boolean }): React.JSX.Element => (
  */
 function SafeSide({ on }: { on: boolean }): React.JSX.Element {
   const chip = (icon: ReactNode, words: string): React.JSX.Element => (
-    <div className="mb-0.5 flex items-center gap-1 rounded border px-1 text-[9.5px] leading-[13px] whitespace-nowrap" style={{ borderColor: 'color-mix(in oklab, var(--tt-color-text-orange) 35%, transparent)', backgroundColor: 'color-mix(in oklab, var(--tt-color-text-orange) 9%, transparent)' }}>
+    <div className="mb-0.5 flex items-center gap-1 rounded border px-1 text-[0.5588rem] leading-[0.7647rem] whitespace-nowrap" style={{ borderColor: 'color-mix(in oklab, var(--tt-color-text-orange) 35%, transparent)', backgroundColor: 'color-mix(in oklab, var(--tt-color-text-orange) 9%, transparent)' }}>
       {icon}{words}
     </div>
   )
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] leading-4 font-semibold">{on ? 'On' : 'Off'} <Toggle on={on} /></div>
+      <div className="mb-1 flex items-center gap-1.5 text-[0.6471rem] leading-4 font-semibold">{on ? 'On' : 'Off'} <Toggle on={on} /></div>
       <div className="flex-1 overflow-hidden rounded-md border border-foreground/10 px-1.5 py-1">
-        <div className="mb-0.5 text-[10px] leading-[13px] font-semibold">Home</div>
+        <div className="mb-0.5 text-[0.5882rem] leading-[0.7647rem] font-semibold">Home</div>
         {!on && (<>
           {chip(<Lightbulb className="size-2.5 shrink-0" style={tinted('yellow')} />, 'A hint')}
           {chip(<RotateCcw className="size-2.5 shrink-0 text-muted-foreground" />, 'Old capture')}
           {chip(<Bookmark className="size-2.5 shrink-0 text-muted-foreground" />, 'Favorite')}
         </>)}
-        <div className="flex items-center gap-1 py-px text-[9.5px]"><MCheckLite />Call Mum</div>
+        <div className="flex items-center gap-1 py-px text-[0.5588rem]"><MCheckLite />Call Mum</div>
       </div>
     </div>
   )
@@ -61,7 +61,7 @@ function Stickies(): React.JSX.Element {
       {/* The screen, with the right middle where they go. */}
       <div className="absolute inset-0 rounded border border-foreground/10" />
       {notes.map(([words, tint, left, top, tilt], n) => (
-        <div key={words} className="mf-sticky-tidy absolute w-[5.5rem] rounded-sm px-1.5 py-1 text-[9px] leading-tight shadow-[0_2px_4px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]"
+        <div key={words} className="mf-sticky-tidy absolute w-[5.5rem] rounded-sm px-1.5 py-1 text-[0.5294rem] leading-tight shadow-[0_2px_4px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]"
           style={{
             backgroundColor: `color-mix(in oklab, var(--tt-color-text-${tint}) 30%, var(--background))`,
             '--from-left': `${left}cqw`, '--from-top': `${top}px`, '--from-tilt': `${tilt}deg`,
@@ -81,10 +81,10 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => (<>
       <MTitle>Settings</MTitle>
       {[['Theme', 'Paper'], ['Sounds', true], ['Blurring', true], ['Quiet hours', '22:00 to 7:00'], ['Open at login', true]].map(([name, value]) => (
-        <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[3px] last:border-b-0">
+        <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
           <Settings2 className="size-3 text-muted-foreground" />
           <span className="flex-1">{name as string}</span>
-          {typeof value === 'boolean' ? <Toggle on={value} /> : <span className="text-[9.5px] text-muted-foreground">{value as string}</span>}
+          {typeof value === 'boolean' ? <Toggle on={value} /> : <span className="text-[0.5588rem] text-muted-foreground">{value as string}</span>}
         </div>
       ))}
     </>)
@@ -93,9 +93,9 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     text: '**Import: bring your notes in from Obsidian or Notion.** Pick the vault or the export, and its pages become notes here.',
     art: () => (
       <div className="flex h-full items-center justify-center gap-3">
-        <MCard className="w-[5.5rem]"><div className="mb-1 text-[9.5px] font-semibold">My vault</div>{['Dune.md', 'Hamlet.md', 'Reading list.md'].map((one) => <div key={one} className="truncate text-[9px] text-muted-foreground">{one}</div>)}</MCard>
+        <MCard className="w-[5.5rem]"><div className="mb-1 text-[0.5588rem] font-semibold">My vault</div>{['Dune.md', 'Hamlet.md', 'Reading list.md'].map((one) => <div key={one} className="truncate text-[0.5294rem] text-muted-foreground">{one}</div>)}</MCard>
         <Upload className="size-4 rotate-90 text-muted-foreground" />
-        <MCard className="w-[5.5rem]"><div className="mb-1 text-[9.5px] font-semibold">{APP_NAME}</div>{['Dune', 'Hamlet', 'Reading list'].map((one) => <div key={one} className="flex items-center gap-1 truncate text-[9px]"><Check className="size-2.5" style={tinted('green')} />{one}</div>)}</MCard>
+        <MCard className="w-[5.5rem]"><div className="mb-1 text-[0.5588rem] font-semibold">{APP_NAME}</div>{['Dune', 'Hamlet', 'Reading list'].map((one) => <div key={one} className="flex items-center gap-1 truncate text-[0.5294rem]"><Check className="size-2.5" style={tinted('green')} />{one}</div>)}</MCard>
       </div>
     )
   },
@@ -113,7 +113,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
       <MRow meta="Private"><span className="blur-[3px]">Ask about the job in Bath</span></MRow>
       <MRow meta="Quote">To be, or not to be</MRow>
       <MRow meta="Private"><span className="blur-[3px]">What I really think of Mr Collins</span></MRow>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="inline-block h-3 w-5 rounded-sm border border-foreground/20 bg-foreground/10 opacity-60" />A window you leave dims</div>
+      <div className="mt-1.5 flex items-center gap-1.5 text-[0.6471rem] text-muted-foreground"><span className="inline-block h-3 w-5 rounded-sm border border-foreground/20 bg-foreground/10 opacity-60" />A window you leave dims</div>
     </>)
   },
   tidy: {
@@ -127,9 +127,9 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => (<>
       <MTitle>Keyboard shortcuts</MTitle>
       {[['Capture from anywhere', '⌘.'], ['Search', '⌘K'], ['Go to Gems', 'G N'], ['Safe mode', '⌥⌘S'], ['Back', '⌘[']].map(([what, keys]) => (
-        <div key={what} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[3px] last:border-b-0">
+        <div key={what} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0">
           <Keyboard className="size-3 text-muted-foreground" /><span className="flex-1">{what}</span>
-          <span className="flex gap-0.5">{keys.split(' ').map((key) => <span key={key} className="rounded border border-foreground/20 px-1 text-[9px]">{key}</span>)}</span>
+          <span className="flex gap-0.5">{keys.split(' ').map((key) => <span key={key} className="rounded border border-foreground/20 px-1 text-[0.5294rem]">{key}</span>)}</span>
         </div>
       ))}
     </>)
@@ -139,8 +139,8 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => (
       <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
         <Sparkles className="size-5" style={tinted('orange')} />
-        <div className="font-serif text-[13px] font-semibold">Welcome to {APP_NAME}</div>
-        <div className="text-[9.5px] text-muted-foreground">Catch a thought, keep what matters, and it comes back to you.</div>
+        <div className="font-serif text-[0.7647rem] font-semibold">Welcome to {APP_NAME}</div>
+        <div className="text-[0.5588rem] text-muted-foreground">Catch a thought, keep what matters, and it comes back to you.</div>
         <div className="mt-1 flex gap-1">{[0, 1, 2, 3].map((n) => <span key={n} className={`size-1.5 rounded-full ${n ? 'bg-foreground/20' : 'bg-foreground/70'}`} />)}</div>
       </div>
     )
@@ -169,7 +169,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
   },
   reset: {
     text: "**Reset the sandbox: their book as it was at the start.** What you tried there goes.",
-    art: () => <div className="flex h-full items-center justify-center gap-2"><RotateCcw className="size-5 text-muted-foreground" /><div className="text-[10px]">Fresh examples,<br />as on day one</div></div>
+    art: () => <div className="flex h-full items-center justify-center gap-2"><RotateCcw className="size-5 text-muted-foreground" /><div className="text-[0.5882rem]">Fresh examples,<br />as on day one</div></div>
   },
   // The book menu's two sidebar segments: the words a tip would give, and the window Settings' “Sidebar side” draws.
   'side-left': {
@@ -185,7 +185,7 @@ const PEEKS: Record<string, MenuPeekEntry> = {
     art: () => (<>
       <MTitle>Customize sidebar</MTitle>
       {[['Inbox', true], ['Review', true], ['Goals', false], ['Map', false]].map(([name, on]) => (
-        <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[3px] last:border-b-0"><span className="flex-1">{name as string}</span><Toggle on={on as boolean} /></div>
+        <div key={name as string} className="flex items-center gap-1.5 border-b border-foreground/[0.06] py-[0.1765rem] last:border-b-0"><span className="flex-1">{name as string}</span><Toggle on={on as boolean} /></div>
       ))}
     </>)
   }

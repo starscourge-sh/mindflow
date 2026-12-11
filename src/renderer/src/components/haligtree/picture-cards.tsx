@@ -783,7 +783,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
                         const roomy = wide >= 30 && high >= (fits ? 48 : 26)
                         return (
                           <span key={cover.id ?? index} className="contents">
-                            <span data-cover-badge={renumber.get(cover.group)} className={`absolute grid h-[18px] min-w-[18px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-background px-1 text-[11px] leading-none font-semibold text-foreground tabular-nums shadow-sm ring-1 ring-foreground/15 ${picked.has(index) ? 'ring-2 ring-primary' : ''}`}
+                            <span data-cover-badge={renumber.get(cover.group)} className={`absolute grid h-[18px] min-w-[18px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-background px-1 text-[0.6471rem] leading-none font-semibold text-foreground tabular-nums shadow-sm ring-1 ring-foreground/15 ${picked.has(index) ? 'ring-2 ring-primary' : ''}`}
                               style={badgeAt(cover, box, roomy)}>
                               {renumber.get(cover.group)}
                             </span>
@@ -802,7 +802,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
                         const box = extent(one, aspect)
                         // Four corners: drag one to resize, the one across from it stays put.
                         return [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]].map(([x, y], corner) => (
-                          <span key={corner} data-cover-handle={corner} className={`pointer-events-auto absolute size-[11px] -translate-x-1/2 -translate-y-1/2 rounded-[3px] border-[1.5px] border-primary bg-background shadow-sm ${corner % 2 ? 'cursor-nesw-resize' : 'cursor-nwse-resize'}`}
+                          <span key={corner} data-cover-handle={corner} className={`pointer-events-auto absolute size-[0.6471rem] -translate-x-1/2 -translate-y-1/2 rounded-[3px] border-[1.5px] border-primary bg-background shadow-sm ${corner % 2 ? 'cursor-nesw-resize' : 'cursor-nwse-resize'}`}
                             style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />
                         ))
                       })()}

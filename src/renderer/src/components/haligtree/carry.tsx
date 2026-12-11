@@ -323,7 +323,7 @@ function StandIn({ stands }: { stands: Stands }): React.JSX.Element {
     <span ref={self} aria-hidden data-stand-in={stands.id} className="pointer-events-none absolute inset-0 z-10 flex items-start gap-3 py-2">
       <span className={cn(ROOM, 'inset-y-0')} />
       <span className="relative flex min-w-0 items-start gap-3">
-        {stands.tick && <span className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-muted-foreground/30" />}
+        {stands.tick && <span className="mt-0.5 size-[1.0588rem] shrink-0 rounded-full border-[1.5px] border-muted-foreground/30" />}
         <span className="private-text truncate text-muted-foreground">{stands.title}</span>
       </span>
     </span>
@@ -1195,7 +1195,7 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
         <motion.span key={depth} aria-hidden data-fanned={depth} className={cn('absolute inset-0 -z-10', CARD)} style={{ y: depth * 4, scaleX: 1 - depth * 0.04 }}
           initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={calm ? { duration: 0 } : springs.moderate} />
       ))}
-      <span data-carried={n} className="absolute -bottom-3 left-1/2 z-10 flex h-5 -translate-x-1/2 min-w-5 items-center justify-center rounded-full bg-(--tt-brand-color-400) px-1.5 text-[11px] font-semibold mf-on-accent tabular-nums shadow-sm animate-in zoom-in-90 fade-in-0 duration-150">
+      <span data-carried={n} className="absolute -bottom-3 left-1/2 z-10 flex h-5 -translate-x-1/2 min-w-5 items-center justify-center rounded-full bg-(--tt-brand-color-400) px-1.5 text-[0.6471rem] font-semibold mf-on-accent tabular-nums shadow-sm animate-in zoom-in-90 fade-in-0 duration-150">
         {brief(n)}
       </span>
     </>

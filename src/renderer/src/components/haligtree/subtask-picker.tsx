@@ -80,7 +80,7 @@ function Parents({ id, at, onClose }: { id: string; at: DOMRect; onClose: () => 
         </Command>
         {/* The foot every picker has (folder-picker.tsx): what it is for, its words bold first, and its key. */}
         <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">Put “{name.length > 40 ? `${name.slice(0, 39)}…` : name}” under another task.</strong> Still a whole task, its date and priority kept.</p>
+          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">Put “{name.length > 40 ? `${name.slice(0, 39)}…` : name}” under another task.</strong> Still a whole task, its date and priority kept.</p>
           <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
         </div>
       </div>

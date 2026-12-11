@@ -59,15 +59,15 @@ export function SongButton({ track, on, disabled, onToggle }: { track: Track; on
         width: open ? Math.min(natural + 22, MOST) : 0, opacity: open ? 1 : 0, transition: glide, pointerEvents: open ? 'auto' : 'none',
         background: 'color-mix(in srgb, var(--wp-ink) 7%, transparent)', color: 'var(--wp-quiet)'
       }}>
-        <span className="flex h-7 items-center px-[11px] text-[12.5px] leading-none"><Marquee className="min-w-0 flex-1">{words}</Marquee></span>
+        <span className="flex h-7 items-center px-[0.6471rem] text-[0.7353rem] leading-none"><Marquee className="min-w-0 flex-1">{words}</Marquee></span>
       </span>
       {/* Its natural width, unseen, so the pill opens to just the name. */}
-      <span ref={measure} aria-hidden className="pointer-events-none invisible absolute right-0 whitespace-nowrap text-[12.5px]">{words}</span>
+      <span ref={measure} aria-hidden className="pointer-events-none invisible absolute right-0 whitespace-nowrap text-[0.7353rem]">{words}</span>
       <button type="button" data-wrap-music={on ? 'on' : 'off'} data-wrap-track={track} aria-pressed={on} aria-label={on ? 'Music off' : 'Music on'} disabled={disabled}
         onClick={onToggle}
         className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full !outline-none transition-[background-color,color,transform] duration-200 hover:bg-[color-mix(in_srgb,var(--wp-ink)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--wp-ink)_9%,transparent)] active:scale-[0.94] disabled:cursor-default disabled:opacity-30"
         style={{ color: on ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}>
-        <svg viewBox="0 0 24 24" className="size-[15px] overflow-visible" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-[0.8824rem] overflow-visible" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <g stroke="currentColor" style={{ opacity: on ? 1 : 0.6, transition: still() ? 'none' : 'opacity 240ms ease' }}>
             <circle cx="8" cy="18" r="4" />
             <path d="M12 18V2l7 4" />

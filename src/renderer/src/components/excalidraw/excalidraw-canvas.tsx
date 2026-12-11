@@ -328,7 +328,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
         <span className={`${PILL} mf-segs relative`} style={NO_DRAG} role="toolbar" aria-label="Tools">
           {TOOLS.map((group, n) => (
             // One gap either side of each group's hairline (2px), so the icons sit evenly along the pill's one centre line.
-            <span key={n} className={`mf-seg flex h-[22px] items-center ${n ? 'ml-[3px] pl-[2px]' : ''}`}>
+            <span key={n} className={`mf-seg flex h-[22px] items-center ${n ? 'ml-[0.1765rem] pl-[2px]' : ''}`}>
               {group.map(({ type, label, keys, icon }) => {
                 const on = seen.tool === type
                 return (
@@ -346,7 +346,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                       {/* The picked tool's mark glides to the next one rather than blinking over. */}
                       {on && <motion.span layoutId={`tool-${glide}`} transition={spring.slow} className="absolute inset-0 rounded-full bg-accent" />}
                       {/* A box of its own, not a line of text: an inline icon sat on the text's baseline, off the pill's centre. */}
-                      <span className="relative flex size-[15px] items-center justify-center"><AliveIcon icon={icon} size={15} /></span>
+                      <span className="relative flex size-[0.8824rem] items-center justify-center"><AliveIcon icon={icon} size={15} /></span>
                     </button>
                   </Tip>
                 )
@@ -377,7 +377,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
           ].map(({ label, keys, off, run, flip }) => (
             <Tip key={label} label={keyed(label, keys)}>
               <button type="button" aria-label={label} disabled={off} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={run}
-                className="mf-seg relative flex size-[22px] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
+                className="mf-seg relative flex size-[1.2941rem] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40">
                 <AliveIcon icon={ArrowBackUpIcon} size={15} className={flip ? '-scale-x-100' : ''} />
               </button>
             </Tip>
@@ -388,7 +388,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
         <span className={`${PILL} mf-segs @max-[42rem]:hidden`} style={NO_DRAG}>
           <Tip label={keyed('Zoom out', ['⌘−'])}>
             <button type="button" aria-label="Zoom out" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => (chime('zoomout'), zoomTo((now) => now - 0.1))}
-              className="mf-seg relative flex size-[22px] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
+              className="mf-seg relative flex size-[1.2941rem] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
               <Minus className="size-3.5" />
             </button>
           </Tip>
@@ -400,7 +400,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
           </Tip>
           <Tip label={keyed('Zoom in', ['⌘+'])}>
             <button type="button" aria-label="Zoom in" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => (chime('zoomin'), zoomTo((now) => now + 0.1))}
-              className="mf-seg relative flex size-[22px] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
+              className="mf-seg relative flex size-[1.2941rem] items-center justify-center rounded-full after:absolute after:-inset-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
               <Plus className="size-3.5" />
             </button>
           </Tip>

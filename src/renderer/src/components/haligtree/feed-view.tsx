@@ -605,7 +605,7 @@ function Thread({ post, onBack, onOpen, onOpenOther }: { post: FeedPost; onBack:
       <div className="mb-3 flex items-center gap-2">
         <Tip label="Back to the Feed (Esc)">
           <button type="button" data-feed-back onClick={onBack} className="-ml-2 flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
-            <ArrowLeft className="size-[18px]" />
+            <ArrowLeft className="size-[1.0588rem]" />
           </button>
         </Tip>
         <p className="text-reading font-semibold text-foreground">Post</p>
@@ -888,7 +888,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
             {/* Up through this row's top padding and the post's gap (0.625rem + 0.25rem), down to the middle of the first line (half of 1.125rem). */}
             <span data-feed-bend className="relative -mt-[0.875rem] h-[calc(1.4375rem+0.5px)] w-px">
               <span className="absolute top-0 bottom-[5px] left-0 w-px bg-border" />
-              <svg className="absolute bottom-0 left-0 size-[6px] overflow-visible text-border" viewBox="0 0 6 6" fill="none">
+              <svg className="absolute bottom-0 left-0 size-[0.3529rem] overflow-visible text-border" viewBox="0 0 6 6" fill="none">
                 <path d="M0.5 0 Q0.5 5.5 6 5.5" stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               </svg>
               <span data-feed-bend-end className="absolute bottom-0 left-[6px] h-px w-[calc(1.875rem-9.5px)] bg-border" />
@@ -1621,9 +1621,9 @@ export function Restack({ post, onDone, onOpen, initial = '', mind = false }: { 
           }}
           className="min-h-12 min-w-0 flex-1 pt-1 text-body text-foreground" />
       </div>
-      <div className="pl-[38px]"><Quoted note={post} /></div>
+      <div className="pl-[2.2353rem]"><Quoted note={post} /></div>
       <div className="flex items-center justify-end gap-2 text-control text-muted-foreground">
-        <span className="mr-auto pl-[38px]">A new gem, linked to this one</span>
+        <span className="mr-auto pl-[2.2353rem]">A new gem, linked to this one</span>
         <button type="button" onClick={() => (chime('fold'), onDone())} className="h-7 rounded-md px-2.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground">Cancel</button>
         <button type="button" data-feed-restack-save disabled={!words.trim() || words.trim() === MIND.trim()} onClick={() => void keep()}
           className="flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-medium text-primary-foreground transition-opacity disabled:opacity-40">

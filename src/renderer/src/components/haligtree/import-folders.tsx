@@ -210,7 +210,7 @@ export function ImportFolders(): React.JSX.Element | null {
                       className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors disabled:opacity-45', at === cursor && 'bg-accent')}
                     >
                       {/* Haligtree's own tick box: filled with the brand colour when chosen. */}
-                      <span aria-hidden className={cn('flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150', on ? 'border-transparent bg-[var(--tt-brand-color-500)] text-white' : 'border-foreground/25 bg-background')}>
+                      <span aria-hidden className={cn('flex size-[1.0588rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150', on ? 'border-transparent bg-[var(--tt-brand-color-500)] text-white' : 'border-foreground/25 bg-background')}>
                         <motion.span initial={false} animate={{ scale: on ? 1 : 0.4, opacity: on ? 1 : 0 }} transition={flat ? { duration: 0 } : { duration: 0.14, ease: EASE }}><Check className="size-3.5" strokeWidth={3} /></motion.span>
                       </span>
                       <FolderClosed className="size-4 shrink-0 text-muted-foreground" />

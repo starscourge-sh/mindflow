@@ -1291,14 +1291,14 @@ function MiniYear({ anchor, onPick }: { anchor: Dayjs; onPick: (month: Dayjs) =>
                   : 'hover:bg-background/70 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_7%,transparent)] focus-visible:bg-background/70 focus-visible:shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_7%,transparent)]'}`}>
                 <span className={`text-control leading-4 ${key === thisMonth ? 'font-semibold text-[var(--tt-color-text-red)]' : on ? 'font-semibold text-foreground' : 'font-medium text-foreground/85 group-hover/month:text-foreground'}`}>{month.format('MMM')}</span>
                 {/* Its days on their weekdays: a dot each, today's red, the weekend's a shade lighter. */}
-                <span aria-hidden className="grid grid-cols-7 gap-[3px]">
-                  {Array.from({ length: lead }, (_, i) => <span key={`gap${i}`} className="size-[3px]" />)}
+                <span aria-hidden className="grid grid-cols-7 gap-[0.1765rem]">
+                  {Array.from({ length: lead }, (_, i) => <span key={`gap${i}`} className="size-[0.1765rem]" />)}
                   {Array.from({ length: count }, (_, i) => {
                     const day = month.date(i + 1)
                     const isToday = dayKey(day) === today
                     const weekend = day.day() === 0 || day.day() === 6
                     const ink = isToday ? 'scale-[1.6] bg-[var(--tt-color-text-red)]' : weekend ? (on ? 'bg-foreground/30' : 'bg-foreground/20 group-hover/month:bg-foreground/30') : (on ? 'bg-foreground/65' : 'bg-foreground/40 group-hover/month:bg-foreground/60')
-                    return <span key={i} className={`size-[3px] rounded-full transition-colors duration-150 motion-reduce:transition-none ${ink}`} />
+                    return <span key={i} className={`size-[0.1765rem] rounded-full transition-colors duration-150 motion-reduce:transition-none ${ink}`} />
                   })}
                 </span>
               </button>
@@ -1391,7 +1391,7 @@ function Upcoming({ tasks, name, onEvent, onTask }: { tasks: Task[]; name: (one:
       {(
         <button type="button" data-cal-next-row={next.key} onClick={(event) => onEvent(next, event.currentTarget)}
           className="flex items-start gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-left outline-none transition-colors duration-150 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
-          <span aria-hidden className="mt-[7px] size-2 shrink-0 rounded-[2px]" style={{ background: next.color }} />
+          <span aria-hidden className="mt-[0.4118rem] size-2 shrink-0 rounded-[2px]" style={{ background: next.color }} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-control font-medium" style={{ color: 'var(--tt-color-text-red)' }}>{until <= 0 ? `On now, ${lengthSaid(Math.max(1, dayjs(next.end).diff(now, 'minute')))} left` : `In ${lengthSaid(until)}`}</span>
             <span dir="auto" className="truncate text-body font-semibold text-foreground">{next.title || 'New event'}</span>
@@ -1667,7 +1667,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
               once the text was larger, each one spilling into the next and the last cut off at the lane's foot (3 Dec). */}
           {/* Never more than a share of the window's height: at 560 by 400 a full lane left the hours one strip under
               it, with no empty hour in sight to add on (26 Nov). What does not fit scrolls under its fading foot. */}
-          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[3px] overflow-y-auto py-[3px] pl-[3px] ${days.length === 1 ? 'pr-10' : 'pr-[3px]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[min(calc(var(--spacing)*60+33px),30vh)]' : 'max-h-[min(calc(var(--spacing)*30+18px),22vh)]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
+          <div ref={lane} onScroll={laneFade} className={`pointer-events-none relative grid min-h-8 gap-x-1 gap-y-[0.1765rem] overflow-y-auto py-[0.1765rem] pl-[0.1765rem] ${days.length === 1 ? 'pr-10' : 'pr-[0.1765rem]'} ${folded ? 'max-h-8 overflow-hidden' : days.length === 1 ? 'max-h-[min(calc(var(--spacing)*60+33px),30vh)]' : 'max-h-[min(calc(var(--spacing)*30+18px),22vh)]'} ${below && !folded ? '[mask-image:linear-gradient(to_bottom,#000_calc(100%-16px),transparent)]' : ''}`}
             style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, gridAutoFlow: 'row dense', gridAutoRows: 'calc(var(--spacing) * 6)' }}>
             {/* Bars over more than one day first, so they keep the top rows; a one-day event joins its day's list below. */}
             {events.filter((one) => one.allDay && manyDays(one) && dayKey(one.start) <= keys[keys.length - 1] && dayKey(dayjs(one.end).subtract(1, 'minute')) >= keys[0]).map((one) => {
@@ -1948,12 +1948,12 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
           <button type="button" data-cal-tick aria-label={finished ? 'Done' : `Mark ${quoted(name, 80)} done`} disabled={finished}
             onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => (event.stopPropagation(), void completeTask(task))}
-            className={`group/tick mf-hit relative ml-1.5 hidden size-3.5 @[4.5rem]:flex shrink-0 items-center justify-center rounded-full border-[1.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${length < 30 ? 'self-center' : 'mt-[4px]'}`}
+            className={`group/tick mf-hit relative ml-1.5 hidden size-3.5 @[4.5rem]:flex shrink-0 items-center justify-center rounded-full border-[1.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${length < 30 ? 'self-center' : 'mt-[0.2353rem]'}`}
             style={{ borderColor: tickOf(task), background: finished ? tickOf(task) : `color-mix(in oklab, ${tickOf(task)} 10%, transparent)` }}>
             <Check aria-hidden strokeWidth={3.5} className={`size-2.5 ${finished ? 'text-background' : 'opacity-0 group-hover/tick:opacity-100'}`} style={finished ? undefined : { color: tickOf(task) }} />
           </button>
         </Tip>
-        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[3px]' : 'flex-col gap-px pt-[3px]'}`}>
+        <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-[0.1765rem]'}`}>
           <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
             <TaskSite task={task} tip={false} className="size-3" />
             <span dir="auto" data-cal-block-name className={`truncate font-semibold ${finished ? 'line-through' : ''}`}>{name}</span>

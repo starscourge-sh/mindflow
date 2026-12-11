@@ -158,7 +158,7 @@ export function TodaySticky(): React.JSX.Element {
   }, [allDone, loaded])
 
   return (
-    <div data-clear className={GLASS ? 'h-screen' : 'h-screen p-[20px]'}>
+    <div data-clear className={GLASS ? 'h-screen' : 'h-screen p-[1.1765rem]'}>
       <div ref={card} onPointerEnter={(event) => GLASS && liftCard(event)} onPointerMove={GLASS ? liftCard : undefined} className={CARD}
         style={{ ...DRAG, '--tilt': `${tilt}deg`, ...PAPER } as unknown as CSSProperties}>
         {!GLASS && <Frost tint="--mf-paper-tint" lift />}

@@ -1020,7 +1020,7 @@ function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carri
           // A big group draws only the rows near the screen, as a plain list does: one of 2,500 drew every one, and ⌘A or a
           // fold froze the window. A small one draws them all, the way its carried rows and panel are measured.
           return placed.length > BIG ? (
-            <div className="pb-[3px]">
+            <div className="pb-[0.1765rem]">
               <VirtualList items={placed} keyOf={({ part }) => ('entry' in part ? part.entry.id : part.group.id)} cursor={inside >= 0 ? inside : undefined} estimate={estimate} rowClass="pb-px">
                 {one}
               </VirtualList>

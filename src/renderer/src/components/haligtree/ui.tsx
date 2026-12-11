@@ -3532,7 +3532,7 @@ export function SectionHead({ chip, n, numbered = true, title, size = 'md', onAl
     <div data-section-head {...rest} className={`flex min-w-0 flex-col items-start gap-1.5 ${className}`}>
       {chip !== undefined && (
         <span data-section-chip className={`inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-foreground/[0.055] pr-2.5 ${numbered ? 'pl-1' : 'pl-2.5'} text-[0.6875rem] leading-none font-medium tracking-[0.14em] whitespace-nowrap uppercase text-(--mf-muted-strong)`}>
-          {numbered && <span aria-hidden data-n={n} className="mf-section-n grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-foreground px-[3px] text-[0.625rem] tracking-normal text-background italic" style={{ fontFamily: 'var(--mf-display)' }} />}
+          {numbered && <span aria-hidden data-n={n} className="mf-section-n grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-foreground px-[0.1765rem] text-[0.625rem] tracking-normal text-background italic" style={{ fontFamily: 'var(--mf-display)' }} />}
           <span className="truncate">{chip}</span>
         </span>
       )}

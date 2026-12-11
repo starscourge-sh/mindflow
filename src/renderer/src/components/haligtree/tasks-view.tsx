@@ -2559,7 +2559,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 ) : (
                   // A row like every row: the circle its tick will be, the words where a title's are.
                   <div data-write-line className="relative flex items-start gap-3 rounded-md list-ink py-2">
-                    <span aria-hidden className="mt-0.5 size-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/60" />
+                    <span aria-hidden className="mt-0.5 size-[1.0588rem] shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/60" />
                     <div className="flex min-w-0 flex-1">{writeLine(false)}</div>
                   </div>
                 )
@@ -2668,7 +2668,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {ghostOn(task.id) && (
                           // The task coming in, on the title's own line (past the circle's 18px column and its 12px gap), faded.
                           <span aria-hidden data-three-ghost={ghost?.id} className="pointer-events-none absolute inset-0 list-ink py-2">
-                            <span className="private-text ml-[30px] block truncate text-muted-foreground">{ghostTitle}</span>
+                            <span className="private-text ml-[1.7647rem] block truncate text-muted-foreground">{ghostTitle}</span>
                           </span>
                         )}
                         <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />
@@ -2858,7 +2858,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
           <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
-            className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${small ? 'mt-1 size-3.5' : 'mt-0.5 size-[18px]'}`}
+            className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${small ? 'mt-1 size-3.5' : 'mt-0.5 size-[1.0588rem]'}`}
             style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
             <Check className={`${small ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
             <span aria-hidden className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${touched && !going ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
@@ -4004,7 +4004,7 @@ function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; 
     <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 ${DROP_LIT}`}>
       <span className="relative flex shrink-0 flex-col items-center gap-1">
         <ThreeMark n={n + 1} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none opacity-60" />
-        <span aria-hidden className="mt-0.5 size-[18px] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
+        <span aria-hidden className="mt-0.5 size-[1.0588rem] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
         <span aria-hidden className="h-4" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">

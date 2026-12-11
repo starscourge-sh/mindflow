@@ -601,8 +601,8 @@ function useShut(): [Set<string>, (name: string) => void] {
  * fold arrow of the deck above (a row's 6px inset and half the 20px arrow, less the trunk's 4.5px offset), and each
  * twig ends at the row's arrow, or at its name when it has nothing inside (no empty arrow's room to cross).
  */
-const NEST = 'pl-[20.5px]'
-const TWIGS = '[&>[data-no-twig]]:pl-[20.5px] [&_[data-fold-none]]:w-0'
+const NEST = 'pl-[1.2059rem]'
+const TWIGS = '[&>[data-no-twig]]:pl-[1.2059rem] [&_[data-fold-none]]:w-0'
 
 function Fold({ id, kids, open, name, flip }: { /** The deck's tag or a shared topic's path, for probes: the name shown can change. */ id: string; kids: number; open: boolean; name: string; flip: () => void }): React.JSX.Element {
   if (!kids) return <span aria-hidden data-fold-none="" className="size-5 shrink-0" />
@@ -642,7 +642,7 @@ function CountLine({ parts }: { parts: { key: string; said: string; className?: 
  * Coolshapes cover drawn from its name instead.
  */
 export function DeckFace({ name, due, fresh, shapes, faded = false, small = false }: { name: string; due: number; fresh: number; shapes: boolean; faded?: boolean; /** The size Settings shows it at. */ small?: boolean }): React.JSX.Element {
-  const size = small ? 'size-14 [&_.text-3xl]:text-lg [&_.text-xs]:text-[10px]' : 'size-24'
+  const size = small ? 'size-14 [&_.text-3xl]:text-lg [&_.text-xs]:text-[0.5882rem]' : 'size-24'
   if (shapes) return <GroupCover name={name} tint={groupTint(name)} label={null} className={`${size} shrink-0 rounded-[5px] shadow-sm ${faded ? 'opacity-60' : ''}`} />
   return (
     <div aria-hidden data-deck-face={name} data-set-aside={faded ? '' : undefined} className={`grid ${size} shrink-0 content-center justify-items-center gap-0.5 rounded-[6px] mf-metal`}>

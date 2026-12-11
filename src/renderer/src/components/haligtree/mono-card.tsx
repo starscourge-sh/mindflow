@@ -179,7 +179,7 @@ export function PillBars({ values, keys, say, onHover, className = 'h-20', unit 
     <div data-focus-bars data-hovered={on ?? undefined} className={`relative ${className}`} onPointerLeave={() => (setOn(null), onHover(null))}>
       {/* The scale: a hairline at the tallest bar with its value, and the baseline. */}
       <span aria-hidden data-bars-top className="pointer-events-none absolute inset-x-0 top-0 border-t border-foreground/10" />
-      <span aria-hidden className="pointer-events-none absolute top-0 right-0 -translate-y-full pb-0.5 text-[10px] leading-none text-muted-foreground tabular-nums">{Math.round(most).toLocaleString()}{unit && ` ${unit}`}</span>
+      <span aria-hidden className="pointer-events-none absolute top-0 right-0 -translate-y-full pb-0.5 text-[0.5882rem] leading-none text-muted-foreground tabular-nums">{Math.round(most).toLocaleString()}{unit && ` ${unit}`}</span>
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-foreground/20" />
       <div className="absolute inset-0 flex items-end">
         {values.map((n, at) => (
@@ -253,11 +253,11 @@ export function Spline({ lines, say, onHover }: { lines: { values: number[]; das
       </motion.svg>
       {/* The full line's dots as filled round marks over the stretched drawing, so they stay round; no ring of a fixed colour, which showed as a dark bead on a finish's own paper. The one pointed at gets a ring of ink. */}
       {full && full.values.map((n, at) => (
-        <span key={at} data-mono-dot={at} className="pointer-events-none absolute size-[7px] rounded-full"
+        <span key={at} data-mono-dot={at} className="pointer-events-none absolute size-[0.4118rem] rounded-full"
           style={{ left: `${(x(at) / w) * 100}%`, top: `${(y(n) / h) * 100}%`, translate: '-50% -50%', background: INK, boxShadow: on === at ? '0 0 0 2px color-mix(in oklab, var(--foreground) 35%, transparent)' : undefined }} />
       ))}
       {full && labelled && full.values.map((n, at) => (
-        <span key={`v${at}`} aria-hidden data-mono-label className="pointer-events-none absolute text-[10px] leading-none text-muted-foreground tabular-nums"
+        <span key={`v${at}`} aria-hidden data-mono-label className="pointer-events-none absolute text-[0.5882rem] leading-none text-muted-foreground tabular-nums"
           style={{ left: `${(x(at) / w) * 100}%`, top: `${(y(n) / h) * 100}%`, translate: '-50% -14px' }}>{Math.round(n).toLocaleString()}</span>
       ))}
       <div className="absolute inset-0 flex">

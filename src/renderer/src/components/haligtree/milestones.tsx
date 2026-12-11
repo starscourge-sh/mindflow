@@ -391,16 +391,16 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   {/* The day's mood, low to bright, by its date; its words are in the day's label, said on pointing. */}
                   {mood && (
                     <Tip label={`Felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? `, ${mood.word}` : ''}${mood.own ? ' (yours)' : ' (' + (mood.by === 'words' ? 'your Mac’s read' : 'Hal AI’s read') + ')'}`}>
-                      <span data-mood-dot={day} data-mood={mood.mood} className="size-[7px] shrink-0 self-center rounded-full" style={{ background: MOOD_INK[mood.mood - 1] }} />
+                      <span data-mood-dot={day} data-mood={mood.mood} className="size-[0.4118rem] shrink-0 self-center rounded-full" style={{ background: MOOD_INK[mood.mood - 1] }} />
                     </Tip>
                   )}
                   {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
                       row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label. */}
                   {!calendar && !!kept.get(day) && (
-                    <span data-caught-dots aria-hidden className="ml-auto flex shrink-0 items-center gap-[3px] self-center">
+                    <span data-caught-dots aria-hidden className="ml-auto flex shrink-0 items-center gap-[0.1765rem] self-center">
                       {kept.get(day)! > 7
-                        ? <><span className="size-[6px] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}</span></>
-                        : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[6px] rounded-full bg-[var(--tt-brand-color-400)]" />)}
+                        ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}</span></>
+                        : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" />)}
                     </span>
                   )}
                   {due > 0 && <span data-due-count className="ml-auto shrink-0 text-[0.6875rem] text-foreground tabular-nums">{plural(due, 'card')}</span>}
@@ -410,7 +410,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     {exams.length > 0 && <DayFlags marks={exams} named className="max-w-full" />}
                     {own.length > 0 && <span className="max-w-full truncate text-[0.6875rem] leading-tight font-medium" style={{ color: inkOf(own[0]) }}>{own[0].icon ? `${own[0].icon} ` : ''}{own[0].title}</span>}
                     {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="absolute top-1.5 right-1.5 grid"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
-                    {page && <span data-page-dot aria-hidden className="absolute bottom-1.5 left-1.5 size-[5px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
+                    {page && <span data-page-dot aria-hidden className="absolute bottom-1.5 left-1.5 size-[0.2941rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
                   </>
                 ) : <DayFlags marks={here} named className="max-w-full" />}
               </button>
@@ -426,7 +426,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
       {moods.length > 0 && (
         <div data-mood-key className="list-ink mt-2 flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
           <span>Mood: low</span>
-          {MOOD_INK.map((ink) => <span key={ink} aria-hidden className="size-[6px] rounded-full" style={{ background: ink }} />)}
+          {MOOD_INK.map((ink) => <span key={ink} aria-hidden className="size-[0.3529rem] rounded-full" style={{ background: ink }} />)}
           <span>bright, read on this Mac or yours</span>
         </div>
       )}
@@ -439,7 +439,7 @@ function CalendarKey({ weather }: { weather: boolean }): React.JSX.Element {
   const item = 'flex items-center gap-1.5'
   return (
     <div data-month-legend className="list-ink mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-muted-foreground">
-      <span className={item}><span aria-hidden className="size-[6px] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />A page written</span>
+      <span className={item}><span aria-hidden className="size-[0.3529rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />A page written</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-purple) 18%, transparent)' }} />Reviews done</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)' }} />A marked day</span>
       <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-[var(--tt-brand-color-400)]" fill="currentColor" />An exam</span>
@@ -617,7 +617,7 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
                       <div data-year-names className="relative" style={{ height: lines * NAME_LINE, width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
                         {names.filter((one) => one.row !== null).map(({ one, row, left, d }) => (
                           // Quiet until its stroke is pointed at, or the year is spread wide enough to read them: the year reads first.
-                          <span key={one.id} data-mark-label data-mark-day={dayAt(d)} data-mark-lit={near?.id === one.id || undefined} className="absolute text-[11px] leading-4 font-medium whitespace-nowrap transition-opacity duration-150"
+                          <span key={one.id} data-mark-label data-mark-day={dayAt(d)} data-mark-lit={near?.id === one.id || undefined} className="absolute text-[0.6471rem] leading-4 font-medium whitespace-nowrap transition-opacity duration-150"
                             style={{ left, top: (lines - 1 - (row ?? 0)) * NAME_LINE, color: inkOf(one) }}>{markName(one)}</span>
                         ))}
                       </div>
@@ -645,7 +645,7 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
           })}
           {/* The marks with no room over their strokes, named here, in date order: none is left to a hover alone. */}
           {all.length > named.size && (
-            <p data-year-also className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] leading-4 text-muted-foreground">
+            <p data-year-also className="flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6471rem] leading-4 text-muted-foreground">
               <span>Also marked:</span>
               {sorted.filter((one) => !named.has(one.id)).map((one) => (
                 <span key={one.id} data-mark-label className="font-medium whitespace-nowrap" style={{ color: inkOf(one) }}>{markName(one)} <span className="font-normal text-muted-foreground">{dayMonth(`${one.day}T12:00`)}</span></span>

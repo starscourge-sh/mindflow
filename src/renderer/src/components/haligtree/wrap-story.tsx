@@ -1074,7 +1074,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // A page that has just come into view sets its pieces down one at a time; with Reduce motion it is simply there.
   const play = !still()
   const button = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
-  const keepButton = 'h-7 cursor-pointer rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
+  const keepButton = 'h-7 cursor-pointer rounded-full px-3 text-[0.7353rem] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
   // On the body, both: the frost under the dialog, each in the page's own stacking order (inside the app's tree, a
   // parent's own layer put the frost over the pages).
   return createPortal(
@@ -1229,9 +1229,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         {facts && !facts.thin && rise && <WrapMusic span={id} at={at} dim={kind === 'next' || kind === 'letter'} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />}
         {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the page carries the
             mark in its corner, so a page pasted anywhere says where it came from. */}
-        <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[7px]" style={{ color: ink.quiet }}>
-          <img src={markLeaves} alt="" className="size-[15px] opacity-90" />
-          <span className="text-[10.5px] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
+        <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[0.4118rem]" style={{ color: ink.quiet }}>
+          <img src={markLeaves} alt="" className="size-[0.8824rem] opacity-90" />
+          <span className="text-[0.6176rem] font-semibold tracking-[0.2em] uppercase" style={{ fontFamily: TYPE.label }}>{APP_NAME}</span>
         </div>
       </motion.div>
         {/* The foot under the page, the slider's own: one light row laid straight on the moving light, no tray or slab
@@ -1242,24 +1242,24 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[1.5%]" style={{ color: FOOT.ink, textShadow: FOOT.shadow }}
             initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-3" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
-            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>‹</button>
+            <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => go(at - 1)} className={`${button} text-[1rem] min-[1151px]:sr-only`}>‹</button>
             {/* Where you are, said to a screen reader; to the eye the gull says it. */}
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="sr-only">{num(at + 1)} / {num(kinds.length)}</span>
             {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
                 skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
             <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
               clock={auto && kinds.length > 1 && at !== last && kinds[at] !== 'next' ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
-            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>›</button>
-            {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
+            <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[1rem] min-[1151px]:sr-only`}>›</button>
+            {held.key && at !== last && <span data-wrap-held className="text-[0.7059rem] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
               {/* The page kept as a picture: two small marks with their tips. */}
-              <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[14px]" strokeWidth={1.8} /></button></Tip>
-              <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[14px]" strokeWidth={1.8} /></button></Tip>
+              <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
+              <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
               {/* Soft fills, never a ring round a pill (no outlines), and never a solid cream slab. */}
               <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: FOOT.fill }}>Share…</button>
               {at === last && kinds.length > 1 && <button type="button" data-wrap-finish disabled={finishing} onClick={finish} className={`${keepButton} font-semibold`} style={{ background: FOOT.lit }}>Finish</button>}
               {/* The way out says itself as a mark, never as a line of instructions (Esc and the dim round the page close it too). */}
-              <Tip label="Close"><button type="button" data-wrap-close aria-label="Close" onClick={close} className={button}><X className="size-[14px]" strokeWidth={1.8} /></button></Tip>
+              <Tip label="Close"><button type="button" data-wrap-close aria-label="Close" onClick={close} className={button}><X className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
             </span>
             </div>
           </motion.div>
@@ -1987,7 +1987,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>
           {m.days.length > 0 && <div data-wrap-moods className="mt-[1.6em] max-w-[34em]">
           <Label>{f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'}, a dot a day</Label>
-          <div className="mt-[0.6em] flex flex-wrap gap-[3px]">
+          <div className="mt-[0.6em] flex flex-wrap gap-[0.1765rem]">
             {m.days.map((one) => <span key={one.day} title={`${dayjs(one.day).format('D MMM')}: ${MOOD_WORD[one.mood - 1]}`} className="block size-[0.7em] rounded-full" style={{ background: MOOD_INK[one.mood - 1] }} />)}
           </div>
           <p className="m-0 mt-[0.6em]" style={ROLE.small}>{plural(m.days.length, 'day')}, on average {MOOD_WORD[Math.round(average) - 1]} ({average.toFixed(1)} out of 5).</p>
@@ -2553,11 +2553,11 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
         ))}
       </div>
       <div className="mt-[0.8em] flex flex-wrap gap-x-[1.1em] gap-y-[0.2em] text-[0.74em]" style={{ color: 'var(--wp-quiet)' }}>
-        {has.lifts && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: wash }} />words like “glad”</span>}
-        {has.weighs && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: heavy }} />words like “tired”</span>}
-        <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
+        {has.lifts && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: wash }} />words like “glad”</span>}
+        {has.weighs && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: heavy }} />words like “tired”</span>}
+        <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ boxShadow: `inset 0 0 0 1.5px ${wash}` }} />written, neither</span>
         {/* Every mark on the grid is in the key: the small dots too. */}
-        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="mr-[0.45em] inline-block size-[8px] rounded-full align-[0.02em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }} />not written</span>}
+        {days.some((day) => !moods.has(day)) && <span><span aria-hidden className="mr-[0.45em] inline-block size-[0.4706rem] rounded-full align-[0.02em]" style={{ background: 'color-mix(in srgb, var(--wp-rule) 55%, transparent)' }} />not written</span>}
         {skies.size > 0 && <span className="inline-flex items-center gap-[0.35em]"><SkyMark sky="sun" size={11} ink="var(--wp-ink)" />the day’s weather</span>}
       </div>
     </div>

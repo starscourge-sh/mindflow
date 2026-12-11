@@ -370,7 +370,7 @@ function PersonHead({ page, name, close = false }: { page: SourcePage | null; na
                   A photo only darkens a touch under a small expand mark, as a picture in a note opens. */}
               <span aria-hidden data-photo-hint className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-full text-white transition-[opacity,background-color] duration-200 ease-[var(--mf-ease)] group-hover/photo:opacity-100 group-focus-visible/photo:opacity-100 ${photo && !over ? 'bg-black/25' : 'bg-black/50'} ${over ? 'opacity-100' : 'opacity-0'}`}>
                 <span className={`flex flex-col items-center gap-1 transition-transform duration-200 ease-[var(--mf-ease)] motion-reduce:transition-none group-hover/photo:scale-100 ${over ? 'scale-100' : 'scale-90'}`}>
-                  {over || !photo ? <Camera className="size-5" /> : <Fit className="size-[18px] text-white/90 drop-shadow-[0_1px_2px_rgb(0_0_0/0.4)]" />}
+                  {over || !photo ? <Camera className="size-5" /> : <Fit className="size-[1.0588rem] text-white/90 drop-shadow-[0_1px_2px_rgb(0_0_0/0.4)]" />}
                   {(over || !photo) && <span className="text-meta font-medium">{over ? 'Drop it here' : 'Add a photo'}</span>}
                   {photo && !over && <span className="sr-only">See it</span>}
                 </span>

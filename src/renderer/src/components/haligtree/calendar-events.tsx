@@ -469,7 +469,7 @@ function BlockWords({ one, day, at, length, short }: { one: Shown; day: string; 
   const from = dayjs(day).startOf('day').add(at, 'minute').toISOString()
   const to = dayjs(day).startOf('day').add(at + length, 'minute').toISOString()
   return (
-    <span className={`flex min-w-0 flex-1 pr-1 pl-2 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[3px]' : 'flex-col gap-px pt-1 @max-[104px]:gap-0 @max-[104px]:pt-0.5'}`}>
+    <span className={`flex min-w-0 flex-1 pr-1 pl-2 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-1 @max-[104px]:gap-0 @max-[104px]:pt-0.5'}`}>
       <span className={`flex min-w-0 items-center gap-1 ${short ? '' : 'shrink-0'}`}>
         <span dir="auto" className="truncate font-semibold">{one.title || 'New event'}</span>
         {one.noted > 0 && <Tip label="Has notes"><FileText data-cal-event-noted aria-label="Has notes" className="size-3 shrink-0" /></Tip>}

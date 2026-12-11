@@ -170,5 +170,5 @@
   padding: 6px 10px 8px;
   text-align: center;
 }
-.mf-spine-said-name { max-width: 100%; font-family: var(--font-heading); font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mf-spine-said { max-width: 100%; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mf-muted-strong); }
+.mf-spine-said-name { max-width: 100%; font-family: var(--font-heading); font-size: 0.7647rem; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-spine-said { max-width: 100%; font-size: 0.6471rem; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mf-muted-strong); }
