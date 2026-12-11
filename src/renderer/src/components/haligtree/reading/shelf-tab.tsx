@@ -330,6 +330,8 @@ function Browse({ list, start, onIndex, onDetails, onOpen, onExit }: { list: She
   }
   const onKey = (event: KeyboardEvent): void => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
+    // A menu opened from a book is drawn elsewhere in the page but its keys still travel up through here: Esc there shuts the menu only, and Enter picks its line.
+    if (!(event.currentTarget as HTMLElement).contains(event.target as Node)) return
     const key = event.key
     const to = key === 'ArrowRight' ? index + 1 : key === 'ArrowLeft' ? index - 1 : key === 'Home' ? 0 : key === 'End' ? list.length - 1 : null
     if (to !== null) {

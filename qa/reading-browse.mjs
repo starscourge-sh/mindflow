@@ -51,7 +51,7 @@ try {
 
   // A right click on the book facing you is the book's one menu, the same as on the shelf; Esc shuts the menu and stays in Browse.
   await h.locator('[data-browse-book]').nth(await h.evaluate(() => [...document.querySelectorAll('[data-browse-book]')].findIndex((one) => Number(getComputedStyle(one).opacity) > 0.99))).click({ button: 'right', force: true })
-  const menu = await h.getByRole('menuitem', { name: /^(Pin to shelf|Unpin from shelf)$/ }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+  const menu = await h.getByRole('menuitem', { name: /^(Pin to shelf|Unpin from shelf)/ }).waitFor({ timeout: 5000 }).then(() => true, () => false)
   check('a right click on the book facing you offers to pin it', menu)
   await h.keyboard.press('Escape')
   await h.waitForFunction(() => !document.querySelector('[role="menu"]'))

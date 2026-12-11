@@ -7,7 +7,8 @@ import { pdfCover } from "./pdf-cover"
 import { scrubbedPage } from "./pdf-peek"
 import { PictureRow } from "@/components/haligtree/picture-row"
 import { readLibrary, type Book } from "./book-head"
-import { bookMenu, titleOf } from "./book-menu"
+import { titleOf } from "./book-menu"
+import { useBookMenu } from "../haligtree/reading/use-reading"
 import { heroOpen } from "@/lib/hero"
 
 /**
@@ -43,6 +44,8 @@ const COVER_SHAPE = 0.72
  * "the preview advertises a page that when i click is not the one that is opened"). Covers are drawn only as they near the view.
  */
 function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
+  // The Books page's one menu, so a book offers the same lines here as on its shelf (pin, want to read, collections).
+  const bookMenu = useBookMenu()
   // A book whose printed numbers differ from the file's says which is which: "p. 29 · 53 of 535 in the file", never a
   // bare second number beside "p. 247 of 423" (3 Dec pass).
   const items = useMemo(

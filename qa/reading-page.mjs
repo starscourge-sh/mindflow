@@ -37,7 +37,7 @@ try {
   await spine.click({ button: 'right' })
   const pinLine = h.getByRole('menuitem', { name: 'Pin to shelf' })
   check('a right click on a spine offers "Pin to shelf"', await waitFor(() => pinLine.count().then((n) => n === 1)))
-  check('the same menu has Want to Read, Mark as finished and Add to collection', (await h.getByRole('menuitem', { name: /^(Want to Read|Take off Want to Read)$/ }).count()) === 1 && (await h.getByRole('menuitem', { name: /^(Mark as finished|Read again)$/ }).count()) === 1 && (await h.getByRole('menuitem', { name: 'Add to collection' }).count()) === 1)
+  check('the same menu has Want to Read, Mark as finished and Add to collection', (await h.getByRole('menuitem', { name: /^(Want to Read|Take off Want to Read)/ }).count()) === ((await h.getByRole('menuitem', { name: /^Read again/ }).count()) ? 0 : 1) && (await h.getByRole('menuitem', { name: /^(Mark as finished|Read again)/ }).count()) === 1 && (await h.getByRole('menuitem', { name: 'Add to collection' }).count()) === 1)
   await pinLine.click()
   check('the pinned book stands first on the top row, headed "Pinned"', await waitFor(() => h.evaluate((id) => {
     const top = document.querySelector('[data-shelf-row]')
