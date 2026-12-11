@@ -69,6 +69,14 @@ try {
 
   // A page in Writing, kept in it with the picker: right-click, type, ↵.
   await c.go('articles')
+  // The sidebar's tree is the file system: beside it Writing's page lists only what is in no folder, never Thesis a second
+  // time; hide the sidebar (⌘B) and it is the page's row, the only way to the folder then; back, the row goes again.
+  const thesisRow = h.locator(`[data-page="articles"] [data-folder-rows] [data-folder-open="${thesis.id}"]`)
+  check('beside the sidebar\'s tree, Writing\'s page lists no folder rows', await until(async () => (await h.locator('[data-page="articles"] [data-folder-rows] [data-folder-open]').count()) === 0))
+  await h.keyboard.press('Meta+b')
+  check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
+  await h.keyboard.press('Meta+b')
+  check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
   const row = h.locator('[data-page="articles"] button[data-row]').first()
   const page = await row.getAttribute('data-id')
   await menu(row, 'Keep in folder…')

@@ -496,8 +496,10 @@ type PageDoes = {
  * (a fold in the sidebar, a count, a letter typed into ⌘K, the sidebar's mark moving), and drawn from inside the
  * window each of those drew the whole page again, two or three times for one page change.
  */
-const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen, tabChosen, splitRef }: {
+const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen, tabChosen, splitRef, sideTree }: {
   does: PageDoes
+  /** Writing's folders are drawn as a tree in the sidebar beside the page just now: its top level does not list them again. */
+  sideTree: boolean
   pane: string
   tab: string
   view: View
@@ -605,7 +607,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
         <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
-          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)}
+          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree}
           // One of Writing's groups (⌘G's, not a folder) opened from the sidebar: its pages, at the top level.
           group={view.id === 'articles' ? view.folder : undefined} onGroup={(id, reveal) => reveal
             ? does.setTrail(key, (trail) => ({ ...trail, views: trail.views.map((one, at) => (at === trail.at ? { ...one, folder: id ?? undefined } : one)) }))
@@ -2205,6 +2207,11 @@ export function Home(): React.JSX.Element {
     return view.id === 'folders' && view.folder && view.folder !== 'all' ? view.folder : 'unfiled'
   }
   const foldersOn = (list: 'article' | 'nugget'): boolean => !narrow && settings?.sidebarFolders?.[list] !== false
+  // Writing's folders are on show as a tree in the sidebar beside the page: as Writing's row unfolded, or as the top's
+  // tab picked (Notes first's usual). The tree is the file system, so Writing's page does not list the same folders
+  // again (the owner, 11 Dec: "we are unnecessarily duplicateing the file system"). Hidden, folded, narrow or on
+  // another tab, it is not there to read, and the page lists them (folder-view.tsx).
+  const writingTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('articles') === 'sidebar' && shown.includes('articles') && articleFolders))
   const recentOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[1].id) && !quiet && !narrow
   const pinsOn = !(settings?.sidebarGroupsOff ?? []).includes(SIDE_GROUPS[0].id) && !quiet && !narrow
   const inRecent = !!view.focus && (!!noteNow || view.id === 'pdf' || view.id === 'web') && noteNow?.type !== 'task' && (!!noteNow || recents.some((one) => one.id === view.focus))
@@ -2381,7 +2388,7 @@ export function Home(): React.JSX.Element {
   /** What a pane's page asks of the window, the same functions for the window's whole life (useNewest). */
   const pageDoes = useNewest<PageDoes>({ open, toScale, setView, setTrail, closeTabIn, aside, openTab, setRecent, navFor, placesTo, order: () => ordered.map((section) => section.id) })
   /** A pane's page: the step it is on (PanePage). */
-  const pageFor = (key: string, tab: string, view: View): React.JSX.Element => <PanePage does={pageDoes} pane={key} tab={tab} view={view} recentOpen={!!recent} tabChosen={tabChosen} splitRef={splitRef} />
+  const pageFor = (key: string, tab: string, view: View): React.JSX.Element => <PanePage does={pageDoes} pane={key} tab={tab} view={view} recentOpen={!!recent} tabChosen={tabChosen} splitRef={splitRef} sideTree={writingTree} />
 
   // The ribbon (place-homes.tsx): the places living there as icons on the sidebar's outer edge, each named on pointing,
   // the one you are on on a lit tile that glides from the last. Library and Favorites open their rows as a menu;

@@ -945,6 +945,7 @@ work) · **needs your OK** · **on ice**.
     note clicked there opens in the pane. The folder's own page stays reachable (its ⋯ menu or a ⌘-click), never by a
     plain click.
     **Done 10 Dec (h3):** in the sidebar's notes tree (WritingFolders) a plain press on a folder folds it open or shut and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. An empty folder does nothing on a press (its "+" adds a page). qa/folders.mjs now ⌘-clicks where it opened a folder's page and checks the fold. Not changed: the folder rows on Writing's own page (there a press still opens the folder, being the list).
+    Writing page's duplicate folder rows: done 11 Dec (on this branch, not yet merged). With the sidebar open and showing Writing's tree (Writing's row unfolded, or its tab at the top as in Notes first), Writing's top level lists no folder rows, only what is in no folder, and says "Nothing outside a folder" when that is nothing; hidden, folded, narrow or on another tab, the rows stay. A folder's own page keeps its contents.
 
 86. **Done 9 Dec** (db270503b, c14438ae9, 556d35f85): folding is one motion; the tree lines fold with the rows in the same frame. "collapsing and uncollapsing a task with sub tasks looks terrible, and its almost like the skeleton ribs are left
     behind" (the owner, 8 Dec, 23:46, four frames of "haligtree polish", 0/8, in Today, dark). Folding: the subtasks

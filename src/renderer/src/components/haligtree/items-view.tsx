@@ -293,7 +293,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   tier: 'nugget' | 'article'
   /** A folder of Folders: this same list, its rows, groups, keys and the note beside it, holding only what the folder
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
-  inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number }
+  inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number
+    /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
   /** Over the list: a folder's fact line and the folders inside it. */
@@ -977,6 +978,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           </Example>
         ) : all.length && query.trim() ? (
           <Empty found title="Nothing matches">No title here has those words. Escape clears the search.</Empty>
+        ) : inFolder?.aside && !unloaded(all) ? (
+          // Everything is in a folder, and the sidebar beside the page already shows them: words only, no made-up pages.
+          <Empty found title="Nothing outside a folder">Every page, note and gem is in a folder, in the sidebar.</Empty>
         ) : unloaded(all) ? null : (inFolder && inFolder.id !== 'unfiled') || (!opened && noteGroups.length) ? null : (
           // A folder made, even an empty one, is something made here: its own row stands alone above, its "Empty" saying
           // the rest, and the made-up pages go (the owner, 28 Nov: "should placeholder content be still showing now that

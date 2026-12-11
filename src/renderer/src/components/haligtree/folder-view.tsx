@@ -34,12 +34,14 @@ import { dayjs, num } from '../../../../main/dates'
  * the folders inside it first. Recent (its ribbon icon or row) is every page and gem, newest first. A folder shows only
  * what is inside it (folders isolate). What is archived stays in its folder, under "Show archived (N)".
  */
-export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
+export function FoldersView({ focus, note, tab, onTab, onOpen, onPlace, group, onGroup, sideTree }: { focus?: string; /** The page open beside the folder's list (the step's focus, as Writing keeps it). */ note?: string; tab?: string; onTab: (tab: string) => void; /** With `folder`: opened in that folder's page (a subfolder's own row unfolded here). */ onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void
   /** At the top level: one of Writing's groups opened from the sidebar (⌘G's groups, not folders), and the way back out. */
-  group?: string; onGroup?: (id: string | null, reveal?: boolean) => void }): React.JSX.Element {
+  group?: string; onGroup?: (id: string | null, reveal?: boolean) => void
+  /** The sidebar beside the page shows Writing's folders as a tree: the top level then lists only what is in no folder. */
+  sideTree?: boolean }): React.JSX.Element {
   const all = useFolders()
   const top = !focus || focus === 'all' || focus === 'unfiled'
-  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} />
+  return <OneFolder key={top ? TOP : focus} id={top ? TOP : focus} note={note} all={all} tab={tab} onTab={onTab} onOpen={onOpen} onPlace={onPlace} group={top ? group : undefined} onGroup={top ? onGroup : undefined} onlyLoose={top && sideTree} />
 }
 
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */
@@ -63,7 +65,7 @@ export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((
  * where the folder is, its one fact and the folders inside it. Never a list of its own (the user, 19 Nov: "what a
  * downgrade", beside Writing).
  */
-function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void }): React.JSX.Element {
+function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup, onlyLoose }: { id: string; note?: string; all: Folder[]; tab?: string; onTab: (tab: string) => void; onOpen: (type: string, id: string, folder?: string) => void; onPlace: (id: string | null) => void; group?: string; onGroup?: (id: string | null, reveal?: boolean) => void; onlyLoose?: boolean }): React.JSX.Element {
   const items = useLive(() => folders.items(id), null as FolderItem[] | null, [id], undefined, `folders:items:${id}`)
   // "Add words" asked for from the head's actions: the words' editor opens under the path, the caret in it.
   const [writing, setWriting] = useState(false)
@@ -190,10 +192,20 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup 
   // between the two, over the folders, never tucked under them (the owner, 29 Nov: "weird place to put the filter").
   // 16px under the path: in and out, nothing moves. Always there (a folder made here is named in its row, FolderRows),
   // its height gliding as folders come and go.
+  // Writing's top level beside the sidebar's own tree of the same folders (`onlyLoose`): no folder rows, only what is in
+  // no folder; they glide shut as the tree comes on show and open as it goes (the sidebar hidden, folded or narrow). A
+  // folder made while they are shut is named in the sidebar's tree (newFolderHere).
   const rows = on !== 'recent' && (
-    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
+    <AnimatePresence initial={false}>
+      {!onlyLoose && (
+        <motion.div key="folders" data-folder-rows-glide="" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }} className="-mx-7 overflow-clip px-7">
+          <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
-  const box = { id, name, folders: inside.length }
+  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose ? inside.length : 0 }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null
