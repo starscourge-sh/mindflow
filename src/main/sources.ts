@@ -23,6 +23,8 @@ export type SourceItem = {
   attribution: string | null; medium: string | null
   location: string | null; status: string | null; rating: number | null
   at: string; voice: Voice
+  /** The web page it was met on, its address and its own name (a gem reads its capture's): the Sources page groups a site's notes by it. */
+  pageUrl: string | null; pageName: string | null
 }
 /** `last` is the newest note from them, `first` the oldest (or when the page was made, with none). */
 export type SourceSummary = { field: SourceField; name: string; count: number; quotes: number; first: string; last: string; /** A character's work: they show among Characters, never among People. */ work?: string }
@@ -138,11 +140,13 @@ export function registerSources(): void {
   /** Every note that has a who or a where, with what lists need to show it. */
   const everything = (): (SourceItem & { private: number })[] => {
     const rows = [
-      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, attribution, medium, fields, private, captured_at as at from captures
+      ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, attribution, medium, fields, private, captured_at as at, page_url as pageUrl, window_title as pageName from captures
         where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
-      ...db.prepare(`select case when tier = 'deck' then 'nugget' else tier end as type, id, kind, gem_name(title, body) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck from nuggets
+      ...db.prepare(`select case when tier = 'deck' then 'nugget' else tier end as type, id, kind, gem_name(title, body) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck,
+        coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as pageUrl,
+        case when nullif(page_url, '') is not null then page_name else (select window_title from captures c where c.id = nuggets.capture_id and c.page_url is not null) end as pageName from nuggets
         where tier != 'card' and binned_at is null and archived_at is null and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all()
-    ] as { type: string; id: string; kind: string; label: string; attribution: string | null; medium: string | null; fields: string | null; private: number; at: string; deck?: number }[]
+    ] as { type: string; id: string; kind: string; label: string; attribution: string | null; medium: string | null; fields: string | null; private: number; at: string; deck?: number; pageUrl: string | null; pageName: string | null }[]
     return rows.map(({ fields, ...row }) => {
       let kept: Record<string, unknown> = {}
       try {

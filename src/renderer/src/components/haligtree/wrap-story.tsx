@@ -391,7 +391,7 @@ const kindsOf = (f: Facts): Kind[] => {
     met: f.counts.people.all + f.counts.sources.all >= 2,
     // The tag you kept reaching for is the themes countdown's number one; a page of its own only without one.
     tag: !!f.tag && f.tag.n >= 2 && b.themes.length < 2,
-    reading: b.sources.length > 0 || b.finished.length > 0 || f.reads.total > 0,
+    reading: b.sources.length > 0 || b.finished.length > 0 || f.reads.total > 0 || keptSaid(f, b).length > 0,
     themes: b.themes.length >= 2,
     words: b.used.length >= 3,
     pictures: f.pictures.length > 0,
@@ -1193,6 +1193,14 @@ const opening = (f: Facts): WrapPage | null => {
 
 const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : `in ${f.name}`)
 const dayFull = (day: string): string => dayjs(day).format('D MMMM')
+/**
+ * What the span's kept quotes say about where they came from, from what was really kept (main/wrap-book.ts `keptFrom`): the
+ * person most quoted (two or more), and a site whose pages gave more lines than the works you read did (three or more).
+ */
+const keptSaid = (f: Facts, b: WrapBook): string[] => [
+  b.keptFrom.who && b.keptFrom.who.n >= 2 ? `You kept ${plural(b.keptFrom.who.n, 'quote')} from ${b.keptFrom.who.name} ${spanWord(f)}.` : '',
+  b.keptFrom.site && b.keptFrom.site.n >= 3 && b.keptFrom.site.n > b.keptFrom.books ? `${b.keptFrom.site.name} gave you more lines than books did.` : ''
+].filter(Boolean)
 const hourSaid = hourWords
 /**
  * Whole sentences only, never words cut mid-sentence (work list 303: "…but it is bu…"): the sentences from the start
@@ -1584,7 +1592,13 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const { total, finished, left } = f.reads
       // The works you kept lines from as spines on a shelf, the most lines tallest ("Favorite books", the re-reads page).
       const shelf = b.sources.length > 0
-      const more = (b.finished.length > 0 || total > 0) && <div className={`space-y-[1.4em] ${shelf ? 'mt-[0.4em]' : 'my-auto'}`}>
+      const surprise = keptSaid(f, b)
+      const more = (b.finished.length > 0 || total > 0 || surprise.length > 0) && <div className={`space-y-[1.4em] ${shelf ? 'mt-[0.4em]' : 'my-auto'}`}>
+        {/* Where the lines came from, from what was really kept: the person most quoted, and a site that gave more than books did. */}
+        {surprise.length > 0 && <div data-wrap-kept-from>
+          <Label>Where they came from</Label>
+          {surprise.map((line) => <p key={line} className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">{line}</p>)}
+        </div>}
         {b.finished.length > 0 && <div>
           <Label>Books finished {spanWord(f)}</Label>
           {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}

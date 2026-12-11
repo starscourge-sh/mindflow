@@ -63,6 +63,25 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - Waiting on the owner: item 5A (quick capture's frame, about a day), 15a and 15c and 35's second half (cuts), 31, 33's
   point 3, 17, 34, items 1 and 3.
 
+## Helper h7, 11 Dec (sources, likeness, task notes; looked at on a build, light and dark)
+
+- Built and looked at on `out-h7` with a scratch probe (deleted): a note's exact address and the page's name show as a row
+  under its words ("More from this source") and as a chip in a quote's caption, notes and gems; the row says "Open at 1:19"
+  first so the moment is never cut off; "Like this note" says why and wraps in the narrow side panel; a done task with real
+  writing offers "Keep what you wrote as a note" (the notice and a row in the done task's "Task" island), one note named
+  for the task, Undo takes it out; a one-line note is never asked.
+- A task's `linked` list now names a named note by its name (`label(title, body, named)`), not by its first line.
+- Not run on a real browser: the video second (needs "Allow JavaScript from Apple Events" in the browser; Settings now says
+  so under "Keep the words you had picked"), and the oEmbed lookup for the "Who said it" chip (a test stand-in only).
+- The Sources page groups a person's or a site's quotes and notes by the page each was met on (a heading per page; none
+  when the notes share one page or none has one). The Digest's reading card says "You kept N quotes from X" (two or more
+  by one person) and "YouTube gave you more lines than books did" (three or more from one site, more than from works).
+  Counted only from a quote that names its person or keeps its page's address, never guessed from a site's name. The
+  Sources grouping was looked at (a heading per page, same left edge as the rows). The Digest line's text was read from the
+  page ("You kept 3 quotes from Sol Hyde in December.") but the card's LOOK was not: in the QA frames the opening sheet
+  still covered the page, so no one has seen it drawn. Look at the reading card before the next build.
+- The probes were scratch files, deleted; no standing probe was added. Item 55's statistics page line is not built.
+
 ## Helper h1, 10 Dec (quick capture, main process, installer)
 
 - A Services line needs its own name: two lines named alike ("Send to Haligtree" for words and for files) are one to macOS,

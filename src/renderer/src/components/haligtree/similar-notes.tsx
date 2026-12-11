@@ -68,15 +68,15 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
       <Island compact title="Like this note" filled={shown.length > 0}>
         <div className="flex flex-col gap-px py-1">
           {shown.map((one) => (
-            <div key={one.id} data-similar-row={one.id} className="group flex items-center gap-1 rounded-md px-2 py-1 hover:bg-accent/60">
+            <div key={one.id} data-similar-row={one.id} className="group flex items-start gap-1 rounded-md px-2 py-1 hover:bg-accent/60">
               <button type="button" onClick={() => onOpen?.(one.type, one.id)} className="grid min-w-0 flex-1 cursor-pointer text-left">
                 <span className="truncate text-control text-foreground">{one.title || 'New note'}</span>
                 {/* Why it is offered: the words in common, said plainly. */}
-                {one.shared.length > 0 && <span data-similar-why className="truncate text-xs text-muted-foreground">Both say {words.format(one.shared.map((word) => quoted(word, 24)))}</span>}
+                {one.shared.length > 0 && <span data-similar-why className="text-xs text-muted-foreground">Both say {words.format(one.shared.map((word) => quoted(word, 24)))}</span>}
               </button>
               <Tip label="Link it from this note">
                 <button type="button" data-similar-link aria-label={`Link ${quoted(shownName(one.title), 200)}`} onClick={() => link(one)}
-                  className="flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-foreground hover:bg-accent">
+                  className="flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs font-medium text-foreground hover:bg-accent">
                   <AliveIcon icon={LinkIcon} size={13} /> Link
                 </button>
               </Tip>

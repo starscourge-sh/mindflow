@@ -3200,7 +3200,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           {/* Done, with real writing in its notes and no note made of it yet: the same one offer the finish made, still here
               when the notice has gone. Its note is in the task's links once made. */}
           {task.status === 'done' && !task.recurrence && realNotes(task.notes) && !task.linked.some((one) => one.kind !== 'task' && one.title === (task.title.replace(/\s+/g, ' ').trim() || 'Task notes')) && (
-            <Prop icon={FileText} data-keep-notes onClick={() => void keepNotesOffer(task.id).then((offer) => offer?.run())}>Keep what you wrote as a note</Prop>
+            <Prop icon={FileText} onClick={() => void keepNotesOffer(task.id).then((offer) => offer?.run())}>Keep what you wrote as a note</Prop>
           )}
           {/* Closed, not deleted: it waits in the Bin, and comes back with Undo or Restore. */}
           <Prop

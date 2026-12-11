@@ -57,6 +57,8 @@ export type WrapBook = {
   thought: { text: string; passage: string; who: string | null; from: string | null; at: string } | null
   /** Where the lines came from, as a reading list: the work, its author, how many lines kept from it. */
   sources: { title: string; by: string | null; n: number }[]
+  /** Where the quotes kept in the span came from, only from what was really kept: the person most quoted, the site whose pages gave most, and the lines from works (item 55). */
+  keptFrom: { who: { name: string; n: number } | null; site: { name: string; n: number } | null; books: number }
   /** Themes you came back to: tags, with how many notes and gems carried each, most first. */
   themes: { name: string; n: number; /** The notes and gems it is on. */ ids: string[] }[]
   /** The journal: days written, the longest run, the word that came most, its first and last lines. */
@@ -386,8 +388,9 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
     where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
-  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at from nuggets
-    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string }[]
+  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at,
+      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
+    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
   const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
     where g.author = 'user' and n.binned_at is null and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
@@ -445,6 +448,24 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
     works.set(title.toLowerCase(), known)
   }
   const sources = [...works.values()].sort((a, b) => b.n - a.n || a.title.localeCompare(b.title)).slice(0, 8)
+  // Who the span's quotes were by, and which site's pages gave most: counted only from a quote that names its person, or that
+  // keeps its page's address; a quote with neither is counted nowhere (nothing guessed from a site's name).
+  const quotedGems = gems.filter((one) => !one.private && one.tier === 'nugget' && one.kind === 'quote')
+  const tally = (names: (string | null)[]): { name: string; n: number } | null => {
+    const counts = new Map<string, number>()
+    for (const name of names) if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
+    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+    return top ? { name: top[0], n: top[1] } : null
+  }
+  const siteOf = (url: string | null): string | null => {
+    const host = url && /^https?:\/\//.test(url) ? new URL(url).hostname.replace(/^(www|m)\./, '') : ''
+    return !host ? null : /^(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : host === 'vimeo.com' ? 'Vimeo' : host
+  }
+  const keptFrom = {
+    who: tally(quotedGems.map((one) => (one.attribution?.trim() && !/^unattributed$/i.test(one.attribution.trim()) ? one.attribution.trim() : null))),
+    site: tally(quotedGems.map((one) => siteOf(one.url))),
+    books: [...works.values()].reduce((sum, one) => sum + one.n, 0)
+  }
 
   const tagCounts = new Map<string, number>()
   // The notes each tag is on, for a picture of its own (the digest's tag stamp prints one of them).
@@ -549,6 +570,7 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
     lines,
     thought: sparked,
     sources,
+    keptFrom,
     themes,
     journal: {
       days: journalDays.length,

@@ -4886,7 +4886,7 @@ export function registerHaligtree(): void {
     // What the task is about, linked from gems and articles: shown as a
     // checklist on it, and the material comes up first when you open it.
     const linked = db.prepare(`select n.id, n.tier, n.kind, n.title from task_links l join nuggets n on n.id = l.item_id where l.task_id = ?
-      union all select c.id, 'capture', c.kind, label(c.title, c.body) from task_links l join captures c on c.id = l.item_id where l.task_id = ?
+      union all select c.id, 'capture', c.kind, label(c.title, c.body, c.named) from task_links l join captures c on c.id = l.item_id where l.task_id = ?
       union all select t.id, 'task', 'task', t.title from tasks t where t.origin_capture_id = ? and t.status != 'dropped'`).all(id, id, id)
     return { ...row, notes: JSON.parse((row.notes as string) ?? 'null'), done, linked }
   })

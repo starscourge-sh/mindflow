@@ -1180,7 +1180,7 @@ the continuity pass, Wrapped, the Feed's insights.
 **Any agent** (clear and self-contained, checked against `playbook/handbook/3-check.md`): the part 3,
 4 and 5 ideas once the owner gives the go; the small fixes.
 
-## Helper h7, 11 Dec (sources and likeness; built, typechecked, NOT yet looked at on a build)
+## Helper h7, 11 Dec (sources and likeness; built, typechecked, looked at on a build in light and dark on 11 Dec)
 
 - 48 built: a done task whose notes hold real writing (src/main/task-notes.ts: over 160 letters, or 3 lines with words, or a picture, link, table or drawing) is offered "Keep what you wrote as a note" on the finish notice (tick, the details, "End, and the task is done") and as a row in the done task's details. One click makes a note named for the task (in its project's linked folder, saying which task it came from), the task links to it, Undo takes it out. A routine or a line of notes is never asked.
 - 51 mostly built: a note's exact address and the page's own name now show wherever its source shows (a row in "More from this source", a chip in a quote's caption, for notes and gems, light and dark to be read). Gems read their capture's address, or the reader's own link in their words (backfilled once); imported bookmarks keep their address (backfilled once). NOT built: "More from this source" grouped by page with the site as the wider group (the Sources page lists notes flat).
@@ -1190,3 +1190,5 @@ the continuity pass, Wrapped, the Feed's insights.
 - 55 half built: the "Who said it" chip now works for YouTube and Vimeo (their oEmbed answer: channel and title; Who = channel, Where from = the video's title). NOT built: the Digest and statistics lines ("You kept 4 quotes from Sol Hyde this month"); the Digest is mid-pass and a new page needs frames against its references.
 - 66 built: with the words you had picked kept, the saved address ends `#:~:text=…` (first and last five words for a long pick); not on a video or a page whose address already has its own `#`.
 - 102 built: Hal AI's tag picks are kept only when the note's words or source hold the tag, or the nearest notes carry it; its prompt now says no broad tag and none about the work the words came from; else the nearest notes' tags, else none.
+
+- h7, second pass (11 Dec): looked at in light and dark. Fixed from the frames: the page row cut the moment off (now "Open at 1:19 · address"), "Like this note" cut its reason in the side panel (now wraps), the done task's link showed the note's first line (now its name). Built: 51's grouping on the Sources page (a heading per page, looked at), 55's Digest line on the reading card (text read; the card's look NOT seen), the Settings sentence about "Allow JavaScript from Apple Events". Still not built: 55's statistics line.

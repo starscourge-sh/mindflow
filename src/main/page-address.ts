@@ -126,3 +126,12 @@ export const nameInWords = (words: string): string => {
   const hit = /\[((?:\\.|[^\]\\])+)\]\(haligtree:\/\/article\?href=/.exec(words)
   return hit ? hit[1].replace(/\\(.)/g, '$1').trim().slice(0, 300) : ''
 }
+
+/** One page whatever the moment or sentence in it: the address without its text fragment, its video time or its tracking, to group notes by. */
+export const pageKey = (url: string): string => {
+  const at = parse(url)
+  if (!at) return url
+  at.hash = ''
+  for (const drop of ['t', 'start', 'si', 'feature', 'utm_source', 'utm_medium', 'utm_campaign', 'ref']) at.searchParams.delete(drop)
+  return readable(at.toString())
+}

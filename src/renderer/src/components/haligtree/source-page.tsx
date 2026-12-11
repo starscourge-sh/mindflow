@@ -45,7 +45,7 @@ import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { quoted } from '../../../../main/clip'
-import { clock, momentIn, readable } from '../../../../main/page-address'
+import { clock, momentIn, pageKey, readable } from '../../../../main/page-address'
 
 type PdfIn = ReturnType<typeof pdfIn>
 
@@ -97,7 +97,7 @@ function PageRow({ page }: { page: PageIn }): React.JSX.Element {
       <Link2 className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
       <span className="grid min-w-0">
         <span className="truncate font-medium text-foreground">{page.name || readable(page.url)}</span>
-        <span className="truncate text-control text-muted-foreground">{page.name ? `${readable(page.url)} · ` : ''}Open the page it came from{place ? `, ${place}` : ''}</span>
+        <span className="truncate text-control text-muted-foreground">Open {place || 'the page it came from'}{page.name ? ` · ${readable(page.url)}` : ''}</span>
       </span>
     </button>
   )
@@ -108,7 +108,7 @@ function PageChip({ page }: { page: PageIn }): React.JSX.Element {
   const place = placeOf(page.url)
   return (
     <button type="button" data-open-page={page.url} onClick={() => openPage(page.url)} title={`${readable(page.url)}. Opens the page it came from${place ? `, ${place}` : ''}`}
-      className="flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      className="-ml-3 flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
       <ArrowUpRight className="size-3.5 shrink-0" />
       <span className="truncate">{page.name || readable(page.url)}{place ? ` · ${place.replace(/^at /, '')}` : ''}</span>
     </button>
@@ -790,6 +790,21 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   const NoteKind = kindOf('note')
   const open = (item: SourceItem): void => (chime('open'), onOpen(item.type, item.id))
   const yours = [...voices.understood, ...voices.mine]
+  // A site's notes grouped by the page each was met on (the thread, the video), the site being the page you are on; notes with
+  // no page first, unnamed. Not grouped when no note has a page, or all share one: a single heading says nothing (item 51).
+  const byPage = <E,>(list: SourceItem[], entry: (item: SourceItem) => E): [string, E[]][] => {
+    const pages = new Map<string, { title: string; rows: E[] }>()
+    const loose: E[] = []
+    for (const item of list) {
+      if (!item.pageUrl) { loose.push(entry(item)); continue }
+      const key = pageKey(item.pageUrl)
+      const known = pages.get(key) ?? { title: item.pageName?.trim() || key, rows: [] }
+      known.rows.push(entry(item))
+      pages.set(key, known)
+    }
+    if (pages.size < 2 && !(pages.size === 1 && loose.length)) return [['', [...loose, ...[...pages.values()].flatMap((one) => one.rows)]]]
+    return [...(loose.length ? [['', loose] as [string, E[]]] : []), ...[...pages.values()].map((one) => [one.title, one.rows] as [string, E[]])]
+  }
   const first = page?.items.reduce<SourceItem | null>((oldest, one) => (!oldest || one.at < oldest.at ? one : oldest), null)
   const linked = page ? [...page.tags, ...page.links, ...near] : []
   const said = {
@@ -852,7 +867,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         {page && (
           <div data-source-islands className="mx-3 mt-8">
             {box('words', said.words, <QuoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: QuoteKind.tint }} />,
-              <NoteList groups={[['', theirs.map((item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))]]} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
+              <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
             {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
             {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
               <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: one.title, tags: [], icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
@@ -861,7 +876,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
               <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: one.title, tags: [], icon: signOf(one.type, one.kind), tint: kindOf(one.kind).tint, menu: [{ label: 'Open', run: () => (chime('open'), onOpen(one.type, one.id)) }] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
-              <NoteList groups={[['', mine.map((item) => ({ ...entryOf(item), menu: menu(item) }))]]} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
+              <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
             {box('thoughts', said.thoughts, <PenLine aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <Thoughts key={`t:${field}:${name}`} field={field} name={name} page={page} />, 1, true)}
             {box('connects', said.connects, <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
