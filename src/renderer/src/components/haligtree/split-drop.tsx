@@ -74,7 +74,7 @@ const START = 8
 const MANY: Record<string, string> = { nugget: 'gems', article: 'pages', question: 'questions', task: 'tasks', card: 'cards' }
 
 /** What can be carried from where the pointer went down, or null for anything else. */
-function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Carried; column: boolean; edgeOnly?: boolean; /** Several picked, carried by the one in hand: only sidebar places take them, never a split. */ many?: number } | null {
+function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Carried; column: boolean; edgeOnly?: boolean; /** No list drags it (a note under a folder in the sidebar: the folder's row refuses a press inside it, lib/own-press.ts): the card is carried from the first move, over places or not. */ solo?: boolean; /** Several picked, carried by the one in hand: only sidebar places take them, never a split. */ many?: number } | null {
   if (!(target instanceof Element)) return null
   if (target.closest('input, textarea, select, [data-no-split], [role="menu"], [role="separator"]')) return null
   const tab = target.closest<HTMLElement>('[data-tab]')
@@ -90,7 +90,13 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   if (target.closest('[contenteditable="true"]')) return null
   const own = target.closest<HTMLElement>('[data-drag-open]')
   // One in a list of your own order (a pin in the sidebar) moves there first, as a list row does.
-  if (own) return { node: own, carried: { open: own.dataset.dragOpen, title: titleOf(own), kind: own.dataset.dragKind }, column: !!own.closest('[data-sortable-id]') }
+  if (own) {
+    // The list that holds it drags it, unless the press is inside a part of its row with presses of its own (`data-own-press`):
+    // then nothing else carries it, and it was carried only while over a place, its card coming and going between them.
+    const row = own.closest('[data-sortable-id]')
+    const solo = !!row && !!own.closest('[data-own-press]') && row.contains(own.closest('[data-own-press]'))
+    return { node: own, carried: { open: own.dataset.dragOpen, title: titleOf(own), kind: own.dataset.dragKind }, column: !!row, ...(solo ? { solo } : {}) }
+  }
   const listed = target.closest<HTMLElement>('[data-pane] [data-row][data-id]')
   const pane = listed?.closest('[data-pane]')?.getAttribute('data-pane')
   if (!listed || !pane || listed.closest('[data-group-row]')) return null
@@ -712,7 +718,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (down.source.carried.open && !down.source.carried.open.startsWith('task:')) document.documentElement.dataset.splitPin = ''
       document.getSelection()?.removeAllRanges()
       // A list row in your own order already sounded its lift; anything else lifts now.
-      if ((!down.source.column || down.source.edgeOnly) && !tabbed) chime('lift')
+      if ((!down.source.column || down.source.edgeOnly || down.source.solo) && !tabbed) chime('lift')
       // The card starts where the thing was, held by the spot taken hold of, not flying in from the corner.
       const from = down.source.node.getBoundingClientRect()
       grab = { x: Math.max(-34, Math.min(34, (down.x - (from.left + from.width / 2)) * 0.5)), y: Math.max(-14, Math.min(14, down.y - (from.top + from.height / 2))) }
@@ -804,8 +810,17 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // inner half put both away.
         const overCard = active && shown.some((zone) => px >= zone.reach.left && px <= zone.reach.right && event.clientY >= zone.top && event.clientY <= zone.top + zone.height)
         const back = !elsewhere && !overSide && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
-        if (active && back) return hide()
-        if (!active && !edge) return
+        // Carried by nothing else (`solo`): back over the list, only the places go; the card stays in the hand, and the
+        // split's cards are asked for again at the next edge.
+        if (active && back && !down.source.solo) return hide()
+        if (active && back && (shown.length || over)) {
+          down.cardsAsked = false
+          shown = []
+          over = null
+          setZones([])
+          setHot(null)
+        }
+        if (!active && !edge && !down.source.solo) return
       }
       if (active) return follow(event.clientX, event.clientY)
       begin(event.clientX, event.clientY)
