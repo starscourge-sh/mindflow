@@ -7,6 +7,7 @@ import { useHere } from '@/lib/split'
 import { menuOpen } from '@/lib/menu-keys'
 import { Empty, SectionHead, Tip, VirtualList, ask, askSure, typing } from '../ui'
 import { Branches } from '../branches'
+import { useSideways } from '../display'
 import { RowMenu } from '../row-menu'
 import { num, plural } from '../../../../../main/dates'
 import { quoted } from '../../../../../main/clip'
@@ -42,6 +43,8 @@ function Row({ on, icon: Icon, label, count, onPick, tip, ...rest }: { on: boole
 /** The filter list inside the page: All, Want to Read, Finished, Books, PDFs, then My Collections hung off a trunk, folding. */
 function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; collections: Collection[]; filter: string; onFilter: (id: string) => void }): React.JSX.Element {
   const [open, setOpen] = useState(true)
+  // Narrow, the list is one row that scrolls along: faded where there is more past the edge, the chosen way kept in view.
+  const row = useSideways()
   const count = (id: string): number => books.filter((one) => matches(one, id)).length
   const make = async (): Promise<void> => {
     const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
@@ -49,7 +52,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
     if (id) onFilter(`c:${id}`)
   }
   return (
-    <nav data-reading-filters aria-label="Your books" className="reading-filter">
+    <nav ref={row.ref} style={row.style} data-reading-filters aria-label="Your books" className="reading-filter">
       {FILTERS.map((one) => <Row key={one.id} on={filter === one.id} icon={one.icon} label={one.label} count={count(one.id)} onPick={() => (chime('tap'), onFilter(one.id))} data-reading-filter={one.id} />)}
       <div className="mt-3 flex h-7 items-center gap-1 pr-0.5 pl-1" data-reading-collections-head>
         <button type="button" aria-expanded={open} data-reading-fold onClick={() => (chime(open ? 'fold' : 'open'), setOpen(!open))}

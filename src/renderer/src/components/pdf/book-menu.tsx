@@ -55,7 +55,7 @@ export function bookMenu(one: Book, { details, put, held, shelf }: { details?: (
   const there = at && at > 1
   return [
     { label: one.ribbon ? `Continue at your ribbon, p. ${labelFor(one.src, one.ribbon)}` : there ? `Continue at p. ${labelFor(one.src, at)}` : "Open", keys: "↵", run: () => (chime("open"), openPdf(one.src, one.name, at)) },
-    { island: "Open", rows: [
+    { island: "Open another way", rows: [
       // An EPUB keeps its place by its words, never a page number: page 1 would not move it, so it is not offered.
       !!there && !isEpub(one.src) && { label: "Start from the beginning", run: () => (chime("open"), openPdf(one.src, one.name, 1)) },
       canSplit() && { label: "Open over the page", keys: "⇧⌥-click", run: () => openOver("pdf", focus, document.querySelector(`[data-id="${CSS.escape(one.src)}"]`), at ? String(at) : undefined) },

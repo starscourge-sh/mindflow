@@ -1,13 +1,21 @@
 /* The Books page. Colours are the theme's own tokens, corners are the app's radius scaled, and every move is the one curve. */
 
-/* The room: the shelf's side at the left, the picked book's panel docked at the right, one scroll each. */
-.reading-room {
+/* The frame is the container the page's width is read from (a container cannot be styled by its own queries, so the room sits inside it). */
+.reading-frame {
   display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
   container-name: reading;
+}
+/* The room: the shelf's side at the left, the picked book's panel docked at the right, one scroll each. */
+.reading-room {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 .reading-side {
   flex: 1;
@@ -57,31 +65,14 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   overscroll-behavior: contain;
 }
 
-/* Narrow (a phone's width, a pane beside another): one column, one scroll; the panel follows the shelf. */
-@container reading (max-width: 40rem) {
-  .reading-room {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .reading-side {
-    flex: none;
-    overflow: visible;
-  }
-  .reading-column {
-    padding-bottom: 1.5rem;
-  }
+/* Narrow (a phone's width, a pane beside another): the shelf keeps the whole width and its one scroll, and the panel slides over it from the right instead of squeezing it. Its inside keeps its width. */
+@container reading (max-width: 48rem) {
   .reading-panel-slot {
-    width: auto !important;
-    height: auto !important;
-  }
-  .reading-panel {
-    width: auto;
-    height: auto;
-    border-top: 1px solid var(--tt-border-color);
-    border-left: none;
-  }
-  .reading-panel-scroll {
-    overflow: visible;
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 2;
+    max-width: 100%;
+    box-shadow: -12px 0 24px -16px color-mix(in oklab, var(--foreground) 40%, transparent);
   }
 }
 
@@ -237,7 +228,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 /* The grid of covers. The Home rows draw one line of it and no more (the page counts how many fit): the rest are one press away on All. */
 .reading-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 1.75rem 1.25rem;
   min-width: 0;
   padding-top: 0.5rem;
@@ -343,8 +334,10 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   gap: 0.125rem;
 }
 @container reading (max-width: 46rem) {
+  /* Stretch, not start: a column that starts its items gives each its own content's width, and one long row of filters then sets the width of the covers. */
   .reading-all {
     flex-direction: column;
+    align-items: stretch;
     gap: 1rem;
   }
   /* One row that scrolls along: the five ways to look, then the collections as more of the same. */
@@ -357,7 +350,9 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
     gap: 0.25rem;
     overflow-x: auto;
     padding-bottom: 0.25rem;
+    scrollbar-width: none;
   }
+  .reading-filter::-webkit-scrollbar { display: none; }
   .reading-filter > *, .reading-filter [data-reading-filter] { flex: none; width: auto !important; }
   .reading-filter [data-reading-filter] { padding-inline: 0.75rem; }
   .reading-filter [data-reading-fold] { display: none; }

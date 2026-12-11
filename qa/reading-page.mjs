@@ -98,6 +98,30 @@ try {
   check('G then ; goes to Books from anywhere', await waitFor(onPage))
   check('the page remembers the tab it was left on', (await tabNow()) === 'All', await tabNow())
 
+  // 7. A narrow window (a small laptop, a pane beside another): the page holds its width instead of running off the right
+  // edge, covers stay a sensible size, and a picked book's panel opens over the covers, inside the window.
+  await c.size(600, 780)
+  await wait(700)
+  const room = () => h.evaluate(() => {
+    const side = document.querySelector('.reading-side')
+    const cover = document.querySelector('[data-reading-book] .reading-cover')?.getBoundingClientRect()
+    return { across: side ? side.scrollWidth - side.clientWidth : -1, cover: cover ? Math.round(cover.width) : 0, iw: innerWidth }
+  })
+  for (const tab of ['All', 'Shelf', 'Home']) {
+    await h.locator('[data-chips="reading"] [role="tab"]', { hasText: tab }).click()
+    await wait(700)
+    const now = await room()
+    check(`narrow, the ${tab} tab does not scroll sideways`, now.across <= 1, JSON.stringify(now))
+    if (tab === 'All') check('narrow, covers are not huge (under 200px wide)', now.cover > 0 && now.cover < 200, JSON.stringify(now))
+  }
+  await h.locator('[data-chips="reading"] [role="tab"]', { hasText: 'All' }).click()
+  await wait(700)
+  await h.locator('[data-reading-book]').first().click()
+  await waitFor(() => h.locator('[data-reading-panel]').count().then((n) => n === 1))
+  await wait(500)
+  const over = await h.evaluate(() => { const p = document.querySelector('[data-reading-panel]')?.getBoundingClientRect(); return p ? { left: Math.round(p.left), right: Math.round(p.right), iw: innerWidth } : null })
+  check('narrow, the panel opens inside the window, over the covers', !!over && over.left >= 0 && over.right <= over.iw + 1, JSON.stringify(over))
+
   const errors = c.errors.filter((e) => !/ResizeObserver|net::ERR|favicon/i.test(e))
   check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally {

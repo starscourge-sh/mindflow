@@ -113,6 +113,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
       search={books.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by title or author" onChange={(next) => (setQuery(next), next && tab !== 'all' && setTab('all'))} onDone={() => undefined} />}
       main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
       <BookMenuContext.Provider value={menu}>
+      <div className="reading-frame">
       <div className="reading-room" data-reading-page>
         <div data-page-scroll="" className="reading-side">
           <div className="reading-column">{body}</div>
@@ -124,6 +125,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
             </motion.div>
           ) : null}
         </AnimatePresence>
+      </div>
       </div>
       </BookMenuContext.Provider>
     </Page>
