@@ -11,6 +11,7 @@ import { readTheDays } from './day-moods'
 import { dayKey } from './dates'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
+import type { SandboxLay } from './reading-store'
 
 /**
  * The sandbox: someone else's book, full of examples, kept apart from
@@ -466,6 +467,7 @@ export function registerSandbox(): void {
   // seeding again over it made two of everything (two of Dune's goal cards on
   // the desktop): the sandbox is cleared and set out again instead.
   handle('local-library', () => localLibrary())
+  handle('reading', (lay: SandboxLay[]) => layReading(lay))
 
   handle('seed:claim', () => {
     if (!SANDBOX || setting('sandboxSeededOn')) return 'seeded'
@@ -645,6 +647,50 @@ const LOCAL_PAINTINGS: [file: string, name: string][] = [
   ['Leonardo_da_Vinci_-_Portrait_of_a_Musician_-_Pinacoteca_Ambrosiana.jpg', 'Leonardo da Vinci, Portrait of a Musician.jpg'],
   ['Leonardo_da_Vinci_-_Saint_John_the_Baptist_C2RMF_retouched.jpg', 'Leonardo da Vinci, Saint John the Baptist.jpg']
 ]
+
+/**
+ * The sandbox's reading shelf (src/renderer/src/lib/sandbox-reading.ts made the files and put them in Files): what each
+ * says it is (title, author, cover, where the person is in it, how long ago they read it) and what the person keeps about it
+ * (genre, year, original title, collections, a want-to-read mark). Only the sandbox ever lays this.
+ */
+async function layReading(lay: SandboxLay[]): Promise<number> {
+  if (!SANDBOX || !Array.isArray(lay)) return 0
+  // Asked for here, as media and pictures are: the reader's own module is not loaded by this one at start.
+  const { assetsDir } = await import('./pictures')
+  const { reading } = await import('./reading-shelf')
+  const db = database()
+  const keeping = reading()
+  const collections = new Map<string, string>()
+  let laid = 0
+  for (const one of lay) {
+    const hash = /assets\/([a-f0-9]{64})\.(?:pdf|epub)$/.exec(String(one?.src))?.[1]
+    if (!hash) continue
+    db.prepare('insert or replace into pdf_titles (src, title) values (?, ?)').run(one.src, one.title)
+    // Its cover kept as the reader keeps one, beside the file; a book with none is a row with no file, drawn as a bound book.
+    const file = one.cover ? `${hash}.cover.jpg` : ''
+    if (one.cover) await writeFile(join(assetsDir(), file), one.cover)
+    db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(one.src, file, one.author, one.pages)
+    if (one.page) {
+      db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, one.page, one.pages, new Date(Date.now() - (one.ago ?? 0) * 86_400_000).toISOString())
+      // Read a little most days for a fortnight before, so a pace is there for the books still in hand.
+      for (const back of [12, 8, 5, 2, 0])
+        db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(new Date(Date.now() - ((one.ago ?? 0) + back) * 86_400_000)), Math.max(1, Math.round(one.page * (1 - back / 16))))
+    }
+    if (one.want) keeping.setStatus(one.src, 'want')
+    keeping.setGenre(one.src, one.genre)
+    keeping.setDetails(one.src, { year: one.year, originalTitle: one.originalTitle })
+    if (one.spine !== undefined) keeping.setSpine(one.src, one.spine ?? '')
+    for (const name of one.collections) {
+      const id = collections.get(name) ?? keeping.createCollection(name)
+      if (!id) continue
+      collections.set(name, id)
+      keeping.addToCollection(id, one.src)
+    }
+    laid++
+  }
+  if (laid) changed()
+  return laid
+}
 
 /** How many pages a PDF says it has: the largest count in its page tree, or none when it is packed too tightly to read. */
 async function pageCount(path: string): Promise<number | null> {

@@ -1,3 +1,4 @@
+import { layReadingShelf } from './sandbox-reading'
 import type { JSONContent } from '@tiptap/core'
 import { EXAMPLES, starters } from '@/lib/welcome-box'
 import { flowTask, flowWords } from '@/components/haligtree/welcome-flow'
@@ -2553,6 +2554,8 @@ The idea is old and simple. You copy out what is worth keeping, under a heading,
 
   // On a developer's own Mac, a few of their books and paintings as well; never in a packaged app.
   await call('sandbox:local-library')
+  // The reading shelf of the Books page: twelve public-domain books, with their covers, statuses, genres and two collections.
+  await layReadingShelf()
 
   // Opened lately, a little ahead of the rest: three notes with pictures, so Home's "Jump back in" leans to them
   // without being only pictures. Then this morning's two, so Home's first tiles are the Matrix piece and the card it grew from.

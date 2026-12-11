@@ -299,3 +299,28 @@ Characters, each from an edition of their own book:
                             and kept lossless. Bulbasaur and Sonic are characters in copyright: they are the owner's pictures, put in
                             the example book at the owner's ask (7 Dec, "spruce things up with stickers") and must be swapped for
                             drawn or public-domain art before Haligtree is sold.
+
+The Books page's twelve books (sandbox only, 11 Dec 2026; src/renderer/src/lib/sandbox-reading.ts, sandbox-reading-text.ts).
+  Covers: books/<name>.jpg, scans from Wikimedia Commons, each tagged public domain there, resized to 420px wide
+  (297px for Zarathustra, the size of the only scan) and saved as JPEG. Fetched through Special:FilePath on 11 Dec 2026.
+  dracula.jpg               Dracula, Archibald Constable, 1897 first edition cover. File: Dracula1st.jpeg. PD (published before 1931).
+  study-in-scarlet.jpg      A Study in Scarlet, Beeton's Christmas Annual, 1887 cover. File: A Study in Scarlet from Beeton's
+                            Christmas Annual 1887.jpg. PD (published before 1931).
+  leaves-of-grass.jpg       Leaves of Grass, 1855 first edition cover. File: Leaves of Grass (1855) cover.jpg. PD (published before 1931).
+  wizard-of-oz.jpg          The Wonderful Wizard of Oz, 1900 first edition cover, W. W. Denslow. File: The Wonderful Wizard of Oz first
+                            edition cover.jpg. PD (published before 1931).
+  frankenstein.jpg          Frankenstein, 1818 first edition, title page of volume I. File: Frankenstein 1818 edition title page.jpg.
+                            PD (published before 1931).
+  pride-and-prejudice.jpg   Pride and Prejudice, 1813 first edition, title page of volume I (a facsimile's photograph). File: Pride and
+                            Prejudice.jpg. PD on Commons (published before 1931).
+  moby-dick.jpg             Moby-Dick, 1851 first American edition, title page. File: Moby-Dick FE title page.jpg. PD (published before 1931).
+  great-gatsby.jpg          The Great Gatsby, 1925 first edition dust jacket, Francis Cugat. File: The Great Gatsby Cover 1925
+                            Retouched.jpg. PD in the US since 1 Jan 2021 (published 1925). Check again before selling outside the US.
+  alice.jpg                 Alice's Adventures in Wonderland, 1865 cover. File: Alice's Adventures in Wonderland cover (1865).jpg. PD.
+  communist-manifesto.jpg   Manifest der Kommunistischen Partei, London, 1848 first edition cover. File: Communist-manifesto.png. PD.
+  zarathustra.jpg           Also sprach Zarathustra, 1883 edition cover. File: Also sprach Zarathustra (1883).png. PD.
+  Meditations has no cover on purpose: it shows how the Books page draws a plain spine for a book with none.
+  Words: the opening pages of each, from Project Gutenberg (public domain in the US; the Project Gutenberg licence
+  header is not part of the text kept): Dracula 345, A Study in Scarlet 244, Leaves of Grass 1322, The Wonderful Wizard of Oz 55,
+  Frankenstein 84, Pride and Prejudice 1342, Moby-Dick 2701, The Great Gatsby 64317, Alice's Adventures in Wonderland 11,
+  The Communist Manifesto 61, Thus Spoke Zarathustra 1998 (Thomas Common's translation), Meditations 2680 (George Long's translation).
