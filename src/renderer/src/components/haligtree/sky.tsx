@@ -78,7 +78,7 @@ export function DaySky({ day, className = '' }: { day: string; className?: strin
               <Tip key={sky} label={on && kept?.own ? `Yours: ${SKY_WORD[sky]}. Click to take it back` : on ? `A capture kept it ${SKY_WORD[sky]}. Click to set it yourself` : `Set it yourself: ${SKY_WORD[sky]}`}>
                 <button type="button" role="radio" aria-checked={on} aria-label={SKY_WORD[sky]} data-sky-step={sky}
                   onClick={() => set(on && kept?.own ? null : sky)}
-                  className="grid size-7 cursor-pointer place-items-center rounded-full transition-[transform,opacity] duration-150 active:scale-90">
+                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-[transform,opacity] duration-150 active:scale-90">
                   <span className="block transition-[transform,opacity] duration-200" style={{ opacity: on ? 1 : 0.4, transform: `scale(${on ? 1.2 : 0.9})` }}><SkyMark sky={sky} size={18} /></span>
                 </button>
               </Tip>
@@ -94,7 +94,7 @@ export function DaySky({ day, className = '' }: { day: string; className?: strin
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span>Written in {place}</span>
           <Tip label="Forget the place">
-            <button type="button" aria-label="Forget the place" onClick={() => (chime('off'), void call('place:clear', day))} className="grid size-5 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X aria-hidden className="size-3" /></button>
+            <button type="button" aria-label="Forget the place" onClick={() => (chime('off'), void call('place:clear', day))} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X aria-hidden className="size-3" /></button>
           </Tip>
         </div>
       )}

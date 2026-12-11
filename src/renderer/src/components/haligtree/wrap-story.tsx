@@ -1885,7 +1885,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             {a.lastYear && <div data-wrap-last-year>
               <Label>This time last year</Label>
               <p className="m-0 mt-[0.4em] text-pretty" style={ROLE.body}>
-                {a.lastYear.then.perWeek} {a.lastYear.then.perWeek === 1 ? 'day' : 'days'} a week then, {a.lastYear.now.perWeek} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
+                {plural(a.lastYear.then.perWeek, 'day')} a week then, {num(a.lastYear.now.perWeek)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
               </p>
               <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
             </div>}

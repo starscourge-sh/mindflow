@@ -151,6 +151,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Two notes made one (a capture's “Where it goes”): the same mark its row in the details wears.
   [/^merge into/i, Merge],
   [/^clear (row|column) contents$/i, Eraser],
+  // A done task's long notes kept as a note of their own (tasks-view.tsx).
+  [/^keep what you wrote as a note$/i, NotebookText],
   // A person made a character of a work, or a character a real person again (avatar.tsx).
   [/^make a character of a work/i, BookOpen],
   [/^change the work/i, BookOpen],
