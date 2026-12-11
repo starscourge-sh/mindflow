@@ -78,6 +78,7 @@ import { tasksSaid } from '../../main/day-lines'
 import { useSelectAll } from './lib/select-all'
 import { listInFront, useListScope } from './lib/list-front'
 import { usePicking } from './lib/pick-range'
+import { TipText } from '@/components/ui/kbd'
 import { PickDays } from './components/haligtree/late-tasks'
 import { binItem, moveToBin } from './lib/to-bin'
 import TrashIcon from './components/ui/trash-icon'
@@ -3531,7 +3532,7 @@ function ReadFrom({ tip, children }: { tip: string; children: React.ReactElement
   return (
     <Tooltip open={tip ? undefined : false}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className="max-w-xs">{tip}</TooltipContent>
+      <TooltipContent className="max-w-xs"><TipText text={tip} /></TooltipContent>
     </Tooltip>
   )
 }

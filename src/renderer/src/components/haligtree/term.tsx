@@ -7,6 +7,7 @@ import { WORDS, word, wordFor } from '@/lib/words'
 import { Lead } from './lead'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
+import { TipText } from '@/components/ui/kbd'
 
 /** The note listing every word, from ⌘K: not a word of its own. */
 export const ALL_WORDS = 'words'
@@ -48,7 +49,7 @@ export function Term({ children }: { children: ReactNode }): React.JSX.Element {
           {children}
         </span>
       </TooltipTrigger>
-      <TooltipContent>{found.line}</TooltipContent>
+      <TooltipContent><TipText text={found.line} /></TooltipContent>
     </Tooltip>
   )
 }
@@ -77,7 +78,7 @@ export function TermInfo({ text }: { text: string }): React.JSX.Element | null {
           <Info aria-hidden className="size-3.5" strokeWidth={1.75} />
         </button>
       </TooltipTrigger>
-      <TooltipContent>{found.line}</TooltipContent>
+      <TooltipContent><TipText text={found.line} /></TooltipContent>
     </Tooltip>
   )
 }
