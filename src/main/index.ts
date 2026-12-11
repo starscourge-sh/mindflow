@@ -152,6 +152,7 @@ import { registerOffers } from './offers'
 import { allPlaces, sunToday } from './sun'
 import { registerJournal } from './journal'
 import { registerPdfHighlights } from './pdf-highlights'
+import { registerReadingShelf } from './reading-shelf'
 import { kindByEnd, pdfsToFind } from './find-files'
 import { addMedia, keptSmaller, keptWhole, turnedCopy } from './media'
 import { addSaid } from './media-words'
@@ -5980,6 +5981,7 @@ app.whenReady().then(() => {
   ipcMain.handle('haligtree:sun:places', () => allPlaces().map(({ zone, city }) => ({ zone, city })))
   registerJournal()
   registerPdfHighlights()
+  registerReadingShelf()
   registerSandbox()
   atLogin()
   registerHome()

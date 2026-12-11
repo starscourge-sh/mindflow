@@ -207,7 +207,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     const wipe = (table: string, where = ''): void => void (has(db, table) && (gone += Number(db.prepare(`delete from ${table}${where ? ` where ${where}` : ''}`).run().changes)))
     for (const table of ['pdf_highlights', 'ribbons', 'pdf_reading', 'pdf_days']) wipe(table)
     for (const src of plan.gone) {
-      for (const table of ['pdf_covers', 'pdf_titles', 'media_added', 'pdf_downloads', 'media_how']) if (has(db, table)) db.prepare(`delete from ${table} where src = ?`).run(src)
+      for (const table of ['pdf_covers', 'pdf_titles', 'media_added', 'pdf_downloads', 'media_how', 'reading_kept', 'reading_collection_books']) if (has(db, table)) db.prepare(`delete from ${table} where src = ?`).run(src)
       gone++
     }
     for (const one of STATS) wipe(one.table, one.where)

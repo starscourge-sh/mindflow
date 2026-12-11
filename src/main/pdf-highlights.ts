@@ -13,8 +13,11 @@ import { ask } from './reader'
 import { PDF_TITLES as TITLES, fileLink } from './find-files'
 import { HUES } from './books'
 import { epubFacts } from './doc-imports'
+import type { LibraryRow } from './reading-words'
 
 export { fileLink }
+
+const localDay = (): string => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` }
 
 type Inline = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Inline[] }
 
@@ -112,7 +115,6 @@ export function registerPdfHighlights(): void {
   db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
   // An EPUB's place, exactly: the CFI of the first words on screen (its `page` is the book's counted page, for progress).
   if (!(db.prepare('pragma table_info(pdf_reading)').all() as { name: string }[]).some((one) => one.name === 'cfi')) db.exec('alter table pdf_reading add column cfi text')
-  const localDay = (): string => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}` }
   ipcMain.handle('haligtree:pdf:place', (_event, src: unknown) =>
     db.prepare('select page, pages, read_at as readAt, cfi from pdf_reading where src = ?').get(String(src)) ?? null)
   ipcMain.handle('haligtree:pdf:read', (_event, src: unknown, page: unknown, pages: unknown, cfi: unknown) => {
@@ -197,26 +199,7 @@ export function registerPdfHighlights(): void {
   // The library: every PDF kept, once each, with what its card and inspector say: title, author,
   // pages, where you are, when you last read it, how many highlights and how many notes hold it.
   // Every PDF is found by reading each note that holds a file: on the reading thread, never main (300 ms of a big book).
-  ipcMain.handle('haligtree:pdf:library', async () => {
-    const pdfs = await ask('pdfs', [bookStamp()])
-    const reading = new Map((db.prepare('select src, page, pages, read_at as readAt from pdf_reading').all() as { src: string; page: number; pages: number; readAt: string }[]).map((one) => [one.src, one]))
-    const marks = new Map((db.prepare('select src, count(*) as n, count(gem_id) as gems from pdf_highlights group by src').all() as { src: string; n: number; gems: number }[]).map((one) => [one.src, one]))
-    // How big the file is, read from the store: none when the file has gone.
-    const bytes = (src: string): number | null => {
-      const file = /assets\/([^/]+\.(?:pdf|epub))$/i.exec(src)?.[1]
-      try { return file ? statSync(join(assetsDir(), file)).size : null } catch { return null }
-    }
-    const days = new Map<string, Day[]>()
-    for (const one of db.prepare('select src, day, furthest from pdf_days').all() as (Day & { src: string })[]) days.set(one.src, [...(days.get(one.src) ?? []), one])
-    const ribbons = new Map((db.prepare('select src, page from ribbons where slot = 0 and page > 0').all() as { src: string; page: number }[]).map((one) => [one.src, one.page]))
-    const covers = new Map((db.prepare('select src, author, pages from pdf_covers').all() as { src: string; author: string; pages: number | null }[]).map((one) => [one.src, one]))
-    return pdfs.map((one) => {
-      const src = one.id.slice(0, one.id.indexOf('|'))
-      const read = reading.get(src)
-      const cover = covers.get(src)
-      return { src, name: one.id.slice(one.id.indexOf('|') + 1), title: one.label, author: cover?.author ?? '', pages: read?.pages ?? cover?.pages ?? null, page: read?.page ?? null, ribbon: ribbons.get(src) ?? null, readAt: read?.readAt ?? null, addedAt: one.capturedAt, highlights: marks.get(src)?.n ?? 0, gems: marks.get(src)?.gems ?? 0, bytes: bytes(src), finishBy: read ? finishBy(days.get(src) ?? [], read.page, read.pages, localDay()) : null }
-    })
-  })
+  ipcMain.handle('haligtree:pdf:library', () => libraryRows())
   // Words looked up on Wikipedia: its free summary of the article they name (CC BY-SA, said with its link), asked from here so no page talks to the internet itself.
   // Each answer is kept here by the words asked, so a word looked up again opens at once and offline;
   // one more than 30 days old is shown as kept and asked again behind it.
@@ -255,6 +238,33 @@ export function registerPdfHighlights(): void {
     if ((db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title === title.trim()) return false
     db.prepare('insert or replace into pdf_titles (src, title) values (?, ?)').run(src, title.trim())
     return true
+  })
+}
+
+/**
+ * The library: every PDF and EPUB kept, once each, with what its card and inspector say: title, author, pages, where
+ * you are, when you last read it, how many highlights and how many notes hold it. The Books page (reading-shelf.ts)
+ * adds what the person keeps about each to these same rows.
+ */
+export async function libraryRows(): Promise<LibraryRow[]> {
+  const db = database()
+  const pdfs = await ask('pdfs', [bookStamp()])
+  const reading = new Map((db.prepare('select src, page, pages, read_at as readAt from pdf_reading').all() as { src: string; page: number; pages: number; readAt: string }[]).map((one) => [one.src, one]))
+  const marks = new Map((db.prepare('select src, count(*) as n, count(gem_id) as gems from pdf_highlights group by src').all() as { src: string; n: number; gems: number }[]).map((one) => [one.src, one]))
+  // How big the file is, read from the store: none when the file has gone.
+  const bytes = (src: string): number | null => {
+    const file = /assets\/([^/]+\.(?:pdf|epub))$/i.exec(src)?.[1]
+    try { return file ? statSync(join(assetsDir(), file)).size : null } catch { return null }
+  }
+  const days = new Map<string, Day[]>()
+  for (const one of db.prepare('select src, day, furthest from pdf_days').all() as (Day & { src: string })[]) days.set(one.src, [...(days.get(one.src) ?? []), one])
+  const ribbons = new Map((db.prepare('select src, page from ribbons where slot = 0 and page > 0').all() as { src: string; page: number }[]).map((one) => [one.src, one.page]))
+  const covers = new Map((db.prepare('select src, author, pages from pdf_covers').all() as { src: string; author: string; pages: number | null }[]).map((one) => [one.src, one]))
+  return pdfs.map((one) => {
+    const src = one.id.slice(0, one.id.indexOf('|'))
+    const read = reading.get(src)
+    const cover = covers.get(src)
+    return { src, name: one.id.slice(one.id.indexOf('|') + 1), title: one.label, author: cover?.author ?? '', pages: read?.pages ?? cover?.pages ?? null, page: read?.page ?? null, ribbon: ribbons.get(src) ?? null, readAt: read?.readAt ?? null, addedAt: one.capturedAt, highlights: marks.get(src)?.n ?? 0, gems: marks.get(src)?.gems ?? 0, bytes: bytes(src), finishBy: read ? finishBy(days.get(src) ?? [], read.page, read.pages, localDay()) : null }
   })
 }
 
