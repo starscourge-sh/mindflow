@@ -6084,8 +6084,11 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 [data-day-write] .haligtree-editor-content {
   background: linear-gradient(to bottom, transparent calc(100% - 1px), color-mix(in oklab, var(--foreground) 8%, transparent) 0) 0 0.25rem / 100% 1.9125rem repeat-y;
 }
-// In the quiet room the room is the page: no sheet behind the words, and no band where the room's foot fades.
+// In the quiet room the room is the page: no tinted sheet behind the words, and no band where the room's foot fades. The
+// page's own colour, never see-through: "transparent" here let the banner, the weather and "On this day" show through
+// the words (found 11 Dec, since the sheet came in on 6 Dec).
 :root[data-in-room] [data-day-write] {
-  background: transparent;
+  background: var(--background);
+  border-color: transparent;
   .haligtree-editor-content { background: none; }
 }

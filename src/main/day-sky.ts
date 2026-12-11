@@ -10,8 +10,8 @@ import { dayKey } from './dates'
  * What the Journal keeps about each day beside its words: the weather and, if turned on, the place.
  *
  * Weather (the owner, 8 Dec: "add to list"): the person's own pick for the day when they set one, else the first weather
- * a capture kept that day ("Weather then"); a day with neither has none. No weather service is asked here: wttr.in, which
- * fills a capture's weather, has no licence for a sold app, so a day's weather can always be set by hand.
+ * a capture kept that day ("Weather then"); a day with neither has none. No weather service is asked anywhere (11 Dec: the one
+ * the app used had no licence for a sold app), so a day's weather is set by hand and a capture keeps only what it already had.
  *
  * Place (the owner, 8 Dec: "A place on each Journal entry, as Day One keeps one; off until turned on, the Mac's own
  * location asked for only then"): the town the day's page was first written in, asked of this Mac's own location

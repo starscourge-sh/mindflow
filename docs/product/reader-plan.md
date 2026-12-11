@@ -126,8 +126,9 @@ touches search and links and the gate's pdf probes), so it goes alone.
 Nothing shipped may use a fair-use image. The sandbox's covers and portraits are public domain (Wikimedia Commons, Project
 Gutenberg). A person's own books show their own covers, which are their own files.
 
-## Questions for the owner
+## Decided (the owner, 11 Dec)
 
-1. The page's name: "Books" (plain), "Bookshelf", or "Reading"? ("Library" is taken by the sidebar heading.)
-2. Does Files keep a small "Books" link, or do PDFs and EPUBs leave it entirely (the 7 Dec words say entirely)?
-3. Start with steps 1 to 3 now?
+1. The page is called **Books** ("Books"), in the ribbon and the sidebar. "Library" stays the sidebar heading's name.
+2. PDFs and EPUBs leave Files entirely (the owner's 7 Dec words: "removing pdfs and epubs from files"); Files keeps pictures,
+   GIFs and recordings. No "Books" link is left behind in Files, only the page's own place in the ribbon.
+3. Steps 1 to 3 start now ("begin work on the apple books inspired reader page", 11 Dec); step 4 goes alone after them.
