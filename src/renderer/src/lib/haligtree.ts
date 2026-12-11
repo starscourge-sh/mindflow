@@ -721,6 +721,8 @@ export const haligtree = {
   emptyBin: () => call<number>('bin:empty'),
   /** The unfinished symphony: where to pick up next time, kept on the session's task; null clears it. */
   pickUp: (sessionId: string, text: string) => call<boolean>('session:pickup', sessionId, text),
+  /** The task a session was on, while it is still open: what the end screen's "Finished it" finishes. */
+  sessionTask: (sessionId: string) => call<{ id: string; title: string; recurrence: string | null } | null>('session:task', sessionId),
   clearPickUp: (taskId: string) => call('task:pickup', taskId, null),
   pauseSession: (id: string) => call('session:pause', id),
   resumeSession: (id: string) => call('session:resume', id),

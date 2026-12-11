@@ -304,7 +304,7 @@ const api = {
   /** How long the computer has gone untouched, in seconds. */
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('idle:seconds'),
   /** The focus pill's right-click menu: resolves to what was chosen, or null. */
-  focusMenu: (ticking: boolean, abandon = false, extend = false, endBreak = false, early = false): Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'notch' | 'free' | null> => ipcRenderer.invoke('focus:menu', ticking, abandon, extend, endBreak, early),
+  focusMenu: (ticking: boolean, abandon = false, extend = false, endBreak = false, early = false, finish = false): Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'finish' | 'notch' | 'free' | null> => ipcRenderer.invoke('focus:menu', ticking, abandon, extend, endBreak, early, finish),
   /** The pill's window, as tall as the island needs: it grows down from where it hangs. */
   focusSize: (height: number): Promise<boolean> => ipcRenderer.invoke('focus:size', height),
   /** Whether the pointer is over the pill's window right now, asked of the Mac rather than the page. */

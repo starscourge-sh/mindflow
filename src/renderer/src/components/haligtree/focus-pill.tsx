@@ -1008,6 +1008,12 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const end = (): void => void (practiceTarget
     ? practices.end(focus.id).then((ended) => (glowEnd('done'), onEnded(focus.id, false, true, ended)))
     : haligtree.endSession(focus.id, '', false).then(() => (over ? chime('done') : glowEnd('done'), onEnded(focus.id, !over, bare))))
+  // "Finished it" from the right-click menu, for a person who knows mid-block: the task is done (its sound, Undo that opens it again) and the session ends.
+  const finishIt = (): void => void haligtree.doneTask(focus.taskId).then((was) => {
+    chime('done')
+    offerUndo(`Done: ${quoted(focus.goal, 40)}`, () => haligtree.undoneTask(focus.taskId, was))
+    end()
+  })
   // Asked whether to keep going at 5: ↵ carries on, S stops there, when the pill has the keys.
   useEffect(() => {
     if (!guard.five) return
@@ -1388,8 +1394,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         onContextMenu={(event) => {
           event.preventDefault()
           const on = !!settings?.sessionTick
-          void menuShown(window.api.focusMenu(on, !timer, focus.plannedMs !== null, focus.kind === 'break', !timer && !over)).then((picked) =>
-            picked === 'notch' || picked === 'free' ? void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')) : picked === 'abandon' ? abandon() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
+          void menuShown(window.api.focusMenu(on, !timer, focus.plannedMs !== null, focus.kind === 'break', !timer && !over, !timer && !bare && !onBreak && !practiceTarget)).then((picked) =>
+            picked === 'notch' || picked === 'free' ? void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')) : picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
               : picked === 'tick' && haligtree.setSettings({ sessionTick: !on }).then(() => chime(on ? 'off' : 'on')))
         }}
         // Solid, whatever the theme: a glass theme's see-through colours let the
@@ -1636,6 +1642,17 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
   const [recap, setRecap] = useState('')
   const [next, setNext] = useState('')
   const typed = !!(recap.trim() || (!bare && next.trim()))
+  // "Finished it": the task this session was on, while it is still open and not a routine (a routine comes back). Left
+  // unticked, so "Done" alone keeps the task open for the next session (the owner, 7 Dec: "maybe itll be a couple of
+  // sessions before completion so maybe we shouldnt put it all up in peoples faces").
+  const [task, setTask] = useState<{ id: string; title: string } | null>(null)
+  const [finished, setFinished] = useState(false)
+  useEffect(() => {
+    if (bare) return
+    let gone = false
+    void haligtree.sessionTask(id).then((one) => !gone && setTask(one && !one.recurrence ? one : null), () => undefined)
+    return () => void (gone = true)
+  }, [id, bare])
   // The minutes past the end: asked here as one more part of the screen; answered, it says so, with Undo.
   const minutes = howLong(Math.max(1, Math.round(ms / 60_000)))
   const [chose, setChose] = useState<'counted' | 'left' | null>(null)
@@ -1647,8 +1664,17 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
     next.trim() && !bare ? haligtree.pickUp(id, next.trim()) : Promise.resolve(null)
   ]).then(([was]) => was)
   const folding = early && !typed && !!onFold
+  // Ticked, the task is done as it is anywhere (its tick sound), said once with Undo that opens it again.
+  const finish = (): void => {
+    if (!finished || !task) return
+    void haligtree.doneTask(task.id).then((was) => {
+      chime('done')
+      offerUndo(`Done: ${quoted(task.title, 40)}`, () => haligtree.undoneTask(task.id, was))
+    })
+  }
   const closes = (): void => {
-    if (!typed) return void (chime('fold'), onDone())
+    finish()
+    if (!typed) return void (finished || chime('fold'), onDone())
     void save().then((was) => {
       chime('logged')
       if (typeof was === 'string') offerUndo(bare ? 'Saved in today’s log' : 'Saved in the task’s log', () => haligtree.recapSession(id, was))
@@ -1713,7 +1739,15 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
         <span className="size-[1.2941rem] shrink-0" />
         {bare
           ? <span className="min-w-0 flex-1 truncate text-muted-foreground">Saved in today’s log</span>
-          : field(next, setNext, 'Where do you pick up next time?', closes, nextField)}
+          : field(next, setNext, task ? 'Next step?' : 'Where do you pick up next time?', closes, nextField)}
+        {task && (
+          <Tip label={finished ? 'Done will close this task' : 'Close the task as well'}>
+            <button type="button" data-finished-it role="checkbox" aria-checked={finished} onClick={() => (chime(finished ? 'off' : 'on'), setFinished(!finished))} className={`${WORD_BUTTON} gap-1.5 ${finished ? 'text-foreground' : ''}`}>
+              <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${finished ? 'border-transparent bg-[var(--tt-color-text-green)] text-background' : 'border-current'}`}><Check className={`size-2.5 transition-opacity ${finished ? 'opacity-100' : 'opacity-0'}`} strokeWidth={3} /></span>
+              Finished it
+            </button>
+          </Tip>
+        )}
         <button type="button" data-end-done onClick={closes} className={PRIMARY}>Done</button>
       </span>
     </span>

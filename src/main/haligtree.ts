@@ -5490,6 +5490,11 @@ export function registerHaligtree(): void {
     db.prepare('update tasks set pickup = ? where id = ?').run(String(text).trim() || null, row.task_id)
     return write(true)
   })
+  // The task a session was on, as the end screen offers to finish it ("Finished it"): its name and whether it is still open.
+  handle('session:task', (sessionId: string) => {
+    const row = db.prepare('select t.id as id, t.title as title, t.status as status, t.recurrence as recurrence from sessions s join tasks t on t.id = s.task_id where s.id = ?').get(sessionId) as { id: string; title: string; status: string; recurrence: string | null } | undefined
+    return row && row.status === 'open' ? row : null
+  })
   handle('task:pickup', (id: string, text: string | null) => write(db.prepare('update tasks set pickup = ? where id = ?').run(text?.trim() || null, id)))
   // A timer still running when Haligtree quit would ring "Time's up" days later.
   // One already past its length ends quietly at start: a timer goes, as it
