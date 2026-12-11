@@ -37,7 +37,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
   const placeless = !book.page || !book.pages
   const newCollection = async (): Promise<void> => {
     const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
-    const id = name ? createCollection(name) : null
+    const id = name ? await createCollection(name) : null
     if (id) toggleInCollection(one, id)
   }
   return (

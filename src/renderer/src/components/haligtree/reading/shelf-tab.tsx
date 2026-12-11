@@ -1,8 +1,9 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { ArrowLeft, ArrowRight, ChevronLeft, GalleryHorizontal, LayoutGrid, Library, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
+import { usePdfCover } from '@/components/pdf/pdf-cover'
 import { EASE, still } from '@/lib/motion'
 import { num } from '../../../../../main/dates'
 import { Chips, type Choice } from '../display'
@@ -40,6 +41,8 @@ export type ShelfEntry = {
   year: number | null
   collections: string[]
   coverUrl: string | null
+  /** The file's name, which the cover reader needs with its address. */
+  name?: string
   /** Kept on the top shelf by the person. */
   pinned?: boolean
 }
@@ -82,6 +85,18 @@ function useBox<T extends HTMLElement>(): { ref: (el: T | null) => void; el: T |
 // --- the shelf ---------------------------------------------------------------------------------------------------
 
 /** What one line of the shelf's list holds: a shelf of spines, the top one under its heading. */
+/** A book's cover picture as the Books page reads it (once per book, kept), else the one the entry came with. */
+function useCoverOf(entry: ShelfEntry): string | null {
+  const read = usePdfCover(entry.id, entry.name ?? '')
+  return read?.image ?? entry.coverUrl
+}
+function CoveredSpine({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingSpine>, 'cover'>): React.JSX.Element {
+  return <ReadingSpine {...rest} cover={useCoverOf(entry)} />
+}
+function CoveredCover({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingCover>, 'cover'>): React.JSX.Element {
+  return <ReadingCover {...rest} cover={useCoverOf(entry)} />
+}
+
 type Row = { key: string; entries: ShelfEntry[]; top?: boolean; at: number }
 
 /** Spines laid along lines as wide as the shelf is, each by its own thickness; the one in hand takes its lean's room. */
@@ -118,7 +133,7 @@ const Spine = memo(function Spine({ entry, state, onPick, onHover }: { entry: Sh
     <button type="button" data-shelf-spine={entry.id} data-state={state} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
       onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
       className="cursor-pointer flex-none appearance-none border-0 bg-transparent p-0 text-left outline-none">
-      <ReadingSpine title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} cover={entry.coverUrl} state={state} />
+      <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} state={state} />
     </button>
   )
 })
@@ -129,7 +144,7 @@ function Shelf({ row, hand, chosen, hover, onPick, onHover }: { row: Row; hand: 
       {row.top && (
         <div className="mb-3 flex items-center gap-1.5 text-heading font-semibold">
           <Pin className="size-3.5 text-muted-foreground" aria-hidden />
-          Pinned
+          {row.entries.some((one) => one.pinned) ? 'Pinned' : 'In hand'}
         </div>
       )}
       <div className="relative flex items-end" style={{ gap: GAP, height: SPINE_HIGH }}>
@@ -155,7 +170,7 @@ const Tile = memo(function Tile({ entry, lifted, onPick, onHover }: { entry: She
       onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
       className="group flex cursor-pointer flex-col items-start gap-1.5 appearance-none border-0 bg-transparent p-0 text-left outline-none" style={{ width: TILE }}>
       <span className="block" style={{ transform: lifted ? 'translateY(-5px)' : 'none', transition: still() ? 'none' : 'transform 0.35s var(--mf-ease)' }}>
-        <ReadingCover title={entry.title} author={entry.author} cover={entry.coverUrl} height={SPINE_HIGH} />
+        <CoveredCover entry={entry} title={entry.title} author={entry.author} height={SPINE_HIGH} />
       </span>
       <span className="block h-0.5 w-full rounded-full bg-border" style={{ opacity: progress ? 1 : 0 }}>
         <span className="block h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
@@ -207,11 +222,11 @@ function BrowseBook({ entry, i, pos, high, left, wide, cover, onPick }: { entry:
       {/* The shelf's shadow under the book, deepest on the one facing you. */}
       <motion.span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-2 h-3 rounded-[50%]" style={{ opacity: floor, background: 'radial-gradient(closest-side, oklch(0 0 0 / 0.3), transparent)', y: floorDown }} />
       <motion.div className="absolute top-0" style={{ left: spineLeft, width: slot, height: high, rotateY: spineTurn, transformOrigin: '100% 50%', backfaceVisibility: 'hidden' }}>
-        <ReadingSpine title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} cover={entry.coverUrl} height={high} />
+        <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} height={high} />
         <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: spineShade }} />
       </motion.div>
       <motion.div className="absolute top-0" style={{ left: hinge, width: cover, height: high, rotateY: coverTurn, transformOrigin: '0% 50%', backfaceVisibility: 'hidden' }}>
-        <ReadingCover title={entry.title} author={entry.author} cover={entry.coverUrl} height={high} />
+        <CoveredCover entry={entry} title={entry.title} author={entry.author} height={high} />
         <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: coverShade }} />
       </motion.div>
     </motion.div>
@@ -349,10 +364,10 @@ function Browse({ list, start, onIndex, onDetails, onOpen, onExit }: { list: She
           <Button type="button" variant="secondary" size="sm" className="pointer-events-auto cursor-pointer rounded-full bg-background px-3 shadow-(--mf-panel-shadow)" onClick={() => onOpen(shown)}>Open book</Button>
         </motion.div>
         <Tip label="Previous book" side="right">
-          <button type="button" aria-label="Previous book" disabled={index === 0} onClick={() => go(index - 1)} className="absolute top-1/2 left-1 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-foreground/10 transition-opacity disabled:cursor-default disabled:opacity-30"><ArrowLeft className="size-4" /></button>
+          <button type="button" aria-label="Previous book" disabled={index === 0} onClick={() => go(index - 1)} className="absolute top-1/2 left-1 grid size-9 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-foreground/10 transition-opacity disabled:cursor-default disabled:opacity-30"><ArrowLeft className="size-4" /></button>
         </Tip>
         <Tip label="Next book" side="left">
-          <button type="button" aria-label="Next book" disabled={index === list.length - 1} onClick={() => go(index + 1)} className="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-foreground/10 transition-opacity disabled:cursor-default disabled:opacity-30"><ArrowRight className="size-4" /></button>
+          <button type="button" aria-label="Next book" disabled={index === list.length - 1} onClick={() => go(index + 1)} className="absolute top-1/2 right-1 grid size-9 shrink-0 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-foreground/10 transition-opacity disabled:cursor-default disabled:opacity-30"><ArrowRight className="size-4" /></button>
         </Tip>
       </div>
       <div className="flex h-9 flex-none items-center justify-between text-meta text-muted-foreground">

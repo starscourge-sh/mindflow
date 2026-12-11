@@ -42,10 +42,12 @@ const hashOf = (text: string): number => {
   return h
 }
 /** The cloths a pale spine can be (books-box CLOTH: pink, orange, yellow and gray are the light ones). */
-const PALE_HUES = new Set<Hue>(['pink', 'orange', 'yellow', 'gray'])
+export const PALE_HUES = new Set<Hue>(['pink', 'orange', 'yellow', 'gray'])
 /** No cover: a cloth of the theme's own, one per title, always the same. */
+/** The one cloth a title wears, on its spine and on its drawn cover alike. */
+export const plainHue = (title: string): Hue => HUES[hashOf(title) % HUES.length]
 export const plainTone = (title: string): Tone => {
-  const hue = HUES[hashOf(title) % HUES.length]
+  const hue = plainHue(title)
   return { body: clothOf(hue), pale: PALE_HUES.has(hue) }
 }
 

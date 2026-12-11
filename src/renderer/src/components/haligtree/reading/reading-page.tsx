@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,9 +13,10 @@ import { ListSearch } from '../note-list'
 import { Orb } from '../orb'
 import { AllTab } from './all-tab'
 import { BookPanel } from './book-panel'
-import { EmptyLibrary, ShelfDrawing } from './empty-shelf'
+import { EmptyLibrary } from './empty-shelf'
 import { HomeTab } from './home-tab'
-import { useReading, type Collection, type Shelved } from './use-reading'
+import { useReading, openBook, type Shelved } from './use-reading'
+import { ShelfTab, type ShelfEntry } from './shelf-tab'
 import './reading.css'
 
 type Tab = 'home' | 'shelf' | 'all'
@@ -42,27 +43,6 @@ const keep = (key: string, value: string): void => {
 }
 
 /**
- * The Shelf tab is the spines (shelf-tab.tsx, its own piece of work): drawn here the moment its file is in the app, and until
- * then a drawn shelf says it is coming. Found by name, so this page needs no change when it arrives.
- */
-export type ShelfProps = { books: Shelved[]; collections: Collection[]; picked: string | null; onPick: (one: Shelved | null) => void; onAll: (filter: string) => void }
-const found = import.meta.glob<{ ShelfTab?: ComponentType<ShelfProps>; default?: ComponentType<ShelfProps> }>('./shelf-tab.tsx')
-const ShelfTab = Object.values(found)[0]
-  ? lazy(() => Object.values(found)[0]().then((one) => ({ default: (one.ShelfTab ?? one.default) as ComponentType<ShelfProps> })))
-  : null
-
-/** Where the Shelf will stand: a drawn shelf, never a blank tab. */
-function ShelfSoon(): React.JSX.Element {
-  return (
-    <div data-reading-shelf-soon className="flex flex-col items-start gap-4 pt-10">
-      <ShelfDrawing />
-      <h2 className="text-title font-medium">The shelf is being built</h2>
-      <p className="max-w-sm leading-relaxed text-muted-foreground">Your books will stand here as spines, with the one in hand leaning. Home and All work now.</p>
-    </div>
-  )
-}
-
-/**
  * Books: the Apple Books inspired reader. Its tabs, fixed at the left of the page's line, are Home (the book in hand, what
  * you want to read, what you finished), Shelf (spines) and All (covers and a filter list). A book picked on any of them opens
  * its panel docked at the right; reading opens the app's own reader, never one of this page's. Everything it knows about a
@@ -82,6 +62,8 @@ export function ReadingPage(): React.JSX.Element {
   }, [loaded, filter, collections]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = useMemo(() => books.find((one) => one.book.src === pickedSrc) ?? null, [books, pickedSrc])
   const onPick = (one: Shelved | null): void => setPicked(one ? one.book.src : null)
+  // The Shelf draws plain rows: what it needs of a book, worked out here once.
+  const entries = useMemo<ShelfEntry[]>(() => books.map((one) => ({ id: one.book.src, name: one.book.name, title: one.title, author: one.book.author || null, pages: one.book.pages ?? 0, page: one.book.page ?? 0, readAt: one.book.readAt ? Date.parse(one.book.readAt) : null, addedAt: Date.parse(one.book.addedAt), status: one.status, genre: one.entry.genre, year: one.entry.year, collections: one.collections, coverUrl: null })), [books])
   const showAll = (id: string): void => (chime('page'), setFilter(id), setTab('all'))
   // Esc puts the panel away, when nothing else is using it.
   const here = useHere()
@@ -108,12 +90,8 @@ export function ReadingPage(): React.JSX.Element {
     <HomeTab books={books} picked={pickedSrc} onPick={onPick} onAll={showAll} />
   ) : tab === 'all' ? (
     <AllTab books={books} collections={collections} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} />
-  ) : ShelfTab ? (
-    <Suspense fallback={<div className="flex justify-center pt-24"><Orb label="Opening your shelf" /></div>}>
-      <ShelfTab books={books} collections={collections} picked={pickedSrc} onPick={onPick} onAll={showAll} />
-    </Suspense>
   ) : (
-    <ShelfSoon />
+    <ShelfTab entries={entries} onDetails={(one) => setPicked(one.id)} onOpen={(one) => { const found = books.find((each) => each.book.src === one.id); if (found) openBook(found) }} onAdd={() => (chime('open'), void addFromPicker())} />
   )
   return (
     <Page title="Books" dock waiting={!loaded} lead={tabs} count={books.length || undefined} unit={['book', 'books']}

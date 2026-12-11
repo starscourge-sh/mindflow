@@ -45,7 +45,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
   const count = (id: string): number => books.filter((one) => matches(one, id)).length
   const make = async (): Promise<void> => {
     const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
-    const id = name ? createCollection(name) : null
+    const id = name ? await createCollection(name) : null
     if (id) onFilter(`c:${id}`)
   }
   return (

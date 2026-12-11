@@ -27,7 +27,8 @@ const strings = (line: string): string[] => {
 
 test('no words the app shows say "Todo" or "to-do"', () => {
   const found: string[] = []
-  for (const path of [...files(join(root, 'src/renderer/src')), ...files(join(root, 'src/main'))]) {
+  // The sandbox's public-domain book texts are the books' own words, not the app's ("well-to-do" is Gatsby's).
+  for (const path of [...files(join(root, 'src/renderer/src')), ...files(join(root, 'src/main'))].filter((one) => !/sandbox-reading-text\.ts$/.test(one))) {
     readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
       // Search words for the old name are the point: keywords lists, and the reader for imported text.
       if (/keywords|test\(text\)|\/\^\(todo/.test(line)) return

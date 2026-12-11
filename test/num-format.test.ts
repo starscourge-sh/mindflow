@@ -22,6 +22,9 @@ function files(dir: string): string[] {
 
 /** A file and a piece of the line, and why its count is left as it is. */
 const ALLOWED: [file: string, bit: string, why: string][] = [
+  ['src/renderer/src/components/haligtree/reading/shelf-tab.tsx', '${key}${rows.length}', 'a row key'],
+  ['src/renderer/src/lib/sandbox-reading.ts', '/Count ${pages.length}', 'a PDF file\'s own page count, written into the file'],
+  ['src/renderer/src/lib/sandbox-reading.ts', '/Length ${body.length}', 'a PDF stream\'s byte length, written into the file'],
   ['src/renderer/src/components/note-link/note-embed-view.tsx', 'embed-${link}-${around.length}', 'an id'],
   ['src/renderer/src/components/pdf/epub-reader.tsx', 'epub-count:${src}', 'a store key for a book\'s page count'],
   ['src/renderer/src/components/haligtree/talk.tsx', '${session.levels.length}', 'a change key for a store'],

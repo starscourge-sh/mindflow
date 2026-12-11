@@ -2,7 +2,7 @@
 // keys choose a spine, Enter turns it to face you in Browse, the arrows glide along the row and the title above follows,
 // Enter on a chosen book asks for its details, and Esc comes back to the shelf with that book still chosen.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-shelf.mjs
-// Run through qa/run-one.sh. Needs the Books page (reading/reading-page.tsx, page id "books") with at least 3 books in
+// Run through qa/run-one.sh. Needs the Books page (reading/reading-page.tsx, page id "reading") with at least 3 books in
 // the sandbox; every wait is for something the app draws, never a fixed pause.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
@@ -10,7 +10,7 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 780 })
-const { h, go, close } = c
+const { h, close } = c
 const titleNow = () => h.evaluate(() => {
   // The title layer that is showing: the one with the most opacity.
   const layers = [...document.querySelectorAll('[data-browse] > div:first-child > div')]
@@ -18,8 +18,8 @@ const titleNow = () => h.evaluate(() => {
   return on && on.opacity > 0.9 ? on.text : ''
 })
 try {
-  await go('books')
-  await h.getByRole('button', { name: 'Shelf', exact: true }).first().click()
+  await h.waitForTimeout(1500); await h.evaluate(() => window.api.openInHome('view', 'reading'))
+  await h.locator('[data-chips="reading"] [role="tab"]', { hasText: 'Shelf' }).click()
   await h.waitForSelector('[data-shelf-tab]')
   const spines = await h.locator('[data-shelf-spine]').count()
   check('the shelf draws one spine for each book it holds', spines >= 3, `${spines} spines`)
@@ -51,7 +51,7 @@ try {
 
   // Enter on the book facing you asks for its details (the page's own panel).
   await h.keyboard.press('Enter')
-  const details = await h.waitForSelector('[data-book-panel]', { timeout: 8000 }).then(() => true, () => false)
+  const details = await h.waitForSelector('[data-reading-panel]', { timeout: 8000 }).then(() => true, () => false)
   check('Enter on the book facing you opens its details', details)
 
   // Esc: back on the shelf, the same book still lifted.

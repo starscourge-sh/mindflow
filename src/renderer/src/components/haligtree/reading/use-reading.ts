@@ -1,28 +1,30 @@
-import { useMemo, useSyncExternalStore } from 'react'
-import { call, unloaded, unread, useLive } from '@/lib/haligtree'
+import { useMemo } from 'react'
+import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { readLibrary, type Book } from '@/components/pdf/book-head'
-import { isEpub, openPdf } from '@/components/pdf/pdf-reader'
+import { useReadingShelf, readingActions, type ReadingEntry } from '@/lib/reading-shelf'
+import type { Book } from '@/components/pdf/book-head'
+import { openPdf } from '@/components/pdf/pdf-reader'
 import { titleOf } from '@/components/pdf/pdf-library'
 import { refuse, toast } from '../ui'
 import { quoted } from '../../../../../main/clip'
 
 /**
- * The Books page's one door to its data. Every part of the page (Home, All, the panel) reads and writes through here and
- * nowhere else, so the lead can point it at `useReadingShelf()` (lib/reading-shelf.ts, helper A) by changing this file
- * only. Until then it reads the library the Files page already has (`pdf:library`) and keeps the two things that library
- * does not hold (a "Want to Read" mark and the person's collections) on this Mac in the window's own storage.
+ * The Books page's one door to its data. Every part of the page (Home, Shelf, All, the panel) reads and writes through
+ * here and nowhere else: what a book is kept as (want to read, reading, finished), its genre, its collections and its
+ * spine colour come from `useReadingShelf()` (lib/reading-shelf.ts), which the main process keeps on this Mac.
  */
 
-/** Where a book is in its life: kept by the person, or worked out from the place it has. */
+/** Where a book is in its life: the person's word, or read from the place it has. */
 export type Status = 'want' | 'reading' | 'finished'
-/** A book as the page draws it: the library's row, with what the page needs worked out once. */
+/** A book as the page draws it: its row, with what the page needs worked out once. */
 export type Shelved = {
   book: Book
+  /** The whole row, with what the person keeps about it (genre, year, spine colour). */
+  entry: ReadingEntry
   /** Its name as a person says it (never the file's). */
   title: string
   format: 'PDF' | 'EPUB'
-  /** Null: opened once and set aside from the Want to Read list, or never listed. */
+  /** Null: never opened and not on the Want to Read list. */
   status: Status | null
   /** Never opened: the grid says NEW. */
   fresh: boolean
@@ -33,67 +35,26 @@ export type Shelved = {
 }
 export type Collection = { id: string; name: string; count: number }
 
-type Mark = 'want' | 'none'
-type Stand = { marks: Record<string, Mark>; collections: { id: string; name: string; srcs: string[] }[] }
-const KEY = 'haligtree:books-page'
-const watchers = new Set<() => void>()
-let kept: Stand | null = null
-const read = (): Stand => {
-  if (kept) return kept
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stand | null
-    kept = raw && typeof raw === 'object' ? { marks: raw.marks ?? {}, collections: raw.collections ?? [] } : { marks: {}, collections: [] }
-  } catch {
-    kept = { marks: {}, collections: [] }
-  }
-  return kept
-}
-const write = (next: Stand): void => {
-  kept = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    // Held for as long as the window is open.
-  }
-  for (const tell of watchers) tell()
-}
-const watch = (tell: () => void): (() => void) => (watchers.add(tell), () => void watchers.delete(tell))
-
-const NO_BOOKS = unread([] as Book[])
-
-const statusOf = (one: Book, mark?: Mark): Status | null => {
-  if (one.page && one.pages && one.page >= one.pages) return 'finished'
-  const opened = !!one.page && !!one.readAt
-  if (mark === 'want') return 'want'
-  if (mark === 'none') return opened ? 'reading' : null
-  return opened ? 'reading' : 'want'
-}
-
 export type ReadingShelf = { books: Shelved[]; collections: Collection[]; loaded: boolean }
 
 /** Every book, most lately read or added first, and the person's collections. */
 export function useReading(): ReadingShelf {
-  const all = useLive(readLibrary, NO_BOOKS)
-  const stand = useSyncExternalStore(watch, read)
+  const shelf = useReadingShelf()
   return useMemo(() => {
-    const books = [...all]
+    const books = [...shelf.entries]
       .sort((a, b) => (b.readAt ?? b.addedAt).localeCompare(a.readAt ?? a.addedAt))
-      .map((one): Shelved => ({
-        book: one,
-        title: titleOf(one),
-        format: isEpub(one.src) ? 'EPUB' : 'PDF',
-        status: statusOf(one, stand.marks[one.src]),
-        fresh: !one.readAt,
-        percent: one.page && one.pages ? Math.min(100, Math.round((one.page / one.pages) * 100)) : null,
-        collections: stand.collections.filter((each) => each.srcs.includes(one.src)).map((each) => each.id)
+      .map((entry): Shelved => ({
+        book: entry as unknown as Book,
+        entry,
+        title: titleOf(entry as unknown as Book),
+        format: entry.format === 'epub' ? 'EPUB' : 'PDF',
+        status: entry.status,
+        fresh: !entry.readAt,
+        percent: entry.progress === null ? null : Math.min(100, Math.round(entry.progress * 100)),
+        collections: entry.collections
       }))
-    const held = new Set(books.map((one) => one.book.src))
-    return {
-      books,
-      loaded: !unloaded(all),
-      collections: stand.collections.map((each) => ({ id: each.id, name: each.name, count: each.srcs.filter((src) => held.has(src)).length }))
-    }
-  }, [all, stand])
+    return { books, loaded: shelf.loaded, collections: shelf.collections.map((each) => ({ id: each.id, name: each.name, count: each.count })) }
+  }, [shelf.entries, shelf.collections, shelf.loaded])
 }
 
 /** At its ribbon, else where you left off, else the first page: the one page every way in opens at. */
@@ -123,41 +84,33 @@ export function markUnfinished(one: Shelved): void {
   })
 }
 
-/** On or off the Want to Read list. */
+/** On or off the Want to Read list; Undo puts back what it was. */
 export function setWant(one: Shelved, on: boolean): void {
-  const now = read()
-  write({ ...now, marks: { ...now.marks, [one.book.src]: on ? 'want' : 'none' } })
-  chime(on ? 'on' : 'off')
+  const was = { status: one.status, page: one.book.page }
+  void readingActions.setStatus(one.book.src, on ? 'want' : null).then(() => {
+    chime(on ? 'on' : 'off')
+    toast(on ? `${quoted(one.title, 41)} is on your Want to Read list` : `${quoted(one.title, 41)} is off your Want to Read list`, () => void readingActions.setStatus(one.book.src, was.status, { page: was.page }).then(() => chime('undo')))
+  })
 }
 
-const idOf = (): string => `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-
-export function createCollection(name: string): string | null {
-  const said = name.trim()
-  if (!said) return null
-  const now = read()
-  const known = now.collections.find((one) => one.name.toLowerCase() === said.toLowerCase())
-  if (known) return known.id
-  const id = idOf()
-  write({ ...now, collections: [...now.collections, { id, name: said, srcs: [] }] })
-  chime('tick')
+/** A collection of the person's own; a name in use is that collection. The id, or null when no name was typed. */
+export async function createCollection(name: string): Promise<string | null> {
+  const id = await readingActions.createCollection(name.trim())
+  if (id) chime('tick')
   return id
 }
 
 export function toggleInCollection(one: Shelved, id: string): void {
-  const now = read()
-  const has = (now.collections.find((each) => each.id === id)?.srcs ?? []).includes(one.book.src)
-  write({ ...now, collections: now.collections.map((each) => (each.id !== id ? each : { ...each, srcs: has ? each.srcs.filter((src) => src !== one.book.src) : [...each.srcs, one.book.src] })) })
-  chime(has ? 'off' : 'on')
+  const has = one.collections.includes(id)
+  void (has ? readingActions.removeFromCollection(id, one.book.src) : readingActions.addToCollection(id, one.book.src)).then(() => chime(has ? 'off' : 'on'))
 }
 
 export function deleteCollection(id: string): void {
-  const now = read()
-  const gone = now.collections.find((one) => one.id === id)
-  if (!gone) return
-  write({ ...now, collections: now.collections.filter((one) => one.id !== id) })
-  chime('away')
-  toast(`Collection ${quoted(gone.name, 41)} deleted: its books stay on your shelf`, () => write({ ...read(), collections: [...read().collections, gone] }))
+  void readingActions.deleteCollection(id).then((gone) => {
+    if (!gone) return
+    chime('away')
+    toast(`Collection ${quoted(gone.name, 41)} deleted: its books stay on your shelf`, () => void readingActions.createCollection(gone.name, gone.srcs))
+  })
 }
 
 /** "9 Jan", the day a book is on pace to be finished. */
