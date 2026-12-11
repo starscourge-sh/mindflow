@@ -4,7 +4,8 @@ import { readFile } from 'fs/promises'
 
 import { database } from './captures'
 import { distance, near } from './near'
-import { macLookUp, readMac } from './mac-dictionary'
+import { macLookUp, readMac, readThesaurus } from './mac-dictionary'
+import { macThesaurus } from './mac-thesaurus'
 
 /**
  * A word's meaning, looked up for the box's Word kind: the Mac's own
@@ -27,10 +28,10 @@ const WORD = /^\p{L}[\p{L}'-]{1,40}$/u
 const MAC = !QA_DICT || process.env.HALIGTREE_QA_MAC_DICT === 'on'
 
 /** `source`: where the meaning came from, said under it. `also`: a second sense, when there is one. */
-export type Defined = { word: string; phonetic: string; audio: string; part: string; definition: string; example: string; also?: string; source?: 'mac' | 'web'; read?: number }
+export type Defined = { word: string; phonetic: string; audio: string; part: string; definition: string; example: string; also?: string; like?: string[]; source?: 'mac' | 'web'; read?: number }
 // How the Mac's entries are read (mac-dictionary.ts). A meaning kept from an older reading is asked again:
-// before 2, "run" was kept as its forms, "(runs) (, running) (past participle; run).", not its meaning.
-const MAC_READ = 2
+// before 2, "run" was kept as its forms, "(runs) (, running) (past participle; run).", not its meaning; before 3, no "Like:" words.
+const MAC_READ = 3
 export type Answer = { found: Defined } | { miss: true; fix: string | null } | { offline: true } | { failed: true } | null
 
 type Entry = { word?: string; phonetic?: string; phonetics?: { text?: string; audio?: string }[]; meanings?: { partOfSpeech?: string; definitions?: { definition?: string; example?: string }[] }[] }
@@ -114,7 +115,11 @@ export function registerDefine(): void {
       unanswered = said === null
       const entry = readMac(said)
       if (entry) {
-        const found: Defined = { ...entry, audio: '', source: 'mac', read: MAC_READ }
+        // The Mac's Thesaurus for the same word (offline, with the meaning), under the dictionary's own headword when the
+        // word was a form of it ("ran" asks "run"); a Mac without it, or a word it lacks, simply has no "Like:" line.
+        const like = readThesaurus(await macThesaurus(word), word, 5)
+        const near = like.length || !entry.word || entry.word.toLowerCase() === word ? like : readThesaurus(await macThesaurus(entry.word), entry.word, 5)
+        const found: Defined = { ...entry, audio: '', source: 'mac', read: MAC_READ, ...(near.length && { like: near }) }
         keep(word, { found })
         return { found }
       }

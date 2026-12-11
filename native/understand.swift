@@ -1,3 +1,4 @@
+// Mac only: built on Apple's on-device language model. On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Reads your words on this Mac, with Apple's own Natural Language framework (and, where the Mac has it,
 // Apple Intelligence's on-device model): nothing leaves the Mac, no internet. Built by native/build-understand.sh.
 //   understand --status   what this Mac can do, one line:

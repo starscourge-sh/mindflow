@@ -2,7 +2,7 @@
 // Lines as the Mac's Dictionary gives them, read into what the box shows.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readMac } from '../src/main/mac-dictionary.ts'
+import { readMac, readThesaurus } from '../src/main/mac-dictionary.ts'
 
 test('a plain entry: sound, part of speech, first sense and its example', () => {
   const read = readMac('serendipity | ˌsɛr(ə)nˈdɪpɪti | noun [mass noun] the occurrence and development of events by chance in a happy or beneficial way: a fortunate stroke of serendipity | [count noun] : a series of small serendipities. ORIGIN 1754: coined by Horace Walpole.')
@@ -68,6 +68,16 @@ test("a verb's forms before its first sense are left out, not shown as the meani
   assert.equal(put?.definition, 'Move to or place in a particular position.')
   const well = readMac('well 1 | wɛl | adverb (better, best) 1 in a good or satisfactory way: the whole team played well.')
   assert.equal(well?.definition, 'In a good or satisfactory way.')
+})
+
+test('the Thesaurus: the first sense\'s words, nearest first, with no labelled rarities, antonyms or phrases', () => {
+  const line = 'ephemeral adjective fashions are ephemeral. transitory, transient, fleeting, passing, short-lived, momentary, brief, short; fading, evanescent; literary fugacious. ANTONYMS long-lived, permanent. WORD LINKS ephemerist: collector of ephemera'
+  assert.deepEqual(readThesaurus(line, 'ephemeral'), ['transitory', 'transient', 'fleeting', 'passing', 'short-lived', 'momentary'])
+  assert.deepEqual(readThesaurus(line, 'ephemeral', 3), ['transitory', 'transient', 'fleeting'])
+  // Two senses: only the first one's words; a labelled word and a long phrase are passed over.
+  assert.deepEqual(readThesaurus('run verb 1 she ran across the road. sprint, go like lightning, race, literary scud. 2 the stream runs by. flow, pour', 'run'), ['sprint', 'race'])
+  assert.deepEqual(readThesaurus('', 'run'), [])
+  assert.deepEqual(readThesaurus(null, 'run'), [])
 })
 
 test('a grammar note inside a sense is left out of the meaning', () => {

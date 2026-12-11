@@ -1,3 +1,4 @@
+// Mac only: built on Apple's on-device language model (native/understand). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

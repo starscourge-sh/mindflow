@@ -1,3 +1,4 @@
+// Mac only: built on Spotlight. On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Your notes in Spotlight (Core Spotlight): each note's name and words handed to the Mac's own index, on
 // device, so ⌘Space finds them; choosing one opens it in Haligtree (main/spotlight.ts, continue-activity).
 //   put([{ id, title, text, kind, date }], done)   add or update notes; done(error or null)

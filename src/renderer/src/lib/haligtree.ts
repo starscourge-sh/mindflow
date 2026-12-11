@@ -1143,6 +1143,8 @@ export function useAppearance(): void {
 let lastSettings: Settings | null = null
 /** The focus timer and website blocking on (Settings, Tasks): off, nothing offers to start one. */
 export const focusToolsShown = (): boolean => lastSettings?.focusTools === true
+/** Whether private notes wait for Touch ID, as this window last read it: null until it has read the settings. */
+export const privateLockSet = (): boolean | null => (lastSettings ? lastSettings.privateLock === true : null)
 /**
  * How many days back the Inbox lists open captures (Settings' “Inbox shows”, 0
  * for everything), for a component: drawn again when it changes, and right

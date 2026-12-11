@@ -144,6 +144,10 @@ Working
 - Never say fixed or checked without running it and reading the result. Prove a deletion with `grep`.
 - After any fix, sweep the app for the same problem elsewhere before calling it done.
 - Fix the cause, never with timeouts or other duct tape. If the cause can't be fixed, lay out the options.
+- Apple-only features (native/ helpers, the Dock badge, Touch ID, Look Up, Spotlight, Services, Quick Look and the like) are
+  Mac only: the app will also run on Arch Linux, where they are simply absent. Say so in a `// Mac only:` comment on the
+  native source and on its main-process wrapper, offer their Settings only where `isMac()`, and build no Linux equivalent
+  (the owner, 8 Dec).
 - Build only what was asked. A "maybe" or a question gets discussion, not code.
 - Every move, resize or scroll glides or fades, never jumps. Every clickable thing shows the hand cursor.
 - Controls are built from the app's own look (`ui.tsx`), never stock browser controls.

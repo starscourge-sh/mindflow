@@ -81,3 +81,34 @@ export function readMac(text: string | null): MacEntry | null {
   const also = second ? sense(rest.slice(second.index + 3)).definition : ''
   return { word, phonetic, part, ...first, also: also !== first.definition ? also : '' }
 }
+
+// A label before a thesaurus word ("literary fugacious") marks one rarer than its sisters.
+const LABELS = new Set(['literary', 'informal', 'formal', 'dated', 'archaic', 'rare', 'humorous', 'technical', 'derogatory', 'offensive', 'dialect', 'slang', 'vulgar', 'poetic', 'chiefly', 'north', 'british', 'australian', 'figurative', 'euphemistic', 'historical', 'mainly'])
+
+/**
+ * Words of nearly the same meaning, read from the Mac's Thesaurus line for a word (mac-thesaurus.ts):
+ * "happy adjective 1 She looked happy. contented, cheerful, merry; carefree; literary joyous. ANTONYMS sad. WORD LINKS …".
+ * The first sense's words, nearest first; [] when the line holds none.
+ */
+export function readThesaurus(text: string | null, word: string, most = 6): string[] {
+  if (!text) return []
+  const line = text.replace(/\s+/g, ' ').trim()
+  const head = new RegExp(`^.+?\\s(?:${PARTS.join('|')})\\s(?:\\d{1,2}\\s)?`).exec(line)
+  if (!head) return []
+  // The example sentence comes first, then the words: "she ran across the road. sprint, race, dart".
+  let rest = line.slice(head[0].length)
+  const example = /[.!?]\s(?=[a-z])/.exec(rest)
+  if (example) rest = rest.slice(example.index + example[0].length)
+  const end = rest.search(/\s(?:ANTONYMS|WORD LINKS|PHRASES|ORIGIN|DERIVATIVES)\b|\s\d{1,2}\s/)
+  if (end >= 0) rest = rest.slice(0, end)
+  const seen = new Set([word.toLowerCase()])
+  const words: string[] = []
+  for (const piece of rest.split(/[,;]\s*/)) {
+    const one = piece.replace(/[\s.]+$/, '').trim()
+    if (!one || LABELS.has(one.split(' ')[0].toLowerCase()) || one.split(' ').length > 2 || /[()[\]:]/.test(one) || seen.has(one.toLowerCase())) continue
+    seen.add(one.toLowerCase())
+    words.push(one)
+    if (words.length >= most) break
+  }
+  return words
+}

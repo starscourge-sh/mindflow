@@ -1,4 +1,5 @@
 import { AudioLines, MousePointer2 } from 'lucide-react'
+import iconBronze from '@/assets/app-icon/bronze.png'
 import { FolderMark } from './kept-groups'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
@@ -612,6 +613,15 @@ export const BlurSample = (): React.JSX.Element => (
   </span>
 )
 
+/** A private note's row, opening on the Mac's check (Touch ID, Mac only) or, with the lock off, straight away. */
+export const LockSample = ({ on }: { on: boolean }): React.JSX.Element => (
+  <span data-preview="lock" className="flex h-9 items-center gap-2 rounded-md border bg-background px-2.5 text-control">
+    <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />
+    <span className="private-text whitespace-nowrap text-muted-foreground" data-private>Gift ideas for Sam</span>
+    <span className="ml-1 whitespace-nowrap text-meta text-muted-foreground transition-opacity duration-200">{on ? 'Touch ID first' : 'Opens at once'}</span>
+  </span>
+)
+
 /** A checklist line struck through by hand and a day ringed, written with the pen again each time the switch turns. */
 export const MarksSample = ({ on }: { on: boolean }): React.JSX.Element => (
   <span key={String(on)} data-preview="marks" className="flex h-9 items-center gap-3 rounded-md border bg-background px-2.5 text-control text-foreground">
@@ -1181,6 +1191,26 @@ const OneWordBox = ({ meaning, chip = false }: { meaning: boolean; chip?: boolea
     {chip && <span className="absolute bottom-1.5 left-2 rounded-full border border-[var(--tt-color-text-green)]/50 px-1 text-[0.5rem] leading-[0.7rem] text-[var(--tt-color-text-green)]">Word</span>}
   </span>
 )
+/**
+ * The Dock icon as the Dock shows it, with the one red number a “Dock number” choice puts on it (Mac only: the Dock is
+ * Apple's). Drawn at the Dock's own proportions: the badge sits on the icon's top right corner, its number in the
+ * Mac's own badge red, never a wider box than the digits need.
+ */
+const DockIcon = ({ count }: { count?: number }): React.JSX.Element => (
+  <span className="absolute inset-0 flex items-center justify-center">
+    <span className="relative size-10">
+      <img src={iconBronze} alt="" draggable={false} className="size-10" />
+      {count !== undefined && (
+        <span data-dock-number className="absolute -top-1.5 -right-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-[#ff3b30] px-1 text-[0.625rem] leading-none font-semibold text-white tabular-nums shadow-sm">{count}</span>
+      )}
+    </span>
+  </span>
+)
+export const dockChoices = [
+  { id: 'cards', label: 'Cards due', show: <DockIcon count={12} /> },
+  { id: 'tasks', label: 'Tasks due today', show: <DockIcon count={4} /> },
+  { id: 'off', label: 'No number', show: <DockIcon /> }
+]
 export const meaningChoices = [
   { id: 'one-word', label: 'Any one word', show: <OneWordBox meaning /> },
   { id: 'word-kind', label: 'Only for Term', show: <OneWordBox meaning chip /> },

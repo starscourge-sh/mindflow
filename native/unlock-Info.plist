@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.starskourge.haligtree.unlock</string>
+  <key>CFBundleName</key>
+  <string>Haligtree</string>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Haligtree opens a private note only after your Mac has checked that it is you.</string>
+</dict>
+</plist>

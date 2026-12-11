@@ -358,6 +358,12 @@ const DEFAULTS = {
   boxGlance: true,
   // The Dock's icon: the leaves in bronze or gold.
   appIcon: 'bronze' as 'bronze' | 'gold',
+  // The one number on the Dock icon (Mac only: the Dock is Apple's, and Linux has no such badge): the cards due now, or
+  // the tasks due today, or none. Cards to start, as the owner said (8 Dec, "cards or tasks").
+  dockBadge: 'cards' as 'cards' | 'tasks' | 'off',
+  // A private note's page opens only after Touch ID (or the Mac's password) (main/private-lock.ts). Mac only. Off to
+  // start: a fingerprint box nobody asked for would greet a first-time person, and turning it off asks it first.
+  privateLock: false,
   // A single word's meaning, faint under it in quick capture, from the Mac's
   // own Dictionary: whenever the box holds one word, only once Word is picked,
   // or never. On to start: it is local and instant, takes no room, and is
@@ -1020,6 +1026,10 @@ export const motionOn = (): boolean => settings().motion
 /** The app's small sounds, and the welcome's music, are on. */
 export const soundsOn = (): boolean => settings().sounds !== false
 export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
+/** What the Dock icon's number counts: cards due now, tasks due today, or nothing. */
+export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
+/** Private notes open only after Touch ID (main/private-lock.ts). */
+export const privateLockOn = (): boolean => settings().privateLock === true
 export const blurOn = (): boolean => settings().blur !== false
 /** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
@@ -1898,6 +1908,10 @@ export function registerHaligtree(): void {
     if ('focusShows' in patch || 'pillSits' in patch || 'focusTools' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
+    // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).
+    if ('dockBadge' in patch) app.emit('haligtree:dock-badge')
+    // The lock turned on or off: private notes are shut again, to be checked afresh (private-lock.ts).
+    if ('privateLock' in patch) app.emit('haligtree:private-lock')
     // Celebrations turned on, or Giphy asked for other words: a few fetched now, so the next card has one ready.
     if ('giphyWords' in patch || 'giphyKey' in patch || patch.celebrate === true) warmGiphy(0)
     // A GIF pinned for a moment: kept downloaded straight away, so it plays offline.

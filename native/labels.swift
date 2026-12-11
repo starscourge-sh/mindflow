@@ -1,3 +1,4 @@
+// Mac only: built on Apple's Vision (what is in a picture). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Finds the words on a picture (a diagram's labels) on this Mac, with Apple's own
 // Vision text recognition: on device, no internet, nothing leaves the Mac.
 // Built by native/build-labels.sh.

@@ -66,7 +66,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { HINT_ROOM, hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, tempusDots, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -130,6 +130,7 @@ import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps
 import { stickyKindWord } from './sticky-kind'
 import { cardInView, cardOf, LIFT_MS, onFrames, outCubic, outQuart, outQuint, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
+import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
 import { fileIntoGroups, filedSaid, importFolder, registerNoteImports, type ImportKind } from './note-imports'
@@ -5723,11 +5724,27 @@ function newNote(): void {
   void prompt?.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true }))`).catch(() => undefined)
 }
 
+/**
+ * The Dock icon's one number (Mac only: the Dock is Apple's, and Linux has nothing like it): the cards due now, or the
+ * tasks due today, or none, as Settings says. The tasks are counted by the main window's page, which holds the rule
+ * Today counts by (lib/tasks.ts onTodayIn), and sent here whenever the number changes; the cards are counted here.
+ * A count past 9,999 goes short ("12k"). Set only when it differs, and cleared to nothing at zero.
+ */
+let todayTasks = 0
+function wearBadge(due = badge().due): void {
+  if (!app.dock || !app.isReady() || !bookOpen()) return
+  const choice = dockBadgeIs()
+  const count = choice === 'cards' ? due : choice === 'tasks' ? todayTasks : 0
+  const text = count > 0 ? brief(count) : ''
+  if (app.dock.getBadge() !== text) app.dock.setBadge(text)
+}
+
 function updateTray(): void {
   // The Dock's menu says the same as the menu bar's: rebuilt with it.
   updateDock()
   if (!tray || tray.isDestroyed()) return
   const { due, tasks, safe } = badge()
+  wearBadge(due)
   // A running session shows how long it has run ("● 11 h 20 min"), so the menu bar says what you are on. Counts past 9,999 go short ("12k").
   const session = activeSession()
   const minutes = session ? Math.floor((Date.now() - new Date(session.startedAt).getTime()) / 60000) : 0
@@ -5949,6 +5966,14 @@ app.whenReady().then(() => {
   registerWrite()
   // Your sun (sun.ts): today's sunrise and sunset for the city picked, or this Mac's time zone's.
   ipcMain.handle('haligtree:sun', () => sunToday(sunPlace()))
+  // Private notes behind Touch ID, when Settings says so (private-lock.ts).
+  registerPrivateLock()
+  // The tasks due today, as the main window counts them, for the Dock's number when it is set to count them.
+  ipcMain.handle('haligtree:dock:tasks', (_event, n: unknown) => {
+    todayTasks = typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0
+    wearBadge()
+  })
+  app.on('haligtree:dock-badge' as 'ready', () => wearBadge())
   ipcMain.handle('haligtree:sun:places', () => allPlaces().map(({ zone, city }) => ({ zone, city })))
   registerJournal()
   registerPdfHighlights()

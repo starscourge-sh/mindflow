@@ -1763,6 +1763,9 @@ export function Home(): React.JSX.Element {
   }), [due, tasks, gems, articles, questions, goals, queued.queue.length, captures, sourceList, today]) // eslint-disable-line react-hooks/exhaustive-deps
   // The counts come in together, once every one is read: never one number, then the next, down the sidebar.
   const countsIn = dueRead !== null && ![tasks, gems, articles, questions, goals, queued, captures, sourceList].some(unloaded)
+  // The Dock icon's number, when it counts tasks, is this same Today count (Mac only; main's wearBadge keeps it): told
+  // once it is read, and again whenever it changes, whether or not the sidebar shows counts.
+  useEffect(() => void (countsIn && window.api.haligtree('dock:tasks', counts.today).catch(() => undefined)), [countsIn, counts.today])
   // Counts can be turned off, all at once or page by page (Customize sidebar); folders and tags follow the first.
   const countsOn = settings?.sidebarCounts !== false
   const countOf = (id: string): number => (countsOn && !(settings?.sidebarCountsOff ?? []).includes(id) && counts[id]) || 0

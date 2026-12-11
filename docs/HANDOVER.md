@@ -29,6 +29,16 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   helpers listed (one-drag Tasks and Board, menu-anchor, walk-editor's More menu, page-widths, tag-page, goals-kinds)
   are in `docs/product/probe-verdicts-*.md` and in `qa/archive/`.
 
+## Helper h10, 11 Dec (Mac-only extras: Thesaurus, Dock number, Touch ID; items 64, 65, 70, 76; 71 not built)
+
+- New helpers `resources/thesaurus` and `resources/unlock` (`sh native/build-thesaurus.sh`, `sh native/build-unlock.sh`; x86_64
+  needs macOS 13 as its target). Never run `resources/unlock` with a word on a person's Mac: it shows the Mac's own box. Use
+  `--status`. Under HALIGTREE_QA_AWAY the check is a stand-in (HALIGTREE_QA_TOUCHID=cancel|cancel-then-ok).
+- Private notes are gated in `lib/apart.tsx` only (the page every opened note sits in). The Reader, previews and search still show them blurred.
+- The Dock number is set from `updateTray` (every change and every 30 s); the tasks count comes from home.tsx (`dock:tasks`).
+- Rule (owner, 8 Dec): Apple-only features are Mac only, marked `// Mac only:`, no Linux equivalents (AGENTS.md).
+- Untested by a run: a unit test for `readThesaurus` was added to test/mac-dictionary.test.ts and qa/mac-extras.mjs written; the lead runs them.
+
 ## Helper h6, 11 Dec (Journal: moods, weather, place, about you)
 
 - Weather is five kinds (`src/main/sky.ts`), from your own pick or the first capture's weather; nothing is fetched for it.

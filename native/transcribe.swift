@@ -1,3 +1,4 @@
+// Mac only: built on Apple's Speech framework (voice into words). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Turns a recording into words on this Mac, with Apple's own speech recognition,
 // offline where the Mac can (requiresOnDeviceRecognition). Built by native/build-transcribe.sh.
 //   transcribe <file> [locale]   the words, as JSON lines; never asks, so it never waits on a person

@@ -1,3 +1,4 @@
+// Mac only: built on Apple's Speech framework (voice into words) (native/transcribe). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

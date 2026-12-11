@@ -1,3 +1,4 @@
+// Mac only: built on Apple's Vision (what is in a picture) (native/labels). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { execFile, spawn } from 'node:child_process'
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'

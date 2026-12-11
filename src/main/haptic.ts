@@ -1,3 +1,4 @@
+// Mac only: built on the Mac trackpad's haptics (native/haptic). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import hapticFile from '../../resources/haptic.node?asset&asarUnpack'
 import { setting } from './captures'
 

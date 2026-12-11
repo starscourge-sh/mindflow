@@ -101,7 +101,7 @@ import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
-import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
+import { folderChoices, tocChoices, type DeskLevel, StepAsideSample, BlurSample, DatesSample, OffersSample, DayHintsSample, FoldSample, LineJumpSample, LineNumbersSample, TypePauseSample, SpellSample, TimeGoneSample, TitleTopSample, TypewriterSample, DimLinesSample, Choices, CountSample, ListPictureSample, MarksSample, MiniBubble, MotionSample, PictureSample, POSTCARD_BORDERS, TempusSample, ThemeFileGuide, ThemeTiles, barChoices, boxPlaceChoices, boxScreenChoices, bubbleChoices, highlightChoices, paperChoices, pictureSizeChoices, propsPlaceChoices, tagLookChoices, IconColourSample, menuIconChoices, linkChoices, dockChoices, LockSample, meaningChoices, pillSitsChoices, postcardChoices, handChoices, saveStarterTheme, stickyChoices, timerShowsChoices, widthChoices, TranscribeSample, TalkSample, TidySample, citeStyleChoices, citeModeChoices, deskChoices, deskLevel, DESK_RULES, TypingSample, ThoughtBarSample, Win, Words, Column, COLUMN_OF, DarkFrame, AccentSwatches, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Pencil as PenLine, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
@@ -769,6 +769,11 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               })}
             </div>
           </Setting>
+          {/* Mac only: the Dock and its number are Apple's; on Linux the setting is not offered. */}
+          {isMac() && (
+            <Setting title="Dock number" note={`One number on the Dock icon: the cards due now, the tasks due today, or none.`} more="Counted as the sidebar counts them. It disappears at zero, and 10,000 or more reads “10k”." keywords="dock badge number count icon red cards review due tasks today notification"
+              below={<Choices label="Dock number" options={dockChoices} on={(id) => id === (settings.dockBadge ?? 'cards')} pick={(dockBadge) => set({ dockBadge: dockBadge as Settings['dockBadge'] })} />} />
+          )}
           <ImportedThemes />
         </Group>
         <Group section="Appearance" title="Layout">
@@ -784,6 +789,17 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <BlurSample />
             <Switch checked={settings.blur !== false} onCheckedChange={(blur) => set({ blur })} />
           </Setting>
+          {/* Mac only: Touch ID is Apple's (native/unlock.swift); on Linux a private note opens as it always did. */}
+          {isMac() && (
+            <Setting title="Lock private notes" note="A private note opens only after Touch ID, or your Mac’s password." more="Checked once, then every private note stays open until your Mac’s screen locks or sleeps, or you quit. Turning it off asks first." keywords="touch id fingerprint password lock private notes secure protect biometric unlock">
+              <LockSample on={settings.privateLock === true} />
+              <Switch checked={settings.privateLock === true} onCheckedChange={(privateLock) => {
+                // Turned off only by you: anyone at an open Mac could otherwise take the lock away.
+                if (privateLock) return set({ privateLock })
+                void window.api.haligtree<{ ok: boolean }>('private:open', 'turn off the lock on private notes').then((answer) => (answer.ok ? set({ privateLock }) : refuse('The lock stays on: your Mac did not check it was you', 'error')))
+              }} />
+            </Setting>
+          )}
           <Setting title="Dim when you leave" note="Haligtree fades a little when you click into another app." more="So the window you are in stands out. Off to start: Haligtree stays as bright as when you use it." keywords="dim fade unfocused focus away leave another app" off>
             <Switch disabled={settings.blur === false} checked={settings.dimAway === true} onCheckedChange={(dimAway) => set({ dimAway })} />
           </Setting>

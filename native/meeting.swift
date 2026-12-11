@@ -1,3 +1,4 @@
+// Mac only: built on Apple's ScreenCaptureKit and Core Audio (recording a call). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Records a whole meeting on this Mac: your microphone and the Mac's own sound (the others, in Teams or a browser),
 // kept as two tracks, with the words as they are said and who said them. Nothing leaves the Mac.
 // Built by native/build-meeting.sh.

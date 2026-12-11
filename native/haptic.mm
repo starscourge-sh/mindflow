@@ -1,3 +1,4 @@
+// Mac only: built on the Mac trackpad's haptics. On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // A light tap on a Force Touch trackpad, the one the Mac gives when a window
 // lines up with a guide. One call, `tap(kind)`: 0 alignment (a sticky lining
 // up with an edge or another sticky), 1 a level change, 2 a generic tap.

@@ -1,3 +1,4 @@
+// Mac only: built on the Mac's glass window material (native/glass). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

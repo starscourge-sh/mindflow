@@ -5,6 +5,7 @@ import { AppWindowIcon, CornerDownLeftIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Pressed, Tip } from '@/components/haligtree/ui'
+import { PrivateShut, usePrivateGate } from '@/components/haligtree/private-gate'
 import { EASE, shift, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { keysHere, usePane } from '@/lib/split'
@@ -237,9 +238,11 @@ export function Apart({ type, id, title, hidden = false, onBack, children }: {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [inWindow, out, pane, type, id])
+  // A private note, with “Lock private notes” on: its page waits for Touch ID (Mac only), and is never mounted before.
+  const gate = usePrivateGate(id, hidden)
   return (
     <div className="contents" data-apart-note={id}>
-      {out ? <Trace type={type} id={id} title={title ?? null} hidden={hidden} /> : children}
+      {gate.mode === 'shut' ? <PrivateShut said={gate.said} again={gate.again} /> : gate.mode === 'wait' ? null : out ? <Trace type={type} id={id} title={title ?? null} hidden={hidden} /> : children}
     </div>
   )
 }

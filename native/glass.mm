@@ -1,3 +1,4 @@
+// Mac only: built on the Mac's glass window material. On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // Real glass under a window's own shapes, Raycast's way: the Mac's blur of the desktop (NSVisualEffectView, behind
 // the window), dark or light, cut to the rounded shapes the page draws (quick capture's card, its round controls and
 // its hint, or a sticky's card) and nothing else, so the clear room round them stays clear. Electron's own vibrancy

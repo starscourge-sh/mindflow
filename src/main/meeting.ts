@@ -1,3 +1,4 @@
+// Mac only: built on Apple's ScreenCaptureKit and Core Audio (recording a call) (native/meeting). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { appendFileSync, createReadStream, writeFileSync } from 'node:fs'

@@ -338,6 +338,8 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
         </button>
         {found.example && <p className="text-control leading-snug text-muted-foreground italic">{quoted(found.example, 80)}</p>}
         {found.also && <p className="text-control leading-snug text-muted-foreground"><span className="font-medium">Also:</span> {found.also}</p>}
+        {/* The Mac's Thesaurus: words of nearly the same meaning (Mac only; the web dictionary gives none). */}
+        {found.like?.length ? <p data-define-like className="text-control leading-snug text-muted-foreground"><span className="font-medium">Like:</span> {found.like.join(', ')}</p> : null}
         {/* The word's Wikipedia line: its room (two lines) kept from the meaning's first frame, the line fading into it
             when Wikipedia answers, so the box grew once. With no article the room stays until the meaning goes. */}
         <div data-define-wiki-room className={`mt-1 min-h-[calc(2lh+0.4375rem)] border-t pt-1.5 text-control leading-snug transition-colors duration-200 ${article ? 'border-foreground/10' : 'border-transparent'}`}>

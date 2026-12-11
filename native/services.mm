@@ -1,3 +1,4 @@
+// Mac only: built on the Mac's Services menu. On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 // "Send to Haligtree" in every app's Services menu (right-click selected words anywhere): macOS hands the
 // words to Haligtree's services provider, which passes them, with the app they came from and the page's
 // address when the app gives one, to JavaScript. Declared in electron-builder.yml (NSServices); macOS lists it

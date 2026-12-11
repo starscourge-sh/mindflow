@@ -1,3 +1,4 @@
+// Mac only: built on the Mac's Services menu (native/services). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { Notification } from 'electron'
 import servicesFile from '../../resources/services.node?asset&asarUnpack'
 import { captureSent, setting } from './captures'

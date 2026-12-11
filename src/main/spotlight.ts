@@ -1,3 +1,4 @@
+// Mac only: built on Spotlight (native/spotlight). On Linux this feature is simply absent; no equivalent is built (the owner, 8 Dec).
 import { app } from 'electron'
 import spotlightFile from '../../resources/spotlight.node?asset&asarUnpack'
 import { database } from './captures'

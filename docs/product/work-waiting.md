@@ -724,9 +724,20 @@ work) · **needs your OK** · **on ice**.
 
 64. The Mac's own dictionary, offline (the owner, 8 Dec: "yes"). Word lookups (word-define.tsx) use macOS's built-in
     dictionary and thesaurus, instant and with no connection, instead of api.dictionaryapi.dev.
+    **Built 11 Dec (helper h10), to see in the next build.** The Dictionary half was already so (the Mac's own first, the web
+    only behind it, offline kept: cee02adc5). New: the Mac's Thesaurus, offline (native/thesaurus.swift, built by
+    native/build-thesaurus.sh to resources/thesaurus), reads a "Like: contented, cheerful, merry" line under the meaning
+    (word-define.tsx; main/mac-thesaurus.ts). It uses Dictionary Services' own list of dictionaries, which Apple does not
+    document: a Mac without the Thesaurus downloaded, or a future macOS without those calls, simply shows no line.
 
 65. Touch ID for private notes (the owner, 8 Dec: "add to list"). Private notes open only after the fingerprint (or the
     Mac's password); nothing locks them today.
+    **Built 11 Dec (helper h10), to see in the next build.** Settings › "Lock private notes" (Mac only, off to start; turning
+    it off asks first). A private note's page (lib/apart.tsx, so every place a note opens) shows a lock page until the Mac
+    has checked it is you (native/unlock.swift, resources/unlock; main/private-lock.ts); the note is never mounted while
+    shut. Open until the screen locks, the Mac sleeps or Haligtree quits. Not gated: the Reader, previews and search results
+    still show private notes blurred as before. The Mac's real box was never shown in testing (only `unlock --status`);
+    look at it once by hand. qa/mac-extras.mjs walks it with a stand-in.
 
 66. Links that land on the exact sentence (the owner, 8 Dec: "add to list"). With the words you had picked kept
     (Settings' "Keep the words you had picked"), the saved page address gets #:~:text=those words, so opening it
@@ -746,6 +757,9 @@ work) · **needs your OK** · **on ice**.
 
 70. A Dock badge (the owner, 8 Dec: "cards or tasks"). One number on the Dock icon; cards due by default, tasks due today
     as the other choice in Settings, or off.
+    **Built 11 Dec (helper h10), to see in the next build.** Settings › Appearance › "Dock number" (Mac only): Cards due (to
+    start), Tasks due today (the sidebar's Today count, sent by the main window), No number; gone at zero; 10,000 reads
+    "10k". main/index.ts `wearBadge`.
 
 71. A message to future you, by paper plane (the owner, 8 Dec: "beautiful, add to list, and keep all the context, while
     we can't copy the code, i want the plane to look exactly the same"). The reference: Aceternity UI's "Paper Plane
@@ -758,6 +772,11 @@ work) · **needs your OK** · **on ice**.
     look exactly as the reference, drawn in our own code (its code is a paid kit, never copied). Agreed changes: no
     globe, as it is sent through time, not to a place (the plane crosses the coming days instead); the card's paper is
     Wrapped's cream. Checked side by side with the reference, frame by frame.
+    **NOT built (helper h10, 11 Dec).** Nothing of it exists yet: it is a large job (a postcard, a folding and flying plane
+    that matches the reference frame by frame, a store for the message, its landing at the top of Home, and a last digest
+    page, in the 2,500-line wrap-story.tsx), and the 90 minutes went on 64, 65, 70 and 76. Frames of the reference's flight
+    were cut at 2 a second for the next helper (not kept in the repo). Start with a `future_notes` table (id, body, written_at,
+    arrives_on, opened_at), the postcard component, then Home's card.
 
 72. Every feature written down, and a docs page on the site (the owner, 8 Dec: "making sure that all this is added to the
     how haligtree works, im afraid there are quite a few features that are buried into the app and ive forgotten they
@@ -791,6 +810,8 @@ work) · **needs your OK** · **on ice**.
     too much work on it but i just need you to note that these apple specific features wont come with on other
     platforms"). A note, not a project: features built on Apple's parts (items 59 to 71 among them) are Mac-only, and
     on Linux they are simply absent. No Linux equivalents to build.
+    **Done 11 Dec (helper h10).** Every Apple-only native source and its main-process wrapper starts with a `// Mac only:`
+    line; AGENTS.md "Working" now says so; the Dock number, Touch ID and Thesaurus settings show only where `isMac()`.
 
 77. DONE 8 Dec. Folder icons (the owner, 8 Dec: "obsidian style folder icons ... but you can add both as options with a
     third as the default ... including an open version ... do this one now"). Settings › Appearance › "Folders": Mac (the
