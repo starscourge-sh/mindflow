@@ -77,7 +77,8 @@ try {
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
-  const row = h.locator('[data-page="articles"] button[data-row]').first()
+  // A page in no folder yet: Pages lists every page now, newest first, and the newest may already be kept somewhere (its row names the folder).
+  const row = h.locator('[data-page="articles"] button[data-row]:not(:has([data-row-folder]))').first()
   const page = await row.getAttribute('data-id')
   await menu(row, 'Keep in folder…')
   check('"Keep in folder…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
