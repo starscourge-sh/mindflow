@@ -121,7 +121,7 @@ try {
   // ── Home's Continue reading: where you are, and the book's menu, the one the Books page has ──
   // The book in the middle of "Continue reading": its page, then the day it is to be done by, as two parts.
   await go('home'); await wait(1500)
-  const under = await h.evaluate(() => [...document.querySelectorAll('[data-flex-carousel-caption] span')].map((one) => one.innerText.trim()).filter(Boolean))
+  const under = await h.evaluate(() => (document.querySelector('[data-continue-reading]')?.innerText ?? '').split('\n').map((one) => one.trim()).filter(Boolean))
   console.log(`  under "Continue reading": ${JSON.stringify(under)}`)
   const line = under.find((one) => /\bp\. /.test(one)) ?? ''
   check('Books: under "Continue reading", the page and the day to finish by never run together', !!line && !/\d Done by/.test(line) && (!/Done by/.test(line) || / · Done by/.test(line)), line)
