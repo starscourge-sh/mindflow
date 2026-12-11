@@ -403,6 +403,7 @@ work) · **needs your OK** · **on ice**.
     common": sweep every list row with a tile (Writing, folders, the Inbox, Gems, Recent, search, the box's lists),
     measure tile size, gap, and the words' centre against the tile, in numbers, and make them one.
     DONE 10 Dec (h2): every list row with a tile is 38 px, gap 11 px, title left edge the same on every row, words centred on the tile within 1 px (measured on Inbox, Recent, Gems, Writing articles). A person's letter is now a small badge on the tile corner, so it no longer pushes a title right. Other tile rows (archive, kept groups, branches, side folders) not re-measured.
+    **Checked 11 Dec (helper g):** was already done (h2, 10 Dec). Seen again by eye at 100% and at Settings' 150% (Inbox, Writing's pages, Sources): one tile size, the words start at one left edge on every row, and sit centred on the tile (frames rows-inbox-100, rows-inbox-150, rows-articles-100, rows-sources-150). My number probe used a wrong selector and measured 0 rows, so these are eyes, not numbers.
 
 27. "how does clicking 'reschedule' affect multi day tasks, i suspect a bug" (the owner, 7 Dec, 15:26, Tasks › Today with
     "clean out raycast notes, Day 2 of 2" and "hyperbolic chamber, Day 1 of 5" on the week strip, and "Overdue 20 ·
@@ -418,6 +419,7 @@ work) · **needs your OK** · **on ice**.
     next 3 days", the box) for the same two faults.
     DONE 10 Dec (h2): “Reschedule” moves a multi-day task as a whole: its last day and its open subtasks move with it, and a running task never sits before today. Undo puts the task, its last day and its subtasks back.
     **h8, 11 Dec:** one permanent probe, `qa/task-move-whole.mjs` (7 checks): right-click a four-day task with three subtasks on Tasks › Today, “Tomorrow” under When; both ends move, two subtasks go with it, one set a week on stays, the notice says “with 2 subtasks”, one Undo puts all back. Passed on this build (not run on the build before the fix). Not in qa/standing.txt.
+    **Checked 11 Dec (helper g):** was already done (h2, h8). `qa/task-move-whole.mjs` on a fresh build: 7 of 7 pass (both ends move, subtasks go along, one set later stays, Undo puts all back). A task over days that is running shows on Today as "Day 2 of 3", not under Overdue (probe check passed; frames tasks-today-light and links-today-dark).
 
 28. "why does the apple version have a better roundedness, yours almost seems like its got sharp edges before it starts
     curving" (the owner, 7 Dec, 15:48: the focus pill above macOS's own volume pill). Why: CSS rounds a corner with a
@@ -446,6 +448,7 @@ work) · **needs your OK** · **on ice**.
     Cut it (a cut-the-fat case); a block's end is marked by the pill turning to the break and its sound alone. Keep the
     confetti only for a goal reached, which is rare and earned.
     DONE 10 Dec (h2): “Take a break” no longer plays confetti; the glow is the plain done or cancel light.
+    **Checked 11 Dec (helper g):** was already done (h2). grep finds no `breakSparks`; the confetti window is called only from a goal reached (`haligtree:goal-made`, src/main/index.ts), never from a break.
 
 31. "the session pills dont have an option to close the task if the task has been completed though the session. i
     understand that maybe itll be a couple of sessions before completion so maybe we shouldnt put it all up in peoples
@@ -454,6 +457,7 @@ work) · **needs your OK** · **on ice**.
     by default, so "Done" alone keeps the task open for the next session). Also "Finished it" in the pill's right-click
     menu any time, for the person who knows mid-block. Ticking it closes the task with its sound, and "Undo" in the notice.
     NOT DONE 10 Dec (h2): needs the owner, together with item 29 (what finishing a session should do to the task).
+    **Checked 11 Dec (helper g):** fixed in a5badd32b. The end screen has a "Finished it" check beside "Done", off unless ticked: "Done" alone keeps the task open; ticked, it closes the task with its sound and an Undo notice. The pill's right-click menu has "Finished it: end and close the task" for a session still running. A session with no task, or a routine, shows no check. My scratch probe (5 of 5 pass, not committed): a plain end keeps the task open, a ticked one closes it, no task shows no check. Frames end-plain-1 and end-ticked-2. The check first crowded the next-step field to "Where do ...", so with a task that field now says "Next step?" (read whole in the second run).
 
 32. DONE 7 Dec (⌘K searches inside quick capture, ↵ opens the note there; qa/box-any-note.mjs). Any note, in the small window (the owner, 7 Dec, 19:00, with a shot of Raycast Notes' own note finder): "one of
     the driving reasons that started me building hali is that i really loved obsidian and raycast but i hated that it
@@ -544,6 +548,7 @@ work) · **needs your OK** · **on ice**.
     grown left to right), so one line or three strike alike. Sweep every `.mf-strike` (Tasks, Home, the Week, quick
     capture's Today, the sticky, the Journal's done tasks).
     DONE 10 Dec (h2): the strike is a per-line gradient line (box-decoration-break: clone), so a name on two lines gets two clean strokes that draw in. Read frame by frame.
+    **Checked 11 Dec (helper g):** was already done (h2). Ticked a task whose name runs to two lines on Today: the strike is drawn through the middle of each of the two lines (frame strike-120.png).
 40. From the 7 Dec oversight review: each list numbers its own rows (0, 1, 2...), so tasks placed in different lists
     share numbers and interleave when they meet on Today. Item 38's tie-break keeps a tick from moving anything, but
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
@@ -555,6 +560,7 @@ work) · **needs your OK** · **on ice**.
     Tasks' `place`, a line written on Today, and `placeInSection`). Rows never numbered, or with no room left between two numbers, are numbered
     once as before. Existing data is untouched until a drop. `test/task-order.test.ts` written, not run. Subtask order under a parent is its own
     order and unchanged.
+    **Checked 11 Dec (helper g):** built by h14 (src/main/task-order.ts). `node --test test/task-order.test.ts`: 6 of 6 pass (a drop writes one number between its neighbours and leaves the rest alone; rows never numbered take a number in order; no room left numbers all again). I could not see a live drag: my Playwright drag did not start the list's drag, so the drop end to end is not seen by me.
 
 41. DONE 7 Dec (every subtask drawn under its task has the small circle; TaskLine `under`). "weird inconsistency in circle size" (the owner, 7 Dec, 21:03, a task's subtasks on Tasks: one subtask's tick is
     the full-size orange ring, its siblings small grey ones). Likely the two kinds of subtask: a full one (its own day,
@@ -586,6 +592,7 @@ work) · **needs your OK** · **on ice**.
     "Further off" goals draw no bar; "Log progress" is a button on cards and an underlined link in rows.)
     PART DONE 10 Dec (h2): the session bubble has a Lightsaber (pill and Settings sample, running and at time up). Goals “Further off” bar and “Log progress” consistency not touched.
     **h8, 11 Dec:** “Further off” goal rows now draw the card's fine bar of the time gone under their day line, one length for every row; the row's “log progress” link is the day chip's own look (a Plus and “Log progress”, a soft fill on hover, no underline). Left, a choice for the owner: the saber's colour follows how near the day is (warm as it nears, blue when far), so it differs per goal on purpose and from Settings' sample; say if it should be one colour.
+    **Checked 11 Dec (helper g):** the Lightsaber was already in the Session bubble (4e95943a1). Seen in Settings, Appearance: Circle, Runner, Runner as progress, Lightsaber, each with a live sample (frames settings-bubble-light and dark). Not seen: the saber running on a live pill (my frame was taken before the session began). The Goals parts of the note are h8's: in the Goals frame (goals-light) the cards show "Log progress" as a button and the Further off rows show a fine bar; the per-goal blade colour I did not check.
 
 45. "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
     requests from woday comments https://www.woday.app/roadmap" under "solo founder playbook prep"). One subtask shows
@@ -598,6 +605,7 @@ work) · **needs your OK** · **on ice**.
     **h9, 11 Dec: built, not seen by eye.** Decided: a link in a task's description is the same chip every other surface wears. CSS only
     (haligtree-editor.scss, `[data-document^="task-"] .tiptap-bookmark`): the same bookmark block (so its menu and copy still work), drawn as the
     icon and title in a pill. Notes keep the card. Needs a look at a task page with a link in its description.
+    **Checked 11 Dec (helper g):** was already done. Probe check passes: a task named with two links shows no raw address in its row ("extract feature requests from woday comments and", then the length pill, the day and two small avatar chips), light and dark (links-today-light, links-today-dark). The task page's own link look was not re-seen by me.
 
 
 46. **Done 9 Dec** (5162270d2): a ticked subtask goes and stays gone. "weird glitch, when i choose to have ticked items disappear, under sort. when i tick sub item, it disappears then
@@ -627,6 +635,7 @@ work) · **needs your OK** · **on ice**.
     the owner's dev setup only; test Services with the built app alone. Not done: the words' source name ("Dia") was not
     seen, because the sender in my test was a command line tool; the Finder file path is not driven from a real Finder
     right-click (no clicking menus in tests). The site's "One key, from any app" is in the site repo, not touched.
+    **Checked 11 Dec (helper g):** cause fixed by h1 (two different menu names); the app side re-run by me with the new `qa/services-send.mjs`: words sent through the real native Services provider (the code macOS calls, from its own pasteboard) land as a new quote that keeps the page's exact address (f64aac68a), and the note shows the page under its words, openable (frame quote-page-light); the two Services lines in electron-builder.yml have different names. RAN: native provider, capture, the note's page row. COULD NOT RUN off screen: the real Services menu click in Dia or TextEdit (no menu clicking in tests), registration of an installed app (needs a new .dmg installed in /Applications with the dev app quit, else the dev app answers and the box opens empty, see h1's note), and the Finder files line (it opens the file in the app's window, so there is no capture to read). Needs the owner: after the next build, quit `npm run dev`, install it, and try right-click, Services, "Send to Haligtree" on words in Dia once.
 
 48. A task's notes become their own note when it is done (the owner, 7 Dec, 23:36: "sometimes the easy thing is to
     just start adding to the task notes itself during the sessions instead of always navigating to an external note.
@@ -661,18 +670,21 @@ work) · **needs your OK** · **on ice**.
     too, show the page's own name (the thread, the subreddit, the video), and open the exact place in one click. "More
     from this source" groups by page, with the site as the wider group. Existing gems whose page holds the address
     (#829, #835) get it from there.
+    **Checked 11 Dec (helper g):** built earlier (9e1cbd5d0); I closed the one gap I found: a quote sent from another app kept only the site. f64aac68a now keeps the exact page address and its name, and 0989dbff5 names the link by the site when the page gave no title, instead of printing the whole address as the note's words. Seen: the Inbox note shows "gutenberg.org/files/174/174-h/174-h.htm, Open at the words you had picked" under its words (quote-page-light). Imports (highlights files) and "More from this source" grouping by page were not re-checked by me.
 
 52. "Like this note": "what exactly makes it 'like' anything" (the owner, 8 Dec, 14:08). It is shared words only, weighed
     by how rare they are (main/likeness.ts, no AI): "Maybe you are a hype chaser ?" is offered "Because you are doing
     hype driven development" for the one word "hype"; a seven-word quote has too few words for it to mean anything.
     Say why each is offered (the shared words, on hover or under it), and offer nothing for a note too short to judge
     or a likeness too faint, rather than four weak guesses.
+    **Checked 11 Dec (helper g):** was already done (7dd562d56). Seen in the app: "Like this note" gives each likeness its reason ("Both say temptation, rid, and yield"), two rows on a short quote that shares those words, and none on a 1,300-word page with nothing close (probe check passed on 3 notes with the panel open).
 
 53. The "Page" row is hard to find and often absent (the owner, 8 Dec, 14:11: "where exactly is this page's attribute
     you speak", after I said a capture's address opens from "Page" in its details). It is one row in the "Details"
     island near the foot of the side panel, and only on notes the quick capture made over a web page; gems and imports
     have none. Put where a note came from (the page, openable) beside its source line under the words, where the eye
     already is, for every kind that has one.
+    **Checked 11 Dec (helper g):** was already done (9e1cbd5d0). Seen: the page, with its open line, sits under the quote's words in the main column, no hunt in Details (probe check passed, frame quote-page-light).
 
 54. A quote from a video keeps the moment (the owner, 8 Dec: "yes, if possible"). Kept over a YouTube page, the saved
     address carries the time it was at (?t=), so opening it lands where the words were said. Other players too where
@@ -916,6 +928,7 @@ work) · **needs your OK** · **on ice**.
     book (page 12 stayed 12; on again, the same click opened page 96). It still swelled under the pointer, which promised a
     jump that never came: fixed (`useSwell` only when seeking). The strip's own line now carries the switch ("Turn off pointing to see a
     page" / "Turn on pointing to see a page"), so it is found where it is felt. Frames: strip-on and strip-off, light.
+    **Checked 11 Dec (helper g):** was already done (h8, h14). Not re-run by me; h14's frames (strip on and off) are the evidence.
 
 
 81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
@@ -965,6 +978,7 @@ work) · **needs your OK** · **on ice**.
     one task. The page's height stops short: the last group must scroll fully clear of the fade and the tab bar, as
     every list's foot does. Sweep Today, Later, Routines, All and Projects, and short windows, for the same.
     ALREADY FIXED (commit 61408ebb6, 9 Dec); re-measured 10 Dec (h2): on every tab at 600 and 900 px high the last task ends clear above the floating tab bar.
+    **Checked 11 Dec (helper g):** was already done. Probe on a fresh build: on every Tasks tab (Today, Upcoming, Later, Routines, All, Projects) at 900 px and at 600 px window height, scrolled to the end, the last task ends above the floating tab bar (smallest gap 48 px, Upcoming at 900 high). 12 of 12 pass; frames upcoming-900 and upcoming-600.
 
 88. Subtasks move with their parent (the owner, 8 Dec, 23:51: "do we need clean way of understanding what to do when a
     parent task is moved but subtasks have a different date?"; on the rule below: "im happy with that, add to list").
@@ -979,6 +993,7 @@ work) · **needs your OK** · **on ice**.
     find out whether a move of a spanning task silently did nothing.
     DONE 10 Dec (h2): see 27. Subtasks move with the parent and are clamped only in parent moves; Undo restores them.
     **h8, 11 Dec:** covered by `qa/task-move-whole.mjs` (see 27).
+    **Checked 11 Dec (helper g):** was already done with item 27: `qa/task-move-whole.mjs` 7 of 7 pass (subtasks dated inside the parent's days move with it, none before its new first day, one set later stays, one notice says it once, Undo puts every date back).
 
 89. **Done 9 Dec** (d557ddf20): a subtask being added is drawn as one more subtask. "why does the 'subtask being added' not look like the subtasks already there?" (the owner, 8 Dec, 23:55, Tasks, dark,
     "hyperbolic chamber" 0/4). The new-subtask field sits inside the parent's lit box, above the existing subtasks, off
@@ -1012,6 +1027,7 @@ work) · **needs your OK** · **on ice**.
     hidden until a later day", SnoozedChip) appears only in the notes list. Wanted: All always lists hidden tasks, each
     marked "Hidden until …" (the quiet margin note rows already have); and Tasks gets the same box for its other tabs.
     DONE 10 Dec (h2): All lists hidden tasks, marked “Hidden until”; Today, Upcoming and Later leave them out and offer the box.
+    **Checked 11 Dec (helper g):** was already done. Probe: All lists "A hidden one for later" marked "Hidden until Monday"; Upcoming leaves it out (both checks pass; frame all-light-end).
 
 94. "add to list, i wont list them all, but it seems to be lacking recent tasks features" (the owner, 9 Dec, 00:16, a card in
     the Eisenhower matrix: "extract feature requests from woday comments https://www.woday.app/roadmap", High, Today).
@@ -1022,6 +1038,7 @@ work) · **needs your OK** · **on ice**.
     **h9, 11 Dec: built, not seen by eye.** A matrix card is now the Today row's own TaskLine (compact, as the project board's cards): link chip,
     length pill, priority, day, time so far, sites let through, project, plus “Carried N×” and the subtasks' count in the small line. It also has the
     tick circle now. Needs a look at the Matrix in light and dark.
+    **Checked 11 Dec (helper g):** built by h9; seen now. The matrix card is the Today row: tick circle, length pill, "Carried 2x", time so far, day, project (matrix-light.png, light); no raw address in any card in the frame (the link task sits below the fold of it). Not seen: the matrix in dark.
 
 
 95. DONE 9 Dec (a button left of Sort; no key of its own, ⌥-click on a count still works). "move the fold/collapse to the header so its always easily available" (the owner, 9 Dec, 00:17, Tasks' ⋯ menu with
@@ -1071,6 +1088,7 @@ work) · **needs your OK** · **on ice**.
     qa/task-find.mjs); a subtask's "~30min" stayed in its name. Still to sweep: every list's search against nested
     things and folded groups, every empty state shown while a search or filter is on, every scroller with something
     floating over its foot, every way a task is typed (subtask field, quick capture, paste) reading the same words.
+    **Checked 11 Dec (helper g):** partly swept. Fixed in 929711179: a search that matches nothing said "All four done, the rest of the day is yours" on Today over a day of open tasks, and left a folded "Maybe 1" on All; both now say "Nothing matches" (Today, All, Later, Upcoming; frames nomatch-today and nomatch-alltasks; 5 of 5 pass). Swept and fine: every Tasks tab's scroll end (item 87); a subtask typed on the task page reads its length like one typed elsewhere ("design gurus ~2h" gives 120 minutes both ways). NOT swept: the search of Inbox, Writing, Gems, Questions and Sources against a word that matches nothing or lives inside a folded folder (my probe could not open those pages' search box, so this is unknown, not clean), and quick capture's own way of typing a task.
 100. A video or link put in a task's notes shows no pill on its row (the owner, 9 Dec: "ive added the video link to
     this task, why isnt it also looking like the x pill on the actual task?"). The row's pill shows only the task's
     own link (its link field, as from a pasted tweet); a link added as a block in the notes is not it. Choice to make:
@@ -1085,10 +1103,12 @@ work) · **needs your OK** · **on ice**.
     a temptation is to yield to it", Hal AI offered #ideas, #quest, #painters). #ideas fits anything, #quest has no
     tie to it, #painters is about the novel (Basil paints Dorian), not this line. Better none than weak ones: offer a
     tag only when the quote's own words or its source clearly earn it, and fewer than three when that is all there is.
+    **Checked 11 Dec (helper g):** built by h7. Read in code, not run: Hal AI's picks stand only if every word of the tag is in the note's words or its source line, or the nearest notes carry it (`earned`, note-offers.tsx); for Wilde's line, #ideas, #quest and #painters have no word in it, so they would be dropped and only tags the nearest notes carry offered. I could not run Hal AI here (it needs Apple Intelligence).
 103. **Done 9 Dec** (22e568bb2): leaving the sandbox hands your own look back to your book. Cause of the leak not confirmed; book switches already worked this way. Back in your own book from the sandbox, the sandbox's theme stays on (the owner, 9 Dec: "when i go back to my
     notes from sandbox, sandbox's theme is maintained"). Each book's look is its own; leaving the sandbox puts yours back.
 104. A ruler for "How long" (the owner, 9 Dec, with uiarc's Ruler slider: "should we try this"): a strip of ticks that
     slides under a fixed needle, with momentum, snapping and a rolling number. Asked, not yet decided.
+    **Checked 11 Dec (helper g):** needs the owner. One question: should "How long" get uiarc's ruler (a strip of ticks sliding under a fixed needle, with momentum and a rolling number) as a second way beside the length buttons, yes or no? Nothing built, as the note says "asked, not yet decided".
 
 105. A new table of contents (the owner, 9 Dec, with uiarc's: "i think this TOC is gorgeous ... make both an option
     but default to this new one"). Done 9 Dec: Settings › Appearance › Contents style, "Rail" (default) or "Lines".
@@ -1116,6 +1136,7 @@ work) · **needs your OK** · **on ice**.
     large amounts of spacing between items"). Likely cause, found on the contents rail the same day: sizes set in px
     stay small while the rem spacing round them grows. Sweep every view at 125% and 150% beside 100%, and fix each
     px size that should scale. The contents rail is done (fixed 9 Dec).
+    **Checked 11 Dec (helper g):** fixed in 23e17c55b. Cause: 446 sizes in 87 screens were written in fixed pixels (text, gaps, padding, line height, icons), so at 150% the text grew but they did not. They are now relative sizes, identical at 100% (each N pixels became N/17 rem). Seen at 150%: Inbox, Writing's pages, Sources and others (rows-*-150.png) are in proportion, nothing clipped. Left alone on purpose: widths and heights, positions and radii in pixels, and side gaps of 60 px and more that clear the window buttons.
 
 108. Page width from the note, as Notion does (the owner, 9 Dec, with Notion's "…" › Appearance & layout: "i should
     be able to control the page width from here without having to go to settings"). Decided 9 Dec ("happy with all
