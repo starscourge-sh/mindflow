@@ -1078,8 +1078,8 @@ export function captureSent(text: string, from: { app?: string; url?: string; ti
   const lines = text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map((one) => one.trim()).filter(Boolean)
   if (!lines.length) return ''
   const said = lines.map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] }))
-  const url = from.url && /^https?:\/\//.test(from.url) ? from.url : ''
-  const where = url ? [{ type: 'paragraph', content: [{ type: 'text', text: from.title || url, marks: [{ type: 'link', attrs: { href: url } }] }] }] : []
+  const url = from.url && /^https?:\/\//.test(from.url) && URL.canParse(from.url) ? from.url : ''
+  const where = url ? [{ type: 'paragraph', content: [{ type: 'text', text: from.title?.trim() || new URL(url).hostname.replace(/^www\./, ''), marks: [{ type: 'link', attrs: { href: url } }] }] }] : []
   const { id } = insert({ title: '', kind: 'quote', body: { type: 'doc', content: [...said, ...where] } as never }, new Date().toISOString())
   // Where it came from, said beside it in lists and search: the app (not an import, so no import date).
   if (from.app) db.prepare('update captures set source = ? where id = ?').run(from.app, id)
