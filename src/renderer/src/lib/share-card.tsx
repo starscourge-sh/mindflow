@@ -11,7 +11,7 @@ import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
 import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
-import { dayjs } from '../../../main/dates'
+import { dayjs, num } from '../../../main/dates'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -571,7 +571,8 @@ function drawInto(ink: CanvasRenderingContext2D, quote: CardQuote, size: Size, h
   const step = Math.min(sh * 0.12, (sh * 0.62) / Math.max(1, picked.length))
   picked.forEach((one, at) => {
     const y = top + step * (at + 1)
-    const count = `${one.n} ${one.n === 1 ? 'note or gem' : 'notes and gems'}`.toUpperCase()
+    const noun = one.n === 1 ? 'note or gem' : 'notes and gems'
+    const count = `${num(one.n)} ${noun}`.toUpperCase()
     // The name gives way to its count: the count is measured as it will be drawn (letter by letter, spaced), and the name
     // is shrunk until it ends well before it.
     ink.font = `600 ${Math.round(sh * 0.02)}px ${text}`
@@ -995,7 +996,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
                   <button key={one.name} type="button" aria-pressed={on} data-card-pick={one.name}
                     onClick={() => (chime('tap'), setPicked(on ? picked.filter((name) => name !== one.name) : picked.length < 6 ? [...picked, one.name] : picked))}
                     className={`cursor-pointer rounded-md px-2.5 py-1 text-control transition-colors active:scale-[0.97] ${on ? 'bg-foreground text-background' : 'bg-accent/60 text-muted-foreground hover:text-foreground'}`}>
-                    #{one.name} <span className="tabular-nums opacity-70">{one.n}</span>
+                    #{one.name} <span className="tabular-nums text-muted-foreground">{num(one.n)}</span>
                   </button>
                 )
               })}
