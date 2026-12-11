@@ -67,3 +67,21 @@ export const nextOf = (at: number): number => mod(at + 1, ORDER.length)
 
 /** The piece a digest opens on. */
 export const trackOf = (span: string): Track => ORDER[startOf(span)]
+
+/** What each piece is called and who made it, as the card's music button names it while it plays (assets/score/LICENCES.txt). */
+export const SONGS: Record<Track, { title: string; by: string }> = {
+  'domine-jesu': { title: 'Domine Jesu', by: 'Mozart' },
+  confutatis: { title: 'Confutatis', by: 'Mozart' },
+  'rex-tremendae': { title: 'Rex tremendae', by: 'Mozart' },
+  figaro: { title: 'Largo al factotum', by: 'Rossini' },
+  'rondo-alla-turca': { title: 'Rondo alla Turca', by: 'Mozart' },
+  'bach-a-minor': { title: 'Violin Concerto in A minor', by: 'Bach' },
+  'fur-elise': { title: 'Für Elise', by: 'Beethoven' },
+  moonlight: { title: 'Moonlight Sonata', by: 'Beethoven' },
+  'fifth-symphony': { title: 'Symphony No. 5', by: 'Beethoven' },
+  'morning-mood': { title: 'Morning Mood', by: 'Grieg' },
+  'esthers-waltz': { title: 'Esther’s Waltz', by: 'Esther Abrami' },
+  johnny: { title: 'When Johnny Comes Marching Home', by: 'Cooper Cannell' },
+  darkness: { title: 'A Singular Perversion', by: 'Kevin MacLeod' },
+  'cinematic-journey': { title: 'Cinematic Journey', by: 'Sutton' }
+}

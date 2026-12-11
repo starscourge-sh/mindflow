@@ -59,9 +59,9 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  * The title page and the last page wear the span's own.
  */
 export const KIND_LOOK: Record<string, Look> = {
-  lines: 'glyphs', thought: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
+  lines: 'glyphs', thought: 'glyphs', idea: 'glyphs', back: 'glyphs', curious: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
-  journal: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
+  journal: 'silk', known: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
   hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy', goals: 'galaxy'
 }
 

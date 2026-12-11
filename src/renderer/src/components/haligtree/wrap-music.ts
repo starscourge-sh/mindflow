@@ -2,8 +2,7 @@ import { createElement, useEffect, useRef, useState } from 'react'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { chime, recordingBytes } from '@/lib/sound'
 import { nextOf, ORDER, startOf, type Track } from '@/lib/digest-track'
-import { Volume2, VolumeX } from '@/components/ui/icons'
-import { Tip } from './ui'
+import { SongButton } from './wrap-song'
 
 /**
  * Wrapped's music: one playlist of recorded pieces (assets/score, LICENCES.txt) in a fixed order where each leads into
@@ -17,8 +16,12 @@ import { Tip } from './ui'
  * wrap-backdrop.tsx), music on or off.
  *
  * It has its own switch (3 Dec, the owner: the app's sound control should not also control the digest's music): the
- * card's speaker, which is the `wrapMusic` setting, also in Settings › Sound as “Music in your digest”. The speaker's
- * `data-wrap-track` names the piece playing now. The app's Sounds switch and Volume leave it alone. Under test
+ * round music button at the card's top right (wrap-song.tsx), which is the `wrapMusic` setting, also in Settings › Sound
+ * as “Music in your digest”. Hovered, it runs the piece's name as a marquee; pressed, it mutes (8 Dec, the owner: "lets
+ * subtly display the current playing song ... clicking on the button mutes the music"). It is the only switch on the
+ * card: the foot's speaker went. Its `data-wrap-track` names the piece playing now. On the page that asks for your one
+ * goal, the music glides down a little (`dim`) to leave you room to think, and back up if you turn back (the owner,
+ * 8 Dec: "i think the music should dim a bit on the final page"). The app's Sounds switch and Volume leave it alone. Under test
  * (HALIGTREE_QA_AWAY) nothing is ever made: no context, no nodes, no files fetched (`haligtreeWrapMusic` says so for a
  * probe).
  */
@@ -31,6 +34,9 @@ const IN = 2
 const OUT = 1.5
 const CROSS = 4
 const AHEAD = 20
+/** The thinking page's level: 8 dB under the digest's own, reached over 3 s so it is felt, never heard as a step. */
+const DIM = 10 ** (-8 / 20)
+const DIM_OVER = 3
 /** Equal-power curves for the crossfade: the two gains' squares always sum to one. */
 const RISE = Float32Array.from({ length: 65 }, (_, i) => Math.sin(((i / 64) * Math.PI) / 2))
 const FALL = RISE.slice().reverse()
@@ -52,8 +58,11 @@ type Rig = { context: AudioContext; master: GainNode; from: number | null; at: n
 let rig: Rig | null = null
 /** Whether a context was ever made, for a probe: under test it must stay false. */
 let made = false
+/** Whether the music is held down for the thinking page, and where its level is bound for: the card says so for a probe. */
+let dimmed = false
+const level = (): number => (dimmed ? LEVEL * DIM : LEVEL)
 ;(window as unknown as { haligtreeWrapMusic?: () => unknown }).haligtreeWrapMusic = () => ({
-  made, playing: rig?.from != null && rig.context.state === 'running', track: rig?.from != null ? ORDER[rig.at] : null
+  made, playing: rig?.from != null && rig.context.state === 'running', track: rig?.from != null ? ORDER[rig.at] : null, dimmed, level: level()
 })
 
 /** The one context and its master fader, made the first time music is wanted. */
@@ -149,7 +158,7 @@ async function play(from: number, fade = IN, offset = 0): Promise<void> {
     if (!buffer || !wanted || one.run !== run) return
     voice(one, run, from, buffer, one.context.currentTime + 0.05, Math.min(offset, buffer.duration / 2), false)
   }
-  glide(one.master.gain, one.context.currentTime, LEVEL, fade)
+  glide(one.master.gain, one.context.currentTime, level(), fade)
 }
 
 /** Faded out, then every piece stopped and the context put to sleep once silent. */
@@ -187,12 +196,25 @@ export function musicSample(on = true): void {
   })
 }
 
+
 /**
- * The music for a digest (`span`, "month:2026-11"), and its speaker for the card's foot. Mounted with the foot, so
- * the music lives exactly as long as the pages are open; a page turn (`at`) never touches it. `cue.resolve`: when
- * this page's reveal lands, for the light's breath.
+ * Held down (`dim`) or let back up: a glide over DIM_OVER seconds from wherever the level is, only while music is
+ * playing. A digest opened straight on the thinking page starts at the quiet level (`play` reads `level()`).
  */
-export function WrapMusic({ span, at, cue }: { span: string; at: number; cue: { resolve: number } }): React.JSX.Element {
+function setDim(dim: boolean): void {
+  if (dimmed === dim) return
+  dimmed = dim
+  const one = rig
+  if (one && wanted && one.from != null) glide(one.master.gain, one.context.currentTime, level(), DIM_OVER)
+}
+
+/**
+ * The music for a digest (`span`, "month:2026-11"), and its round button for the card's top right (wrap-song.tsx).
+ * Mounted with the pages, so the music lives exactly as long as they are open; a page turn (`at`) never touches it.
+ * `cue.resolve`: when this page's reveal lands, for the light's breath. `dim`: the page asking for your one goal is up,
+ * so the music glides down a little, and back up when you turn away from it.
+ */
+export function WrapMusic({ span, at, cue, dim = false }: { span: string; at: number; cue: { resolve: number }; dim?: boolean }): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const on = settings?.wrapMusic !== false
   const allowed = !window.api.quiet && !!settings
@@ -205,6 +227,8 @@ export function WrapMusic({ span, at, cue }: { span: string; at: number; cue: { 
     window.addEventListener('haligtree:wrap-track', now)
     return () => window.removeEventListener('haligtree:wrap-track', now)
   }, [])
+  // Before the music starts (effects run in order), so what it fades in to is already the right level.
+  useEffect(() => setDim(dim), [dim])
   useEffect(() => {
     if (!allowed || !on) return void hush()
     clearTimeout(tasted)
@@ -216,18 +240,15 @@ export function WrapMusic({ span, at, cue }: { span: string; at: number; cue: { 
     const swell = setTimeout(() => window.dispatchEvent(new Event('haligtree:wrap-swell')), cued.current.resolve * 1000)
     return () => clearTimeout(swell)
   }, [at])
-  // Closed: the music fades with the card.
-  useEffect(() => () => hush(OUT), [])
-  const label = on ? 'Music off' : 'Music on'
+  // Closed: the music fades with the card, and the next digest starts at its own level.
+  useEffect(() => () => ((dimmed = false), hush(OUT)), [])
   // The piece heard now; under test, where nothing plays, the one the digest opens on, so a probe can read it.
   const track = (allowed && on && playing) || ORDER[from]
-  const button = createElement('button', {
-    type: 'button', 'data-wrap-music': on ? 'on' : 'off', 'data-wrap-track': track, 'aria-pressed': on, 'aria-label': label, disabled: !settings,
-    onClick: () => {
+  return createElement(SongButton, {
+    track, on, disabled: !settings,
+    onToggle: () => {
       chime(on ? 'off' : 'on')
       void haligtree.setSettings({ wrapMusic: !on })
-    },
-    className: 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:text-foreground active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
-  }, createElement(on ? Volume2 : VolumeX, { className: 'size-4', strokeWidth: 1.8 }))
-  return createElement(Tip, { label, side: 'bottom', children: button })
+    }
+  })
 }

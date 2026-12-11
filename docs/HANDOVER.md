@@ -65,6 +65,20 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
   (QA_SILENT=1 for the mute one). qa/make-seed.mjs was in qa/archive/ and run-one.sh could not make a seed: moved back.
 - Quick capture's frame is still resized and moved by the app (item 5 A not done; options in work-waiting.md item 5).
 
+## Helper h5, 11 Dec (Wrapped: items 56, 57, 60, 61)
+
+- Built, on branch worktree-agent-a0181f96eec60904e, not merged: pages "The idea you kept having", "The note that came back
+  most", "Things you still know", "Your kind of curious" (type worked out from counts in `wrap-curious.ts`, never AI); the
+  themes page says where two themes met; the lines page leads with the line you went back to most.
+- Not built: item 56's one shareable "What I'm into" card (waits on a decision on which figures may leave the page).
+- One mute: the round music button at the card's top right (`wrap-song.tsx`) is the only music switch. The foot's speaker
+  is gone. Hover runs the song name as a marquee; a click mutes (setting `wrapMusic`). The music dims 8 dB over 3 s on the
+  goal page and glides back up when you turn back. Song names live in `SONGS` (`lib/digest-track.ts`).
+- "Came back most" counts hints, Feed days and days opened. Days opened is a new table `note_open_days`, filled from this
+  build on, so older opens are not counted. It is a new line in Start fresh.
+- `wrapBook` is now async (links, repeats, back, known). Main-process change: the owner's dev app needs a restart.
+- Probe: qa/wrap-new-pages (not in the standing set).
+
 ## State on 9 Dec 2026
 
 - Main holds the 9 Dec round: the sidebar (82, 83, 84, 101, 103), pictures (106, 21), the note page (20, 25, 73, 74, 75)

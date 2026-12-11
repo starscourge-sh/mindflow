@@ -6185,8 +6185,14 @@ export function registerHome(): void {
   db.exec('create table if not exists note_opens (id text primary key, type text not null, at text not null)')
   // Written at every note opened, and in no list or search: it leaves the book's stamp where it was (captures.ts),
   // or search read every note again after each one opened.
+  // Which days each note was opened on, one row a day (note_opens keeps only the latest): so a digest can say which note
+  // came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
+  db.exec('create table if not exists note_open_days (id text not null, day text not null, primary key (id, day))')
   ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) =>
-    void quietly(() => db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())))
+    void quietly(() => {
+      db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())
+      db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())
+    }))
   // The notes opened most lately, newest first, for the "Recent" island under a note's details, the history panel and
   // the Recent page (up to 500): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {

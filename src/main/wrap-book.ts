@@ -2,7 +2,9 @@ import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
 import { tagsIn, withoutTags } from './tag-words'
-import { plain } from './haligtree'
+import { gate, plain } from './haligtree'
+import { ask } from './reader'
+import { keyIds } from './book-feed'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 
@@ -48,7 +50,7 @@ export type WrapBook = {
   quotes: number
   hands: number
   /** Lines you kept: quotes, best first (one with a thought of yours, then the shortest that still says something). */
-  lines: { id: string; /** The note it was kept from. */ note: string | null; text: string; who: string | null; from: string | null; thought: string | null; /** Kept from a website: never the span's closing line. */ site?: boolean }[]
+  lines: { id: string; /** The note it was kept from. */ note: string | null; text: string; who: string | null; from: string | null; thought: string | null; /** Times it was put in front of you again (a hint, the Feed, you opening it): the one you went back to most leads. */ back: number; /** Kept from a website: never the span's closing line. */ site?: boolean }[]
   /** Thoughts you wrote beside a gem's passage in it (private ones counted, never shown). */
   margins: number
   /** One thought of yours, written beside the passage that sparked it. */
@@ -70,6 +72,19 @@ export type WrapBook = {
   habits: { name: string; days: string[] }[]
   /** What your own journal and tasks show about you over time (work list 9), counted on this Mac; null when turned off or nothing to say. */
   about: AboutYou | null
+  /**
+   * How the things kept in the span link to one another (a note's own links to other notes), counted, never inferred:
+   * the longest chain of notes each linking on to the next, with their names; how many notes link on to another; and
+   * where two themes met, the two that are linked together most ("your #sistine notes linked to your #word-origins
+   * notes 6 times") and how many times themes crossed in all. For "Your kind of curious" and the index of themes.
+   */
+  links: { chain: { n: number; names: string[] }; linked: number; meeting: { a: string; b: string; n: number } | null; crossings: number }
+  /** The same idea written several times in the span (book-repeats.ts), the notes oldest first: null with fewer than two. */
+  again: { n: number; notes: { id: string; title: string; at: string }[] } | null
+  /** The one note put in front of you most in the span, by the app (a hint, the Feed) or by you opening it: null under three. */
+  back: { id: string; title: string; shown: number; opened: number; kept: string } | null
+  /** What you still knew: the card you got right after the longest gap in the span, and how many you got right after a week or more. */
+  known: { card: { prompt: string; days: number }; kept: number; of: number } | null
 }
 
 /**
@@ -297,7 +312,76 @@ function aboutYou(from: string, to: string): AboutYou | null {
   return returning.length || doing.length || lastYear ? { returning, doing, lastYear } : null
 }
 
-export function wrapBook(from: string, to: string): WrapBook {
+/** The ids a note's words link to (its `noteLink` chips), in order, each once. */
+const linksIn = (body: unknown): string[] => {
+  const found = new Set<string>()
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const one = node as { type?: string; attrs?: { id?: unknown }; content?: unknown[] }
+    if (one.type === 'noteLink' && typeof one.attrs?.id === 'string') found.add(one.attrs.id)
+    for (const kid of one.content ?? []) walk(kid)
+  }
+  walk(body)
+  return [...found]
+}
+
+const hasTable = (name: string): boolean => !!database().prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
+
+/** How many times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it. */
+function backCounter(db: ReturnType<typeof database>): (id: string) => number {
+  const times = new Map<string, number>()
+  const add = (id: string, n = 1): void => void times.set(id, (times.get(id) ?? 0) + n)
+  try {
+    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events group by nugget_id').all() as { id: string; n: number }[]) add(row.id, row.n)
+    for (const row of db.prepare('select keys from feed_days').all() as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) add(id)
+    if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days group by id').all() as { id: string; n: number }[]) add(row.id, row.n)
+  } catch { /* an older book without them: no one went back to anything */ }
+  return (id) => times.get(id) ?? 0
+}
+
+/**
+ * How the things kept in the span link to one another, from their own links (`noteLink`). `chain`: the longest run of
+ * notes each linking on to the next, followed one way and never round a loop. `meeting`: the two themes whose notes
+ * linked across most. Names are the notes' own (private ones are never read in).
+ */
+function linksOf(items: { id: string; name: string; body: unknown }[], themes: { name: string; ids: string[] }[]): WrapBook['links'] {
+  const ids = new Set(items.map((one) => one.id))
+  const out = new Map(items.map((one) => [one.id, linksIn(one.body).filter((to) => to !== one.id)]))
+  const named = new Map(items.map((one) => [one.id, one.name]))
+  const memo = new Map<string, string[]>()
+  const going = new Set<string>()
+  const longest = (id: string): string[] => {
+    const known = memo.get(id)
+    if (known) return known
+    if (going.has(id)) return []
+    going.add(id)
+    let best: string[] = []
+    for (const to of out.get(id) ?? []) if (ids.has(to)) { const run = longest(to); if (run.length > best.length) best = run }
+    going.delete(id)
+    const run = [id, ...best]
+    memo.set(id, run)
+    return run
+  }
+  let chain: string[] = []
+  if (items.length <= 5000) for (const one of items) { const run = longest(one.id); if (run.length > chain.length) chain = run }
+  const themesOf = new Map<string, string[]>()
+  for (const theme of themes) for (const id of theme.ids) themesOf.set(id, [...(themesOf.get(id) ?? []), theme.name])
+  const met = new Map<string, number>()
+  for (const [from, to] of out) for (const target of to) for (const a of themesOf.get(from) ?? []) for (const b of themesOf.get(target) ?? []) {
+    if (a === b) continue
+    const key = [a, b].sort().join('\u0000')
+    met.set(key, (met.get(key) ?? 0) + 1)
+  }
+  const [top] = [...met].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+  return {
+    chain: { n: chain.length >= 2 ? chain.length : 0, names: chain.length >= 2 ? chain.map((id) => named.get(id) ?? '').filter(Boolean) : [] },
+    linked: [...out.values()].filter((to) => to.length > 0).length,
+    meeting: top && top[1] >= 2 ? { a: top[0].split('\u0000')[0], b: top[0].split('\u0000')[1], n: top[1] } : null,
+    crossings: [...met.values()].reduce((sum, n) => sum + n, 0)
+  }
+}
+
+export async function wrapBook(from: string, to: string): Promise<WrapBook> {
   const db = database()
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
@@ -326,19 +410,22 @@ export function wrapBook(from: string, to: string): WrapBook {
   const total = hours.reduce((sum, n) => sum + n, 0)
 
   // Lines: quotes kept, never private. One with a thought of yours first, then the most quotable length.
+  // Times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it.
+  const backOf = backCounter(db)
   const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
   const said = gems.filter((one) => !one.private && one.tier === 'nugget' && (one.kind === 'quote' || one.attribution))
     .map((one) => {
       const body = plain(parse(one.body))
       const text = tagsIn(`${one.title ?? ''} ${body}`).includes(LEARN_TAG) ? '' : withoutTags(mine(body) || one.title || '').replace(/\s+/g, ' ').trim()
-      return { id: one.id, note: one.note, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null }
+      return { id: one.id, note: one.note, text, who: one.attribution?.trim() || null, from: workOf(one.medium), thought: thoughtOf.get(one.id) ?? null, back: backOf(one.id) }
     })
   const quotes = said.filter((one) => one.text.length >= 12 && one.text.length <= 320)
   const fit = (n: number): number => Math.abs(n - 90)
   // A website is never a voice or a work (the owner, 3 Dec: "Who said them: youtube.com, claude.ai"): a line from a
   // person or a work comes first; one a site gave stands only when there are too few others, and names no one.
   const fromSite = (one: { who: string | null; from: string | null }): boolean => (!!one.who && SITE.test(one.who)) || (!!one.from && SITE.test(one.from))
-  const lines = [...quotes].sort((a, b) => Number(fromSite(a)) - Number(fromSite(b)) || Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
+  // The line you went back to most leads (the owner, 8 Dec), a voice or a work still before a site; then the rest as before.
+  const lines = [...quotes].sort((a, b) => Number(fromSite(a)) - Number(fromSite(b)) || b.back - a.back || Number(!!b.thought) - Number(!!a.thought) || Number(!!b.who) - Number(!!a.who) || fit(a.text.length) - fit(b.text.length)).slice(0, 8)
     .map((one) => (fromSite(one) ? { ...one, who: null, from: kindOfSite(`${one.who ?? ''} ${one.from ?? ''}`), site: true } : one))
 
   const sparked = glosses.filter((one) => !one.private && mine(one.body).trim())
@@ -392,7 +479,57 @@ export function wrapBook(from: string, to: string): WrapBook {
   const ticks = table('habit_days') ? db.prepare('select day, habit from habit_days where day >= ? and day <= ? order by day').all(from, to) as { day: string; habit: string }[] : []
   const byHabit = new Map<string, string[]>()
   for (const one of ticks) byHabit.set(one.habit, [...(byHabit.get(one.habit) ?? []), one.day])
+  // How what was kept links together, from the notes' own links; never a private note's.
+  const nameOf = (one: { title: string | null; body: string | null }): string => withoutTags((one.title ?? '').trim()).slice(0, 80) || firstLine(plain(parse(one.body))).slice(0, 80)
+  const shared = [...notes, ...gems].filter((one) => !one.private)
+  const links = linksOf(shared.map((one) => ({ id: one.id, name: nameOf(one), body: parse(one.body) })), themes)
+
+  // The same idea written again and again (book-repeats.ts, asked of the reading thread): the span's own notes that say
+  // nearly the same as two or more others. The biggest run of the span's own, shown oldest first.
+  const mineNow = notes.filter((one) => !one.private && one.kind !== 'quote' && (one.title ?? '').trim().length >= 12).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
+  const inSpan = new Map(mineNow.map((one) => [one.id, one.at]))
+  let again: WrapBook['again'] = null
+  if (inSpan.size >= 2 && !gate().blackout) {
+    const repeats = await ask('repeats', [[...inSpan.keys()]]).catch(() => ({}))
+    const best = Object.values(repeats).map((one) => ({ ...one, here: one.ids.filter((note) => inSpan.has(note.id)) })).filter((one) => one.here.length >= 2).sort((a, b) => b.here.length - a.here.length)[0]
+    if (best) again = { n: best.here.length, notes: best.here.map((note) => ({ id: note.id, title: note.title, at: inSpan.get(note.id)! })).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 4) }
+  }
+
+  // The note put in front of you most in the span, by the app (a hint, a day of the Feed) or by you opening it.
+  const came = new Map<string, { shown: number; opened: number }>()
+  const comes = (id: string, key: 'shown' | 'opened', n = 1): void => void came.set(id, { shown: 0, opened: 0, ...came.get(id), [key]: (came.get(id)?.[key] ?? 0) + n })
+  try {
+    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events where shown_at >= ? and shown_at <= ? group by nugget_id').all(since, until) as { id: string; n: number }[]) comes(row.id, 'shown', row.n)
+    for (const row of db.prepare('select keys from feed_days where day >= ? and day <= ?').all(from, to) as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) comes(id, 'shown')
+    if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days where day >= ? and day <= ? group by id').all(from, to) as { id: string; n: number }[]) comes(row.id, 'opened', row.n)
+  } catch { /* an older book: nothing came back */ }
+  let back: WrapBook['back'] = null
+  for (const [id, one] of [...came].sort((a, b) => b[1].shown + b[1].opened - (a[1].shown + a[1].opened))) {
+    if (one.shown + one.opened < 3) break
+    const row = (db.prepare("select gem_name(title, body) as title, created_at as made, private from nuggets where id = ? and binned_at is null and archived_at is null and superseded_by is null and tier not in ('card', 'deck')").get(id)
+      ?? db.prepare("select label('', body) as title, captured_at as made, private from captures where id = ? and status != 'discarded' and archived_at is null").get(id)) as { title: string | null; made: string; private: number } | undefined
+    const title = withoutTags((row?.title ?? '').trim()).slice(0, 90)
+    if (!row || row.private || !title) continue
+    back = { id, title, shown: one.shown, opened: one.opened, kept: row.made }
+    break
+  }
+
+  // What you still knew: the card you got right after the longest wait in the span, and how many you got right after a week or more.
+  let known: WrapBook['known'] = null
+  try {
+    const gaps = 'select item_id, grade, reviewed_at, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) as gap from review_log'
+    const long = db.prepare(`select n.prompt as prompt, gem_name(n.title, n.body) as title, label('', n.body) as answer, g.gap as gap from (${gaps}) g join nuggets n on n.id = g.item_id
+      where g.grade > 1 and g.gap is not null and g.gap >= 7 and g.reviewed_at >= ? and g.reviewed_at <= ? and n.private = 0 and n.archived_at is null order by g.gap desc limit 1`).get(since, until) as { prompt: string | null; title: string; answer: string | null; gap: number } | undefined
+    if (long) {
+      const kept = (db.prepare(`select count(distinct g.item_id) as n from (${gaps}) g join nuggets n on n.id = g.item_id where g.grade > 1 and g.gap >= 7 and g.reviewed_at >= ? and g.reviewed_at <= ? and n.private = 0 and n.archived_at is null`).get(since, until) as { n: number }).n
+      const of = (db.prepare('select count(distinct item_id) as n from review_log where reviewed_at >= ? and reviewed_at <= ?').get(since, until) as { n: number }).n
+      // A fill-in card is said by its whole sentence, never with the blank (as Review's "still knew it" does).
+      const prompt = (long.prompt?.includes('_____') ? long.answer?.trim() || long.prompt : long.prompt || long.title || '').replace(/\s+/g, ' ').trim()
+      if (prompt) known = { card: { prompt: prompt.slice(0, 200), days: Math.round(long.gap) }, kept, of }
+    }
+  } catch { /* a book that never reviewed: nothing to know */ }
   return {
+    links, again, back, known,
     nights: { well: nightly('well'), learned: nightly('learned') },
     habits: [...byHabit].map(([name, list]) => ({ name, days: list })).sort((a, b) => b.days.length - a.days.length || a.name.localeCompare(b.name)).slice(0, 6),
     kept: gems.filter((one) => one.tier === 'nugget').length,

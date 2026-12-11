@@ -21,6 +21,7 @@ import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
 import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
+import { curiousOf } from './wrap-curious'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { refuse, Tip, toast } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
@@ -356,28 +357,28 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'idea' | 'back' | 'known' | 'curious'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next'
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next'
+  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
 /**
  * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
  * more since "Your goals" came (6 Dec), so it adds its page rather than taking "How the days felt" out of a full month; one more again
  * for "What you keep returning to" (work list 9), for the same reason.
  */
-const MOST = 14
+const MOST = 16
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'own', 'reading', 'met', 'themes', 'tag', 'words', 'pictures', 'journal', 'well', 'learned', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'goals', 'figures', 'next']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -410,7 +411,12 @@ const kindsOf = (f: Facts): Kind[] => {
     sites: f.sites.length > 0,
     plan: f.planRows.length > 0,
     // Your goals, which got your time and which did not (the owner, 6 Dec: "this is guilt i actually want"): whenever any is under way.
-    goals: f.goals.length > 0
+    goals: f.goals.length > 0,
+    // The new pages (the owner, 8 Dec, "add to cart"): each only with something true to say, never a page of zeros.
+    idea: !!b.again,
+    back: !!b.back,
+    known: !!b.known,
+    curious: !!curiousOf(f)
   }
   const kept = new Set(WORTH.filter((one) => has[one]).slice(0, MOST - 2))
   // The last page asks for one goal for the span after this one, as a bank's year in review asks for next year's
@@ -892,7 +898,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictureOfElement(card.current, '[data-wrap-controls]', { pad: Math.round(card.current.offsetWidth * 0.07), ground: '#17130f', radius: 18 }).catch(() => null)
+    const png = await pictureOfElement(card.current, '[data-wrap-controls], [data-wrap-song]', { pad: Math.round(card.current.offsetWidth * 0.07), ground: '#17130f', radius: 18 }).catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
     const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
@@ -1079,6 +1085,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           </AnimatePresence>}
           </WrapRest.Provider>
         </div>
+        {/* The music, and its one switch: a round button at the page's top right, the piece's name running beside it when
+            pointed at (wrap-song.tsx). Mounted with the pages, so the music lives exactly as long as they are open; on the
+            page that asks for your one goal it glides down a little, to leave room to think (wrap-music.ts). */}
+        {facts && !facts.thin && rise && <WrapMusic span={id} at={at} dim={kind === 'next'} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />}
         {/* Drawn only into a picture of the page (main.css shows it under [data-picture-shell]): the page carries the
             mark in its corner, so a page pasted anywhere says where it came from. */}
         <div data-wrap-mark aria-hidden className="absolute right-[3%] bottom-[2.5%] z-[3] items-center gap-[7px]" style={{ color: ink.quiet }}>
@@ -1103,9 +1113,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               clock={auto && kinds.length > 1 && at !== last ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[17px] min-[1151px]:sr-only`}>›</button>
             {held.key && at !== last && <span data-wrap-held className="text-[12px] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
-            <span className="contents [&>button]:size-7 [&>button:hover]:text-inherit [&>button:hover]:opacity-70">
-              <WrapMusic span={id} at={at} cue={{ resolve: openingNow ? Math.max(0.1, accentAt) : TURN.resolve }} />
-            </span>
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
               {/* The page kept as a picture: two small marks with their tips. */}
               <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[14px]" strokeWidth={1.8} /></button></Tip>
@@ -1533,6 +1540,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
               <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
               <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who ? cut(one.who, 40) : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`, ${cut(one.from, 56)}`}</span> : null}</p>
+              {i === 0 && one.back >= 3 && <p data-wrap-line-back className="m-0 mt-[0.4em]" style={ROLE.small}>The line you went back to most: {times(one.back)}.</p>}
               {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
             </li>
           ))}
@@ -1624,6 +1632,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         a: <>
           <Heading lead title="What you kept coming back to" note={`Your tags by how many notes and gems carried them ${spanWord(f)}. One rose above the rest.`} wash={WASH.sap} />
           <div data-wrap-countdown className="my-auto"><ThemeCountdown themes={shown} at={accent} /></div>
+          {/* Where two themes met, said as one line, never drawn as a map (the owner, 8 Dec). */}
+          {b.links.meeting && <p data-wrap-themes-met className="m-0 mt-[0.8em] text-pretty" style={ROLE.body}>Your #{b.links.meeting.a} notes linked to your #{b.links.meeting.b} notes {times(b.links.meeting.n)}.</p>}
         </>,
         b: <div data-wrap-tag-tile className="my-auto">
           {tagStamp(f, one, accent === undefined ? undefined : accent + 0.35 * shown.length + 0.5)}
@@ -2045,6 +2055,100 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           </div>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
+      })
+    }
+    case 'idea': {
+      // The same idea written several times (main/book-repeats.ts, the repeats the app already spots), the notes side by
+      // side in your hand, oldest first, so they read as one idea said again (the owner, 8 Dec: "add to cart").
+      const again = b.again!
+      const shown = again.notes
+      return sheet({
+        ratio: '0.8fr 1.2fr',
+        a: <Heading lead title="The idea you kept having" note={`You wrote it down ${times(again.n)} ${spanWord(f)}, each time in other words. Side by side, it is one idea.`} wash={WASH.ochre} />,
+        b: <ol data-wrap-idea className={`m-0 my-auto grid list-none gap-x-[1.6em] gap-y-[1.6em] p-0 ${shown.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {shown.map((one) => (
+            <li key={one.id} data-wrap-idea-note className="border-l pl-[1em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 18%, transparent)' }}>
+              <Label>{dayFull(one.at)}</Label>
+              <Hand text={cut(one.title, 90)} className={`mt-[0.4em] ${shown.length === 3 ? 'text-[1.25em]' : 'text-[1.5em]'} leading-[1.25] text-pretty`} />
+            </li>
+          ))}
+        </ol>,
+        drawing: ink(`idea:${f.from}`, 'w-full')
+      })
+    }
+    case 'back': {
+      // The note put in front of you most, by the app or by you opening it: a count of returns, never a verdict.
+      const c = b.back!
+      const total = c.shown + c.opened
+      const parts = [c.shown ? `it came up on its own ${times(c.shown)}` : '', c.opened ? `you opened it on ${plural(c.opened, 'day')}` : ''].filter(Boolean).join(', and ')
+      return sheet({
+        ratio: '1fr 0.9fr',
+        a: <>
+          <Heading lead title="The note that came back most" note={`${parts.charAt(0).toUpperCase()}${parts.slice(1)}, ${spanWord(f)}.`} wash={WASH.sap} />
+          <div data-wrap-back-note className="my-auto">
+            <Label>Kept {dayjs(c.kept).format('D MMMM YYYY')}</Label>
+            <Hand text={cut(c.title, 120)} className="mt-[0.4em] text-[2em] leading-[1.25] text-pretty" />
+          </div>
+        </>,
+        b: <div data-wrap-back-figure className="my-auto">
+          <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(total).length)}em`, color: 'var(--wp-red)' }}>{num(total)}</p>
+          <p className="m-0 mt-[0.6em]" style={ROLE.label}>{total === 1 ? 'time it came back' : 'times it came back'}</p>
+        </div>
+      })
+    }
+    case 'known': {
+      // What you still knew: the card got right after the longest wait of the span. Only ever good news; a card that
+      // slipped is not named here.
+      const k = b.known!
+      return sheet({
+        ratio: '1.1fr 0.9fr',
+        a: <>
+          <Heading lead title={`You still knew it after ${plural(k.card.days, 'day')}`} note={`The card you got right after the longest wait ${spanWord(f)}.`} wash={WASH.sap} />
+          <div data-wrap-known-card className="my-auto">
+            <Hand text={cut(k.card.prompt, 160)} className="text-[2em] leading-[1.25] text-pretty" />
+          </div>
+        </>,
+        b: <div data-wrap-known className="my-auto">
+          <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(k.kept).length)}em`, color: 'var(--wp-red)' }}>{num(k.kept)}</p>
+          <p className="m-0 mt-[0.6em]" style={ROLE.label}>{k.kept === 1 ? 'card kept for a week or more' : 'cards kept for a week or more'}</p>
+          <Note className="mt-[0.5em]">Of {plural(k.of, 'card')} you reviewed {spanWord(f)}.</Note>
+        </div>
+      })
+    }
+    case 'curious': {
+      // A friendly type, worked out from counts and never by a model (wrap-curious.ts), with the figures that earned it.
+      const { yours, also } = curiousOf(f)!
+      const chain = yours.chain ?? []
+      const shownChain = chain.slice(0, 6)
+      return sheet({
+        ratio: '1fr 0.9fr',
+        a: <>
+          <Label>Your kind of curious</Label>
+          <h2 data-wrap-curious-name className="m-0 mt-[0.35em] text-balance" style={{ ...ROLE.headLead, fontSize: '3.1em' }}>{yours.name}</h2>
+          <p className="m-0 mt-[0.6em] max-w-[28em] text-pretty" style={ROLE.lead}>{yours.means}</p>
+          <ul data-wrap-curious-figures className="m-0 mt-[1.3em] list-none space-y-[0.55em] p-0">
+            {yours.figures.map((one) => (
+              <li key={one.of} className="flex items-baseline gap-[0.5em]"><span className="tabular-nums" style={ROLE.figure}>{num(one.n)}</span><span style={{ ...ROLE.body, color: 'var(--wp-quiet)' }}>{one.of}</span></li>
+            ))}
+          </ul>
+          {also.length > 0 && <Note className="mt-[1.1em]">Also in you: {also.map((one) => one.name.replace(/^The /, 'the ')).join(' and ')}.</Note>}
+        </>,
+        b: shownChain.length > 1
+          // The descent: each note led to the next, drawn as a tree's one trunk with a dot at each note.
+          ? <div data-wrap-curious-chain className="my-auto">
+            <Label>Your longest chain, note to note</Label>
+            <ol className="relative m-0 mt-[0.9em] list-none space-y-[0.9em] p-0 pl-[1.5em]">
+              <span aria-hidden className="absolute top-[0.5em] bottom-[0.5em] left-[0.28em] w-px" style={{ background: 'color-mix(in srgb, var(--wp-ink) 28%, transparent)' }} />
+              {shownChain.map((name, i) => (
+                <li key={`${i}-${name}`} className="relative">
+                  <span aria-hidden className="absolute top-[0.55em] -left-[1.5em] size-[0.6em] rounded-full" style={{ background: i === shownChain.length - 1 ? 'var(--wp-red)' : 'var(--wp-ink)' }} />
+                  <Hand text={cut(name, 60)} className="text-[1.35em] leading-[1.2] text-pretty" />
+                </li>
+              ))}
+            </ol>
+            {chain.length > shownChain.length && <Note className="mt-[0.8em] pl-[1.5em]">and {num(chain.length - shownChain.length)} more</Note>}
+          </div>
+          : <div className="my-auto grid place-items-center">{ink(`curious:${f.from}`, 'w-[88%]')}</div>
       })
     }
     case 'figures': {
