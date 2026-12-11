@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import ArrowNarrowLeftIcon from '@/components/ui/arrow-narrow-left-icon'
 import ArrowNarrowRightIcon from '@/components/ui/arrow-narrow-right-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import { Pressed, Tip } from './ui'
+import { Pressed, Tip, useTopTitle } from './ui'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { RoomAcross } from './carry'
 import { still } from '@/lib/motion'
@@ -187,6 +187,21 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
   )
 }
 
+/**
+ * The faint name's room. It fades out while the open tab already says the same words (the owner, 11 Dec: "wtf is this",
+ * the name twice side by side): a note's tab is its name, so it only repeats it. Its own component, so the name
+ * changing as a note scrolls redraws only this room, not the whole row.
+ */
+function TitleRoom({ open, children }: { open: string; children: ReactNode }): React.JSX.Element {
+  const now = useTopTitle()
+  const same = !!now && now.trim() === open.trim()
+  return (
+    <span data-tab-title data-same={same ? '' : undefined} aria-hidden className={`pointer-events-none flex min-w-0 flex-[1_1_0] items-center justify-center self-center overflow-hidden px-4 text-control text-muted-foreground transition-opacity duration-200 ${same ? 'opacity-0' : ''}`}>
+      {children}
+    </span>
+  )
+}
+
 /** One pane's tabs: they share the room evenly down to a least width, then the row scrolls, the open one kept in view. */
 function Tabs({ group, actions, title }: { group: TabGroup; actions: TabActions; title?: ReactNode }): React.JSX.Element {
   const now = useSyncExternalStore(follow, () => carry)
@@ -242,11 +257,7 @@ function Tabs({ group, actions, title }: { group: TabGroup; actions: TabActions;
       {/* The open note's name, faint, in the room the tabs leave: always here, so it pushes nothing as it fades in and
           out. The tabs take the room first (their 1000 to its 1) and it has only what is over once they are at their
           widest; with many tabs it has none. The front pane's only, as the name is the front note's. */}
-      {title !== undefined && (
-        <span data-tab-title aria-hidden className="pointer-events-none flex min-w-0 flex-[1_1_0] items-center justify-center self-center overflow-hidden px-4 text-control text-muted-foreground">
-          {group.front ? title : null}
-        </span>
-      )}
+      {title !== undefined && <TitleRoom open={group.tabs.find((tab) => tab.key === group.active)?.label ?? ''}>{group.front ? title : null}</TitleRoom>}
     </div>
   )
 }
