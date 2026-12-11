@@ -335,7 +335,7 @@
 }
 
 /* Recent (files-shelves.tsx, RecentGrid): things set down on one line, each at its own shape and a little larger or
-   smaller (--s), standing on the line's foot: a picture as a mounted print, a book by its cover, a recording by its
+   smaller (--s), standing on the line's foot: a picture as a mounted print, a recording by its
    sleeve, a film as a print of its frame, a document as its page. Paper mounts with a hairline, a small radius. */
 .files-recent-stage {
   position: relative;
@@ -346,7 +346,7 @@
    under its name. */
 .pdf-book.files-recent { gap: 0.0625rem; }
 /* In a masonry column each thing is the column's width at its own shape (files-shelves.tsx masonry). */
-.files-recent-stage > :is(.files-recent-book, .files-recent-print, .files-recent-face, .files-recent-record) {
+.files-recent-stage > :is(.files-recent-print, .files-recent-face, .files-recent-record) {
   position: relative;
   display: block;
   width: 100% !important;
@@ -366,11 +366,6 @@
 }
 :root[data-motion='off'] .pdf-book.files-recent { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pdf-book.files-recent { animation: none; } }
-.files-recent-book.pdf-book-cover {
-  aspect-ratio: 3 / 4;
-  margin-bottom: 0;
-  border-radius: 0;
-}
 .files-recent-print,
 .files-recent-face {
   position: relative;

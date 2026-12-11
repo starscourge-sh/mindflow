@@ -7,11 +7,10 @@ import { scrollerOf } from "@/lib/note-place"
 import { RowMenu, copyLinkItem, type RowItem } from "@/components/haligtree/row-menu"
 import { VirtualList } from "@/components/haligtree/ui"
 import { hoverNote } from "@/components/haligtree/note-preview"
-import { open, pagesOf, useBookGraph, type Cited } from "./same-book"
+import { open, pagesOf, type Cited } from "./same-book"
 export { useCited, useCitedRead, type Cited } from "./same-book"
-import { GraphCanvas } from "@/components/haligtree/graph-canvas"
 import { openPdf } from "./pdf-reader"
-import { plural, num } from '../../../../main/dates'
+import { num } from '../../../../main/dates'
 import { GAP, LOW, STEP, evenStep, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, strokeAt } from "@/components/haligtree/time-strokes"
 import { SWELL, useSwell, useYearZoom } from "@/components/haligtree/year-zoom"
 import { useStill } from "@/lib/motion"
@@ -473,26 +472,6 @@ function PagePicture({ src, page, x, width, quick }: { src: string; page: number
       <span ref={number} data-page-picture-number className="book-thumb-number">{labelFor(src, page)}</span>
       <span ref={arrow} aria-hidden className="book-thumb-arrow" style={{ left: `calc(50% + ${Math.round(x - left)}px)` }} />
     </span>
-  )
-}
-
-/**
- * The book's own small map, as a note's Links map: the book in the middle, the
- * notes and gems that link into it around it, and the links between those, so
- * notes that belong together cluster. Pointed at, a dot names itself; clicked, it opens.
- */
-export function BookMap({ src, title, cited }: { src: string; title: string; cited: Cited[] }): React.JSX.Element | null {
-  const around = inNotes(cited)
-  const graph = useBookGraph(src, title, around)
-  if (!graph) return null
-  const n = around.length
-  return (
-    <figure className="book-map animate-in fade-in-0 duration-200 motion-reduce:animate-none" data-book-map data-nodes={graph.nodes.length} data-lines={graph.edges.length}>
-      <GraphCanvas map={graph} centre={src} onOpen={(type, id, aside) => open({ type, id }, !!aside)} className="h-[180px]" />
-      <figcaption className="book-map-says">
-        {num(n)} {n === 1 ? "note links" : "notes link"} to this book{graph.among ? `; ${plural(graph.among, 'link joins them', 'links join them')} to each other` : ""}.
-      </figcaption>
-    </figure>
   )
 }
 

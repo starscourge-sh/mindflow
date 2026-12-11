@@ -30,7 +30,7 @@ export const kindByEnd = (src: string): MediaKind => {
   return end === 'gif' ? 'gif' : end === 'pdf' || end === 'epub' ? 'pdf' : AUDIO_ENDS.includes(end) ? 'audio' : PICTURE_ENDS.includes(end) ? 'picture' : VIDEO_ENDS.includes(end) ? 'video' : 'document'
 }
 
-/** A book the reader opens: a PDF, or an EPUB, which Files, Reading and search keep with the PDFs as one more book. */
+/** A book the reader opens: a PDF, or an EPUB, which the Books page and search keep with the PDFs as one more book. */
 export const BOOK_END = /\.(pdf|epub)$/i
 
 /** The PDFs added with no note, as search and the shelf take them. */

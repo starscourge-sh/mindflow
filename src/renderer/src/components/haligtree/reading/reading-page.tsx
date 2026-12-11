@@ -7,6 +7,7 @@ import { EASE, still } from '@/lib/motion'
 import { useHere } from '@/lib/split'
 import { menuOpen } from '@/lib/menu-keys'
 import { addFromPicker } from '@/lib/media-files'
+import { takeShownBook } from '@/lib/reading-shelf'
 import { Page, typing } from '../ui'
 import { FloatingSwitch, TabChips } from '../tab-chips'
 import { ListSearch } from '../note-list'
@@ -52,10 +53,16 @@ export function ReadingPage(): React.JSX.Element {
   const { books, collections, loaded } = useReading()
   const [tab, setTabNow] = useState<Tab>(() => (TABS.some((one) => one.value === kept(TAB, 'home')) ? (kept(TAB, 'home') as Tab) : 'home'))
   const [filter, setFilterNow] = useState(() => kept(FILTER, 'all'))
-  const [pickedSrc, setPicked] = useState<string | null>(null)
+  // A book asked for from outside (a menu's “Show details”) opens with its panel up.
+  const [pickedSrc, setPicked] = useState<string | null>(takeShownBook)
   const [query, setQuery] = useState('')
   const setTab = (next: Tab): void => (setTabNow(next), keep(TAB, next))
   const setFilter = (next: string): void => (setFilterNow(next), keep(FILTER, next))
+  useEffect(() => {
+    const on = (event: Event): void => (takeShownBook(), setPicked((event as CustomEvent<string>).detail))
+    window.addEventListener('haligtree:book-shown', on)
+    return () => window.removeEventListener('haligtree:book-shown', on)
+  }, [])
   // A collection that is gone is not a filter any more.
   useEffect(() => {
     if (loaded && filter.startsWith('c:') && !collections.some((one) => `c:${one.id}` === filter)) setFilter('all')

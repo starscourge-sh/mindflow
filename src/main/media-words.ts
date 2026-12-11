@@ -66,13 +66,16 @@ export type AddResult = {
 const bare = (name: string): string => name.replace(/\.[^.]+$/, '') || name
 const num = (n: number): string => n.toLocaleString('en-GB')
 
+/** Where a batch lands: a PDF or an EPUB is a book, on the Books page; anything else is in Files. */
+const placeOf = (them: Taken[]): string => (them.length && them.every((one) => one.kind === 'pdf') ? 'Books' : 'Files')
+
 /** The one notice for a batch: what came in, what was here already, and each refused file by name. */
 export function addSaid({ added, revived, met, refused }: AddResult): string {
   const taken = [...added, ...revived]
-  const first = taken.length === 1 ? `Added “${bare(taken[0].name)}” to Files.` : taken.length ? `Added ${num(taken.length)} files.` : ''
+  const first = taken.length === 1 ? `Added “${bare(taken[0].name)}” to ${placeOf(taken)}.` : taken.length ? `Added ${num(taken.length)} ${placeOf(taken) === 'Books' ? 'books' : 'files'}.` : ''
   const here = !met.length ? ''
-    : met.length === 1 ? `“${bare(met[0].name)}” is already in Files.`
-      : taken.length ? `${num(met.length)} were already there.` : `All ${num(met.length)} are already in Files.`
+    : met.length === 1 ? `“${bare(met[0].name)}” is already in ${placeOf(met)}.`
+      : taken.length ? `${num(met.length)} were already there.` : `All ${num(met.length)} are already in ${placeOf(met)}.`
   const names = refused.slice(0, 3).map((one) => `${one.name}: ${one.why}.`).join(' ')
   const rest = refused.length > 3 ? ` And ${num(refused.length - 3)} more not added.` : ''
   return [first, here, names + rest].filter(Boolean).join(' ')

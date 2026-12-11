@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { bookMenu } from '@/components/pdf/pdf-library'
+import { bookMenu } from '@/components/pdf/book-menu'
 import { heroOpen } from '@/lib/hero'
 import { RowMenu } from '../row-menu'
 import { BookCover } from './cover'

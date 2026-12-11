@@ -1,7 +1,8 @@
 // Files, walked as a person (an Anki and Obsidian user with taste) on a copy of a real book: in from the sidebar,
-// every tab the book has, its count against the files it holds, the hand over everything a click does something to,
-// Books' "Continue reading" saying where you are and when you mean to finish as two parts, never run together,
-// Table, and on Pictures: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
+// every tab the book has, its count against the files it holds (a PDF or EPUB is a book and is on the Books page, never
+// here: no tab, no pile, no tile for one), the hand over everything a click does something to, Home's "Continue
+// reading" saying where you are and when you mean to finish as two parts, never run together, its book menu the same
+// full one as the Books page's, Table, and on Pictures: a right-click, ⌘A and the menu on what is picked, Esc, search with nothing found.
 //   QA_DATA=<a copy of a book> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/files-walk.mjs [shots]
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -55,7 +56,7 @@ async function looks() {
     await styled(style)
     await v('settings:set', { interfaceSize: size })
     await wait(700)
-    for (const [page, view, then] of [['files-books', 'media', 'Reading'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
+    for (const [page, view, then] of [['files-documents', 'media', 'Documents'], ['files-images', 'media', 'Pictures'], ['review-decks', 'review', null]]) {
       await go(view); await wait(1100)
       if (then) await h.locator('[data-media-kinds] button', { hasText: new RegExp(`^${then}`) }).first().click().catch(() => {})
       await wait(800)
@@ -76,12 +77,14 @@ try {
     await c.close()
     done()
   }
-  const all = await v('media:list')
-  const shelfOf = (one) => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind === 'document' ? 'pdf' : one.kind)
+  const stored = await v('media:list')
+  const books = stored.filter((one) => one.kind === 'pdf')
+  const all = stored.filter((one) => one.kind !== 'pdf')
+  const shelfOf = (one) => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind)
   const by = {}
   for (const one of all) if (!one.deck) by[shelfOf(one)] = (by[shelfOf(one)] ?? 0) + 1
   const unlinked = all.filter((one) => !one.deck && !one.uses.length && one.how === 'attachment').length
-  console.log(`  the book holds ${all.length} files: ${JSON.stringify(by)}, unlinked ${unlinked}, deck pictures ${all.filter((one) => one.deck).length}`)
+  console.log(`  the book holds ${all.length} files: ${JSON.stringify(by)}, ${books.length} books (the Books page's), unlinked ${unlinked}, deck pictures ${all.filter((one) => one.deck).length}`)
 
   // ── In from the sidebar, as a person goes ──
   await go('home')
@@ -100,46 +103,52 @@ try {
   for (const [shelf, n, said] of pileCounts) check(`the ${shelf} pile counts what the book holds (${by[shelf]})`, n === by[shelf], said)
   const hands = await noHand('[data-media-grid]')
   check('All: the hand over everything a click does something to', hands.length === 0, hands.join(' | '))
+  // The first-timer who looks for their PDFs here finds no door to them: no tab, no pile, no tile, no word for one.
+  const doors = await chips()
+  check(`Files has no Books, Reading or PDFs tab, nor any pile or tile of a book (the shelf holds ${books.length})`, books.length > 0 && !doors.some((one) => /^(Books?|Reading|PDFs?)\b/.test(one)) && !(await h.$('[data-pile="pdf"], [data-media="pdf"]')), JSON.stringify(doors))
 
-  for (const [label, shelf] of [['Reading', 'pdf'], ['Pictures', 'picture'], ['Audio', 'audio']]) {
+  for (const [label, shelf] of [['Pictures', 'picture'], ['Documents', 'document'], ['Audio', 'audio']]) {
     if (!by[shelf]) continue
     await chip(label)
     await wait(900)
     await shot(`files-${shelf}`)
     const said = await countSaid()
     check(`${label}: its count says what it holds (${by[shelf]})`, said.replace(/,/g, '').startsWith(String(by[shelf])), said)
-    const miss = await noHand(shelf === 'pdf' ? '[data-media-kinds]' : '[data-media-grid]')
+    const miss = await noHand('[data-media-grid]')
     check(`${label}: the hand over everything a click does something to`, miss.length === 0, miss.join(' | '))
-    if (shelf === 'pdf') {
-      // The book in the middle of "Continue reading": its page, then the day it is to be done by, as two parts.
-      const under = await h.evaluate(() => [...document.querySelectorAll('[data-flex-carousel-caption] span')].map((one) => one.innerText.trim()).filter(Boolean))
-      console.log(`  under "Continue reading": ${JSON.stringify(under)}`)
-      const line = under.find((one) => /\bp\. /.test(one)) ?? ''
-      check('Books: under "Continue reading", the page and the day to finish by never run together', !!line && !/\d Done by/.test(line) && (!/Done by/.test(line) || / · Done by/.test(line)), line)
-      // An everyday reader right-clicks a book on Home and finds the same full menu as in the Library (pdf-library.tsx
-      // bookMenu): in islands, ending “Copy link” then “Move to the Bin”, never the two bare lines it once had.
-      const going = await h.evaluate(() => [...document.querySelectorAll('[data-book]')].find((one) => /p\. \d/.test(one.textContent) || one.querySelector('[role="progressbar"], .pdf-book-progress'))?.getAttribute('data-book') ?? null)
-      const lines = async () => (await menuRows()).map((row) => row.replace(/\s*(↵|⌫|[⇧⌥⌘]+-click).*$/, '').replace(/(Paste it|Its panel|Off Continue).*$/, '').trim())
-      await h.locator(going ? `[data-book="${going}"]` : '[data-book]').first().click({ button: 'right' })
-      await wait(400)
-      const shelfMenu = await lines()
-      const islands = await h.$$eval('[role="menu"] [data-menu-group]', (all) => all.map((one) => one.getAttribute('data-menu-group')))
-      await h.keyboard.press('Escape'); await wait(300)
-      await go('home'); await wait(1500)
-      const row = h.locator('[data-continue-reading] [data-reading-row]').first()
-      await row.scrollIntoViewIfNeeded(); await wait(600)
-      const box = await row.boundingBox()
-      await h.mouse.click(box.x + 70, box.y + box.height * 0.4, { button: 'right' })
-      await wait(400)
-      const homeMenu = await lines()
-      await h.keyboard.press('Escape'); await wait(300)
-      console.log(`  a book's menu, Library: ${JSON.stringify(shelfMenu)} in ${JSON.stringify(islands)}; Home: ${JSON.stringify(homeMenu)}`)
-      const same = (a, b) => a.slice(1).join('|') === b.slice(1).join('|')
-      check('Books: a right-click on Home finds the Library\'s full menu, in islands, ending “Copy link” then “Move to the Bin”',
-        homeMenu.length >= 6 && islands.length >= 2 && same(homeMenu, shelfMenu) && homeMenu.slice(-2).join('|') === 'Copy link|Move to the Bin', `Home ${homeMenu.join(' | ')} / Library ${shelfMenu.join(' | ')}`)
-      await go('media'); await wait(1200)
-    }
   }
+
+  // ── Home's Continue reading: where you are, and the book's menu, the one the Books page has ──
+  // The book in the middle of "Continue reading": its page, then the day it is to be done by, as two parts.
+  await go('home'); await wait(1500)
+  const under = await h.evaluate(() => [...document.querySelectorAll('[data-flex-carousel-caption] span')].map((one) => one.innerText.trim()).filter(Boolean))
+  console.log(`  under "Continue reading": ${JSON.stringify(under)}`)
+  const line = under.find((one) => /\bp\. /.test(one)) ?? ''
+  check('Books: under "Continue reading", the page and the day to finish by never run together', !!line && !/\d Done by/.test(line) && (!/Done by/.test(line) || / · Done by/.test(line)), line)
+  // An everyday reader right-clicks a book on Home and finds the same full menu as on the Books page (book-menu.tsx
+  // bookMenu): in islands, ending “Copy link” then “Move to the Bin”, never the two bare lines it once had.
+  const lines = async () => (await menuRows()).map((row) => row.replace(/\s*(↵|⌫|[⇧⌥⌘]+-click).*$/, '').replace(/(Paste it|Its panel|Off Continue).*$/, '').trim())
+  const row = h.locator('[data-continue-reading] [data-reading-row]').first()
+  await row.scrollIntoViewIfNeeded(); await wait(600)
+  const box = await row.boundingBox()
+  await h.mouse.click(box.x + 70, box.y + box.height * 0.4, { button: 'right' })
+  await wait(400)
+  const homeMenu = await lines()
+  const islands = await h.$$eval('[role="menu"] [data-menu-group]', (all) => all.map((one) => one.getAttribute('data-menu-group')))
+  await h.keyboard.press('Escape'); await wait(300)
+  // The same book's right-click on the Books page.
+  await go('reading'); await wait(1500)
+  const seen = await h.locator('[data-reading-book]').count()
+  check('the Books page shows the books the Files page does not (the book holds ' + books.length + ')', seen > 0 && !(await h.$('[data-media="pdf"]')), String(seen))
+  await h.locator('[data-reading-book]').first().click({ button: 'right' })
+  await wait(400)
+  const shelfMenu = await lines()
+  await h.keyboard.press('Escape'); await wait(300)
+  console.log(`  a book's menu, Books page: ${JSON.stringify(shelfMenu)} in ${JSON.stringify(islands)}; Home: ${JSON.stringify(homeMenu)}`)
+  const same = (a, b) => a.slice(1).join('|') === b.slice(1).join('|')
+  check('Books: a right-click on Home finds the Books page\'s full menu, in islands, ending “Copy link” then “Move to the Bin”',
+    homeMenu.length >= 6 && islands.length >= 2 && same(homeMenu, shelfMenu) && homeMenu.slice(-2).join('|') === 'Copy link|Move to the Bin', `Home ${homeMenu.join(' | ')} / Books page ${shelfMenu.join(' | ')}`)
+  await go('media'); await wait(1200)
 
   // ── Pictures holds the films too: its quiet filter narrows to the stills or the films alone, and back ──
   const films = all.filter((one) => !one.deck && one.kind === 'video').length

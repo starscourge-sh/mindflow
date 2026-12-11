@@ -50,7 +50,7 @@ export type Power = {
 export const GROUPS: { id: Group; line: string }[] = [
   { id: 'Writing', line: 'A note is more than a page of text.' },
   { id: 'Catching', line: 'Quick capture does more than keep words, and the notes you already have come in whole.' },
-  { id: 'Reading and questions', line: 'Books, PDFs and the questions you are holding open.' },
+  { id: 'Reading and questions', line: 'Books and the questions you are holding open.' },
   { id: 'Remembering', line: 'What you keep comes back, so it stays with you.' },
   { id: 'Tasks and time', line: 'Tasks, timers and goals that check in on you.' },
   { id: 'Days and seasons', line: 'Days add up to weeks, months and seasons.' },
@@ -64,7 +64,7 @@ const ROW = '[data-row]'
 export const FOCUS_POWERS = new Set(['timer', 'rounds', 'focus', 'pickup', 'countin', 'notch'])
 
 /** Files opened on one shelf: on All its kinds sit in piles, and the tiles Try it points at are drawn on their own shelf. */
-const shelf = (kind: 'picture' | 'pdf') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
+const shelf = (kind: 'picture') => async (): Promise<undefined> => void (await import('@/components/haligtree/media-view')).showMediaKind(kind)
 
 export const POWERS: Power[] = [
   // Writing
@@ -129,7 +129,7 @@ export const POWERS: Power[] = [
   { id: 'files', group: 'Catching', name: 'Highlights and cards', tryIt: 'In Settings, “Import and backups”, choose “Files…”.', line: 'Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards.',
     show: { view: 'settings', settings: 'Import and backups', find: 'Files…', at: '[data-setting]', text: '“Files…” takes any of these.' } },
   { id: 'scan', group: 'Catching', name: 'A scanned book you can search', needs: 'every', tryIt: 'Open a scanned PDF and choose “Read the text on these pages”.', line: 'A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other.',
-    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
+    show: { view: 'reading', at: '[data-reading-cover]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
 
   // Reading and questions
   { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it.',
@@ -141,7 +141,7 @@ export const POWERS: Power[] = [
   { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],
     show: { view: 'queue', at: '[data-queue-row]', text: 'Drag to reorder, then “Start reading”. ] skips on, ⇧→ marks one read and goes to the next.' } },
   { id: 'ribbon', group: 'Reading and questions', name: 'A ribbon to keep your place', needs: 'every', tryIt: 'In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D.', line: 'Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it.', keys: ['⌘D', '⇧⌘D'],
-    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a PDF, right-click a page and choose “Lay the ribbon here”.' } },
+    show: { view: 'reading', at: '[data-reading-cover]', text: 'Open a PDF, right-click a page and choose “Lay the ribbon here”.' } },
   { id: 'pace', group: 'Reading and questions', name: 'Your pace through a book', needs: 'every', tryIt: 'Read a PDF on two different days, then look under it on Home.', line: 'After two days with a PDF, it says the day you will finish at the pages a day you read.',
     show: { view: 'home', at: '[data-reading-row]', text: 'Under each book you are reading: your page, and the day you finish it at your pace.' } },
   { id: 'translate', group: 'Reading and questions', name: 'Translate on this Mac', needs: 'macos26', tryIt: 'Pick some words in a PDF, right-click them and choose “Translate”.', line: 'Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere.',
@@ -181,7 +181,7 @@ export const POWERS: Power[] = [
   { id: 'slipping', group: 'Remembering', name: 'Cards that keep slipping', line: 'Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it.', keys: ['1', '2', '3'],
     show: { view: 'review', at: '[data-struggling]', text: 'Every card missed four times or more, with a way to pause it or bring it back.' }, used: (s) => s.items.some((item) => item.lapses >= 4) },
   { id: 'chaptercards', group: 'Remembering', name: 'Five cards from a chapter', needs: 'ai', tryIt: 'In a PDF, choose the sparkles button in the reader’s bar, or right-click a page.', line: 'Hal AI drafts five cards from the chapter you are in, your highlights first, and none is made until you keep it.',
-    show: { view: 'media', focus: shelf('pdf'), at: '[data-media="pdf"]', text: 'Open a PDF, then choose the sparkles in its bar.' } },
+    show: { view: 'reading', at: '[data-reading-cover]', text: 'Open a PDF, then choose the sparkles in its bar.' } },
   { id: 'blurt', group: 'Remembering', name: 'Blurt a tag', tryIt: 'Open a tag, choose “Study”, then “Blurt: write all you remember”.', line: 'Write all you remember about a tag in five minutes, then see which of its gems you left out.',
     show: { view: 'tags', at: ROW, text: 'Open a tag, choose “Study”, then “Blurt: write all you remember”. What you write is kept on today’s page.' } },
   { id: 'practisetag', group: 'Remembering', name: 'Practise without counting', tryIt: 'Open a tag, choose “Study”, then “Practise its cards”.', line: 'Go through a tag’s cards one after another, the answer on Space, with nothing graded or scheduled.', keys: ['Space', 'J', 'K'],

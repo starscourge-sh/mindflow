@@ -448,8 +448,8 @@
 /* A book's cover has square corners, as a real book's do (the owner, 3 Dec: "border radius 0"), wherever one is drawn:
    Reading's shelf, Files' covers and their fanned pile, a book's head, a PDF in a note, Home's Continue reading. The box
    that lights behind a picked or pointed-at book keeps the app's card corners. */
-:is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf'], [data-fan-cover]),
-:is(.tiptap-pdf-cover, .book-head-cover, .pdf-book-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf'], [data-fan-cover]) img {
+:is(.tiptap-pdf-cover, .book-head-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']),
+:is(.tiptap-pdf-cover, .book-head-cover, .continue-book-cover, .pdf-face-cover, [data-cover='pdf']) img {
   border-radius: 0 !important;
 }
 
@@ -457,7 +457,7 @@
    to the Settings book's standard (book-box.tsx). The hinge a cover bends at, a little in from the spine: shadow at
    the spine, a lit ridge, the groove, then the board; a soft light falling across the board; and the block of pages
    showing at the fore-edge and the foot, leaf on leaf, the book's own shadow under it (3 Dec pass: "flat").
-   Only here: Reading's shelf and Files' tiles are plain covers (.pdf-book-cover, below), the bound book kept for the
+   Only here: Files' tiles hold no books now, the bound book kept for the
    one row of books you are part way through (the owner, 5 Dec: "keep the book look only on continue reading"). */
 [data-book-face] {
   --mf-leaf: #f4ecdb;
@@ -1498,7 +1498,7 @@
 .read-details-island > div > :first-child:not(.book-cited, .read-details-marks, .pdf-inspector-rows) {
   margin-top: 0.5rem;
 }
-.read-details-island > div > :last-child:not(.book-cited, .read-details-marks, .pdf-inspector-rows, .book-map) {
+.read-details-island > div > :last-child:not(.book-cited, .read-details-marks, .pdf-inspector-rows) {
   margin-bottom: 0.5rem;
 }
 /* Room for one row while the notes linking in are first read: empty, never a grey bar, and the rows fade into it. */
@@ -1533,13 +1533,6 @@
 .read-details-island .read-details-stuck .read-details-part {
   padding-left: 0.875rem;
   background-color: var(--book-island);
-}
-/* The book's map is the island's last row, not a framed box inside it. */
-.read-details-island .book-map {
-  margin: 0 -0.625rem;
-  border: 0;
-  border-top: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-  border-radius: 0;
 }
 .read-details-island .read-details-stacked {
   background-color: color-mix(in oklab, var(--foreground) 5%, var(--book-island));
@@ -2153,95 +2146,12 @@
   border-bottom-color: color-mix(in oklab, var(--foreground) 40%, transparent);
 }
 
-/* The library: a shelf of covers at the left, the picked book's inspector at the right. */
-.pdf-library-room {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  container-type: inline-size;
-}
-
-.pdf-library {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* The shelf's side: it scrolls by itself, the panel beside it holding still. */
-.pdf-library-side {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
-
-.pdf-library-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-/* The kinds and the shelf start on the page's own left edge, where the line above and every other kind's grid start. */
-.pdf-library-column {
-  padding: 0 1.25rem 4rem;
-}
-
-html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
-[data-pane]:is([data-width='page'], [data-width='wide']) .pdf-library-column {
-  padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
-}
-
-[data-pane][data-width='full'] .pdf-library-column {
-  padding-left: 1.25rem;
-}
-
-/* Narrow (a phone's width): one column, one scroll; the panel follows the shelf, its head no longer held. */
-@container (max-width: 40rem) {
-  .pdf-library {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  /* The side is as tall as the shelf; the shelf inside it keeps the room's width (flex: none sized it to its own
-     widest line, 576px, and it ran past a narrow pane). */
-  .pdf-library-side {
-    flex: none;
-  }
-  .pdf-library-scroll {
-    min-width: 0;
-    overflow: visible;
-  }
-  .pdf-library-column {
-    padding-bottom: 1.5rem;
-  }
-  .pdf-library .book-panel {
-    width: auto;
-    height: auto;
-    border-top: 1px solid var(--tt-border-color);
-    border-left: none;
-  }
-  .pdf-library .book-panel-body {
-    overflow: visible;
-    mask-image: none;
-  }
-}
-
-.pdf-library-shelf {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 1.5rem 1rem;
-  min-width: 0;
-}
-
+/* A card on Files' Recent line (files-shelves.tsx): the thing, its name, its date. */
 .pdf-book {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.375rem;
-  /* Square, as the covers it holds are (the owner, 4 Dec: "no rounded corners on the highlight"). */
   border-radius: 0;
   text-align: left;
   cursor: pointer;
@@ -2252,69 +2162,11 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   background-color: var(--mf-surface);
 }
 
-.pdf-book.is-picked {
-  background-color: color-mix(in srgb, var(--tt-brand-color-500, #c08a2e) 14%, transparent);
-}
-
-/* Picked with ⌘ or ⇧ to act on together: a ring as well, so it reads apart from the one in the panel. */
-.pdf-book.is-chosen {
-  background-color: color-mix(in srgb, var(--tt-brand-color-500, #c08a2e) 14%, transparent);
-  box-shadow: inset 0 0 0 2px var(--tt-brand-color-400);
-}
-
-.pdf-book-cover {
-  position: relative;
-  display: block;
-  aspect-ratio: 3 / 4;
-  margin-bottom: 0.25rem;
-  overflow: hidden;
-  background-color: #fff;
-  /* A plain cover, flat, with the app's quiet shadow; the bound book is Continue reading's alone ([data-book-face]). */
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 4px 12px rgb(0 0 0 / 0.1);
-  transition: transform 200ms cubic-bezier(0.42, 0, 0.58, 1), box-shadow 200ms cubic-bezier(0.42, 0, 0.58, 1);
-}
-
-.pdf-book:hover .pdf-book-cover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 1px var(--tt-border-color), 0 8px 20px rgb(0 0 0 / 0.14);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pdf-book:hover .pdf-book-cover { transform: none; }
-}
-
-.pdf-book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-
-.pdf-book-blank {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  color: var(--mf-muted);
-  background-color: var(--mf-surface);
-}
-
-/* How far you have read: a thin bar along the foot of the cover. */
-.pdf-book-progress {
-  /* The one progress bar (progress-bar.tsx), in the style Settings picks, along the cover's foot. */
-  position: absolute !important;
-  right: 0;
-  bottom: 0;
-  left: 0;
-}
-
 .pdf-book-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
-  /* As Continue reading names a book (picture-row.tsx): the app's own type, one line, medium (the owner, 5 Dec). */
   overflow-wrap: anywhere;
   font-size: var(--text-control);
   font-weight: 500;
@@ -2327,28 +2179,6 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The picked book: the same docked panel as the reader's, its hairline on the left. */
-.pdf-inspector {
-  width: 19rem;
-}
-
-/* The way back in: the book's own tint, quiet, as Books' "Continue" sits under its cover. */
-.pdf-inspector-open {
-  align-self: center;
-  padding: 0.375rem 1rem;
-  border-radius: 999px;
-  background-color: color-mix(in oklab, var(--tt-brand-color-500, #c08a2e) 14%, transparent);
-  color: color-mix(in oklab, var(--tt-brand-color-500, #c08a2e) 70%, var(--foreground));
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 120ms ease-in-out;
-}
-
-.pdf-inspector-open:hover {
-  background-color: color-mix(in oklab, var(--tt-brand-color-500, #c08a2e) 22%, transparent);
 }
 
 /* The few facts about the file, last: hairlines between even rows, labels quiet, values to the right. */
@@ -2578,33 +2408,6 @@ html:is([data-width='page'], [data-width='wide']) .pdf-library-column,
   font-size: 0.6875rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-/* The book's small map: framed as a note's Links map is. */
-.book-map {
-  margin: 0.25rem 0 0.25rem;
-  overflow: hidden;
-  border: 1px solid var(--tt-border-color);
-  border-radius: 0.625rem;
-}
-
-.book-map-says {
-  padding: 0.375rem 0.625rem;
-  border-top: 1px solid color-mix(in oklab, var(--tt-border-color) 60%, transparent);
-  color: var(--mf-muted);
-  font-size: 0.75rem;
-}
-
-/* A few books: bigger covers, and a line under them saying how the shelf fills. */
-.pdf-library-shelf.is-few {
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 12rem));
-}
-
-.pdf-library-hint {
-  grid-column: 1 / -1;
-  margin: 0.5rem 0 0;
-  color: var(--mf-muted);
-  font-size: 0.8125rem;
 }
 
 /* Home's "Continue reading": a card for each book on the go, its cover and how far you are. */

@@ -4,7 +4,7 @@ import { chime } from '@/lib/sound'
 import { useReadingShelf, readingActions, type ReadingEntry } from '@/lib/reading-shelf'
 import type { Book } from '@/components/pdf/book-head'
 import { openPdf } from '@/components/pdf/pdf-reader'
-import { titleOf } from '@/components/pdf/pdf-library'
+import { titleOf } from '@/components/pdf/book-menu'
 import { refuse, toast } from '../ui'
 import { quoted } from '../../../../../main/clip'
 

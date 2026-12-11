@@ -87,7 +87,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   { id: 'stats', emoji: '📊', label: 'Stats', icon: BarChart3, alive: ChartBarIcon, key: 's', tint: 'blue', group: 'Library' },
   // Every note you have linked, as a map of dots and lines.
   { id: 'map', emoji: '🗺️', label: 'Map', icon: Waypoints, alive: GraphIcon, key: 'x', tint: 'purple', group: 'Library' },
-  // Every picture, GIF, PDF and recording your notes keep, as a grid (media-view.tsx). G and the comma: every letter is taken.
+  // Every picture, GIF, video, recording and document your notes keep, as a grid (media-view.tsx). G and the comma: every letter is taken.
   { id: 'media', emoji: '🖼️', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
   { id: 'discarded', emoji: '🗑️', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
   // Out of sight, not let go: apart from the exits.
@@ -149,7 +149,7 @@ export const TASK_PAGES = ['today', 'tomorrow', 'week', 'upcoming', 'later', 'ro
  * that row is in the sidebar (`shown`).
  */
 export const litRow = (id: string, shown: string[] = []): string =>
-  TASK_PAGES.includes(id) ? 'today' : id === 'folders' ? 'articles' : id === 'lookups' ? 'questions' : id === 'all' || id.startsWith('kind:') ? 'inbox' : id === 'pdf' ? 'media' : id === 'web' ? 'queue' : id === 'source' ? 'sources'
+  TASK_PAGES.includes(id) ? 'today' : id === 'folders' ? 'articles' : id === 'lookups' ? 'questions' : id === 'all' || id.startsWith('kind:') ? 'inbox' : id === 'pdf' ? 'reading' : id === 'web' ? 'queue' : id === 'source' ? 'sources'
     : (id === 'weekpage' || id === 'monthpage') && shown.includes(id) ? id : id === 'weekpage' || id === 'monthpage' || id === 'yearpage' ? 'day' : id
 
 /**

@@ -68,3 +68,10 @@ export function useReadingShelf(): ReadingShelfNow {
   }, [shelf])
   return { ...shelf, loaded: !unloaded(shelf), ...readingActions }
 }
+
+let shown: string | null = null
+/** A book asked for from outside the page, taken once by the page when it opens (heard at once, so one asked for before the page is drawn is not lost). */
+export const takeShownBook = (): string | null => ((src) => ((shown = null), src))(shown)
+if (typeof window !== 'undefined') window.addEventListener('haligtree:book-shown', (event) => void (shown = (event as CustomEvent<string>).detail), { capture: true })
+/** The Books page, from any window, with this book's panel up: a menu's “Show details”. */
+export const showBook = (src: string): void => void call('book:show', src.split('|')[0])

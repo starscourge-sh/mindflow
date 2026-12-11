@@ -4,10 +4,10 @@ import { Search } from "@/components/search"
 import { noteTitle, putInNote } from "@/lib/media-files"
 import { quoted } from "../../../../main/clip"
 import type { Book } from "./book-head"
-import { PUT_BOOK } from "./pdf-library"
+import { PUT_BOOK } from "./book-menu"
 
 /**
- * The picker "Put in a note…" opens for a book away from the Library (which has its own, media-view.tsx): the same
+ * The picker "Put in a note…" opens for a book away from the Books page (which has its own, in its panel): the same
  * search box over the page, the book put at the end of the note picked, with Undo (media-files.tsx `putInNote`).
  */
 export function PutBookPicker(): React.JSX.Element | null {

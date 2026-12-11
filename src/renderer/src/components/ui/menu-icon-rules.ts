@@ -339,7 +339,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/small window/i, PictureInPicture2],
   [/new window|own window|in a window/i, AppWindow],
   // A page opened in the app's own reader is a book opened; the arrow out stays for leaving the app ("Open in the default app").
-  // A book's menu (pdf-library.tsx bookMenu): on at its ribbon, back to page 1, finished, its panel in the Library.
+  // A book's menu (book-menu.tsx bookMenu): on at its ribbon, back to page 1, finished, its panel on the Books page.
   [/^continue at your ribbon/i, Bookmark],
   [/^start from the beginning$/i, RotateCcw],
   [/^mark as finished$/i, CircleCheck],

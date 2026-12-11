@@ -174,7 +174,7 @@ async function spineFrom(cover: Uint8Array | null): Promise<string | null> {
   }
 }
 
-/** Lays the twelve books into the sandbox: the files into Files, then what the person keeps about each. */
+/** Lays the twelve books into the sandbox: the files into the book's store, then what the person keeps about each. */
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)

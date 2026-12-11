@@ -7239,8 +7239,15 @@ app.whenReady().then(() => {
   ipcMain.handle('haligtree:media:show', (_event, src: unknown) => {
     // On the file's own kind (a GIF or a video is a picture), written into the step it opens, so its tile is drawn and Back finds it there.
     const kind = kindByEnd(String(src))
+    // A book is on the Books page, never in Files.
+    if (kind === 'pdf') return void (sendHome('view', 'reading'), inHome('haligtree:book-shown', String(src)))
     sendHome('view', 'media', kind ? `kind:${kind === 'gif' || kind === 'video' ? 'picture' : kind}` : undefined)
     inHome('haligtree:media-file', String(src))
+  })
+  // A book (a PDF or EPUB) is never in Files: asked for by a menu's "Show details", it is the Books page with its panel up.
+  ipcMain.handle('haligtree:book:show', (_event, src: unknown) => {
+    sendHome('view', 'reading')
+    inHome('haligtree:book-shown', String(src))
   })
 
   // A link to a PDF on the web, opened in the reader: fetched once into the

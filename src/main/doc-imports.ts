@@ -86,7 +86,7 @@ async function openEpub(path: string): Promise<{ zip: Record<string, Uint8Array>
 }
 
 /**
- * What Files, Reading and the reader's Details show of an EPUB kept in the book: its title, its author and its cover
+ * What the Books page and the reader's Details show of an EPUB kept in the book: its title, its author and its cover
  * picture (EPUB 3's `cover-image`, else EPUB 2's `<meta name="cover">`), read from the file, never the web.
  */
 export async function epubFacts(path: string): Promise<{ title: string; author: string; cover: { bytes: Uint8Array; mime: string } | null }> {

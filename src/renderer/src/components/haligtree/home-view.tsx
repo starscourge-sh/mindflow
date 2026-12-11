@@ -1,6 +1,5 @@
-import { ContinueReading } from '@/components/pdf/pdf-library'
+import { ContinueReading } from '@/components/pdf/continue-reading'
 import { TaskSite } from './task-site'
-import { showMediaKind } from './media-view'
 import { useResumeCards, WelcomeBack } from './resume-cards'
 import { useReadsIn } from '@/lib/reads-in'
 import { TimeGone } from './time-gone'
@@ -1099,7 +1098,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           </div>
 
           {/* The books part way through: each opens at the page you left it. */}
-          <ContinueReading extra={resume} heading={() => <Heading chip="Reading" title="Continue reading" onAll={() => (showMediaKind('pdf'), onView('media'))} />} />
+          <ContinueReading extra={resume} heading={() => <Heading chip="Reading" title="Continue reading" onAll={() => onView('reading')} />} />
 
           {(nextUp.length > 0 || questions.length > 0) && (
             // Side by side only when both are there: one list alone took half the band, two small rows beside a wide

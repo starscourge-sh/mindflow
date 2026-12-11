@@ -6,7 +6,8 @@ import { addSaid, sniff } from '../src/main/media-words.ts'
 
 const bytes = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'latin1'))
 const none = { added: [], revived: [], met: [], refused: [] }
-const file = (name: string) => ({ src: `haligtree://assets/x`, name, size: 1, kind: 'pdf' as const })
+const file = (name: string) => ({ src: `haligtree://assets/x`, name, size: 1, kind: 'document' as const })
+const book = (name: string) => ({ ...file(name), kind: 'pdf' as const })
 
 test('a file is known by its bytes, whatever it is called', () => {
   assert.deepEqual(sniff(bytes('\x89PNG\r\n'), 'holiday.jpeg'), { end: 'png', kind: 'picture' })
@@ -43,6 +44,10 @@ test('one sentence for a batch: numbers say what they count, names are named', (
   assert.equal(addSaid({ ...none, met: [file('Lease.pdf')] }), '“Lease” is already in Files.')
   assert.equal(addSaid({ ...none, met: [file('a.pdf'), file('b.pdf')] }), 'All 2 are already in Files.')
   assert.equal(addSaid({ ...none, added: [file('a.pdf'), file('b.pdf')], met: [file('c.pdf'), file('d.pdf')] }), 'Added 2 files. 2 were already there.')
+  // A PDF or an EPUB is a book: it is said to be on the Books page, never in Files.
+  assert.equal(addSaid({ ...none, added: [book('Emma.epub')] }), 'Added “Emma” to Books.')
+  assert.equal(addSaid({ ...none, added: [book('a.pdf'), book('b.pdf')] }), 'Added 2 books.')
+  assert.equal(addSaid({ ...none, met: [book('Emma.epub')] }), '“Emma” is already in Books.')
   assert.equal(addSaid({ ...none, refused: [{ name: 'Notes', why: 'a folder, so pick the files in it' }] }), 'Notes: a folder, so pick the files in it.')
   assert.match(addSaid({ ...none, refused: Array.from({ length: 5 }, (_, n) => ({ name: `${n}.doc`, why: 'no' })) }), /And 2 more not added\.$/)
 })

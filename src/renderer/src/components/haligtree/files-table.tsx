@@ -10,7 +10,7 @@ import { TABLE_CURSOR, TABLE_NAME, TABLE_QUIET, TABLE_ROW, TABLE_WHEN, TableHead
 import { PICKED_ROW } from './task-pick'
 import { Cover, kindWord, nameOf, shelfOf, type Shelf } from './files-shelves'
 import type { Choice } from './display'
-import { num, plural, when } from '../../../../main/dates'
+import { num, when } from '../../../../main/dates'
 import type { Media, MediaUse } from '../../../../main/media'
 
 /**
@@ -23,7 +23,7 @@ import type { Media, MediaUse } from '../../../../main/media'
  */
 
 /** Each file's facts the table sorts and shows by, worked out once per list. */
-export type FileFacts = { pages: (one: Media) => number | null; /** When last opened as itself; '' when never. */ opened: (one: Media) => string; book: (one: Media) => string | null }
+export type FileFacts = { /** When last opened as itself; '' when never. */ opened: (one: Media) => string }
 
 /** The last time it was opened or added, whichever is later: what Recent goes by. */
 export const touchedAt = (one: Media, facts: FileFacts): string => ((opened) => (opened > one.at ? opened : one.at))(facts.opened(one))
@@ -36,24 +36,24 @@ export const FILE_SORTS: Choice[] = [
   { id: 'az', label: 'A to Z', reverse: { id: 'za', label: 'Z to A' } },
   { id: 'kind', label: 'Kind' },
   { id: 'largest', label: 'Largest', reverse: { id: 'smallest', label: 'Smallest' } },
-  { id: 'longest', label: 'Longest', hint: 'Books by pages, recordings by time', reverse: { id: 'shortest', label: 'Shortest' } },
+  { id: 'longest', label: 'Longest', hint: 'Recordings by time', reverse: { id: 'shortest', label: 'Shortest' } },
   { id: 'notes', label: 'In most notes' }
 ]
 
-const KIND_RANK: Record<Shelf, number> = { pdf: 0, picture: 1, audio: 2, document: 3 }
+const KIND_RANK: Record<Shelf, number> = { picture: 0, audio: 1, document: 2 }
 /** Compared as written: ISO dates sort as text. */
 const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 const words = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 
-/** A book's pages or a recording's seconds: what "Longest" goes by, a kind at a time. */
-const lengthOf = (one: Media, facts: FileFacts): number | null => (one.kind === 'pdf' ? facts.pages(one) : one.kind === 'audio' ? one.seconds ?? null : null)
+/** A recording's seconds: what "Longest" goes by. */
+const lengthOf = (one: Media): number | null => (one.kind === 'audio' ? one.seconds ?? null : null)
 
 /** How each order compares two files; unknowns (no size, no length, never opened) always last. */
 export function fileOrder(facts: FileFacts): Record<string, (a: Media, b: Media) => number> {
-  const name = (one: Media): string => facts.book(one) || nameOf(one)
+  const name = nameOf
   const last = (x: number | null, y: number | null, by: (x: number, y: number) => number): number => (x === null ? (y === null ? 0 : 1) : y === null ? -1 : by(x, y))
   const long = (down: boolean) => (a: Media, b: Media): number =>
-    KIND_RANK[shelfOf(a)] - KIND_RANK[shelfOf(b)] || last(lengthOf(a, facts), lengthOf(b, facts), (x, y) => (down ? y - x : x - y))
+    KIND_RANK[shelfOf(a)] - KIND_RANK[shelfOf(b)] || last(lengthOf(a), lengthOf(b), (x, y) => (down ? y - x : x - y))
   return {
     newest: (a, b) => plain(b.at, a.at),
     oldest: (a, b) => plain(a.at, b.at),
@@ -138,13 +138,12 @@ export function FilesTable({ kind, rows, facts, sort, onSort, cursor, chosen, ke
   })
   // A column only where it says something: a kind on a page of one kind does not; pictures have no length.
   const showKind = kind === 'all' || kind === 'picture' || kind === 'document'
-  const showLength = kind !== 'picture' && kind !== 'document'
-  const lengthWord = kind === 'pdf' ? 'Pages' : 'Length'
+  const showLength = kind === 'all' || kind === 'audio'
   const columns = [
     { label: '', className: COL.face },
     by('Name', 'az', 'za', TABLE_NAME),
     ...(showKind ? [by('Kind', 'kind', 'kind', COL.kind)] : []),
-    ...(showLength ? [by(lengthWord, 'longest', 'shortest', COL.length)] : []),
+    ...(showLength ? [by('Length', 'longest', 'shortest', COL.length)] : []),
     by('Size', 'largest', 'smallest', COL.size),
     by('Added', 'newest', 'oldest', COL.added),
     by('Opened', 'opened', 'opened', COL.opened),
@@ -175,10 +174,9 @@ const Row = memo(function Row({ one, at, picked, playing, facts, showKind, showL
   const onClick = (event: React.MouseEvent): void => ways.current.onClick(one, event)
   const onUse = (use: MediaUse): void => ways.current.onUse(use, one.src)
   const seconds = useSeconds(one)
-  const pages = one.kind === 'pdf' ? facts.pages(one) : null
-  const length = one.kind === 'pdf' ? (pages ? plural(pages, 'page') : '') : one.kind === 'audio' && seconds ? clockOf(seconds) : ''
+  const length = one.kind === 'audio' && seconds ? clockOf(seconds) : ''
   const opened = facts.opened(one)
-  const name = facts.book(one) || nameOf(one)
+  const name = nameOf(one)
   return (
     <RowMenu items={menu}>
       <div role="row" data-table-row data-files-row data-media={one.kind} data-src={one.src} data-id={one.src} data-cursor={at || undefined} data-picked={picked || undefined} data-playing={playing || undefined}

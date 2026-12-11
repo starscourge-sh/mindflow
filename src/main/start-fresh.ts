@@ -114,7 +114,7 @@ export function freshPlan(): Plan {
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
     line('highlightGems', highlightGems, 'gem made from a PDF highlight', 'gems made from PDF highlights', 'deleted'),
-    line('pdfs', pdf.gone.length, 'PDF added to the Library with no note', 'PDFs added to the Library with no note', 'deleted, with its file'),
+    line('pdfs', pdf.gone.length, 'PDF added to Books with no note', 'PDFs added to Books with no note', 'deleted, with its file'),
     line('ribbons', has(db, 'ribbons') ? count(db, 'select count(*) as n from ribbons') : 0, 'ribbon', 'ribbons', 'deleted'),
     line('reading', has(db, 'pdf_reading') ? count(db, 'select count(*) as n from pdf_reading') : 0, 'book’s reading progress', 'books’ reading progress', 'deleted'),
     line('schedules', count(db, 'select count(*) as n from nuggets where state is not null or due_at is not null'), 'card schedule', 'card schedules', 'started over'),

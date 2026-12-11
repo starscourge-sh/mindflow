@@ -2,7 +2,6 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './files.css'
 import { smallPicture, useSmallPicture } from '@/lib/notes'
 import { useMade } from '@/lib/decoded'
-import { usePdfCover } from '@/components/pdf/pdf-cover'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { realMove } from '@/lib/real-move'
@@ -11,23 +10,22 @@ import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { Tape, TapeFace } from './files-records'
-import { BookOpen, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
 import { dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
 import type { Media, MediaUse } from '../../../../main/media'
 
 /**
  * The shelves Files sorts everything onto: Pictures holds the stills, the GIFs and the videos (a film is a picture that
- * plays; its page filters them, files-shelves' PictureFilter), and Reading holds every PDF and book and every other
- * document (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything). Books and documents were two shelves until 2 Dec
- * 2026 (the owner, 27 Nov: "most people will not differentiate between 'books' and docs on this screen; the separation
- * would feel forced"): a file's own kind (`one.kind`) still says which it is, where it is drawn.
+ * plays; its page filters them, files-shelves' PictureFilter), Audio the recordings, and Documents every other file
+ * (Word, Pages, a spreadsheet, a slideshow, a ZIP, anything). A PDF or an EPUB is a book and is never on a shelf here: it
+ * is on the Books page only (media-view.tsx keeps books out of the list it draws).
  */
-export type Shelf = 'pdf' | 'picture' | 'audio' | 'document'
-export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' || one.kind === 'video' ? 'picture' : one.kind === 'document' ? 'pdf' : one.kind)
+export type Shelf = 'picture' | 'audio' | 'document'
+export const shelfOf = (one: Media): Shelf => (one.kind === 'gif' || one.kind === 'video' || one.kind === 'picture' ? 'picture' : one.kind === 'audio' ? 'audio' : 'document')
 export const SHELVES: { id: Shelf; label: string; one: string; many: string }[] = [
-  { id: 'pdf', label: 'Reading', one: 'file', many: 'files' },
   { id: 'picture', label: 'Pictures', one: 'picture', many: 'pictures' },
+  { id: 'document', label: 'Documents', one: 'document', many: 'documents' },
   { id: 'audio', label: 'Audio', one: 'recording', many: 'recordings' }
 ]
 /** What Pictures shows: every picture and film, the stills alone, or the films alone. */
@@ -44,18 +42,13 @@ export const countWords = (shelf: (typeof SHELVES)[number], files: Media[]): str
  * "Image", as Files' own tab and filter call them. */
 /**
  * What a file's tile carries to "Open on the left/right" (split-drop.tsx `data-drag-open`): what a click on it opens.
- * A file in a note, its note; a book in none, the book in the reader (pdf-reader.tsx `pdfFocus`, written out so Files
- * never loads the reader); anything else opens in a look of its own, never in a pane, so it carries nothing.
- * Before, only Continue reading's books could be taken to the side (the owner, 5 Dec: "why can i drag 'continue
- * reading' into a split but i cant do that with normals").
+ * A file in a note, its note; anything else opens in a look of its own, never in a pane, so it carries nothing.
  */
-export const dragOpenOf = (one: Pick<Media, 'kind' | 'name' | 'src' | 'gone' | 'uses' | 'type' | 'id'>): string | undefined =>
-  one.uses.length ? `${one.type}:${one.id}` : one.kind === 'pdf' && !one.gone ? `pdf:${one.src}|${one.name}` : undefined
+export const dragOpenOf = (one: Pick<Media, 'uses' | 'type' | 'id'>): string | undefined =>
+  one.uses.length ? `${one.type}:${one.id}` : undefined
 
 export const kindWord = (one: Pick<Media, 'kind' | 'name' | 'src'>): string => {
-  // An EPUB is a book the reader opens, kept with the PDFs: still called by its own name.
-  if (one.kind === 'pdf' && /\.epub$/i.test(one.src)) return 'EPUB'
-  if (one.kind !== 'document') return ({ picture: 'Image', gif: 'GIF', pdf: 'PDF', audio: 'Recording', video: 'Video' } as const)[one.kind]
+  if (one.kind !== 'document') return ({ picture: 'Image', gif: 'GIF', audio: 'Recording', video: 'Video' } as Partial<Record<Media['kind'], string>>)[one.kind] ?? 'File'
   const end = /\.([a-z0-9]{1,8})$/i.exec(one.name)?.[1] ?? /\.([a-z0-9]+)$/.exec(one.src)?.[1]
   return end && end !== 'bin' ? end.toUpperCase() : 'File'
 }
@@ -119,22 +112,20 @@ export function FileFace({ one, face, tiny = false }: { one: Media; face: { imag
 /** A file's name without its ending, as a person says it. */
 const bare = (name: string): string => name.replace(/\.[^.]+$/, '') || name
 /** What a file is called on its face: a recording by its own name, a picture by its name or else its note's. */
-export const nameOf = (one: Media): string => (one.kind === 'audio' && one.name ? soundTitle(one.name, null) : one.name ? bare(one.name) : one.title) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'pdf' ? 'Book' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Picture')
+export const nameOf = (one: Media): string => (one.kind === 'audio' && one.name ? soundTitle(one.name, null) : one.name ? bare(one.name) : one.title) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Picture')
 
 
-/** A file's face, as small as it is drawn: a picture's cached small copy, a book's first page, a recording's bars. */
+/** A file's face, as small as it is drawn: a picture's cached small copy, a video's frame or a document's page, a recording's bars. */
 export function Cover({ one, className = '', tiny = false }: { one: Media; className?: string; /** Drawn a few dozen pixels across (a table's face): the 96px copy, not the 320px one. */ tiny?: boolean }): React.JSX.Element {
-  const book = usePdfCover(one.kind === 'pdf' && !one.gone ? one.src : null, one.name)
   const file = one.kind === 'video' || one.kind === 'document'
   const face = useFileFace(file ? one : null, !tiny)
   // Made small and decoded before its tile is first drawn (its page waits, 150 ms at most), so it is whole in that frame.
-  const made = useSmallPicture(one.kind === 'audio' || one.kind === 'pdf' || file || one.gone ? null : one.src, !tiny)
+  const made = useSmallPicture(one.kind === 'audio' || file || one.gone ? null : one.src, !tiny)
   // No small copy could be made (a format the cache cannot shrink): the picture itself, never an empty square.
-  const thumb = made === '' ? one.src : made
-  const image = one.kind === 'pdf' ? book?.image : thumb
+  const image = made === '' ? one.src : made
   return (
     <span data-cover={one.kind} className={`${one.kind === 'audio' ? 'flex items-center px-[8%] ' : 'block '}overflow-hidden bg-accent ${one.private ? 'private-text' : ''} ${className}`}>
-      {one.kind === 'audio' ? <TapeFace one={one} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className={`size-full ${one.kind === 'pdf' ? 'bg-white object-contain' : 'object-cover'}`} /> : null}
+      {one.kind === 'audio' ? <TapeFace one={one} /> : file ? <FileFace one={one} face={face} tiny={tiny} /> : image ? <img src={image} alt="" draggable={false} decoding="async" className="size-full object-cover" /> : null}
     </span>
   )
 }
@@ -146,15 +137,6 @@ const PRINTS: { x: number; y: number; r: number; tall: boolean }[] = [
   { x: -6, y: 0, r: -3, tall: true },
   { x: 6, y: 2, r: 4, tall: false }
 ]
-/** Where the fanned covers sit, back to front, and how far they lean, by how many there are: one stands in the middle. */
-const FANS: { x: number; r: number; y: number }[][] = [
-  [],
-  [{ x: 0, r: -2, y: 0 }],
-  [{ x: -11, r: -5, y: 4 }, { x: 11, r: 4, y: 0 }],
-  [{ x: -20, r: -8, y: 8 }, { x: 0, r: -1, y: 0 }, { x: 20, r: 7, y: 6 }],
-  [{ x: -20, r: -8, y: 10 }, { x: -7, r: -3, y: 2 }, { x: 7, r: 3, y: 4 }, { x: 20, r: 8, y: 11 }]
-]
-
 /** The four newest a stack shows, back to front; Pictures keeps its newest film among them when it holds one. */
 const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
   const film = shelf === 'picture' ? files.find((one) => one.kind === 'video') : undefined
@@ -165,8 +147,7 @@ const stackOf = (shelf: Shelf, files: Media[]): Media[] => {
 }
 
 /**
- * One kind as the thing it is, standing in a frosted glass pocket: books as their newest covers fanned up out of it;
- * pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as clear cassettes
+ * One kind as the thing it is, standing in a frosted glass pocket: pictures as a loose pile of mounted prints (a film as a frame of film among them); recordings as clear cassettes
  * lying one on another; documents as a small sheaf. Their feet go down into the pocket, a pane of clear glass with a
  * soft frost, the things seen through it blurred (a filter on a copy of them, never a backdrop blur) and sharp above
  * its edge (R142). Under it, the kind and its count. A kind with nothing in it is
@@ -188,18 +169,6 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       return (
         <span key={one.src} data-print={film ? 'film' : 'still'} className={`files-print ${film ? 'files-print-film w-[52%]' : lie.tall ? 'w-[38%]' : 'w-[50%]'}`} style={{ '--x': `${lie.x}%`, '--y': `${lie.y}%`, '--r': `${lie.r}deg`, zIndex: at } as React.CSSProperties}>
           <Cover one={one} className={film ? 'aspect-[16/10]' : lie.tall ? 'aspect-[4/5]' : 'aspect-[4/3]'} tiny={film} />
-        </span>
-      )
-    })
-  ) : shelf.id === 'pdf' ? (
-    // Books as they stood before (the owner, 27 Nov: "with the books behind it"): the newest four covers fanned
-    // up out of the glass, each standing on its foot and leaning its own way, leaning further when pointed at.
-    top.map((one, at) => {
-      const fan = FANS[top.length][at]
-      return (
-        <span key={one.src} data-fan-cover className="files-pile-cover absolute bottom-[3%] left-1/2 block w-[46%] overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10"
-          style={{ '--x': `${fan.x}%`, '--r': `${fan.r}deg`, '--y': `${fan.y}%`, zIndex: at } as React.CSSProperties}>
-          <Cover one={one} className="aspect-[3/4]" />
         </span>
       )
     })
@@ -237,7 +206,7 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   )
 }
 
-/** How wide a Recent card is, and the room between: the Books shelf's (pdf.css, .pdf-library-shelf). */
+/** How wide a Recent card is, and the room between. */
 export const RECENT_CARD = 136
 export const RECENT_GAP = 16
 
@@ -293,11 +262,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
             <RowMenu key={one.src} items={menuFor(one)}>
               <button type="button" data-recent-file={one.kind} data-src={one.src} data-drag-open={dragOpenOf(one)} data-drag-title={title} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
                 <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
-                  {one.kind === 'pdf' ? (
-                    <span className="pdf-book-cover files-recent-book" data-pdf-peek={!one.gone ? one.src : undefined} data-pdf-peek-name={one.name} data-pdf-peek-scrub={!one.gone ? '' : undefined}>
-                      <Cover one={one} className="size-full" />
-                    </span>
-                  ) : picture ? (
+                  {picture ? (
                     <RecentPrint one={one} />
                   ) : one.kind === 'audio' ? (
                     // Its sleeve, the clear record peeking out at its side.
@@ -331,7 +296,7 @@ const hashText = (text: string): number => {
 /** How tall a thing stands for its width, before its picture is read: a guess good enough to fill columns evenly. */
 const tallness = (one: Media): number => {
   if (one.kind === 'picture' || one.kind === 'gif') return 1 / Math.min(1.42, Math.max(0.72, shapes.get(one.src) ?? 1))
-  return one.kind === 'pdf' || one.kind === 'document' ? 1.33 : one.kind === 'audio' ? 0.64 : 0.8
+  return one.kind === 'document' ? 1.33 : one.kind === 'audio' ? 0.64 : 0.8
 }
 /** Into `across` columns, each next one into the shortest so far, with its place in the order kept for its stagger. */
 function masonry(files: Media[], across: number): { one: Media; at: number }[][] {
@@ -643,32 +608,14 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, island, ways }:
   )
 })
 
-/** A book as the Books shelf draws it: its first page standing up, its title in the serif, a quiet line under. */
-const BookTile = memo(function BookTile({ one, here, picked, ways }: { one: Media; here: boolean; picked: boolean; ways: TileWays }): React.JSX.Element {
-  const onClick = (event: React.MouseEvent): void => ways.current.onClick(one, event)
-  const cover = usePdfCover(one.gone ? null : one.src, one.name)
-  return (
-    <RowMenu items={() => ways.current.menuFor(one)}>
-      <button type="button" data-media="pdf" data-src={one.src} data-id={one.src} data-drag-open={dragOpenOf(one)} data-drag-title={cover?.title || nameOf(one)} data-cursor={here || undefined} data-picked={picked || undefined} onClick={onClick}
-        className={`pdf-book min-w-0${here ? ' is-picked' : ''}${picked ? ' is-chosen' : ''}`}>
-        <span className="pdf-book-cover" data-pdf-peek={one.gone ? undefined : one.src} data-pdf-peek-name={one.name} data-pdf-peek-scrub={one.gone ? undefined : ''}>
-          {cover?.image ? <img src={cover.image} alt="" draggable={false} /> : <span className="pdf-book-blank"><BookOpen className="size-6" /></span>}
-        </span>
-        <span dir="auto" data-media-name className={`pdf-book-title ${one.private ? 'private-text' : ''}`}>{cover?.title || nameOf(one)}</span>
-        <span data-media-where className="pdf-book-meta">{whereOf(one)}</span>
-      </button>
-    </RowMenu>
-  )
-})
-
 /** When the last note let a file go, as a heading: "Let go today", "Let go yesterday", "Let go on 6 Nov". */
 const letGoHead = (one: Media): string => {
   if (!one.letGoAt) return 'Let go'
   const days = daysFromToday(one.letGoAt)
   return days === 0 ? 'Let go today' : days === -1 ? 'Let go yesterday' : `Let go on ${dayMonth(one.letGoAt)}`
 }
-const KIND_ORDER: Record<Shelf, number> = { picture: 0, audio: 1, pdf: 2, document: 3 }
-/** Unlinked, in the order it is drawn: by the day it was let go, newest first; in a day, pictures and films, recordings, books, documents. */
+const KIND_ORDER: Record<Shelf, number> = { picture: 0, audio: 1, document: 2 }
+/** Unlinked, in the order it is drawn: by the day it was let go, newest first; in a day, pictures and films, recordings, documents. */
 export const unlinkedOrder = (files: Media[]): Media[] => {
   const day = new Map(files.map((one) => [one.src, one.letGoAt ? -daysFromToday(one.letGoAt) : Number.MAX_SAFE_INTEGER]))
   return [...files].sort((a, b) => day.get(a.src)! - day.get(b.src)! || KIND_ORDER[shelfOf(a)] - KIND_ORDER[shelfOf(b)] || (b.letGoAt ?? '').localeCompare(a.letGoAt ?? '') || (b.at ?? '').localeCompare(a.at ?? ''))
@@ -676,20 +623,20 @@ export const unlinkedOrder = (files: Media[]): Media[] => {
 
 type UnlinkedLine = { key: string; head: string; count: number } | { key: string; files: Media[]; from: number; shelf: Shelf; island?: 'one' | 'top' | 'mid' | 'end' }
 
-/** Unlinked's lines: a heading for each day, then that day's pictures as squares, recordings as an island, books as covers. */
-function unlinkedLines(files: Media[], across: number, books: number): UnlinkedLine[] {
+/** Unlinked's lines: a heading for each day, then that day's pictures and documents as squares, recordings as an island. */
+function unlinkedLines(files: Media[], across: number): UnlinkedLine[] {
   const out: UnlinkedLine[] = []
   for (const line of grouped(files, letGoHead, Number.MAX_SAFE_INTEGER)) {
     if ('head' in line) {
       out.push(line)
       continue
     }
-    for (const shelf of ['picture', 'audio', 'pdf', 'document'] as Shelf[]) {
-      const these = line.files.filter((one) => (one.kind === 'document' ? 'document' : shelfOf(one)) === shelf)
+    for (const shelf of ['picture', 'audio', 'document'] as Shelf[]) {
+      const these = line.files.filter((one) => shelfOf(one) === shelf)
       if (!these.length) continue
       const from = line.from + line.files.indexOf(these[0])
       // Videos and documents as squares, as the pictures are: each its face.
-      const wide = shelf === 'pdf' ? books : shelf === 'audio' ? 1 : across
+      const wide = shelf === 'audio' ? 1 : across
       for (let at = 0; at < these.length; at += wide) {
         const island = shelf !== 'audio' ? undefined : these.length === 1 ? 'one' : at === 0 ? 'top' : at === these.length - 1 ? 'end' : 'mid'
         out.push({ key: these[at].src, files: these.slice(at, at + wide), from: from + at, shelf, island })
@@ -699,26 +646,22 @@ function unlinkedLines(files: Media[], across: number, books: number): UnlinkedL
   return out
 }
 /** Where each of Unlinked's lines starts and ends among the files, for the keys up and down. */
-export const unlinkedSpans = (files: Media[], across: number, books: number): [number, number][] =>
-  unlinkedLines(files, across, books).flatMap((line) => ('files' in line ? [[line.from, line.from + line.files.length] as [number, number]] : []))
-
-/** A book on the shelf at its narrowest (8.5rem, as the Books shelf has it), and the room between two. */
-export const BOOK = 136
-export const BOOK_GAP = 16
+export const unlinkedSpans = (files: Media[], across: number): [number, number][] =>
+  unlinkedLines(files, across).flatMap((line) => ('files' in line ? [[line.from, line.from + line.files.length] as [number, number]] : []))
 
 /**
  * Unlinked: what the last note let go of, by the day it went, each kind drawn as its own view draws it (pictures as
- * the Pictures squares, recordings as the Audio islands, books as the Books covers), so the page reads the same.
+ * the Pictures squares, recordings as the Audio islands), so the page reads the same.
  * Only the rows in sight are drawn.
  */
-export function UnlinkedDays({ files, across, books, cursor, chosen, keyOf, menuFor, onClick, onUse }: {
-  files: Media[]; across: number; books: number; cursor: number; chosen: string[]; keyOf: (one: Media) => string
+export function UnlinkedDays({ files, across, cursor, chosen, keyOf, menuFor, onClick, onUse }: {
+  files: Media[]; across: number; cursor: number; chosen: string[]; keyOf: (one: Media) => string
   menuFor: (one: Media) => RowItem[]; onClick: (one: Media, event: React.MouseEvent) => void; onUse: (use: MediaUse, src: string) => void
 }): React.JSX.Element {
-  const lines = useMemo(() => unlinkedLines(files, across, books), [files, across, books])
+  const lines = useMemo(() => unlinkedLines(files, across), [files, across])
   const ways = useTileWays(menuFor, onClick, onUse)
   const cursorKey = files[cursor] ? keyOf(files[cursor]) : null
-  const size = (line: UnlinkedLine): number => ('head' in line ? HEAD : line.shelf === 'audio' ? 64 : line.shelf === 'pdf' ? 260 : PICTURE + PICTURE_GAP)
+  const size = (line: UnlinkedLine): number => ('head' in line ? HEAD : line.shelf === 'audio' ? 64 : PICTURE + PICTURE_GAP)
   return (
     <>
     <StuckHead lines={lines as Line[]} />
@@ -731,17 +674,13 @@ export function UnlinkedDays({ files, across, books, cursor, chosen, keyOf, menu
           const key = keyOf(one)
           const here = line.from + at === cursor
           const picked = chosen.includes(key)
-          return line.shelf === 'pdf' ? <BookTile key={key} one={one} here={here} picked={picked} ways={ways} />
-            : line.shelf === 'audio' ? <AudioPiece key={key} one={one} here={here} picked={picked} island={line.island ?? 'one'} ways={ways} />
+          return line.shelf === 'audio' ? <AudioPiece key={key} one={one} here={here} picked={picked} island={line.island ?? 'one'} ways={ways} />
             : <Square key={key} one={one} here={here} picked={picked} ways={ways} />
         }
         // A day's recordings end their island with the room a line of squares leaves under it.
         if (line.shelf === 'audio') return <div style={{ paddingBottom: line.island === 'end' || line.island === 'one' ? PICTURE_GAP : 0 }}>{tile(line.files[0], 0)}</div>
         return (
-          // Books' covers start on the heading's left edge, as the squares do: the tile's own side padding stands down here.
-          <div className={`grid ${line.shelf === 'pdf' ? '[&_.pdf-book]:px-0' : ''}`} style={line.shelf !== 'pdf'
-            ? { gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: PICTURE_GAP, paddingBottom: PICTURE_GAP }
-            : { gridTemplateColumns: `repeat(${books}, minmax(0, 1fr))`, gap: BOOK_GAP, paddingBottom: BOOK_GAP }}>
+          <div className="grid" style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`, gap: PICTURE_GAP, paddingBottom: PICTURE_GAP }}>
             {line.files.map(tile)}
           </div>
         )

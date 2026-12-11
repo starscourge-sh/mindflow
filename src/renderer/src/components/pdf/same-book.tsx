@@ -42,7 +42,7 @@ export const open = (one: Pick<Cited, "type" | "id">, aside: boolean): void => {
   else window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: one.type, id: one.id } }))
 }
 
-export /** The book in the middle, what links into it around it, and the links among those: one map for the book's details and a note's. */
+/** The book in the middle, what links into it around it, and the links among those: one map for the book's details and a note's. */
 function useBookGraph(src: string, title: string, around: Cited[]): (Graph & { among: number }) | null {
   const [all, setAll] = useState<Awaited<ReturnType<typeof notes.map>> | null>(null)
   const ids = around.map((one) => one.id).join(" ")

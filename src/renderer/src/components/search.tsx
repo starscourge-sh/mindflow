@@ -444,8 +444,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     if (one.type === 'event') return [{ label: 'Open on the Calendar', run: () => onOpen('event', one.id) }]
     // A journal day found: its page opens.
     if (one.type === 'day') return [{ label: 'Open in the Journal', run: () => onOpen('day', one.id) }]
-    // A book in the Library: its one menu (pdf-library.tsx `bookMenu`). A web page, or a PDF not kept: it opens in the reader.
-    const book = one.type === 'pdf' ? fullMenu('pdf', one.id, () => onOpen('pdf', one.id)) : null
+    // A book you keep: its one menu (book-menu.tsx `bookMenu`). A web page, or a PDF not kept: it opens in the reader.
+    const book = one.type === 'pdf' ? fullMenu('pdf', one.id, () => onOpen('pdf', one.id), onClose) : null
     if (book) return several.menu(one) ?? book
     if (one.type === 'highlight') return [{ label: 'Open in the reader', run: () => onOpen(one.type, one.id) }]
     if (one.type === 'pdf' || one.type === 'web') return [{ label: 'Open in the reader', run: () => onOpen(one.type, one.id) }, ...(onAside ? [{ label: 'Open in the reader to the side', run: () => onAside(one.type, one.id) }] : [])]

@@ -99,7 +99,7 @@ Quick capture does more than keep words, and the notes you already have come in 
 
 ### Reading and questions (9)
 
-Books, PDFs and the questions you are holding open.
+Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
