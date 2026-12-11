@@ -109,6 +109,8 @@ import { registerDefaultApp } from './default-app'
 import { readCopy, registerPdfText } from './pdf-text'
 import { registerStudyAi, registerUnderstand } from './understand'
 import { registerServices, whenFilesSent } from './services'
+import { registerShare } from './share'
+import { registerIphone } from './iphone'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
 import { glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
@@ -6047,6 +6049,8 @@ app.whenReady().then(() => {
   registerStudyAi(aiStudyOn)
   registerLongNames(nameLongOn, aiStudyOn, () => (home && !home.isDestroyed() ? home : null))
   registerServices()
+  void registerShare()
+  registerIphone()
   registerSpotlight()
   registerDictation()
   registerGlass()

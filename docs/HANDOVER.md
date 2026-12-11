@@ -39,6 +39,31 @@ For any agent picking up this app with no chat history. Read this, then `AGENTS.
 - Rule (owner, 8 Dec): Apple-only features are Mac only, marked `// Mac only:`, no Linux equivalents (AGENTS.md).
 - Untested by a run: a unit test for `readThesaurus` was added to test/mac-dictionary.test.ts and qa/mac-extras.mjs written; the lead runs them.
 
+## Helper h11, 11 Dec (Mac-only: Share menu, barcode, iPhone camera, mood on any Mac; items 69, 62, 68, 67)
+
+- Share menu: `native/share/` is a Share extension (no window) built by `sh native/build-share.sh` into `build/share/HaligtreeShare.appex`
+  (committed, like the Quick Look one) and packaged into PlugIns (electron-builder.yml). It writes one JSON file into
+  `~/Library/Application Support/Haligtree Share/` (a sandbox exception in its entitlements) and wakes the app without
+  bringing it forward; `src/main/share.ts` reads each file as it lands (folder watch, no polling) and a file that landed
+  while the app was shut at start. A drop folder, not a `haligtree://` link, so a web page can never fill the Inbox.
+  NOT seen in a real Share sheet: it shows only for an app in /Applications, and a test must never open one on the screen.
+  Safari's Share button gives the page's address and name, not the picked words; right-click › Share on picked words gives
+  the words, not the address. Both land (words as a quote, an address alone as a link).
+- Barcode: `understand` has two new requests, `barcode` (Vision) and `sentiment` (Natural Language). `cite.ts fromBarcode`
+  reads the ISBN and looks it up; the Sources page's New menu has "From a photo of its barcode…" and "From its barcode, with
+  your iPhone…". No cover picture is kept: Open Library's covers are the publishers' own and the app ships no fair-use images.
+- iPhone: `native/services.mm` has `iphone` and `iphoneMenu` (Continuity Camera through the app delegate's
+  `validRequestorForSendType:`; "Import from iPhone or iPad" is a menu item with NSMenuItemImportFromDeviceIdentifier).
+  A note's block menu has "From your iPhone…". NOT seen with a real iPhone (none to hand): the probe stands the phone in by
+  handing over a picture. Look at it once by hand with a phone nearby before shipping.
+- `native/build-understand.sh` now builds the Intel slice for macOS 13 (this Mac's command line tools cannot link an
+  older Intel slice); Apple silicon stays at 11. Rebuild `resources/understand` and `resources/services.node` after a rebase
+  that touches either.
+- Mood on any Mac: with no Apple Intelligence the day's page is weighed by the Natural Language model (`day-moods.ts`),
+  signed `l:` so Hal AI reads it again once it is there; it says "Your Mac's read", has no word for the feeling, and is
+  gentle (a clear lean is needed to call a day low or bright). Apple's model scores a plain errand list at -0.6.
+- Probes (none in the standing set): `qa/share-drop`, `qa/iphone-barcode`, `qa/mood-any-mac` (HALIGTREE_QA_CAPS=every).
+
 ## Helper h6, 11 Dec (Journal: moods, weather, place, about you)
 
 - Weather is five kinds (`src/main/sky.ts`), from your own pick or the first capture's weather; nothing is fetched for it.

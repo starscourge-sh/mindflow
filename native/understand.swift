@@ -14,6 +14,8 @@
 //       the model fills a shape (guided generation) instead of writing free text; the schema, as `shape` below reads it:
 //       {"type":"object","properties":[{"name":"verdict","description":"...","type":"string","choices":["same","off"]},
 //        {"name":"lines","type":"array","min":0,"max":5,"items":{"type":"int","min":1,"max":80}}, ...]}
+//     {"id":10,"op":"barcode","path":"/a/photo.jpg"}   {"id":10,"codes":[{"text":"9780141439518","kind":"VNBarcodeSymbologyEAN13"}]}   (every Mac, offline, Vision)
+//     {"id":9,"op":"sentiment","texts":["..."]}   {"id":9,"scores":[0.4,null,...]}   (every Mac, offline: -1 low to 1 bright, null when it cannot tell)
 //     {"id":4,"op":"translate","text":"...","from":"es","to":"en"} {"id":4,"text":"..."}  (macOS 26, languages downloaded)
 //   Review and reading, with Apple Intelligence only (study.ai below):
 //     {"id":6,"op":"hint","question":"...","answer":"...","level":1}       {"id":6,"text":"..."}   (never the answer's own words)
@@ -23,6 +25,8 @@
 //   Anything that cannot be done answers {"id":n,"error":{"code":"...","message":"..."}}.
 import Foundation
 import NaturalLanguage
+import Vision
+import ImageIO
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -142,6 +146,56 @@ func read(_ text: String) -> [String: Any] {
     return true
   }
   return ["lang": lang?.rawValue ?? "und", "roots": roots, "names": names]
+}
+
+/**
+ * How a passage reads, from -1 (low) to 1 (bright), with the Mac's own Natural Language model (every Mac, offline; no Apple
+ * Intelligence needed). The model scores a whole paragraph in one go and swings to the extremes on a long one, so each
+ * sentence is scored on its own and the scores averaged: a page is not read by its most striking line.
+ * nil when the model has nothing to say (a language it does not know, or no words).
+ */
+func sentiment(_ text: String) -> Any {
+  let body = String(text.prefix(6000))
+  let sentences = NLTokenizer(unit: .sentence)
+  sentences.string = body
+  var total = 0.0
+  var count = 0.0
+  sentences.enumerateTokens(in: body.startIndex..<body.endIndex) { range, _ in
+    let one = String(body[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+    if one.count < 3 { return true }
+    let tagger = NLTagger(tagSchemes: [.sentimentScore])
+    tagger.string = one
+    if let tag = tagger.tag(at: one.startIndex, unit: .paragraph, scheme: .sentimentScore).0, let score = Double(tag.rawValue) {
+      total += score
+      count += 1
+    }
+    return true
+  }
+  return count > 0 ? total / count : NSNull()
+}
+
+/**
+ * The codes in a picture, read by Apple's Vision framework (every Mac, offline): a photo of a book's back, or a frame
+ * from the iPhone's camera. Each is its digits and what kind of code it is ("EAN-13", "QR"...).
+ */
+func barcodes(_ path: String) -> [String: Any] {
+  // The reason only; the page says "That picture could not be read: " before it.
+  guard FileManager.default.fileExists(atPath: path) else { return ["error": "there is no picture there"] }
+  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), CGImageSourceGetCount(source) > 0 else {
+    return ["error": "that file is not a picture"]
+  }
+  let request = VNDetectBarcodesRequest()
+  let handler = VNImageRequestHandler(url: URL(fileURLWithPath: path), options: [:])
+  do {
+    try handler.perform([request])
+  } catch {
+    return ["error": error.localizedDescription]
+  }
+  let found = (request.results ?? []).compactMap { one -> [String: String]? in
+    guard let text = one.payloadStringValue, !text.isEmpty else { return nil }
+    return ["text": text, "kind": one.symbology.rawValue]
+  }
+  return ["codes": found]
 }
 
 /** Only the roots, for many texts at once: what the book's offers index needs (a third of a full read's work). */
@@ -355,6 +409,11 @@ while let text = readLine(strippingNewline: true) {
     answer(id, ["lang": best?.key.rawValue ?? "und", "confidence": best?.value ?? 0])
   case "roots":
     answer(id, ["roots": (request["texts"] as? [String] ?? []).map { roots(String($0.prefix(4000))) }])
+  case "barcode":
+    let found = barcodes(request["path"] as? String ?? "")
+    if let message = found["error"] as? String { refuse(id, "unreadable", message) } else { answer(id, found) }
+  case "sentiment":
+    answer(id, ["scores": (request["texts"] as? [String] ?? []).map { sentiment($0) }])
   case "write", "shaped":
     #if canImport(FoundationModels)
     if #available(macOS 26, *), aiStatus() == "available" {

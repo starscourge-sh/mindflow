@@ -109,6 +109,9 @@ mac:
   extraFiles:
     - from: build/quicklook/HaligtreeQuickLook.appex
       to: PlugIns/HaligtreeQuickLook.appex
+    # "Haligtree" in the Share menu of Safari, Dia and most apps (item 69, Mac only): native/build-share.sh.
+    - from: build/share/HaligtreeShare.appex
+      to: PlugIns/HaligtreeShare.appex
   notarize: false
 dmg:
   artifactName: Haligtree-${version}.${ext}

@@ -3,7 +3,8 @@ import { ipcMain } from 'electron'
 
 import { changed, database } from './captures'
 import { linesIn } from './blocks'
-import { shaped } from './understand'
+import { caps, sentiments, shaped } from './understand'
+import { meets } from './needs'
 import { dayjs, num, plural } from './dates'
 import { skies } from './day-sky'
 import type { Sky } from './sky'
@@ -17,7 +18,7 @@ import type { Sky } from './sky'
  * the model.
  */
 
-export type Mood = { day: string; /** 1 low to 5 bright: theirs when set, else the model's. */ mood: number; word: string | null; own: boolean }
+export type Mood = { day: string; /** 1 low to 5 bright: theirs when set, else the read's. */ mood: number; word: string | null; own: boolean; /** Who read it when it is not theirs: Hal AI, or the Mac's own language tools (every Mac, no word for the feeling). */ by: 'model' | 'words' }
 
 /** Words of the page under this many letters say too little to read a mood from. */
 const LEAST = 40
@@ -34,7 +35,21 @@ const SHAPE = {
   ]
 }
 
-const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
+/** What a day read by the Mac's own language tools is signed with, before the page's own sign. */
+const WORDS = 'l:'
+/**
+ * Whether the Mac has the model, as last asked (null: not yet). Only to avoid asking a Mac with no model to read the same
+ * day at every look.
+ */
+let modelThere: boolean | null = null
+/**
+ * The language model's score (-1 to 1, sentence by sentence) as a place on the five steps, gently. It leans low on plain
+ * journal sentences (a month of the example days averaged -0.4, the cheerful ones included), so the middle is centred there
+ * and a day is called "a bit down" only on a clear lean, "low" on a very clear one, and "bright" on a clear one the other way.
+ */
+const fromScore = (score: number): number => (score <= -0.9 ? 1 : score <= -0.7 ? 2 : score <= -0.3 ? 3 : score <= 0.2 ? 4 : 5)
+
+const WEEKDAYS =['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
 
 let readTheDaysNow: () => Promise<void> = async () => undefined
 /** Ask the Mac for a mood for every Journal day not yet read (the sandbox, once its days are laid down). */
@@ -58,7 +73,7 @@ export function registerMoods(): void {
   type Row = { day: string; sign: string | null; mood: number | null; word: string | null; own: number | null }
   const kept = (day: string): Row | undefined => db.prepare('select day, sign, mood, word, own from day_moods where day = ?').get(day) as Row | undefined
   const said = (row: Row | undefined): (Mood & { read: number | null }) | null =>
-    !row || (row.own ?? row.mood) == null ? null : { day: row.day, mood: (row.own ?? row.mood)!, word: row.own != null ? null : row.word, own: row.own != null, read: row.mood }
+    !row || (row.own ?? row.mood) == null ? null : { day: row.day, mood: (row.own ?? row.mood)!, word: row.own != null ? null : row.word, own: row.own != null, by: row.sign?.startsWith(WORDS) ? 'words' : 'model', read: row.mood }
   /** The days the model is reading now, each with the read to wait on. */
   const reading = new Map<string, Promise<void>>()
 
@@ -70,19 +85,30 @@ export function registerMoods(): void {
     const row = kept(day)
     const page = textOf(day)
     const sign = page && page.text.length >= LEAST ? createHash('sha1').update(ASK).update(page.text).digest('hex') : null
-    if (sign && sign !== row?.sign && (page!.still || now) && !reading.has(day)) {
-      reading.set(day, shaped<{ mood: number; word: string }>(ASK, page!.text.slice(0, 4000), SHAPE,
-        // The stand-in for probes: brighter for "glad", lower for "tired", else even; marked as a stand-in's word.
-        () => ({ mood: /glad|happy|great|bright/i.test(page!.text) ? 5 : /tired|sad|awful|low/i.test(page!.text) ? 2 : 3, word: 'stand-in' }))
-        .then((answer) => {
-          if ('error' in answer) return
-          const mood = Math.min(5, Math.max(1, Math.round(Number(answer.mood))))
-          const word = String(answer.word ?? '').trim().toLowerCase().split(/\s+/)[0]?.slice(0, 24) || null
-          db.prepare(`insert into day_moods (day, sign, mood, word, at) values (?, ?, ?, ?, ?)
-            on conflict (day) do update set sign = excluded.sign, mood = excluded.mood, word = excluded.word, at = excluded.at`).run(day, sign, mood, word, new Date().toISOString())
-          changed()
-        })
-        .finally(() => reading.delete(day)))
+    // A day read by the Mac's own language tools (a Mac with no Apple Intelligence) is signed apart, so the model reads it
+    // again once it turns up; until then it is not asked again at every look.
+    const byWords = !!sign && row?.sign === `${WORDS}${sign}`
+    if (sign && sign !== row?.sign && !(byWords && modelThere === false) && (page!.still || now) && !reading.has(day)) {
+      const keep = (mood: number, word: string | null, signed: string): void => {
+        db.prepare(`insert into day_moods (day, sign, mood, word, at) values (?, ?, ?, ?, ?)
+          on conflict (day) do update set sign = excluded.sign, mood = excluded.mood, word = excluded.word, at = excluded.at`).run(day, signed, mood, word, new Date().toISOString())
+        changed()
+      }
+      reading.set(day, (async () => {
+        modelThere = meets(await caps(), 'ai')
+        if (!modelThere) {
+          // Every Mac, offline (item 67): the words weighed by the Natural Language model, no word for the feeling.
+          if (byWords) return
+          const [score] = await sentiments([page!.text])
+          if (score != null) keep(fromScore(score), null, `${WORDS}${sign}`)
+          return
+        }
+        const answer = await shaped<{ mood: number; word: string }>(ASK, page!.text.slice(0, 4000), SHAPE,
+          // The stand-in for probes: brighter for "glad", lower for "tired", else even; marked as a stand-in's word.
+          () => ({ mood: /glad|happy|great|bright/i.test(page!.text) ? 5 : /tired|sad|awful|low/i.test(page!.text) ? 2 : 3, word: 'stand-in' }))
+        if ('error' in answer) return
+        keep(Math.min(5, Math.max(1, Math.round(Number(answer.mood)))), String(answer.word ?? '').trim().toLowerCase().split(/\s+/)[0]?.slice(0, 24) || null, sign)
+      })().finally(() => reading.delete(day)))
     }
     const out = said(row)
     // A page emptied of words has no mood of the model's; one the person set stays theirs.
@@ -117,7 +143,7 @@ export function registerMoods(): void {
   const span = (from: string, to: string): Mood[] =>
     (db.prepare('select day, sign, mood, word, own from day_moods where day >= ? and day <= ? order by day').all(from, to) as Row[]).flatMap((row) => {
       const one = said(row)
-      return one ? [{ day: one.day, mood: one.mood, word: one.word, own: one.own }] : []
+      return one ? [{ day: one.day, mood: one.mood, word: one.word, own: one.own, by: one.by }] : []
     })
   ipcMain.handle('haligtree:mood:span', (_event, from: unknown, to: unknown) => (on() ? span(String(from), String(to)) : []))
   ipcMain.handle('haligtree:mood:patterns', (_event, to: unknown) =>

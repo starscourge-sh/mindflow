@@ -1,10 +1,11 @@
-import { dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain } from 'electron'
 
 import { LABEL, changed, database } from './captures'
 import { personKey } from './names'
 import { fetchOutside, unreached } from './outside'
 import { doiIn, isbnIn } from './cite-ids'
 import { fromExport, readZotero, type ZoteroRead } from './zotero'
+import { barcodesIn } from './understand'
 
 /**
  * Works a note cites: a book or an article, found by its DOI (Crossref) or its
@@ -69,6 +70,24 @@ async function byIsbn(isbn: string): Promise<LookupResult> {
   }
 }
 
+/**
+ * A book from a picture of its barcode (item 62; a photo of the back, or a frame from the iPhone's camera): the codes in it
+ * read by Vision, the ISBN picked from them, and the book looked up as any ISBN is. Every Mac; never throws. A book's code
+ * is an EAN-13 starting 978 or 979, which is its ISBN-13 itself; the little add-on code beside it (price, year) is let go.
+ * Each way it can fail is named: the picture, no code in it, a code that is not a book's, the lookup (with the ISBN, so
+ * the person can fill the book in by hand).
+ */
+export type BarcodeResult = LookupResult | { error: 'unreadable'; why: string } | { error: 'no-code' } | { error: 'not-a-book'; code: string } | { error: 'offline' | 'failed' | 'missing' | 'not-an-id'; isbn: string }
+export async function fromBarcode(path: string): Promise<BarcodeResult> {
+  const read = await barcodesIn(path)
+  if ('error' in read) return { error: 'unreadable', why: read.error }
+  if (!read.codes.length) return { error: 'no-code' }
+  const isbn = read.codes.map((one) => (/^97[89]\d{10}$/.test(one.text) ? isbnIn(one.text) : null)).find(Boolean)
+  if (!isbn) return { error: 'not-a-book', code: read.codes[0].text }
+  const found = await byIsbn(isbn)
+  return 'work' in found ? found : { error: found.error, isbn }
+}
+
 const clean = (work: unknown): Work | null => {
   if (!work || typeof work !== 'object') return null
   const out = { ...EMPTY }
@@ -96,6 +115,14 @@ export function registerCite(): void {
   const had = new Set((db.prepare('pragma table_info(source_pages)').all() as { name: string }[]).map((one) => one.name))
   for (const column of ['authors', 'publisher', 'doi', 'isbn', 'url']) if (!had.has(column)) db.exec(`alter table source_pages add column ${column} text not null default ''`)
 
+  // A book from a picture of its barcode: the picture picked here (or given, by the iPhone's camera, iphone.ts).
+  ipcMain.handle('haligtree:cite:barcode', async (event, given: unknown): Promise<BarcodeResult | null> => {
+    if (typeof given === 'string') return fromBarcode(given)
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = { title: 'A picture of the book’s barcode', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'heic', 'tif', 'tiff', 'webp', 'gif'] }] }
+    const picked = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options))
+    return picked.canceled || !picked.filePaths[0] ? null : fromBarcode(picked.filePaths[0])
+  })
   ipcMain.handle('haligtree:cite:lookup', async (_event, text: unknown): Promise<LookupResult> => {
     if (typeof text !== 'string') return { error: 'not-an-id' }
     const doi = doiIn(text)

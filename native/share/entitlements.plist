@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS loads a Share extension only inside the app sandbox. The one hole in it: the drop folder Haligtree watches
+       (native/share/ShareViewController.swift writes one small file there, src/main/share.ts reads it). -->
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+  <array>
+    <string>/Library/Application Support/Haligtree Share/</string>
+  </array>
+</dict>
+</plist>

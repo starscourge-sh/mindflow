@@ -17,6 +17,16 @@ let send: ((text: string, url?: string) => void) | null = null
 let takeFiles: (paths: string[]) => Promise<{ words: number; said: string }> = async () => ({ words: 0, said: '' })
 export const whenFilesSent = (take: typeof takeFiles): void => void (takeFiles = take)
 
+/**
+ * Continuity Camera (iphone.ts, Mac only): the pictures an iPhone made, as paths to files in the temporary folder, and the
+ * native menu ("Take Photo", "Scan Documents", "Add Sketch") that asks it to. `askPhone` is false where there is none.
+ */
+let phoned: (paths: string[]) => void = () => undefined
+let phoneMenu: (() => void) | null = null
+export const whenPhoned = (take: typeof phoned): void => void (phoned = take)
+// A test run never pops the menu on the person's screen: it answers that it would have.
+export const askPhone = (): boolean => (process.env.HALIGTREE_QA_AWAY ? null : phoneMenu?.(), !!phoneMenu)
+
 export function registerServices(): void {
   if (process.platform !== 'darwin') return
   try {
@@ -38,6 +48,13 @@ export function registerServices(): void {
       new Notification({ title: 'In your Inbox', body: `${words.length > 90 ? `${words.slice(0, 89)}…` : words}${sent.app ? `\nFrom ${sent.app}` : ''}`, silent: !sounds }).show()
     })
     send = module.exports.send ?? null
+    const phone = module.exports as { iphone?: (told: (sent: { files?: string }) => void) => void; iphoneMenu?: () => void }
+    if (phone.iphone && phone.iphoneMenu) {
+      phone.iphone((sent) => sent.files && phoned(sent.files.split('\n').filter(Boolean)))
+      phoneMenu = phone.iphoneMenu
+      // A probe has no phone: it hands over a picture as the phone would.
+      if (process.env.HALIGTREE_QA_AWAY) Object.assign(globalThis, { iphoneArrives: (paths: string[]) => phoned(paths) })
+    }
     // A probe sends words through the same path, as macOS would.
     if (process.env.HALIGTREE_QA_AWAY) Object.assign(globalThis, { servicesSend: send, servicesSendFiles: (module.exports as { sendFiles?: (paths: string) => void }).sendFiles })
   } catch {

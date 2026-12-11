@@ -136,6 +136,27 @@ export async function shaped<T>(instructions: string, prompt: string, schema: Sh
   return said.content && typeof said.content === 'object' ? (said.content as T) : { error: 'Hal AI answered without filling the shape asked for' }
 }
 
+/**
+ * How each passage reads, -1 (low) to 1 (bright), by the Mac's own Natural Language model: every Mac, offline, no Apple
+ * Intelligence (item 67). null for a passage it cannot tell (a language it does not know, no words, no helper).
+ */
+export async function sentiments(texts: string[]): Promise<(number | null)[]> {
+  const said = await understand('sentiment', { texts }, 'background')
+  const scores = Array.isArray(said.scores) ? said.scores : []
+  return texts.map((_text, at) => (typeof scores[at] === 'number' ? (scores[at] as number) : null))
+}
+
+/**
+ * The codes in a picture, read by Apple's Vision (item 62): the digits and the kind of code ("EAN13", "QR"). Never throws:
+ * a picture that cannot be read says why.
+ */
+export async function barcodesIn(path: string): Promise<{ codes: { text: string; kind: string }[] } | { error: string }> {
+  const said = await understand('barcode', { path })
+  if (said.error) return { error: said.error.message }
+  const codes = (Array.isArray(said.codes) ? said.codes : []) as { text: string; kind: string }[]
+  return { codes: codes.map((one) => ({ text: String(one.text), kind: String(one.kind).replace(/^VNBarcodeSymbology/, '') })) }
+}
+
 /** The language a person reads in: the Mac's own, as two letters. */
 export const ownLanguage = (): string => (app.getPreferredSystemLanguages()[0] ?? app.getLocale() ?? 'en').split('-')[0].toLowerCase()
 

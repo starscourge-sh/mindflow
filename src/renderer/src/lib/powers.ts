@@ -110,6 +110,8 @@ export const POWERS: Power[] = [
     show: { view: 'inbox', text: 'Press ⌃⌥⌘C, copy a few things in any app, then ⌃⌥⌘C again: they wait in one note.' } },
   { id: 'services', group: 'Catching', name: 'Send to Haligtree, from any app', needs: 'every', tryIt: 'Pick some words in Safari, right-click them, and choose “Services”, then “Send to Haligtree”.', line: 'Pick words in any app, right-click and choose “Send to Haligtree” to keep them as a quote, with where they came from.',
     show: { view: 'inbox', at: ROW, text: 'What you send lands at the top of the Inbox, as a quote.' } },
+  { id: 'share', group: 'Catching', name: 'Share to Haligtree, from Safari, Dia and most apps', needs: 'every', tryIt: 'In Safari or Dia, open a page, click the Share button and choose “Haligtree”. (Mac only. If it is not listed, turn it on in System Settings, Extensions, Sharing.)', line: 'Share a page, or words picked on it, to Haligtree: it keeps the page’s exact address and name, as a quote or a link.',
+    show: { view: 'inbox', at: ROW, text: 'What you share lands at the top of the Inbox, with the exact page it came from.' } },
   { id: 'calls', group: 'Catching', name: 'Record a call or lecture', needs: 'every', tryIt: 'Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”.', line: 'Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac.', keys: ['⌃⌥⌘M'],
     show: { view: 'inbox', at: ROW, text: 'A recording lands in the Inbox as a page of its own.' } },
   { id: 'letter', group: 'Catching', name: 'Letters to future you', line: 'Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back in the Journal.', keys: ['⌘.'],

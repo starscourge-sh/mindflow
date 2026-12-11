@@ -367,7 +367,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
             reviews && `${plural(reviews, 'review')} done`,
             due && `${plural(due, 'card')} due`,
             sky && `${SKY_WORD[sky.sky]}${sky.own ? ', set by you' : ''}`,
-            mood && `felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? ` (${mood.word})` : ''}${mood.own ? ', set by you' : ', as Hal AI read it'}`
+            mood && `felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? ` (${mood.word})` : ''}${mood.own ? ', set by you' : ', as ' + (mood.by === 'words' ? 'your Mac' : 'Hal AI') + ' read it'}`
           ].filter(Boolean)
           // Each new week starts with its number, as in the Calendar's month.
           const fact = facts[at]
@@ -390,7 +390,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
                   {/* The day's mood, low to bright, by its date; its words are in the day's label, said on pointing. */}
                   {mood && (
-                    <Tip label={`Felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? `, ${mood.word}` : ''}${mood.own ? ' (yours)' : ' (Hal AI’s read)'}`}>
+                    <Tip label={`Felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? `, ${mood.word}` : ''}${mood.own ? ' (yours)' : ' (' + (mood.by === 'words' ? 'your Mac’s read' : 'Hal AI’s read') + ')'}`}>
                       <span data-mood-dot={day} data-mood={mood.mood} className="size-[7px] shrink-0 self-center rounded-full" style={{ background: MOOD_INK[mood.mood - 1] }} />
                     </Tip>
                   )}
@@ -427,7 +427,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
         <div data-mood-key className="list-ink mt-2 flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
           <span>Mood: low</span>
           {MOOD_INK.map((ink) => <span key={ink} aria-hidden className="size-[6px] rounded-full" style={{ background: ink }} />)}
-          <span>bright, Hal AI’s read or yours</span>
+          <span>bright, read on this Mac or yours</span>
         </div>
       )}
     </div>

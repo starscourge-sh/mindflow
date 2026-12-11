@@ -7,8 +7,11 @@
 //   send(text, url?)            the same path, from a pasteboard of its own, for tests: as if sent from Finder
 //   Files picked in Finder (right-click, Quick Actions or Services, "Send to Haligtree"): callback({ files })
 //   with their paths, one a line; sendFiles(paths) does the same for tests.
+//   iphone(callback), iphoneMenu(): Continuity Camera, see its own heading below.
 // Built by native/build-services.sh into resources/services.node.
 #import <AppKit/AppKit.h>
+#import <PDFKit/PDFKit.h>
+#import <objc/runtime.h>
 #include <node_api.h>
 
 static napi_threadsafe_function told = NULL;
@@ -135,13 +138,125 @@ static napi_value SendFiles(napi_env env, napi_callback_info info) {
   [board releaseGlobally];
   return nothing;
 }
+// ---------------------------------------------------------------------------------------------------------------------
+// Continuity Camera (items 68 and 62, Mac only): "Take Photo", "Scan Documents" and "Add Sketch" from a nearby iPhone.
+// macOS fills a menu item that carries NSMenuItemImportFromDeviceIdentifier with those lines, and hands what the phone
+// made to the responder that says it takes pictures (NSServicesMenuRequestor). Electron's page view takes only words, so
+// the app's own delegate says it takes pictures, but only while this menu is up. Each picture is kept as a file in
+// the temporary folder (a scan of several pages, as one picture a page) and its paths go to JavaScript, one a line.
+//   iphone(callback)    callback({ files }) for each thing the phone made
+//   iphoneMenu()        pops the menu where the pointer is; nothing to show (no phone near) is said by the menu itself
+// ---------------------------------------------------------------------------------------------------------------------
+static napi_threadsafe_function phoned = NULL;
+static BOOL wantingPhoto = NO;
+
+struct Photo { NSString *files; };
+static void CallPhoto(napi_env env, napi_value callback, void *context, void *data) {
+  Photo *photo = (Photo *)data;
+  if (env && callback) {
+    napi_value object, value, nothing;
+    napi_create_object(env, &object);
+    napi_create_string_utf8(env, photo->files.UTF8String, NAPI_AUTO_LENGTH, &value);
+    napi_set_named_property(env, object, "files", value);
+    napi_get_undefined(env, &nothing);
+    napi_call_function(env, nothing, callback, 1, &object, NULL);
+  }
+  delete photo;
+}
+
+/** A picture's bytes as a file of its own in the temporary folder; its path, or nil. */
+static NSString *KeepPicture(NSData *data, NSString *extension) {
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"haligtree-iphone-%@.%@", NSUUID.UUID.UUIDString, extension]];
+  return [data writeToFile:path atomically:YES] ? path : nil;
+}
+
+@interface HTPhone : NSObject <NSServicesMenuRequestor>
+@end
+@implementation HTPhone
+- (BOOL)writeSelectionToPasteboard:(NSPasteboard *)board types:(NSArray<NSPasteboardType> *)types { return NO; }
+- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)board {
+  NSMutableArray<NSString *> *paths = [NSMutableArray array];
+  NSData *pdf = [board dataForType:NSPasteboardTypePDF] ?: [board dataForType:@"com.adobe.pdf"];
+  if (pdf) {
+    // "Scan Documents": a PDF of the pages; each page a picture, drawn at twice its size so small print can be read.
+    PDFDocument *document = [[PDFDocument alloc] initWithData:pdf];
+    for (NSUInteger index = 0; index < document.pageCount; index++) {
+      PDFPage *page = [document pageAtIndex:index];
+      NSRect box = [page boundsForBox:kPDFDisplayBoxMediaBox];
+      NSImage *image = [page thumbnailOfSize:NSMakeSize(box.size.width * 2, box.size.height * 2) forBox:kPDFDisplayBoxMediaBox];
+      NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:image.TIFFRepresentation];
+      NSString *path = KeepPicture([rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}], @"png");
+      if (path) [paths addObject:path];
+    }
+  } else {
+    // "Take Photo" and "Add Sketch": one picture, kept as it came when it is a PNG or JPEG.
+    NSData *png = [board dataForType:NSPasteboardTypePNG];
+    NSData *jpeg = [board dataForType:@"public.jpeg"];
+    NSData *tiff = [board dataForType:NSPasteboardTypeTIFF];
+    NSString *path = png ? KeepPicture(png, @"png") : jpeg ? KeepPicture(jpeg, @"jpg")
+      : tiff ? KeepPicture([[[NSBitmapImageRep alloc] initWithData:tiff] representationUsingType:NSBitmapImageFileTypePNG properties:@{}], @"png") : nil;
+    if (path) [paths addObject:path];
+  }
+  if (!paths.count) return NO;
+  if (phoned) napi_call_threadsafe_function(phoned, new Photo{[paths componentsJoinedByString:@"\n"]}, napi_tsfn_nonblocking);
+  return YES;
+}
+@end
+
+static HTPhone *phone = nil;
+/** The app's delegate, asked last in the chain, says it takes a picture while the iPhone menu is up and never otherwise. */
+static id PhoneRequestor(id self, SEL cmd, NSPasteboardType sendType, NSPasteboardType returnType) {
+  if (!wantingPhoto || sendType) return nil;
+  for (NSString *type in @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF, @"public.jpeg", @"com.adobe.pdf"])
+    if ([returnType isEqualToString:type]) return phone;
+  return nil;
+}
+
+static void Unphone(void *) { phoned = NULL; wantingPhoto = NO; }
+
+static napi_value Iphone(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], nothing, name;
+  napi_get_undefined(env, &nothing);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1) return nothing;
+  if (phoned) {
+    napi_remove_env_cleanup_hook(env, Unphone, NULL);
+    napi_release_threadsafe_function(phoned, napi_tsfn_release);
+  }
+  napi_create_string_utf8(env, "iphone", NAPI_AUTO_LENGTH, &name);
+  napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, CallPhoto, &phoned);
+  napi_unref_threadsafe_function(env, phoned);
+  napi_add_env_cleanup_hook(env, Unphone, NULL);
+  phone = phone ?: [HTPhone new];
+  id delegate = NSApp.delegate;
+  SEL ask = @selector(validRequestorForSendType:returnType:);
+  if (delegate && ![delegate respondsToSelector:ask]) class_addMethod([delegate class], ask, (IMP)PhoneRequestor, "@@:@@");
+  return nothing;
+}
+
+static napi_value IphoneMenu(napi_env env, napi_callback_info info) {
+  napi_value nothing;
+  napi_get_undefined(env, &nothing);
+  if (!phoned) return nothing;
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@"iPhone"];
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Import from iPhone or iPad" action:nil keyEquivalent:@""];
+  item.identifier = NSMenuItemImportFromDeviceIdentifier;
+  [menu addItem:item];
+  wantingPhoto = YES;
+  [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil];
+  // The pictures arrive after the menu is shut (the phone takes them), so macOS asks again a moment later: still wanted.
+  return nothing;
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor all[] = {
     {"listen", NULL, Listen, NULL, NULL, NULL, napi_default, NULL},
     {"send", NULL, Send, NULL, NULL, NULL, napi_default, NULL},
     {"sendFiles", NULL, SendFiles, NULL, NULL, NULL, napi_default, NULL},
+    {"iphone", NULL, Iphone, NULL, NULL, NULL, napi_default, NULL},
+    {"iphoneMenu", NULL, IphoneMenu, NULL, NULL, NULL, napi_default, NULL},
   };
-  napi_define_properties(env, exports, 3, all);
+  napi_define_properties(env, exports, 5, all);
   return exports;
 }
 

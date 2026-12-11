@@ -51,6 +51,8 @@ import { Search } from "@/components/search"
 import { refuse, toast } from "@/components/haligtree/ui"
 import { markdownOf } from "@/lib/export"
 import { chime } from "@/lib/sound"
+import { fromIphone } from "@/lib/iphone"
+import { isMac } from "@/lib/tiptap-utils"
 import { num, plural } from "../../../../main/dates"
 import { quoted } from "../../../../main/clip"
 
@@ -1017,6 +1019,16 @@ export function BlockMenu({
               <MenuGlyph label="Duplicate" />
               <span className="tiptap-slash-menu-title">Duplicate</span>
               {keyed ? <span className="tiptap-slash-menu-hint">⌘D</span> : null}
+            </button>
+          </DropdownMenuItem>
+        ) : null}
+
+        {/* Mac only (item 68): the iPhone's camera as the Mac offers it, "Take Photo" or "Scan Documents"; the page lands here as a picture, its words read as any picture's. */}
+        {!isMeeting && editor.isEditable && isMac() && matches("From your iPhone…") ? (
+          <DropdownMenuItem asChild>
+            <button type="button" data-from-iphone onClick={() => void fromIphone(editor)}>
+              <MenuGlyph label="From your iPhone…" />
+              <span className="tiptap-slash-menu-title">From your iPhone…</span>
             </button>
           </DropdownMenuItem>
         ) : null}

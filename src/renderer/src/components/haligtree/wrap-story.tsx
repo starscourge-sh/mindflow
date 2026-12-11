@@ -1853,7 +1853,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <span>low</span>{MOOD_INK.map((ink) => <span key={ink} className="block size-[0.55em] rounded-full" style={{ background: ink }} />)}<span>bright</span>
           </div>
           </div>}
-          <Note className="mt-[1.2em]">Counted from {plural(p.days, 'day')} with a mood, Hal AI’s read or yours, on this Mac.</Note>
+          <Note className="mt-[1.2em]">Counted from {plural(p.days, 'day')} with a mood, read on this Mac or set by you.</Note>
         </>
       })
     }

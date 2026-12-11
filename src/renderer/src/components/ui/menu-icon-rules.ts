@@ -37,6 +37,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^take off the shelf$/i, SquareMinus],
   // A picture in its own colours, as it was taken (page-looks.tsx), beside “Painted” and “Black and white”.
   [/^as taken$/i, Camera],
+  // The iPhone's camera, as the Mac offers it (Continuity Camera): "From your iPhone…" in a note's menu, "From its barcode, with your iPhone…" among the sources.
+  [/\biphone\b/i, Camera],
   // Pictures hung on a wall (gallery-wall): each in a frame.
   [/^gallery wall/i, Frame],
   [/^black and white$/i, Contrast],

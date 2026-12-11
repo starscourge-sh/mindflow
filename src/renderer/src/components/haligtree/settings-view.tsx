@@ -1460,7 +1460,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <TimeGoneSample on={settings.homeTimeGone === true} />
             <Switch checked={settings.homeTimeGone === true} onCheckedChange={(homeTimeGone) => set({ homeTimeGone })} aria-label="Show the time gone in the Journal" />
           </Setting>
-          <Setting title="Each day's mood" note="Hal AI reads each day's page and places how it felt, low to bright, with one word. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. The Week and Month pages show a dot a day, and the digest says what stands out once there are 20 days with a mood." keywords="mood feeling journal ai hal pattern">
+          <Setting title="Each day's mood" note="Each day's page is read on this Mac and placed from low to bright. A dot sets your own, which always wins." more="Read on this Mac; nothing leaves it. With Hal AI it adds one word for the feeling; on every other Mac the words are weighed by the Mac's own language tools, a gentler read with no word. The Week and Month pages show a dot a day, and the digest says what stands out once there are 20 days with a mood." keywords="mood feeling journal ai hal pattern">
             <span aria-hidden data-mood-sample className="flex items-center gap-1" style={{ opacity: settings.dayMood === false ? 0.35 : 1 }}>
               {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
             </span>

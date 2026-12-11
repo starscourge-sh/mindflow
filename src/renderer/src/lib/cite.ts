@@ -8,7 +8,8 @@ import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { doiIn, isbnIn, names, surname } from '../../../main/cite-ids'
 import { personKey } from '../../../main/names'
 import { openSource } from './sources'
-import type { Citer, LookupResult, Work } from '../../../main/cite'
+import type { BarcodeResult, Citer, LookupResult, Work } from '../../../main/cite'
+import { askIphone } from './iphone'
 
 export type { Citer, Work } from '../../../main/cite'
 export { loneDoi, chipLabel } from '../../../main/cite-ids'
@@ -171,4 +172,31 @@ export async function addWork(waiting: (on: boolean) => void = () => undefined):
   chime('nope')
   toast(whyNot(found.error, id), undefined, 'warning', { label: 'Fill it in by hand', key: 'F', run: () => void fillByHand(doiIn(id) ? { doi: id } : { isbn: id }).then(opened) })
   return null
+}
+
+/** What a barcode's picture came to, in plain words: each way it can fail has its own, never "offline" for all. */
+const barcodeWhy = (found: Exclude<BarcodeResult, { work: Work }>): string =>
+  found.error === 'unreadable' ? `That picture could not be read: ${found.why}`
+    : found.error === 'no-code' ? 'No barcode was found in that picture. Hold the book’s back flat and close, in good light, and try again'
+      : found.error === 'not-a-book' ? `That barcode, ${found.code}, is not a book’s. A book’s has 13 digits and starts with 978 or 979`
+        : 'isbn' in found ? whyNot(found.error, found.isbn) : whyNot(found.error, 'that book')
+
+/** A book from a picture of its barcode (item 62): the work kept as a source, and its page opened. `how`: a picture picked from your files, or the iPhone's camera. */
+export async function addWorkFromBarcode(waiting: (on: boolean) => void = () => undefined, how: 'file' | 'iphone' = 'file'): Promise<void> {
+  const opened = (work: Work | null): Work | null => (work && (chime('page'), openSource('medium', work.title)), work)
+  const finish = async (found: BarcodeResult | null): Promise<void> => {
+    if (!found) return
+    if ('work' in found) return void opened(await cite.save(found.work))
+    chime('nope')
+    const isbn = 'isbn' in found ? found.isbn : ''
+    toast(barcodeWhy(found), undefined, 'warning', isbn ? { label: 'Fill it in by hand', key: 'F', run: () => void fillByHand({ isbn }).then(opened) } : undefined)
+  }
+  if (how === 'file') {
+    waiting(true)
+    return finish(await call<BarcodeResult | null>('cite:barcode').finally(() => waiting(false)))
+  }
+  await askIphone('book', (made) => {
+    if (made.what !== 'book') return
+    void finish(made.payload as BarcodeResult)
+  })
 }

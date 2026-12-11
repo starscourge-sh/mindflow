@@ -84,6 +84,8 @@ heard.on('menu:close', () => {
 heard.on('links:renamed', (_event, info: unknown) => window.dispatchEvent(new CustomEvent('haligtree:links-renamed', { detail: info })))
 // How far into a recording its words have been made out (main/transcribe.ts), as each part comes.
 heard.on('transcribe:heard', (_event, src: string, seconds: number) => window.dispatchEvent(new CustomEvent('haligtree:transcribe-heard', { detail: { src, seconds } })))
+// What an iPhone made through Continuity Camera (main/iphone.ts): pictures for a note, or a book found from its barcode's photo.
+heard.on('iphone:made', (_event, what: string, payload: unknown) => window.dispatchEvent(new CustomEvent('haligtree:iphone', { detail: { what, payload } })))
 // A book made, renamed or deleted: every list of them looks again.
 heard.on('books:changed', () => window.dispatchEvent(new CustomEvent('haligtree:books-changed')))
 // A word learnt or unlearnt (spell-check.ts): what each page was told about spelling is asked afresh.

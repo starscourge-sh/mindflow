@@ -2,7 +2,7 @@ import { PlainField, type PlainHandle } from './presets'
 import { Orb } from './orb'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hoverNote } from './note-preview'
-import { ArrowUpRight, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronRight, FileText, Library, Link2, PenLine, Plus, Quote, User, UserRound } from 'lucide-react'
+import { ArrowUpRight, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronRight, FileText, Library, Link2, PenLine, Plus, Quote, ScanBarcode, User, UserRound } from 'lucide-react'
 import { Camera, Fit } from '@/components/ui/icons'
 import { openLook } from '@/components/image/image-look'
 
@@ -22,7 +22,8 @@ import { RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
 import { useReading } from '@/lib/reads-in'
-import { addWork, cite, fromZotero, type Citer, type Work } from '@/lib/cite'
+import { isMac } from '@/lib/tiptap-utils'
+import { addWork, addWorkFromBarcode, cite, fromZotero, type Citer, type Work } from '@/lib/cite'
 import { firstSentences, pageFor, useWiki } from '@/lib/wiki'
 import { cn } from '@/lib/cn'
 import { personKey } from '../../../../main/names'
@@ -1131,6 +1132,11 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
             ]],
             ['A work, with its details', [
               <DropdownMenuItem key="doi" data-add-work-doi onSelect={() => void addWork(setLooking)}><BookMarked className="size-3.5 text-muted-foreground" />From its DOI or ISBN…</DropdownMenuItem>,
+              // Mac only (item 62): Vision reads the code, from a photo you pick or the iPhone's camera.
+              ...(isMac() ? [
+                <DropdownMenuItem key="barcode" data-add-work-barcode onSelect={() => void addWorkFromBarcode(setLooking)}><ScanBarcode className="size-3.5 text-muted-foreground" />From a photo of its barcode…</DropdownMenuItem>,
+                <DropdownMenuItem key="barcode-phone" data-add-work-barcode-iphone onSelect={() => void addWorkFromBarcode(setLooking, 'iphone')}><Camera className="size-3.5 text-muted-foreground" />From its barcode, with your iPhone…</DropdownMenuItem>
+              ] : []),
               <DropdownMenuItem key="zotero" data-from-zotero onSelect={() => void fromZotero(setZotero)}><Library className="size-3.5 text-muted-foreground" />From Zotero</DropdownMenuItem>,
               <DropdownMenuItem key="bibtex" data-from-bibtex onSelect={() => void fromZotero(setZotero, 'file')}><FileText className="size-3.5 text-muted-foreground" />From a Better BibTeX file…</DropdownMenuItem>
             ]]
@@ -1146,6 +1152,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
         <FoldItem icon={Plus} label="New person" onSelect={() => void make('attribution')} />
         <FoldItem icon={Plus} label="New book, film or place" onSelect={() => void make('medium')} />
         <FoldItem icon={BookMarked} label="Add a work from its DOI or ISBN" disabled={looking} onSelect={() => void addWork(setLooking)} />
+        {isMac() && <FoldItem icon={ScanBarcode} label="Add a work from a photo of its barcode" disabled={looking} onSelect={() => void addWorkFromBarcode(setLooking)} />}
         <FoldItem icon={Library} label="From Zotero" disabled={zotero} onSelect={() => void fromZotero(setZotero)} />
       </MenuRows>
     </>}>

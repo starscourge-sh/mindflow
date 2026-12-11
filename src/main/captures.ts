@@ -1088,6 +1088,23 @@ export function captureSent(text: string, from: { app?: string; url?: string; ti
   return id
 }
 
+/**
+ * What the Share menu handed over (main/share.ts, Mac only): the page's exact address and name, and any words picked on
+ * it. Words become a quote that says where from and links the exact address (the same as "Send to Haligtree" does); an
+ * address alone becomes a link, named by its page. Returns what it made, or '' when there was nothing to keep.
+ */
+export function captureShared(from: { url?: string; title?: string; text?: string }): string {
+  const url = from.url && /^https?:\/\//.test(from.url) && URL.canParse(from.url) ? from.url : ''
+  const host = url ? new URL(url).hostname.replace(/^www\./, '') : ''
+  if (from.text?.trim()) return captureSent(from.text, { app: host || 'Share menu', url, title: from.title?.trim() })
+  if (!url) return ''
+  const { id } = insert({ title: from.title?.trim() || url, kind: 'link', body: url }, new Date().toISOString())
+  db.prepare('update captures set source = ?, medium = ? where id = ?').run(host, host, id)
+  recordOpen('share')
+  changed()
+  return id
+}
+
 /** A capture from the command line: plain words, its kind guessed from them. */
 export function captureText(text: string): void {
   insert({ title: '', kind: kindOf(text) ?? 'note', body: isBit(text) && !tagged(text, 'bit') ? withTag(text, 'bit') : text }, new Date().toISOString())

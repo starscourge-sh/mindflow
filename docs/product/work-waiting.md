@@ -712,6 +712,11 @@ work) · **needs your OK** · **on ice**.
 62. A book from its barcode (the owner, 8 Dec: "add to list"). A photo of a book's back, or the iPhone's camera: Vision
     reads the ISBN (the only missing piece) and the existing lookup (main/cite.ts, Open Library) fills in the title,
     author and cover as the source.
+    **Built 11 Dec (h11), Mac only:** Sources › New › "From a photo of its barcode…" (Vision reads the code) and "From its
+    barcode, with your iPhone…"; the existing Open Library lookup fills the title, author, year, publisher and ISBN. A
+    photo held upside down reads the same; a code that is not a book's, a book the lookup does not know, and a picture
+    with no code each say so and keep nothing. No cover is kept (the publishers' covers are not ours to ship).
+    NOT seen with a real iPhone.
 
 63. Where you wrote it (the owner, 8 Dec: "add to list"). A place on each Journal entry, as Day One keeps one; off until
     turned on, the Mac's own location asked for only then.
@@ -747,13 +752,24 @@ work) · **needs your OK** · **on ice**.
     macOS's Natural Language framework also scores a passage from negative to positive on every Mac, offline (no
     "sentiment" anywhere in the code today). Use it where the model is not there, and for passages (a note, a quote),
     feeding the Journal and Wrapped gently; never harsh, the person's own setting always wins.
+    **Built 11 Dec (h11):** with no Apple Intelligence the day's page is read by the Natural Language model, sentence by
+    sentence, gently (a clear lean is needed to call a day low or bright); the panel says "Your Mac's read", Hal AI reads
+    it again once it is there, and your own dot always wins. Journal days only: a note or quote has no mood on screen, so
+    nothing was added for passages.
 
 68. Scanning from your iPhone (the owner, 8 Dec: "add to list"). Right-click in a note: "Take Photo" or "Scan Documents"
     with the iPhone (Continuity Camera), and the page lands in the note, its words read by the app's Live Text.
+    **Built 11 Dec (h11), Mac only:** a note's block menu has "From your iPhone…" (Continuity Camera's own "Import from
+    iPhone or iPad"); the picture lands in the note as an app-kept image and its words come from Live Text. NOT seen with a
+    real iPhone (none to hand): look at it once by hand with a phone nearby.
 
 69. "Share › Haligtree" (the owner, 8 Dec: "add to list"). A Share menu entry in Safari, Dia and most apps, which passes
     the exact page address with the words: fixes item 51 at the source, and may replace the broken "Send to
     Haligtree" (item 47).
+    **Built 11 Dec (h11), Mac only:** a Share extension (native/share, build/share/HaligtreeShare.appex) drops the address,
+    name and picked words into a folder the app watches; a page alone becomes a link, words become a quote with their site.
+    A drop folder, not a link scheme, so a web page can never fill the Inbox. NOT seen in a real Share sheet (it would open
+    on the owner's screen): look at it once in Safari from /Applications. Item 47's old "Send to Haligtree" is untouched.
 
 70. A Dock badge (the owner, 8 Dec: "cards or tasks"). One number on the Dock icon; cards due by default, tasks due today
     as the other choice in Settings, or off.
