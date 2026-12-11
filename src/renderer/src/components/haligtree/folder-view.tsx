@@ -83,11 +83,13 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   const inside = all.filter((one) => (one.parent ?? null) === (top ? null : id) && !one.archived)
   const name = top ? 'Writing' : folder?.name ?? 'Folder'
   const shown = (items ?? []).filter((one) => !one.archived && one.type !== 'task')
-  // Writing's top level beside the sidebar's tree lists every page and gem, filed or not (items-view.tsx `every`): its tabs
-  // count them all, so Gems is a tab whenever a gem exists, not only when one is in no folder.
-  const everyOne = onlyLoose && top
-  const whole = useLive(() => (everyOne ? Promise.all([haligtree.items('article'), haligtree.items('nugget')]) : Promise.resolve(null)), null as Item[][] | null, [everyOne], ['item'], 'folder:every')
-  const counted = KIND_TABS.map((kind) => ({ ...kind, n: whole && (kind.id === 'pages' || kind.id === 'gems') ? whole[kind.id === 'pages' ? 0 : 1].filter((one) => !one.archivedAt).length : shown.filter((one) => kind.types.includes(one.type)).length }))
+  // Writing's top level beside the sidebar's tree has no Pages tab: the tree already is every page and its folder, and
+  // Recent is the same pages newest-edited first, so a Pages list over them was the file system drawn twice (the owner,
+  // 11 Dec: "why file system is still duplicated", then "so you dont realise what ive been complaining about"). What it
+  // keeps is Recent, then Gems (counted whole, filed or not). A group opened from the sidebar still shows its pages.
+  const everyOne = !!onlyLoose && top && !group
+  const whole = useLive(() => (everyOne ? haligtree.items('nugget') : Promise.resolve(null)), null as Item[] | null, [everyOne], ['item'], 'folder:every')
+  const counted = KIND_TABS.map((kind) => ({ ...kind, n: whole && kind.id === 'gems' ? whole.filter((one) => !one.archivedAt).length : shown.filter((one) => kind.types.includes(one.type)).length }))
   // Only the kinds it holds are tabs ("Pages 0" offered nothing); holding nothing, its list is Pages', where "New page"
   // is. Writing's top level always has Recent last: every page and gem, wherever it is kept.
   // The kind on show stays a tab while you are on it, emptied or not (the owner, 6 Dec: the last page in Writing put in
@@ -96,11 +98,15 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   // Only what was on show in this visit: the tab kept from an earlier one (`tab`) brought back an empty "Notes" with
   // "Nothing here yet" under Writing's folders (the owner, 6 Dec: "why do you keep doing half jobs").
   const stay = showing?.id === id ? showing.on : null
-  const islands = counted.filter((one) => one.n || one.id === stay)
-  const tabs = [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [{ id: 'recent' as const, label: 'Recent', types: [] as FolderKind[], n: undefined }] : [])]
+  const islands = counted.filter((one) => (one.n || one.id === stay) && !(everyOne && one.id === 'pages'))
+  const recentTab = { id: 'recent' as const, label: 'Recent', types: [] as FolderKind[], n: undefined }
+  const tabs = everyOne ? [recentTab, ...islands] : [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')
-  const on = (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
+  // Beside the tree a note opened at Writing's top is read in its own list's page (a gem in Gems', else Pages'), never
+  // behind Recent, which has no note beside it.
+  const noteTab = everyOne && note ? (whole?.some((one) => one.id === note) ? 'gems' : 'pages') : null
+  const on = noteTab ?? (tabs.find((one) => one.id === tab) ?? tabs.find((one) => one.id === noteKind) ?? tabs[0]).id
   // Only once its list has come in: while it loads every kind counts 0, so the tab on show is the empty Pages, and
   // keeping that held an empty "Pages" open over a folder of notes, hit or miss with how fast the list came (6 Dec).
   if (items !== null && (showing?.id !== id || showing.on !== on)) setShowing({ id, on })
@@ -209,7 +215,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
       )}
     </AnimatePresence>
   )
-  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose && !top ? inside.length : 0, every: onlyLoose && top }
+  const box = { id, name, folders: onlyLoose ? 0 : inside.length, aside: onlyLoose && !top ? inside.length : 0, every: onlyLoose && top, beside: onlyLoose }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
   // "too busy"); the path's line keeps the gem offer and "New folder".
   const project = folder ? folderProjectItem(folder, projects, (one) => onOpen('project', one)) : null

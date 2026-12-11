@@ -78,8 +78,11 @@ try {
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
   // A page in no folder yet: Pages lists every page now, newest first, and the newest may already be kept somewhere (its row names the folder).
-  const row = h.locator('[data-page="articles"] button[data-row]:not(:has([data-row-folder]))').first()
-  const page = await row.getAttribute('data-id')
+  // Beside the tree Writing's page is Recent alone (no Pages tab: the tree is every page and its folder).
+  check('beside the tree, Writing has no Pages tab, only Recent', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
+  const filedNow = await c.v('folders:of', 'nuggets')
+  const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
+  const row = await reveal(`[data-recent] button[data-row][data-id="${page}"]`)
   await menu(row, 'Keep in folder…')
   check('"Keep in folder…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
   // Beside the row it was asked from, the window never dimmed (the gate's first rule).
@@ -102,24 +105,22 @@ try {
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
   // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
   // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
-  check('beside the tree, it stays in Writing\'s Pages, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
+  check('beside the tree, it stays in Writing\'s Recent, naming Thesis on its row', await until(async () => ((await h.locator(`[data-recent] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'nuggets'))[page]), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
   // Again, from its own row (in Pages, not necessarily first).
-  await menu(h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`), 'Keep in folder…')
+  await menu(await reveal(`[data-recent] button[data-row][data-id="${page}"]`), 'Keep in folder…')
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
   await wait(700)
   check('kept in Thesis again', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id))
   // Recent lists it, wherever it is kept, naming its folder on its meta line.
-  await h.locator('[data-folder-kinds] [aria-label^="Recent"]').click()
+  await h.locator('[data-folder-kinds] [aria-label^="Recent"]').click({ timeout: 1500 }).catch(() => {}) // the only tab when no gem exists
   await wait(700)
   check('Recent lists it, naming Thesis', ((await (await reveal(`[data-recent] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
   await shot('writing-recent')
-  await h.locator('[data-folder-kinds] [aria-label^="Pages"]').click()
-  await wait(500)
 
   // A gem, into a new folder made from the picker's last row.
   await c.go('nuggets')
@@ -194,20 +195,24 @@ try {
   await h.locator('[data-page="folders"] button[aria-label="Next"]').first().click()
   await wait(900)
   check('↓ (Next) moves to the folder\'s next page', /2 \/ 2/.test(await bar()))
-  // Writing at the same size with a page open, for the frames beside it: the list beside the page, or not, alike.
-  // A page each, by its own row (never a group's row, whose press opens the group, not a page).
+  // Beside the sidebar's tree a page open takes the whole page: no second list of the same notes stands beside it, on
+  // Writing and on a folder alike (the owner, 11 Dec: "why is there a second side bar to begin with").
   await c.go('articles')
-  await h.locator('[data-page="articles"] button[data-row][data-id]:not([data-group-row]):not([data-group-row] *)').first().click()
+  // A page kept in no folder, so it opens at Writing's top (one kept in Thesis would open on Thesis' own page).
+  const filedAll = await c.v('folders:of', 'nuggets')
+  const loose = (await c.v('items', 'article')).find((one) => !filedAll[one.id])?.id
+  await (await reveal(`[data-recent] button[data-row][data-id="${loose}"]`)).click()
   await wait(1200)
   await shot('writing-open')
-  const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length > 0)
-  const writingBeside = await listBeside()
+  const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length)
+  check('with a page open beside the tree, Writing draws no second list beside it', (await listBeside()) === 0, `${await listBeside()}`)
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] })
   await wait(1200)
   // No swallowed failure: if the folder's row is not there to press, the run says so instead of reading an empty page.
   await h.locator(`[data-page="folders"] button[data-row][data-id="${pages[0]}"]`).click({ timeout: 8000 })
   await wait(1200)
-  check('with a page open, the folder\'s list stands beside it as Writing\'s does', (await listBeside()) === writingBeside, `Writing ${writingBeside}, folder ${await listBeside()}`)
+  await shot('folder-page-open')
+  check('with a page open on a folder too, no second list stands beside it', (await listBeside()) === 0, `${await listBeside()}`)
   // Back (⌘[) to the folder's list, as from Writing's open page.
   await h.keyboard.press('Meta+[')
   await wait(900)

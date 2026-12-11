@@ -295,7 +295,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
    *  keeps (folder-view.tsx). A folder's page is Writing's (or Gems', or Questions') list, never a list of its own. */
   inFolder?: { id: string; name: string; /** The folders shown over its list, said with the count ("2 pages, 1 folder"). */ folders?: number
     /** Folders there are, drawn as the sidebar's tree instead of over the list (folder-view.tsx): an empty list says where they are. */ aside?: number
-    /** Writing's top level beside the sidebar's tree: every one of its kind, whatever folder it is in, each row naming its folder; the tree already is the file system. */ every?: boolean }
+    /** Writing's top level beside the sidebar's tree: every one of its kind, whatever folder it is in, each row naming its folder; the tree already is the file system. */ every?: boolean
+    /** The sidebar's tree is beside the page: a note opened here takes the whole page, with no list column of the same notes beside it. */ beside?: boolean }
   /** At the line's left, before the count: a folder's kinds. */
   lead?: React.ReactNode
   /** Over the list: a folder's fact line and the folders inside it. */
@@ -811,7 +812,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx); sent here for a note, the note never waits for the list.
     <ReadsIn className="contents">
       {/* Folded to a rail: by you, or by a board that needs the room. */}
-      {open && (boarded ? !listOut : pane === 'rail') ? (
+      {inFolder?.beside && (open || coming) ? null : open && (boarded ? !listOut : pane === 'rail') ? (
         <NoteRail entries={entries.flatMap(([, list]) => list)} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boarded ? setListOut(true) : setPane('list'))} />
       ) : (
       <Page aside={!!open || !!coming}
