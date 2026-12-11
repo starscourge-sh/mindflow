@@ -54,6 +54,7 @@ const ALSO: Record<string, string> = {
   weekpage: 'This week on one page: what you wrote, did and kept',
   monthpage: 'This month on one page: what you wrote, did and kept',
   yearpage: 'Your seasons of life, month by month',
+  reading: 'The books and papers you read: in hand, next, and finished',
   media: 'Every picture, PDF and recording your notes keep',
   alltasks: 'Every task, with a day or not, in one list',
   powers: `Every power ${APP_NAME} keeps out of sight, with a way to try it`

@@ -136,6 +136,7 @@ import { noteActions } from '@/lib/notes'
 import { headingIn } from '@/lib/capture-links'
 import { openApart } from '@/lib/apart'
 import { MediaView } from '@/components/haligtree/media-view'
+import { ReadingPage } from '@/components/haligtree/reading/reading-page'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
 import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, type Home } from '@/components/haligtree/place-homes'
@@ -351,7 +352,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
   )
 }
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, emoji: '⚙️', tint: 'gray' }
-const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'powers', 'whatsnew', 'rated', 'recent', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
+const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'whatsnew', 'rated', 'recent', 'settings', 'review', 'queue', 'calendar', 'practices', 'kind:practice', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
 const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'matrix', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
@@ -632,6 +633,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <StatsView key={`${view.focus}-${view.nonce}`} recap={view.focus} />
       ) : view.id === 'map' ? (
         <MapView onOpen={go} />
+      ) : view.id === 'reading' ? (
+        <ReadingPage />
       ) : view.id === 'media' ? (
         <MediaView onOpen={go} />
       ) : view.id === 'pdf' && view.focus ? (

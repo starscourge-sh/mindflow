@@ -1,0 +1,350 @@
+/* The Books page. Colours are the theme's own tokens, corners are the app's radius scaled, and every move is the one curve. */
+
+/* The room: the shelf's side at the left, the picked book's panel docked at the right, one scroll each. */
+.reading-room {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  container-name: reading;
+}
+.reading-side {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+/* On the page's one left edge: the line above starts its words at 1.25rem inside the page's column, and so does this. */
+.reading-column {
+  padding: 0.75rem 1.25rem 6rem;
+}
+html:is([data-width='page'], [data-width='wide']) .reading-column,
+[data-pane]:is([data-width='page'], [data-width='wide']) .reading-column {
+  padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
+}
+[data-pane][data-width='full'] .reading-column {
+  padding-left: 1.25rem;
+}
+
+/* The panel slides its room open, so the covers beside it glide over to make way. Its inside keeps one width. */
+.reading-panel-slot {
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+}
+.reading-panel {
+  display: flex;
+  flex-direction: column;
+  width: 20rem;
+  height: 100%;
+  min-height: 0;
+  border-left: 1px solid var(--tt-border-color);
+  background-color: var(--background);
+}
+.reading-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 1.25rem 1rem 5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Narrow (a phone's width, a pane beside another): one column, one scroll; the panel follows the shelf. */
+@container reading (max-width: 40rem) {
+  .reading-room {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .reading-side {
+    flex: none;
+    overflow: visible;
+  }
+  .reading-column {
+    padding-bottom: 1.5rem;
+  }
+  .reading-panel-slot {
+    width: auto !important;
+    height: auto !important;
+  }
+  .reading-panel {
+    width: auto;
+    height: auto;
+    border-top: 1px solid var(--tt-border-color);
+    border-left: none;
+  }
+  .reading-panel-scroll {
+    overflow: visible;
+  }
+}
+
+/* A cover. One shape for every book; the art carries the difference. */
+.reading-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: calc(var(--radius) * 0.2);
+  background-color: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 8px 16px -10px color-mix(in oklab, var(--foreground) 38%, transparent);
+  transition: transform 220ms var(--mf-ease), box-shadow 220ms var(--mf-ease);
+}
+.reading-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+/* The hinge a cover bends at: a shade, a lit ridge, the board. */
+.reading-cover-hinge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 9%;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--foreground) 24%, transparent) 0,
+    color-mix(in oklab, var(--foreground) 6%, transparent) 38%,
+    color-mix(in oklab, var(--background) 38%, transparent) 46%,
+    transparent 100%);
+}
+.reading-cover-progress {
+  position: absolute !important;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.reading-cover-drawn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 13cqw 11cqw 11cqw 16cqw;
+}
+.reading-cover-drawn::before {
+  content: '';
+  position: absolute;
+  inset: 7cqw 7cqw auto 13cqw;
+  border-top: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+}
+.reading-cover-drawn::after {
+  content: '';
+  position: absolute;
+  inset: auto 7cqw 7cqw 13cqw;
+  border-bottom: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+}
+.reading-cover-title {
+  font-family: var(--mf-display);
+  font-size: clamp(0.7rem, 12cqw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.reading-cover-author {
+  font-size: clamp(0.5rem, 6.5cqw, 0.8rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+
+/* A card: a cover, its name and one quiet line. Pointed at, the cover lifts; chosen, it lifts higher and a dot leads the name. Never a frame. */
+.reading-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+.reading-card:focus-visible, .reading-hero-cover:focus-visible { outline: none; }
+.reading-card:is(:hover, :focus-visible) .reading-cover {
+  transform: translateY(-2px);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 14px 22px -10px color-mix(in oklab, var(--foreground) 44%, transparent);
+}
+.reading-card[aria-pressed='true'] .reading-cover {
+  transform: translateY(-5px);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 18px 26px -10px color-mix(in oklab, var(--foreground) 52%, transparent);
+}
+.reading-card-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  font-weight: 500;
+}
+.reading-card-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reading-card[aria-pressed='true'] .reading-card-name {
+  font-weight: 650;
+}
+.reading-dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 9999px;
+  background-color: var(--tt-brand-color-500);
+  align-self: center;
+  animation: reading-dot-in 180ms var(--mf-ease) both;
+}
+@keyframes reading-dot-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+.reading-card-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.375rem;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+  white-space: nowrap;
+}
+.reading-card-meta > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* NEW: set as a stamp's word, letterspaced, in the accent. */
+.reading-new {
+  flex: none;
+  color: var(--tt-brand-color-500);
+  font-size: var(--text-key);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+/* The grid of covers. The Home rows draw one line of it and no more (the page counts how many fit): the rest are one press away on All. */
+.reading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr));
+  gap: 1.75rem 1.25rem;
+  min-width: 0;
+  padding-top: 0.5rem;
+}
+/* The book in hand: the one loud object on a calm ground. */
+.reading-hero {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 12.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem 2.75rem;
+  padding: 0.75rem 0 0.25rem;
+}
+.reading-hero-cover {
+  cursor: pointer;
+  /* Set by hand, a degree and a half off true: the only tilted thing on the page. */
+  transform: rotate(-1.5deg);
+  transform-origin: 50% 90%;
+  transition: transform 260ms var(--mf-ease);
+}
+.reading-hero-cover .reading-cover {
+  box-shadow: 0 2px 3px color-mix(in oklab, var(--foreground) 26%, transparent), 0 22px 30px -14px color-mix(in oklab, var(--foreground) 50%, transparent);
+}
+.reading-hero-cover:is(:hover, :focus-visible) {
+  transform: rotate(0deg) translateY(-4px);
+}
+.reading-kicker {
+  color: var(--muted-foreground);
+  font-size: var(--text-key);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.reading-hero-title {
+  margin-top: 0.5rem;
+  font-family: var(--mf-display);
+  font-size: clamp(1.5rem, 4.4cqw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.reading-hero-by {
+  margin-top: 0.375rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-body);
+}
+.reading-big {
+  font-family: var(--mf-display);
+  font-size: clamp(3.75rem, 11cqw, 6rem);
+  font-weight: 350;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.reading-big-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.875rem;
+  margin-top: 1.25rem;
+}
+@container reading (max-width: 36rem) {
+  .reading-hero {
+    grid-template-columns: 1fr;
+  }
+  .reading-hero-cover {
+    width: 9.5rem;
+  }
+}
+
+/* The filter list inside All: the sidebar's way of choosing, kept in the page. */
+.reading-all {
+  display: flex;
+  align-items: flex-start;
+  gap: 2.25rem;
+}
+.reading-filter {
+  position: sticky;
+  top: 0.75rem;
+  display: flex;
+  flex: none;
+  width: 11.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+@container reading (max-width: 46rem) {
+  .reading-all {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  /* One row that scrolls along: the five ways to look, then the collections as more of the same. */
+  .reading-filter {
+    position: static;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+  .reading-filter > *, .reading-filter [data-reading-filter] { flex: none; width: auto !important; }
+  .reading-filter [data-reading-filter] { padding-inline: 0.75rem; }
+  .reading-filter [data-reading-fold] { display: none; }
+  .reading-filter [data-reading-collections-head] { margin-top: 0 !important; padding: 0; }
+  .reading-filter > .overflow-hidden, .reading-filter .reading-collections-list { display: contents; }
+  .reading-filter .reading-collections-list > svg { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-cover, .reading-hero-cover { transition: none; }
+  .reading-card:focus-visible, .reading-hero-cover:focus-visible { outline: none; }
+.reading-card:is(:hover, :focus-visible) .reading-cover { transform: none; }
+  .reading-dot { animation: none; }
+}

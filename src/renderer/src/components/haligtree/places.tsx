@@ -1,5 +1,5 @@
 import { type ComponentType, type CSSProperties, type RefAttributes } from 'react'
-import { Archive, Images, BookUser, Waypoints, Calendar, CalendarFold, CalendarRange, Compass, Flag, ListVideo, Newspaper, Bookmark, Sprout, type LucideIcon } from 'lucide-react'
+import { Archive, Images, BookUser, Waypoints, Calendar, CalendarFold, CalendarRange, Compass, Flag, ListVideo, Newspaper, Bookmark, Sprout, Library, type LucideIcon } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { Switch } from '@/components/ui/switch'
 import { chime } from '@/lib/sound'
@@ -78,6 +78,9 @@ export const SECTIONS: (Place & { key: string })[] = [
   { id: 'feed', emoji: '📰', label: 'Feed', icon: Newspaper, key: 'w', tint: 'pink', group: 'Library' },
   // What you mean to read next, in order, Spotify's way.
   { id: 'queue', emoji: '🎞️', label: 'Queue', icon: ListVideo, key: 'b', tint: 'blue', group: 'Library' },
+  // The books and papers you read: what is in hand, what is next, what you finished (reading/reading-page.tsx). Its id is
+  // `reading` and its words are “Books”: in this code a "book" is a notebook. G and the semicolon: every letter is taken.
+  { id: 'reading', emoji: '📖', label: 'Books', icon: Library, key: ';', tint: 'orange', group: 'Library' },
   { id: 'tags', emoji: '🏷️', label: 'Tags', icon: Tag, alive: HashtagIcon, key: '#', tint: 'red' },
   // Every person and source your notes are from, a page each (source-page.tsx).
   { id: 'sources', emoji: '👤', label: 'Sources', icon: BookUser, key: 'j', tint: 'blue', group: 'Library' },
