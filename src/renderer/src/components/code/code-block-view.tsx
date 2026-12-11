@@ -274,6 +274,7 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
   return (
     <>
       {view && <Chips options={VIEWS} on={(id) => id === view} pick={(id) => setView(id as "tree" | "code")} className="mf-code-view" />}
+      {view && <span className="mf-code-rule" aria-hidden />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" showTooltip={false}>
@@ -323,6 +324,7 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <span className="mf-code-rule" aria-hidden />
       <Button
         type="button"
         variant="ghost"

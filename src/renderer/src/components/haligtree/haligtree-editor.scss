@@ -2865,8 +2865,25 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 }
 
 .tiptap-code-controls .mf-code-view {
-  margin-right: 0.125rem;
   flex-wrap: nowrap;
+}
+
+// Three different things, drawn apart: the look (Tree or Code, a switch), the language (a menu: its name in the
+// switch's own type size, with its chevron) and Copy (an action). A hairline between each group, the owner, 11 Dec:
+// "visual separation here, different things should look different".
+.tiptap-code-controls .mf-code-rule {
+  align-self: center;
+  flex: none;
+  width: 1px;
+  height: 1rem;
+  margin-inline: 0.25rem;
+  background: var(--tt-border-color);
+}
+
+.tiptap-code-controls > button .tiptap-button-text {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--mf-muted);
 }
 
 .mf-json {
