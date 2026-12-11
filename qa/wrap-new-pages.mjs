@@ -36,6 +36,7 @@ const worst = await h.evaluate(async ([from, to]) => {
         { id: 'a3', title: 'Noticing is the first half of learning anything', at: `${to}T09:00:00.000Z` }
       ] },
       back: { id: 'b1', title: 'The Sistine ceiling was painted standing up, not lying down', shown: 6, opened: 3, kept: `${from}T10:00:00.000Z` },
+      about: { returning: [{ word: 'garden', weeks: 4, days: 7, line: 'Spent the morning in the garden again, pulling out the bindweed.', day: `${from}` }, { word: 'sleep', weeks: 3, days: 5, line: 'Slept badly, but the walk helped.', day: `${to}` }], doing: [{ word: 'garden', wrote: 5, closed: 3, open: 'Order bulbs', line: 'Planted the first row of onions.', day: `${from}` }], lastYear: null },
       known: { card: { prompt: 'The Greek root of the word “chaos”', days: 41 }, kept: 12, of: 87 },
       links: { chain: { n: 8, names: ['Why we remember places', 'Memory palaces', 'The method of loci', 'Simonides at the banquet', 'The Greek poets', 'Why rhyme helps recall', 'Rhyme in oral epics', 'Homer and the formula'] }, linked: 14, meeting: { a: 'sistine', b: 'word-origins', n: 6 }, crossings: 4 }
     }
@@ -93,7 +94,7 @@ for (let i = 0; i < 24; i++) {
   const kind = await h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
   if (seen.at(-1) === kind) break
   seen.push(kind)
-  if (['idea', 'back', 'known', 'curious', 'themes', 'lines'].includes(kind)) {
+  if (['idea', 'back', 'known', 'curious', 'themes', 'lines', 'about'].includes(kind)) {
     words[kind] = await h.evaluate(() => document.querySelector('[data-wrap-page-area]')?.textContent ?? '')
     if (SHOTS) await both(join(SHOTS, `page-${kind}`))
   }
@@ -105,6 +106,7 @@ check('the idea page sets the notes side by side', /Learning is mostly noticing/
 check('the back page counts the returns (6 on its own, 3 opened: 9)', /9/.test(words.back ?? '') && /came back/i.test(words.back ?? ''))
 check('the known page says how long, and how many are kept', /41 days/.test(words.known ?? '') && /12/.test(words.known ?? ''))
 check('your kind of curious names the Rabbit-Hole Diver, with its chain', /The Rabbit-Hole Diver/.test(words.curious ?? '') && /Memory palaces/.test(words.curious ?? ''))
+check('their page on what you keep returning to is still in the walk, beside the new ones', seen.includes('about') && /garden/.test(words.about ?? '') && /different weeks/i.test(words.about ?? ''))
 check('the themes page says where two themes met, as a line', /Your #sistine notes linked to your #word-origins notes 6 times/.test(words.themes ?? ''))
 
 // The last page: the music is held down; turning back lets it up.
