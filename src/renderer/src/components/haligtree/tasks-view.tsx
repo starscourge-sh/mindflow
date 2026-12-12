@@ -133,6 +133,9 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
   // A task that runs over days (item 307): "Day 2 of 5" while it runs, in today's colour; its days before it starts.
   const span = spanOf(task)
   const runs = spanSaid(task)
+  // In Maybe (put aside, or held by a fresh start) it is quiet: its day said plainly, never late, hidden or getting ready.
+  const quiet = !!task.heldAt
+  const level = quiet ? undefined : loudOf(task.dueAt)
   return (
     <>
       {span && (runs || span.first > dayKey()) ? (
@@ -143,11 +146,11 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
           </span>
         </TaskDate>
       ) : task.dueAt && (
-        <TaskDate task={task} tip={loudOf(task.dueAt) === 'late' ? 'Late: the day you meant to do it has passed' : 'When you mean to do it'}>
+        <TaskDate task={task} tip={level === 'late' ? 'Late: the day you meant to do it has passed' : 'When you mean to do it'}>
           {/* Late or today is never small and grey: larger, medium, in a red or orange that reads (lib/loud.ts), and late says so in words. */}
-          <span data-task-when {...loud(loudOf(task.dueAt), 'flex items-center gap-1')}>
+          <span data-task-when {...loud(level, 'flex items-center gap-1')}>
             <CalendarDays className="size-3" />
-            {loudOf(task.dueAt) === 'late' ? 'Late · ' : ''}{when(task.dueAt, !!task.allDay)}
+            {level === 'late' ? 'Late · ' : ''}{when(task.dueAt, !!task.allDay)}
           </span>
         </TaskDate>
       )}
@@ -161,9 +164,9 @@ export function TaskWhen({ task }: { task: Task }): React.JSX.Element {
       )}
       <RepeatMark task={task} />
       {/* Hidden until a day, shown anyway; or back from it today: quiet, as a note in the margin. */}
-      {snoozed(task) ? <span data-snoozed className="flex items-center gap-1"><Telescope className="size-3" />Hidden until {whenInLine(task.snoozedUntil!)}</span>
+      {quiet ? null : snoozed(task) ? <span data-snoozed className="flex items-center gap-1"><Telescope className="size-3" />Hidden until {whenInLine(task.snoozedUntil!)}</span>
         : task.snoozedUntil === dayKey() && <span data-came-back className="flex items-center gap-1"><Telescope className="size-3" />Back today</span>}
-      {gettingReady(task) && <span data-get-ready {...loud('deadline', 'flex items-center gap-1')}><CalendarClock className="size-3" />Get ready: due {whenInLine(task.deadline, !task.deadlineTimed)}</span>}
+      {!quiet && gettingReady(task) && <span data-get-ready {...loud('deadline', 'flex items-center gap-1')}><CalendarClock className="size-3" />Get ready: due {whenInLine(task.deadline, !task.deadlineTimed)}</span>}
     </>
   )
 }
@@ -1612,7 +1615,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // "Carried over N times. What now?" asked of one task at a time, never under every row (the user, 26 Nov: five on
   // one screen buried the list): the most carried in the list, and the one open beside it. Not the keys' row, which
   // would open and shut a panel under each row passed. Every other carried row keeps its orange "Carried N×" in its small line.
-  const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && !threeIds.includes(one.id) && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
+  const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && !one.heldAt && !threeIds.includes(one.id) && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
   const asks = (id: string): boolean => id === mostCarried || id === (coming ?? open?.id)
   // Back from the Bin by Undo: open again if a task was open, else the keyboard on its row.
   useCameBack(shown.map((one) => one.id), (id) => (open ? pick(id) : setCursor(shown.findIndex((one) => one.id === id))))
@@ -2725,9 +2728,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
-                          more={!!(later || kids.all > 0 || carried(task) > 0)}
+                          more={!!(later || kids.all > 0 || (carried(task) > 0 && !task.heldAt))}
                           extra={<>
-                              {carried(task) > 0 && !task.recurrence && (
+                              {carried(task) > 0 && !task.recurrence && !task.heldAt && (
                                 <Tip label="Times it was carried over: left undone past its day, or moved later">
                                   <span data-carried={carried(task)} className="flex items-center gap-1 tabular-nums" style={carried(task) >= carryAsk ? { color: 'var(--tt-color-text-orange)', fontWeight: 500 } : undefined}>
                                     <RotateCw className="size-3" />Carried {num(carried(task))}×
@@ -2750,7 +2753,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}
                         {/* Folds open and shut as its task is opened or put away, never a jump. */}
                         <AnimatePresence initial={false}>
-                          {partOf.get(task.id) !== THREE && (asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
+                          {partOf.get(task.id) !== THREE && !task.heldAt && (asks(task.id) || (!!task.recurrence && (task.skips ?? 0) >= SKIP_ASK)) && (
                             <motion.div key="ask" className="mf-held-folds mf-held-glide w-full overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}>
                               {/* One child, which clips as the fold glides shut in the hand (main.css .mf-held-glide). */}
                               <div><TaskAsk task={task} ask={carryAsk} onPick={() => pick(task.id)} className="mt-1" /></div>
