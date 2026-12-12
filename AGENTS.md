@@ -90,7 +90,20 @@ qa/gate.sh                                                   # the whole standin
 qa/run-one.sh out-gate box-parity                            # one probe
 qa/run-one.sh out-gate book-shelf+book                       # one probe on a copy of a several-books folder
 qa/run-one.sh out-gate one-float QA_SHOTS=/tmp/shots         # extra settings for the probe
+qa/run-one.sh out-gate editor-abuse+owner                    # as the owner has it: their book, look, window, focus
+qa/run-one.sh out-gate see-through+dev                       # windows from a dev server: React in development, StrictMode
+qa/fix-guard.sh                                              # this branch's fixes that changed no test that runs
 ```
+
+The gate runs three parts, each timed (`docs/testing-plan.md` says why): the standing set on the sandbox; the
+journeys in `qa/standing-owner.txt` (at most 8) under the owner setup (`+owner`: a copy of their ~1,000-note book,
+their look and keys with Vim on and Relative numbers read from a copy of their book by `qa/owner-look.cjs`, their
+window's size, and focus kept as events, `HALIGTREE_QA_FOCUS`, instead of switched off); and one dev check (`+dev`,
+on its own port, never the owner's 5173). Any window showing “This window stopped” fails a probe.
+
+**Every fix leaves a check behind**: a fix changes or adds one step in a test that runs (a unit test in `test/`, else
+a step in a standing probe), and that step fails without the fix. Before merging, `qa/fix-guard.sh` lists the
+branch's fixes that changed no test that runs; each one either gets its step or says in its commit why none can.
 
 `qa/run-one.sh`:
 - makes the seed the first time: `qa/make-seed.mjs` starts the built app once with `--sandbox` on an empty folder,

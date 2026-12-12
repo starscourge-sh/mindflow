@@ -36,6 +36,16 @@ input rules keep up, and let each keypress settle before the next click: a
 command re-renders the document, and acting too soon acts on the shape that was
 there a moment ago.
 
+## The owner setup (`+owner`) and the dev check (`+dev`)
+
+`qa/run-one.sh out-x <probe>+owner` runs a probe as the owner has the app: on a copy of the book master, with their
+look and keys planted in every window (read once from a copy of their book's Local Storage by `owner-look.cjs` into
+`local.noindex/owner-look.json`; delete it to read again), their window's size, and `HALIGTREE_QA_FOCUS=1` (main keeps
+which window has the keys and sends 'focus' and 'blur', never touching the Mac's own focus). `+dev` serves the windows
+from `dev-server.mjs` (Vite only, port 5199, its own cache in `local.noindex/vite-dev`): React in development with
+StrictMode. Under either, a page error fails the run; under any run, a window showing “This window stopped” does.
+`gate.sh` runs `standing-owner.txt` with `+owner` and one probe with `+dev`; `docs/testing-plan.md` says why.
+
 ## The test book shelf (`+book` probes)
 
 `qa/run-one.sh out-x <probe>+book` runs a probe on a copy of `qa/local.noindex/book-master`, a data folder

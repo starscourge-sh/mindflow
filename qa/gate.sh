@@ -1,7 +1,13 @@
 #!/bin/bash
-# The standing set (qa/standing.txt), in one batch, three at a time (GATE_LANES). Run after a build into out-gate:
+# The gate, in one batch. Run after a build into out-gate:
 #   qa/solo.sh ./node_modules/.bin/electron-vite build --outDir out-gate
 #   qa/gate.sh [out-dir]       one "<probe>: N passed, M failed, exit X" line each, then "gate: N probes, M red"
+# Three parts, each timed:
+#   1. the standing set (qa/standing.txt) on the sandbox, three at a time (GATE_LANES);
+#   2. the owner setup (qa/standing-owner.txt, at most 8): the same journeys as the owner has the app ("+owner");
+#      GATE_OWNER=0 skips it; GATE_OWNER=instead runs those journeys only this way, not on the sandbox too;
+#   3. the dev check: one probe (GATE_DEV, default see-through, which walks every page) with its windows served by a
+#      dev server, React in development with StrictMode ("+dev"); GATE_DEV=none skips it.
 # A red probe is rerun once alone before it counts (a busy Mac makes a click time out).
 root=$(cd "$(dirname "$0")/.." && pwd); out=${1:-out-gate}
 export root out
@@ -13,8 +19,26 @@ one() {
   echo "$line"
 }
 export -f one
-res=$(grep -vE '^(#|$)' "$root/qa/standing.txt" | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}')
-echo "$res"
+all=""
+part() {
+  local name=$1 started res
+  shift
+  started=$(date +%s)
+  res=$("$@")
+  echo "$res"
+  echo "($name: $(( $(date +%s) - started ))s)"
+  all="$all"$'\n'"$res"
+}
+# GATE_OWNER=instead: the owner list's journeys run only as the owner has the app, not twice (no longer than today).
+skip='^$'; [ "${GATE_OWNER:-1}" = instead ] && skip="^($(grep -vE '^(#|$)' "$root/qa/standing-owner.txt" | sed 's/+book$//' | paste -sd '|' -))(\+book)?$"
+export skip
+standing() { grep -vE '^(#|$)' "$root/qa/standing.txt" | grep -vE "$skip" | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}'; }
+owner() { grep -vE '^(#|$)' "$root/qa/standing-owner.txt" | sed 's/+book$//; s/$/+owner/' | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}'; }
+part "standing set" standing
+[ "${GATE_OWNER:-1}" != 0 ] && part "owner setup" owner
+dev=${GATE_DEV:-see-through}
+[ "$dev" != none ] && part "dev check" one "$dev+dev"
+res=$(echo "$all" | grep -E 'passed,|no result')
 n=$(echo "$res" | wc -l | tr -d ' '); red=$(echo "$res" | grep -vc '0 failed, exit 0')
 echo "gate: $n probes, $red red"
 [ "$red" -eq 0 ]

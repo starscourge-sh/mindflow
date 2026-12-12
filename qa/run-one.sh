@@ -4,6 +4,12 @@
 #     out-dir   the build, inside this repo:  ./node_modules/.bin/electron-vite build --outDir out-gate
 #     probe     a file name in qa/ without .mjs (box-parity). Add "+book" (book-shelf+book) to run on a copy of
 #               a data folder with several books instead (qa/local.noindex/book-master, or BOOK_MASTER=<folder>).
+#               "+owner" (editor-abuse+owner): the owner setup, as the owner has the app. Their real-sized book (the
+#               book-master copy), their look and keys from a copy of their own book (Vim, Relative numbers, theme, the
+#               sidebar: qa/owner-look.cjs, made once into qa/local.noindex/owner-look.json), their window's size, and
+#               focus kept as events (HALIGTREE_QA_FOCUS) instead of switched off.
+#               "+dev" (see-through+dev): the windows load from a dev server, React in development with StrictMode, as
+#               the owner's `npm run dev` does; on its own port (QA_DEV_PORT, 5199), never the owner's 5173.
 #     KEY=VAL   extra settings for the probe, such as QA_SHOTS=/some/folder.
 # The first run makes the seed (qa/make-seed.mjs) in qa/local.noindex/seed; delete that folder to make a fresh one,
 # which you should after a change to what the sandbox lays down (src/renderer/src/components/haligtree/sandbox.tsx).
@@ -11,12 +17,18 @@
 # Prints "<probe>: N passed, M failed, exit X" and every FAIL line; the whole log is in qa/local.noindex/logs.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
-[ $# -ge 2 ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 out=$1; probe=$2; shift 2
 L=$root/qa/local.noindex
 entry=$root/$out/main/index.js
 [ -f "$entry" ] || { echo "No build at $out: run ./node_modules/.bin/electron-vite build --outDir $out first" >&2; exit 2; }
-data=sb; case "$probe" in *+book) data=book; probe=${probe%+book};; esac
+data=sb; owner=""; dev=""; name=$probe
+while :; do case "$probe" in
+  *+book) data=book; probe=${probe%+book};;
+  *+owner) data=book; owner=1; probe=${probe%+owner};;
+  *+dev) dev=1; probe=${probe%+dev};;
+  *) break;;
+esac; done
 [ -f "$root/qa/$probe.mjs" ] || { echo "No probe qa/$probe.mjs" >&2; exit 2; }
 mkdir -p "$L/runs" "$L/logs"
 cd "$root" || exit 1
@@ -37,10 +49,20 @@ if [ $data = sb ] && [ ! -f "$L/seed/sandbox/haligtree.db" ]; then
   fi
 fi
 
+# The owner's look, read once from a copy of their book (never their folder itself); delete the file to read it again.
+look=$L/owner-look.json
+if [ -n "$owner" ] && [ ! -f "$look" ]; then
+  echo "No owner look yet: reading it from a copy of the owner's book into qa/local.noindex/owner-look.json"
+  "$root/qa/solo.sh" ./node_modules/.bin/electron qa/owner-look.cjs "$look" > "$L/logs/owner-look.log" 2>&1
+  [ -f "$look" ] || { echo "Could not read the owner's look; see qa/local.noindex/logs/owner-look.log" >&2; exit 1; }
+fi
+
 D=$L/runs/$probe.$$
 # An app the probe started that outlived it (a book switch starts the app afresh, a child the probe never closes:
 # three were left running for hours on 9 Dec) is found by this run's own data folder in its environment and closed.
+devpid=""
 cleanup() {
+  [ -n "$devpid" ] && { kill -TERM -"$devpid" 2>/dev/null || kill -TERM "$devpid" 2>/dev/null; }
   for pid in $(pgrep -f "$entry" 2>/dev/null); do ps -Eww -o command= -p "$pid" 2>/dev/null | grep -q "QA_DATA=$D" && kill "$pid" 2>/dev/null; done
   rm -rf "$D"
 }
@@ -55,12 +77,30 @@ else
   # -c clones on APFS (instant, no extra space); plain copy elsewhere.
   cp -cR "$L/seed" "$D" 2>/dev/null || cp -R "$L/seed" "$D"; args="--sandbox"
 fi
-log=$L/logs/$probe.log
+# The dev check: a dev server for the windows only (the main process is the build's), on a port of its own and with a
+# cache of its own (qa/dev-server.mjs), so the owner's running `npm run dev` on 5173 is never touched.
+extra=()
+if [ -n "$dev" ]; then
+  port=${QA_DEV_PORT:-5199}
+  if curl -s --max-time 5 -o /dev/null "http://localhost:$port/"; then echo "Port $port is taken: set QA_DEV_PORT to a free one" >&2; exit 2; fi
+  set -m
+  QA_DEV_PORT=$port node qa/dev-server.mjs > "$L/logs/$name.server.log" 2>&1 &
+  devpid=$!
+  set +m
+  for i in $(seq 1 60); do curl -s --max-time 5 -o /dev/null "http://localhost:$port/index.html" && break; kill -0 "$devpid" 2>/dev/null || break; sleep 1; done
+  # The first page's code asked for once, in a turn of its own: the first start prepares the libraries (minutes, then
+  # kept in qa/local.noindex/vite-dev), and a probe would time out waiting for its first window meanwhile.
+  SOLO_MAX=600 "$root/qa/solo.sh" curl -s --max-time 590 -o /dev/null "http://localhost:$port/src/main.tsx" \
+    || { echo "The dev server did not answer; see qa/local.noindex/logs/$name.server.log" >&2; exit 1; }
+  extra+=(ELECTRON_RENDERER_URL="http://localhost:$port" QA_DEV=1)
+fi
+[ -n "$owner" ] && extra+=(OWNER_SETUP=1 OWNER_LOOK="$look" HALIGTREE_QA_FOCUS=1)
+log=$L/logs/$name.log
 # Pictures a probe takes land under the logs unless QA_SHOTS is given (unset, they went to a folder named "undefined").
-env QA_SHOTS="$L/shots/$probe" ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
+env QA_SHOTS="$L/shots/$name" ${extra[@]+"${extra[@]}"} ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
   "$root/qa/solo.sh" node "qa/$probe.mjs" > "$log" 2>&1
 code=$?
 p=$(grep -c '^PASS' "$log"); f=$(grep -c '^FAIL' "$log")
-echo "$probe: $p passed, $f failed, exit $code"
+echo "$name: $p passed, $f failed, exit $code"
 grep '^FAIL' "$log" | cut -c1-300
 exit $code

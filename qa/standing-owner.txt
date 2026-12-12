@@ -1,0 +1,19 @@
+# The owner setup's list: the standing journeys the owner's own setup changes most, run again by qa/gate.sh as the owner
+# has the app (qa/run-one.sh <probe>+owner: their ~1,000-note book, their look with Vim on and Relative numbers, their
+# window's size, focus kept as events). At most 8. Each line says what the owner's setup changes for it.
+# Writing with Vim on and Relative numbers: j on a short note's last line, the mode pill, line numbers drawn late
+editor-abuse
+# A long note in their real book, Vim on: typed, scrolled, closed in a hurry
+long-note-safe
+# A save while the window loses the keys ('blur' never came with focus switched off)
+save-keeps
+# "Collect what I copy" while quick capture has the keys (skipped every copy, 12 Dec, unseen with focus off)
+box-shot-copy
+# Quick capture beside the main window, the keys moving between them
+box-parity
+# The Day page (their start page) written on the keys with Vim on
+write-day-keys
+# ⌘K over about a thousand notes, not sixty-five: what froze on a big book
+search-kinds
+# ⌘A, ⌫ and the menu on every list when the lists are a thousand rows long
+gestures

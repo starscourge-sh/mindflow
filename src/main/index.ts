@@ -4656,6 +4656,60 @@ if (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_AWAY) {
   proto.show = function (this: BrowserWindow) { away(this); showInactive.call(this); say(this, 'show') }
   const hide = proto.hide
   proto.hide = function (this: BrowserWindow) { hide.call(this); say(this, 'hide') }
+  // HALIGTREE_QA_FOCUS (the gate's owner setup, qa/run-one.sh <probe>+owner): which window has the keys is kept as the
+  // app's own record instead of switched off, so code that asks (isFocused, getFocusedWindow, a 'blur' handler) meets
+  // the answers a person's Mac gives. With focus off, every isFocused() said no and every 'focus' and 'blur' never came:
+  // "Collect what I copy" skipped each copy made while quick capture had the keys and no run could see it (12 Dec).
+  // Never the Mac's own focus: the native focus() is never called, app.focus stays off (below) and no window is made
+  // key, so a run still never takes the keys from whoever is at the Mac. The page inside is told as well
+  // (document.hasFocus(), its focused field's blur and focus, the window's own events): Playwright otherwise has every
+  // page believe it has the keys at once.
+  if (process.env.HALIGTREE_QA_FOCUS) {
+    let front: BrowserWindow | null = null
+    // `quiet`: a page just loaded learns where the keys are without hearing an event, as a real one would.
+    const tellPage = (win: BrowserWindow, on: boolean, quiet = false): void => {
+      if (win.isDestroyed()) return
+      void win.webContents.executeJavaScript(`(() => {
+        const was = window.__qaFocus
+        window.__qaFocus = ${on}
+        if (!window.__qaFocusKept) { window.__qaFocusKept = true; Document.prototype.hasFocus = function () { return window.__qaFocus !== false } }
+        if (${quiet} || was === ${on}) return
+        const field = document.activeElement && document.activeElement !== document.body ? document.activeElement : null
+        if (field) { field.dispatchEvent(new FocusEvent(${on} ? 'focus' : 'blur')); field.dispatchEvent(new FocusEvent(${on} ? 'focusin' : 'focusout', { bubbles: true })) }
+        window.dispatchEvent(new FocusEvent(${on} ? 'focus' : 'blur'))
+      })()`).catch(() => {})
+    }
+    const take = (win: BrowserWindow | null): void => {
+      if (front === win) return
+      const was = front
+      front = win
+      if (was && !was.isDestroyed()) {
+        was.emit('blur')
+        app.emit('browser-window-blur', { preventDefault: () => {} }, was)
+        tellPage(was, false)
+      }
+      if (win && !win.isDestroyed()) {
+        win.emit('focus')
+        app.emit('browser-window-focus', { preventDefault: () => {} }, win)
+        tellPage(win, true)
+      }
+    }
+    // As on a Mac: focus() brings a hidden window up too, show() gives it the keys, showInactive() does not.
+    proto.focus = function (this: BrowserWindow) { if (!isVisible.call(this)) proto.showInactive.call(this); take(this) }
+    proto.blur = function (this: BrowserWindow) { if (front === this) take(null) }
+    proto.isFocused = function (this: BrowserWindow) { return front === this }
+    BrowserWindow.getFocusedWindow = () => (front && !front.isDestroyed() ? front : null)
+    const shown = proto.show
+    proto.show = function (this: BrowserWindow) { shown.call(this); take(this) }
+    const hidden = proto.hide
+    proto.hide = function (this: BrowserWindow) { hidden.call(this); if (front === this) take(null) }
+    const minimize = proto.minimize
+    proto.minimize = function (this: BrowserWindow) { minimize.call(this); if (front === this) take(null) }
+    app.on('browser-window-created', (_, win) => {
+      win.webContents.on('dom-ready', () => tellPage(win, front === win, true))
+      win.once('closed', () => void (front === win && (front = null)))
+    })
+  }
   // Full screen is a Space of its own, past any parking: only what was asked is kept, for the checks to read.
   const full = new WeakMap<BrowserWindow, boolean>()
   proto.setFullScreen = function (this: BrowserWindow, on: boolean) { if (full.get(this) === on) return; full.set(this, on); this.emit(on ? 'enter-full-screen' : 'leave-full-screen') }
