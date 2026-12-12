@@ -153,7 +153,7 @@ export function SeasonPart(): React.JSX.Element | null {
         ) : !unloaded(allGoals) && <p className="mt-1 text-body text-muted-foreground">No goals set. A season is a good length for one: Goals has a “New goal” button.</p>}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" data-season-done onClick={() => void finish('done')}>Done with the season</Button>
         <Button size="sm" variant="ghost" data-season-skip onClick={() => void finish('skipped')}>Skip this season</Button>
       </div>

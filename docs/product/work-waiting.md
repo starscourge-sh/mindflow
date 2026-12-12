@@ -5,6 +5,25 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 12 Dec, line breaks (the owner's words: "you are addressing symptoms not underlying causes leaving me feeling the app is not trustworthy across its features")
+
+1. "you keep ignoring what i have asked regarding line breaks" (a picture of Tasks › Today, under Today's three: "Maybe 19 ›
+   Not counted · drag one up / when you mean to do it", the quiet hint broken across two lines beside its label in a list
+   about 330px wide). **Done 12 Dec (helper h7):** the cause is a hint set beside a label with no rule for when it does not
+   fit, so the browser broke it mid-phrase. One shared part now, `SideHint` (ui.tsx): whole on the label's line at its
+   right, or whole under the label, never broken. Maybe's words are shorter too: "Not counted until dragged up" ("Nothing
+   else here · drag one up" when it is all the tab holds).
+2. "ui bug" (a picture of quick capture's "Still open: when are the best times to post on twitte?" card: its row "open
+   since Monday · no clues yet  Open  Ad…" runs past the card's right edge). **Done 12 Dec (helper h7):** the cause is a
+   row of buttons in a card of set width drawn as a plain one-line row; buttons never shrink, so the last ran out. One
+   shared part now, `ActionRow` (ui.tsx): the fact on the left, the buttons beside it or under it together, wrapping as
+   whole buttons. Used by the "Still open" card, Home's "Still wondering" card; the same wrap given to the check-back
+   card (kind-back.tsx), the tour card, the season card, a note window's "deleted" notice and the cover's "Drag the
+   picture up or down" bar.
+3. The probe `qa/labels-whole.mjs` walks the main pages, ⌘K, a task's menu and quick capture at 900, 1300 and 1700 px,
+   light and dark, and fails on any button, tab, menu row, key or short hint that breaks mid-phrase or is cut by its
+   card, pane or window.
+
 ## 11 Dec, afternoon (the owner's words; the owner: "take the wheel and stop lying to me")
 
 1. "begin work on the apple books inspired reader page" (with nine pictures); "dont gloss, and reference the ui references folder too / it must feel as premium and well thought out and playfull as the best parts of haligtree and in general too". The page is "Books". Plan: docs/product/reader-plan.md. **In progress 11 Dec**: three helpers (the data, the page with Home and All, the spine shelf); nothing merged yet. **Step 4 done 11 Dec** (PDFs and EPUBs leave Files, on branch worktree-agent-a51a72b19c1995f31, not yet merged): Files keeps pictures, videos, recordings and documents (a new Documents tab); no Books link is left in Files; search, “Show details”, Recent and the add notices all send a book to the Books page; the old Library panel is deleted.

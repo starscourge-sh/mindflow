@@ -107,7 +107,7 @@ export function KindBack({ one, onDone, flush, again, onUndone }: {
         label="Your answer"
         className="private-text w-full rounded-md bg-foreground/[0.05] px-2.5 py-1.5 text-control text-foreground"
       />
-      <div className={`flex items-center gap-1 ${flush ? '-ml-2' : ''}`}>
+      <div className={`flex flex-wrap items-center gap-1 ${flush ? '-ml-2' : ''}`}>
         <Button variant="ghost" size="sm" className="text-foreground" onClick={() => then(answer(one, said, back))}>Answer</Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => then(askAgain(one, 7))}>Ask again in a week</Button>
         {onDone && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => (chime('fold'), onDone())}>Not now</Button>}

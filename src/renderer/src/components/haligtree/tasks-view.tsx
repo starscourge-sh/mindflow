@@ -47,6 +47,7 @@ import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
 import { Display, arrange, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
@@ -2590,10 +2591,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   <RowMenu list items={[{ label: heldHere.length === 1 ? 'Bring it back' : `Bring all back (${num(heldHere.length)})`, hint: 'Out of “Maybe”, counted in your list again', id: 'bring-all-back', run: () => void bringAllBack(heldHere) }]}>
                   <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
                     {/* The words on the same edge as every heading; the fold's chevron after the count. */}
-                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer items-center gap-1 text-left">
+                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer flex-wrap items-center gap-1 text-left">
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
-                      <span className="ml-auto font-normal text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else on this tab · drag one up when you mean to do it' : 'Not counted · drag one up when you mean to do it'}</span>
+                      {/* Short enough for a list beside a note (about 330px); under the heading, whole, where even that is too long. */}
+                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one up' : 'Not counted until dragged up'}</SideHint>
                     </button>
                   </h2>
                   </RowMenu>

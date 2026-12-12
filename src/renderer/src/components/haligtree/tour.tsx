@@ -133,7 +133,7 @@ export function Tour(): React.JSX.Element | null {
           {stops.length > 1 && <Rolling text={`${at + 1} of ${stops.length}`} className="ml-auto text-meta tabular-nums text-muted-foreground" />}
         </div>
         <p className="leading-relaxed text-muted-foreground">{stop.text}</p>
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {stops.length > 1 && <Button size="sm" variant="ghost" onClick={() => end(true)}>Skip <Kbd>Esc</Kbd></Button>}
           {stop.sandbox && <Button size="sm" variant="ghost" onClick={() => (setAt(-1), void enterSandbox())}>Try in the sandbox</Button>}
           <span className="flex-1" />

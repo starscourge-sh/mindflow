@@ -939,7 +939,7 @@ export function CoverDrag({ page, rounded = '' }: { page: string; rounded?: stri
   return (
     <div ref={box} data-cover-drag onPointerDown={start}
       className={`absolute inset-0 z-10 flex cursor-ns-resize touch-none items-end justify-center pb-2.5 ring-2 ring-white/60 ring-inset ${rounded}`}>
-      <div className="flex cursor-default items-center gap-1 rounded-lg bg-popover p-1 text-control text-popover-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">
+      <div className="flex cursor-default flex-wrap items-center justify-center gap-1 rounded-lg bg-popover p-1 text-control text-popover-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">
         <span className="px-2 text-muted-foreground">Drag the picture up or down</span>
         <Button size="sm" variant="ghost" data-cover-cancel onClick={() => (chime('off'), setMoving(null))}>Cancel</Button>
         <Button size="sm" data-cover-save onClick={save}>Save position</Button>

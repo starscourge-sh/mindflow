@@ -36,7 +36,7 @@ import { askFolder } from '@/lib/folders'
 import { moveToBookItem } from '@/lib/books'
 import { PICKED_MARK } from './pick-mixed'
 import { usePickLines } from '@/lib/pick-lines'
-import { Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly } from './ui'
+import { ActionRow, Island, Prop, Props, Rolling, Tip, Typed, ask, refuse, showTopTitle, toast, quietly } from './ui'
 import { Term } from './term'
 import { openGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -712,15 +712,13 @@ export function QuestionBack({ back, onOpen, onDone, again = '', onUndone }: {
           className="mt-2 h-8 w-full"
         />
       ) : (
-        <div className="mt-2 flex items-center gap-1 text-muted-foreground">
-          <span className="mr-auto flex items-center gap-1.5 text-xs">
-            <Orbit className="size-3.5" />
-            <Rolling by="word" text={`${heldFor(back.createdAt)} · ${cluesSaid(back.clues)}`} />
-          </span>
+        // The fact on the left; the three buttons beside it, or under it together where the card is too narrow.
+        <ActionRow className="mt-2 text-muted-foreground"
+          lead={<span className="flex items-center gap-1.5 text-xs"><Orbit className="size-3.5 shrink-0" /><Rolling by="word" text={`${heldFor(back.createdAt)} · ${cluesSaid(back.clues)}`} /></span>}>
           <Button variant="ghost" size="sm" onClick={() => (chime('open'), onOpen('question', back.id), onDone())}>Open</Button>
           <Button variant="ghost" size="sm" onClick={() => (chime('tap'), setAdding(true))}>Add a clue</Button>
           <Button variant="ghost" size="sm" onClick={() => (chime('fold'), onDone())}>Not now</Button>
-        </div>
+        </ActionRow>
       )}
     </>
   )
@@ -799,11 +797,10 @@ export function StillWondering({ onOpen, className = '' }: { onOpen: (type: stri
           }}
           className="ml-6 h-8 w-auto" />
       ) : (
-        <div className="ml-6 flex flex-wrap items-center gap-1 text-control text-muted-foreground">
-          <span className="mr-2">{heldFor(back.createdAt)[0].toUpperCase()}{heldFor(back.createdAt).slice(1)}</span>
+        <ActionRow className="ml-6 text-control text-muted-foreground" lead={<span className="mr-2">{heldFor(back.createdAt)[0].toUpperCase()}{heldFor(back.createdAt).slice(1)}</span>}>
           <Button variant="ghost" size="sm" onClick={() => (chime('tap'), setAdding(true))}>Add a clue</Button>
           <Button variant="ghost" size="sm" onClick={away}>Not now</Button>
-        </div>
+        </ActionRow>
       )}
     </section>
   )
