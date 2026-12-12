@@ -171,7 +171,7 @@ function Drawn({ text, placeholder }: { text: string; placeholder: string }): Re
 /** Where the caret goes as the editor arrives: a place in the words, or the point clicked. */
 type Wake = 'start' | 'end' | number | { x: number; y: number }
 
-export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onText, placeholder = '', label, className = '', attrs }: {
+export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onText, placeholder = '', label, className = '', attrs, listPlaces = false }: {
   /** Its name among the list's lines: on its element, for stepping between them. */
   lineKey: string
   value: string
@@ -190,6 +190,12 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
   className?: string
   /** Names of its own on its element (data-new, data-draft), for the list and its probes to find it by. */
   attrs?: Record<`data-${string}`, string | boolean | undefined>
+  /**
+   * The list it stands in brings it into view itself, with a glide (ui.tsx VirtualList, its cursor on the line): the
+   * caret going in never scrolls. The editor's own scroll to its caret is at once, and a line opening out of nothing
+   * (lib/row-folds.ts) was measured mid-open, far off, so the list jumped (Tasks' line under a task, 12 Dec).
+   */
+  listPlaces?: boolean
 }): React.JSX.Element {
   const editor = useRef<Editor | null>(null)
   const everyProject = useProjects()
@@ -205,11 +211,11 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
   const caretAt = (one: Editor, at: Wake): void => {
     if (typeof at === 'object') {
       const found = one.view.posAtCoords({ left: at.x, top: at.y })
-      one.commands.focus(found ? found.pos : 'end')
+      one.commands.focus(found ? found.pos : 'end', { scrollIntoView: !listPlaces })
       return
     }
     const size = one.state.doc.content.size
-    one.commands.focus(at === 'start' ? 'start' : at === 'end' ? 'end' : Math.min(1 + at, size - 1))
+    one.commands.focus(at === 'start' ? 'start' : at === 'end' ? 'end' : Math.min(1 + at, size - 1), { scrollIntoView: !listPlaces })
   }
   // Emptied while being left (a new line made a task): drawn empty after, not with the words it had.
   const cleared = useRef(false)

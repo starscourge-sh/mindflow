@@ -2291,7 +2291,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
   /** The line itself, in the list's own words: a task line or a step under its task. */
   const writeLine = (step: boolean, key = lineKeyOf(writing)): React.JSX.Element => (
-    <DayLine key={key} lineKey={step ? 'write-step' : 'write'} value={writing?.text ?? ''}
+    <DayLine key={key} lineKey={step ? 'write-step' : 'write'} value={writing?.text ?? ''} listPlaces
       // Drawn again in a new place (the list coming in, the made-up tasks giving way), it takes the caret back unless something else holds it.
       register={(line, was) => {
         if (!line) return void (lineRef.current?.line === was && (lineRef.current = null))
