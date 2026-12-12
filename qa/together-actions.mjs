@@ -138,7 +138,9 @@ const step = async (label, act, { keys = 'Meta+z', times = 1 } = {}) => {
   if (over.length) problems.push(`drawn over the words: ${over.slice(0, 3).join('; ')}`)
   if (SHOTS && (over.length || open.length)) await shot(`${String(n).padStart(2, '0')}-after`)
   // ⌘Z until the note is as it was, at most as many times as the action took steps (a Vim user's o and the command).
-  let back = 'not tried'
+  // An action that left the words as they were (a look, a margin note, kept beside the words) has nothing for ⌘Z here:
+  // pressed anyway, it takes back the word typed after the step before, as it should.
+  let back = diff(before, await snap())
   for (let i = 0; i < times && back; i++) { await h.keyboard.press(keys); await frame(); await wait(100); back = diff(before, await snap()) }
   if (back) problems.push(`⌘Z${times > 1 ? ` (${times} times)` : ''} left it changed: ${back}`)
   // A word at the end of the last line, as a Vim user adds one: A, the word, Esc.
@@ -261,7 +263,13 @@ try {
   check('the lines picked became a task with its subtasks, by the selection bar', !!parent && sub?.stepOf === parent.id, JSON.stringify(made.map((one) => ({ title: one.title, stepOf: one.stepOf }))))
   // Settings, by ⌘K: Vim keys, line numbers and Relative on, the dark theme.
   await h.keyboard.press('Meta+k'); await wait(400); await type('Settings'); await wait(500); await enter(); await wait(1200)
+  // Each found with Settings' own search, as a person looks for a setting they cannot see.
+  const find = async (words) => {
+    const field = h.locator('[data-page] input[placeholder^="Search"], input[placeholder="Search..."], input[placeholder="Search…"]').last()
+    await field.click(); await h.keyboard.press('Meta+a'); await type(words); await wait(500)
+  }
   const turnOn = async (title) => {
+    await find(title)
     const it = h.locator(`[data-setting-title="${title}"] [role="switch"]`).first()
     await it.scrollIntoViewIfNeeded()
     if ((await it.getAttribute('aria-checked')) !== 'true') await it.click()
@@ -269,6 +277,7 @@ try {
     return it.getAttribute('aria-checked')
   }
   const switched = { vim: await turnOn('Vim keys'), numbers: await turnOn('Line numbers'), relative: await turnOn('Relative') }
+  await find('Theme')
   await h.locator('[data-theme-tile="dark"]').first().scrollIntoViewIfNeeded(); await h.locator('[data-theme-tile="dark"]').first().click(); await wait(500)
   check('Settings: Vim keys, line numbers and Relative turned on by their switches', Object.values(switched).every((one) => one === 'true'), JSON.stringify(switched))
   if (SHOTS) await shot('settings')
