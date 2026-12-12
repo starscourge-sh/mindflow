@@ -37,7 +37,8 @@ try {
   // stands at the end of the note's words, in sight, never down past the footer.
   const id = await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'the world is on fire' }] }, { type: 'paragraph' }] } }))
   await c.send('capture', id); await h.waitForTimeout(1800)
-  const ED = '.ProseMirror.haligtree-editor'
+  // This note's own editor: on Today's page the day's writing line is an editor of the same kind, and was found first.
+  const ED = `[data-document="${id}"] .ProseMirror.haligtree-editor`
   const lines = () => h.evaluate((sel) => document.querySelector(sel)?.querySelectorAll(':scope > p').length ?? 0, ED)
   const last = h.locator(`${ED} > p`).last()
   const spot = await last.boundingBox()
@@ -54,7 +55,7 @@ try {
   await h.keyboard.press('i'); await h.waitForTimeout(200)
   const pill = await h.evaluate((sel) => {
     const words = document.querySelector(sel)?.getBoundingClientRect()
-    const pill = document.querySelector('.tiptap-word-count')
+    const pill = document.querySelector(sel)?.closest('[data-document]')?.querySelector('.tiptap-word-count')
     const box = pill?.getBoundingClientRect()
     const scroller = document.querySelector(sel)?.closest('.haligtree-editor-content')?.getBoundingClientRect()
     const foot = document.querySelector('[data-note-foot]:not(:empty)')?.getBoundingClientRect()
