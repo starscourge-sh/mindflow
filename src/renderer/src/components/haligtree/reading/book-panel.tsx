@@ -6,7 +6,7 @@ import { heroOpen } from '@/lib/hero'
 import { labelFor } from '@/components/pdf/pdf-labels'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu } from '../row-menu'
-import { num, plural } from '../../../../../main/dates'
+import { num } from '../../../../../main/dates'
 import { BookCover } from './cover'
 import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setPinned, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
@@ -14,6 +14,10 @@ const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateSt
 
 /** A panel row's value, on the line its name sits on. */
 const V = ({ children }: { children: React.ReactNode }): React.JSX.Element => <span className="flex min-h-7 items-center tabular-nums">{children}</span>
+
+/** Where the book stands, said over the panel: its format and length are the table's to say, not this line's too. */
+const standing = (one: Shelved): string =>
+  one.status === 'reading' ? `Reading${one.percent !== null ? ` · ${one.percent}%` : ''}` : one.status === 'want' ? 'Want to Read' : one.status === 'finished' ? 'Finished' : one.fresh ? 'New' : 'On your shelf'
 
 /** What the main button says: where it will open the book. */
 const openWords = (one: Shelved): string => {
@@ -46,7 +50,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
     <aside aria-label="About this book" data-reading-panel={book.src} className="reading-panel">
       <div ref={scroll} className="reading-panel-scroll" key={book.src}>
         <div className="flex items-start justify-between">
-          <p className="reading-kicker">{one.format}{book.pages ? ` · ${plural(book.pages, 'page')}` : ''}</p>
+          <p className="reading-kicker" data-reading-standing>{standing(one)}</p>
           <div className="-mt-1.5 -mr-1.5 flex items-center gap-0.5">
             <Tip label={one.entry.pinned ? 'Take it off the top of your shelf' : 'Pin it to the top of your shelf'}>
               <button type="button" aria-label={one.entry.pinned ? 'Unpin from shelf' : 'Pin to shelf'} aria-pressed={one.entry.pinned} data-reading-pin onClick={() => setPinned(one, !one.entry.pinned)}
@@ -63,13 +67,14 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
             <CloseBeside onClose={onClose} />
           </div>
         </div>
+        {/* The book itself, the one picture on the panel: centred and large enough to read its cover, its name under it. */}
         <RowMenu items={() => menu(book)}>
-          <div ref={menuAt} className="mt-3 w-36">
+          <div ref={menuAt} className="reading-panel-cover">
             <BookCover one={one} progress />
           </div>
         </RowMenu>
-        <h2 className="reading-hero-title !mt-4 !text-[1.5rem]">{one.title}</h2>
-        {book.author ? <p className="reading-hero-by">{book.author}</p> : null}
+        <h2 className="reading-hero-title !mt-5 text-center !text-[1.5rem]">{one.title}</h2>
+        {book.author ? <p className="reading-hero-by text-center">{book.author}</p> : null}
 
         <Button ref={read} data-reading-read className="mt-4 w-full cursor-pointer" onClick={() => heroOpen(read.current, () => openBook(one, finished ? 1 : placeOf(one)))}>{openWords(one)}</Button>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -96,9 +101,10 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
           <PanelRow label="Last read"><V>{when(book.readAt)}</V></PanelRow>
         </Island>
 
+        {/* What you kept from it: a figure of nothing is left out, and with nothing kept at all the line says how to begin. */}
         <Island compact title="Your own words">
-          <PanelRow label="Highlights"><V>{num(book.highlights)}</V></PanelRow>
-          <PanelRow label="Gems"><V>{num(book.gems)}</V></PanelRow>
+          {book.highlights ? <PanelRow label="Highlights"><V>{num(book.highlights)}</V></PanelRow> : null}
+          {book.gems ? <PanelRow label="Gems"><V>{num(book.gems)}</V></PanelRow> : null}
           {!book.highlights && !book.gems ? <p className="px-2 py-2 text-meta text-muted-foreground">Nothing kept from it yet. Select a passage while you read to highlight it.</p> : null}
         </Island>
 

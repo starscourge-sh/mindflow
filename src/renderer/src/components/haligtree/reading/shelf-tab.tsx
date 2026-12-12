@@ -1,6 +1,6 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
-import { ArrowLeft, ArrowRight, ChevronLeft, GalleryHorizontal, LayoutGrid, Library, Pin } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, GalleryHorizontal, LayoutGrid, Library, Pin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { usePdfCover } from '@/components/pdf/pdf-cover'
@@ -155,8 +155,8 @@ function Shelf({ row, hand, chosen, hover, onPick, onHover }: { row: Row; hand: 
     <div data-shelf-row className="relative" style={{ paddingTop: HEAD, paddingBottom: PLANK + 18 }}>
       {row.top && (
         <div className="mb-3 flex items-center gap-1.5 text-heading font-semibold">
-          <Pin className="size-3.5 text-muted-foreground" aria-hidden />
-          {row.entries.some((one) => one.pinned) ? 'Pinned' : 'In hand'}
+          {row.entries.some((one) => one.pinned) ? <Pin className="size-3.5 text-muted-foreground" aria-hidden /> : <BookOpen className="size-3.5 text-muted-foreground" aria-hidden />}
+          {row.entries.some((one) => one.pinned) ? (row.entries.some((one) => !one.pinned) ? 'Pinned and in hand' : 'Pinned') : 'In hand'}
         </div>
       )}
       <div className="relative flex items-end" style={{ gap: GAP, height: SPINE_HIGH }}>
@@ -469,7 +469,9 @@ export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetai
   const live = options.some((one) => one.id === filter) ? filter : 'all'
   const kept = useMemo(() => entries.filter((one) => keeps(live, one)).sort(bySurname), [entries, live])
   const hand = useMemo(() => inHand(kept), [kept])
-  const top = useMemo(() => kept.filter((one) => one.pinned || one.id === hand?.id).sort((a, b) => (a.id === hand?.id ? -1 : b.id === hand?.id ? 1 : bySurname(a, b))), [kept, hand])
+  // The top shelf: what you pinned and every book you are reading, the last one read leaning first. One leaning book alone
+  // on a board the page's width read as a shelf left half moved in; the books in hand belong together.
+  const top = useMemo(() => kept.filter((one) => one.pinned || one.status === 'reading' || one.id === hand?.id).sort((a, b) => (a.id === hand?.id ? -1 : b.id === hand?.id ? 1 : bySurname(a, b))), [kept, hand])
   const rest = useMemo(() => kept.filter((one) => !top.includes(one)), [kept, top])
   const flat = useMemo(() => [...top, ...rest], [top, rest])
   const rows = useMemo(() => (wide ? [...rowsOf(top, wide, hand?.id, 'top', 0, true), ...rowsOf(rest, wide, hand?.id, 'row', top.length)] : []), [top, rest, wide, hand?.id])

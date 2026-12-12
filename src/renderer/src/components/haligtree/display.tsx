@@ -17,6 +17,7 @@ import { dayjs, daysSince, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { ArrowDown, ArrowUp, Check, ChevronDown, LayoutGrid, List as LayoutList } from '@/components/ui/icons'
 import { DROP_LIT } from './sortable'
+import { RowMenu, type RowItem } from './row-menu'
 
 /**
  * Display, the way Todoist and Linear do it: one button on a list that holds
@@ -241,8 +242,12 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
   }
 }
 
-export function Chips({ options, on, pick, className = '', sideways = false, drops }: {
+export function Chips({ options, on, pick, className = '', sideways = false, drops, menuOf, after }: {
   options: readonly Choice[]
+  /** A chip's own right-click menu (a collection's “Delete collection”): none for a chip with nothing to offer. */
+  menuOf?: (id: string) => RowItem[] | null
+  /** Drawn at the row's end, inside it, so it scrolls along with the chips (a "+" that makes another). */
+  after?: ReactNode
   /** Chips a dragged row can be dropped on (sortable.tsx's places), by the place each one is. */
   drops?: Partial<Record<string, string>>
   on: (id: string) => boolean
@@ -264,10 +269,12 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
       className={`relative isolate flex gap-x-1 gap-y-0.5 ${sideways ? row.className : 'flex-wrap'} ${className}`}>
       {single && <Highlight chosen={chosen} travel={spring.moderate} className="rounded-full bg-accent" />}
       <Highlight light={hover.light} className="rounded-full bg-accent/50" />
-      {options.map((option) => (
+      {options.map((option) => {
+        const chip = (
         <Tip key={option.id} label={option.tip ?? ''}>
         <button
           type="button"
+          data-chip={option.id}
           // Named plainly: the label is drawn twice over and letter by letter as it rolls.
           aria-label={!option.count ? option.label : `${option.label} ${num(option.count)}`}
           aria-pressed={on(option.id)}
@@ -282,7 +289,11 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
           {!!option.count && <span data-chip-count className="ml-1 text-muted-foreground tabular-nums"><Rolling text={num(option.count)} /></span>}
         </button>
         </Tip>
-      ))}
+        )
+        const menu = menuOf?.(option.id)
+        return menu ? <RowMenu key={option.id} items={menu}>{chip}</RowMenu> : chip
+      })}
+      {after}
     </div>
   )
 }
