@@ -373,7 +373,7 @@ import "@/assets/styles/_variables.scss"
 import "@/assets/styles/_keyframe-animations.scss"
 import "@/components/haligtree/haligtree-editor.scss"
 import { GripVertical } from '@/components/ui/icons'
-import { BackToTop } from '@/components/haligtree/ui'
+import { BackToTop, edited } from '@/components/haligtree/ui'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { FirstScreen, longDoc } from "@/components/haligtree/first-screen"
 import { gripOn, installBlockCarry } from '@/lib/block-carry'
@@ -2001,6 +2001,8 @@ function Surface({
       window.dispatchEvent(new CustomEvent("haligtree:note-drawing", { detail: false }))
     },
     onUpdate: ({ editor: instance, transaction }) => {
+      // Any change, however made (the toolbar, a menu, a checkbox), makes ⌘Z this note's own, not a notice's.
+      if (transaction.docChanged) edited()
       if (!latest.current) return
       // A note is written only once it is changed. A step that changed nothing itself (a click, a look, a plugin's
       // own note to itself) was followed by the editor's own shape of it alone: a line after a closing picture, table

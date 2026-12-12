@@ -1235,17 +1235,18 @@ const undone = (): void => void window.dispatchEvent(new CustomEvent('haligtree:
 
 export const toast = (text: string, undo?: () => void, tone: ToastTone = 'success', action?: ToastAction, made?: Made, /** How long it stays, unpressed, when not the usual. */ ms?: number): void => {
   beam(tone)
-  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made, ms, note: undo ? noteNow() : null } }))
+  window.dispatchEvent(new CustomEvent('haligtree:toast', { detail: { text, undo, tone, action, made, ms } }))
 }
 
-/** A note as its words stood: the one the keys were in, and its document then (each change makes a new one). */
-type NoteThen = { dom: Element; doc: unknown }
-type EditorDom = Element & { editor?: { state: { doc: unknown } } }
-/** The note the keys are in now, and its words: a notice raised from inside a note (lines made into tasks) is that note's last step. */
-const noteNow = (): NoteThen | null => {
-  const dom = document.activeElement?.closest?.('.ProseMirror') as EditorDom | null | undefined
-  return dom?.editor ? { dom, doc: dom.editor.state.doc } : null
-}
+/**
+ * When a field or a note was last changed, so ⌘Z knows whose undo it is: a notice's, while nothing was changed since it
+ * came up; else the field's own. Every change of a note counts, however it was made (keys, the toolbar, a menu, a
+ * checkbox: the editor tells `edited`), and any key in a field: guessing "changed" when it was not only leaves ⌘Z with
+ * the field, which is the safe way to be wrong. Keys alone missed a toolbar bold, so ⌘Z after one took a note back out of
+ * the Bin instead (12 Dec).
+ */
+let lastEdit = 0
+export const edited = (): void => void (lastEdit = Date.now())
 
 /**
  * News of something done earlier, not by what you just did (a one-time move made as the book opened): said like any
@@ -1789,7 +1790,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
 export let toasters = 0
 
 export function Toaster(): React.JSX.Element | null {
-  const [shown, setShown] = useState<{ text: string; undo?: () => void; tone?: ToastTone; action?: ToastAction; made?: Made; note?: NoteThen | null; key: number } | null>(null)
+  const [shown, setShown] = useState<{ text: string; undo?: () => void; tone?: ToastTone; action?: ToastAction; made?: Made; key: number } | null>(null)
   const shownNow = useRef(shown)
   shownNow.current = shown
   // The steps ⌘Z holds besides the notice's own, oldest first: changes made quietly, and the Undo of each notice a
@@ -2030,28 +2031,34 @@ export function Toaster(): React.JSX.Element | null {
       event.preventDefault()
       undo()
     }
-    // In a note or a field, ⌘Z is always its own: the last change made there, however it was made (keys, the
-    // toolbar, a menu, a checkbox). A notice's Undo is heard there only when the notice is that note's own last step:
-    // raised from inside it (its lines made into tasks) with the note not changed since, so ⌘Z takes back the step and
-    // what it did outside the note (the tasks) together. Otherwise its button, or ⌘Z with nothing being written in.
-    // It used to be the notice's whenever nothing had been typed since it came up, and an edit by the toolbar is not
-    // typing: ⌘Z after a bold took a note back out of the Bin instead (the ADR “undo-puts-back-what-it-took”).
-    const onNoteUndo = (event: KeyboardEvent): void => {
-      const note = shown?.note
-      if (!note || !back || back.key !== shown.key || !event.metaKey || event.key !== 'z' || event.shiftKey || event.altKey) return
-      const dom = document.activeElement?.closest?.('.ProseMirror') as EditorDom | null | undefined
-      if (dom !== note.dom || dom?.editor?.state.doc !== note.doc) return
+    // In a note or a field, ⌘Z is the notice's while nothing was changed there since it came up (quick capture's field
+    // always has the keys: ⌘Z after ⌫ on its list brings the rows back); once anything was, it is the field's own.
+    const onWritingUndo = (event: KeyboardEvent): void => {
+      if (!back || !event.metaKey || event.key !== 'z' || event.shiftKey || event.altKey) return
+      if (focus() === null || lastEdit > back.key) return
       event.preventDefault()
       event.stopPropagation()
       undo()
     }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('keydown', onNoteUndo, true)
+    window.addEventListener('keydown', onWritingUndo, true)
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('keydown', onNoteUndo, true)
+      window.removeEventListener('keydown', onWritingUndo, true)
     }
   }, [shown, held])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (['Meta', 'Shift', 'Alt', 'Control'].includes(event.key) || (event.metaKey && event.key.toLowerCase() === 'z')) return
+      if (focus() !== null) edited()
+    }
+    window.addEventListener('keydown', onKey, true)
+    for (const kind of ['input', 'paste', 'drop']) window.addEventListener(kind, edited, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      for (const kind of ['input', 'paste', 'drop']) window.removeEventListener(kind, edited, true)
+    }
+  }, [])
   const lane = useRef<HTMLDivElement>(null)
   const trouble = useSaveTrouble()
   const left = useRecordingsLeft()
