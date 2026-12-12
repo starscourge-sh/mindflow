@@ -650,8 +650,11 @@ export function BlockMenu({
           // What it ran asks for words ("Edit formula…", "Edit link"): that field keeps the keys (quietClose hands it the focus).
           // The editor's focus lands a frame later, so asked for here it took the keys back from the field.
           if (document.querySelector("[data-ask], [data-name-in-place], [data-sure], [data-link-editor]")) return
-          // Closed without an action (Escape, a click away): back to the note.
-          if (!document.activeElement || document.activeElement === document.body) editor.commands.focus()
+          // Closed without an action (Escape, a click away): back to the note. On Escape the keys are still on the menu's
+          // own search field as it goes, so that counts as nowhere: left there, they went nowhere once it was gone, and
+          // ⌫ on the block the grip had picked did nothing (together-actions, 12 Dec).
+          const at = document.activeElement
+          if (!at || at === document.body || at.closest(".tiptap-block-menu")) editor.commands.focus()
         }}
       >
         <input
