@@ -56,7 +56,10 @@ export function reindent(
     for (let i = 0; i < row.length; i++) {
       const ch = row[i]
       if (mode === "block") {
-        if (row.startsWith("*/", i)) (mode = "code"), (i += 1)
+        if (row.startsWith("*/", i)) {
+          mode = "code"
+          i += 1
+        }
         continue
       }
       if (mode !== "code") {
