@@ -17,6 +17,7 @@ import closedEmpty from '@/assets/folders/closed-empty.png'
 import openFull from '@/assets/folders/open-full.png'
 import openEmpty from '@/assets/folders/open-empty.png'
 import { saveImage } from '@/extensions/image-drop'
+import { pickFiles } from '@/lib/pick-files'
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -1187,15 +1188,11 @@ export function IconChoice({ group, onPick, onColor }: { group: Pick<GroupView, 
         </PanelRow>
         {/* A picture of your own, as Notion lets you: a GIF keeps moving. */}
         <PanelRow label="Picture">
-          <label data-folder-upload className={cn(PANEL_FIELD, 'cursor-pointer justify-start py-1 text-foreground hover:bg-accent/50')}>
+          <button type="button" data-folder-upload className={cn(PANEL_FIELD, 'cursor-pointer justify-start py-1 text-foreground hover:bg-accent/50')}
+            onClick={() => void pickFiles({ title: 'Choose a picture for its icon', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif' })
+              .then(([file]) => file && saveImage(file).then(onPick, () => chime('nope')))}>
             <ImagePlus aria-hidden className="size-4 shrink-0 text-(--mf-muted-strong)" />Upload a PNG, JPG, GIF or SVG
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif" className="sr-only"
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0]
-                event.currentTarget.value = ''
-                if (file) void saveImage(file).then(onPick, () => chime('nope'))
-              }} />
-          </label>
+          </button>
         </PanelRow>
         {onColor && (
           <PanelRow label="Colour">

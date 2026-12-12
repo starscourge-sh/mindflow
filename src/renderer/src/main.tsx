@@ -40,8 +40,12 @@ window.EXCALIDRAW_ASSET_PATH = window.location.protocol === 'file:' ? 'haligtree
 // Nothing else here asks for it. If Electron ever implements the flow, delete
 // this and the modern path comes back.
 delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker
+// And that plain input opens the Mac's own sheet through main, as every picker in the app does (lib/pick-files.ts):
+// the browser's own went unheard there, and quick capture put itself away behind it.
+routeFileInputs()
 
 import * as React from 'react'
+import { routeFileInputs } from './lib/pick-files'
 import { Component, StrictMode, type ReactNode } from 'react'
 import { applyTheme, currentTheme } from './lib/theme'
 import { TitleTips } from './components/ui/title-tips'

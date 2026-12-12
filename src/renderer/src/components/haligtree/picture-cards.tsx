@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
+import { pickFiles } from '@/lib/pick-files'
 import { call, useLive } from '@/lib/haligtree'
 import { glideWay, still } from '@/lib/motion'
 import { pictureIn } from '@/lib/answer-picture'
@@ -146,7 +147,6 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
   const [editing, setEditing] = useState<{ index: number; text: string } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [seeing, setSeeing] = useState(0)
-  const file = useRef<HTMLInputElement>(null)
   const sources = useLive(() => call<{ src: string; title: string; id: string | null }[]>('cards:picture:sources'), null as { src: string; title: string; id: string | null }[] | null)
   const size = useSize(picture?.src ?? '')
   const board = useRef<HTMLDivElement>(null)
@@ -660,8 +660,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
           className="grid gap-3 rounded-[4px] border border-dashed border-foreground/20 px-4 py-4">
           {/* The first thing to do, first: a real button, then the other ways in, said beside it. */}
           <span className="flex flex-wrap items-center gap-3 text-control text-(--mf-muted-strong)">
-            <input ref={file} type="file" accept="image/*" data-picture-file className="sr-only" tabIndex={-1} onChange={(event) => fromFile(event.target.files?.[0] ?? null)} />
-            <Button size="sm" className="h-8 cursor-pointer gap-1.5 px-3" data-picture-choose onClick={() => (chime('open'), file.current?.click())}><ImagePlus className="size-4" />Choose a picture…</Button>
+            <Button size="sm" className="h-8 cursor-pointer gap-1.5 px-3" data-picture-choose onClick={() => (chime('open'), void pickFiles({ title: 'Choose a picture to make cards from', accept: 'image/*' }).then(([one]) => fromFile(one ?? null)))}><ImagePlus className="size-4" />Choose a picture…</Button>
             <span>or drop one on this box, or paste one with <Kbd>⌘V</Kbd></span>
           </span>
           {/* Snips from a book (they keep its title and page) and pictures already in notes. */}

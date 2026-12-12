@@ -6,6 +6,7 @@ import { Selection } from '@tiptap/pm/state'
 import { isValidYoutubeUrl } from '@tiptap/extension-youtube'
 
 import { saveAttachment } from '@/extensions/image-drop'
+import { pickFiles } from '@/lib/pick-files'
 import { MicIcon, recordInto } from '@/components/haligtree/voice-note'
 import { recordMeeting } from '@/lib/meeting'
 import { talkInto } from '@/components/haligtree/talk'
@@ -40,29 +41,24 @@ import { AlignJustifyIcon } from '@/components/tiptap-icons/align-justify-icon'
 
 /**
  * A file picked and attached where the cursor is: a PDF shows its pages, any
- * other file its card. The browser's own picker rather than a dialog through
- * the main process: it hands back a `File`, which is what the store takes.
+ * other file its card. Picked in the Mac's own sheet on this window, through
+ * main: the browser's picker went unheard there, and from quick capture the
+ * box put itself away behind it, so the file landed nowhere (12 Dec).
  */
-function attachFile(editor: Editor, accept?: string): void {
-  const input = document.createElement('input')
-  input.type = 'file'
-  if (accept) input.accept = accept
-  input.onchange = async () => {
-    const file = input.files?.[0]
-    if (!file) return
-    try {
-      editor
-        .chain()
-        .focus()
-        .setAttachment(await saveAttachment(file))
-        .run()
-    } catch (cause) {
-      console.error(cause)
-      const why = cause instanceof Error && cause.message ? cause.message : 'it could not be saved'
-      said(`Not attached: ${why[0].toLowerCase()}${why.slice(1)}`, false)
-    }
+async function attachFile(editor: Editor, pdf = false): Promise<void> {
+  const [file] = await pickFiles(pdf ? { title: 'Add a PDF', accept: 'application/pdf,.pdf' } : { title: 'Attach a file' })
+  if (!file) return
+  try {
+    editor
+      .chain()
+      .focus()
+      .setAttachment(await saveAttachment(file))
+      .run()
+  } catch (cause) {
+    console.error(cause)
+    const why = cause instanceof Error && cause.message ? cause.message : 'it could not be saved'
+    said(`Not attached: ${why[0].toLowerCase()}${why.slice(1)}`, false)
   }
-  input.click()
 }
 
 /**
@@ -414,7 +410,7 @@ const everyItem: SlashItem[] = [
     keywords: ['attachment', 'upload'],
     hint: 'attach',
     icon: <Paperclip />,
-    run: (editor) => attachFile(editor)
+    run: (editor) => void attachFile(editor)
   },
   {
     title: 'Voice note',
@@ -446,7 +442,7 @@ const everyItem: SlashItem[] = [
     keywords: ['document', 'book', 'paper', 'reader'],
     hint: 'its pages in the note',
     icon: <FileText />,
-    run: (editor) => attachFile(editor, 'application/pdf,.pdf')
+    run: (editor) => void attachFile(editor, true)
   },
   {
     title: 'Drawing',

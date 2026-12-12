@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@/components/tiptap-ui-primitive/popover"
 import { saveImage, saveLinkedImage } from "@/extensions/image-drop"
+import { pickFiles } from "@/lib/pick-files"
 import { Orb } from "@/components/haligtree/orb"
 
 type Tab = "add" | "link"
@@ -130,20 +131,16 @@ export function ImagePlaceholderView({ editor, node, getPos }: NodeViewProps) {
           </div>
 
           {tab === "add" ? (
-            <label
+            <button
+              type="button"
               className="tiptap-image-dropzone"
+              onClick={() => void pickFiles({ title: "Choose a picture", accept: "image/*" }).then(pick)}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault()
                 void pick(event.dataTransfer.files)
               }}
             >
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(event) => void pick(event.target.files)}
-              />
               <span className="tiptap-image-dropzone-title">
                 <ImagePlusIcon />
                 {busy ? "Adding…" : "Upload image"}
@@ -151,7 +148,7 @@ export function ImagePlaceholderView({ editor, node, getPos }: NodeViewProps) {
               <span className="tiptap-image-dropzone-hint">
                 Or drag and drop here
               </span>
-            </label>
+            </button>
           ) : (
             <form
               className="tiptap-image-link"

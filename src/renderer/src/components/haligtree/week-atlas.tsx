@@ -1,8 +1,8 @@
-import { useRef } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 
 import { haligtree } from '@/lib/haligtree'
 import { host } from '@/lib/host'
+import { pickFiles } from '@/lib/pick-files'
 import { chime } from '@/lib/sound'
 import { refuse, toast } from './ui'
 import './week-atlas.css'
@@ -65,7 +65,6 @@ export function WeekAtlas({ monday, atlas, save }: { monday: string; atlas: Atla
 }
 
 function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday: string; day: Day; onChange: (patch: Day) => void }): React.JSX.Element {
-  const file = useRef<HTMLInputElement>(null)
   const take = async (picked: File | null | undefined): Promise<void> => {
     if (!picked || !picked.type.startsWith('image/')) return
     const src = await host().saveImage?.(picked.type, new Uint8Array(await picked.arrayBuffer())).catch(() => null)
@@ -78,7 +77,7 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
       <span data-atlas-date><b>{number}</b> {weekday}</span>
       {/* A picture can come off again, the way a card's does (context-field.tsx), with Undo (the owner, 5 Dec: "why cant i remove an image"). */}
       <span className="mf-over-host relative block">
-        <button type="button" data-atlas-picture aria-label={day.picture ? 'Change the picture' : 'Add a picture'} onClick={() => file.current?.click()}>
+        <button type="button" data-atlas-picture aria-label={day.picture ? 'Change the picture' : 'Add a picture'} onClick={() => void pickFiles({ title: `Choose a picture for ${weekday}`, accept: 'image/*' }).then(([one]) => take(one))}>
           {day.picture ? <img src={day.picture} alt="" draggable={false} /> : <ImagePlus className="size-4" />}
         </button>
         {day.picture && (
@@ -94,7 +93,6 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
           </button>
         )}
       </span>
-      <input ref={file} type="file" accept="image/*" hidden onChange={(event) => void take(event.target.files?.[0])} />
       <input data-atlas-name aria-label={`${weekday}'s name`} defaultValue={day.name ?? ''} placeholder="Name"
         onBlur={(event) => event.target.value.trim() !== (day.name ?? '') && onChange({ name: event.target.value.trim() || undefined })} />
       <textarea data-atlas-words aria-label={`${weekday}'s lines`} defaultValue={day.words ?? ''} placeholder="What the day found"

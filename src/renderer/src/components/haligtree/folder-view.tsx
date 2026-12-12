@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
+import { pickFiles } from '@/lib/pick-files'
 import { quietly, sayNow } from './ui'
 import { ChevronRight, ListTodo, PenLine, FileText, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
 import { OnceHint } from './page-hint'
@@ -226,7 +227,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
     {project && <Act group="folder" icon={ListTodo} label={project.label} tip={project.hint} onSelect={project.run} />}
     {/* Also here, not only as the quiet button seen while the folder's name is pointed at (the owner, 6 Dec, looking in
         this menu: "wherent there a feature to give a folder a notion style banner?"). */}
-    <Act group="folder" icon={ImagePlus} label={folder.cover ? 'Change the cover…' : 'Add a cover…'} tip="A picture across the top of this folder, as a Notion page has" onSelect={() => pickCover(folder)} />
+    <Act group="folder" icon={ImagePlus} label={folder.cover ? 'Change the cover…' : 'Add a cover…'} tip="A picture across the top of this folder, as a Notion page has" onSelect={() => void pickCover(folder)} />
   </>
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
@@ -335,36 +336,15 @@ function setCover(folder: Folder, src: string | null): void {
   sayNow(folders.set(folder.id, { cover: src }), src ? `${folder.name} has a cover` : `Took ${folder.name}'s cover away`, () => void folders.set(folder.id, { cover: was }))
 }
 
-/** The Mac's file sheet from a menu line, for the same cover the head's button sets. */
-function pickCover(folder: Folder): void {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/png,image/jpeg,image/gif,image/webp,image/avif'
-  input.dataset.folderCoverPick = ''
-  input.style.display = 'none'
-  input.onchange = () => {
-    const file = input.files?.[0]
-    input.remove()
-    if (file) void saveImage(file).then((src) => src && setCover(folder, src), () => chime('nope'))
-  }
-  input.oncancel = () => input.remove()
-  document.body.append(input)
-  input.click()
+/** The Mac's file sheet, for a folder's cover: from a menu line and from the head's own button (CoverPick). */
+async function pickCover(folder: Folder): Promise<void> {
+  const [file] = await pickFiles({ title: `Choose a cover for ${folder.name}`, accept: 'image/png,image/jpeg,image/gif,image/webp,image/avif' })
+  if (file) void saveImage(file).then((src) => src && setCover(folder, src), () => chime('nope'))
 }
 
-/** The folder icon's own upload (kept-groups.tsx `IconChoice`): the Mac's file sheet, the picture kept as a page's is. */
-function CoverPick({ folder, children, 'aria-label': named, ...rest }: { folder: Folder; children: React.ReactNode } & React.LabelHTMLAttributes<HTMLLabelElement> & { ref?: React.Ref<HTMLLabelElement> } & Record<`data-${string}`, string>): React.JSX.Element {
-  return (
-    <label {...rest}>
-      {children}
-      <input type="file" aria-label={named} accept="image/png,image/jpeg,image/gif,image/webp,image/avif" className="sr-only"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          event.currentTarget.value = ''
-          if (file) void saveImage(file).then((src) => src && setCover(folder, src), () => chime('nope'))
-        }} />
-    </label>
-  )
+/** The head's "Add a cover" button: the Mac's file sheet, the picture kept as a page's is. */
+function CoverPick({ folder, children, ...rest }: { folder: Folder; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> } & Record<`data-${string}`, string>): React.JSX.Element {
+  return <button type="button" {...rest} onClick={(event) => (rest.onClick?.(event), void pickCover(folder))}>{children}</button>
 }
 
 /**
