@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom"
 import { useEditorDom } from '@/lib/editor-dom'
 import type { Editor } from "@tiptap/react"
-import type { Transaction } from "@tiptap/pm/state"
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state"
+import { Decoration, DecorationSet } from "@tiptap/pm/view"
+import type { Node as PMNode } from "@tiptap/pm/model"
 import { num } from '../../../../main/dates'
 import { useFormatBarShown } from '@/components/selection/selection-menu'
 import { shown, sizeOf, wordsIn, type Size } from '@/lib/note-size'
@@ -73,6 +75,8 @@ function useSelectionCounts(editor: Editor | null): { words: number; characters:
 
 /** The box: its window is the one opened with nothing named in its address. */
 const BOX = !/[?&](?:view|note|drawing)=/.test(window.location.search)
+/** The pill's place in a note: right after its last block (WordCount). */
+const slotKey = new PluginKey<DecorationSet>("countSlot")
 /** A short note needs no count: it shows from this many words, in the box and on a page. */
 const BOX_FROM = 40
 
@@ -114,20 +118,40 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     if (!node && told.current) (clearOfFoot(told.current, false), (told.current = null))
   }, [])
   const dom = useEditorDom(editor)
-  // Where it stands outside the box: in the note's own scroller, right after its words and before what comes after them
-  // (the Related footer), stuck to the foot of what shows of the note, never lower than its words' end (the owner, 12
-  // Dec: "the 'nornal chip' should float at the end of the note not at the end of the footer"). Sticky, so it rides
-  // with the scroll itself, never a frame behind it. Holds no room of its own: the room under the words is as it was.
+  // Where it stands outside the box: in the note itself, a place drawn right after its last block (a widget, as the
+  // offer's is: offer-slot.ts), so before the room kept for writing under a short note and before what comes after the
+  // words (the Related footer). Stuck to the foot of what shows of the note, never lower than its words' end (the
+  // owner, 12 Dec: "the 'nornal chip' should float at the end of the note not at the end of the footer"). Placed after
+  // the note's box, a short note's pill stood under that room, 240px below its words. Sticky, so it rides with the
+  // scroll itself, never a frame behind it. Holds no room of its own: the room under the words is as it was.
   const holder = useMemo(() => (BOX ? null : document.createElement("div")), [])
   useLayoutEffect(() => {
-    if (!holder || !dom || !shows) return
-    holder.dataset.countHolder = ""
-    holder.className = "pointer-events-none sticky z-[6] h-0 flex-none"
-    // The pill hangs 6px under the holder, and stands 8px off the foot (and over a docked bar, blur-edge.tsx).
-    holder.style.bottom = "calc(2.125rem + var(--mf-dock-h, 0px))"
-    dom.after(holder)
-    return () => holder.remove()
-  }, [holder, dom, shows])
+    // Kept while the pill could show, not only while it does (as the room is), so it is placed once, not at each
+    // click in and out.
+    if (!holder || !editor || editor.isDestroyed || !room) return
+    // Each placing a wrapper of its own, the one holder moved into it (offer-slot.ts says why). The wrapper sticks: its
+    // box is the note's, so it can ride all the way down a long one.
+    const wrap = (): HTMLElement => {
+      const stick = document.createElement("div")
+      stick.dataset.countHolder = ""
+      stick.contentEditable = "false"
+      // The note's own type is not the pill's: it stays in the app's. Sticky in its style: every block of the note is made
+      // relative (paragraph-node.scss), which outranks a class.
+      stick.className = "pointer-events-none z-[6] h-0 font-sans select-none"
+      stick.style.position = "sticky"
+      // The pill hangs 6px under it, and stands 8px off the foot (and over a docked bar, blur-edge.tsx).
+      stick.style.bottom = "calc(2.125rem + var(--mf-dock-h, 0px))"
+      stick.append(holder)
+      return stick
+    }
+    const place = (doc: PMNode): DecorationSet => DecorationSet.create(doc, [Decoration.widget(doc.content.size, wrap, { side: 2, key: "count-slot", ignoreSelection: true })])
+    editor.registerPlugin(new Plugin<DecorationSet>({
+      key: slotKey,
+      state: { init: (_, state) => place(state.doc), apply: (tr, was) => (tr.docChanged ? place(tr.doc) : was) },
+      props: { decorations: (state) => slotKey.getState(state) },
+    }))
+    return () => void (editor.isDestroyed || editor.unregisterPlugin(slotKey))
+  }, [holder, editor, room])
   const modeNow = useRef(mode)
   modeNow.current = mode
   const again = useRef<() => void>(() => {})
@@ -152,9 +176,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Vim's word on its own pill stays in sight as you write, over the words if they run on under it: the mode is
       // what the keys will do. With no pill drawn round it (Paper, Brutal: plain words), it steps aside as the count does.
       if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) return tell(true)
-      let end = dom.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dom).paddingBottom || "0")
-      // Its own holder, right after the words, is no words.
-      for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount && next !== holder) end = Math.max(end, next.getBoundingClientRect().bottom)
+      // The words end where the pill's own place begins (an offer drawn under them counts as words): never the note's
+      // box, which keeps room for writing under a short note's last line.
+      const place = holder?.parentElement
+      let end = place?.isConnected ? (place.previousElementSibling ?? place).getBoundingClientRect().bottom : dom.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dom).paddingBottom || "0")
+      for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount) end = Math.max(end, next.getBoundingClientRect().bottom)
       if (end > at.top - 4) return tell(false)
       // Past the last line, nothing else drawn there either (Related cards under a note): whatever sits under its
       // two ends and middle must be bare page. Only here is the page asked what is under a point.

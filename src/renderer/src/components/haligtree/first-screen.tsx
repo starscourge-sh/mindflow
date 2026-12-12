@@ -156,7 +156,8 @@ export function keepScreen(id: string, view: EditorView, scroller: HTMLElement):
     const box = one.getBoundingClientRect()
     if (box.bottom < edge.top - 40) continue
     if (box.top > edge.bottom + edge.height) break
-    if (one.hasAttribute("data-long-end")) continue
+    // Nor the word count's place, stuck to the pane's foot (word-count.tsx): no words of the note.
+    if (one.hasAttribute("data-long-end") || one.hasAttribute("data-count-holder")) continue
     let index = -1
     if (!one.classList.contains("ProseMirror-widget")) {
       try {

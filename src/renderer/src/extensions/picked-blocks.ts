@@ -322,7 +322,9 @@ function press(event: PointerEvent): void {
   // Beside the words, never on them: a press in the words is the words' own (a caret, a text selection); and under
   // the last line is the note's end (lib/press-under.ts).
   if (event.clientX >= column.left - 2 && event.clientX <= column.right + 2) return
-  if (event.clientY > (view.dom.lastElementChild?.getBoundingClientRect().bottom ?? Infinity)) return
+  // The word count's place after the last line (word-count.tsx) sticks to the pane's foot in a long note: not the end.
+  const last = view.dom.lastElementChild
+  if (event.clientY > ((last?.hasAttribute("data-count-holder") ? last.previousElementSibling : last)?.getBoundingClientRect().bottom ?? Infinity)) return
   const scroller = (view.dom.closest(".haligtree-editor-content") as HTMLElement | null) ?? view.dom
   // No caret moved and no words picked by the press itself: the box, or a click, decides.
   event.preventDefault()

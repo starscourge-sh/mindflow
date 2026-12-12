@@ -54,7 +54,8 @@ try {
   check('Vim on: j and ↓ from a short note\'s last line step into the numbered room, 3j to its last number and no further', before === 2 && one === 3 && two === 4 && all === 5, `${before} → j ${one} → ↓ ${two} → 3j ${all}`)
   await h.keyboard.press('i'); await h.waitForTimeout(200)
   const pill = await h.evaluate((sel) => {
-    const words = document.querySelector(sel)?.getBoundingClientRect()
+    // The words end at the note's last block, not its box: a short note's box keeps room for writing under it.
+    const words = [...(document.querySelector(sel)?.children ?? [])].filter((one) => !one.classList.contains('ProseMirror-widget')).at(-1)?.getBoundingClientRect()
     const pill = document.querySelector(sel)?.closest('[data-document]')?.querySelector('.tiptap-word-count')
     const box = pill?.getBoundingClientRect()
     const scroller = document.querySelector(sel)?.closest('.haligtree-editor-content')?.getBoundingClientRect()
