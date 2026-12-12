@@ -48,6 +48,14 @@ try {
   check('an area from the camera lands in the empty box', await waitFor(async () => (await pictures()) === 1), `${await pictures()} pictures; notices: ${await notices(page)}`)
   await camera('screen')
   check('the whole screen lands after it', await waitFor(async () => (await pictures()) === 2), `${await pictures()} pictures`)
+  // In the order taken, the area first (the owner, 7 Dec: "you are always adding backwards").
+  const order = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.querySelector('.tiptap.ProseMirror'), NodeFilter.SHOW_TEXT)
+    const found = []
+    for (let one = walk.nextNode(); one; one = walk.nextNode()) { const said = /^(Area|Screen),/.exec(one.textContent.trim()); if (said) found.push(said[1]) }
+    return found
+  })
+  check('the two pictures sit in the order they were taken, the area first', order[0] === 'Area' && order[1] === 'Screen', order.join(' then '))
   check('nothing says “Open a note first”', !(await notices(page)).includes('Open a note'), await notices(page))
   await shot('two-shots')
   // Put away and opened again, as a person does many times a day: still works (the draft keeps the two).
@@ -77,6 +85,7 @@ try {
   const said = () => Promise.all([notices(page), notices(h)]).then((all) => all.join(' | '))
   check('Stop says “1 copy kept in “Copied · …”” with Open', await waitFor(async () => (await said()).includes(`1 copy kept in “${on.title}”`) && /Open/.test(await said())), await said())
   const where = (await notices(page)).includes('kept in') ? page : h
+  await shot('stopped', where)
   await where.locator('[data-toast] button', { hasText: /^Open/ }).first().click()
   const home = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.isVisible() ?? false)
   check('Open brings the main window up', await waitFor(home))
@@ -86,8 +95,23 @@ try {
   }, on.title)
   check('on the kept note, its name and the picture in view', await waitFor(opened, 8000))
   await shot('opened', h)
+  // What the owner did next is not known, only that 12 s after "Open" a save left the note with neither (their book,
+  // 08:20:28 opened from quick capture, 08:20:40 saved): the likely next moves, each followed by the same question.
+  const kept = async () => { const now = await body(on.id); return now.includes('"type":"image"') && now.includes('"type":"blockquote"') }
   await h.waitForTimeout(2500)
-  check('the note still holds the picture once open (the owner’s note had lost it)', (await body(on.id)).includes('"type":"image"'), (await body(on.id)).slice(0, 300))
+  check('the note still holds its quote and picture once open (the owner’s note had lost them)', await kept(), (await body(on.id)).slice(0, 300))
+  // ⌘Z, which the notice had offered, pressed in the main window now in front.
+  await h.keyboard.press('Meta+z')
+  await h.waitForTimeout(1500)
+  check('⌘Z in the main window right after Open leaves the quote and picture', await kept(), (await body(on.id)).slice(0, 300))
+  // Back to the box: words typed there, and the box put away.
+  await openBox()
+  await page.click(EDITOR)
+  await page.keyboard.type(' and one more thought')
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await h.waitForTimeout(1500)
+  check('typing in the box and putting it away leaves the kept note as it was', await kept(), (await body(on.id)).slice(0, 300))
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the journey ran to its end', false, error?.stack ?? error)

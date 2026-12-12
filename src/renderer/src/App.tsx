@@ -1632,7 +1632,9 @@ export default function App(): React.JSX.Element {
     // leave no blank line between them.
     // The caret is put back by hand: focus() after the insert left the new picture picked, its bar over the line.
     const line = { type: 'paragraph' }
-    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [line, picture, line] }, { emitUpdate: true }).focus().setTextSelection(editor.state.doc.content.size - 1).run()
+    // The caret to the line after the picture: the end of the new words, not of the empty box's (read before the
+    // chain ran, that end was the title line, so the next shot went in above this one).
+    if (editor.isEmpty) editor.chain().setContent({ type: 'doc', content: [line, picture, line] }, { emitUpdate: true }).focus('end').run()
     else {
       const { $to } = editor.state.selection
       const block = $to.depth ? $to.node(1) : null
