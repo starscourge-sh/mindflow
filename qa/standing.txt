@@ -18,6 +18,7 @@ note-imports
 anki-apkg
 citations
 pdf-reader
+reading-everyday
 web-reader
 wiki-reader
 files-walk

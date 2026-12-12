@@ -1,0 +1,100 @@
+// Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
+// it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
+// finds it there. Nothing is set up by a direct write; the page's own state is only read to check.
+//   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
+//   (qa/run-one.sh out-x reading-everyday)
+import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+
+const { check, done } = checks()
+const SHOTS = process.env.QA_SHOTS
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const c = await sandbox({ width: 1300, height: 860 })
+const { h, close } = c
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `reading-everyday-${name}.png`) })
+// Every wait is capped: a step that never comes fails, it never hangs the run.
+const waitFor = async (test, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await wait(150) } return false }
+const count = (selector) => h.locator(selector).count()
+const onPage = () => count('[data-reading-page]').then((n) => n > 0)
+const tab = (name) => h.locator('[data-chips="reading"] [role="tab"]', { hasText: name })
+
+try {
+  await wait(1500)
+  // 1. In by ⌘K, as a person who does not know where the page lives: "Books", Enter.
+  await h.keyboard.press('Meta+k')
+  await wait(600)
+  await h.keyboard.type('Books', { delay: 40 })
+  await wait(400)
+  await h.keyboard.press('Enter')
+  check('⌘K, "Books", Enter opens the Books page', await waitFor(onPage))
+  await wait(800)
+
+  // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.
+  // The field is folded to its magnifier in the line above the page: a person clicks the magnifier, and types.
+  await h.locator('[data-reading-page]').locator('xpath=ancestor::section[1]').locator('[data-list-search]').first().click()
+  await h.keyboard.type('moby', { delay: 50 })
+  check('typing "moby" leaves only Moby-Dick among the covers', await waitFor(async () => {
+    const names = await h.locator('[data-reading-book]').allTextContents()
+    return names.length === 1 && names[0].includes('Moby-Dick')
+  }), JSON.stringify(await h.locator('[data-reading-book]').allTextContents()))
+  const moby = await h.locator('[data-reading-book]').first().getAttribute('data-reading-book')
+  await shot('found')
+
+  // 3. Picks it: its details open beside the covers, the one button says where it will open.
+  await h.locator(`[data-reading-book="${moby}"]`).click()
+  check('pressing the cover opens its details', await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1)))
+  const read = h.locator('[data-reading-read]')
+  check('the details offer to continue where they left off', /Continue at p\./.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
+  await wait(400)
+  await shot('details')
+
+  // 4. Opens it: the app's own reader comes up on that book.
+  await read.click()
+  check('"Continue" opens the reader', await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader-bar')), 15000))
+  await wait(800)
+
+  // 5. Comes back with ⌘[: the Books page, on All, as it was left.
+  await h.keyboard.press('Meta+[')
+  check('Back returns to the Books page', await waitFor(onPage))
+  check('on the tab it was left on', await waitFor(() => tab('All').getAttribute('aria-selected').then((v) => v === 'true')))
+  // The search is let go of, as a person would: Esc in the field, else the field emptied.
+  const field = h.getByLabel('Find by title or author')
+  if (((await field.inputValue().catch(() => '')) ?? '') !== '') { await field.click(); await h.keyboard.press('Escape') }
+  check('with the search gone every book is back', await waitFor(() => count('[data-reading-book]').then((n) => n > 1)))
+
+  // 6. Makes a collection where the collections are: the "+" at the end of the chips, a name, Enter.
+  await h.locator('[data-reading-filters] [data-reading-new-collection]').click()
+  check('the "+" opens a field for the name, in the row', await waitFor(() => count('[data-reading-naming] input').then((n) => n === 1)))
+  await h.keyboard.type('Sea stories', { delay: 40 })
+  await h.keyboard.press('Enter')
+  const chip = h.locator('[data-reading-filters] button[data-chip^="c:"]', { hasText: 'Sea stories' })
+  check('the new collection stands in the row, chosen', await waitFor(() => chip.getAttribute('aria-pressed').then((v) => v === 'true').catch(() => false)))
+  check('an empty collection says so, and how to fill it', await waitFor(() => count('[data-reading-empty-collection]').then((n) => n === 1)))
+  await wait(500)
+  await shot('empty-collection')
+
+  // 7. Fills it the way the empty page says: back to all books, right-click Moby-Dick, "Add to collection", its name.
+  await h.getByRole('button', { name: 'Choose from all books' }).click()
+  await waitFor(() => count(`[data-reading-book="${moby}"]`).then((n) => n === 1))
+  await h.locator(`[data-reading-book="${moby}"]`).click({ button: 'right' })
+  await h.getByRole('menuitem', { name: 'Add to collection' }).hover()
+  const line = h.getByRole('menuitem', { name: 'Sea stories' })
+  check('its right-click menu offers the new collection', await waitFor(() => line.count().then((n) => n === 1)))
+  await line.click()
+  await wait(500)
+  await chip.click()
+  check('the collection now holds Moby-Dick and nothing else', await waitFor(async () => {
+    const names = await h.locator('[data-reading-book]').allTextContents()
+    return names.length === 1 && names[0].includes('Moby-Dick')
+  }))
+  await wait(500)
+  await shot('collection')
+} catch (error) {
+  check('the journey ran to its end', false, String(error?.message ?? error).slice(0, 300))
+} finally {
+  await close()
+}
+done()

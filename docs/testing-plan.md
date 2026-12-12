@@ -21,7 +21,7 @@ And fixes left nothing behind: of 77 real fixes read by hand, 4 (5%) are still g
 
 `qa/gate.sh` runs three parts in one batch, each printing its time:
 
-1. **The standing set** (`qa/standing.txt`, 44 journeys) on the sandbox, as before.
+1. **The standing set** (`qa/standing.txt`, 45 journeys) on the sandbox, as before.
 2. **The owner setup** (`qa/standing-owner.txt`, 8 journeys): `qa/run-one.sh <probe>+owner`.
    - Data: a copy of the book master (`qa/local.noindex/book-master`, the owner's books, databases only), which opens
      on Garden of Loose Ends. Its settings table comes with it (page width, start page, sounds and the rest).
