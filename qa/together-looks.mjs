@@ -22,8 +22,10 @@
 //
 // After EVERY step the same look (`look`):
 //   - nothing drawn over the note's words: line numbers, the grip, margin notes and source, the form head, the
-//     furniture, the property strip, the contents rail, the dictionary entry, the count and Vim's word (boxes compared
-//     with what shows of the words' own boxes; in the quiet room, what the page keeps under the room's sheet is noted)
+//     furniture, the property strip, the contents rail, the dictionary entry (boxes compared with what shows of the
+//     words' own boxes; in the quiet room, what the page keeps under the room's sheet is noted)
+//   - the controls floating at the pane's foot on pills of their own (Vim's chip, the count, “Top”, “New”) may cover
+//     words scrolling under them, as the capture bar does, but never the line being written on or the word just typed
 //   - the form's “subject :” over the title it names, with the note at its top
 //   - with Vim on, its word says Insert while typing, in sight on its chip at the end of the note
 //   - the words inside the page and the window, none cut off on the right
@@ -180,9 +182,6 @@ const geometry = () => h.evaluate((ED) => {
   const boxOf = (r) => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) })
   // The words: every text in the note on the screen, outside what scrolls sideways on purpose (code, tables).
   const words = []
-  // Under the band Vim's chip sits on (word-count.tsx, [data-count-band]), the page's own colour across the column,
-  // the words are covered: only what shows above it counts.
-  const bands = [...pane.querySelectorAll('[data-count-band]')].filter((el) => shown(el) && Number(getComputedStyle(el).opacity) > 0.9).map((el) => el.getBoundingClientRect())
   const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
   for (let node; (node = walker.nextNode());) {
     if (!node.textContent.trim()) continue
@@ -192,15 +191,8 @@ const geometry = () => h.evaluate((ED) => {
     range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (r.width < 2 || r.bottom < view.t || r.top > view.b) continue
-      // Only what shows: a line half scrolled out of the page is cut at the page's edge, and a line under Vim's band
-      // keeps only what shows above and below it.
-      const covered = bands.find((band) => band.left <= r.left + 1 && band.right >= r.right - 1 && band.top < r.bottom && band.bottom > r.top)
-      const t = Math.max(r.top, view.t), b = Math.min(r.bottom, view.b)
-      const parts = covered ? [[t, Math.min(b, covered.top)], [Math.max(t, covered.bottom), b]] : [[t, b]]
-      for (const [top, bottom] of parts) {
-        if (bottom - top < 2) continue
-        words.push({ ...boxOf(r), t: Math.round(top), b: Math.round(bottom), text: node.textContent.trim().slice(0, 24) })
-      }
+      // Only what shows: a line half scrolled out of the page is cut at the page's edge.
+      words.push({ ...boxOf(r), t: Math.round(Math.max(r.top, view.t)), b: Math.round(Math.min(r.bottom, view.b)), text: node.textContent.trim().slice(0, 24) })
     }
   }
   // Everything the page draws beside the words.
@@ -226,8 +218,9 @@ const geometry = () => h.evaluate((ED) => {
     'property strip': '[data-property-strip]',
     'contents rail': '.tiptap-toc',
     'dictionary entry': '[data-dictionary-entry]',
-    'count or Vim pill': '.tiptap-word-count',
   }
+  // Not here: the controls floating at the pane's foot on pills of their own (Vim's chip, the count, “Top”, “New”).
+  // Words scroll under them as under the capture bar; the line being written on never may (caretClear).
   for (const [kind, sel] of Object.entries(kinds)) for (const el of pane.querySelectorAll(sel)) add(kind, el)
   for (const el of document.querySelectorAll('.tiptap-drag-handle')) if (pane.contains(el) || el.closest('body')) add('grip', el)
   // Overlaps: an ornament's box over a word's by more than 2 px each way. A box that holds the words (the form head
@@ -278,18 +271,65 @@ const geometry = () => h.evaluate((ED) => {
     const chip = at?.closest('.tiptap-word-count')
     return at ? { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9 } : null
   })()
-  // The band under Vim's chip is the page's own colour, as painted round it: never a darker or lighter slab.
-  const tint = (() => {
-    const band = [...pane.querySelectorAll('[data-count-band]')].find((el) => shown(el) && Number(getComputedStyle(el).opacity) > 0.9)
-    if (!band) return null
-    let page = ''
-    for (let at = band.parentElement; at && !page; at = at.parentElement) {
-      const colour = getComputedStyle(at).backgroundColor
-      if (!/^(transparent|rgba\(.*,\s*0\))$/.test(colour)) page = colour
+  return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+}, ED)
+
+/**
+ * The line being written on and the word just typed (“zebra”), against the controls floating at the pane's foot on
+ * pills of their own: Vim's chip and the count (word-count.tsx), “Top” (ui.tsx), “New” (home.tsx). Words scrolling by
+ * may pass under those; the line under the caret never may (the editor keeps the caret clear of them).
+ */
+const caretClear = () => h.evaluate((ED) => {
+  const ed = document.querySelector(ED)
+  const sel = getSelection()
+  if (!ed || !sel?.rangeCount || !ed.contains(sel.anchorNode)) return { line: null, hits: [], why: 'no caret in the note' }
+  const shown = (el) => {
+    let alpha = 1
+    for (let at = el; at && at !== document.body; at = at.parentElement) {
+      const cs = getComputedStyle(at)
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false
+      alpha *= Number(cs.opacity)
     }
-    return { band: getComputedStyle(band).backgroundColor, page }
-  })()
-  return { tint, words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+    return alpha > 0.1
+  }
+  const boxOf = (r) => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) })
+  const block = [...ed.children].find((one) => one.contains(sel.anchorNode))
+  // The word just typed: the last “zebra” in the caret's block.
+  const word = []
+  const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  let last = null
+  for (let node; (node = walk.nextNode());) if (node.textContent.includes('zebra')) last = node
+  if (last) {
+    const range = document.createRange()
+    const at = last.textContent.lastIndexOf('zebra')
+    range.setStart(last, at); range.setEnd(last, at + 5)
+    word.push(...[...range.getClientRects()].filter((r) => r.width > 1).map(boxOf))
+  }
+  // The caret's line: every piece of the block's text on the caret's row (or the word's, the caret just after it).
+  const caret = sel.getRangeAt(0).getClientRects()[0] ?? word.at(-1)
+  if (!caret) return { line: null, hits: [], why: 'no caret box' }
+  const mid = ('top' in caret ? (caret.top + caret.bottom) : (caret.t + caret.b)) / 2
+  const all = document.createRange()
+  all.selectNodeContents(block)
+  const row = [...all.getClientRects()].filter((r) => r.width > 1 && r.top <= mid && r.bottom >= mid)
+  const line = row.length ? { l: Math.round(Math.min(...row.map((r) => r.left))), r: Math.round(Math.max(...row.map((r) => r.right))), t: Math.round(Math.min(...row.map((r) => r.top))), b: Math.round(Math.max(...row.map((r) => r.bottom))) } : null
+  const pane = ed.closest('[data-open]') ?? document
+  const floats = [
+    ...[...pane.querySelectorAll('.tiptap-word-count')].map((el) => ['Vim chip or count', el]),
+    ...[...document.querySelectorAll('[data-back-to-top] button')].map((el) => ['Top', el]),
+    ...[...document.querySelectorAll('div[data-new-float]:not(:root) > *')].map((el) => ['New', el]),
+  ].filter(([, el]) => shown(el))
+  const hits = []
+  for (const [kind, el] of floats) {
+    const f = boxOf(el.getBoundingClientRect())
+    if (f.r - f.l < 1 || f.b - f.t < 1) continue
+    for (const [what, box] of [['the caret line', line], ...word.map((w) => ['the word just typed', w])]) {
+      if (!box) continue
+      const x = Math.min(f.r, box.r) - Math.max(f.l, box.l), y = Math.min(f.b, box.b) - Math.max(f.t, box.t)
+      if (x > 2 && y > 2) hits.push(`${kind} "${(el.textContent ?? '').trim().slice(0, 12)}" ${f.l}-${f.r}x${f.t}-${f.b} over ${what} ${box.l}-${box.r}x${box.t}-${box.b}`)
+    }
+  }
+  return { line, word: word.length, floats: floats.map(([kind]) => kind), hits }
 }, ED)
 
 /** Scrolls the note so `text`'s block is in the middle, at once, and lets it hold still. */
@@ -350,6 +390,8 @@ const look = async (step) => {
       const said = (await geometry()).mode
       check(`${name}: Vim's word says Insert, in sight on its chip, as the words go in`, said?.text === 'Insert' && said.shown, JSON.stringify(said))
     }
+    const clear = await caretClear()
+    check(`${name}: the line being written on and the word just typed stand clear of Vim's chip, the count, “Top” and “New”`, !!clear.line && clear.hits.length === 0, JSON.stringify(clear).slice(0, 400))
     typed = await h.evaluate((ED) => {
       const ed = document.querySelector(ED)
       const last = [...ed.children].filter((one) => one.textContent.includes('The last line')).at(-1)
@@ -367,7 +409,6 @@ const look = async (step) => {
   const bottom = await geometry()
   const over = [...head.over, ...top.over, ...bottom.over]
   const cut = [...head.cut, ...top.cut, ...bottom.cut]
-  for (const one of [top, bottom]) if (one.tint) { check(`${name}: the band under Vim's word is the page's own colour`, one.tint.band === one.tint.page, JSON.stringify(one.tint)); break }
   check(`${name}: nothing drawn over the words`, top.words > 5 && over.length === 0, over.slice(0, 3).join(' | ') || `${top.words} word boxes; beside them ${top.ornaments.join(', ')}`)
   check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
   const says = top.bars.length + (top.rail ? 1 : 0)
