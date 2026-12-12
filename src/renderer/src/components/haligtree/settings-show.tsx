@@ -446,7 +446,7 @@ function RailSample(): React.JSX.Element {
   return (
     <span className="absolute inset-0 grid place-items-center">
       <span className="tiptap-toc mf-page-toc mf-rail mf-toc-sample"><span className="tiptap-toc-list">
-        <TocRail entries={TOC_SAMPLE} active={at} keyed={null} activeRef={lit} rowId={(n) => `toc-sample-${n}`} />
+        <TocRail entries={TOC_SAMPLE} active={at} keyed={null} activeRef={lit} rowId={(n) => `toc-sample-${n}`} scroller={null} />
       </span></span>
     </span>
   )
