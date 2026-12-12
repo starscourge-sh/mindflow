@@ -31,6 +31,12 @@ const key = new PluginKey("lineNumbers")
  * will: whatever is placed beside the numbers (the block handle, haligtree-editor.tsx) is placed again then.
  */
 export const LINES = "mf:lines"
+/**
+ * Said on a note's editor when its page look changed (page-looks.tsx): the Margin look gives the words another left
+ * room without changing the note's width, so the numbers' column is measured again. Measured only on a change of
+ * width, the column kept the margin's room after the margin was put away and stood over the words (the owner, 12 Dec).
+ */
+export const PAGE_LOOK = "mf:page-look"
 
 /** Whether notes show their line numbers, and counted out from the caret's line, for every editor on the page at once (Settings, “Line numbers” and “Relative”). */
 let on = true
@@ -583,8 +589,10 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   if (kept) for (const one of [view.dom, ...watched]) owners.set(one, heard)
   else resized.observe(view.dom, { box: "border-box" })
   const fonts = (): void => void (kinds.clear(), (em = ""), (sized = false), rows.length && schedule())
+  const relook = (): void => void ((sized = false), rows.length && (size(), schedule()))
   document.fonts.addEventListener("loadingdone", fonts)
   view.dom.addEventListener(DRAWN, drawn)
+  view.dom.addEventListener(PAGE_LOOK, relook)
   views.add(view)
   redraw()
 
@@ -607,6 +615,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       relabels.delete(relabel)
       document.fonts.removeEventListener("loadingdone", fonts)
       view.dom.removeEventListener(DRAWN, drawn)
+      view.dom.removeEventListener(PAGE_LOOK, relook)
       views.delete(view)
       before = [0]
       // Made again in its place (the note still says which editor it is: TipTap takes that away only as the note

@@ -286,6 +286,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/caption/i, Type],
   // A note of your own in the page's margin (extensions/margin-notes.ts).
   [/margin note/i, PenLine],
+  // The Margin look: a column down the page's left for those notes (page-looks.tsx).
+  [/^margin$/i, PanelLeft],
   // A recording into words: someone speaking, never the cc of a video's captions.
   [/^transcribe/i, Speech],
   // A recording's words with the times they were said beside them, or not (lib/transcribe.ts).

@@ -8,6 +8,7 @@ import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
 import type { PageWidth } from '@/lib/reading'
 import { MARGIN_ASKED } from '@/extensions/margin-notes'
+import { PAGE_LOOK } from '@/extensions/line-numbers'
 import { toast } from './ui'
 import './page-looks.css'
 
@@ -146,8 +147,12 @@ export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table:
     pane.toggleAttribute('data-look-furniture', looks.furniture)
     if (looks.palette) pane.dataset.lookPalette = looks.palette
     else delete pane.dataset.lookPalette
+    // What stands beside the words and measures them (the line numbers) is told the page changed under it.
+    const told = (): void => pane.querySelectorAll('.tiptap').forEach((one) => one.dispatchEvent(new CustomEvent(PAGE_LOOK)))
+    told()
     return () => {
       for (const name of ['data-look-form', 'data-look-margin', 'data-look-furniture', 'data-look-palette']) pane.removeAttribute(name)
+      told()
     }
   }, [looks.form, looks.margin, looks.furniture, looks.palette])
   return <span ref={mark} hidden />
