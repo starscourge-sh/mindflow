@@ -150,6 +150,7 @@ try {
   check('a Vim user wheeling over an open task: "Subtasks" moves only as the page scrolls, never snaps', !!aim && frames.length > 30 && snaps.length === 0, JSON.stringify({ aim, snaps, first: frames[0], last: frames.at(-1) }))
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   await h.evaluate(() => { localStorage.setItem('vim', 'off'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'off' })) })
+  {
   // An everyday user picks three tasks and right-clicks them: the same menu as one task's (the owner, 12 Dec: "why the
   // inconsistency"), its Priority circles the same five, and High given there makes all three High.
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
@@ -178,6 +179,7 @@ try {
   const levels = (await s.v('tasks')).filter((t) => three.includes(t.id)).map((t) => t.priority)
   check('…and High there makes all three High', levels.length === 3 && levels.every((one) => one === 2), JSON.stringify(levels))
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  }
   // The carried-over card: "Pick a date" opens a small calendar in place, the task stays shut; "Tomorrow" in it moves it.
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   const card = h.locator('[data-task-ask="carried"]').first()
