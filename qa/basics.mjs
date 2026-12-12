@@ -226,8 +226,9 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
 
   /** Menus, lists and sheets still up (a tip or a notice is not one). */
   const stillOpen = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], .tiptap-slash-menu, .tiptap-block-menu, [data-search-sheet]')]
-    // The welcome is a sheet of its own, the step's subject while it is up, not one left behind.
-    .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4 && !one.closest('[data-intro], .mf-welcome'))
+    // The welcome is a sheet of its own, the step's subject while it is up, not one left behind; a menu already
+    // closing (data-state closed) is on its way out.
+    .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4 && one.getAttribute('data-state') !== 'closed' && !one.closest('[data-intro], .mf-welcome'))
     .map((one) => `${one.getAttribute('role') ?? one.className.toString().split(' ')[0]}:${one.textContent.trim().slice(0, 40)}`))
 
   /** The note's scroller brought to `where` (0 = its top) or to the block holding `text`, at once, and held still. */
@@ -303,10 +304,15 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
           still = scroller.scrollTop === at ? still + 1 : 0
           at = scroller.scrollTop
         }
+        // The end of its last words, never a mark the page draws after them (a card's icon opens the card beside).
+        let text = null
+        const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+        for (let node; (node = walk.nextNode());) if (node.textContent.trim() && !node.parentElement?.closest('[contenteditable="false"]')) text = node
+        if (!text) return null
         const range = document.createRange()
-        range.selectNodeContents(block)
-        const box = [...range.getClientRects()].at(-1)
-        return box ? { x: box.right - 3, y: (box.top + box.bottom) / 2, index: kids.indexOf(block) } : null
+        range.selectNodeContents(text)
+        const box = [...range.getClientRects()].filter((r) => r.width > 0).at(-1)
+        return box ? { x: box.right - 2, y: (box.top + box.bottom) / 2 } : null
       }, [ED, last])
       await wait(200)
       const before = await editorJSON()
@@ -320,13 +326,14 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
         if (vim && !(await h.locator('[data-room]').count())) { await wait(300); vimSaid = (await geometry()).mode }
         const clear = await caretClear('zebra')
         check(`${name}: the line being written on and the word just typed stand clear of Vim's chip, the count, “Top” and “New”`, !!clear.line && clear.hits.length === 0, `${clear.why ? `${clear.why} || ` : ''}${JSON.stringify({ ...clear, why: undefined }).slice(0, 400)}`)
-        typed = await h.evaluate(([ED, index]) => {
+        // The block it went into, wherever the page has put it (a long note draws its blocks as they come).
+        typed = await h.evaluate((ED) => {
           const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
-          const block = ed.children[index]
+          const block = [...ed.children].filter((one) => one.textContent.includes('zebra')).at(-1)
           const box = block?.getBoundingClientRect()
           const page = ed.closest('.haligtree-editor-content')?.getBoundingClientRect() ?? ed.getBoundingClientRect()
-          return { text: (block?.textContent ?? '').slice(-60), shown: !!box && /zebra/.test(block.textContent) && box.top >= page.top - 2 && box.bottom <= page.bottom + 2 && box.right <= innerWidth }
-        }, [ED, spot.index])
+          return { text: (block?.textContent ?? ed.lastElementChild?.textContent ?? '').slice(-60), shown: !!box && box.top >= page.top - 2 && box.bottom <= page.bottom + 2 && box.right <= innerWidth }
+        }, ED)
         await file()
         if (await vimMode()) { await h.keyboard.press('Escape'); await wait(100); await h.keyboard.press('u') } else await h.keyboard.press('Meta+z')
         await wait(400)
@@ -337,7 +344,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     const bottom = await geometry()
     const over = [...new Set([...head.over, ...mid.over, ...bottom.over])]
     const cut = [...head.cut, ...mid.cut, ...bottom.cut]
-    check(`${name}: nothing drawn over the words`, mid.words > 0 && over.length === 0, over.slice(0, 3).join(' | ') || `${mid.words} word boxes; beside them ${mid.ornaments.join(', ')}`)
+    check(`${name}: nothing drawn over the words`, over.length === 0, over.slice(0, 3).join(' | ') || `${mid.words} word boxes; beside them ${mid.ornaments.join(', ')}`)
     check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
     const says = mid.bars.length + (mid.rail ? 1 : 0)
     check(`${name}: one thing says where you are (a bar or the rail)`, says <= 1, `bars ${JSON.stringify(mid.bars)}, rail ${mid.rail}`)

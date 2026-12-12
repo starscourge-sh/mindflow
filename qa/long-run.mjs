@@ -439,8 +439,10 @@ chapters['every-slash'] = () => togetherActions(c, { check: chapterCheck, shots:
 // Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Embed a note".
 chapters.organising = async () => {
   await step('a folder in Writing', async () => {
-    await sideRow('Writing').click(); await settle(1200)
-    await h.locator('[data-folder-head] [data-folders-new-page], [data-folders-new-page]').first().click(); await settle(900)
+    // Writing's own menu in the sidebar (its "···", shown when pointed at): Writing itself opens on the page last read.
+    await sideRow('Writing').hover(); await settle(300)
+    await h.locator('[data-side-more="article"]').first().click(); await settle(500)
+    await h.getByRole('menuitem', { name: /^New folder/ }).first().click(); await settle(900)
     await keys('Meta+a'); await write('Birding'); await keys('Enter'); await settle(900)
     const folders = await v('folders')
     see('“New folder”, named, is a folder', folders.some((one) => one.name === 'Birding'), JSON.stringify(folders.map((one) => one.name)))
