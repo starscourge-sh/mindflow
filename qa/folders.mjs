@@ -432,6 +432,24 @@ try {
   const freshTabs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => `${one.textContent?.trim()}${one.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
   check('a folder of gems, opened from Writing\'s Pages, shows its gems, never an empty Pages', !freshTabs.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
 
+  // An everyday user searches a folder's list in a narrow pane (the owner, 12 Dec: "Search in haligtree" ran past the
+  // pane's edge and hid the ⋯): the field opens into the room the icons leave, the ⋯ stays in sight, Esc closes it.
+  await c.size(800, 800)
+  const magnifier = h.locator('label:has(input[aria-label^="Search in"]):visible').first()
+  await magnifier.click(); await wait(500)
+  const fit = await h.evaluate(() => {
+    const label = document.activeElement?.closest('label')
+    const header = label?.closest('header')?.getBoundingClientRect()
+    const more = label?.closest('header')?.querySelector('[data-list-more] button, [data-list-more]')?.getBoundingClientRect()
+    const box = label?.getBoundingClientRect()
+    return box && header ? { pane: Math.round(header.width), field: Math.round(box.width), fieldRight: Math.round(box.right), more: more ? Math.round(more.right) : null, edge: Math.round(header.right) } : null
+  })
+  await shot('folder-search-narrow')
+  check('in a narrow pane the list\'s search opens wide enough to type in, inside the pane, its ⋯ in sight', !!fit && fit.pane <= 600 && fit.field >= 80 && fit.fieldRight <= fit.edge && fit.more !== null && fit.more <= fit.edge, JSON.stringify(fit))
+  await h.keyboard.press('Escape'); await wait(500)
+  check('Esc closes the search back to its magnifier', Math.round((await magnifier.boundingBox())?.width ?? 0) <= 30, String((await magnifier.boundingBox())?.width))
+  await c.size(1180, 800)
+
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups' line for the move.
   await c.go('nuggets')
   await shot('gems')

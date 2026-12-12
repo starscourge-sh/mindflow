@@ -148,6 +148,43 @@ try {
   const same = (a, b) => a.slice(1).join('|') === b.slice(1).join('|')
   check('Books: a right-click on Home finds the Books page\'s full menu, in islands, ending “Copy link” then “Move to the Bin”',
     homeMenu.length >= 6 && islands.length >= 2 && same(homeMenu, shelfMenu) && homeMenu.slice(-2).join('|') === 'Copy link|Move to the Bin', `Home ${homeMenu.join(' | ')} / Books page ${shelfMenu.join(' | ')}`)
+
+  // An everyday reader bins the book they are part way through from Home (the owner, 12 Dec: "something inconsistent
+  // about deletions of books"): it leaves Home, the Books page and search at once, the Bin lists it by its title, and
+  // the notice's Undo brings it back to all of them. A book a note holds is not offered for the Bin at all.
+  const going = (await v('pdf:library')).filter((one) => one.readAt && one.page && one.pages && one.page < one.pages).sort((a, b) => b.readAt.localeCompare(a.readAt))
+  const binned = going.find((one) => !one.held)
+  const heldOne = (await v('pdf:library')).find((one) => one.held)
+  const onHome = () => h.evaluate(() => document.querySelector('[data-continue-reading]')?.innerText ?? '')
+  const inSearch = async (one) => (await h.evaluate((words) => window.api.captures.find(words, ['pdf']), one.title.split(/\s+/).slice(0, 3).join(' '))).some((row) => row.id.startsWith(`${one.src}|`))
+  if (binned) {
+    await go('home'); await wait(1500)
+    const target = h.locator('[data-continue-reading] [data-reading-row]').first()
+    await target.scrollIntoViewIfNeeded(); await wait(400)
+    const where = await target.boundingBox()
+    await h.mouse.click(where.x + 40, where.y + where.height * 0.4, { button: 'right' }); await wait(400)
+    await h.locator('[role="menuitem"]', { hasText: 'Move to the Bin' }).first().click(); await wait(1200)
+    const gone = !(await v('pdf:library')).some((one) => one.src === binned.src)
+    const homeNow = await onHome()
+    const titled = (await v('bin:list')).some((one) => one.id === binned.src && one.title === binned.title)
+    check(`Books: “${binned.title}” binned from Home leaves the library, Home and search at once, and the Bin lists it by its title`,
+      gone && !homeNow.includes(binned.title) && !(await inSearch(binned)) && titled, `library ${!gone ? 'still has it' : 'clear'}, home ${homeNow.includes(binned.title) ? 'still shows it' : 'clear'}, bin titled ${titled}`)
+    await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)
+    const back = (await v('pdf:library')).some((one) => one.src === binned.src)
+    check('Books: the notice’s Undo brings it back to Home and search', back && (await waitFor(async () => (await onHome()).includes(binned.title), 4000)) && (await inSearch(binned)), `library ${back}`)
+  } else check('Books: a book part way through and in no note, to bin from Home', false, JSON.stringify(going.map((one) => one.title)))
+  if (heldOne) {
+    // Its right-click on the Books page, the same menu every place a book shows uses (book-menu.tsx).
+    await go('reading'); await wait(1500)
+    await h.evaluate(() => document.querySelector('[data-reading-tabs] button:last-child, [role="tab"]:last-child')?.click()); await wait(800)
+    const card = h.locator(`[data-reading-book="${heldOne.src}"]`).first()
+    if (await card.count()) {
+      await card.scrollIntoViewIfNeeded(); await card.click({ button: 'right' }); await wait(400)
+      const binLine = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((one) => /Move to the Bin/.test(one.textContent))?.getAttribute('aria-disabled') ?? 'none')
+      await h.keyboard.press('Escape'); await wait(200)
+      check(`Books: “${heldOne.title}”, held by ${heldOne.held} note(s), is not offered for the Bin`, binLine === 'true', binLine)
+    }
+  }
   await go('media'); await wait(1200)
 
   // ── Pictures holds the films too: its quiet filter narrows to the stills or the films alone, and back ──
