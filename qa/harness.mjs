@@ -222,14 +222,15 @@ export function paintedFrames(page, frames, within = 'body') {
           const r = range.getBoundingClientRect()
           if (!r.width || r.bottom < 0 || r.top > innerHeight) continue
           n++
-          if (!ids.has(node)) {
+          // A run whose words changed in place ("120 lines" to "2 lines") is another run, not the same one moved.
+          if (!ids.has(node) || ids.get(node).text !== text) {
             // Named by the nearest part that marks itself (data-…), so a failure says where the words were.
             let part = el
             for (let up = 0; part && up < 8 && ![...part.attributes].some((a) => a.name.startsWith('data-')); up++) part = part.parentElement
             const mark = part ? [...part.attributes].find((a) => a.name.startsWith('data-'))?.name : null
-            ids.set(node, `${mark ? `[${mark}] ` : ''}${el.tagName.toLowerCase()}#${next++} "${text.slice(0, 24)}"`)
+            ids.set(node, { text, id: `${mark ? `[${mark}] ` : ''}${el.tagName.toLowerCase()}#${next++} "${text.slice(0, 24)}"` })
           }
-          rows[ids.get(node)] = [Math.round(r.left * 10) / 10, Math.round(r.top * 10) / 10]
+          rows[ids.get(node).id] = [Math.round(r.left * 10) / 10, Math.round(r.top * 10) / 10]
         }
       }
       out.push({ t: Math.round(performance.now()), rows })
