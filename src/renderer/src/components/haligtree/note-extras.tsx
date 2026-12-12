@@ -883,7 +883,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
             </div>
             {tools}
             {/* Rated: a gem, or a note that names who or what it came from (a book, a film, a page). Never your own writing (the owner, 12 Dec: "why the fuck do i have an option to rate my own notes...?"). */}
-            {(versions.table === 'nuggets' || (versions.table === 'captures' && sourced)) && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
+            {/* Pages and gems share a table (`nuggets`): a gem is told by its kind, `type`. */}
+            {(versions.table === 'captures' || versions.table === 'nuggets') && (type === 'nugget' || sourced) && <RateIt type={type} id={String(versions.id)} className={TOOL} />}
             <Tip label="Read">
               <button type="button" aria-label="Read" onClick={() => (chime('open'), setReading(true))} className={TOOL}><AliveIcon icon={BookIcon} size={16} /></button>
             </Tip>
