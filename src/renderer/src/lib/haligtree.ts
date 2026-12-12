@@ -326,7 +326,7 @@ export type GoalTrail = { kind: 'done' | 'thought' | 'session'; id: string; task
 export type GoalAttention = { id: string; title: string; goalAt: string | null; createdAt: string; closedHow: string | null; done: number; added: number; steps: number; sessions: number; ms: number; logs: number; touched: string | null }
 
 /** What a task's save may change. */
-export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; kids: { id: string; due: string | null }[]; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
+export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; /** The description it was written over (null: none yet): src/main/saved-words.ts. */ notesBase: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; kids: { id: string; due: string | null }[]; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */
@@ -343,7 +343,11 @@ export const haligtree = {
   saveRecall: (score: number, ids: string[]) => call<number>('recall:save', score, ids),
   unsaveRecall: (row: number) => call<boolean>('recall:unsave', row),
   recallScores: () => call<{ at: string; score: number; cards: number; tags: string[] }[]>('recall:scores'),
-  savePeriod: (period: string, patch: { fields?: Record<string, string | null>; body?: unknown }) => call('period:save', period, patch),
+  /** Its words say what they were made from (`base`, or an editor's `words` and `wordsBase`): src/main/saved-words.ts. */
+  savePeriod: (period: string, patch: { fields?: Record<string, string | null>; body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array }) =>
+    call<true | { conflict: true; body: unknown }>('period:save', period, patch),
+  /** A task's description from its editor, over the words it was made from (src/main/saved-words.ts). */
+  taskWords: (id: string, words: Uint8Array, wordsBase: Uint8Array) => call<{ saved: true } | { conflict: true; body: unknown }>('task:words', id, { words, wordsBase }),
   /** A year's months, each with what its page says. */
   year: (year: string) => call<({ month: string } & Record<string, string>)[]>('periods:year', year),
   pinnedQuestions: () => call<PinnedQuestion[]>('questions:pinned'),

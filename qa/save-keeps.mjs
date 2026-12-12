@@ -6,6 +6,8 @@
 //   a "question :: answer" line typed makes its review card, and taking the line out takes the card out;
 //   #bit typed in makes the note private, once: taken off by hand, it stays off;
 //   a page of Writing keeps the same through its own save (item:save);
+//   a day's page and a week's page: the same writing open in two places (two windows, two panes), typed in here while
+//     the other writes first: both sets of words are kept, never the older over the newer (src/main/saved-words.ts);
 //   the Markdown copy beside the backups: an ordinary note's is there with its save; a long note's follows once
 //     the note has rested, at once when the note is left, and a quit writes it too.
 //
@@ -20,7 +22,7 @@ process.env.QA_ARGS ??= '--sandbox'
 const { check, done } = checks()
 const ED = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
 const c = await sandbox({ width: 1300, height: 900 })
-const { h, v, send, electron } = c
+const { h, v, send, go, electron } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 const folder = await electron.evaluate(({ app }) => app.getPath('userData'))
@@ -140,6 +142,39 @@ try {
   check('a page: #bit typed in makes it private', pageSecret() === 1 && kept(page, 'nuggets').includes('#bit'), String(pageSecret()))
   await v('item:save', page, { prompt: 'What does the probe keep?' })
   check('a page: a save of its question alone keeps the question and the words', (await v('item', page)).prompt === 'What does the probe keep?' && kept(page, 'nuggets').includes('page-typed page-mine'))
+
+  // --- a day's page and a week's page, two editors on one page: the owner lost words to a second editor saving its
+  // older copy over them (12 Dec). Typed here, and before that is saved the same page is written in elsewhere (the other
+  // window or pane, saved as its editor saves: with the words it last saw); both are kept, here and in the book.
+  for (const [name, open, sel, table, key] of [
+    ['day', () => send('day', new Date().toLocaleDateString('en-CA')), '[data-day-write] .ProseMirror', 'day_pages', 'day'],
+    ['week', () => go('weekpage'), '[data-week-write] .ProseMirror', 'period_pages', 'period']
+  ]) {
+    await open()
+    await h.waitForSelector(sel, { timeout: 20000 })
+    await wait(800)
+    await h.locator(sel).first().click()
+    await h.keyboard.press('Meta+ArrowDown')
+    await h.keyboard.type(` ${name}-typed-once`, { delay: 30 })
+    await wait(1600)
+    const row = book(`select ${key} as id, body from ${table} where body like ?`, `%${name}-typed-once%`)[0]
+    check(`a ${name}'s page: typed words are in the book once it has rested`, !!row, JSON.stringify(row ?? null).slice(0, 160))
+    if (!row) continue
+    const seen = JSON.parse(row.body)
+    const theirs = JSON.parse(row.body)
+    theirs.content.unshift({ type: 'paragraph', content: [{ type: 'text', text: `${name}-written-elsewhere` }] })
+    await h.keyboard.type(` ${name}-mine`, { delay: 30 })
+    const elsewhere = name === 'day' ? await v('notes:day:save', row.id, { body: theirs, base: seen }) : await v('period:save', row.id, { body: theirs, base: seen })
+    const now = () => String(book(`select body from ${table} where ${key} = ?`, row.id)[0]?.body ?? '')
+    check(`a ${name}'s page: the other place's save landed while the typing here waited`, elsewhere === true && now().includes(`${name}-written-elsewhere`) && !now().includes(`${name}-mine`), JSON.stringify(elsewhere))
+    await wait(2200)
+    check(`a ${name}'s page, two editors: the words written elsewhere are still there`, now().includes(`${name}-written-elsewhere`), now().slice(0, 200))
+    check(`a ${name}'s page, two editors: the words typed here were kept too`, now().includes(`${name}-typed-once ${name}-mine`), now().slice(-200))
+    check(`a ${name}'s page: the editor shows both`, await h.evaluate(([sel, a, b]) => { const text = document.querySelector(sel)?.textContent ?? ''; return text.includes(a) && text.includes(b) }, [sel, `${name}-written-elsewhere`, `${name}-mine`]))
+    // A save that does not say what it last saw is refused, never written blind.
+    const blind = await v(name === 'day' ? 'notes:day:save' : 'period:save', row.id, { body: seen }).then(() => 'written', (error) => String(error?.message ?? error))
+    check(`a ${name}'s page: a save that does not say what it last saw is refused`, blind !== 'written' && now().includes(`${name}-mine`), blind)
+  }
 
   // --- the notes related by tag follow a save: a saved note's tags are read after it, by the reading thread
   const tagged = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc('Related probe first note #relprobe'))

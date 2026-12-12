@@ -1,6 +1,8 @@
 import { ipcMain } from 'electron'
 
 import { LABEL, changed, database } from './captures'
+import { PLACES, saveWords } from './saved-words'
+import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
 import { tagsIn } from './tag-words'
 import { plain } from './haligtree'
@@ -138,25 +140,39 @@ export function registerPeriods(): void {
     const row = db.prepare('select fields, body from period_pages where period = ?').get(period) as { fields: string | null; body: string | null } | undefined
     return { period, exists: !!row, fields: parse<Record<string, string>>(row?.fields, {}), body: parse<unknown>(row?.body, null) }
   })
-  // Only what is passed changes. A page with nothing in it goes again.
-  handle('period:save', (period: string, patch: { fields?: Record<string, string | null>; body?: unknown }) => {
+  // Only what is passed changes. A page with nothing in it goes again. Its words only over the words they were made
+  // from (saved-words.ts): the same week open in the other window or pane is never written over; that editor is told
+  // what is there now.
+  handle('period:save', (period: string, patch: SavedWords & { fields?: Record<string, string | null> }) => {
     const row = db.prepare('select fields, body from period_pages where period = ?').get(period) as { fields: string | null; body: string | null } | undefined
     const fields = parse<Record<string, string>>(row?.fields, {})
     for (const [key, value] of Object.entries(patch.fields ?? {})) {
       if (value === null || !String(value).trim()) delete fields[key]
       else fields[key] = String(value)
     }
-    const body = patch.body !== undefined ? JSON.stringify(patch.body) : row?.body ?? null
-    // Empty is nothing but blank paragraphs, as a day's page: a link, a sum or
-    // a picture alone is something, and keeps the page.
-    type Doc = { type?: string; text?: string; content?: Doc[] }
-    const doc = parse<Doc | string | null>(body, null)
-    const words = !!doc && (typeof doc === 'string' ? !!doc.trim() : (doc.content ?? []).some((node) =>
-      node.type !== 'paragraph' || (node.content ?? []).some((part) => part.type !== 'text' || !!part.text?.trim())))
-    if (!Object.keys(fields).length && !words) db.prepare('delete from period_pages where period = ?').run(period)
-    else db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, ?, ?)
-      on conflict (period) do update set fields = excluded.fields, body = excluded.body, updated_at = excluded.updated_at`)
-      .run(period, JSON.stringify(fields), body, now())
+    const put = (body: string | null): void => {
+      // Empty is nothing but blank paragraphs, as a day's page: a link, a sum or
+      // a picture alone is something, and keeps the page.
+      type Doc = { type?: string; text?: string; content?: Doc[] }
+      const doc = parse<Doc | string | null>(body, null)
+      const words = !!doc && (typeof doc === 'string' ? !!doc.trim() : (doc.content ?? []).some((node) =>
+        node.type !== 'paragraph' || (node.content ?? []).some((part) => part.type !== 'text' || !!part.text?.trim())))
+      if (!Object.keys(fields).length && !words) db.prepare('delete from period_pages where period = ?').run(period)
+      else db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, ?, ?)
+        on conflict (period) do update set fields = excluded.fields, body = excluded.body, updated_at = excluded.updated_at`)
+        .run(period, JSON.stringify(fields), body, now())
+    }
+    let wrote = false
+    const answer = saveWords(db, PLACES.period, period, patch, (text) => ((wrote = true), put(text)))
+    if ('conflict' in answer) {
+      // Its fields still land; only its words wait for the editor to fold its own in.
+      if (patch.fields) {
+        put(row?.body ?? null)
+        changed()
+      }
+      return answer
+    }
+    if (!wrote) put(row?.body ?? null)
     changed()
     return true
   })

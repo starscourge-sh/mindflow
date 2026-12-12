@@ -26,6 +26,8 @@ import { useMade, warm } from '@/lib/decoded'
  */
 
 export type NoteTable = 'captures' | 'nuggets'
+/** Every kind of writing an editor saves (src/main/saved-words.ts PLACES): a note, a day's page, a week's or month's, a task's description. */
+export type WordsTable = NoteTable | 'day' | 'period' | 'tasks'
 export type GraphNode = { type: string; id: string; title: string; private: number }
 export type MapNode = {
   type: string; id: string; title: string; kind: string; links: number
@@ -70,18 +72,20 @@ export const notes = {
   setTagFields: (tag: string, fields: Field[]) => call<boolean>('tags:fields:set', tag, fields),
   versions: (id: string) => call<Version[]>('notes:versions', id),
   version: (id: number) => call<unknown>('notes:version', id),
-  restore: (table: NoteTable | 'day', id: string, version: number) => call<number | null>('notes:version:restore', table, id, version),
+  restore: (table: WordsTable, id: string, version: number) => call<number | null>('notes:version:restore', table, id, version),
   /** Words that could not land, kept as a version: its id, for a Restore. */
-  keep: (id: string, body: unknown) => call<number>('notes:version:keep', id, body),
+  keep: (table: WordsTable, id: string, body: unknown) => call<number>('notes:version:keep', table, id, body),
   /** A note's words as stored now, without counting as an open. */
-  body: (table: NoteTable, id: string) => call<unknown>('notes:body', table, id),
+  body: (table: WordsTable, id: string) => call<unknown>('notes:body', table, id),
   /** Whether a note's stored words are still these, as kept (lib/same-words.ts): asked before reading them back. */
-  still: (table: NoteTable, id: string, kept: Uint8Array) => call<boolean>('notes:still', table, id, kept),
+  still: (table: WordsTable, id: string, kept: Uint8Array) => call<boolean>('notes:still', table, id, kept),
   graph: (id: string) => call<{ out: GraphNode[]; in: GraphNode[] }>('notes:graph', id),
   /** Every note with a link, each pair of linked notes once, and how many notes have none. */
   map: () => call<NoteMap>('notes:graph:all'),
   day: (day: string) => call<Day>('notes:day', day),
-  saveDay: (day: string, patch: { body?: unknown; reviewed?: boolean }) => call('notes:day:save', day, patch)
+  /** Its words say what they were made from (`base`, or an editor's `words` and `wordsBase`): src/main/saved-words.ts. */
+  saveDay: (day: string, patch: { body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array; reviewed?: boolean }) =>
+    call<true | { conflict: true; body: unknown }>('notes:day:save', day, patch)
 }
 
 /** A day as the database files it: the local calendar's date. */

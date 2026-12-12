@@ -1042,31 +1042,40 @@ export function noteNow(id: string): { title: string; body: string | null } | nu
 /**
  * Blocks put at the end of a note from main, with no editor needed (collect.ts): written as any save is, its Markdown
  * copy with it, and the windows told, so an editor open on it with nothing waiting shows them arrive (lib/same-words.ts),
- * and one with typing waiting folds its typing in on its next save. False once the note is gone.
+ * and one with typing waiting folds its typing in on its next save. The words as written (what Collect's Undo may
+ * put back over, and only while they are still there); null once the note is gone.
  */
-export function addToNote(id: string, blocks: unknown[]): boolean {
+export function addToNote(id: string, blocks: unknown[]): string | null {
   const row = db.prepare("select number, body from captures where id = ? and status != 'discarded'").get(id) as { number: number; body: string | null } | undefined
-  if (!row) return false
+  if (!row) return null
   const was = readKept(row.body) as { type?: string; content?: unknown[] } | string | null
   // Words kept as Markdown (an import never opened) stay as they were, the new blocks after them.
   const before = was && typeof was === 'object' && Array.isArray(was.content) ? was.content : typeof was === 'string' && was.trim() ? [{ type: 'paragraph', content: [{ type: 'text', text: was }] }] : []
   // An empty last line (a new note's) is not kept above the first copy.
   const kept = before.length === 1 && JSON.stringify(before[0]) === '{"type":"paragraph"}' ? [] : before
   const doc = { type: 'doc', content: [...kept, ...blocks] }
-  db.prepare("update captures set body = ?, edited_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ?").run(JSON.stringify(doc), id)
+  const wrote = JSON.stringify(doc)
+  db.prepare("update captures set body = ?, edited_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where id = ?").run(wrote, id)
   void writeMarkdown(row.number, markdown(doc))
   changed({ kind: 'capture', id })
-  return true
+  return wrote
 }
 
-/** Collect's Undo (collect.ts): the words put back as they were, or the note it made taken away again. */
-export function putNoteBack(id: string, body: string | null, made: boolean): void {
-  if (made) db.prepare('delete from captures where id = ?').run(id)
-  else {
-    const row = db.prepare('update captures set body = ? where id = ? returning number').get(body, id) as { number: number } | undefined
-    if (row) void writeMarkdown(row.number, markdown(readKept(body)))
-  }
-  changed()
+/**
+ * Collect's Undo (collect.ts): the words put back as they were, or the note it made taken away again; only while its
+ * words are still `after`, the last the collector wrote or saw (docs/adr/0007-every-save-says-what-it-last-saw.md).
+ * Written in since (in an editor, another window), nothing is taken back over those words: false.
+ */
+export function putNoteBack(id: string, body: string | null, made: boolean, after: string | null): boolean {
+  const done = made
+    ? db.prepare('delete from captures where id = ? and body is ?').run(id, after).changes > 0
+    : (() => {
+        const row = db.prepare('update captures set body = ? where id = ? and body is ? returning number').get(body, id, after) as { number: number } | undefined
+        if (row) void writeMarkdown(row.number, markdown(readKept(body)))
+        return !!row
+      })()
+  if (done) changed()
+  return done
 }
 
 /**

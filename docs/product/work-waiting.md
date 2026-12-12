@@ -5,6 +5,10 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 12 Dec, hardening (the owner's words: "begin the hardening work : and a i want proof and restuls that it was all done including the results of the skills runs. take wheel")
+
+1. H1, one save path: the owner lost words in a note on 12 Dec, a second editor saving its older copy over them ("this app is a mess", "im sure we have deeper and also recurring issues and underlying causes"). **Done 12 Dec, helper H1, waiting for the lead's test round**: every save of writing now says the words it last saw and is refused over newer ones (docs/adr/0007-every-save-says-what-it-last-saw.md). The Day page, the Week and Month page, a task's description, Read through, Questions and the Tidy pass now save and follow other windows the way notes do (lib/same-words.ts); main's one check is src/main/saved-words.ts. Collect's Undo and the Tidy pass's tag Undo no longer take back words written after them. Check: `node --test test/saved-words.test.ts`; save-keeps, its new day and week step.
+
 ## 12 Dec (the owner's words; "everytime i think i can start seriously using haligtree, i find these stupid bugs that mean i cant trust")
 
 1. "why is 'j' not working but 'k' for up does?" (a short note, Vim on, line numbers Relative, the caret on the last line over the numbered room). **Done 12 Dec (06097e6af), helper h4, not yet seen on a build**: j, a count before it (3j) and ↓ on the last line step down into the numbered room, each line reached made a real empty line, as a click there makes one (nothing trims it after, the click's rule too). G still goes to the last real line.

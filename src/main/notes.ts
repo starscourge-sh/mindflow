@@ -25,6 +25,8 @@ import { closeSmall, isSmall, liftSmall, putDownSmall, showSmall } from './small
 import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
 import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
+import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
+import type { SavedWords } from './kept-words'
 
 /**
  * What a note carries beyond its words, for captures and gems alike: its
@@ -153,7 +155,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // by notes deleted before this was here go now.
   for (const name of ['captures', 'nuggets'])
     db.exec(`create trigger if not exists ${name}_versions_gone after delete on ${name} begin delete from versions where item_id = old.id; end;`)
-  db.exec("delete from versions where item_id not like 'day:%' and item_id not in (select id from captures union all select id from nuggets)")
+  // A week's page and a task's description keep the words a save could not write as `period:` and `task:` (saved-words.ts).
+  db.exec("delete from versions where item_id not like 'day:%' and item_id not like 'period:%' and item_id not like 'task:%' and item_id not in (select id from captures union all select id from nuggets)")
 
   // --- pictures in lists
   // The first stored picture in each note: every note that holds a file is read for it, so it is asked of the
@@ -164,8 +167,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   handle('notes:pdf', (id: string) => ask('note:pdf', [String(id)]))
   // "Are these still its words?", asked of the book where they lie (kept-words.ts): an editor that hears of a
   // change asks this first, and reads the words back only when they are no longer the ones it holds.
-  handle('notes:still', (name: string, id: string, kept: Uint8Array) =>
-    !!(db.prepare(`select body is cast(? as text) as same from ${table(name)} where id = ?`).get(kept, String(id)) as { same: number } | undefined)?.same)
+  // Any kind of writing an editor saves (saved-words.ts PLACES): a note, a day's page, a week's, a task's description.
+  handle('notes:still', (name: string, id: string, kept: Uint8Array) => stillThere(db, placeOf(name), String(id), kept))
   // Small and kept: a list shows dozens at once, and the full picture is
   // often megabytes. Made once per picture per run.
   const small = new Map<string, string>()
@@ -377,29 +380,33 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // whatever the ten minutes say, so a restore never loses a word; its id is
   // the undo.
   handle('notes:version:restore', (name: string, id: string, version: number) => {
-    const old = db.prepare('select body from versions where id = ? and item_id = ?').get(version, id) as { body: string } | undefined
-    // A day's page is `day:` and its date; emptied, its row is gone, and a restore makes it again.
-    const day = name === 'day' ? id.replace(/^day:/, '') : null
-    const current = (day
-      ? db.prepare('select body from day_pages where day = ?').get(day) ?? { body: 'null' }
-      : db.prepare(`select body from ${table(name)} where id = ?`).get(id)) as { body: string } | undefined
+    // Kept as `versionKey` says (saved-words.ts): a day's page `day:` and its date, a week's `period:` and its name.
+    const item = versionKey(name, String(id))
+    const old = db.prepare('select body from versions where id = ? and item_id = ?').get(version, item) as { body: string } | undefined
+    // A day's page or a week's, emptied, has no row; a restore makes it again.
+    const page = name === 'day' || name === 'period' ? item.slice(item.indexOf(':') + 1) : null
+    const place = placeOf(name)
+    const current = (db.prepare(`select ${place.column} as body from ${place.table} where ${place.key} = ?`).get(page ?? id) ?? (page ? { body: 'null' } : undefined)) as { body: string } | undefined
     if (!old || !current) return null
-    const { lastInsertRowid } = db.prepare('insert into versions (item_id, body, saved_at) values (?, ?, ?)').run(id, current.body, now())
-    if (day) db.prepare('insert into day_pages (day, body, updated_at) values (?, ?, ?) on conflict (day) do update set body = excluded.body, updated_at = excluded.updated_at').run(day, old.body, now())
-    else db.prepare(`update ${table(name)} set body = ? where id = ?`).run(old.body, id)
+    const { lastInsertRowid } = db.prepare('insert into versions (item_id, body, saved_at) values (?, ?, ?)').run(item, current.body, now())
+    if (name === 'day') db.prepare('insert into day_pages (day, body, updated_at) values (?, ?, ?) on conflict (day) do update set body = excluded.body, updated_at = excluded.updated_at').run(page, old.body, now())
+    else if (name === 'period') db.prepare("insert into period_pages (period, fields, body, updated_at) values (?, '{}', ?, ?) on conflict (period) do update set body = excluded.body, updated_at = excluded.updated_at").run(page, old.body, now())
+    else db.prepare(`update ${place.table} set ${place.column} = ? where ${place.key} = ?`).run(old.body, id)
     changed()
     return Number(lastInsertRowid)
   })
   // Words that could not land because the note changed elsewhere first: kept
   // as a version, so the editor can show what is there now and lose nothing.
-  handle('notes:version:keep', (id: string, body: unknown) => {
-    const { lastInsertRowid } = db.prepare('insert into versions (item_id, body, saved_at) values (?, ?, ?)').run(id, JSON.stringify(body ?? null), now())
+  handle('notes:version:keep', (name: string, id: string, body: unknown) => {
+    const { lastInsertRowid } = db.prepare('insert into versions (item_id, body, saved_at) values (?, ?, ?)').run(versionKey(name, String(id)), JSON.stringify(body ?? null), now())
     return Number(lastInsertRowid)
   })
   // A note's words as stored, read without counting as an open: what an
   // editor checks when something else may have written them.
-  handle('notes:body', (name: string, id: string) =>
-    parse((db.prepare(`select body from ${table(name)} where id = ?`).get(id) as { body: string } | undefined)?.body))
+  handle('notes:body', (name: string, id: string) => {
+    const place = placeOf(name)
+    return parse((db.prepare(`select ${place.column} as body from ${place.table} where ${place.key} = ?`).get(String(id)) as { body: string } | undefined)?.body)
+  })
 
   // The kinds of the notes a note links to, for links made before they kept
   // theirs: one question for all of a note's links, however many. A bare id is
@@ -546,22 +553,30 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   })
   // The page exists once something is written in it (or it is ticked), and
   // goes again if it is emptied and unticked.
-  handle('notes:day:save', (day: string, patch: { body?: unknown; reviewed?: boolean }) => {
+  handle('notes:day:save', (day: string, patch: SavedWords & { reviewed?: boolean }) => {
     const was = db.prepare('select body, reviewed from day_pages where day = ?').get(day) as { body: string | null; reviewed: number } | undefined
-    const body = patch.body !== undefined ? JSON.stringify(patch.body) : was?.body ?? null
     const reviewed = patch.reviewed !== undefined ? (patch.reviewed ? 1 : 0) : was?.reviewed ?? 0
     // Empty is nothing but blank paragraphs: a page holding only a picture,
     // a drawing or a file has no words, and is still kept.
-    const doc = parse(body) as Doc | string | null
-    const empty = !doc || (typeof doc === 'string' ? !doc.trim() : (doc.content ?? []).every((node) =>
-      node.type === 'paragraph' && (node.content ?? []).every((part) => part.type === 'text' && !part.text?.trim())))
-    if (empty && !reviewed) db.prepare('delete from day_pages where day = ?').run(day)
-    // An update, not a replace, so the page's version trigger sees it.
-    else db.prepare(`insert into day_pages (day, body, reviewed, updated_at) values (?, ?, ?, ?)
-      on conflict (day) do update set body = excluded.body, reviewed = excluded.reviewed, updated_at = excluded.updated_at`).run(day, body, reviewed, now())
+    const put = (body: string | null): boolean => {
+      const doc = parse(body) as Doc | string | null
+      const empty = !doc || (typeof doc === 'string' ? !doc.trim() : (doc.content ?? []).every((node) =>
+        node.type === 'paragraph' && (node.content ?? []).every((part) => part.type === 'text' && !part.text?.trim())))
+      if (empty && !reviewed) db.prepare('delete from day_pages where day = ?').run(day)
+      // An update, not a replace, so the page's version trigger sees it.
+      else db.prepare(`insert into day_pages (day, body, reviewed, updated_at) values (?, ?, ?, ?)
+        on conflict (day) do update set body = excluded.body, reviewed = excluded.reviewed, updated_at = excluded.updated_at`).run(day, body, reviewed, now())
+      if (!empty) wroteDay(day)
+      return empty
+    }
+    // Its words only over the words it was made from (saved-words.ts): the same day open in the other window or
+    // pane is never written over; that editor is told what is there now.
+    const wrote: { text?: string; empty?: boolean } = {}
+    const answer = saveWords(db, PLACES.day, day, patch, (text) => Object.assign(wrote, { text, empty: put(text) }))
+    if ('conflict' in answer) return answer
+    if (wrote.text === undefined) put(was?.body ?? null)
     // Its "question :: answer" lines kept as review cards.
-    if (patch.body !== undefined) syncLineCards(`day:${day}`, empty ? '' : patch.body)
-    if (!empty) wroteDay(day)
+    else syncLineCards(`day:${day}`, wrote.empty ? '' : JSON.parse(wrote.text))
     changed()
     return true
   })
