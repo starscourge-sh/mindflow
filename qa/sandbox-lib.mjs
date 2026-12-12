@@ -111,7 +111,16 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   }
   // With the first two lines of where it was thrown, so a failure names the code, not only the message.
   h.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' @ ' + (e.stack ?? '').split('\n').slice(1, 3).map((line) => line.trim()).join(' < ')))
-  h.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)))
+  // A resource that failed says which one (its address), so a red names what was missing. A copy of a real book holds
+  // its databases only, never its pictures (qa/README.md, the book shelf): a picture of that book not found is the
+  // copy's, not the app's, and is left out.
+  const copied = !(process.env.QA_ARGS ?? '').includes('--sandbox')
+  h.on('console', (m) => {
+    if (m.type() !== 'error') return
+    const failed = /^Failed to load resource/.test(m.text()) ? m.location()?.url ?? '' : null
+    if (copied && failed?.startsWith('haligtree://assets/')) return
+    errors.push(`${m.text()}${failed !== null ? ` ${failed}` : ''}`.slice(0, 300))
+  })
   page.on('pageerror', (e) => errors.push('BOX PAGEERROR ' + e.message))
   await h.waitForLoadState('domcontentloaded')
   if (OWNER) {
@@ -170,5 +179,24 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     try { await qa.close() } catch {} ; try { qa.electron.process().kill('SIGKILL') } catch {}
   }
   const now = () => new Date(Date.now() + offset)
-  return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now }
+  // Quick capture, brought up and put away as a person does. Its key (showPrompt) puts it away when it is already up
+  // with the keys, so it is pressed only while it is not; and with Vim on the Escape that leaves Insert stays in the
+  // note, a second one puts the box away (App.tsx useEscapeToHide). With focus switched off no window ever has the keys
+  // and Vim is off, so a plain run never met either; the owner setup (+owner) meets both, as the owner does.
+  const boxShown = () => electron.evaluate(({ BrowserWindow }, url) => {
+    const box = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)
+    return { shown: !!box && box.isVisible(), keys: !!box && box.isFocused() }
+  }, page.url())
+  const boxUp = async () => {
+    const at = await boxShown()
+    if (!(at.shown && at.keys)) await h.evaluate(() => window.api.showPrompt())
+  }
+  const boxAway = async () => {
+    for (let i = 0; i < 3 && (await boxShown()).shown; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300) }
+  }
+  // Back to the main window as a person clicks into it: it has the keys again (under the owner setup a notice's clock
+  // waits while its window is in the background, as on a Mac). Never the Mac's own focus: a test run's focus() is the
+  // app's record only (src/main/index.ts).
+  const mainUp = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.focus())
+  return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
 }

@@ -104,6 +104,9 @@ env QA_SHOTS="$L/shots/$name" ${extra[@]+"${extra[@]}"} ${1+"$@"} QA_ARGS="${QA_
   "$root/qa/solo.sh" node "qa/$probe.mjs" > "$log" 2>&1
 code=$?
 p=$(grep -c '^PASS' "$log"); f=$(grep -c '^FAIL' "$log")
+# A run that checked nothing is not a pass: see-through printed only what it found, and "0 passed, 0 failed, exit 0"
+# read as green in the gate (12 Dec).
+if [ "$p" -eq 0 ] && [ "$f" -eq 0 ]; then echo "FAIL  the probe checked nothing: no PASS or FAIL line" >> "$log"; f=1; [ "$code" -eq 0 ] && code=1; fi
 echo "$name: $p passed, $f failed, exit $code"
 grep '^FAIL' "$log" | cut -c1-300
 exit $code

@@ -15,7 +15,7 @@ const SURVEY = !!process.env.SURVEY
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${SURVEY ? 'SEEN' : ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
 const c = await sandbox({ width: 1300, height: 900 })
-const { h, page: box, go, v } = c
+const { h, page: box, go, v, boxUp, boxShown, mainUp } = c
 const table = []
 // The Inbox groups by date to start; ⌘A past "Show N more" is about its kind islands, a choice in Display.
 await h.evaluate(() => localStorage.setItem('view:captures:Inbox', JSON.stringify({ sort: 'newest', group: 'kind', filter: {} })))
@@ -79,7 +79,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   check(`${name}: closing the menu keeps the selection`, s.picked > 0, `${s.picked} still picked`)
   // ⌫: to the Bin at once.
   // Quick capture stays up when Escape only closes a menu.
-  if (w === box) check(`${name}: Escape that closes the menu leaves quick capture open`, await c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => /index\.html\?sandbox/.test(one.webContents.getURL()))?.isVisible()))
+  if (w === box) check(`${name}: Escape that closes the menu leaves quick capture open`, (await boxShown()).shown)
   // Watched frame by frame: the first frame the row is gone, was the notice already up?
   await w.evaluate(([root, first]) => {
     const watch = (window.__binWatch = { left: false, said: false })
@@ -138,6 +138,13 @@ try {
   await v('settings:set', { sounds: false, hintRate: 0, countIn: false, inboxDays: 0 })
   // The whole Inbox, every capture a row (the sandbox's are older than the Inbox's usual 7 days): its gestures are what this checks.
   // Something in every list: a resolved capture among the open ones, an archived pair, a goal, a question, a later task.
+  // A task set for a day ahead and a routine, so Upcoming and Routines have rows in any book (a real one may have none).
+  const ahead = new Date(); ahead.setDate(ahead.getDate() + 3); ahead.setHours(9, 0, 0, 0)
+  const monday = new Date(); monday.setDate(monday.getDate() + (((8 - monday.getDay()) % 7) || 7)); monday.setHours(19, 0, 0, 0)
+  for (const [title, patch] of [['Ring the dentist about the filling', { due: ahead.toISOString(), allDay: 0 }], ['Put the bins out', { due: monday.toISOString(), allDay: 0, recurrence: 'every Monday' }]]) {
+    const made = await v('task:add', title)
+    await v('task:save', made.id, patch)
+  }
   const caps = await h.evaluate(() => window.api.captures.list())
   const open = caps.filter((one) => one.status === 'open')
   if (open[0]) await h.evaluate((id) => window.api.captures.save(id, { status: 'resolved' }), open[0].id)
@@ -160,10 +167,13 @@ try {
   for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
 
   // Quick capture's lists: its Inbox, and Saved.
-  await box.evaluate(() => window.api.showPrompt())
+  await boxUp()
   await box.waitForTimeout(900)
-  await surface('Quick capture Inbox', box, 'body', async () => { await box.evaluate(() => window.api.showPrompt()); await box.waitForTimeout(600); await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press('Control+1'); await box.waitForTimeout(500) }, { rows: '[data-row][data-id]', emptied: true })
-  await surface('Quick capture Saved', box, 'body', async () => { await box.evaluate(() => window.api.showPrompt()); await box.waitForTimeout(600); await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press('Control+4'); await box.waitForTimeout(700) }, { rows: '[data-row][data-id]' })
+  await surface('Quick capture Inbox', box, 'body', async () => { await boxUp(); await box.waitForTimeout(600); await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press('Control+1'); await box.waitForTimeout(500) }, { rows: '[data-row][data-id]', emptied: true })
+  await surface('Quick capture Saved', box, 'body', async () => { await boxUp(); await box.waitForTimeout(600); await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press('Control+4'); await box.waitForTimeout(700) }, { rows: '[data-row][data-id]' })
+
+  // Back in the main window, as a person clicks into it.
+  await mainUp()
 
   // The Queue: the same gestures, but what leaves only leaves the queue, never for the Bin.
   const gems = (await v('items', 'nugget')).filter((one) => !one.archivedAt).slice(0, 4)
@@ -185,11 +195,12 @@ try {
   check('Queue: Esc clears the selection', !(await readAt(h, Q)).picked)
   await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
   q = await readAt(h, Q)
+  const taken = q.rows
   check('Queue: ⌘A picks every one and says what ⌫ does', q.picked === queued && /selected: ⌫ takes them out of the queue/.test(q.toast), `${q.picked}; “${q.toast}”`)
   await h.locator(`${Q} [data-queue-row]`).first().click({ button: 'right', position: { x: 30, y: 10 } })
   await h.waitForTimeout(400)
   const qLines = await menu(h)
-  check('Queue: right-click on the picked rows counts them and says the queue, not the Bin', qLines.some((one) => one.startsWith(`Take ${queued} out of the queue`)) && !qLines.some((one) => /Bin/.test(one)), qLines.join(' / '))
+  check('Queue: right-click on the picked rows counts them and says the queue, not the Bin', qLines.some((one) => new RegExp(`^(Take ${queued} out of the queue|Remove ${queued} from queue)`).test(one)) && !qLines.some((one) => /Bin/.test(one)), qLines.join(' / '))
   await h.keyboard.press('Escape'); await h.waitForTimeout(250)
   check('Queue: closing the menu keeps the selection', (await readAt(h, Q)).picked === queued)
   // What ⌘C copies is caught in the page, never through the Mac's clipboard: it is the user's (this line emptied it on
@@ -202,7 +213,8 @@ try {
   await h.waitForTimeout(900)
   q = await readAt(h, Q)
   const still = (await v('items', 'nugget')).filter((one) => gems.some((gem) => gem.id === one.id)).length
-  check('Queue: ⌫ takes them out of the queue, said, and the gems stay', !q.rows.length && /out of the queue/.test(q.toast) && /Undo/.test(q.toast) && still === gems.length, `${q.rows.length} left; “${q.toast}”; ${still} of ${gems.length} gems`)
+  // None of them left (an emptied queue may show its example rows, "example:…", as any empty list does in a real book).
+  check('Queue: ⌫ takes them out of the queue, said, and the gems stay', !q.rows.some((id) => taken.includes(id)) && /out of the queue/.test(q.toast) && /Undo/.test(q.toast) && still === gems.length, `${q.rows.length} left; “${q.toast}”; ${still} of ${gems.length} gems`)
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(1100)
   check('Queue: ⌘Z puts them back in the queue', (await readAt(h, Q)).rows.length === queued)
   table.push(['Queue', `picked ${queued}, menu ${qLines.slice(0, 3).join(' / ')}`])

@@ -16,7 +16,7 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 760 })
-const { page, h, v, send, both, electron } = c
+const { page, h, v, send, both, electron, boxUp, boxAway } = c
 // The box's line, light and dark, to read by eye beside each other (QA_SHOTS).
 const shot = (name) => (process.env.QA_SHOTS ? both(join(process.env.QA_SHOTS, `box-parity-${name}`), page) : undefined)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
@@ -25,11 +25,12 @@ const clear = (win) => win.evaluate(() => void (window.haligtreeCued && (window.
 const cues = (win) => win.evaluate(() => [...(window.haligtreeCued ?? [])])
 const shown = (words) => h.waitForFunction((w) => [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent?.includes(w)), words, { timeout: 8000 }).then(() => true, () => false)
 const openNamed = (name) => v('tasks').then((list) => list.filter((one) => one.status === 'open' && one.title.trim().toLowerCase() === name).length)
-const capture = (name) => h.evaluate((n) => window.api.captures.list().then((all) => all.filter((one) => (one.label ?? '').trim().toLowerCase() === n).map((one) => one.status)), name)
+// Every capture of that name, with its status: a real book may hold some from before (the owner's has five "test 3").
+const capture = (name) => h.evaluate((n) => window.api.captures.list().then((all) => all.filter((one) => (one.label ?? '').trim().toLowerCase() === n).map((one) => ({ id: one.id, status: one.status }))), name)
 
 /** The box opened and the words typed: what it says before the send, once it has read them. */
 async function typed(words) {
-  await h.evaluate(() => window.api.showPrompt())
+  await boxUp()
   await page.waitForSelector(EDITOR, { state: 'visible' })
   await page.click(EDITOR)
   await page.keyboard.type(words, { delay: 30 })
@@ -37,7 +38,8 @@ async function typed(words) {
   await page.waitForTimeout(1200)
   return page.evaluate(() => ({
     will: document.querySelector('[data-will-do]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-    like: [...document.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '').find((w) => /^Similar to/.test(w)) ?? ''
+    like: [...document.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '').find((w) => /^Similar to/.test(w)) ?? '',
+    words: document.querySelector('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')?.textContent ?? ''
   }))
 }
 /** ⌘↵ (⌥⌘↵ keeps the box for the next one): the sounds each window asked for, once the main window has said `words`. */
@@ -59,6 +61,7 @@ try {
 
   // 1. The user's case: "test 3" is a task on your list already.
   await v('task:add', 'test 3')
+  const had = await capture('test 3')
   const before = await typed('test 3')
   console.log(`(before the send, the box says: “${before.will}”${before.like ? `, and “${before.like}”` : ''})`)
   check('a task already on your list: the box says it will join it, before the send', before.will.includes('Join your task “test 3”, already on your list'), before.will)
@@ -70,11 +73,13 @@ try {
   check('and it is not made twice', (await openNamed('test 3')) === 1, String(await openNamed('test 3')))
   // Its Undo, in the main window: the note back in the Inbox, the task as it was.
   await h.getByRole('button', { name: /^Undo/ }).first().click()
-  await h.waitForFunction(() => window.api.captures.list().then((all) => all.some((one) => (one.label ?? '').trim() === 'test 3' && one.status === 'open')), null, { timeout: 5000 }).catch(() => {})
-  check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(await capture('test 3')) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(await capture('test 3')))
+  const sentNow = async () => (await capture('test 3')).filter((one) => !had.some((old) => old.id === one.id))
+  await h.waitForFunction(async (old) => (await window.api.captures.list()).some((one) => (one.label ?? '').trim() === 'test 3' && one.status === 'open' && !old.includes(one.id)), had.map((one) => one.id), { timeout: 5000 }).catch(() => {})
+  const undone = await sentNow()
+  check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(undone.map((one) => one.status)) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(undone))
 
   // 2. The main window's own way, on that note: "Make it a task", the same words, one sound.
-  const id = await h.evaluate(() => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').trim() === 'test 3' && one.status === 'open')?.id))
+  const id = undone[0]?.id
   await send('capture', id)
   await h.waitForTimeout(1200)
   if (!(await h.getByText('Make it a task', { exact: true }).count())) await h.getByText('Details', { exact: true }).first().click()
@@ -99,14 +104,13 @@ try {
   await typed('pay the rent')
   const more = await sent('Added to your tasks', true)
   check('kept open for the next one: the box says it, with one sound', more.said && one(more, 'send'), JSON.stringify(more))
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(400)
+  await boxAway()
 
   // 5. A short note kept before: "Similar to" says so, as it does for a long one.
   await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'fig jam' }] }] } }))
   const again = await typed('fig jam')
   console.log(`(a short note kept before: “${again.like || 'no chip'}”)`)
-  check('a short note kept before: the box says it is like that one', again.like.includes('Similar to “fig jam”'), again.like)
+  check('a short note kept before: the box says it is like that one', again.like.includes('Similar to “fig jam”'), JSON.stringify(again))
   const note = await sent('')
   check('one sound for a note', one(note, 'send'), JSON.stringify(note))
 

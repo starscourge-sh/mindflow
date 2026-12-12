@@ -14,6 +14,7 @@
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/save-keeps.mjs
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
+import { homedir } from 'os'
 import { DatabaseSync } from 'node:sqlite'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
@@ -189,7 +190,10 @@ try {
   check('the tag taken out again, it no longer is', !(await relatedTo(tagged)).includes(plainOne) && !(await relatedTo(plainOne)).includes(tagged))
 
   // --- the Markdown copy: after a rest, and at a quit
-  const copies = join(folder, 'backups', 'captures')
+  // Where this book's copies go, as the app says (Settings shows the same): the sandbox keeps them in its own folder, a
+  // real book in backups/books/<its id> under the run's data folder.
+  const copies = join((await v('backups:where')).replace(/^~/, homedir()), 'captures')
+  if (['haligtree', 'mindflow'].some((name) => copies.includes(`Application Support/${name}`)) || copies.includes('Mobile Documents')) throw new Error(`never the real backups: ${copies}`)
   const copyOf = (id) => {
     const number = book('select number from captures where id = ?', id)[0].number
     const name = existsSync(copies) ? readdirSync(copies).find((one) => new RegExp(`^[A-Z]+-${number}\\.md$`).test(one)) : null

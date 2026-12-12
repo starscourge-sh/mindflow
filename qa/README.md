@@ -45,6 +45,11 @@ which window has the keys and sends 'focus' and 'blur', never touching the Mac's
 from `dev-server.mjs` (Vite only, port 5199, its own cache in `local.noindex/vite-dev`): React in development with
 StrictMode. Under either, a page error fails the run; under any run, a window showing “This window stopped” does.
 `gate.sh` runs `standing-owner.txt` with `+owner` and one probe with `+dev`; `docs/testing-plan.md` says why.
+A red in either part fails the gate as a red in the standing set does, and a run with no PASS or FAIL line is red.
+Under `+owner` quick capture's key (`showPrompt`) puts the box away when it is up with the keys, and with Vim on the
+first Escape only leaves Insert: probes bring it up and put it away with `c.boxUp()` and `c.boxAway()`, and give the
+main window the keys back with `c.mainUp()` (sandbox-lib.mjs), never with a bare `showPrompt` or one Escape. A probe
+makes what it needs (a task ahead, a routine), never counts on the sample book's rows, names or folders.
 
 ## The test book shelf (`+book` probes)
 

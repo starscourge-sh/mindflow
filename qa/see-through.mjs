@@ -14,7 +14,10 @@ const pages = (process.env.PAGES ?? 'home,inbox,today,day,week,weekpage,monthpag
 const c = await sandbox({ width: 1000, height: 700, seeded: false })
 const { h, go } = c
 const report = {}
-const add = (where, found) => { for (const [k, v] of Object.entries(found)) (report[k] ??= { bg: v, where: [] }).where.push(where) }
+// Every place looked at, so each says whether anything there let the page show through (a PASS or FAIL line each: a run
+// that only printed what it found counted 0 passed, 0 failed, and the gate read that as green).
+const looked = []
+const add = (where, found) => { looked.includes(where) || looked.push(where); for (const [k, v] of Object.entries(found)) (report[k] ??= { bg: v, where: [] }).where.push(where) }
 // While the examples are set out: the pill that says so floats over the page.
 for (let i = 0; i < 150; i++) {
   const state = await c.v('sandbox:state').catch(() => null)
@@ -58,6 +61,14 @@ function scan(page) { return page.evaluate(() => {
     for (let node = el; node && node !== document.body; node = node.parentElement) {
       const s = node === el ? style : getComputedStyle(node)
       if (node !== el && alpha(s.backgroundColor) >= 0.97) break
+      // Frosted glass, see-through on purpose: the app's one frost (.mf-frost) blurs what is under it.
+      if (s.backdropFilter && s.backdropFilter !== 'none') break
+      // A layer that fills the box it is placed in (a view drawn absolute inset-0 in its pane) is the page itself, not
+      // something floating over the page: what is in it is looked at against what floats over it, further up.
+      if (s.position === 'absolute' && node.offsetParent) {
+        const own = node.getBoundingClientRect(), under = node.offsetParent.getBoundingClientRect()
+        if (Math.abs(own.left - under.left) < 1 && Math.abs(own.top - under.top) < 1 && Math.abs(own.width - under.width) < 1 && Math.abs(own.height - under.height) < 1) continue
+      }
       // A row of a long list, placed by the list itself: in the flow, over nothing.
       if (node.hasAttribute('data-index') && s.position === 'absolute') break
       if (floats(s, node)) { found[name(el)] = `${style.backgroundColor} (floats: ${node === el ? 'itself' : name(node).slice(0, 80)})`; break }
@@ -113,14 +124,20 @@ await box.waitForTimeout(500)
 // With the pointer in, the box's own buttons turn up in a pill over the top lines.
 await box.evaluate(() => document.querySelector('.app-container')?.classList.add('pointer-in'))
 await box.waitForTimeout(400)
-// On a see-through dark theme the box itself is glass over the desktop (real vibrancy), and its pill is glass with it.
-const glass = await box.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mf-window-tint').trim() !== '100%')
+// The box is glass over the desktop (data-glass, light or dark: main.css lets the blurred desktop through at a wash
+// measured for 4.5:1 by qa/box-glass-look.mjs), or a see-through dark theme is (real vibrancy): its controls are glass
+// with it, on purpose. Read only from the theme's tint, the light glass box's controls counted as see-through.
+const glass = await box.evaluate(() => document.documentElement.hasAttribute('data-glass') || getComputedStyle(document.documentElement).getPropertyValue('--mf-window-tint').trim() !== '100%')
 if (glass) console.log('box: glass theme, its pill is glass on purpose')
 else add('box', await scan(box))
 if (shots) await box.screenshot({ path: `${shots}/box-${theme}${process.env.STYLE ? '-' + process.env.STYLE : ''}.png` })
 
 for (const [k, v] of Object.entries(report)) console.log(`SEE-THROUGH  ${k}\n    ${v.bg}\n    on: ${v.where.slice(0, 6).join(', ')}${v.where.length > 6 ? ` +${v.where.length - 6}` : ''}`)
+for (const where of looked) {
+  const there = Object.entries(report).filter(([, v]) => v.where.includes(where)).map(([k]) => k.slice(0, 90))
+  console.log(`${there.length ? 'FAIL' : 'PASS'}  ${where}: nothing floating lets the page show through${there.length ? `  (${there.join(' | ')})` : ''}`)
+}
 console.log(`${Object.keys(report).length} see-through floating surfaces (${theme}${process.env.STYLE ? ' ' + process.env.STYLE : ''})`)
 if (c.errors.length) console.log('errors', c.errors.slice(0, 5))
 await c.close()
-process.exit(0)
+process.exit(Object.keys(report).length ? 1 : 0)

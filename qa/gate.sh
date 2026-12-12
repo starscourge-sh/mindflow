@@ -26,7 +26,8 @@ part() {
   started=$(date +%s)
   res=$("$@")
   echo "$res"
-  echo "($name: $(( $(date +%s) - started ))s)"
+  # Each part's reds count toward the gate's own, the owner setup's and the dev check's as much as the standing set's.
+  echo "($name: $(( $(date +%s) - started ))s, $(echo "$res" | grep -E 'passed,|no result' | grep -vc '0 failed, exit 0') red)"
   all="$all"$'\n'"$res"
 }
 # GATE_OWNER=instead: the owner list's journeys run only as the owner has the app, not twice (no longer than today).

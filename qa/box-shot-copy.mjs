@@ -17,7 +17,7 @@ import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 const { check, done } = checks()
 const book = !(process.env.QA_ARGS ?? '').includes('--sandbox')
 const c = await sandbox({ width: 1100, height: 760, seeded: !book, at: CALM_HOUR })
-const { page, h, electron } = c
+const { page, h, electron, boxUp, boxAway } = c
 const shot = (name, target = page) => (process.env.QA_SHOTS ? target.screenshot({ path: join(process.env.QA_SHOTS, `box-shot-copy-${name}.png`) }) : undefined)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
 const waitFor = async (test, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await test().catch(() => false)) return true; return false }
@@ -29,7 +29,7 @@ const body = (id) => electron.evaluate((_, id) => globalThis.qaBook.database().p
 const PNG = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDqzG1hQAAAABJRU5ErkJggg==', 'base64')]
 
 async function openBox() {
-  await h.evaluate(() => window.api.showPrompt())
+  await boxUp()
   await page.waitForSelector(EDITOR, { state: 'visible' })
   await page.waitForTimeout(600)
 }
@@ -59,8 +59,8 @@ try {
   check('nothing says “Open a note first”', !(await notices(page)).includes('Open a note'), await notices(page))
   await shot('two-shots')
   // Put away and opened again, as a person does many times a day: still works (the draft keeps the two).
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(900)
+  await boxAway()
+  await page.waitForTimeout(600)
   await openBox()
   await camera('area')
   check('opened again, the camera still adds to the box', await waitFor(async () => (await pictures()) === 3), `${await pictures()} pictures; notices: ${await notices(page)}`)
@@ -109,7 +109,7 @@ try {
   await page.click(EDITOR)
   await page.keyboard.type(' and one more thought')
   await page.waitForTimeout(800)
-  await page.keyboard.press('Escape')
+  await boxAway()
   await h.waitForTimeout(1500)
   check('typing in the box and putting it away leaves the kept note as it was', await kept(), (await body(on.id)).slice(0, 300))
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
