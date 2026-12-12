@@ -209,10 +209,6 @@
   content: none;
 }
 
-.tiptap.ProseMirror.haligtree-editor [data-type=horizontalRule] {
-  margin: 1rem 0 0;
-}
-
 .tiptap.ProseMirror.haligtree-editor ol,
 .tiptap.ProseMirror.haligtree-editor ul:not([data-type="taskList"]) {
     margin: 0;
@@ -3379,16 +3375,26 @@ $nested-ul: "ul:not([data-type='taskList'])";
   padding-left: 1.5em;
   list-style: none;
 
+  // Drawn as shapes of one size, the top level's disc's: as letters (◦ ▪ •) each came in its font's own size, and the
+  // hollow one read as half the others (the owner, 12 Dec: "why is bullet size inconsistent"). Only the shape changes
+  // with depth: a ring, then a square, then a disc, and round again. Centred on the first line (lh) wherever it wraps.
   &::before {
-    content: "\25E6"; // circle
+    content: "";
     position: absolute;
-    left: 1.5em;
-    transform: translateX(-1.15em);
+    left: 0.55em;
+    top: calc(0.5lh - 0.16em);
+    width: 0.32em;
+    height: 0.32em;
+    box-sizing: border-box;
+    border: 0.085em solid currentColor;
+    border-radius: 50%;
   }
 }
 
 .tiptap.ProseMirror.haligtree-editor li #{$nested-ul} #{$nested-ul} > li::before {
-  content: "\25AA"; // square
+  border: 0;
+  border-radius: 0.04em;
+  background-color: currentColor;
 }
 
 .tiptap.ProseMirror.haligtree-editor
@@ -3397,7 +3403,7 @@ $nested-ul: "ul:not([data-type='taskList'])";
   #{$nested-ul}
   #{$nested-ul}
   > li::before {
-  content: "\2022"; // disc, and the cycle starts again
+  border-radius: 50%; // a disc, and the cycle starts again
 }
 
 // An aligned image is pushed by its own margins rather than by the block around
@@ -4018,10 +4024,14 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   background-color: transparent;
 }
 
-// A rule divides, so the space around it is the whole of its job. At zero it
-// sat against whatever came next and read as an underline for it.
+// A rule's room above and below is set once, in main.css (the editor's block spacing); here only its own padding, the
+// room to click it, and no browser margin on the line inside.
 .tiptap.ProseMirror.haligtree-editor [data-type=horizontalRule] {
-  margin: 0.75em 0;
+  padding: 0.375rem 0;
+
+  hr {
+    margin: 0;
+  }
 }
 
 // --- Canvas blocks ----------------------------------------------------------
