@@ -168,33 +168,48 @@ const putBack = (task: Task, before: TaskWas | true): Promise<unknown> =>
   haligtree.saveTask(task.id, { ...(task.dueAt ? { due: task.dueAt } : { due: null, plan: task.planFor }), ...(before === true ? {} : before) })
 
 /**
- * What a task's own menu does with its day, priority and tags, for several
- * picked at once: Reschedule, Clear the date, Priority, Add a tag, Later. Each
- * acts on every open one with one notice and one ⌘Z. `mixed`: notes are
- * picked too, so each line says it is for the tasks only. `after` lets the
- * picked ones go.
+ * What can be done to several picked tasks at once: each acts on every open one with one sound, one notice and one
+ * ⌘Z. A task's own menu (tasks-view.tsx `taskMenu`, for one task or several) and a mixed pick's menu
+ * (`manyTaskItems`) both call these, so a day, a priority or a tag given to many is the same move wherever it is asked.
+ */
+export const forMany = {
+  to: async (ids: string[], where: Where): Promise<void> => rescheduleAll(await openOnes(ids), where, ['the task', 'tasks']),
+  /** "Pick a date…": the calendar opens where the right click was (`PickDays`). */
+  pick: (ids: string[]): void => void window.dispatchEvent(new CustomEvent(PICK_MANY, { detail: { ids, ...lastMenuAt } })),
+  clearDate: (ids: string[]): Promise<void> => together(ids, (task) => haligtree.saveTask(task.id, { due: null }), putBack, (k) => `Cleared the date of ${k === 1 ? 'the task' : `${num(k)} tasks`}`, 'off'),
+  priority: (ids: string[], level: number): Promise<void> =>
+    together(ids, (task) => haligtree.saveTask(task.id, { priority: level }).then(() => task.priority), (task, was) => haligtree.saveTask(task.id, { priority: was }), (k) => `${PRIORITY_NAMES[level]}: ${k === 1 ? 'the task' : `${num(k)} tasks`}`, level ? 'on' : 'off'),
+  tag: async (ids: string[]): Promise<void> => {
+    const tag = (await ask(`Tag ${ids.length === 1 ? 'it' : `these ${num(ids.length)}`} with`, 'thesis', { field: 'tag', action: ids.length === 1 ? 'Tag it' : `Tag ${num(ids.length)}` }))?.trim().replace(/^#/, '')
+    if (!tag) return
+    await together(ids, async (task) => (taskName(task.title).tags.includes(tag) ? null : (await haligtree.saveTask(task.id, { title: `${task.title.trimEnd()} #${tag}` }), task.title)),
+      (task, was) => was !== null && haligtree.saveTask(task.id, { title: was }), (k) => `Tagged ${k === 1 ? 'the task' : `${num(k)} tasks`} with #${tag}`, 'tag')
+  },
+  later: (ids: string[], which: keyof typeof BUCKETS): Promise<void> =>
+    together(ids, (task) => haligtree.saveTask(task.id, { plan: planKey(which) }), putBack, (k) => `Moved ${k === 1 ? 'the task' : `${num(k)} tasks`} to ${BUCKETS[which]}`, 'later')
+}
+
+/**
+ * The tasks among notes picked together (the Inbox, a mixed pick): their day, priority and tags, each line saying it
+ * is for the tasks only when `mixed`. `after` lets the picked ones go. Tasks picked on their own in a task list get a
+ * task's own menu instead (task-pick.tsx).
  */
 export function manyTaskItems(ids: string[], { mixed = false, after = () => undefined }: { mixed?: boolean; after?: () => void } = {}): RowItem[] {
   if (!ids.length) return []
   const n = plural(ids.length, "task")
-  const go = (run: () => Promise<unknown>) => () => void run().then(after)
-  const to = (where: Where) => go(async () => rescheduleAll(await openOnes(ids), where, ['the task', 'tasks']))
+  const go = (run: () => unknown) => (): void => void Promise.resolve(run()).then(after)
+  const to = (where: Where): (() => void) => go(() => forMany.to(ids, where))
   return [
     { label: mixed ? `Reschedule ${n}…` : 'Reschedule', items: [
       { label: 'Today', run: to('today') },
       { label: 'Tomorrow', run: to('tomorrow') },
       { label: 'Next week', run: to('week') },
-      { label: 'Pick a date…', run: () => (after(), window.dispatchEvent(new CustomEvent(PICK_MANY, { detail: { ids, ...lastMenuAt } }))) }
+      { label: 'Pick a date…', run: () => (after(), forMany.pick(ids)) }
     ] },
-    { label: mixed ? `Clear the date of ${n}` : 'Clear the date', run: go(() => together(ids, (task) => haligtree.saveTask(task.id, { due: null }), putBack, (k) => `Cleared the date of ${k === 1 ? 'the task' : `${num(k)} tasks`}`, 'off')) },
-    { label: mixed ? `Priority for ${n}` : 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], run: go(() => together(ids, (task) => haligtree.saveTask(task.id, { priority: level }).then(() => task.priority), (task, was) => haligtree.saveTask(task.id, { priority: was }), (k) => `${PRIORITY_NAMES[level]}: ${k === 1 ? 'the task' : `${num(k)} tasks`}`, level ? 'on' : 'off')) })) },
-    { label: mixed ? `Add a tag to ${n}…` : 'Add a tag…', run: go(async () => {
-      const tag = (await ask(`Tag ${ids.length === 1 ? 'it' : `these ${num(ids.length)}`} with`, 'thesis', { field: 'tag', action: ids.length === 1 ? 'Tag it' : `Tag ${num(ids.length)}` }))?.trim().replace(/^#/, '')
-      if (!tag) return
-      await together(ids, async (task) => (taskName(task.title).tags.includes(tag) ? null : (await haligtree.saveTask(task.id, { title: `${task.title.trimEnd()} #${tag}` }), task.title)),
-        (task, was) => was !== null && haligtree.saveTask(task.id, { title: was }), (k) => `Tagged ${k === 1 ? 'the task' : `${num(k)} tasks`} with #${tag}`, 'tag')
-    }) },
-    { label: mixed ? `Move ${n} to Later` : 'Later', items: (Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: go(() => together(ids, (task) => haligtree.saveTask(task.id, { plan: planKey(which) }), putBack, (k) => `Moved ${k === 1 ? 'the task' : `${num(k)} tasks`} to ${BUCKETS[which]}`, 'later')) })) }
+    { label: mixed ? `Clear the date of ${n}` : 'Clear the date', run: go(() => forMany.clearDate(ids)) },
+    { label: mixed ? `Priority for ${n}` : 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], run: go(() => forMany.priority(ids, level)) })) },
+    { label: mixed ? `Add a tag to ${n}…` : 'Add a tag…', run: go(() => forMany.tag(ids)) },
+    { label: mixed ? `Move ${n} to Later` : 'Later', items: (Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: go(() => forMany.later(ids, which)) })) }
   ]
 }
 

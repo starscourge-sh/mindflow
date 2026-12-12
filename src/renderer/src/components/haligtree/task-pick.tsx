@@ -5,16 +5,15 @@ import { chime, type Cue } from '@/lib/sound'
 import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
-import { binItem, moveToBin } from '@/lib/to-bin'
-import { toNoteItem, toFolderItem, kidsSaid } from '@/lib/tasks'
+import { moveToBin } from '@/lib/to-bin'
+import { kidsSaid } from '@/lib/tasks'
 import { askProject, groupTasks, ungroupTasks } from '@/lib/projects'
-import { manyTaskItems } from './late-tasks'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
 import TrashIcon from '@/components/ui/trash-icon'
 import { FoldItem, MenuRows, Tip, toast, typing } from './ui'
 import type { RowItem } from './row-menu'
-import { bringAllBack, shiftTo } from './tasks-view'
+import { bringAllBack, shiftTo, taskMenu } from './tasks-view'
 
 /** The tint a picked task row takes: the same as a picked note's. */
 export const PICKED_ROW = 'bg-[color-mix(in_srgb,var(--tt-brand-color-400)_18%,transparent)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tt-brand-color-400)_65%,transparent)]'
@@ -131,26 +130,14 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
       </MenuRows>
     </span>
   ) : null
-  // Right-clicked among several picked, the menu speaks for all of them.
-  // In the same islands as one task's menu (tasks-view.tsx `taskMenu`): When, Do, Elsewhere, then the Bin alone.
+  // Right-clicked among several picked, the menu speaks for all of them: one task's own menu (tasks-view.tsx
+  // `taskMenu`), given all of them, so its islands, date chips and priority circles are the same (the owner, 12 Dec).
   const menu = (task: Task): RowItem[] | null => live.includes(task.id) && live.length > 1 ? [
-    // The day, priority and tags, as one task's menu has them, for all of them.
-    { island: 'When', rows: manyTaskItems(live, { after: () => setChosen([]) }) },
-    { island: 'Do', rows: [
-      heldCount > 0 && { label: backSaid, hint: 'Out of “Maybe”, counted in your list again', run: bringBack },
-      { label: `Complete ${num(live.length)}`, run: () => void done() }
-    ] },
-    // Where they go is one choice behind one line, as one task's menu has it; grouping them in this project stays in reach.
-    { island: 'Elsewhere', rows: [
-      { label: `Move ${num(live.length)} to…`, items: [
-        { label: 'A project…', keys: '⇧⌘M', run: () => askProject(live) },
-        toNoteItem(live, () => setChosen([])),
-        toFolderItem(live, () => setChosen([]))
-      ] },
+    ...taskMenu(picked(), { complete: () => void done(), after: () => setChosen([]), elsewhere: [
+      // Grouping them in this project stays in reach.
       !!project && { label: `Group ${num(live.length)}`, keys: '⌘G', run: () => void groupTasks(live).then(() => setChosen([])) },
       !!project && shown.some((one) => live.includes(one.id) && one.taskGroup) && { label: 'Take out of their groups', keys: '⇧⌘G', run: () => void ungroupTasks(live) }
-    ] },
-    binItem(binRefs(live), () => setChosen([])),
+    ] }),
     'separator',
     !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
     { label: 'Clear the selection', keys: 'esc', run: clear }
