@@ -173,8 +173,9 @@ export const stamped = (iso: string): string => {
  */
 export function FormHead({ begun }: { begun: string }): React.JSX.Element {
   const date = stamped(begun)
+  // Ends where the words' page begins: pulled 4px into it, the words scrolled up under the stamp (together-looks, 12 Dec).
   return (
-    <div data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 -mb-1 flex items-end justify-between gap-4 select-none">
+    <div data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 flex items-end justify-between gap-4 select-none">
       <span data-form-label>subject :</span>
       <span className="flex items-end gap-2">
         <span data-form-label>date :</span>
@@ -258,8 +259,10 @@ export function Gutters(): React.JSX.Element {
  * any other widget the editor lays there. */
 export function bodyStart(words: HTMLElement): HTMLElement | undefined {
   const blocks = [...words.children] as HTMLElement[]
-  const titled = /^(P|H1|H2|H3)$/.test(blocks[0]?.tagName ?? '')
-  return blocks.slice(titled ? 1 : 0).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))
+  // In Writing the Properties stand before the first line (property-lines.ts, `top`): the title is the line after them.
+  const from = blocks[0]?.matches('.mf-property-holder') ? 1 : 0
+  const titled = /^(P|H1|H2|H3)$/.test(blocks[from]?.tagName ?? '')
+  return blocks.slice(from + (titled ? 1 : 0)).find((one) => !one.matches('.ProseMirror-widget, [contenteditable="false"], .mf-property-holder'))
 }
 
 /**
