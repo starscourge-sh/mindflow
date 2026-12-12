@@ -61,6 +61,7 @@ try {
     const foot = document.querySelector('[data-note-foot]:not(:empty)')?.getBoundingClientRect()
     return box ? { text: pill.textContent, shown: getComputedStyle(pill).opacity, top: Math.round(box.top), words: Math.round(words.bottom), scroller: Math.round(scroller.bottom), foot: foot ? Math.round(foot.top) : null } : null
   }, ED)
+  if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill.png` })
   check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
 } finally {
   await c.close()

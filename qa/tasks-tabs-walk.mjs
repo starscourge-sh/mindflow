@@ -154,7 +154,8 @@ try {
   // An everyday user picks three tasks and right-clicks them: the same menu as one task's (the owner, 12 Dec: "why the
   // inconsistency"), its Priority circles the same five, and High given there makes all three High.
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
-  const listed = () => h.locator('[data-task-row]:not([data-set-aside]) button[data-row][data-id]').evaluateAll((all) => [...new Set(all.map((one) => one.dataset.id))])
+  // Open tasks of their own (a done subtask under a card is drawn struck, and takes no priority).
+  const listed = () => h.locator('[data-task-row]:not([data-set-aside]):not([data-subtask-of]):not([data-done-today]) button[data-row][data-id]').evaluateAll((all) => [...new Set(all.map((one) => one.dataset.id))])
   if ((await listed()).length < 3) { await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900) }
   const three = (await listed()).slice(0, 3)
   const row = (id) => h.locator(`[data-task-row] button[data-row][data-id="${id}"]`).first()
