@@ -2,8 +2,9 @@ import { ContinueReading } from '@/components/pdf/continue-reading'
 import { TaskSite } from './task-site'
 import { useResumeCards, WelcomeBack } from './resume-cards'
 import { useReadsIn } from '@/lib/reads-in'
+import { useBeforePaint } from '@/lib/before-paint'
 import { TimeGone } from './time-gone'
-import { Children, Fragment, isValidElement, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
@@ -350,16 +351,9 @@ function Row({ title, chip, lead, onAll, menu, plain = false, children }: { titl
     if (!box || !box.clientWidth) return
     setEdges({ left: box.scrollLeft > 2, right: box.scrollLeft + box.clientWidth < box.scrollWidth - 2 })
   }
-  useLayoutEffect(() => {
-    measure()
-    const box = scroller.current
-    if (!box) return
-    const watch = new ResizeObserver(measure)
-    watch.observe(box)
-    return () => watch.disconnect()
-    // Measured again when the cards change, not on every draw of Home: each
-    // measure lays out the whole window, and Home draws again as you leave it.
-  }, [Children.toArray(children).map((one) => (isValidElement(one) ? one.key : String(one))).join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Measured again when the cards change, not on every draw of Home: each
+  // measure lays out the whole window, and Home draws again as you leave it.
+  useBeforePaint(() => [scroller.current], measure, [Children.toArray(children).map((one) => (isValidElement(one) ? one.key : String(one))).join('|')])
   const page = (by: -1 | 1): void => {
     const box = scroller.current
     if (!box) return
@@ -481,13 +475,8 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   // out, so no style alone can square a picture to it. Changes of a pixel or less are let be, so it settles.
   const words = useRef<HTMLDivElement>(null)
   const [side, setSide] = useState(112)
-  useLayoutEffect(() => {
-    const box = words.current
-    if (!box) return
-    const watch = new ResizeObserver(() => setSide((now) => { const tall = Math.max(80, Math.round(box.getBoundingClientRect().height)); return Math.abs(tall - now) > 1 ? tall : now }))
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [])
+  // Before the card is painted: left to React's own time, it showed a frame at 112px and the words beside it stepped.
+  useBeforePaint(() => [words.current], () => setSide((now) => { const tall = Math.max(80, Math.round(words.current!.getBoundingClientRect().height)); return Math.abs(tall - now) > 1 ? tall : now }), [])
   return (
     <RowMenu items={() => menuFor(card, actions, [card], 0)}>
       <div data-home-feature className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
@@ -995,13 +984,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const guide = useOnboarding()
   const starting = !!guide && !guide.sandbox && !!guide.welcomed && !guide.hidden && !(guide.doneAt && Date.now() - new Date(guide.doneAt).getTime() > LINGER)
   // Four tiles across with room for them, two in a small window (its state is kept up top, with what is on show).
-  useLayoutEffect(() => {
-    const box = root.current
-    if (!box) return
-    const watch = new ResizeObserver(() => setWide(box.clientWidth >= 704))
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [])
+  useBeforePaint(() => [root.current], () => setWide(root.current!.clientWidth >= 704), [])
   // A digest opened while it is out takes the first tile's place, one fewer of the rest; under All only.
   const wrapsOut = useWrapsOut()
   const digest = useDigestCall()

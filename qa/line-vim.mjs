@@ -2,7 +2,7 @@
 // written opens ready to type, Escape while typing is Vim's (to normal mode, the line still in hand), Escape again
 // leaves the line as ever; ↵ still makes the task. With Vim off, nothing changes.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/line-vim.mjs
-import { checks } from './harness.mjs'
+import { checks, jumpsIn, paintedFrames } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -64,6 +64,17 @@ try {
   }, ED)
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill.png` })
   check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
+
+  // The same power user opens a long note, Relative numbers on (Vim turns them on): from the first frame it is
+  // painted, no word and no line number steps sideways in one frame. Each painted frame is read (paintedFrames); a
+  // gutter, aim bar or contents rail given its room a frame late moved every word beside it (hardening, 12 Dec).
+  const long = await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'A long note' }] }, ...Array.from({ length: 118 }, (_, i) => (i % 30 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 30 + 1}` }] } : { type: 'paragraph', content: [{ type: 'text', text: `line ${i + 2} of a long note, numbered from the caret` }] }))] } }))
+  await go('today'); await h.waitForTimeout(800)
+  const recording = paintedFrames(h, 36, `[data-document="capture-${long}"]`)
+  await c.send('capture', long)
+  const seen = await recording
+  const sideways = jumpsIn(seen).filter((one) => Math.abs(one.dx) >= 1.5)
+  check('Relative numbers: a long note opens with no word or number stepping sideways between painted frames', seen.some((one) => Object.keys(one.rows).length > 20) && sideways.length === 0, `${seen.length} frames; ${sideways.length} sideways steps: ${JSON.stringify(sideways.slice(0, 3))}`)
 } finally {
   await c.close()
 }
