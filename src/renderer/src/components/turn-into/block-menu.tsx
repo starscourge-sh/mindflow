@@ -413,6 +413,16 @@ export function BlockMenu({
     return false
   })()
 
+  /**
+   * A colour picked: on the block, and the menu closed, as every other row closes it. The swatches are plain buttons, not
+   * menu rows, so nothing of the menu's own closed it after one: it went away on a quote, and stayed open on a heading,
+   * a line, a list item, a task and a callout (together-actions, 12 Dec).
+   */
+  const paint = (color: Parameters<typeof editor.commands.setBlockColor>[0]): void => {
+    at(() => editor.commands.setBlockColor(color))
+    onOpenChange(false)
+  }
+
   /** A copy of the block, right after it. */
   const duplicate = () => {
     if (many) return void (duplicatePicked(editor.view), editor.commands.focus())
@@ -814,7 +824,7 @@ export function BlockMenu({
                   type="button"
                   data-color={color}
                   title={`${color} text`}
-                  onClick={() => at(() => editor.commands.setBlockColor({ text: color }))}
+                  onClick={() => paint({ text: color })}
                 >
                   A
                 </button>
@@ -826,19 +836,13 @@ export function BlockMenu({
                   type="button"
                   data-background={color}
                   title={`${color} background`}
-                  onClick={() =>
-                    at(() => editor.commands.setBlockColor({ background: color }))
-                  }
+                  onClick={() => paint({ background: color })}
                 />
               ))}
               <button
                 type="button"
                 className="tiptap-block-colors-clear"
-                onClick={() =>
-                  at(() =>
-                    editor.commands.setBlockColor({ background: null, text: null })
-                  )
-                }
+                onClick={() => paint({ background: null, text: null })}
               >
                 Clear
               </button>

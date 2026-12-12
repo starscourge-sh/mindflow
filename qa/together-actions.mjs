@@ -118,7 +118,7 @@ const keptAll = async (part) => {
  * One action, then the five checks. `act` does it as a person would; `undo: false` for one whose own Undo is a notice's
  * (a look, a page width), where ⌘Z in the words has nothing of the note's to take back and must take back nothing.
  */
-const step = async (label, act, { keys = 'Meta+z', times = 1 } = {}) => {
+const step = async (label, act, { keys = 'Meta+z', times = 1, changes = false } = {}) => {
   n++
   const problems = []
   const errorsAt = c.errors.length
@@ -141,6 +141,7 @@ const step = async (label, act, { keys = 'Meta+z', times = 1 } = {}) => {
   // An action that left the words as they were (a look, a margin note, kept beside the words) has nothing for ⌘Z here:
   // pressed anyway, it takes back the word typed after the step before, as it should.
   let back = diff(before, await snap())
+  if (changes && !back) problems.push('it changed nothing in the note')
   for (let i = 0; i < times && back; i++) { await h.keyboard.press(keys); await frame(); await wait(100); back = diff(before, await snap()) }
   if (back) problems.push(`⌘Z${times > 1 ? ` (${times} times)` : ''} left it changed: ${back}`)
   // A word at the end of the last line, as a Vim user adds one: A, the word, Esc.
@@ -184,9 +185,20 @@ const gripOn = async (words) => {
   }, [ED, words])
   if (at == null) throw new Error(`no "${words}" in the note`)
   await frame(); await frame()
-  const spot = await h.evaluate(([ED, at]) => { const r = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view.coordsAtPos(at); return { x: r.left + 20, y: (r.top + r.bottom) / 2 } }, [ED, at])
+  // The words pointed at, and the whole block they sit in: its grip may stand by the block's top, not by these words.
+  const spot = await h.evaluate(([ED, at]) => {
+    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+    const r = view.coordsAtPos(at)
+    const block = view.nodeDOM(view.state.doc.resolve(at).before(1))?.getBoundingClientRect()
+    return { x: r.left + 20, y: (r.top + r.bottom) / 2, top: block?.top ?? r.top, bottom: block?.bottom ?? r.bottom }
+  }, [ED, at])
   await h.mouse.move(spot.x, spot.y)
-  await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 30 }, spot.y, { timeout: 5000 })
+  const ready = await h.waitForFunction((spot) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); const y = g && (g.top + g.bottom) / 2; return !!g?.height && y >= spot.top - 8 && y <= spot.bottom + 8 }, spot, { timeout: 5000 }).then(() => true, () => false)
+  if (!ready) {
+    await shot(`grip-missing-${words.slice(0, 12).replace(/\W+/g, '-')}`)
+    const seen = await h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip'); const r = g?.getBoundingClientRect(); return g ? { top: Math.round(r.top), bottom: Math.round(r.bottom), shown: g.checkVisibility({ opacityProperty: true, visibilityProperty: true }) } : 'no grip in the page' })
+    throw new Error(`no grip beside the block (block ${Math.round(spot.top)}-${Math.round(spot.bottom)}, pointer at ${Math.round(spot.y)}; grip ${JSON.stringify(seen)})`)
+  }
   const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
   await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
   await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await frame()
@@ -370,7 +382,7 @@ try {
         if (title === 'Math') { await h.keyboard.type('E = mc^2'); await h.keyboard.press('Enter'); await wait(300) }
         if (title === 'Margin note') { await h.keyboard.type('a word', { delay: 15 }); await h.keyboard.press('Enter') }
         await h.keyboard.press('Escape')
-      }, { times: 2 })
+      }, { times: 2, changes: true })
     }
     await keptAll('the "/" commands')
   }
@@ -391,14 +403,16 @@ try {
     const was = await placeOf()
     console.log('SUBTASK', JSON.stringify(was))
     const inPlace = async (how) => { const now = await placeOf(); check(`a subtask deleted by ${how}, then brought back, is under its task, in its place`, JSON.stringify(now) === JSON.stringify(was) && now[0]?.under === 'Write the essay', JSON.stringify({ was, now })) }
-    await step('the subtask picked by its grip and ⌫', async () => { await gripOn('Add whisper'); await h.keyboard.press('Escape'); await frame(); await h.keyboard.press('Backspace') })
+    // Each way must really take the line out before it is brought back: a key that did nothing would pass the rest.
+    const goneNow = async () => { await wait(200); if ((await placeOf()).length) throw new Error('the subtask is still in the note') }
+    await step('the subtask picked by its grip and ⌫', async () => { await gripOn('Add whisper'); await h.keyboard.press('Escape'); await frame(); await h.keyboard.press('Backspace'); await goneNow() })
     await inPlace('⌫ on its line picked')
-    await step('the subtask’s grip › “Delete”', async () => { await gripOn('Add whisper'); await chooseGrip('Delete').click() })
+    await step('the subtask’s grip › “Delete”', async () => { await gripOn('Add whisper'); await chooseGrip('Delete').click(); await goneNow() })
     await inPlace('the grip’s “Delete”')
     await step('right-click on the subtask › “Delete”', async () => {
       const at = await h.evaluate(([ED]) => { const el = [...document.querySelectorAll(`${ED} li`)].find((one) => one.firstElementChild?.nextElementSibling?.textContent.startsWith('Add whisper') || one.textContent.startsWith('Add whisper')); const r = (el?.querySelector('p') ?? el).getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } }, [ED])
       await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(300)
-      await chooseGrip('Delete').click()
+      await chooseGrip('Delete').click(); await goneNow()
     })
     await inPlace('right-click › “Delete”')
     await keptAll('the subtask deleted in the note')
