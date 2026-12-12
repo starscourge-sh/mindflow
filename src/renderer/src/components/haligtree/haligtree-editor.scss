@@ -1152,8 +1152,12 @@
 .tiptap-toc.mf-rail:is(:hover, [data-open], [data-wide]) {
   & .mf-rail-head, & .mf-rail-foot { visibility: visible; max-width: none; }
 }
-// With room beside the note, it stands open there as the original does: no card, the words in that space.
+// With room beside the note, it stands open there as the original does: no card, the words in that space. It covers
+// nothing there, so it takes the note's whole height less 1rem at each end, not the floating card's 60vh: at 60vh a
+// long note's outline scrolled with a third of the room above and below it empty (the owner, 12 Dec: "toc is
+// unnecessary cutting its height short here isnt it?").
 .tiptap-toc.mf-rail[data-wide] {
+  max-height: calc(100% - 2rem);
   pointer-events: auto;
   &:hover, &[data-open] {
     background-color: transparent;
