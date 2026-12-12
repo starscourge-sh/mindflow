@@ -8,6 +8,7 @@ import { num } from '../../../../main/dates'
 import { DROP_LIT } from './sortable'
 import { Rolling, Tip } from './ui'
 import { useSideways } from './display'
+import { useOnShow } from './page-swap'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
 /** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
@@ -98,7 +99,12 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const [layer, setLayer] = useState<HTMLElement | null>(null)
   // Standing at the page's top: the page's own spot for it (SmoothScroll's data-float-slot), or where it is written.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  // Drawn into the app's top element, it is not hidden with its page: only while that page is on show (page-swap.tsx).
+  const onShow = useOnShow()
+  const shown = useRef(onShow)
+  shown.current = onShow
   useLayoutEffect(() => {
+    let alive = true
     const pane = mark.current?.closest<HTMLElement>('[data-pane]') ?? document.body
     // Its list's own column: beside an open item (Page's `aside`, data-chrome) the switch belongs to the list and stands
     // over it, never over the item's page, where it covered "Add a subtask" (the owner, 6 Dec).
@@ -129,7 +135,8 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const inNew = !!fresh && !!fresh.width && fresh.left < r.right && fresh.right > r.left && left + wide / 2 > fresh.left - 12
       setAt({ left, bottom, inline: wide + 16 > r.width || inNew, seen: !!wide })
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
-      if (!wide) requestAnimationFrame(place)
+      // Not while its page is off show, nor once it is gone: there is no pill then, and the asking would never end.
+      if (!wide && alive && shown.current) requestAnimationFrame(place)
     }
     placeNow.current = place
     requestAnimationFrame(place)
@@ -139,6 +146,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     if (list) seen.observe(list)
     window.addEventListener('resize', place)
     return () => {
+      alive = false
       seen.disconnect()
       window.removeEventListener('resize', place)
       requestAnimationFrame(keepRoom)
@@ -148,7 +156,9 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const row = useSideways()
   // The lists under a floating switch keep room for it at their foot, as they do for "New" (main.css), so the last row
   // scrolls clear; standing at the top, it needs none.
-  useLayoutEffect(() => keepRoom(), [inline, !!at])
+  useLayoutEffect(() => keepRoom(), [inline, !!at, onShow])
+  // Its page on show again (read in, or come back to): placed as it is drawn, before that frame is painted.
+  useLayoutEffect(() => void (onShow && placeNow.current()), [onShow])
   // Its pill is first drawn unseen, to be measured: placed again as it stands, before the frame is drawn, so a pill that
   // does not fit stands at the top of its page in the very first frame, never floating there and then moving up (a page
   // opened cold draws once, as it stays: qa/no-flash.mjs).
@@ -169,7 +179,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   return (
     <span ref={mark} className="contents">
       {at && inline && (slot ? createPortal(top, slot) : top)}
-      {at && !inline && layer && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+      {at && !inline && layer && onShow && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }

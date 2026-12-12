@@ -16,6 +16,7 @@ import { Rolling } from './ui'
 import { clock, num } from '../../../../main/dates'
 import { useEditorDom } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
+import { useOnShow } from './page-swap'
 
 
 /**
@@ -452,7 +453,9 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
   // Today's line is there from the first moment, with only the time and its controls until there are words.
   // Said on the root while the line shows, for main.css: asked as :root:has([data-writer-line]), every change anywhere
   // made the browser look at the whole page again (11 Nov).
-  const shown = !!((words || today) && column)
+  // Only while the day's page is on show: drawn outside it (a portal), it is not hidden with a page being left (page-swap.tsx).
+  const onShow = useOnShow()
+  const shown = !!((words || today) && column) && onShow
   useEffect(() => {
     document.documentElement.toggleAttribute('data-writer-shown', shown)
     return () => document.documentElement.removeAttribute('data-writer-shown')

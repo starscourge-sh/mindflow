@@ -47,7 +47,25 @@ try {
   await v('item:save', target, { title: 'Why Rome fell', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Gibbon' }] }, p('Decline came from within.')] } })
   const id = await v('article:new')
   await v('item:save', id, { title: 'Editor walk', body: { type: 'doc', content: [p('Start.')] } })
-  await c.send('article', id); await wait(1500)
+  // Opened as a person opens it: from the Journal, where the book opens, by its row in the sidebar. Every frame of
+  // the way, nothing of the Journal stays over the note: its floating "Day Week Month Year" stood over the note's
+  // "A thought for later…" bar, its dark pill torn off above it, while the Journal's page was being taken down.
+  check('the book opens on the Journal', await h.locator('[data-page="day"]').count() === 1)
+  await h.evaluate(() => {
+    const left = []
+    let n = 0
+    const look = () => {
+      const day = document.querySelector('[data-page="day"]')
+      const pill = document.querySelector('[data-float-switch]')
+      if (pill && !day?.offsetParent) left.push(`frame ${n}: “${pill.textContent}” at y ${Math.round(pill.getBoundingClientRect().top)}`)
+      if (++n < 90) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+    window.__leftOver = left
+  })
+  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  const leftOver = await h.evaluate(() => window.__leftOver)
+  check('opened, no frame shows the Journal’s floating switch over the note', leftOver.length === 0, leftOver.slice(0, 3).join(' · '))
 
   // Student.
   await fresh('Lecture 4, Tuesday.')
