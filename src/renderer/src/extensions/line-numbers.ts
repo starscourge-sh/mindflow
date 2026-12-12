@@ -1,5 +1,5 @@
 import { Extension } from "@tiptap/core"
-import { NodeSelection, Plugin, PluginKey, type EditorState } from "@tiptap/pm/state"
+import { NodeSelection, Plugin, PluginKey, Selection, type EditorState } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
 import { DRAWN, blocksOf } from "./long-document"
@@ -237,6 +237,33 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], top: number,
 /** Lines a note is numbered to at least, the room under its words to write in (the title is the first). */
 const LEAST_LINES = 5
 
+/** How many lines the margin numbers in a note, its last line's number. */
+export function noteLines(doc: ProseMirrorNode): number {
+  let total = 0
+  doc.forEach((block) => void (total += linesIn(block)))
+  return total
+}
+
+/** How many numbered lines of room each note shows under its words now, by the note's element (`emptyRoom`). */
+const rooms = new WeakMap<Element, number>()
+
+/**
+ * Down from a short note's last line into the room its numbers promise under it (j, ↓, 3j): each line stepped over
+ * is made a real empty line, as a press in that room makes one (lib/press-under.ts), so the caret lands on the line
+ * its number says (the owner, 12 Dec: "why is 'j' not working but 'k' for up does?"). `steps`: how many lines past
+ * the last one were asked for, at most the room shown. False, and nothing done, off the last line or with no room.
+ */
+export function downIntoRoom(view: EditorView, steps: number): boolean {
+  const { state } = view
+  const room = Math.min(steps, rooms.get(view.dom) ?? 0)
+  if (room < 1 || !view.editable) return false
+  if (caretLine(state) !== noteLines(state.doc)) return false
+  const tr = state.tr
+  for (let k = 0; k < room; k++) tr.insert(tr.doc.content.size, state.schema.nodes.paragraph.create())
+  view.dispatch(tr.setSelection(Selection.atEnd(tr.doc)).scrollIntoView())
+  return true
+}
+
 /**
  * The numbers for the lines a short note has no words in yet: as many as it lacks to reach `LEAST_LINES`, the first
  * where the next line would begin and each a paragraph's step under the last. Nothing is added to the note for them;
@@ -373,6 +400,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // Read again as it is now: a block drawn by a view of its own (a task) can be made again with no change to the note.
     collect()
     if (!rows.length) {
+      rooms.delete(view.dom)
       layer.replaceChildren()
       marks = []
       told(false)
@@ -383,6 +411,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     // The room a short note keeps under its words, numbered as its lines are (the owner, 7 and 11 Dec: "at least 5
     // lines ... so the room shows as lines, numbered as the page's other lines are"). Read before anything is set.
     const room = emptyRoom(view, rows, numbers, top, band)
+    rooms.set(view.dom, room.lines)
     const wanted = rows.length + room.lines
     while (marks.length < wanted) {
       const mark = newMark()
@@ -601,6 +630,10 @@ export const LineNumbers = Extension.create({
         props: {
           // Marked for the stylesheet: a narrow note's margin then makes room for the numbers and the grip beside them.
           attributes: (): Record<string, string> => (on ? { "data-lines": "" } : {}),
+          // ↓ on a short note's last line steps into the numbered room under it, as Vim's j does (vim-mode.ts).
+          handleKeyDown: (view, event) =>
+            event.key === "ArrowDown" && !event.shiftKey && !event.metaKey && !event.altKey && !event.ctrlKey && !event.isComposing &&
+            view.state.selection.empty && view.endOfTextblock("down") && downIntoRoom(view, 1),
         },
         view: (view) => gutter(view),
       }),

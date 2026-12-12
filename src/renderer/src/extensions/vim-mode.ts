@@ -13,7 +13,7 @@ import { closeHistory, undo, redo } from "@tiptap/pm/history"
 // --- Lib ---
 import { wordRangeAt } from "@/lib/word-range"
 import { currentVimLines } from "@/lib/vim"
-import { caretLine, lineOf, lineSpan } from "./line-numbers"
+import { caretLine, downIntoRoom, lineOf, lineSpan, noteLines } from "./line-numbers"
 
 /**
  * A deliberately small vim mode. It is off unless you pass `enabled: true`.
@@ -725,6 +725,33 @@ function positionAfterRows(
   }
 
   return pos
+}
+
+/**
+ * Normal mode's j: down as `runMotion` goes, then on past the last line into the room a short note's numbers show
+ * under its words (line-numbers.ts `downIntoRoom`), each line it reaches made real. Off the last line, only the move.
+ */
+function moveDown(view: EditorView, count: number, hadCount: boolean): void {
+  if (hadCount && currentVimLines()) {
+    const left = caretLine(view.state) + count - noteLines(view.state.doc)
+    moveByLines(view, count)
+    if (left > 0) downIntoRoom(view, left)
+    return
+  }
+  if (view.state.selection instanceof NodeSelection) return moveVertical(view, 1, count)
+  // Row by row, each landing read as the caret would take it: a probe under the last line finds the note's very end,
+  // which is the same place again once it is a caret, and was counted as a row walked.
+  const { doc } = view.state
+  const from = view.state.selection.head
+  let at = from
+  let walked = 0
+  for (; walked < count; walked++) {
+    const next = TextSelection.near(doc.resolve(positionAfterRows(view, at, 1, 1)), 1).head
+    if (next <= at) break
+    at = next
+  }
+  if (at !== from) select(view, at, 1)
+  if (walked < count) downIntoRoom(view, count - walked)
 }
 
 /** j and k - by visual row, dispatched once however far you travel. */
@@ -3203,7 +3230,8 @@ export const VimMode = Extension.create<VimModeOptions>({
 
               default:
                 if (JUMPS.includes(key)) markJump(view)
-                runMotion(view, key, count, hadCount)
+                if (key === "j") moveDown(view, count, hadCount)
+                else runMotion(view, key, count, hadCount)
             }
 
             // Anything else is swallowed, so normal mode never inserts text.
