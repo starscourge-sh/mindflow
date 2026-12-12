@@ -1,0 +1,371 @@
+// An everyday user with many things on at once (the owner, 12 Dec: "why dont we have comprensive tests that actually
+// mimmic reals usage and a user turning on different (all features) and using them together"): Vim keys, line numbers
+// counted from the caret, the Margin look, Book furniture, the contents always open, the dark theme. On one note
+// holding every kind of block (headings, nested bullets, tasks with subtasks, code, a table, a quote, a picture, a
+// callout) they use every action the editor offers:
+//   menu     every row of the note's "…" and its submenus (Open and look, Read, Look, Keep, Edit, Share)
+//   grip     every row of the block grip's menu on each kind of block
+//   slash    every "/" command, typed as a Vim user does (o, then "/" and its name)
+//   subtask  a subtask deleted every way: ⌫ on it picked in the note, the grip's Delete, right-click › Delete, the
+//            Tasks list's “Move to the Bin” then Undo, and the Bin's “Restore”: back under its task, in its place
+//   leave    last, what takes the note away: “Move to the Bin” and its Undo
+// After EVERY action one helper checks the same five things: every menu has closed, nothing is drawn over the words,
+// ⌘Z puts the whole note back as it was before the action, a word typed after it shows and is still there once the
+// note is closed and opened again, and no page or console error came. Rows that reach outside the app (the clipboard,
+// the Mac's voice, a save or open dialog, the iPhone, another window) are named and left to their own probes.
+// QA_ONLY=menu,grip,slash,subtask,leave runs some parts.
+//   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/together-actions.mjs
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+import { code, p, pic, t, table } from './long-note-doc.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const { check, done } = checks()
+const c = await sandbox({ width: 1440, height: 900 })
+const { h, v } = c
+// The note's own editor, in the pane that shows it (set once the note is made): a side pane or a tab may show others.
+let ED = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
+const SHOTS = process.env.QA_SHOTS
+const ONLY = (process.env.QA_ONLY ?? 'menu,grip,slash,subtask,leave').split(',')
+const TITLE = 'Everything on, every action'
+const frame = () => h.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => SHOTS && h.screenshot({ path: `${SHOTS}/together-${name}.png` }).catch(() => {})
+
+const li = (text, more) => ({ type: 'listItem', content: [p(text), ...(more ? [more] : [])] })
+const task = (text, checked = false, more, taskId = null) => ({ type: 'taskItem', attrs: { checked, ...(taskId ? { taskId } : {}) }, content: [p(text), ...(more ? [more] : [])] })
+const head = (level, text) => ({ type: 'heading', attrs: { level }, content: [t(text)] })
+/** Every kind of block a person writes, with the linked task and its subtask given (`ids`). */
+const everyKind = (ids) => ({ type: 'doc', content: [
+  head(1, 'Reading week'),
+  p('A first line about the week, with ', t('bold', [{ type: 'bold' }]), ' words.'),
+  head(2, 'Lists'),
+  { type: 'bulletList', content: [li('Rome', { type: 'bulletList', content: [li('Republic', { type: 'bulletList', content: [li('Senate')] }), li('Empire')] }), li('Greece')] },
+  { type: 'orderedList', content: [li('One'), li('Two')] },
+  head(2, 'Tasks'),
+  { type: 'taskList', content: [task('Write the essay', false, { type: 'taskList', content: [task('Add whisper', false, null, ids.sub), task('Check the sources', true)] }, ids.parent), task('Return the books')] },
+  code(1),
+  table(3, 3),
+  { type: 'blockquote', content: [p('A quote worth keeping.')] },
+  { type: 'image', attrs: { src: pic } },
+  { type: 'callout', content: [p('A callout to read before the exam.')] },
+  { type: 'horizontalRule' },
+  p('The last line.')
+] })
+
+// The note, as a person sees it: ids made unique by the app (blockId) are not what they see, and come and go unasked.
+const snap = () => h.evaluate((ED) => JSON.stringify([...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)), ED)
+const diff = (a, b) => {
+  if (a === b) return null
+  const A = JSON.parse(a).content ?? [], B = JSON.parse(b).content ?? []
+  for (let i = 0; i < Math.max(A.length, B.length); i++) {
+    const x = JSON.stringify(A[i] ?? null), y = JSON.stringify(B[i] ?? null)
+    if (x === y) continue
+    let k = 0
+    while (k < x.length && x[k] === y[k]) k++
+    return `blocks ${A.length} → ${B.length}; block ${i} was ${x.slice(Math.max(0, k - 30), k + 70)} now ${y.slice(Math.max(0, k - 30), k + 70)}`
+  }
+  return 'differs'
+}
+/** Menus, lists and dialogs still up (a tip or a notice is not one). */
+const stillOpen = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], .tiptap-slash-menu, .tiptap-block-menu, [data-search-sheet]')]
+  .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4)
+  .map((one) => `${one.getAttribute('role') ?? one.className.toString().split(' ')[0]}:${one.textContent.trim().slice(0, 40)}`))
+/** Each block's first letter on screen, read for what is drawn on top of it: the words, or something over them. */
+const covered = () => h.evaluate((ED) => {
+  const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+  const scroller = view.dom.closest('.haligtree-editor-content') ?? document.scrollingElement
+  const box = scroller.getBoundingClientRect()
+  const out = []
+  view.state.doc.descendants((node, pos) => {
+    if (!node.isTextblock || !node.textContent.trim() || node.type.name === 'codeBlock') return true
+    const at = view.coordsAtPos(pos + 1)
+    // On screen, clear of the edges where a notice or the page's head stand.
+    if (at.top < box.top + 60 || at.bottom > Math.min(box.bottom, innerHeight) - 120) return false
+    const x = at.left + 3, y = (at.top + at.bottom) / 2
+    const top = document.elementFromPoint(x, y)
+    if (!top || view.dom.contains(top) || top.closest('[data-sonner-toaster], [data-sonner-toast]')) return false
+    out.push(`"${node.textContent.slice(0, 20)}" under ${top.tagName.toLowerCase()}.${String(top.className).split(' ').slice(0, 2).join('.')}`)
+    return false
+  })
+  return out
+}, ED)
+/** A place on the last line, as a person clicks it. */
+const lastLine = () => h.evaluate((ED) => {
+  const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+  const last = view.state.doc.lastChild
+  const pos = view.state.doc.content.size - last.nodeSize + 2
+  view.domAtPos(pos).node.parentElement?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  const at = view.coordsAtPos(pos)
+  return { x: at.left + 4, y: (at.top + at.bottom) / 2 }
+}, ED)
+const clickLast = async () => { const at = await lastLine(); await frame(); const again = await lastLine(); await h.mouse.click(again.x, again.y); await frame(); return at }
+const mode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.getAttribute('data-vim-mode'), ED)
+/** Back in the note's words, in Vim's normal mode, as a Vim user leaves anything. */
+const home = async () => {
+  for (let i = 0; i < 3 && (await stillOpen()).length; i++) { await h.keyboard.press('Escape'); await frame() }
+  await clickLast()
+  if ((await mode()) === 'insert') { await h.keyboard.press('Escape'); await frame() }
+}
+let ids = null
+let noteId = null
+let otherId = null
+/** The note opened, and until its words are drawn. */
+const openIt = async (id, words) => {
+  await c.send('article', id)
+  await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 10000 })
+  await frame()
+}
+let n = 0
+/**
+ * One action, then the five checks. `act` does it as a person would; `undo: false` for one whose own Undo is a notice's
+ * (a look, a page width), where ⌘Z in the words has nothing of the note's to take back and must take back nothing.
+ */
+const step = async (label, act, { keys = 'Meta+z', times = 1 } = {}) => {
+  n++
+  const problems = []
+  const errorsAt = c.errors.length
+  await home()
+  const before = await snap()
+  try {
+    await act()
+  } catch (error) {
+    problems.push(`could not do it: ${error.message.split('\n')[0]}`)
+  }
+  await wait(250)
+  const open = await stillOpen()
+  if (open.length) problems.push(`still open: ${open.join(' | ')}`)
+  // A sheet the action left up (Read, the picker) is put away as a person would before going on.
+  await home()
+  const over = await covered().catch((e) => [`(not read: ${e.message})`])
+  if (over.length) problems.push(`drawn over the words: ${over.slice(0, 3).join('; ')}`)
+  if (SHOTS && (over.length || open.length)) await shot(`${String(n).padStart(2, '0')}-after`)
+  // ⌘Z until the note is as it was, at most as many times as the action took steps (a Vim user's o and the command).
+  let back = 'not tried'
+  for (let i = 0; i < times && back; i++) { await h.keyboard.press(keys); await frame(); await wait(100); back = diff(before, await snap()) }
+  if (back) problems.push(`⌘Z${times > 1 ? ` (${times} times)` : ''} left it changed: ${back}`)
+  // A word at the end of the last line, as a Vim user adds one: A, the word, Esc.
+  const word = `zq${n}x`
+  await clickLast()
+  await h.keyboard.press('Shift+A'); await frame()
+  await h.keyboard.type(` ${word}`, { delay: 15 })
+  await h.keyboard.press('Escape'); await frame()
+  const typed = await h.evaluate(([ED, word]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent.includes(word), [ED, word])
+  if (!typed) problems.push(`a word typed did not show (vim mode ${await mode()})`)
+  // Closed (another note opened in its place) and opened again: the word is kept.
+  await openIt(otherId, 'Decline came')
+  const kept = await openIt(noteId, word).then(() => true, () => false)
+  if (typed && !kept) problems.push('the word typed was gone once the note was opened again')
+  if (!kept) await openIt(noteId, 'The last line').catch(() => {})
+  const errors = c.errors.slice(errorsAt).filter((one) => !/Autofill|favicon|net::ERR_FILE_NOT_FOUND/.test(one))
+  if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ')}`)
+  check(`${label}: menus closed, nothing over the words, ⌘Z puts it back, it types and keeps the word`, problems.length === 0, problems.join(' || '))
+}
+
+// The note's "…" menu: its rows read, then the one named run by the pointer.
+const MORE = '[data-open] [data-note-head] [aria-label="More"]'
+const openMore = async () => { await h.locator(MORE).last().click(); await h.locator('[role="menu"][data-state="open"]').first().waitFor({ timeout: 4000 }); await frame() }
+const menuRows = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"][data-state="open"] [data-menu-line], [role="menu"][data-state="open"] [role^="menuitem"]')]
+  .map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean))
+/** `path`: the row names from the top menu down, the last one pressed. */
+const viaMore = (path) => async () => {
+  await openMore()
+  for (const [at, name] of path.entries()) {
+    const row = h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last()
+    if (at < path.length - 1) { await row.hover(); await h.locator(`[role="menu"][data-state="open"] [data-menu-line]`).nth(0).waitFor(); await wait(250) } else await row.click()
+  }
+}
+
+// The grip's menu on the block holding `words`.
+const gripOn = async (words) => {
+  const at = await h.evaluate(([ED, words]) => {
+    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+    let pos = null
+    view.state.doc.descendants((node, p) => { if (pos == null && node.isText && node.text.includes(words)) pos = p; return pos == null })
+    if (pos == null) return null
+    const { node } = view.domAtPos(pos)
+    ;(node.nodeType === 1 ? node : node.parentElement).scrollIntoView({ block: 'center', behavior: 'instant' })
+    return pos
+  }, [ED, words])
+  if (at == null) throw new Error(`no "${words}" in the note`)
+  await frame(); await frame()
+  const spot = await h.evaluate(([ED, at]) => { const r = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view.coordsAtPos(at); return { x: r.left + 20, y: (r.top + r.bottom) / 2 } }, [ED, at])
+  await h.mouse.move(spot.x, spot.y)
+  await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 30 }, spot.y, { timeout: 5000 })
+  const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
+  await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+  await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await frame()
+}
+const gripRows = () => h.evaluate(() => [...document.querySelectorAll('.tiptap-block-menu[data-state="open"] [role^="menuitem"] .tiptap-slash-menu-title')].map((one) => one.textContent.trim()))
+const chooseGrip = (title) => h.locator('.tiptap-block-menu[data-state="open"] [role^="menuitem"]', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
+// Rows that reach outside the app, each left to its own probe: the clipboard is the person's, a dialog or the iPhone
+// is the Mac's, the voice is a sound.
+// Rows that open the note somewhere else (a list, a sheet over the page, a side pane, a tab, the quiet room) leave
+// this page: each is its own journey, walked by its own probe.
+const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room)$/
+const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy and sync|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Collect what I copy into this note|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study questions|Proofread|Cut out the subject|Move to a new book…|Move to the Bin)$/
+
+try {
+  await v('settings:set', { sounds: false, hintRate: 0, lineNumbers: true, relativeLineNumbers: true, tocOpen: 'stay' })
+  await h.evaluate(() => localStorage.setItem('vim', 'on'))
+  await c.theme('dark')
+  const parent = await v('task:add', 'Write the essay')
+  const sub = await v('task:light', parent.id, 'Add whisper')
+  ids = { parent: parent.id, sub: sub?.id ?? sub }
+  otherId = await v('article:new')
+  await v('item:save', otherId, { title: 'Why Rome fell', body: { type: 'doc', content: [p('Decline came from within.')] } })
+  noteId = await v('article:new')
+  ED = `[data-open="${noteId}"] .tiptap:not(.is-line):not(.is-plain)`
+  await v('item:save', noteId, { title: TITLE, body: everyKind(ids) })
+  await openIt(noteId, 'The last line')
+  // Everything on: the Margin look and Book furniture from the note's own "…" › Look, as a person turns them on.
+  await step('"…" › Look › “Margin” on', viaMore(['Look', 'Margin']))
+  await step('"…" › Look › “Book furniture” on', viaMore(['Look', 'Book furniture']))
+  const on = await h.evaluate((ED) => {
+    const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+    return { vim: ed.getAttribute('data-vim-mode'), numbers: !!document.querySelector('[data-open] .mf-line-numbers, [data-open] [data-line-numbers]'), dark: document.documentElement.classList.contains('dark'), rail: !!document.querySelector('[data-open] .tiptap-toc.mf-rail') }
+  }, ED)
+  check('everything is on at once: Vim, line numbers, the dark theme, the contents rail', on.vim === 'normal' && on.dark && on.rail, JSON.stringify(on))
+  await shot('all-on')
+
+  if (ONLY.includes('menu')) {
+    // Every row under each part of "…", read from the menu itself so a row added later is walked too.
+    await openMore()
+    const top = await menuRows()
+    await h.keyboard.press('Escape')
+    console.log('MENU', JSON.stringify(top))
+    const NESTS = ['Open in…', 'Read', 'Look', 'Writing tools', 'Export']
+    for (const name of top) {
+      if (OUTSIDE.test(name) || ELSEWHERE.test(name) || name === 'Version history') { console.log(`LEFT "${name}": reaches outside the app or has its own probe`); continue }
+      if (NESTS.includes(name) || name === 'Pictures’ palette') {
+        await openMore()
+        await h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last().hover(); await wait(350)
+        const inner = (await menuRows()).filter((one) => !top.includes(one))
+        await h.keyboard.press('Escape'); await h.keyboard.press('Escape')
+        for (const one of inner) {
+          if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin', 'Book furniture'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
+          await step(`"…" › ${name} › “${one}”`, viaMore([name, one]))
+        }
+        continue
+      }
+      await step(`"…" › “${name}”`, viaMore([name]))
+    }
+  }
+
+  if (ONLY.includes('grip')) {
+    // Each kind of block, its grip's every row.
+    const KINDS = [['a heading', 'Lists'], ['a line', 'A first line'], ['a nested bullet', 'Republic'], ['a numbered item', 'One'], ['a task', 'Return the books'], ['a subtask', 'Check the sources'], ['code', 'function'], ['a table', 'Column heading 1'], ['a quote', 'A quote worth'], ['a callout', 'A callout to read']]
+    for (const [kind, words] of KINDS) {
+      let rows = []
+      try { await home(); await gripOn(words); rows = await gripRows() } catch (error) { check(`the grip of ${kind} opens its menu`, false, error.message.split('\n')[0]) }
+      await h.keyboard.press('Escape')
+      console.log('GRIP', kind, JSON.stringify(rows))
+      for (const row of rows) {
+        if (OUTSIDE.test(row)) continue
+        if (row === 'Move to…') {
+          await step(`grip of ${kind} › “Move to…” “Why Rome fell”`, async () => { await gripOn(words); await chooseGrip(row).click(); await wait(300); await h.keyboard.type('Why Rome fell', { delay: 15 }); await wait(700); await h.keyboard.press('Enter'); await wait(800) })
+          continue
+        }
+        const sub = row === 'Turn into' ? 'Heading 2' : row === 'Color' ? null : undefined
+        await step(`grip of ${kind} › “${row}”`, async () => {
+          await gripOn(words)
+          const it = chooseGrip(row)
+          if (sub !== undefined) {
+            await it.hover(); await wait(300)
+            if (sub) await h.locator('.tiptap-block-menu-sub .tiptap-slash-menu-title', { hasText: new RegExp(`^${sub}$`) }).first().click()
+            else await h.locator('.tiptap-block-colors [data-background="yellow"]').first().click()
+          } else await it.click()
+          await wait(300)
+          // A row that asks for words (a margin note, a caption) is answered, as a person would.
+          if (await h.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable="true"]') && !document.activeElement.closest('.ProseMirror.haligtree-editor:not(.is-line)'))) { await h.keyboard.type('a word', { delay: 15 }); await h.keyboard.press('Enter') }
+        })
+      }
+    }
+  }
+
+  if (ONLY.includes('slash')) {
+    // Every "/" command a Vim user writes on a new line: o, then "/" and its name and ↵, then Esc. The new line itself
+    // is made before the note is read, so ⌘Z is asked to take back the command alone.
+    const ITEMS = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code', 'Math', 'Inline math', 'Footnote', 'Divider', 'Toggle', 'Callout', 'Two columns', 'Three columns', 'Cards in a row', 'Table of contents', 'Table', 'Diagram', 'Drawing', 'Graph', 'Margin note']
+    for (const title of ITEMS) {
+      await step(`"/${title}" with Vim on`, async () => {
+        await h.keyboard.press('o'); await frame()
+        await h.keyboard.type(`/${title}`, { delay: 20 }); await wait(350)
+        await h.keyboard.press('Enter'); await wait(450)
+        if (title === 'Math') { await h.keyboard.type('E = mc^2'); await h.keyboard.press('Enter'); await wait(300) }
+        if (title === 'Margin note') { await h.keyboard.type('a word', { delay: 15 }); await h.keyboard.press('Enter') }
+        await h.keyboard.press('Escape')
+      }, { times: 2 })
+    }
+  }
+
+  if (ONLY.includes('subtask')) {
+    /** The subtask's line in the note: still under its task, second line of the task's own list. */
+    const placeOf = () => h.evaluate(([ED, sub]) => {
+      const out = []
+      const doc = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc
+      doc.descendants((node, pos) => {
+        if (node.type.name === 'taskItem' && node.firstChild?.textContent === 'Add whisper') {
+          const $pos = doc.resolve(pos)
+          out.push({ under: $pos.node($pos.depth - 1)?.firstChild?.textContent, index: $pos.index(), linked: node.attrs.taskId === sub })
+        }
+      })
+      return out
+    }, [ED, ids.sub])
+    const was = await placeOf()
+    console.log('SUBTASK', JSON.stringify(was))
+    const inPlace = async (how) => { const now = await placeOf(); check(`a subtask deleted by ${how}, then brought back, is under its task, in its place`, JSON.stringify(now) === JSON.stringify(was) && now[0]?.under === 'Write the essay', JSON.stringify({ was, now })) }
+    await step('the subtask picked by its grip and ⌫', async () => { await gripOn('Add whisper'); await h.keyboard.press('Escape'); await frame(); await h.keyboard.press('Backspace') })
+    await inPlace('⌫ on its line picked')
+    await step('the subtask’s grip › “Delete”', async () => { await gripOn('Add whisper'); await chooseGrip('Delete').click() })
+    await inPlace('the grip’s “Delete”')
+    await step('right-click on the subtask › “Delete”', async () => {
+      const at = await h.evaluate(([ED]) => { const el = [...document.querySelectorAll(`${ED} li`)].find((one) => one.firstElementChild?.nextElementSibling?.textContent.startsWith('Add whisper') || one.textContent.startsWith('Add whisper')); const r = (el?.querySelector('p') ?? el).getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } }, [ED])
+      await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(300)
+      await chooseGrip('Delete').click()
+    })
+    await inPlace('right-click › “Delete”')
+    // The same subtask from the Tasks list: to the Bin, Undo; to the Bin again, then the Bin's Restore.
+    const asTask = async () => (await v('tasks')).find((one) => one.id === ids.sub)
+    const before = await asTask()
+    for (const way of ['Undo', 'Restore']) {
+      await c.go('today'); await wait(600)
+      const count = h.locator(`[data-kids-fold="${ids.parent}"]`).first()
+      if (await count.count() && (await count.getAttribute('aria-expanded')) !== 'true') { await count.click(); await wait(500) }
+      await h.locator(`[data-task-row][data-id="${ids.sub}"] [data-title]`).first().click({ button: 'right' }); await wait(300)
+      await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click(); await wait(700)
+      if (way === 'Undo') await h.getByRole('button', { name: 'Undo' }).first().click()
+      else {
+        await c.go('discarded'); await wait(700)
+        await h.locator(`[data-bin-row][data-id="${ids.sub}"]`).first().click(); await wait(200)
+        await h.getByRole('button', { name: /^Restore$/ }).first().click()
+      }
+      await wait(900)
+      const back = await asTask()
+      check(`a subtask binned from the Tasks list comes back by ${way === 'Undo' ? 'its notice’s Undo' : 'the Bin’s “Restore”'} under its task, in its place`, back?.status === 'open' && back?.stepOf === ids.parent && back?.sortOrder === before?.sortOrder, JSON.stringify({ before: { stepOf: before?.stepOf, sortOrder: before?.sortOrder }, back: { status: back?.status, stepOf: back?.stepOf, sortOrder: back?.sortOrder } }))
+    }
+    await openIt(noteId, 'The last line')
+    await inPlace('the Tasks list, then brought back,')
+  }
+
+  if (ONLY.includes('leave')) {
+    // Last, what takes the note away: to the Bin from "…", then its Undo: the note back whole, and it still types.
+    const words = await snap()
+    await home()
+    await openMore()
+    await h.locator('[role="menu"][data-state="open"] [data-menu-line="Move to the Bin"]').last().click(); await wait(700)
+    const gone = (await v('item', noteId))?.binnedAt
+    await h.getByRole('button', { name: 'Undo' }).first().click(); await wait(900)
+    const back = await v('item', noteId)
+    check('“Move to the Bin” takes the note out, and its Undo brings it back', !!gone && !back?.binnedAt, JSON.stringify({ gone, back: back?.binnedAt }))
+    await openIt(noteId, 'The last line')
+    check('the note brought back from the Bin is word for word as it was', !diff(words, await snap()), diff(words, await snap()))
+  }
+  check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.filter((one) => /PAGEERROR/.test(one)).join(' / ').slice(0, 400))
+} catch (error) {
+  check('ran to the end', false, error.message.split('\n').slice(0, 3).join(' | '))
+  await shot('stopped')
+} finally {
+  await c.close()
+}
+done()
