@@ -41,6 +41,12 @@ export const PAGE_LOOK = "mf:page-look"
 /** Whether notes show their line numbers, and counted out from the caret's line, for every editor on the page at once (Settings, “Line numbers” and “Relative”). */
 let on = true
 /** Whether notes show line numbers now: a long note's first screen leaves their room before its editor is made (first-screen.tsx). */
+/**
+ * Where the numbers' extra room is told (`--mf-lines-extra`): the open note's whole pane, so what stands over the words
+ * outside the editor (a title of its own, Subject and date's head: main.css .note-column) keeps their edge too. Told
+ * to the editor's box alone, they stood left of the words by the numbers' room in a narrow pane (together-looks, 12 Dec).
+ */
+export const linesRoomOf = (holder: HTMLElement): HTMLElement => holder.closest<HTMLElement>("[data-open]") ?? holder
 export const lineNumbersShown = (): boolean => on
 let counted = false
 /** Whether the numbers of the note at `dom` count out from the caret now (“Relative”, and the pane has the keys). */
@@ -495,7 +501,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     view.dom.style.paddingLeft = extra ? `${base + extra}px` : ""
     // Told to the holder too, so what sits under the words (a note's foot, main.css .note-pane .page-narrow) moves
     // its left edge with them and keeps one column.
-    holder.style.setProperty("--mf-lines-extra", `${extra}px`)
+    linesRoomOf(holder).style.setProperty("--mf-lines-extra", `${extra}px`)
   }
 
   // Whether the column stands, as last told (`LINES`): told again only when it comes, goes or changes width.
@@ -537,7 +543,8 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
       fresh.clear()
       // The room given for the numbers goes with them.
       if (extra) ((extra = 0), (view.dom.style.paddingLeft = ""), (sized = false))
-      view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")?.style.removeProperty("--mf-lines-extra")
+      const holder = view.dom.closest<HTMLElement>(".haligtree-editor-wrapper")
+      if (holder) linesRoomOf(holder).style.removeProperty("--mf-lines-extra")
       told(false)
       return
     }

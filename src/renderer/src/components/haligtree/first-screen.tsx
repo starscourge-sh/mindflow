@@ -4,7 +4,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { PLACED, placeToOpen } from "@/lib/note-place"
 import { headingPending } from "@/extensions/note-link"
 import { markRoom } from "@/extensions/block-room"
-import { countsFrom, labelMarks, lineNumbersShown, newMark, rowsOfElement, setMarks } from "@/extensions/line-numbers"
+import { countsFrom, labelMarks, lineNumbersShown, linesRoomOf, newMark, rowsOfElement, setMarks } from "@/extensions/line-numbers"
 import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
 import { WORDS_A_MINUTE, leaveStanding, railFoot, railRoom, storedHeadings, type Stood } from "@/components/toc/rail-first"
 import { linesOf, storedWords } from "@/lib/stored-size"
@@ -318,7 +318,7 @@ function makeRoom(layer: HTMLElement, wrapper: HTMLElement, column: HTMLElement)
   const base = parseFloat(getComputedStyle(column).paddingLeft) || 0
   const extra = Math.max(0, Math.ceil(need - (edge + base)))
   column.style.paddingLeft = extra ? `${base + extra}px` : ""
-  wrapper.style.setProperty("--mf-lines-extra", `${extra}px`)
+  linesRoomOf(wrapper).style.setProperty("--mf-lines-extra", `${extra}px`)
 }
 
 /** The blocks drawn, in order, each with its place among the note's top-level blocks (a widget is no block). */
