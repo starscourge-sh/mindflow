@@ -250,7 +250,7 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
     >
       <div className="tiptap-toc-list mf-more">
       {rail ? (
-        <TocRail entries={entries} active={active} keyed={keyed} activeRef={activeRef} onGo={go} rowId={(index) => `${id}-${index}`}
+        <TocRail entries={entries} active={active} keyed={keyed} activeRef={activeRef} onGo={go} rowId={(index) => `${id}-${index}`} scroller={scroller}
           head={<span>{label}</span>} />
       ) : (
       /* Open, the settings hang off a thin trunk under their group, as the sidebar's trees do. */

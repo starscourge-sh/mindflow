@@ -204,12 +204,19 @@ static NSString *KeepPicture(NSData *data, NSString *extension) {
 @end
 
 static HTPhone *phone = nil;
-/** The app's delegate, asked last in the chain, says it takes a picture while the iPhone menu is up and never otherwise. */
+/**
+ * Who takes the picture, asked of the app itself (the end of every responder chain) while the iPhone menu is up, and
+ * never otherwise: else the app's own answer. Put on the app's own class, never its delegate: AppKit reads once, when the
+ * delegate is set, whether that delegate answers this, and Electron sets it long before this runs, so a method added to
+ * the delegate afterwards was never asked, the menu's iPhone line stayed empty, and "From your iPhone…" did nothing
+ * (12 Dec, proven by a small Cocoa program: added after the delegate was set, NSApp's answer stayed nil).
+ */
+static IMP appRequestor = NULL;
 static id PhoneRequestor(id self, SEL cmd, NSPasteboardType sendType, NSPasteboardType returnType) {
-  if (!wantingPhoto || sendType) return nil;
-  for (NSString *type in @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF, @"public.jpeg", @"com.adobe.pdf"])
-    if ([returnType isEqualToString:type]) return phone;
-  return nil;
+  if (wantingPhoto && !sendType)
+    for (NSString *type in @[NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF, @"public.jpeg", @"com.adobe.pdf"])
+      if ([returnType isEqualToString:type]) return phone;
+  return appRequestor ? ((id (*)(id, SEL, NSPasteboardType, NSPasteboardType))appRequestor)(self, cmd, sendType, returnType) : nil;
 }
 
 static void Unphone(void *) { phoned = NULL; wantingPhoto = NO; }
@@ -228,9 +235,13 @@ static napi_value Iphone(napi_env env, napi_callback_info info) {
   napi_unref_threadsafe_function(env, phoned);
   napi_add_env_cleanup_hook(env, Unphone, NULL);
   phone = phone ?: [HTPhone new];
-  id delegate = NSApp.delegate;
-  SEL ask = @selector(validRequestorForSendType:returnType:);
-  if (delegate && ![delegate respondsToSelector:ask]) class_addMethod([delegate class], ask, (IMP)PhoneRequestor, "@@:@@");
+  // Once: the app's own answer kept, and asked for everything that is not the iPhone's picture.
+  if (!appRequestor) {
+    SEL ask = @selector(validRequestorForSendType:returnType:);
+    Method own = class_getInstanceMethod([NSApp class], ask);
+    appRequestor = method_getImplementation(own);
+    class_replaceMethod([NSApp class], ask, (IMP)PhoneRequestor, method_getTypeEncoding(own));
+  }
   return nothing;
 }
 

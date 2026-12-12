@@ -31,9 +31,9 @@ import { tintFor } from '@/lib/pictures'
 import { notes, readFront, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteTable, type Version } from '@/lib/notes'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
-import { Hinted, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
+import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
 import { MENU_LINE } from '@/lib/float'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import BookIcon from '@/components/ui/book-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
@@ -784,12 +784,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // An island of lines, named over it when its name helps; nothing drawn when nothing is in it.
   const island = (name: string, said: boolean, children: React.ReactNode[]): React.ReactNode => {
     const real = children.filter(Boolean)
-    return real.length > 0 && (
-      <div key={name} role="group" aria-label={name} data-menu-group={name} className="mt-1.5 first:mt-0">
-        {said && <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{name}</DropdownMenuLabel>}
-        <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{real}</div>
-      </div>
-    )
+    return real.length > 0 && <MenuIsland key={name} title={name} said={said}>{real}</MenuIsland>
   }
   // “Show with times”: offered only on a note whose recordings have their words under them (lib/transcribe.ts), read as
   // the menu opens; on, each paragraph of those words is led by when it was said. Kept with the note, never an Undo step.

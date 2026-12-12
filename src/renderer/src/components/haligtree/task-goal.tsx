@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ChevronDown, X } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
@@ -7,8 +7,8 @@ import { haligtree, useLive, type Item, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { quoted } from '../../../../main/clip'
 import { GoalMark } from './goals-view'
-import { ISLAND, Island, Tip, toast } from './ui'
-import type { RowItem } from './row-menu'
+import { Island, Tip, toast } from './ui'
+import { MenuIsland, type RowItem } from './row-menu'
 
 /**
  * A task as a step toward a goal (its `goal`): the open task's "Goal" row, the task menu's "Part of a goal", and the Week
@@ -80,17 +80,14 @@ export function GoalMenu({ goals, value, onPick, children, className, align = 's
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent data-goal-menu {...(tag ? { [`data-${tag}`]: '' } : {})} align={align} className={cn('w-72', className)}>
         <DropdownMenuRadioGroup value={value ?? ''} onValueChange={(id) => onPick(goals.find((one) => one.id === id) ?? null)}>
-          <div role="group" aria-label="Part of a goal" data-menu-group="Part of a goal">
-            <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">Part of a goal</DropdownMenuLabel>
-            <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>
-              <DropdownMenuRadioItem value=""><span className="truncate">No goal</span></DropdownMenuRadioItem>
-              {goals.map((one) => (
-                <DropdownMenuRadioItem key={one.id} value={one.id} data-goal-pick={one.id}>
-                  <span className="flex min-w-0 items-center gap-2"><GoalMark item={one} /><span className="truncate">{one.title}</span></span>
-                </DropdownMenuRadioItem>
-              ))}
-            </div>
-          </div>
+          <MenuIsland title="Part of a goal">
+            <DropdownMenuRadioItem value=""><span className="truncate">No goal</span></DropdownMenuRadioItem>
+            {goals.map((one) => (
+              <DropdownMenuRadioItem key={one.id} value={one.id} data-goal-pick={one.id}>
+                <span className="flex min-w-0 items-center gap-2"><GoalMark item={one} /><span className="truncate">{one.title}</span></span>
+              </DropdownMenuRadioItem>
+            ))}
+          </MenuIsland>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

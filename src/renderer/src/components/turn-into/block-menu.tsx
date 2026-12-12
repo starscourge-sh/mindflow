@@ -1,6 +1,6 @@
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
-import { useEffect, useRef, useState } from "react"
+import { Children, useEffect, useRef, useState } from "react"
 import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import { liftTarget } from "@tiptap/pm/transform"
 import type { Node as PMNode } from "@tiptap/pm/model"
@@ -41,7 +41,7 @@ import { canSplit } from "@/lib/split"
 import { cardQuestion, cardSource, openLineCard } from "@/extensions/line-cards"
 import { ClickedRows, type Clicked } from "./clicked"
 import { binLetGo, isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
-import { MOVE_TO, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
+import { MOVE_TO, MOVES_HEARD, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
 import { blocksOf } from "@/extensions/columns"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
 import { isHistoryTransaction } from "@tiptap/pm/history"
@@ -49,6 +49,7 @@ import type { JSONContent } from "@tiptap/core"
 import { createPortal } from "react-dom"
 import { Search } from "@/components/search"
 import { refuse, toast } from "@/components/haligtree/ui"
+import { Hinted, MenuIsland } from "@/components/haligtree/row-menu"
 import { markdownOf } from "@/lib/export"
 import { chime } from "@/lib/sound"
 import { fromIphone } from "@/lib/iphone"
@@ -106,6 +107,21 @@ function leaveWrap(editor: Editor, into: string): void {
     }).run()
     return
   }
+}
+
+/**
+ * What takes the block away (Delete; a stored picture's Remove lines; a recording's sound), under a rule at the menu's
+ * foot and apart from the islands, as every menu puts its "Move to the Bin" (row-menu.tsx dangerLast). Nothing is drawn
+ * when none of its lines shows.
+ */
+function MenuFoot({ children }: { children: React.ReactNode }): React.JSX.Element | null {
+  if (!Children.toArray(children).length) return null
+  return (
+    <div data-menu-foot>
+      <div role="separator" className="-mx-1 my-1 h-px bg-border/50" />
+      {children}
+    </div>
+  )
 }
 
 /** What the menu is titled for the block it is on, in Notion's words: never "Block". */
@@ -175,7 +191,12 @@ export function BlockMenu({
     if (clickedOnly) return
     const ask = (event: Event): void => void (event.target === editor.view.dom && setMoving(pickedBlocks(editor.state.selection).length))
     window.addEventListener(MOVE_TO, ask, true)
-    return () => window.removeEventListener(MOVE_TO, ask, true)
+    const dom = editor.view.dom
+    MOVES_HEARD.add(dom)
+    return () => {
+      window.removeEventListener(MOVE_TO, ask, true)
+      MOVES_HEARD.delete(dom)
+    }
   }, [editor, clickedOnly])
   // Beside the grip in the margin when the margin holds the menu; else under the grip, so it never
   // covers its own line or the list of notes beside the page.
@@ -455,16 +476,23 @@ export function BlockMenu({
     )
   }
 
-  /** Delete by range: `deleteNode` looks for an ancestor and misses atoms. */
-  const remove = () => {
-    if (many) return void editor.chain().focus().deleteSelection().run()
+  /** Delete by range: `deleteNode` looks for an ancestor and misses atoms. Whether anything went. */
+  const remove = (): boolean => {
+    if (many) return editor.chain().focus().deleteSelection().run()
     const found = resolve()
-    if (!found) return
-    editor
+    if (!found) return false
+    return editor
       .chain()
       .focus()
       .deleteRange({ from: found.pos, to: found.pos + found.node.nodeSize })
       .run()
+  }
+
+  /** Just after the block the menu is on (after the last of several picked): where what the menu adds goes. */
+  const after = (): number | undefined => {
+    if (many) return editor.state.selection.to
+    const found = resolve()
+    return found ? found.pos + found.node.nodeSize : undefined
   }
 
   /** "Move to…" chosen: the block the menu is on picked as blocks are (several are already), then the note asked for. */
@@ -685,471 +713,451 @@ export function BlockMenu({
 
         {/* A note with no block handles (read-only, a card, a sticky): the clicked thing's lines alone. */}
         {clickedOnly ? null : underClicked(<>
-        {/* Filtered, its conversions are found flat with the rest; otherwise they wait in "Turn into ›", after the actions. */}
-        {convertible && term ? conversionRows : null}
-
         {term ? null : <div className="tiptap-slash-menu-group" data-kind-heading={title}>{title}</div>}
-
-
-        {asImage && matches("Show as image") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={showAsImage}>
-              <MenuGlyph label="Show as image" />
-              <span className="tiptap-slash-menu-title">Show as image</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* The picture's own toolbar, here too: a right-click should never offer less. */}
-        {imageSrc && matches("Look") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => at(() => lookAtSelected(editor))}>
-              <MenuGlyph label="Look" />
-              <span className="tiptap-slash-menu-title">Look</span>
-              <span className="tiptap-slash-menu-hint">Space</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {/* A meeting's recording let go, its words kept (meeting-page.tsx does it, with Undo). */}
-        {/* The meeting line right-clicked, its words opened to fix a misheard word (meeting-page.tsx); its time and voice stay. */}
-        {meetingLine && editor.isEditable && matches("Fix this line") ? (
-          <DropdownMenuItem asChild>
-            {/* Opened once the menu has closed and let go of the focus, so the line's words keep it. */}
-            <button type="button" data-meeting-fix-line onClick={() => void (fixAfter.current = meetingLine)}>
-              <MenuGlyph label="Fix this line" />
-              <span className="tiptap-slash-menu-title">Fix this line</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {thing?.type.name === "meeting" && thing.attrs.audio && editor.isEditable && matches("Delete the recording, keep the words") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-meeting-drop-audio onClick={() => at(() => window.dispatchEvent(new CustomEvent("haligtree:meeting-drop-audio", { detail: editor })))}>
-              <MenuGlyph label="Delete the recording, keep the words" />
-              <span className="tiptap-slash-menu-title">Delete the recording, keep the words</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {recording && editor.isEditable && matches("Transcribe") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-transcribe onClick={() => at(() => void transcribe(editor, String(thing?.attrs.src ?? "")))}>
-              <MenuGlyph label="Transcribe" />
-              <span className="tiptap-slash-menu-title">Transcribe</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {/* Its words' times, as the note's own menu has them for every recording in it (lib/transcribe.ts). */}
-        {recording && spokenOf(thing).length > 0 && matches(thing?.attrs.times ? "Hide the times" : "Show with times") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-transcript-times onClick={() => at(() => showTimes(editor, !thing?.attrs.times, String(thing?.attrs.src ?? "")))}>
-              <MenuGlyph label="Show with times" />
-              <span className="tiptap-slash-menu-title">{thing?.attrs.times ? "Hide the times" : "Show with times"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {/* One word with the picture's bar and Notion's menu, and its key (extensions/caption.ts). */}
-        {captionable && matches("Caption") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-caption-line onClick={() => at(() => startCaption(editor, editor.state.selection.from))}>
-              <MenuGlyph label="Caption" />
-              <span className="tiptap-slash-menu-title">Caption</span>
-              <span className="tiptap-slash-menu-hint">⌥⌘M</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {marginal && matches("Margin note") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-margin-note-line onClick={() => at(() => startMarginNote(editor, marginal.pos))}>
-              <MenuGlyph label="Margin note" />
-              <span className="tiptap-slash-menu-title">{marginal.text ? "Edit the margin note" : "Margin note"}</span>
-              <span className="tiptap-slash-menu-hint">⌥⌘M</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {marginal?.text && matches("Take away the margin note") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-margin-note-away onClick={() => at(() => void editor.chain().command(({ tr }) => (tr.setNodeAttribute(marginal.pos, "margin", null), true)).run())}>
-              <MenuGlyph label="Take away the margin note" />
-              <span className="tiptap-slash-menu-title">Take away the margin note</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc?.startsWith("haligtree://assets/") && host().saveFileAs && matches("Save a copy") ? (
-          <DropdownMenuItem asChild>
-            {/* One name with a file's and the picture toolbar's: "Save a copy", never "Download" in one place and that in another. */}
-            <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(imageSrc, thing?.attrs.alt ? `${thing.attrs.alt}.${imageSrc.split(".").pop()}` : imageSrc.split("/").pop() ?? "Picture")}>
-              <MenuGlyph label="Download" />
-              <span className="tiptap-slash-menu-title">Save a copy</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc && matches("Copy image") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => void copyImage()}>
-              <MenuGlyph label="Copy image" />
-              <span className="tiptap-slash-menu-title">Copy image</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {/* Its caption as a museum's label, and the one picture that runs across the margin (components/image/picture-looks.ts). */}
-        {imageSrc && editor.isEditable && matches("Caption as a label") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-label-line aria-checked={!!thing?.attrs.label} role="menuitemcheckbox"
-              onClick={() => { const pos = resolve()?.pos; if (pos != null) labelAt(editor, pos) }}>
-              <MenuGlyph label="Caption as a label" />
-              <span className="tiptap-slash-menu-title">Caption as a label</span>
-              <span className="tiptap-slash-menu-hint">{thing?.attrs.label ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc && editor.isEditable && !thing?.attrs.sticker && matches("Across the margin") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-bleed-line aria-checked={!!thing?.attrs.bleed} role="menuitemcheckbox"
-              onClick={() => { const pos = resolve()?.pos; if (pos != null) bleedAt(editor, pos) }}>
-              <MenuGlyph label="Across the margin" />
-              <span className="tiptap-slash-menu-title">Across the margin</span>
-              <span className="tiptap-slash-menu-hint">{thing?.attrs.bleed ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && navigator.platform.startsWith("Mac") && matches("Cut out the subject") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-cutout-line aria-checked={!!thing?.attrs.cutoutOn} role="menuitemcheckbox"
-              onClick={() => { const pos = resolve()?.pos; if (pos != null) void cutoutAt(editor, pos) }}>
-              <MenuGlyph label="Cut out the subject" />
-              <span className="tiptap-slash-menu-title">Cut out the subject</span>
-              <span className="tiptap-slash-menu-hint">{thing?.attrs.cutoutOn ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {/* Painted, as the picture's brush has it: on or off, and while on, which side it tears (lib/painted.ts). */}
-        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && matches("Painted") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-painted-line aria-checked={!!thing?.attrs.paintedOn} role="menuitemcheckbox"
-              onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : ((thing?.attrs.tear ?? "auto") as Tear)) }}>
-              <MenuGlyph label="Painted" />
-              <span className="tiptap-slash-menu-title">Painted</span>
-              <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc && editor.isEditable && thing?.type.name === "image" && matches("Black and white") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-mono-line aria-checked={!!thing.attrs.mono} role="menuitemcheckbox"
-              onClick={() => { const pos = resolve()?.pos; if (pos != null) monoAt(editor, pos) }}>
-              <MenuGlyph label="Black and white" />
-              <span className="tiptap-slash-menu-title">Black and white</span>
-              <span className="tiptap-slash-menu-hint">{thing.attrs.mono ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && thing?.attrs.paintedOn && matches("Where it tears") ? (
+        <MenuIsland title="Open">
+          {/* The picture's own toolbar, here too: a right-click should never offer less. */}
+          {imageSrc && matches("Look") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => at(() => lookAtSelected(editor))}>
+                <MenuGlyph label="Look" />
+                <span className="tiptap-slash-menu-title">Look</span>
+                <span className="tiptap-slash-menu-hint">Space</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {recording && matches("Play from start") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-play-start onClick={playFromStart}>
+                <MenuGlyph label="Play" />
+                <span className="tiptap-slash-menu-title">Play from start</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Open in the default app (a copy), among the picture's own lines. */}
+          {/* Opened from the grip, the same lines as from a right-click on the picture. */}
+          {itself && clicked ? <ClickedRows within editor={editor} clicked={clicked} matches={matches} onDone={() => onOpenChange(false)} />
+            : !clicked && imageSrc ? <ClickedRows within editor={editor} clicked={{ kind: "picture", src: imageSrc }} matches={matches} onDone={() => onOpenChange(false)} /> : null}
+          {fileSrc && host().openFile && matches("Open in the default app") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-open-default onClick={() => void host().openFile?.(fileSrc, String(thing?.attrs.name || ""))}>
+                <MenuGlyph label="Open in the default app" />
+                <span className="tiptap-slash-menu-title">Open in the default app</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {href && matches("Open in the browser") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => window.open(href)}>
+                <MenuGlyph label="Open in the browser" />
+                <span className="tiptap-slash-menu-title">Open in the browser</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {href && isWebPage(href) && matches("Open in the reader") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => openArticle(href)}>
+                <MenuGlyph label="Open in the reader" />
+                <span className="tiptap-slash-menu-title">Open in the reader</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Beside the note the card is in, as ⌥-click on the card's book does. */}
+          {href && isWebPage(href) && canSplit() && matches("Open in the reader to the side") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => openArticle(href, undefined, "aside", editor.view.dom.closest("[data-pane]")?.getAttribute("data-pane"))}>
+                <MenuGlyph label="Open in the reader to the side" />
+                <span className="tiptap-slash-menu-title">Open in the reader to the side</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* A "question :: answer" line: its card, as a click on its mark opens it (extensions/line-cards.ts). */}
+          {cardAsked && matches("Open its card") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-open-line-card onClick={() => void openLineCard(cardSource(documentId), cardAsked)}>
+                <MenuGlyph label="Open its card" />
+                <span className="tiptap-slash-menu-title">Open its card</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+        </MenuIsland>
+        <MenuIsland title="Change">
+          {/* Filtered, its conversions are found flat with the rest; otherwise they wait in "Turn into ›", after the actions. */}
+          {convertible && term ? conversionRows : null}
+          {/* The actions first, as Notion and Craft have them; the block's other shapes are one step away. */}
+          {convertible && !term ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-turn-into-sub>
+                <MenuGlyph label="Turn it into" />
+                <span className="tiptap-slash-menu-title">Turn into</span>
+                <span className="tiptap-slash-menu-hint">&rsaquo;</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
+                <div className="tiptap-block-menu-list mf-more">{conversionRows}</div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
+          {/* An image or a rule holds no text and no surface, so the whole
+              submenu was a dead end on one: every swatch left the node exactly
+              as it found it. */}
+          {colorable && matches("Color") ? (
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-tear-sub>
-              <MenuGlyph label="Where it tears" />
-              <span className="tiptap-slash-menu-title">Where it tears</span>
+            <DropdownMenuSubTrigger>
+              <MenuGlyph label="Color" />
+                <span className="tiptap-slash-menu-title">Color</span>
               <span className="tiptap-slash-menu-hint">&rsaquo;</span>
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
-              <div className="tiptap-block-menu-list mf-more">
-              {([["auto", "Right round", "In turns"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
-                <DropdownMenuItem asChild key={tear}>
-                  <button type="button" data-tear={tear} role="menuitemradio" aria-checked={(thing.attrs.tear ?? "auto") === tear}
-                    onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, tear) }}>
-                    <MenuGlyph label={tear === "auto" || tear === "none" ? label : `Tear ${tear}`} />
+            <DropdownMenuSubContent className="tiptap-block-colors">
+              <div className="tiptap-block-colors-label">Text</div>
+              {BLOCK_COLORS.map((color) => (
+                <button
+                  key={`text-${color}`}
+                  type="button"
+                  data-color={color}
+                  title={`${color} text`}
+                  onClick={() => at(() => editor.commands.setBlockColor({ text: color }))}
+                >
+                  A
+                </button>
+              ))}
+              <div className="tiptap-block-colors-label">Background</div>
+              {BLOCK_COLORS.map((color) => (
+                <button
+                  key={`bg-${color}`}
+                  type="button"
+                  data-background={color}
+                  title={`${color} background`}
+                  onClick={() =>
+                    at(() => editor.commands.setBlockColor({ background: color }))
+                  }
+                />
+              ))}
+              <button
+                type="button"
+                className="tiptap-block-colors-clear"
+                onClick={() =>
+                  at(() =>
+                    editor.commands.setBlockColor({ background: null, text: null })
+                  )
+                }
+              >
+                Clear
+              </button>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          ) : null}
+          {thing?.type.name === "table"
+            ? TABLE_ACTIONS.filter(([label]) => matches(label)).map(([label, run, on]) => (
+                <DropdownMenuItem key={label} asChild>
+                  <button type="button" role={on ? "menuitemcheckbox" : "menuitem"} aria-checked={on ? on(thing) : undefined} onClick={() => at(() => run(editor))}>
+                    <MenuGlyph label={label} />
                     <span className="tiptap-slash-menu-title">{label}</span>
-                    {hint ? <span className="tiptap-slash-menu-hint">{hint}</span> : null}
-                    <Check aria-hidden className={`ml-auto size-3.5 shrink-0 text-muted-foreground ${(thing.attrs.tear ?? "auto") === tear ? "" : "invisible"}`} />
+                    {on?.(thing) && <Check aria-hidden className="ml-auto size-3.5 text-muted-foreground" />}
                   </button>
                 </DropdownMenuItem>
-              ))}
-              </div>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : null}
-        {/* Open in the default app (a copy), among the picture's own lines. */}
-        {/* Opened from the grip, the same lines as from a right-click on the picture. */}
-        {itself && clicked ? <ClickedRows within editor={editor} clicked={clicked} matches={matches} onDone={() => onOpenChange(false)} />
-          : !clicked && imageSrc ? <ClickedRows within editor={editor} clicked={{ kind: "picture", src: imageSrc }} matches={matches} onDone={() => onOpenChange(false)} /> : null}
-
-        {recording && matches("Play from start") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-play-start onClick={playFromStart}>
-              <MenuGlyph label="Play" />
-              <span className="tiptap-slash-menu-title">Play from start</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {fileSrc && host().saveFileAs && matches("Save a copy") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(fileSrc, String(thing?.attrs.name || "File"))}>
-              <MenuGlyph label="Download" />
-              <span className="tiptap-slash-menu-title">Save a copy</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {fileSrc && host().openFile && matches("Open in the default app") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-open-default onClick={() => void host().openFile?.(fileSrc, String(thing?.attrs.name || ""))}>
-              <MenuGlyph label="Open in the default app" />
-              <span className="tiptap-slash-menu-title">Open in the default app</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {thing?.type.name === "table"
-          ? TABLE_ACTIONS.filter(([label]) => matches(label)).map(([label, run, on]) => (
-              <DropdownMenuItem key={label} asChild>
-                <button type="button" role={on ? "menuitemcheckbox" : undefined} aria-checked={on ? on(thing) : undefined} onClick={() => at(() => run(editor))}>
-                  <MenuGlyph label={label} />
-                  <span className="tiptap-slash-menu-title">{label}</span>
-                  {on?.(thing) && <Check aria-hidden className="ml-auto size-3.5 text-muted-foreground" />}
-                </button>
-              </DropdownMenuItem>
-            ))
-          : null}
-
-        {/* A row of columns: each column a card of its own, or plain again ("Cards in a row" in the slash menu). */}
-        {thing?.type.name === "columns" && matches(thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => at(() => {
-              const found = resolve()
-              if (found) editor.view.dispatch(editor.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, look: found.node.attrs.look === "cards" ? null : "cards" }))
-            })}>
-              <MenuGlyph label={thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"} />
-              <span className="tiptap-slash-menu-title">{thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* A link card back to a plain link in its line, its title the words (Notion's "Turn into link"). */}
-        {href && thing?.type.name === "bookmark" && editor.isEditable && matches("Turn into link") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-turn-into-link onClick={() => {
-              const found = resolve()
-              if (!found) return
-              const words = String(found.node.attrs.title || href)
-              editor.chain().focus().insertContentAt({ from: found.pos, to: found.pos + found.node.nodeSize }, { type: "paragraph", content: [{ type: "text", text: words, marks: [{ type: "link", attrs: { href } }] }] }).run()
-            }}>
-              <MenuGlyph label="Link it" />
-              <span className="tiptap-slash-menu-title">Turn into link</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {href && matches("Open in the browser") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => window.open(href)}>
-              <MenuGlyph label="Open in the browser" />
-              <span className="tiptap-slash-menu-title">Open in the browser</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {href && isWebPage(href) && matches("Open in the reader") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => openArticle(href)}>
-              <MenuGlyph label="Open in the reader" />
-              <span className="tiptap-slash-menu-title">Open in the reader</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* Beside the note the card is in, as ⌥-click on the card's book does. */}
-        {href && isWebPage(href) && canSplit() && matches("Open in the reader to the side") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={() => openArticle(href, undefined, "aside", editor.view.dom.closest("[data-pane]")?.getAttribute("data-pane"))}>
-              <MenuGlyph label="Open in the reader to the side" />
-              <span className="tiptap-slash-menu-title">Open in the reader to the side</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* Notion's words: "Copy link" is the card's own address, "Copy link to block" a link to the block in this note. */}
-        {href && matches("Copy link") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-copy-link onClick={() => void navigator.clipboard.writeText(href).then(() => said("Link copied"), () => said("Could not copy the link", false))}>
-              <MenuGlyph label="Copy link" />
-              <span className="tiptap-slash-menu-title">Copy link</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {matches("Copy") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={copy}>
-              <MenuGlyph label="Copy" />
-              <span className="tiptap-slash-menu-title">Copy</span>
-              {keyed ? <span className="tiptap-slash-menu-hint">⌘C</span> : null}
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* A "question :: answer" line: its card, as a click on its mark opens it (extensions/line-cards.ts). */}
-        {cardAsked && matches("Open its card") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-open-line-card onClick={() => void openLineCard(cardSource(documentId), cardAsked)}>
-              <MenuGlyph label="Open its card" />
-              <span className="tiptap-slash-menu-title">Open its card</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {lineable && matches("Copy link to block") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-copy-line-link onClick={() => void copyLine(false)}>
-              <MenuGlyph label="Copy link to block" />
-              <span className="tiptap-slash-menu-title">Copy link to block</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {lineable && matches("Copy and sync") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-copy-line-embed onClick={() => void copyLine(true)}>
-              <MenuGlyph label="Copy and sync" />
-              <span className="tiptap-slash-menu-title">Copy and sync</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* A meeting is one of a kind: never two of it in a note, never taken out by a key (extensions/meeting.ts). */}
-        {!isMeeting && matches("Duplicate") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" onClick={duplicate}>
-              <MenuGlyph label="Duplicate" />
-              <span className="tiptap-slash-menu-title">Duplicate</span>
-              {keyed ? <span className="tiptap-slash-menu-hint">⌘D</span> : null}
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* Mac only (item 68): the iPhone's camera as the Mac offers it, "Take Photo" or "Scan Documents"; the page lands here as a picture, its words read as any picture's. */}
-        {!isMeeting && editor.isEditable && isMac() && matches("From your iPhone…") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-from-iphone onClick={() => void fromIphone(editor)}>
-              <MenuGlyph label="From your iPhone…" />
-              <span className="tiptap-slash-menu-title">From your iPhone…</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* Notion's "Move to": another note, picked from the notes' own search. */}
-        {!isMeeting && editor.isEditable && matches("Move to…") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-move-to onClick={askMove}>
-              <MenuGlyph label="Move to…" />
-              <span className="tiptap-slash-menu-title">Move to…</span>
-              {keyed ? <span className="tiptap-slash-menu-hint">⇧⌘P</span> : null}
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
-        {/* An image or a rule holds no text and no surface, so the whole
-            submenu was a dead end on one: every swatch left the node exactly
-            as it found it. */}
-        {colorable && matches("Color") ? (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <MenuGlyph label="Color" />
-              <span className="tiptap-slash-menu-title">Color</span>
-            <span className="tiptap-slash-menu-hint">&rsaquo;</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="tiptap-block-colors">
-            <div className="tiptap-block-colors-label">Text</div>
-            {BLOCK_COLORS.map((color) => (
-              <button
-                key={`text-${color}`}
-                type="button"
-                data-color={color}
-                title={`${color} text`}
-                onClick={() => at(() => editor.commands.setBlockColor({ text: color }))}
-              >
-                A
+              ))
+            : null}
+          {/* A row of columns: each column a card of its own, or plain again ("Cards in a row" in the slash menu). */}
+          {thing?.type.name === "columns" && matches(thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => at(() => {
+                const found = resolve()
+                if (found) editor.view.dispatch(editor.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, look: found.node.attrs.look === "cards" ? null : "cards" }))
+              })}>
+                <MenuGlyph label={thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"} />
+                <span className="tiptap-slash-menu-title">{thing.attrs.look === "cards" ? "Show as plain columns" : "Show as cards"}</span>
               </button>
-            ))}
-
-            <div className="tiptap-block-colors-label">Background</div>
-            {BLOCK_COLORS.map((color) => (
-              <button
-                key={`bg-${color}`}
-                type="button"
-                data-background={color}
-                title={`${color} background`}
-                onClick={() =>
-                  at(() => editor.commands.setBlockColor({ background: color }))
-                }
-              />
-            ))}
-
-            <button
-              type="button"
-              className="tiptap-block-colors-clear"
-              onClick={() =>
-                at(() =>
-                  editor.commands.setBlockColor({ background: null, text: null })
-                )
-              }
-            >
-              Clear
-            </button>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        ) : null}
-
-        {/* The actions first, as Notion and Craft have them; the block's other shapes are one step away. */}
-        {convertible && !term ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-turn-into-sub>
-              <MenuGlyph label="Turn it into" />
-              <span className="tiptap-slash-menu-title">Turn into</span>
-              <span className="tiptap-slash-menu-hint">&rsaquo;</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
-              <div className="tiptap-block-menu-list mf-more">{conversionRows}</div>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : null}
-
-        {stored && editor.isEditable && matches("Keep in Files") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-keep-in-files aria-checked={kept} role="menuitemcheckbox" onClick={() => at(() => void keepInFiles(stored, !kept))}>
-              <MenuGlyph label="Keep in Files" />
-              <span className="tiptap-slash-menu-title">Keep in Files</span>
-              <span className="tiptap-slash-menu-hint">{kept ? "On" : "Off"}</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {stored && editor.isEditable && matches("Remove from note") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-remove-from-note onClick={() => at(() => (remove(), letGoSaid(stored, storedWhat, undoRemove)))}>
-              <MenuGlyph label="Remove from note" />
-              <span className="tiptap-slash-menu-title">Remove from note</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {stored && editor.isEditable && matches("Remove and move to the Bin") ? (
-          <DropdownMenuItem asChild>
-            <button type="button" data-remove-to-bin onClick={() => at(() => (remove(), void binLetGo(stored, storedWhat, stillHolds(stored), undoRemove)))}>
-              <MenuGlyph label="Remove and move to the Bin" />
-              <span className="tiptap-slash-menu-title">Remove and move to the Bin</span>
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-        {!isMeeting && !stored && matches("Delete") ? (
-          <DropdownMenuItem asChild>
-            <button
-              type="button"
-              onClick={() =>
-                remove()
-              }
-            >
-              <MenuGlyph label="Delete" />
-              <span className="tiptap-slash-menu-title">Delete</span>
-              {keyed ? <span className="tiptap-slash-menu-hint">⌫</span> : null}
-            </button>
-          </DropdownMenuItem>
-        ) : null}
-
+            </DropdownMenuItem>
+          ) : null}
+          {/* A link card back to a plain link in its line, its title the words (Notion's "Turn into link"). */}
+          {href && thing?.type.name === "bookmark" && editor.isEditable && matches("Turn into link") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-turn-into-link onClick={() => {
+                const found = resolve()
+                if (!found) return
+                const words = String(found.node.attrs.title || href)
+                editor.chain().focus().insertContentAt({ from: found.pos, to: found.pos + found.node.nodeSize }, { type: "paragraph", content: [{ type: "text", text: words, marks: [{ type: "link", attrs: { href } }] }] }).run()
+              }}>
+                <MenuGlyph label="Link it" />
+                <span className="tiptap-slash-menu-title">Turn into link</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {asImage && matches("Show as image") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={showAsImage}>
+                <MenuGlyph label="Show as image" />
+                <span className="tiptap-slash-menu-title">Show as image</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* A meeting's recording let go, its words kept (meeting-page.tsx does it, with Undo). */}
+          {/* The meeting line right-clicked, its words opened to fix a misheard word (meeting-page.tsx); its time and voice stay. */}
+          {meetingLine && editor.isEditable && matches("Fix this line") ? (
+            <DropdownMenuItem asChild>
+              {/* Opened once the menu has closed and let go of the focus, so the line's words keep it. */}
+              <button type="button" data-meeting-fix-line onClick={() => void (fixAfter.current = meetingLine)}>
+                <MenuGlyph label="Fix this line" />
+                <span className="tiptap-slash-menu-title">Fix this line</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Its words' times, as the note's own menu has them for every recording in it (lib/transcribe.ts). */}
+          {recording && spokenOf(thing).length > 0 && matches(thing?.attrs.times ? "Hide the times" : "Show with times") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-transcript-times onClick={() => at(() => showTimes(editor, !thing?.attrs.times, String(thing?.attrs.src ?? "")))}>
+                <MenuGlyph label="Show with times" />
+                <span className="tiptap-slash-menu-title">{thing?.attrs.times ? "Hide the times" : "Show with times"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Its caption as a museum's label, and the one picture that runs across the margin (components/image/picture-looks.ts). */}
+          {imageSrc && editor.isEditable && matches("Caption as a label") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-label-line aria-checked={!!thing?.attrs.label} role="menuitemcheckbox"
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) labelAt(editor, pos) }}>
+                <MenuGlyph label="Caption as a label" />
+                <span className="tiptap-slash-menu-title">Caption as a label</span>
+                <span className="tiptap-slash-menu-hint">{thing?.attrs.label ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc && editor.isEditable && !thing?.attrs.sticker && matches("Across the margin") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-bleed-line aria-checked={!!thing?.attrs.bleed} role="menuitemcheckbox"
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) bleedAt(editor, pos) }}>
+                <MenuGlyph label="Across the margin" />
+                <span className="tiptap-slash-menu-title">Across the margin</span>
+                <span className="tiptap-slash-menu-hint">{thing?.attrs.bleed ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && navigator.platform.startsWith("Mac") && matches("Cut out the subject") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-cutout-line aria-checked={!!thing?.attrs.cutoutOn} role="menuitemcheckbox"
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) void cutoutAt(editor, pos) }}>
+                <MenuGlyph label="Cut out the subject" />
+                <span className="tiptap-slash-menu-title">Cut out the subject</span>
+                <span className="tiptap-slash-menu-hint">{thing?.attrs.cutoutOn ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Painted, as the picture's brush has it: on or off, and while on, which side it tears (lib/painted.ts). */}
+          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && matches("Painted") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-painted-line aria-checked={!!thing?.attrs.paintedOn} role="menuitemcheckbox"
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, thing?.attrs.paintedOn ? null : ((thing?.attrs.tear ?? "auto") as Tear)) }}>
+                <MenuGlyph label="Painted" />
+                <span className="tiptap-slash-menu-title">Painted</span>
+                <span className="tiptap-slash-menu-hint">{thing?.attrs.paintedOn ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc && editor.isEditable && thing?.type.name === "image" && matches("Black and white") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-mono-line aria-checked={!!thing.attrs.mono} role="menuitemcheckbox"
+                onClick={() => { const pos = resolve()?.pos; if (pos != null) monoAt(editor, pos) }}>
+                <MenuGlyph label="Black and white" />
+                <span className="tiptap-slash-menu-title">Black and white</span>
+                <span className="tiptap-slash-menu-hint">{thing.attrs.mono ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc?.startsWith("haligtree://assets/") && editor.isEditable && thing?.attrs.paintedOn && matches("Where it tears") ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger data-tear-sub>
+                <MenuGlyph label="Where it tears" />
+                <span className="tiptap-slash-menu-title">Where it tears</span>
+                <span className="tiptap-slash-menu-hint">&rsaquo;</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
+                <div className="tiptap-block-menu-list mf-more">
+                {([["auto", "Right round", "In turns"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"], ["none", "No tear"]] as [Tear, string, string?][]).map(([tear, label, hint]) => (
+                  <DropdownMenuItem asChild key={tear}>
+                    <button type="button" data-tear={tear} role="menuitemradio" aria-checked={(thing.attrs.tear ?? "auto") === tear}
+                      onClick={() => { const pos = resolve()?.pos; if (pos != null) void paintAt(editor, pos, tear) }}>
+                      <MenuGlyph label={tear === "auto" || tear === "none" ? label : `Tear ${tear}`} />
+                      <span className="tiptap-slash-menu-title">{label}</span>
+                      {hint ? <span className="tiptap-slash-menu-hint">{hint}</span> : null}
+                      <Check aria-hidden className={`ml-auto size-3.5 shrink-0 text-muted-foreground ${(thing.attrs.tear ?? "auto") === tear ? "" : "invisible"}`} />
+                    </button>
+                  </DropdownMenuItem>
+                ))}
+                </div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
+          {stored && editor.isEditable && matches("Keep in Files") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-keep-in-files aria-checked={kept} role="menuitemcheckbox" onClick={() => at(() => void keepInFiles(stored, !kept))}>
+                <MenuGlyph label="Keep in Files" />
+                <span className="tiptap-slash-menu-title">Keep in Files</span>
+                <span className="tiptap-slash-menu-hint">{kept ? "On" : "Off"}</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+        </MenuIsland>
+        <MenuIsland title="Add">
+          {/* One word with the picture's bar and Notion's menu, and its key (extensions/caption.ts). */}
+          {captionable && matches("Caption") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-caption-line onClick={() => at(() => startCaption(editor, editor.state.selection.from))}>
+                <MenuGlyph label="Caption" />
+                <span className="tiptap-slash-menu-title">Caption</span>
+                <span className="tiptap-slash-menu-hint">⌥⌘M</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {marginal && matches("Margin note") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-margin-note-line onClick={() => at(() => startMarginNote(editor, marginal.pos))}>
+                <MenuGlyph label="Margin note" />
+                <span className="tiptap-slash-menu-title">{marginal.text ? "Edit the margin note" : "Margin note"}</span>
+                <span className="tiptap-slash-menu-hint">⌥⌘M</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {marginal?.text && matches("Take away the margin note") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-margin-note-away onClick={() => at(() => void editor.chain().command(({ tr }) => (tr.setNodeAttribute(marginal.pos, "margin", null), true)).run())}>
+                <MenuGlyph label="Take away the margin note" />
+                <span className="tiptap-slash-menu-title">Take away the margin note</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {recording && editor.isEditable && matches("Transcribe") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-transcribe onClick={() => at(() => void transcribe(editor, String(thing?.attrs.src ?? "")))}>
+                <MenuGlyph label="Transcribe" />
+                <span className="tiptap-slash-menu-title">Transcribe</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Mac only (item 68): the iPhone's camera as the Mac offers it, "Take Photo" or "Scan Documents"; the page lands here as a picture, its words read as any picture's. */}
+          {!isMeeting && editor.isEditable && isMac() && matches("From your iPhone…") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-from-iphone onClick={() => void fromIphone(editor, after())}>
+                <MenuGlyph label="From your iPhone…" />
+                <span className="tiptap-slash-menu-title">From your iPhone…</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+        </MenuIsland>
+        <MenuIsland title="Copy and move">
+          {matches("Copy") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={copy}>
+                <MenuGlyph label="Copy" />
+                <span className="tiptap-slash-menu-title">Copy</span>
+                {keyed ? <span className="tiptap-slash-menu-hint">⌘C</span> : null}
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc && matches("Copy image") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={() => void copyImage()}>
+                <MenuGlyph label="Copy image" />
+                <span className="tiptap-slash-menu-title">Copy image</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Notion's words: "Copy link" is the card's own address, "Copy link to block" a link to the block in this note. */}
+          {href && matches("Copy link") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-copy-link onClick={() => void navigator.clipboard.writeText(href).then(() => said("Link copied"), () => said("Could not copy the link", false))}>
+                <MenuGlyph label="Copy link" />
+                <span className="tiptap-slash-menu-title">Copy link</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {lineable && matches("Copy link to block") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-copy-line-link onClick={() => void copyLine(false)}>
+                <MenuGlyph label="Copy link to block" />
+                <span className="tiptap-slash-menu-title">Copy link to block</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {lineable && matches("Copy and sync") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-copy-line-embed onClick={() => void copyLine(true)}>
+                <MenuGlyph label="Copy and sync" />
+                <span className="tiptap-slash-menu-title">Copy and sync</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {imageSrc?.startsWith("haligtree://assets/") && host().saveFileAs && matches("Save a copy") ? (
+            <DropdownMenuItem asChild>
+              {/* One name with a file's and the picture toolbar's: "Save a copy", never "Download" in one place and that in another. */}
+              <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(imageSrc, thing?.attrs.alt ? `${thing.attrs.alt}.${imageSrc.split(".").pop()}` : imageSrc.split("/").pop() ?? "Picture")}>
+                <MenuGlyph label="Download" />
+                <span className="tiptap-slash-menu-title">Save a copy</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {fileSrc && host().saveFileAs && matches("Save a copy") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-save-copy onClick={() => void host().saveFileAs?.(fileSrc, String(thing?.attrs.name || "File"))}>
+                <MenuGlyph label="Download" />
+                <span className="tiptap-slash-menu-title">Save a copy</span>
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* A meeting is one of a kind: never two of it in a note, never taken out by a key (extensions/meeting.ts). */}
+          {!isMeeting && matches("Duplicate") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" onClick={duplicate}>
+                <MenuGlyph label="Duplicate" />
+                <span className="tiptap-slash-menu-title">Duplicate</span>
+                {keyed ? <span className="tiptap-slash-menu-hint">⌘D</span> : null}
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* Notion's "Move to": another note, picked from the notes' own search. */}
+          {!isMeeting && editor.isEditable && matches("Move to…") ? (
+            <DropdownMenuItem asChild>
+              <button type="button" data-move-to onClick={askMove}>
+                <MenuGlyph label="Move to…" />
+                <span className="tiptap-slash-menu-title">Move to…</span>
+                {keyed ? <span className="tiptap-slash-menu-hint">⇧⌘P</span> : null}
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+        </MenuIsland>
+        {/* What takes the block away, at the foot and apart, in the red every menu gives it (the Tasks menu's "Move to the Bin"). */}
+        <MenuFoot>
+          {/* The recording's sound goes for good (meeting-page.tsx asks first); its words stay in the note. */}
+          {thing?.type.name === "meeting" && thing.attrs.audio && editor.isEditable && matches("Delete the recording, keep the words") ? (
+            <DropdownMenuItem asChild variant="destructive">
+              <button type="button" data-meeting-drop-audio onClick={() => at(() => window.dispatchEvent(new CustomEvent("haligtree:meeting-drop-audio", { detail: editor })))}>
+                <Hinted label="Delete the recording, keep the words" hint="Its words stay in the note" nameClass="tiptap-slash-menu-title" />
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* A stored picture or file: out of the note, and either kept in Files or to the Bin (lib/media-files.tsx says which happened, with Undo). */}
+          {stored && editor.isEditable && matches("Remove from note") ? (
+            <DropdownMenuItem asChild variant="destructive">
+              <button type="button" data-remove-from-note onClick={() => at(() => (remove(), letGoSaid(stored, storedWhat, undoRemove)))}>
+                <Hinted label="Remove from note" hint="It stays in Files" nameClass="tiptap-slash-menu-title" />
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {stored && editor.isEditable && matches("Remove and move to the Bin") ? (
+            <DropdownMenuItem asChild variant="destructive">
+              <button type="button" data-remove-to-bin onClick={() => at(() => (remove(), void binLetGo(stored, storedWhat, stillHolds(stored), undoRemove)))}>
+                <Hinted label="Remove and move to the Bin" hint="It can come back" nameClass="tiptap-slash-menu-title" />
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+          {/* A block is deleted, not binned: it leaves this note, nothing goes to the Bin, and ⌘Z (or the notice's Undo) puts it back where it was. */}
+          {!isMeeting && !stored && editor.isEditable && matches("Delete") ? (
+            <DropdownMenuItem asChild variant="destructive">
+              <button type="button" data-block-delete onClick={() => remove() && (chime("off"), toast(many ? `${num(many)} blocks deleted` : `${title} deleted`, undoRemove))}>
+                <Hinted label="Delete" hint="Out of this note; Undo puts it back" nameClass="tiptap-slash-menu-title" />
+                {keyed ? <span className="tiptap-slash-menu-hint ml-auto">⌫</span> : null}
+              </button>
+            </DropdownMenuItem>
+          ) : null}
+        </MenuFoot>
         </>)}
         </div>
 

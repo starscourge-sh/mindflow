@@ -8,7 +8,7 @@ import { Camera, Fit } from '@/components/ui/icons'
 import { openLook } from '@/components/image/image-look'
 
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { kindOf, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
@@ -18,8 +18,8 @@ import { Avatar } from './avatar'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import { Example } from './example'
 import { Display, useView } from './display'
-import { Count, Empty, FoldItem, Grows, ISLAND, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
-import { RowMenu, type RowItem } from './row-menu'
+import { Count, Empty, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { MenuIsland, RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
 import { useReading } from '@/lib/reads-in'
@@ -1145,10 +1145,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
               <DropdownMenuItem key="bibtex" data-from-bibtex onSelect={() => void fromZotero(setZotero, 'file')}><FileText className="size-3.5 text-muted-foreground" />From a Better BibTeX file…</DropdownMenuItem>
             ]]
           ] as const).map(([name, rows]) => (
-            <div key={name} role="group" aria-label={name} className="mt-1.5 first:mt-0">
-              <DropdownMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{name}</DropdownMenuLabel>
-              <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{rows}</div>
-            </div>
+            <MenuIsland key={name} title={name}>{rows}</MenuIsland>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>

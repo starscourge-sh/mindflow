@@ -1614,6 +1614,27 @@
   }
 }
 
+// A line that takes the block away (Delete, Remove from note), at the menu's foot: in the red every menu gives it,
+// lit in a faint red, as a right-click menu's "Move to the Bin" (context-menu.tsx, destructive). Its hint stays muted.
+.tiptap-block-menu-list [data-variant='destructive'] {
+  color: var(--destructive);
+
+  svg {
+    color: var(--destructive);
+  }
+
+  &.is-selected,
+  &[data-highlighted] {
+    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+  }
+}
+.dark .tiptap-block-menu-list [data-variant='destructive'] {
+  &.is-selected,
+  &[data-highlighted] {
+    background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+  }
+}
+
 // Opened by a right-click, the menu shows no filter box until something is
 // typed: it still holds the focus, so typing filters, as a Mac menu does.
 .tiptap-block-menu input[data-quiet] {

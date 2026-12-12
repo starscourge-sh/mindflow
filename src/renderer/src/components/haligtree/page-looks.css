@@ -100,9 +100,17 @@
     background-repeat: no-repeat;
     background-position: calc(var(--mf-margin-start) + var(--mf-margin-col)) var(--mf-rule-top, 0px);
   }
-  /* The title spans the page above the margin, as a form's head does. */
-  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :first-child:is(p, h1, h2, h3) {
+  /* The title spans the page above the margin, as a form's head does. In Writing the Properties stand before the first
+     line (property-lines.ts, `top`): the line after them is still the title (12 Dec, together-looks: it stayed in the
+     words' column, out from under “subject :”). */
+  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :is(:first-child, .mf-property-holder:first-child + *):is(p, h1, h2, h3) {
     margin-left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
+  }
+  /* What stands over the words in the note's column (Subject and date's head, a title of its own) starts where the
+     title does, at the margin column's edge: the line numbers' room is the margin's now. */
+  [data-look-margin] .note-column {
+    padding-left: var(--mf-margin-start, 3.5rem);
+    border-left-width: 0;
   }
   /* A margin note: its words in the column, level with the top of its block. */
   [data-look-margin] .mf-margin-note {

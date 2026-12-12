@@ -127,11 +127,13 @@ export function codeColours(name: string, grammars: string): Plugin<Colours> {
   const colour = (set: DecorationSet, state: EditorState, painted: WeakSet<ProseMirrorNode>, from?: number, to?: number): DecorationSet => {
     const add: Decoration[] = []
     const drop: Decoration[] = []
+    // The same block can stand in two places (a block duplicated is the same block twice): each place is coloured.
+    const now = new Set<ProseMirrorNode>()
     eachDrawn(state, (node, pos) => {
-      if (painted.has(node)) return
+      if (painted.has(node) && !now.has(node)) return
       drop.push(...set.find(pos + 1, pos + node.nodeSize - 1))
       for (const run of runsOf(node)) add.push(Decoration.inline(pos + 1 + run.from, pos + 1 + run.to, { class: run.class }))
-      if (grammarsIn()) painted.add(node)
+      if (grammarsIn()) (painted.add(node), now.add(node))
     }, from, to)
     return drop.length || add.length ? set.remove(drop).add(state.doc, add) : set
   }
@@ -151,14 +153,18 @@ export function codeColours(name: string, grammars: string): Plugin<Colours> {
         holdersAfter(tr.before, state.doc)
         // Words typed outside code only move its colours.
         if (!inCode(old) && !inCode(state) && onlyWordsChanged(tr) && !tr.steps.some((step, i) => tr.docs[i].resolve((step as unknown as { from: number }).from).parent.type.name === name)) return { ...value, set }
-        // A code block changed is a new one: its old colours go wherever it is, and it is coloured afresh when drawn.
+        // Every code block the change touched loses the colours it carried and is coloured afresh when drawn. One it
+        // did not change can still be one coloured before: a block taken away and brought back (⌘Z after ⌘A ⌫, a block
+        // carried, one deleted from its menu and put back) is the very same block, its colours gone with it, and it
+        // came back plain for good (12 Dec). Its colours are kept (`runsOf`), so this costs no new guess.
         // Only the blocks the change touched are looked at (lib/text-edit.ts `changedBlocks`), however many steps
         // made it: looked for over the whole note, a long paste coming in a stretch at a time did it once a stretch.
         const span = changedBlocks(tr.before, state.doc)
         if (!span) return { ...value, set }
         state.doc.nodesBetween(span.from, span.to, (node, pos) => {
           if (node.type.name !== name) return !node.isTextblock
-          if (!value.painted.has(node)) set = set.remove(set.find(pos + 1, pos + node.nodeSize - 1))
+          value.painted.delete(node)
+          set = set.remove(set.find(pos + 1, pos + node.nodeSize - 1))
           return false
         })
         return { painted: value.painted, set: colour(set, state, value.painted, span.from, span.to) }
