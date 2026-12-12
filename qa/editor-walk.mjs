@@ -50,6 +50,7 @@ try {
   // Opened as a person opens it: from the Journal, where the book opens, by its row in the sidebar. Every frame of
   // the way, nothing of the Journal stays over the note: its floating "Day Week Month Year" stood over the note's
   // "A thought for later…" bar, its dark pill torn off above it, while the Journal's page was being taken down.
+  const sideList = '[data-menu-room].mf-fade-end'
   check('the book opens on the Journal', await h.locator('[data-page="day"]').count() === 1)
   await h.evaluate(() => {
     const left = []
@@ -66,6 +67,9 @@ try {
   await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
   const leftOver = await h.evaluate(() => window.__leftOver)
   check('opened, no frame shows the Journal’s floating switch over the note', leftOver.length === 0, leftOver.slice(0, 3).join(' · '))
+  // The sidebar's round ↓ (more places below) stands on faded paper, never on a row's words ("Emmy ↓ether").
+  const foot = await h.evaluate((list) => ({ pill: !!document.querySelector('[data-more-below] button'), fade: getComputedStyle(document.querySelector(list)).getPropertyValue('--mf-fade-end') }), sideList)
+  check('the sidebar’s ↓ shows over a faded foot, not over a row’s words', foot.pill && parseFloat(foot.fade) > 0, JSON.stringify(foot))
 
   // Student.
   await fresh('Lecture 4, Tuesday.')
