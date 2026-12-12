@@ -116,6 +116,10 @@ branch's fixes that changed no test that runs; each one either gets its step or 
   `qa/solo.sh ./node_modules/.bin/electron-vite build --outDir out-gate`. It stops any job after 300 seconds
   (`SOLO_MAX`, at most 600) and kills everything the job started. `qa/solo.sh --status` shows what is running.
 - prints `<probe>: N passed, M failed, exit X` and each FAIL line; the full log is in `qa/local.noindex/logs/`.
+- takes a frame of the main window as it opens, every 2 seconds and as it closes, lays them out as contact sheets, and
+  names them on its last line (`frames: N pictures, read the sheets: …`). Read every sheet by eye before calling a fix
+  done: the whole page before and after, not only the part the fix touched, and anything wrong you see is reported or
+  fixed (the owner, 13 Dec). `QA_FRAMES=none` turns them off, for timing only. The gate keeps its sheets too.
 
 Rules for test runs:
 - Nothing a test starts may outlive it: cap every loop, kill every child process on exit, never spawn audio or other

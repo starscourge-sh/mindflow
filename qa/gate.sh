@@ -9,12 +9,25 @@
 #   3. the dev check: one probe (GATE_DEV, default see-through, which walks every page) with its windows served by a
 #      dev server, React in development with StrictMode ("+dev"); GATE_DEV=none skips it.
 # A red probe is rerun once alone before it counts (a busy Mac makes a click time out).
+# Every probe leaves a frame of the main window every 2 seconds in $GATE_FRAMES/<probe> (GATE_FRAMES=none: none), and
+# qa/frame-sheets.sh lays them out as contact sheets afterwards, to be read by eye for what no check asks about (the
+# owner, 13 Dec). Kept in qa/local.noindex/frames/<when>, outside git and Spotlight; delete old ones freely.
 root=$(cd "$(dirname "$0")/.." && pwd); out=${1:-out-gate}
-export root out
+frames=${GATE_FRAMES:-$root/qa/local.noindex/frames/gate-$(date +%Y%m%d-%H%M)}
+# Cleaned as each gate starts: the pictures only for the newest gate, the sheets for the newest 3 (about 3 MB each),
+# nothing older than 7 days. A gate's pictures come to about 0.5 GB (55 probes, 30 to 60 pictures each, 220 KB).
+mkdir -p "$root/qa/local.noindex/frames"
+find "$root/qa/local.noindex/frames" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} +
+ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | tail -n +3 | while read -r old; do rm -rf "$old"; done
+ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | while read -r old; do find "$old" -mindepth 1 -maxdepth 1 -type d ! -name sheets -exec rm -rf {} +; done
+export root out frames
 one() {
-  line=$("$root/qa/run-one.sh" "$out" "$1" 2>&1 | grep -E 'passed,' | head -1)
+  local shots=()
+  shots=("QA_FRAMES=$frames/$1"); [ "$frames" = none ] && shots=("QA_FRAMES=none")
+  line=$("$root/qa/run-one.sh" "$out" "$1" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
   case "$line" in *"0 failed, exit 0"*) echo "$line"; return;; esac
-  line=$("$root/qa/run-one.sh" "$out" "$1" 2>&1 | grep -E 'passed,' | head -1)
+  [ "$frames" != none ] && rm -rf "$frames/$1"
+  line=$("$root/qa/run-one.sh" "$out" "$1" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
   [ -n "$line" ] || line="$1: no result (crashed)"
   echo "$line"
 }
@@ -42,4 +55,5 @@ dev=${GATE_DEV:-see-through}
 res=$(echo "$all" | grep -E 'passed,|no result')
 n=$(echo "$res" | wc -l | tr -d ' '); red=$(echo "$res" | grep -vc '0 failed, exit 0')
 echo "gate: $n probes, $red red"
+[ "$frames" != none ] && [ -d "$frames" ] && "$root/qa/frame-sheets.sh" "$frames" && echo "frames: $frames/sheets"
 [ "$red" -eq 0 ]
