@@ -126,6 +126,6 @@ echo "$name: $p passed, $f failed, exit $code"
 grep '^FAIL' "$log" | cut -c1-300
 if [ "$frames" != given ] && [ -d "$frames/$name" ]; then
   "$root/qa/frame-sheets.sh" "$frames"
-  echo "frames: $(ls "$frames/$name" | wc -l | tr -d ' ') pictures, read the sheets: $frames/sheets"
+  echo "frames: $(ls "$frames/$name" | wc -l | tr -d ' ') pictures, read the sheets: $frames/sheets (how: qa/reading-sheets.md)"
 fi
 exit $code
