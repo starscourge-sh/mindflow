@@ -16,12 +16,11 @@ and a Books collection came back under a new id at the end. Now:
   collection's id, place and books (`restoreCollection`). An Undo never makes a new thing to stand in for the old one.
 - **An Undo that would throw away later work refuses and says so**: Collect's Undo of a note written in since it
   stopped (“Changed since; nothing undone”).
-- **Inside a note or a text field, ⌘Z is always that note's or field's own history.** A notice's Undo runs from its
-  button, or from ⌘Z when nothing is being written in. The one case where a notice answers ⌘Z inside a note is when
-  the notice is that note's own last step: raised from inside it (lines made into tasks) with the note not changed
-  since, so the one ⌘Z takes back the lines and the tasks together. It used to take ⌘Z whenever nothing had been typed
-  since the notice came up; an edit made by the toolbar, a menu or a checkbox is not typing, so ⌘Z after a bold took
-  a note back out of the Bin and left the bold.
+- **Inside a note or a text field, ⌘Z is the notice's only while nothing was changed there since the notice came up;
+  once anything was, it is that note's or field's own history.** Every change of a note counts, however it was made
+  (keys, the toolbar, a menu, a checkbox: the editor calls `edited()` in ui.tsx), and any key in a field. Before, only
+  keys counted, so ⌘Z after a toolbar bold took a note back out of the Bin and left the bold. A first try gave ⌘Z to
+  the field always, and broke quick capture, whose field always has the keys: ⌘Z after ⌫ on its list did nothing.
 
 ## Consequences
 
