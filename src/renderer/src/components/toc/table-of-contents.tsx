@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react"
 import { useEditorDom } from '@/lib/editor-dom'
+import { useBeforePaint } from '@/lib/before-paint'
 import type { Editor } from "@tiptap/react"
 
 import { OPEN, headingsOf, land, type Heading } from "@/components/toc/headings"
@@ -184,23 +185,21 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // just enough to clear it, and goes back once it is not needed. Measured
   // with the strip at rest, never while it is open over the words.
   const drawn = !!editor && headings.length >= 2 && shown
-  useEffect(() => {
+  // Measured first by the observer itself, once the frame is laid out, and drawn before it is painted (useBeforePaint):
+  // measured here, in the middle of drawing a note, it laid the whole window out an extra time; drawn in React's own
+  // time, the rail stood a frame where it had been and then stepped.
+  useBeforePaint(() => (drawn && navRef.current && dom ? [dom.parentElement ?? dom] : []), () => {
     const nav = navRef.current
+    if (!nav || !dom || (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide"))) return
+    const next = railRoom(nav, dom, rail, stays)
+    setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
+  }, [drawn, dom, headings.length, rail, stays])
+  useEffect(() => {
     const page = dom
-    if (!drawn || !nav || !page) return
-    const fit = (): void => {
-      if (nav.matches(":hover, [data-open]") && !nav.hasAttribute("data-wide")) return
-      const next = railRoom(nav, page, rail, stays)
-      setWide((was) => (was?.left === next?.left && was?.width === next?.width ? was : next))
-    }
-    // Measured first by the observer itself, once the frame is laid out and before it is painted:
-    // measured here, in the middle of drawing a note, it laid the whole window out an extra time.
-    const watch = new ResizeObserver(fit)
-    watch.observe(page.parentElement ?? page)
+    if (!drawn || !navRef.current || !page) return
     let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => setSettled(true))))
     return () => {
       cancelAnimationFrame(frame)
-      watch.disconnect()
       page.style.paddingRight = ""
     }
   }, [drawn, dom, headings.length, rail, stays])

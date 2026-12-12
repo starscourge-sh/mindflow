@@ -4,6 +4,7 @@ import { AllSelection, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { posToDOMRect } from '@tiptap/core'
 import { EditorContext, useEditorState, type Editor } from '@tiptap/react'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
+import { useBeforePaint } from '@/lib/before-paint'
 import { grownByKey } from '@/lib/grow-selection'
 
 import { Toolbar } from '@/components/tiptap-ui-primitive/toolbar'
@@ -222,18 +223,14 @@ function useFloat(editor: Editor | null, reading = false, code = false) {
     }, SETTLE - since + 10)
     return false
   }, [held])
-  useEffect(() => {
+  // Before the bar is painted: left to React's own time, a narrow pane showed the bar with its words for a frame,
+  // then dropped them and placed it again, so it jumped.
+  useBeforePaint(() => [bar.current, box], () => {
     const el = bar.current
     if (!el || !box) return
-    const check = (): void => {
-      // Measured with the words showing, so dropping them never makes it think it fits again.
-      if (!el.hasAttribute('data-tight')) full.current = el.scrollWidth
-      if (full.current) setTight(full.current > box.clientWidth - 2 * EDGE)
-    }
-    const watch = new ResizeObserver(check)
-    watch.observe(el)
-    watch.observe(box)
-    return () => watch.disconnect()
+    // Measured with the words showing, so dropping them never makes it think it fits again.
+    if (!el.hasAttribute('data-tight')) full.current = el.scrollWidth
+    if (full.current) setTight(full.current > box.clientWidth - 2 * EDGE)
   }, [box])
   // Dropping its words makes the bar narrower than when it was placed: placed
   // again, it centres over the pick instead of keeping the wide bar's left edge,

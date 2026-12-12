@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ProgressBar } from '@/components/haligtree/progress-bar'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
+import { useBeforePaint } from '@/lib/before-paint'
 import type { Editor } from '@tiptap/react'
 import dayjs from 'dayjs'
 import { X } from 'lucide-react'
@@ -95,21 +96,16 @@ export function WordAim({ editor, id }: { editor: Editor | null; id: string }): 
   const [column, setColumn] = useState<{ left: number; width: number } | null>(null)
   const bar = useRef<HTMLDivElement>(null)
   const dom = useEditorDom(editor)
-  useEffect(() => {
+  // Before the bar is painted, and again as the words' room changes (line numbers coming in widen their left room):
+  // read after the paint, the bar stood a frame at the old column and then stepped over to the words.
+  useBeforePaint(() => (aim && dom ? [dom, bar.current?.parentElement] : []), () => {
     const holder = bar.current?.parentElement
-    if (!aim || !dom || !holder) return
-    const measure = (): void => {
-      const style = getComputedStyle(dom)
-      const box = dom.getBoundingClientRect()
-      const left = box.left + parseFloat(style.paddingLeft) - holder.getBoundingClientRect().left
-      const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      setColumn((was) => (was && Math.abs(was.left - left) < 1 && Math.abs(was.width - width) < 1 ? was : { left, width }))
-    }
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(dom)
-    watch.observe(holder)
-    return () => watch.disconnect()
+    if (!dom || !holder) return
+    const style = getComputedStyle(dom)
+    const box = dom.getBoundingClientRect()
+    const left = box.left + parseFloat(style.paddingLeft) - holder.getBoundingClientRect().left
+    const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    setColumn((was) => (was && Math.abs(was.left - left) < 1 && Math.abs(was.width - width) < 1 ? was : { left, width }))
   }, [dom, aim, editor, !!counts])
 
   // The aim met: said once, with its chord, and never again for that aim.

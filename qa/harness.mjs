@@ -196,6 +196,78 @@ export function watch(page) {
   return logs
 }
 
+/**
+ * Where the first letter of each run of words stood in every painted frame, for `frames` frames (start it, then do
+ * what opens the page). Read after each frame is painted: a message posted as a frame begins (requestAnimationFrame)
+ * is handled after that frame's paint and before any drawing React queued during it, so what is read is what was seen.
+ * `within` keeps only words inside that selector. Gives back [{ t, rows: { key: [x, y] } }].
+ */
+export function paintedFrames(page, frames, within = 'body') {
+  return page.evaluate(([frames, within]) => new Promise((resolve) => {
+    const ids = new WeakMap()
+    let next = 0
+    const out = []
+    const read = () => {
+      const rows = {}
+      for (const root of document.querySelectorAll(within)) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(), n = 0; node && n < 600; node = walker.nextNode()) {
+          const text = node.textContent.trim()
+          const el = node.parentElement
+          if (!text || !el || getComputedStyle(el).visibility === 'hidden') continue
+          const range = document.createRange()
+          const at = node.textContent.indexOf(text[0])
+          range.setStart(node, at)
+          range.setEnd(node, at + 1)
+          const r = range.getBoundingClientRect()
+          if (!r.width || r.bottom < 0 || r.top > innerHeight) continue
+          n++
+          // A run whose words changed in place ("120 lines" to "2 lines") is another run, not the same one moved.
+          if (!ids.has(node) || ids.get(node).text !== text) {
+            // Named by the nearest part that marks itself (data-…), so a failure says where the words were.
+            let part = el
+            for (let up = 0; part && up < 8 && ![...part.attributes].some((a) => a.name.startsWith('data-')); up++) part = part.parentElement
+            const mark = part ? [...part.attributes].find((a) => a.name.startsWith('data-'))?.name : null
+            ids.set(node, { text, id: `${mark ? `[${mark}] ` : ''}${el.tagName.toLowerCase()}#${next++} "${text.slice(0, 24)}"` })
+          }
+          rows[ids.get(node).id] = [Math.round(r.left * 10) / 10, Math.round(r.top * 10) / 10]
+        }
+      }
+      out.push({ t: Math.round(performance.now()), rows })
+    }
+    let n = 0
+    const tick = () => requestAnimationFrame(() => {
+      const after = new MessageChannel()
+      after.port1.onmessage = () => (read(), ++n < frames ? tick() : resolve(out))
+      after.port2.postMessage(0)
+    })
+    tick()
+  }), [frames, within])
+}
+
+/**
+ * The jumps in `paintedFrames`: words that moved 1.5px or more from one painted frame to the next while standing
+ * still the frame before and the frame after (a glide moves on every frame; a jump moves in one).
+ */
+export function jumpsIn(frames) {
+  const found = []
+  const keys = new Set(frames.flatMap((one) => Object.keys(one.rows)))
+  for (const key of keys) {
+    const seen = frames.map((one, i) => [i, one.rows[key]]).filter(([, at]) => at)
+    const still = (a, b) => !a || !b || b[0] !== a[0] + 1 || (Math.abs(a[1][0] - b[1][0]) < 0.6 && Math.abs(a[1][1] - b[1][1]) < 0.6)
+    for (let k = 1; k < seen.length; k++) {
+      const [i, at] = seen[k]
+      const [j, was] = seen[k - 1]
+      if (i !== j + 1) continue
+      const dx = Math.round((at[0] - was[0]) * 10) / 10
+      const dy = Math.round((at[1] - was[1]) * 10) / 10
+      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) continue
+      if (still(seen[k - 2], seen[k - 1]) && still(seen[k], seen[k + 1])) found.push({ key, frame: i, ms: frames[i].t - frames[0].t, dx, dy })
+    }
+  }
+  return found
+}
+
 /** The helpers every probe drives the app with. */
 function helpers({ app, page, logs }) {
   const api = {
