@@ -55,7 +55,12 @@ work) · **needs your OK** · **on ice**.
     - Home's "Also in hand" was a strip of tiny unreadable spines at the far right; it is now a row of covers (home-tab.tsx).
     - The Shelf's top board held one leaning book alone while the other books being read stood below; it now holds every book in hand (shelf-tab.tsx).
     - The details panel showed "Highlights 0, Gems 0" and a kicker repeating the format and pages; it now says where the book stands (Reading · 34%, Want to Read, Finished), with the cover centred and large (book-panel.tsx).
-    - Still open: Browse leaves a wide empty band above its row; the hero's progress line under the page number reads as a stray hairline; the Shelf's chip row is crowded with genres.
+    - Round 2 (13 Dec, "tidier, not yet premium" beside Stripe Press's and Josef Chladek's shelves):
+      - The Shelf's books are the Settings book now: hardbacks in 3D, rounded spines in a cloth of their own cover's colour, the name blocked up the spine in foil, at a real size set by the column (a hardback's height on a wide page). Pointed at or reached by the keys, a book is pulled out and turned to show its real cover, its neighbours parting for it. A book part way through shows its ribbon at the head. Each board is as long as its books, a bookend holding the last, never a long empty board (shelf-book.tsx, shelf-tab.tsx).
+      - Browse turns the same 3D books, and its title stands just over the book it names: the empty band between them is gone.
+      - The Shelf's chips hold where a book stands and three genres; the rest fold under “More”, never cut off at the row's edge.
+      - Home's hero is lit in its own book's colour, a pool of it behind a larger cover; where you are shows as a clear bar with its share; one large “Continue” (home-tab.tsx, reading.css).
+      - Cards keep every author in a row on one line across, whether the titles above take one line or two (a subgrid); a Home row of few books keeps its covers at a row's usual size.
     Checked by the new standing journey reading-everyday (find a book, open it, come back, make a collection and fill it, all by screen).
 
 ## 12 Dec (the owner's words)
