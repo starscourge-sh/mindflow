@@ -22,7 +22,14 @@ work) · **needs your OK** · **on ice**.
    picture up or down" bar.
 3. The probe `qa/labels-whole.mjs` walks the main pages, ⌘K, a task's menu and quick capture at 900, 1300 and 1700 px,
    light and dark, and fails on any button, tab, menu row, key or short hint that breaks mid-phrase or is cut by its
-   card, pane or window.
+   card, pane or window. Added to `qa/standing.txt` (an everyday user at the window sizes they use).
+4. Quick capture's stop notice for collecting what you copy reads "1 copy kept in “Copied · 12 Dec, 14:10”, in / the
+   Inbox", broken onto two lines (another helper's frame, 12 Dec; collect-pill.tsx on that helper's branch). **Queued
+   for that branch:** say it in fewer words, so it fits one line in the box: "1 copy kept in a new note in the Inbox"
+   when a note was made for it (Open goes to it), and "1 copy kept in “<name>”" when it went into a note you chose.
+5. Found by the sweep, 12 Dec, not fixed: Goals › "Needs you now" at 900px, the hint beside “Log progress” is cut
+   with "…" ("61% of the time g…", "41% of the time g…"). Needs the same rule: shorter words ("61% of the time gone"
+   fits if the card's row wraps whole, or say "61% gone"), dropping under the button whole where there is no room.
 
 ## 11 Dec, afternoon (the owner's words; the owner: "take the wheel and stop lying to me")
 

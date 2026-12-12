@@ -32,6 +32,7 @@ focus-wave
 meeting-record
 line-tasks
 tasks-tabs-walk
+labels-whole
 export-trust
 db-quit
 save-backup-import
