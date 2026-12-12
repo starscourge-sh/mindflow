@@ -67,10 +67,11 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
     window.addEventListener('haligtree:book-shown', on)
     return () => window.removeEventListener('haligtree:book-shown', on)
   }, [])
-  // A collection that is gone is not a filter any more.
+  // A collection that is gone is not a filter any more. Asked when the list of collections changes, never when the filter
+  // does: a collection just made is picked before the list that holds it has come back, and was reset to All.
   useEffect(() => {
     if (loaded && filter.startsWith('c:') && !collections.some((one) => `c:${one.id}` === filter)) setFilter('all')
-  }, [loaded, filter, collections]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, collections]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tab is a step (Back returns to the tab you left), and so is the book whose panel is open.
   useStepped(tab, (held: string) => setTab(held as Tab))
   useOpened(pickedSrc ?? undefined, focus, (id) => setPicked(id), () => setPicked(null))

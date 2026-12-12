@@ -5,8 +5,9 @@ import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useHere } from '@/lib/split'
 import { menuOpen } from '@/lib/menu-keys'
-import { Empty, SectionHead, Tip, VirtualList, ask, askSure, typing } from '../ui'
+import { Empty, SectionHead, Tip, VirtualList, askSure, typing } from '../ui'
 import { Branches } from '../branches'
+import { NameInPlace } from '../name-in-place'
 import { useSideways } from '../display'
 import { RowMenu } from '../row-menu'
 import { num, plural } from '../../../../../main/dates'
@@ -46,10 +47,15 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
   // Narrow, the list is one row that scrolls along: faded where there is more past the edge, the chosen way kept in view.
   const row = useSideways()
   const count = (id: string): number => books.filter((one) => matches(one, id)).length
-  const make = async (): Promise<void> => {
-    const name = await ask('Name the collection', 'Philosophy, For the train, Exam year', { action: 'Make collection', at: null })
+  // A new collection is named where it will live, as a new folder is in the sidebar: a row with the field in it, under
+  // the others. ↵ or a click away makes it (if it has a name), Esc leaves the list as it was.
+  const [naming, setNaming] = useState(false)
+  const make = (): void => (setOpen(true), setNaming(true))
+  const named = async (words: string | null): Promise<void> => {
+    setNaming(false)
+    const name = words?.trim()
     const id = name ? await createCollection(name) : null
-    if (id) onFilter(`c:${id}`)
+    if (id) (chime('tap'), onFilter(`c:${id}`))
   }
   return (
     <nav ref={row.ref} style={row.style} data-reading-filters aria-label="Your books" className="reading-filter">
@@ -61,7 +67,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
           <span className="truncate">My Collections</span>
         </button>
         <Tip label="New collection">
-          <button type="button" aria-label="New collection" data-reading-new-collection onClick={() => (chime('open'), void make())}
+          <button type="button" aria-label="New collection" data-reading-new-collection onClick={() => (chime('open'), make())}
             className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><Plus className="size-3.5" /></button>
         </Tip>
       </div>
@@ -69,12 +75,18 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
         {open ? (
           <motion.div key="collections" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: still() ? 0 : 0.2, ease: EASE }} className="overflow-hidden">
             <Branches className="reading-collections-list ml-5 flex flex-col gap-px pt-0.5">
-              {collections.length ? collections.map((each) => (
+              {collections.map((each) => (
                 <RowMenu key={each.id} items={[{ label: 'Delete collection', danger: true, run: () => void askSure(`Delete ${quoted(each.name, 41)}?`, `Its ${plural(each.count, 'book')} stay on your shelf; only the collection goes.`, 'Delete', { danger: true }).then((yes) => { if (yes) { deleteCollection(each.id); if (filter === `c:${each.id}`) onFilter('all') } }) }]}>
                   <div><Row on={filter === `c:${each.id}`} label={each.name} count={each.count} onPick={() => (chime('tap'), onFilter(`c:${each.id}`))} data-reading-filter={`c:${each.id}`} /></div>
                 </RowMenu>
-              )) : (
-                <button type="button" onClick={() => (chime('open'), void make())} className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
+              ))}
+              {naming ? (
+                <div className="flex h-7 items-center" data-reading-naming>
+                  <NameInPlace label="Collection name" placeholder="Philosophy, For the train, Exam year" onDone={(words) => void named(words)}
+                    className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-control text-foreground outline-none ring-1 ring-ring/40" />
+                </div>
+              ) : !collections.length && (
+                <button type="button" onClick={() => (chime('open'), make())} className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground">
                   <Plus className="size-3.5 shrink-0" />Make the first
                 </button>
               )}
