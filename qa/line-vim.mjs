@@ -103,6 +103,36 @@ try {
   const seen = await recording
   const sideways = jumpsIn(seen).filter((one) => Math.abs(one.dx) >= 1.5)
   check('Relative numbers: a long note opens with no word or number stepping sideways between painted frames', seen.some((one) => Object.keys(one.rows).length > 20) && sideways.length === 0, `${seen.length} frames; ${sideways.length} sideways steps: ${JSON.stringify(sideways.slice(0, 3))}`)
+
+  // A power user on keys keeps Go in a code block (the owner, 12 Dec: "vim style indentation feature e.g '=='"):
+  // `gg=G` sets the mis-indented function as gofmt lays it out, comments and all, and one `u` puts it back. Then
+  // `2dd` takes two of its lines and `cc` empties one, never the block or the words after it.
+  const messy = ['func main() {', '// this is a single line comment', '/* a block comment', '{ over two lines */', 'fmt.Println("hi")', '\t\tfor i := 0; i < 3; i++ {', '\tswitch i {', '\t\tcase 0:', '\tfmt.Println("zero")', '\t\t\tdefault:', 'fmt.Println("other")', '}', '\t}', '}'].join('\n')
+  const gofmt = ['func main() {', '\t// this is a single line comment', '\t/* a block comment', '\t{ over two lines */', '\tfmt.Println("hi")', '\tfor i := 0; i < 3; i++ {', '\t\tswitch i {', '\t\tcase 0:', '\t\t\tfmt.Println("zero")', '\t\tdefault:', '\t\t\tfmt.Println("other")', '\t\t}', '\t}', '}'].join('\n')
+  const goId = await h.evaluate((text) => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'go' }, content: [{ type: 'text', text }] }, { type: 'paragraph', content: [{ type: 'text', text: 'after the code' }] }] } }), messy)
+  await c.send('capture', goId); await h.waitForTimeout(1800)
+  const GO = `[data-document="capture-${goId}"] .ProseMirror.haligtree-editor`
+  const code = () => h.evaluate((sel) => {
+    const doc = document.querySelector(sel)?.editor?.state.doc
+    const blocks = []
+    doc?.forEach((one) => blocks.push({ type: one.type.name, text: one.textContent }))
+    return { code: blocks.find((one) => one.type === 'codeBlock')?.text ?? null, after: blocks.some((one) => one.text === 'after the code') }
+  }, GO)
+  const where = await h.locator(`${GO} pre`).first().boundingBox()
+  await h.mouse.click(where.x + 40, where.y + where.height / 2); await h.waitForTimeout(300)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+  for (const key of ['g', 'g', '=', 'G']) await h.keyboard.press(key)
+  await h.waitForTimeout(300)
+  const tidied = await code()
+  check('Vim on: gg=G in a Go code block sets each line as gofmt does', tidied.code === gofmt, JSON.stringify(tidied.code))
+  await h.keyboard.press('u'); await h.waitForTimeout(300)
+  const back = await code()
+  check('Vim on: one u puts the whole re-indent back', back.code === messy, JSON.stringify(back.code))
+  for (const key of ['g', 'g', 'j', '2', 'd', 'd', 'c', 'c', 'Escape']) await h.keyboard.press(key)
+  await h.waitForTimeout(300)
+  const cut = await code()
+  const rows = cut.code?.split('\n') ?? []
+  check('Vim on: 2dd in code takes two lines and cc empties one, never the block or the words after it', rows.length === 12 && rows[0] === 'func main() {' && !rows.includes('// this is a single line comment') && !rows.includes('/* a block comment') && rows.filter((one) => one === '').length === 1 && cut.after, JSON.stringify(cut))
 } finally {
   await c.close()
 }

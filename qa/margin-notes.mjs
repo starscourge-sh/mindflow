@@ -110,6 +110,28 @@ try {
   check('this note keeps it as its own', await h.evaluate(() => !!document.querySelector('[data-pane][data-width="wide"]')))
   await h.keyboard.press('Escape'); await wait(300)
 
+  // The owner (12 Dec: "i turned off margin and now this"): line numbers on, the margin put away from the note's
+  // Look: the numbers stand left of the words again, never over them. They were measured with the margin's room.
+  await v('settings:set', { lineNumbers: true })
+  await setDoc([p('One line.'), p('Two lines.'), p('Three lines.')])
+  await wait(700)
+  const marginOn = () => h.evaluate(() => !!document.querySelector('[data-open][data-look-margin]'))
+  check('the margin is on before it is put away (asked for by the note above)', await marginOn())
+  // Put away as the owner did: the note's "…" › Look › Margin.
+  await h.locator('[data-note-head] button[aria-label="More"]').click(); await wait(400)
+  await h.locator('[role^="menuitem"]', { hasText: /^Look$/ }).first().hover(); await wait(400)
+  await h.locator('[role^="menuitem"]', { hasText: /^Margin/ }).first().click(); await wait(900)
+  check('“Margin” put it away', !(await marginOn()))
+  const lined = await h.evaluate((sel) => {
+    const page = document.querySelector(sel)
+    const words = Math.min(...[...page.querySelectorAll(':scope > p')].map((one) => one.getBoundingClientRect().left))
+    const numbers = [...document.querySelectorAll('[data-open] .mf-lines > *')].filter((one) => one.getBoundingClientRect().width > 0).map((one) => Math.round(one.getBoundingClientRect().right))
+    return { words: Math.round(words), numbers }
+  }, sel)
+  await shot('margin-off-numbers')
+  check('the margin put away: every line number stands left of the words, none over them', lined.numbers.length >= 3 && lined.numbers.every((right) => right <= lined.words), JSON.stringify(lined))
+  await v('settings:set', { lineNumbers: false })
+
   // Too narrow for the margin: the note folds to a mark, a click opens it.
   await setDoc([p('One.'), note('mine')])
   await c.size(620, 800); await wait(900)

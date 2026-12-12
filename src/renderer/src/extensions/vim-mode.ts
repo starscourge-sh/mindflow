@@ -12,6 +12,7 @@ import { closeHistory, undo, redo } from "@tiptap/pm/history"
 
 // --- Lib ---
 import { wordRangeAt } from "@/lib/word-range"
+import { reindent } from "@/lib/reindent"
 import { currentVimLines } from "@/lib/vim"
 import { caretLine, downIntoRoom, lineOf, lineSpan, noteLines } from "./line-numbers"
 
@@ -28,10 +29,12 @@ import { caretLine, downIntoRoom, lineOf, lineSpan, noteLines } from "./line-num
  *   scrolling     Ctrl-f Ctrl-b (page), Ctrl-d Ctrl-u (half page),
  *                 Ctrl-e Ctrl-y (a line), zz (cursor to the middle)
  *   jumps         Ctrl-o Ctrl-i
- *   operators     d c y gU gu > < with a motion or a text object (dw, c$,
- *                 d%, dge, >j, >}), doubled for the line (dd, cc, yy, >>)
+ *   operators     d c y gU gu > < = with a motion or a text object (dw, c$,
+ *                 d%, dge, >j, >}, =G), doubled for the line (dd, cc, yy, >>, ==)
  *   indenting     >> << 3>> and > < in visual mode nest or lift list items,
  *                 children with them; two spaces in a code block
+ *   re-indenting  == 3== =j =G =ip and = in visual mode set each code line
+ *                 at its bracket depth (lib/reindent); prose is left alone
  *   text objects  iw aw is as ip ap i( a[ i{ a< (b B too) i" a' i`
  *   shorthands    x X s S D C Y r ~ J p P
  *   search        / opens the panel, * and # find the word under the
@@ -92,8 +95,8 @@ type VimRegister =
 /** Everything an operator can be. `c` also drops into insert mode. */
 type Operator = "d" | "y" | "c" | "gU" | "gu"
 
-/** `>` and `<` wait for a target like an operator, but rewrite shape, not text. */
-type Pending = Operator | ">" | "<"
+/** `>`, `<` and `=` wait for a target like an operator, but rewrite shape, not text. */
+type Pending = Operator | ">" | "<" | "="
 
 interface LineSpan {
   from: number
@@ -175,7 +178,7 @@ const CLEARED = {
 
 /** The waiting operator, if it is one a find can be a target for. */
 const rangeOperator = (vim: VimState): Operator | null =>
-  vim.operator === ">" || vim.operator === "<" ? null : vim.operator
+  vim.operator === ">" || vim.operator === "<" || vim.operator === "=" ? null : vim.operator
 
 /** Is a command half typed: a count, an operator, a prefix waiting for more? */
 const isPending = (vim: VimState): boolean =>
@@ -474,6 +477,67 @@ function shiftCode(view: EditorView, from: number, to: number, out: boolean): vo
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView())
 }
 
+/**
+ * `=`: every code line from the one at `a` to the one at `b` set at its bracket depth (lib/reindent), in one
+ * transaction, so `u` takes it all back at once. Prose in between is left as it is, as `=` left it before; a block
+ * whose indents are its meaning (Python) is left too, and the notice says why, once. The cursor goes to the first
+ * word of the first line, as vim's does. False when no line of code was set, so visual mode lets go of its pick.
+ */
+function reindentLines(view: EditorView, a: number, b: number): boolean {
+  const { state } = view
+  const [from, to] = [Math.min(a, b), Math.max(a, b)]
+  // Where each changed line's indent runs, and what it becomes; put in from the end, so the ones before keep their place.
+  const edits: { from: number; to: number; indent: string }[] = []
+  let caret = null as number | null
+  let left = null as string | null
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.type.spec.code) return true
+    const start = pos + 1
+    const text = node.textContent
+    const lineAt = (at: number): number => text.slice(0, Math.max(0, at - start)).split("\n").length - 1
+    const lines = { first: lineAt(from), last: lineAt(to) }
+    const done = reindent(text, node.attrs.language, lines)
+    if ("left" in done) {
+      left ??= done.left
+      return false
+    }
+    const now = done.text.split("\n")
+    let at = start
+    text.split("\n").forEach((line, index) => {
+      if (index >= lines.first && index <= lines.last) {
+        const old = /^\s*/.exec(line)![0]
+        const indent = /^\s*/.exec(now[index])![0]
+        if (old !== indent) edits.push({ from: at, to: at + old.length, indent })
+        if (caret === null) caret = at + old.length
+      }
+      at += line.length + 1
+    })
+    return false
+  })
+  const said = left
+  if (said) void import("@/components/haligtree/ui").then(({ toast }) => toast(said, undefined, "info"))
+  if (caret === null) return false
+  const tr = state.tr
+  for (const edit of edits.reverse()) {
+    if (edit.indent) tr.insertText(edit.indent, edit.from, edit.to)
+    else tr.delete(edit.from, edit.to)
+  }
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(caret, 1))).scrollIntoView())
+  return true
+}
+
+/** In a code block, where the line `count - 1` below the cursor's begins, or the block's last line when it has fewer. */
+function codeLineBelow($pos: ResolvedPos, count: number): number {
+  const text = $pos.parent.textContent
+  let at = $pos.pos - $pos.start()
+  for (let i = 1; i < count; i++) {
+    const next = text.indexOf("\n", at)
+    if (next === -1) break
+    at = next + 1
+  }
+  return $pos.start() + at
+}
+
 /** Is the cursor on a list item, where Tab nests and Shift-Tab lifts it? */
 const inList = ($pos: ResolvedPos): boolean =>
   $pos.depth >= 1 && isListItem($pos.node(lineDepth($pos)).type)
@@ -511,6 +575,17 @@ function lineRange(state: EditorState, count: number): LineSpan | null {
 
   const { $head } = state.selection
   if ($head.depth < 1) return null
+
+  // In code each line is a line of its own: `3dd`, `3>>` and `3==` take three of them, where they took the
+  // cursor's line and the two blocks after the code.
+  if ($head.parent.type.spec.code) {
+    const start = $head.start()
+    const end = start + $head.parent.content.size
+    const top = textLineAt($head).start
+    const bottom = textLineAt(state.doc.resolve(codeLineBelow($head, count))).end
+    // The newline after the last line goes with them, or on the block's last line the one before the first.
+    return bottom < end ? { from: top, to: bottom + 1 } : { from: Math.max(start, top - 1), to: bottom }
+  }
 
   const span = lineSpanAt(state, $head.pos)
   if (!span) return null
@@ -822,7 +897,9 @@ function gotoBlock(view: EditorView, index: number, lines = false): void {
     const i = last
       ? starts.length - 1
       : Math.min(starts.length, Math.max(1, index)) - 1
-    select(view, starts[i])
+    // G in a note that ends in code goes to the code's last line, not its first (`=G`, `dG` from inside it).
+    const $at = view.state.doc.resolve(starts[i])
+    select(view, last && $at.parent.type.spec.code ? starts[i] + $at.parent.textContent.lastIndexOf("\n") + 1 : starts[i])
     first = i === 0
   }
 
@@ -2512,6 +2589,12 @@ export const VimMode = Extension.create<VimModeOptions>({
               patch(view, { ...NORMAL, ...heldVisual() })
               if (!range) return true
 
+              // `=` takes the lines the two ends are on, whatever their columns.
+              if (operator === "=") {
+                if (anchor === null || vim.visualHead === null || !reindentLines(view, anchor, vim.visualHead)) collapseSelection(view, range.from)
+                return true
+              }
+
               if (operator === ">" || operator === "<") {
                 indentLines(view, range.from, range.to, operator === "<")
                 return true
@@ -2897,6 +2980,7 @@ export const VimMode = Extension.create<VimModeOptions>({
                   return applyToVisual("c")
                 case ">":
                 case "<":
+                case "=":
                   return applyToVisual(key)
                 case "U":
                   return applyToVisual("gU")
@@ -2950,6 +3034,24 @@ export const VimMode = Extension.create<VimModeOptions>({
 
               patch(view, CLEARED)
 
+              if (operator === "=") {
+                const { head, $head } = view.state.selection
+                if (doubled) {
+                  // `3==`: three lines of code from the cursor's.
+                  reindentLines(view, head, $head.parent.type.spec.code ? codeLineBelow($head, count) : head)
+                } else if (vim.pendingTextObject) {
+                  const range = textObject(key, vim.pendingTextObject === "a")
+                  if (range) reindentLines(view, range.from, range.to)
+                } else {
+                  // `=j`, `=G`, `=}`: from this line to the one the motion lands on.
+                  if (!runMotion(view, motion, count, hadCount)) return true
+                  const landed = view.state.selection.head
+                  select(view, head)
+                  reindentLines(view, head, landed)
+                }
+                return true
+              }
+
               if (operator === ">" || operator === "<") {
                 const out = operator === "<"
                 const { head } = view.state.selection
@@ -2977,10 +3079,11 @@ export const VimMode = Extension.create<VimModeOptions>({
                 const range = textObject(key, around)
                 if (range) applyToRange(view, operator, range.from, range.to, false)
               } else if (doubled && operator === "c") {
-                // `cc` empties the line but keeps the block, as vim does.
+                // `cc` empties the line but keeps the block, as vim does: in code the cursor's line, not all of it.
                 const { $head } = view.state.selection
                 if ($head.parent.isTextblock) {
-                  applyToRange(view, "c", $head.start(), $head.end(), false)
+                  const line = textLineAt($head)
+                  applyToRange(view, "c", line.start, line.end, false)
                 }
               } else if (doubled) {
                 const { $head } = view.state.selection
@@ -3104,6 +3207,7 @@ export const VimMode = Extension.create<VimModeOptions>({
               case "c":
               case ">":
               case "<":
+              case "=":
                 patch(view, { operator: key })
                 return true
               case "g":
@@ -3205,7 +3309,8 @@ export const VimMode = Extension.create<VimModeOptions>({
               case "S": {
                 const { $head } = view.state.selection
                 if ($head.parent.isTextblock) {
-                  applyToRange(view, "c", $head.start(), $head.end(), false)
+                  const line = textLineAt($head)
+                  applyToRange(view, "c", line.start, line.end, false)
                 }
                 break
               }

@@ -53,7 +53,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
         <ToolbarGroup>
           {/* One "Keep as…" with the kinds named inside (owner 28 Nov: the bar's lookalike buttons; "how exactly a
               note becomes a quote or term"): a capture or a gem, reworded first (⌘-click keeps them as they are),
-              or the words exact as a quote, or a word as a term. Each points back to this note. */}
+              or the words exact as a quote, or a word into Lookups. Each points back to this note. */}
           <KeepAs editor={editor} origin={origin} />
           {/* Locked for reading, words are kept, never changed: no tasks or pages made out of its lines. */}
           {!reading && <>
@@ -149,7 +149,7 @@ async function keepTerm(editor: Editor, origin: Origin, { text, from, to }: { te
   const answer = await call<{ found?: { definition: string; example?: string } } | null>('define', word).catch(() => null)
   const meaning = answer && 'found' in answer ? answer.found : null
   if (meaning) await notes.setField('captures', id, 'definition', meaning.definition)
-  toast(meaning ? `Kept “${word}” as a term, with its meaning` : `Kept “${word}” as a term; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
+  toast(meaning ? `Kept “${word}” in Lookups, with its meaning` : `Kept “${word}” in Lookups; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
     'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
 }
 

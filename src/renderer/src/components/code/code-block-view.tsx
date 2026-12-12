@@ -8,6 +8,7 @@ import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } 
 // --- Lib ---
 import { detectLanguage, useGrammars } from "@/lib/lowlight"
 import { said } from "@/lib/host"
+import { LANGUAGES, languageOf, nameOf } from "@/lib/code-language"
 import { CheckIcon } from "@/components/tiptap-icons/check-icon"
 import { ChevronDownIcon } from "@/components/tiptap-icons/chevron-down-icon"
 
@@ -28,42 +29,11 @@ import { Chips, type Choice } from "@/components/haligtree/display"
 import { chime } from "@/lib/sound"
 import { growFrom } from "@/lib/motion"
 
-/**
- * Offered in the picker. The empty value is auto-detect, which is what the
- * extension does whenever the language attribute is unset.
- */
-const LANGUAGES: [value: string, label: string][] = [
-  ["", "Auto detect"],
-  ["plaintext", "Plain text"],
-  ["bash", "Bash"],
-  ["c", "C"],
-  ["cpp", "C++"],
-  ["csharp", "C#"],
-  ["css", "CSS"],
-  ["go", "Go"],
-  ["java", "Java"],
-  ["javascript", "JavaScript"],
-  ["json", "JSON"],
-  ["markdown", "Markdown"],
-  ["python", "Python"],
-  ["rust", "Rust"],
-  ["sql", "SQL"],
-  ["typescript", "TypeScript"],
-  ["xml", "HTML / XML"],
-  ["yaml", "YAML"],
-]
-/** The short names notes are written with (Markdown fences, imports): "js" reads as JavaScript, not as a code. */
-const SHORT: Record<string, string> = { js: "javascript", jsx: "javascript", mjs: "javascript", ts: "typescript", tsx: "typescript", py: "python", sh: "bash", shell: "bash", zsh: "bash", console: "bash", yml: "yaml", md: "markdown", rs: "rust", golang: "go", "c++": "cpp", cs: "csharp", html: "xml", svg: "xml", text: "plaintext", txt: "plaintext" }
 /** JSON's two looks, in the header beside the language: the tree to read, the words to edit. */
 const VIEWS: Choice[] = [
   { id: "tree", label: "Tree", tip: "Read it as a tree" },
   { id: "code", label: "Code", tip: "Edit the words" },
 ]
-/** A language's name in the picker, by its value or a short name for it; anything else as written. */
-const nameOf = (value: string): string => {
-  const key = value.toLowerCase()
-  return LANGUAGES.find(([one]) => one === (SHORT[key] ?? key))?.[1] ?? value
-}
 
 
 /** The drawn diagram, or why it could not be drawn (keeping the last good drawing). */
@@ -257,7 +227,7 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
   )
 
   const label = nameOf(language)
-  const picked = SHORT[language.toLowerCase()] ?? language.toLowerCase()
+  const picked = languageOf(language)
   // Nothing detected is no "Auto · …": the empty value is "Auto detect" itself, and a block with its
   // language set said "Auto · Auto detect" instead of its language.
   const detectedLabel = detected

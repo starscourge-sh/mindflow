@@ -218,7 +218,7 @@ function BrokenScreen({ error }: { error: Error }): React.JSX.Element {
         <div className={`grid w-full transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!shown}>
           <div className="min-h-0 overflow-hidden">
             <div className="flex flex-col items-stretch gap-2 rounded-lg bg-muted/60 p-3 text-left">
-              <pre ref={words} tabIndex={-1} data-broken-words className="max-h-40 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-(--mf-muted-strong) select-text wrap-anywhere focus:outline-none">{said}</pre>
+              <pre ref={words} tabIndex={-1} data-broken-words className="max-h-40 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground select-text wrap-anywhere focus:outline-none">{said}</pre>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">{picked ? <>Selected: press <kbd className="rounded border border-border/80 px-1 font-sans">⌘</kbd> <kbd className="rounded border border-border/80 px-1 font-sans">C</kbd> to copy</> : 'To send it on, select it and copy'}</span>
                 <button type="button" onClick={pick} className="cursor-pointer rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">Select all</button>
