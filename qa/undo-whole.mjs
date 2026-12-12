@@ -78,6 +78,16 @@ const trace = async (label) => {
 }
 const frame = () => h.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())))
 const press = async (key, label) => { await h.keyboard.press(key); await frame(); return trace(label) }
+/**
+ * A code block brought to the middle of the screen and read: whether it shows its colours (any highlight.js span).
+ * With no words given, the last one in the note that shows them; given, the one that starts with them.
+ */
+const codeOnShow = (words) => h.evaluate(([ED, words]) => {
+  const all = [...document.querySelector(ED).querySelectorAll('pre code')].filter((code) => code.textContent.trim())
+  const one = words ? all.find((code) => code.textContent.startsWith(words)) : all.reverse().find((code) => code.querySelector('[class*="hljs-"]'))
+  one?.scrollIntoView({ block: 'center' })
+  return one ? { words: one.textContent.slice(0, 40), coloured: !!one.querySelector('[class*="hljs-"]') } : null
+}, [ED, words])
 
 /** A note with every kind of block: emoji as text and as their own, links and addresses left as words, dates, marks, two lists side by side, code, a table, a callout, a picture, columns, a card. */
 const li = (text) => ({ type: 'listItem', content: [p(text)] })
@@ -197,6 +207,8 @@ try {
     else await h.keyboard.type(words, { delay: 25 })
     await frame(); await trace('typing')
     await snap('typed')
+    // The code nearest the caret, seen in its colours before it all goes.
+    const shown = await codeOnShow()
     await press('Meta+a', '⌘A')
     await between(); await trace('between')
     await press('Backspace', '⌫')
@@ -210,6 +222,10 @@ try {
     await press('Meta+z', '⌘Z again')
     d = await same('typed')
     check(`${note}, ${how}: ⌘Z once more puts it all back again`, d.differ === 0, JSON.stringify(d))
+    // Its code comes back in its colours, as the person left it: brought back, the same blocks stayed plain (12 Dec).
+    let back = shown && (await codeOnShow(shown.words))
+    for (let i = 0; i < 30 && shown && !back?.coloured; i++) { await frame(); back = await codeOnShow(shown.words) }
+    check(`${note}, ${how}: the code brought back by ⌘Z is in its colours, as it was`, !!shown && !!back?.coloured, shown ? `${JSON.stringify(shown.words)}: ${back ? (back.coloured ? 'coloured' : 'plain') : 'not found'} after ⌘Z` : 'no coloured code in the note before')
   }
   // A copy, as long-note.mjs makes one between ⌘A and ⌫: the copy event's own data, never the Mac's clipboard.
   const copy = () => h.evaluate((ED) => { const data = new DataTransfer(); document.querySelector(ED).dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true })); return data.getData('text/plain').length }, ED)

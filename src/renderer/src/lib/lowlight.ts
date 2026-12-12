@@ -46,8 +46,14 @@ export const useGrammars = (): boolean =>
     () => real !== null
   )
 
-/** Code has its marks: brackets, braces, an equals or an arrow, a semicolon. Plain words and numbers have none. */
-const looksLikeCode = (text: string): boolean => /[{}()[\];=<>]|=>|\$\w|^\s*#!|^\s*(def|import|from|class|function|const|let|var|return)\b/m.test(text)
+/**
+ * Code has its marks: brackets, braces, an equals or an arrow, a semicolon, and its comments (`//` or `/*` after a
+ * space or at a line's start, `*\/`, `#` or `--` opening a line). Plain words and numbers have none, and a table from a
+ * terminal keeps none: a web address's `//`, a path's `/*` and a row of dashes are not comments. A block of only
+ * comments (how a language writes them, jotted down) was never guessed at, so never coloured (the owner, 12 Dec).
+ */
+const looksLikeCode = (text: string): boolean =>
+  /[{}()[\];=<>]|=>|\$\w|^\s*#!|^\s*(def|import|from|class|function|const|let|var|return)\b|(^|\s)\/[/*]|\*\/|^\s*(#|--)\s/m.test(text)
 
 /** Guesses already made, by the code guessed at. */
 const guessed = new Map<string, Root>()
