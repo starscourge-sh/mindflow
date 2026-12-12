@@ -415,12 +415,10 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
         <div data-folder-words="" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && save(true)}
           // Esc leaves the words (after Vim's own Esc to Normal): out of the field, and gone if empty.
           onKeyDown={(event) => event.key === 'Escape' && !event.defaultPrevented && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.getAttribute('data-vim-mode') ?? 'normal') === 'normal' && (event.currentTarget.querySelector<HTMLElement>('[contenteditable]')?.blur())} style={{ '--mf-padding': '0.25rem 0' } as React.CSSProperties}>
-          <HaligtreeEditor defaultContent={doc ?? ''} toolbar={false} outline={false} search={false} lineNumbers={false} handles={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
+          <HaligtreeEditor kind="field" defaultContent={doc ?? ''} toolbar={false} autofocus={doc ? false : 'end'} placeholder="A few words about this folder, and links to keep with it"
             // Asked for by "Add words": the caret in it at once, as a new page's is (once ready, StrictMode's second editor too).
             onReady={(ready) => void ((editor.current = ready), !doc && ready.commands.focus('end'))}
-            onChange={(next) => void (latest.current = next)}
-            // A few words, not a page: no count or Vim mode under them (the "Insert" chip that sat under them).
-            foot={() => null} />
+            onChange={(next) => void (latest.current = next)} />
         </div>
       )}
     </div>

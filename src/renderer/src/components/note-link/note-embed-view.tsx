@@ -102,12 +102,11 @@ export function EmbeddedNote({ link, label, onUnembed, powers = false, reading =
               tokens={TAGS}
               documentId={`embed-${link}-${around.length}`}
               defaultContent={(note.body as JSONContent | string | null) ?? ""}
+              // One line of the note it sits in, numbered and counted there: no numbers, count or Vim pill of its own.
+              kind="embed"
               toolbar={false}
+              // Its block handles only where it can be written in place (Read's linked notes).
               handles={powers}
-              // One line of the note it sits in, numbered there: no column of its own inside it.
-              lineNumbers={false}
-              outline={false}
-              search={false}
               autofocus={false}
               findNotes={findCaptures}
               findHeadings={findHeadings}
@@ -224,10 +223,8 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove }: {
             shape="line"
             documentId={`line-${link}-${block}`}
             defaultContent={{ type: "doc", content: [{ type: "paragraph", content: note.line.content }] }}
+            kind="field"
             toolbar={false}
-            handles={false}
-            outline={false}
-            search={false}
             autofocus={false}
             findNotes={findCaptures}
             findHeadings={findHeadings}

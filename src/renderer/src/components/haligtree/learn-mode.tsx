@@ -173,7 +173,7 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
               {(said || asking === 'yours') && (
                 <div data-learn-answer className="rounded-lg border px-4 py-3 text-sm [--mf-padding:0] [&_.tiptap-word-count]:hidden">
                   <p className="mb-1 text-xs text-muted-foreground">The answer</p>
-                  <HaligtreeEditor defaultContent={(step.card.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+                  <HaligtreeEditor defaultContent={(step.card.body as JSONContent | string | null) ?? ''} kind="preview" />
                 </div>
               )}
             </div>
@@ -253,7 +253,7 @@ export function PractiseTag({ tag, onClose }: { tag: string; onClose: () => void
           </div>
           {shown ? (
             <div key={card.id} className="rounded-lg border bg-accent/30 [--mf-padding:0.625rem_1rem_0.625rem_1.25rem] [&_.tiptap-word-count]:hidden" data-practise-answer>
-              <HaligtreeEditor defaultContent={(card.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+              <HaligtreeEditor defaultContent={(card.body as JSONContent | string | null) ?? ''} kind="preview" />
             </div>
           ) : (
             <Button variant="outline" size="lg" onClick={() => (chime('reveal'), setShown(true))} className="self-start text-sm text-muted-foreground">Show the answer</Button>

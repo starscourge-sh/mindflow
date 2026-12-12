@@ -334,7 +334,7 @@ function Inside({ one, onRestore, onForget, large = false }: { one: Binned; onRe
       </div>
       <div className={`pb-10 ${large ? '[--mf-padding:1rem_2rem]' : '[--mf-padding:1rem_1.5rem]'}`}>
         {peek && (words ? (
-          <HaligtreeEditor key={keyOf(one)} defaultContent={(peek.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor key={keyOf(one)} defaultContent={(peek.body as JSONContent | string | null) ?? ''} kind="preview" />
         ) : (
           <p className={`${large ? 'px-8' : 'px-6'} pt-4 text-body text-muted-foreground`}>{peek.facts?.length ? 'No notes written in it.' : 'Nothing written in it beyond its name.'}</p>
         ))}

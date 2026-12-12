@@ -1268,7 +1268,7 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
   return (
     <div key={shown.id}>
       <PreviewHead capture={shown.capture} named={!!name && !(opens && (opens.startsWith(name) || name.startsWith(opens)))} />
-      <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} autofocus={false} onReady={(one) => ((editor.current = one), lit(one))} />
+      <HaligtreeEditor defaultContent={(shown.body as JSONContent | string | null) ?? ''} kind="preview" onReady={(one) => ((editor.current = one), lit(one))} />
     </div>
   )
 }
@@ -1307,7 +1307,7 @@ function TaskPreview({ id }: { id: string }): React.JSX.Element | null {
       </div>
       {notes && (
         <div className="-mx-4 border-t pt-1">
-          <HaligtreeEditor defaultContent={task.notes as JSONContent} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor defaultContent={task.notes as JSONContent} kind="preview" />
         </div>
       )}
     </div>

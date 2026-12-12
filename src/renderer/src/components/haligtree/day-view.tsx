@@ -159,7 +159,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           </div>
         )}
         {data?.day === day && past && (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
         )}
         {data?.day === day && !past && (
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
@@ -171,6 +171,10 @@ export function DayView({ onOpen, start, onScale, onView }: {
           {/* The caption above, and the question for the hour that types into the empty page (DayBreath). */}
           <HaligtreeEditor
             key={`${day}-${restored?.day === day ? restored.rev : 0}`}
+            // A journal's page (lib/editor-kinds.ts): no line numbers or rail; the line you write on stays put and the
+            // page moves, whatever the switch in Settings says; the writer's line is the page's one count, so nothing at
+            // its foot.
+            kind="day"
             host={window.api}
             tokens={TAGS}
             placeholder={ahead ? 'Notes for this day: what you mean to do, who you will see' : day === today ? 'Write about today: what happened, what is on your mind' : 'How did the day go?'}
@@ -183,12 +187,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
             findHeadings={findHeadings}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             onTokenClick={(token) => token.name === 'tag' && onOpen?.('tag', token.value)}
-            outline={false}
             autofocus={false}
-            // The line you write on stays put and the page moves, whatever the switch in Settings says.
-            typewriter="always"
-            // The writer's line is the page's one count: no chip of the editor's own under the words.
-            foot={() => null}
             onReady={ready}
             onChange={(body) => (known.current = { body: JSON.stringify(body), sent: JSON.stringify(body) }, void notes.saveDay(day, { body }))}
           />

@@ -8,14 +8,14 @@ import { useCaptures } from '../capture-list'
 import { CapturePlace, CaptureProps, captureDots } from './captures-view'
 import { ItemDetail } from './items-view'
 import { NotePreview } from './note-preview'
-import { Mentions } from './mentions'
+import { NoteFoot } from './note-foot'
+import { SessionFooter } from './session-footer'
 import { SourceFoot, pageIn } from './source-page'
 import { PageThoughts } from './gloss-line'
 import { notePowers } from './note-powers'
 import { Tip, Toaster, pin, useEscapeLeavesEditor } from './ui'
 import { NoteHeader } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
-import { WordCount } from '@/components/count/word-count'
 import { NoteWaiting } from './note-coming'
 import { ThoughtDock } from './thought-bar'
 import { Board, useBoard } from './board-view'
@@ -40,7 +40,6 @@ import { AppWindowMacIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { APP_NAME } from '../../../../main/name'
 import { kMeansLink } from '@/extensions/link-tidy'
-import { WorksCitedFoot } from '@/extensions/citation'
 import { openReader, readHere } from '@/lib/reader-here'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft } from 'lucide-react'
@@ -278,20 +277,21 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           menu={[...(boardShown ? [{ label: propsOut ? 'Hide properties' : 'Show properties', run: () => setPropsOut(!propsOut) }, 'separator' as const] : []), ...captureDots(meta).filter((item) => !item || item === 'separator' || !['Open in a new window', 'Open in a small window'].includes(item.label))]}
           tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={editor} body={capture.body} />} />
         {past ? (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
         ) : rereading ? <NoteWaiting title={meta.label} /> : (
         <div className={boardShown ? 'hidden' : 'contents'}>
         <HaligtreeEditor
           key={`${id}-${rev}`}
-          typewriter
+          kind="note"
           {...notePowers({ table: 'captures', id, kind: capture.kind, fields: capture.fields, text: capture.label, body: capture.body, created: capture.capturedAt, updated: capture.editedAt, origin: { captureId: id, from: id }, cites: { who: capture.attribution, where: capture.medium }, onOpen: away })}
           caretOnOpen
           defaultContent={(capture.body as JSONContent | string | null) ?? ''}
           onOpenNote={(to, heading) => (to === id && heading ? headingIn('capture', id, heading) : follow(to, (type, at) => (pane ? pane.onOpen(type, at) : elsewhere(type, at, heading))))}
-          after={<><SourceFoot page={capture.kind === 'link' ? null : pageIn(capture.pageUrl, capture.windowTitle)} who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={id} onOpen={away} /></div></>}
+          after={<><SourceFoot page={capture.kind === 'link' ? null : pageIn(capture.pageUrl, capture.windowTitle)} who={capture.attribution} where={capture.medium} quote={capture.kind === 'quote'} cite={{ table: 'captures', id, fields: capture.fields }} body={capture.body} /><PageThoughts id={id} /><NoteFoot id={id} editor={editor} onOpen={away} /></>}
           onReady={(ready) => (words.ready(ready), setEditor(ready))}
           onChange={words.save}
-          foot={(ready) => <WordCount editor={ready} whole={false} />}
+          // The same note's foot as in Writing (captures-view.tsx): a focus session's own while one runs.
+          foot={(ready) => <SessionFooter editor={ready} note={`capture-${id}`} whole={false} />}
         />
         </div>
         )}

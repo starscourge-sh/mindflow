@@ -362,7 +362,7 @@ export function SandboxHost(): React.JSX.Element | null {
       <Going />
       {seeding && (
         <div aria-hidden className="pointer-events-none fixed -left-[9999px] top-0 h-40 w-96 overflow-hidden opacity-0">
-          <HaligtreeEditor defaultContent="" readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor defaultContent="" kind="preview" />
         </div>
       )}
       {/* While the examples go in, the book is not shown half-made (an empty Journal saying "nothing is due", then

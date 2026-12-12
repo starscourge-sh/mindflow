@@ -415,7 +415,7 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
     const wide = nav.current ? railRoom(nav.current, holder, rail, stays) : null
     // The margin's numbers, when the editor would draw them: its column of numbers made here, with the digits of the
     // note's last number, as line-numbers.ts makes it.
-    const lines = numbered && lineNumbersShown() && !wrapper.current.closest("[data-day-write], [data-room]")
+    const lines = numbered && lineNumbersShown() && !wrapper.current.closest("[data-room]")
     const layer = document.createElement("div")
     if (lines) {
       layer.className = "mf-lines"

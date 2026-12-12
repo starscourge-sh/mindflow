@@ -3467,6 +3467,8 @@ const CapturePrompt = ({
       {/* The same, spelled out. See `docs/components.md` for what each one
           does and what it is when you leave it out. */}
       <HaligtreeEditor
+        // A capture box, not a page: no line numbers (lib/editor-kinds.ts).
+        kind="capture"
         shape="document"
         extensions={bigPaste}
         backToTop={!pill}
@@ -3483,10 +3485,8 @@ const CapturePrompt = ({
         // No fixed toolbar: the dock would sit over the capture prompt. The
         // selection toolbar keeps its default contents.
         toolbar={{ fixed: false, selectionExtra: selectionActions({ captureId: from, from, onLifted: (id) => keepLifted([...lifted, id]), takeOut: !from }) }}
-        handles={true}
-        // A capture box, not a page: no line numbers.
-        lineNumbers={false}
         slash={true}
+        // Its kind's, except while it is the one-line pill: no rail, no find.
         outline={outline}
         search={!pill}
         // vim is left out, so it follows the page switch.

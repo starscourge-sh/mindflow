@@ -280,11 +280,9 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
       }}>
       {live ? (
         <HaligtreeEditor
+          kind="field"
           shape="line"
-          handles={false}
           slash={false}
-          outline={false}
-          search={false}
           // Vim as the page's switch says, only while the row's words are being written (an editor only then), opening
           // ready to type; the row's own keys come first, except Escape while typing, which is Vim's (to normal mode).
           vimStart="insert"

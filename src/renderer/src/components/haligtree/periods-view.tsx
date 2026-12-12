@@ -425,6 +425,10 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             <div data-week-write className="min-h-28 cursor-text [--mf-padding:0.25rem_0]">
             <HaligtreeEditor
               key={`week-${monday}`}
+              // A journal's page, as the Day page is (lib/editor-kinds.ts): no line numbers (the owner, 12 Dec: three
+              // numbers, 1 1 2, for one line; with “Relative” they count out from the caret), no rail, and nothing at its
+              // foot, no count and no Vim pill.
+              kind="period"
               host={window.api}
               tokens={TAGS}
               placeholder="How one thing led to another this week: a talk that sent you to a book, which gave you an idea…"
@@ -435,9 +439,6 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               findHeadings={findHeadings}
               onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
               onTokenClick={(token) => token.name === 'tag' && onOpen?.('tag', token.value)}
-              outline={false}
-              // A journal's page, as the Day page is: no line numbers (the owner, 12 Dec: three numbers, 1 1 2, for one line; with “Relative” they count out from the caret).
-              lineNumbers={false}
               autofocus={false}
               onChange={(body) => void haligtree.savePeriod(key, { body })}
             />

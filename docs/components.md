@@ -82,11 +82,18 @@ sections, images, embeds, the `/` menu, the drag handle.
 import { HaligtreeEditor } from "@/components/haligtree/haligtree-editor"
 
 <HaligtreeEditor
+  kind="note"
   defaultContent={note.doc}
   placeholder="Write, type '/' for commands…"
   onChange={(doc) => save(note.id, doc)}
 />
 ```
+
+`kind` is required: it names which kind of editor this is (`note`, `capture`, `day`, `period`, `description`,
+`field`, `box`, `embed`, `plain`, `read`, `preview`), and the kind alone gives it its page furniture: line numbers,
+handles, the contents rail, find, typewriter scrolling, and what stands at its foot (the count and Vim's pill). The
+kinds are in `src/renderer/src/lib/editor-kinds.ts`; why, in `docs/adr/0009-every-editor-is-one-of-the-named-kinds.md`.
+Pick a kind rather than passing those parts one by one.
 
 ### Every option, spelled out
 

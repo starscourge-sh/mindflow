@@ -37,16 +37,14 @@ const MARKS_AND_LINK = (
 )
 
 /**
- * Everything a page carries that a field in a form does not.
- *
- * `search` among them because Mod-f listens on the whole window, so one box
- * that keeps it opens the find bar in every other box on the page at once.
+ * A field in a form: the field kind (lib/editor-kinds.ts) carries none of a
+ * page's furniture, find among it because Mod-f listens on the whole window, so
+ * one box that keeps it opens the find bar in every other box on the page at
+ * once. No `/` menu and no Vim, either.
  */
 const BARE = {
-  handles: false,
+  kind: "field",
   slash: false,
-  outline: false,
-  search: false,
   vim: false,
 } as const
 
@@ -197,20 +195,18 @@ export function PlainField({ value, placeholder, label, line = false, className 
         if (text !== kept.current.trim()) onSave(text)
       }}>
       <HaligtreeEditor
-        {...BARE}
-        vim={undefined}
+        // A field, not a page (lib/editor-kinds.ts): no numbers, no word count, no page furniture at its foot.
+        kind="plain"
+        slash={false}
         vimStart={vimStart}
         plain
         shape={line ? "line" : "document"}
-        lineNumbers={false}
         math={false}
         marks={[]}
         toolbar={false}
         autofocus={autoFocus ? "end" : false}
         defaultContent={plainDoc(value, line)}
         placeholder={placeholder}
-        // A field, not a page: no word count, no page furniture at its foot.
-        foot={() => null}
         smoothScroll={false}
         style={{ "--mf-padding": "0" } as React.CSSProperties}
         onKeyDown={(event) => {

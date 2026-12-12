@@ -2491,13 +2491,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 <div className="min-w-0 flex-1 pt-1 pb-1 [--mf-padding:0]">
                   <HaligtreeEditor
                     key={drafts}
+                    // No find bar (its hidden, bordered dock sat inside the field as a second box), no numbers, nothing at its foot.
+                    kind="field"
                     toolbar={{ fixed: false }}
-                    lineNumbers={false}
-                    handles={false}
-                    outline={false}
-                    // No find bar: its hidden, bordered dock sat inside the field as a second box.
-                    search={false}
-                    foot={() => null}
                     autofocus="end"
                     placeholder="Details, links, steps…"
                     defaultContent={(extra.notes as JSONContent | null) ?? ''}
@@ -3182,9 +3178,9 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           </p>
         )}
         <HaligtreeEditor
-          toolbar={{ fixed: false }}
           // A task's details, not a note: no line numbers.
-          lineNumbers={false}
+          kind="description"
+          toolbar={{ fixed: false }}
           placeholder="Add a description: the details, links and steps that do not fit in the name"
           documentId={`task-${task.id}`}
           defaultContent={(task.notes as JSONContent | null) ?? ''}

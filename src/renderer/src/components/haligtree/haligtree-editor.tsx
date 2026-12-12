@@ -378,6 +378,7 @@ import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { FirstScreen, longDoc } from "@/components/haligtree/first-screen"
 import { gripOn, installBlockCarry } from '@/lib/block-carry'
 import { markdownOf } from '@/lib/export'
+import { partsOf, type EditorKind } from '@/lib/editor-kinds'
 
 // A block carried by its grip, in the one look every carry has (lib/block-carry.tsx, components/haligtree/carry.tsx).
 installBlockCarry()
@@ -462,6 +463,14 @@ function useLatest<T>(value: T): { readonly current: T } {
 }
 
 export interface HaligtreeEditorProps {
+  /**
+   * Which kind of editor this is: a note's page, the Day page's writing, a task's description, a note shown inside
+   * another, a field. The kind alone says which of the page furniture it carries (line numbers and the numbered room,
+   * handles, the contents rail, find, typewriter scrolling, the count and Vim's pill at its foot): lib/editor-kinds.ts,
+   * and docs/adr/0009. Every editor names one; a part passed by hand as well wins, for a part that changes while the
+   * editor is open (quick capture's pill hides its rail).
+   */
+  kind?: EditorKind
   /**
    * `line` holds a single paragraph, `document` holds blocks. This is the
    * schema, so it is fixed at mount: remount with a `key` to change it.
@@ -788,9 +797,16 @@ const openingCaret = (doc: ProseMirrorNode): PMSelection => PMSelection.findFrom
 export function HaligtreeEditor({
   documentId,
   ...props
-}: HaligtreeEditorProps = {}): React.JSX.Element | null {
+}: HaligtreeEditorProps & { kind: EditorKind }): React.JSX.Element | null {
   if (documentId === null) return null
-  return <Opening key={documentId ?? undefined} documentId={documentId} {...props} />
+  return <Opening key={documentId ?? undefined} documentId={documentId} {...kindProps(props.kind)} {...props} />
+}
+
+/** The parts an editor's kind gives it, as the props they are (lib/editor-kinds.ts); its foot is drawn by `Surface`. */
+function kindProps(kind: EditorKind | undefined): HaligtreeEditorProps {
+  if (!kind) return {}
+  const { lineNumbers, handles, outline, search, typewriter, preview } = partsOf(kind)
+  return { lineNumbers, handles, outline, search, typewriter, ...(preview ? { readOnly: true, toolbar: false, slash: false, autofocus: false } : {}) }
 }
 
 /**
@@ -814,6 +830,7 @@ function Opening(props: HaligtreeEditorProps): React.JSX.Element {
 }
 
 function Surface({
+  kind,
   documentId,
   writtenOn,
   foldKey,
@@ -2527,6 +2544,10 @@ function Surface({
         .join(" ")}
       // Which editors have a find bar, so ⌘F can pick one when several share a page.
       data-search={search ? "" : undefined}
+      // Which kind of editor it is (lib/editor-kinds.ts): what a rule about one kind's parts asks of it.
+      data-editor-kind={kind}
+      // No band behind the caret's line in Vim where the kind writes on the page itself (haligtree-editor.scss).
+      data-cursor-line={kind && !partsOf(kind).cursorLine ? "off" : undefined}
       // Which note it is ("capture-…", "item-…"), so a note's menu can find its page to draw it as a picture.
       data-document={documentId ?? undefined}
       style={style}
@@ -2694,7 +2715,8 @@ function Surface({
         {!handles && editor && <SpellingMenu editor={editor} spelling={spelling} at={menuAt} onClose={() => setSpelling(null)} />}
 
         {/* How much is written, quietly in the corner of a document. */}
-        {shape === "document" && !readOnly && (foot ? foot(editor) : <WordCount editor={editor} />)}
+        {/* With a kind, its own foot (lib/editor-kinds.ts): the count and Vim's pill, the picked count and the pill, or nothing. */}
+        {shape === "document" && !readOnly && (foot ? foot(editor) : !kind || partsOf(kind).foot === "count" ? <WordCount editor={editor} /> : partsOf(kind).foot === "picked" ? <WordCount editor={editor} whole={false} /> : null)}
 
         {/* The dock earns its place only if something is in it. */}
         {(fixedItems !== false || search) && (

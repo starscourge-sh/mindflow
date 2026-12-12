@@ -470,11 +470,9 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                     onReady={(one) => void (editor.current = one)}
                     // Only once you have marked it: the editor tidying its own copy of old words is not an edit.
                     onChange={(doc, one) => tidy && touched.current && save(item.id, doc, one)}
+                    kind="box"
                     toolbar={false}
-                    handles={false}
                     slash={false}
-                    outline={false}
-                    search={false}
                   />
                 )}
               </div>

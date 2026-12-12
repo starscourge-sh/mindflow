@@ -851,13 +851,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
                 <HaligtreeEditor
                   key={pictured}
                   defaultContent={(card.body as JSONContent | string | null) ?? ''}
-                  readOnly
-                  toolbar={false}
-                  handles={false}
-                  slash={false}
-                  outline={false}
-                  search={false}
-                  autofocus={false}
+                  kind="preview"
                 />
               </div>
             </BorderBeam>
@@ -1492,13 +1486,7 @@ function SourcePanel({ source, onClose }: { source: Source; onClose: () => void 
       <div ref={box} className="max-h-[60vh] overflow-y-auto rounded-lg border">
         <HaligtreeEditor
           defaultContent={(source.body as JSONContent | string | null) ?? ''}
-          readOnly
-          toolbar={false}
-          handles={false}
-          slash={false}
-          outline={false}
-          search={false}
-          autofocus={false}
+          kind="preview"
         />
       </div>
     </motion.div>
