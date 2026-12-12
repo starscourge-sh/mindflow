@@ -42,6 +42,29 @@ try {
   const ink = await h.evaluate(() => { const meta = document.querySelector('[data-set-aside] [data-task-meta] span'); const quiet = document.createElement('span'); quiet.className = 'text-muted-foreground'; document.body.append(quiet); const want = getComputedStyle(quiet).color; quiet.remove(); return { got: meta && getComputedStyle(meta).color, want } })
   check('a task on hold shows its dates in quiet ink', !!ink.got && ink.got === ink.want, JSON.stringify(ink))
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(400)
+  // An everyday user with Vim on opens a task on Today and pushes the wheel over its page, both ways (the owner, 12 Dec:
+  // "if i scroll up on the page, the content snaps up"): its first push gave the task's words column the room kept for
+  // "New", and "Subtasks" jumped 60px up with no glide. Read every 50 ms: it moves only as far as the page scrolls.
+  await h.evaluate(() => { localStorage.setItem('vim', 'on'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'on' })) })
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-task-row]:not([data-set-aside]) button[data-row] [data-title]').first().click(); await h.waitForTimeout(1200)
+  const subtasks = () => h.evaluate(() => {
+    const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))
+    return { y: head ? head.getBoundingClientRect().top : null, top: document.querySelector('[data-open] > [data-grow]')?.scrollTop ?? 0 }
+  })
+  const aim = await h.evaluate(() => {
+    const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))?.getBoundingClientRect()
+    return head ? { x: head.left + 120, y: head.top - 40 } : null
+  })
+  const frames = []
+  if (aim) {
+    await h.mouse.move(aim.x, aim.y)
+    for (const dy of [120, 240, -120, 360, -360, 120]) { await h.mouse.wheel(0, dy); for (let n = 0; n < 6; n++) { frames.push(await subtasks()); await h.waitForTimeout(50) } }
+  }
+  const snaps = frames.slice(1).map((one, n) => Math.round((one.y - frames[n].y + (one.top - frames[n].top)) * 10) / 10).filter((moved) => Math.abs(moved) > 1)
+  check('a Vim user wheeling over an open task: "Subtasks" moves only as the page scrolls, never snaps', !!aim && frames.length > 30 && snaps.length === 0, JSON.stringify({ aim, snaps, first: frames[0], last: frames.at(-1) }))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  await h.evaluate(() => { localStorage.setItem('vim', 'off'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'off' })) })
   // The carried-over card: "Pick a date" opens a small calendar in place, the task stays shut; "Tomorrow" in it moves it.
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   const card = h.locator('[data-task-ask="carried"]').first()
