@@ -177,7 +177,7 @@ export function NoteWindow({ link }: { link: string }): React.JSX.Element {
             <div data-note-gone role="status" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-background px-8 text-center">
               <p className="text-body font-semibold text-foreground">{gone === 'bin' ? 'This note is in the Bin' : 'This note was deleted'}</p>
               <p className="max-w-sm text-control text-muted-foreground">{gone === 'bin' ? 'It was moved there from another window. Bring it back to keep writing in it.' : 'It is gone for good, so there is nothing to show here.'}</p>
-              <div className="mt-1 flex items-center gap-2">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
                 {gone === 'bin' && <Button size="sm" onClick={() => void haligtree.restore(type === 'capture' ? 'capture' : type, id).then(() => chime('back'))}>Bring it back</Button>}
                 <Button size="sm" variant="ghost" onClick={() => (chime('fold'), window.close())}>Close this window</Button>
               </div>

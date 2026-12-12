@@ -3726,3 +3726,33 @@ export function IslandRow({ label, note, children, className }: { label?: ReactN
     </div>
   )
 }
+
+/**
+ * A row of buttons in a card or notice, with an optional quiet fact on its left. Buttons never break or run past the
+ * card's edge (look.md: "Buttons keep their width"): where they do not fit beside the fact, they drop under it
+ * together, and where they do not fit in one line at all, they wrap as whole buttons. A row of buttons in a box of
+ * set width is drawn with this, never a plain `flex` row (the owner, 12 Dec, "Still open" in quick capture: "Ad…").
+ */
+export function ActionRow({ lead, children, className, ...rest }: { lead?: ReactNode; children: ReactNode; className?: string } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>): React.JSX.Element {
+  return (
+    <div data-action-row="" className={cn('flex flex-wrap items-center gap-x-1 gap-y-0.5', className)} {...rest}>
+      {lead !== undefined && <span className="mr-auto flex min-w-0 items-center gap-1.5">{lead}</span>}
+      <span className="flex flex-wrap items-center gap-1">{children}</span>
+    </div>
+  )
+}
+
+/**
+ * A quiet hint beside a label (a heading's "Not counted · …"): on the label's line, at its right, when it fits whole;
+ * under the label, whole, when it does not. Never broken mid-phrase (the owner, 12 Dec: "you keep ignoring what i
+ * have asked regarding line breaks"). Its parent is a `flex flex-wrap` row: the spacer before it takes the line's
+ * spare room, so the hint stands at the right, and stays on the first line (it needs none) when the hint drops.
+ */
+export function SideHint({ children, className }: { children: ReactNode; className?: string }): React.JSX.Element {
+  return (
+    <>
+      <span aria-hidden className="min-w-0 flex-1" />
+      <span data-side-hint="" className={cn('whitespace-nowrap font-normal', className)}>{children}</span>
+    </>
+  )
+}

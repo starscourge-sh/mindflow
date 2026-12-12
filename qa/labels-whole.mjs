@@ -1,0 +1,172 @@
+// An everyday user who keeps the window at whatever size suits the day: narrow beside a browser, middling, wide on a
+// big screen. At 900, 1300 and 1700 px, light and dark, they walk Home, Tasks' tabs, the Journal, Writing, Gems,
+// Review, Goals, the Calendar, Stats and Settings, open ⌘K and a right-click menu, and read quick capture's
+// "Still open" card. Nowhere may a button, tab, menu row, key or short hint break mid-phrase onto a second line, or
+// be cut by the edge of its card, pane or window (playbook/reference/look.md: "Labels never wrap or truncate";
+// the owner, 12 Dec: "you keep ignoring what i have asked regarding line breaks", and "Ad…" cut off the "Still open"
+// card's last button).
+//
+// The rule it holds every shared part to (ui.tsx ActionRow, SideHint): a row of buttons wraps as whole buttons; a hint
+// beside a label stands whole beside it or whole under it.
+//   qa/run-one.sh out-x labels-whole            (QA_SHOTS=<folder> keeps a frame of every page at every size)
+import { mkdirSync } from 'node:fs'
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+
+const { check, done } = checks()
+const s = await sandbox({ width: 1300, height: 860 })
+const { h, page: box, go, size, look, v, electron, close, errors } = s
+h.setDefaultTimeout(8000)
+const shots = process.env.QA_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const settle = () => h.waitForTimeout(700)
+
+// Every label on the page that breaks mid-phrase or is cut. A label: a button, tab, menu row, option, key or side hint
+// whose words are short (a name, not a paragraph). "Breaks": one run of its words sits on two lines. "Cut": its words
+// run past its own box (cut with …), or its box runs past the card, pane or window that clips it.
+const audit = (target) => target.evaluate(() => {
+  const LABELS = 'button, [role=button], [role=tab], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], kbd, [data-side-hint], [data-action-row] button'
+  const found = []
+  const name = (el) => (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60)
+  const where = (el) => {
+    const marks = []
+    for (let at = el; at && marks.length < 3; at = at.parentElement) {
+      const data = [...at.attributes].find((one) => one.name.startsWith('data-') && !/^data-(state|side|align|orientation|slot|radix|highlighted|disabled)/.test(one.name))
+      if (data) marks.push(data.name)
+    }
+    return marks.join(' < ')
+  }
+  for (const el of document.querySelectorAll(LABELS)) {
+    if (el.closest('[contenteditable=true], .ProseMirror, [data-hint-words], [aria-hidden=true], [inert]')) continue
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const box = el.getBoundingClientRect()
+    if (box.width < 4 || box.height < 4 || box.bottom < 0 || box.top > innerHeight) continue
+    const text = name(el)
+    if (!text) continue
+    // Mid-phrase: any one short run of its words (a label, a hint: 48 letters at most) laid on two lines, wherever it
+    // stands, a heading's hint inside a long button too. Rows that stack a title over a line under it are runs of their
+    // own, so they never count; a row's own name (a task's, a note's) is content and may wrap.
+    let broken = ''
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const words = node.textContent.trim()
+      if (words.length < 3 || words.length > 48 || !words.includes(' ')) continue
+      if (node.parentElement?.closest('[data-task-row], [data-row], [data-task-title], [class*=line-clamp]')) continue
+      // A heading inside a card that is a button (a goal's name on its card) is the card's name: content too.
+      const head = node.parentElement?.closest('h1, h2, h3, h4')
+      if (head && el.contains(head)) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.bottom / 4)))
+      if (lines.size > 1) { broken = words.slice(0, 50); break }
+    }
+    if (broken) { found.push({ kind: 'breaks', text, run: broken, where: where(el) }); continue }
+    if (text.length > 48) continue
+    // Cut with "…" inside itself: a short label never is (a title in a row may be: over 30 letters it is a name).
+    const style = getComputedStyle(el)
+    if (text.length <= 30 && style.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1) { found.push({ kind: 'cut inside', text, where: where(el) }); continue }
+    // Cut by what clips it: its card or pane (overflow hidden or clip; a sideways scroller is meant to slide), or the window.
+    let clip = { left: 0, right: innerWidth }
+    for (let at = el.parentElement; at && at !== document.body; at = at.parentElement) {
+      const o = getComputedStyle(at).overflowX
+      if (o === 'hidden' || o === 'clip') { const r = at.getBoundingClientRect(); clip = { left: Math.max(clip.left, r.left), right: Math.min(clip.right, r.right) }; }
+      if (o === 'auto' || o === 'scroll') { clip = null; break }
+    }
+    // Partly out only: a label wholly out of its clip is one put away on purpose (a fold, a slide).
+    if (clip && ((box.right > clip.right + 1 && box.left < clip.right - 2) || (box.left < clip.left - 1 && box.right > clip.left + 2))) found.push({ kind: 'cut by its edge', text, by: Math.round(Math.max(box.right - clip.right, clip.left - box.left)), where: where(el) })
+  }
+  return found
+})
+const said = (list) => list.slice(0, 6).map((one) => `${one.kind}: "${one.text}"${one.run && one.run !== one.text ? ` ("${one.run}")` : ''}${one.by ? ` by ${one.by}px` : ''} in ${one.where || 'the page'}`).join('; ')
+
+try {
+  // A few tasks in Maybe, as on the owner's Today: its heading and hint are drawn on every Tasks tab.
+  const at = await h.evaluate(() => new Date().toISOString())
+  const open = (await v('tasks')).filter((t) => t.status === 'open' && !t.light).reverse()
+  for (const one of open.slice(0, 3)) await v('task:hold', one.id, at)
+
+  const PAGES = [['home'], ['today'], ['upcoming'], ['alltasks'], ['day'], ['weekpage'], ['articles'], ['nuggets'], ['review'], ['goals'], ['calendar'], ['stats'], ['settings']]
+  const bad = []
+  for (const width of [900, 1300, 1700]) {
+    await size(width, 860)
+    for (const theme of ['light', 'dark']) {
+      await look(theme)
+      for (const [view] of PAGES) {
+        await go(view); await settle()
+        const list = await audit(h)
+        if (list.length) bad.push(`${view} at ${width} ${theme}: ${said(list)}`)
+        if (shots && theme === 'dark' || shots && width === 900) await h.screenshot({ path: `${shots}/${view}-${width}-${theme}.png` })
+      }
+      // ⌘K, and a right-click menu on a task: floating things keep their rows whole too.
+      await go('today'); await settle()
+      await h.keyboard.press('ControlOrMeta+k'); await settle()
+      const palette = await audit(h)
+      if (palette.length) bad.push(`⌘K at ${width} ${theme}: ${said(palette)}`)
+      if (shots) await h.screenshot({ path: `${shots}/cmdk-${width}-${theme}.png` })
+      await h.keyboard.press('Escape'); await settle()
+      const row = h.locator('[data-task-row]').first()
+      if (await row.count()) {
+        await row.click({ button: 'right' }); await settle()
+        const menu = await audit(h)
+        if (menu.length) bad.push(`a task's menu at ${width} ${theme}: ${said(menu)}`)
+        if (shots) await h.screenshot({ path: `${shots}/task-menu-${width}-${theme}.png` })
+        await h.keyboard.press('Escape'); await settle()
+      }
+    }
+  }
+  check('at 900, 1300 and 1700 px, light and dark, no button, tab, menu row, key or hint on any page breaks mid-phrase or is cut', bad.length === 0, bad.slice(0, 8).join(' | '))
+
+  // The Maybe heading in a list beside an open task (about 330 px, as in the owner's picture of 12 Dec): its hint on the
+  // heading's line, or whole under it.
+  await size(1300, 860); await look('light')
+  await go('today'); await settle()
+  const first = h.locator('[data-task-row]').first()
+  if (await first.count()) { await first.click(); await settle() }
+  // Scrolled to its foot as a person does: the list draws only the rows in view.
+  await h.evaluate(async () => {
+    let box = document.querySelector('[data-task-row]')?.parentElement
+    while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+    for (let n = 0; box && n < 40 && !document.querySelector('[data-on-hold]'); n++) {
+      box.scrollTop += box.clientHeight
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
+    }
+    document.querySelector('[data-on-hold]')?.scrollIntoView({ block: 'center' })
+  })
+  await settle()
+  const maybe = await h.evaluate(() => {
+    const head = document.querySelector('[data-on-hold]')
+    const hint = head?.querySelector('[data-side-hint]')
+    if (!head || !hint) return null
+    const range = document.createRange()
+    range.selectNodeContents(hint)
+    const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.bottom / 4))).size
+    return { width: Math.round(head.getBoundingClientRect().width), lines, words: hint.textContent, inside: hint.getBoundingClientRect().right <= head.getBoundingClientRect().right + 1 }
+  })
+  if (shots) await h.screenshot({ path: `${shots}/maybe-beside-a-task.png` })
+  check('Maybe\'s hint reads on one line, inside its heading, in a list beside an open task', !!maybe && maybe.lines === 1 && maybe.inside, JSON.stringify(maybe))
+
+  // Quick capture's "Still open" card: a question come back, its fact and its three buttons inside the card. The card
+  // comes now and then by chance (hint-card.tsx); here every chance says yes, and the box is put away and back as a
+  // person's ⌥Space does, which is when it picks its next card.
+  await v('settings:set', { hintRate: 1 })
+  await box.evaluate(() => { Math.random = () => 0 })
+  await electron.evaluate(({ BrowserWindow }) => { const one = BrowserWindow.getAllWindows().find((w) => !/[?&]view=/.test(w.webContents.getURL())); one?.webContents.send('window:hiding') })
+  await box.waitForSelector('[data-hint-surface]', { timeout: 6000 }).catch(() => {})
+  await box.waitForTimeout(900)
+  const card = await box.evaluate(() => {
+    const surface = document.querySelector('[data-hint-surface]')
+    if (!surface) return null
+    const edge = surface.getBoundingClientRect()
+    const buttons = [...surface.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => ({ text: b.textContent.trim(), right: Math.round(b.getBoundingClientRect().right), whole: b.scrollWidth <= b.clientWidth + 1 }))
+    return { says: surface.textContent.trim().slice(0, 40), right: Math.round(edge.right), buttons }
+  })
+  if (shots) await box.screenshot({ path: `${shots}/still-open-card.png` })
+  // Quick capture's own row, its card and any notice in it, by the same rule as the pages.
+  const inBox = await audit(box)
+  check('in quick capture, no button, key, hint or notice breaks mid-phrase or is cut', inBox.length === 0, said(inBox))
+  if (!card) console.log('SKIP the "Still open" card: no question came back in this seed (none open, or held back today)')
+  else check('the "Still open" card keeps every button whole and inside its edge', card.buttons.length > 0 && card.buttons.every((b) => b.whole && b.right <= card.right - 1), JSON.stringify(card))
+  const thrown = errors.filter((e) => /PAGEERROR/.test(e))
+  check('no page error on the way', thrown.length === 0, thrown.slice(0, 3).join(' | '))
+} catch (error) { check('ran', false, error.stack) } finally { await close() }
+done()

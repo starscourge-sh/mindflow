@@ -13,6 +13,30 @@ work) · **needs your OK** · **on ice**.
 4. "the 'nornal chip' should float at the end of the note not at the end of the footer". **Done 12 Dec (83957e982), helper h4**: the pill stands right under the note's own words, above the Related footer, and sticks to the foot of the pane while the words run on below (over the words on its own pill; in Paper and Brutal, where it has no pill, it steps aside as the count does). Seen on a short note of the owner's; a long note with a footer, a split pane and Quick capture not yet looked at.
 ## 12 Dec (the owner's words)
 1. "why does the scroll bug still happen? if i scroll up on the page, the content snaps up" (two pictures: Tasks › Today, the task "hyperbolic chamber" open, Vim on; after one push of the wheel "Subtasks" stood about two lines higher, with no glide). **Done 12 Dec (helper h5)**: the first push of the wheel gave the task's words column the room kept under a page for "New" (home.tsx `roomOnWheel`), though "New" floats over the details beside it, and the column fills its height by growing the description, so the room came out of that and everything under it jumped up 59.5px (owner's book copy, 1500 x 770: "Subtasks" 652.1 → 592.6 in one 50 ms frame). The fix of 11 Dec (d38b77dfe) had kept the note's own scroller out of that room and missed this column. Now the wheel gives the room only to a box "New" floats over, as a scroll already did, and never to a page that fills its box by growing one of its parts (such a page keeps its room from its first frame). Probe: tasks-tabs-walk, the step "a Vim user wheeling over an open task".
+## 12 Dec, line breaks (the owner's words: "you are addressing symptoms not underlying causes leaving me feeling the app is not trustworthy across its features")
+1. "you keep ignoring what i have asked regarding line breaks" (a picture of Tasks › Today, under Today's three: "Maybe 19 ›
+   Not counted · drag one up / when you mean to do it", the quiet hint broken across two lines beside its label in a list
+   about 330px wide). **Done 12 Dec (helper h7):** the cause is a hint set beside a label with no rule for when it does not
+   fit, so the browser broke it mid-phrase. One shared part now, `SideHint` (ui.tsx): whole on the label's line at its
+   right, or whole under the label, never broken. Maybe's words are shorter too: "Not counted until dragged up" ("Nothing
+   else here · drag one up" when it is all the tab holds).
+2. "ui bug" (a picture of quick capture's "Still open: when are the best times to post on twitte?" card: its row "open
+   since Monday · no clues yet  Open  Ad…" runs past the card's right edge). **Done 12 Dec (helper h7):** the cause is a
+   row of buttons in a card of set width drawn as a plain one-line row; buttons never shrink, so the last ran out. One
+   shared part now, `ActionRow` (ui.tsx): the fact on the left, the buttons beside it or under it together, wrapping as
+   whole buttons. Used by the "Still open" card, Home's "Still wondering" card; the same wrap given to the check-back
+   card (kind-back.tsx), the tour card, the season card, a note window's "deleted" notice and the cover's "Drag the
+   picture up or down" bar.
+3. The probe `qa/labels-whole.mjs` walks the main pages, ⌘K, a task's menu and quick capture at 900, 1300 and 1700 px,
+   light and dark, and fails on any button, tab, menu row, key or short hint that breaks mid-phrase or is cut by its
+   card, pane or window. Added to `qa/standing.txt` (an everyday user at the window sizes they use).
+4. Quick capture's stop notice for collecting what you copy reads "1 copy kept in “Copied · 12 Dec, 14:10”, in / the
+   Inbox", broken onto two lines (another helper's frame, 12 Dec; collect-pill.tsx on that helper's branch). **Queued
+   for that branch:** say it in fewer words, so it fits one line in the box: "1 copy kept in a new note in the Inbox"
+   when a note was made for it (Open goes to it), and "1 copy kept in “<name>”" when it went into a note you chose.
+5. Found by the sweep, 12 Dec, not fixed: Goals › "Needs you now" at 900px, the hint beside “Log progress” is cut
+   with "…" ("61% of the time g…", "41% of the time g…"). Needs the same rule: shorter words ("61% of the time gone"
+   fits if the card's row wraps whole, or say "61% gone"), dropping under the button whole where there is no room.
 
 ## 11 Dec, afternoon (the owner's words; the owner: "take the wheel and stop lying to me")
 
