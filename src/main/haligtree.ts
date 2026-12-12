@@ -2717,7 +2717,9 @@ export function registerHaligtree(): void {
   handle('bin:list', () => db.prepare(`select * from (
       select 'capture' as type, id, ${LABEL} as title, kind, coalesce(exited_at, captured_at) as at, null as line from captures where status = 'discarded'
       union all
-      select 'task', id, title, 'todo', coalesce(completed_at, created_at), case when trim(title) in ('', 'Untitled') then label('', notes) end from tasks where status = 'dropped' and step_of is null
+      select 'task', id, title, 'todo', coalesce(completed_at, created_at), case when trim(title) in ('', 'Untitled') then label('', notes) end from tasks where status = 'dropped'
+        -- A subtask binned on its own is listed (it keeps its task, to go back under it); one whose task is binned too goes and comes back with that task.
+        and coalesce((select p.status from tasks p where p.id = tasks.step_of), '') != 'dropped'
       union all
       select tier, id, gem_name(title, body), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end from nuggets where binned_at is not null
     ) order by at desc limit 1000`).all().concat(eventsInBin(), practicesInBin(), mediaInBin()).sort((a, b) => String((b as { at: string }).at).localeCompare(String((a as { at: string }).at))))
@@ -2803,9 +2805,15 @@ export function registerHaligtree(): void {
     goalLog('to the Bin', id, `(${how}${done.changes ? '' : ', no row changed'})`)
     return done
   }
+  /**
+   * A subtask coming out of the Bin goes back under its task, which it kept while binned (task:save). Its task deleted
+   * for good meanwhile, it stands as a task of its own; one still in the Bin comes back with it (one Undo restores both).
+   */
+  const orphanOutOfBin = (id: string): void =>
+    void db.prepare("update tasks set step_of = null where id = ? and status = 'dropped' and step_of is not null and not exists (select 1 from tasks p where p.id = tasks.step_of)").run(id)
   const outOfBin = (type: string, id: string): void => {
     if (type === 'capture') db.prepare("update captures set status = coalesce(binned_was, 'open'), binned_was = null where id = ? and status = 'discarded'").run(id)
-    else if (type === 'task') db.prepare("update tasks set status = 'open', completed_at = null where id = ? and status = 'dropped'").run(id)
+    else if (type === 'task') (orphanOutOfBin(id), db.prepare("update tasks set status = 'open', completed_at = null where id = ? and status = 'dropped'").run(id))
     else if (type === 'event' || type === 'calendar') eventFromBin(id)
     else if (type === 'practice') practiceFromBin(id)
     else if (type === 'media') mediaFromBin(id)
@@ -4986,8 +4994,11 @@ export function registerHaligtree(): void {
     // saved at a made-up 09:00 and drawn and alerted at that hour.
     if (patch.due && patch.allDay === undefined && !(db.prepare('select due_at from tasks where id = ?').get(id) as { due_at: string | null } | undefined)?.due_at) patch = { ...patch, allDay: 1 }
     const deadlineWas = patch.deadline !== undefined ? (db.prepare('select deadline_at from tasks where id = ?').get(id) as { deadline_at: string | null } | undefined)?.deadline_at : undefined
-    // A subtask put in the Bin leaves its task, so the Bin offers it back as a task of its own.
-    if (patch.status === 'dropped' && patch.stepOf === undefined) patch = { ...patch, stepOf: null }
+    // A subtask put in the Bin keeps its task, its place among the others and its kind (light: under a task with no day),
+    // so every Undo and the Bin's "Restore", which only open it again, put it back under that task where it stood. It was
+    // let go of its task here, unrecorded, and came back from Undo a loose task (the owner, 12 Dec: "the task came back but
+    // as its own task...?").
+    if (patch.status && patch.status !== 'dropped' && patch.stepOf === undefined) orphanOutOfBin(id)
     // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
     const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
     if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) linkTaskPeople(id, patch.title, [], nameWas)

@@ -165,7 +165,7 @@ import { registerSite } from './site'
 import { frostWindow, registerFrost, retellFrost } from './frost'
 import { BOOK, SANDBOX, arrived, barsHere, assetElsewhere, carriesWelcome, handedOff, windingDown, onHandOff, readShelf, realRoot, registerSandbox, relaunch, restartNow, useDataFolder, writeShelf } from './sandbox'
 import { shortPath, untoldMove } from './old-data'
-import { openOutside } from './app-folder'
+import { openOutside, showOutside } from './app-folder'
 import { books, copyBook, here, nameOf, nextImport, registerBooks } from './books'
 import { idThumbs, videoId, wideThumb } from './video-thumbs'
 import { DOC_ENDINGS, importBib, importEpub, importWord, isBib, isEpub, isWord } from './doc-imports'
@@ -6269,6 +6269,12 @@ app.whenReady().then(() => {
   })
   // An undone send: the box back if it had gone, left as it is if it is up.
   ipcMain.on('prompt:reveal', () => void (!(prompt?.isVisible() && prompt.isFocused()) && toggleWindow()))
+  // The crash screen's "Show the log": main-errors.log picked out in Finder (main-errors.ts keeps a window's error there,
+  // with where it broke), or the log folder when nothing is kept yet. '' when shown, otherwise why not.
+  ipcMain.handle('logs:reveal', () => {
+    const file = join(app.getPath('logs'), 'main-errors.log')
+    return existsSync(file) ? showOutside(file) : openOutside(app.getPath('logs'))
+  })
   ipcMain.handle('box:seed', () => {
     const was = seed
     seed = null

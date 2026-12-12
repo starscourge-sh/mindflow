@@ -18,7 +18,7 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { doneOnToday, kidsOpen, onToday, spanOf, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
+import { countedKid, doneOnToday, kidsOpen, onToday, spanOf, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
@@ -113,9 +113,10 @@ export function TodaySticky(): React.JSX.Element {
   const rows = order.tasks.filter((task) => (order.nested.has(task.id) ? shownTop.has(task.stepOf ?? '') : shownTop.has(task.id)))
   const lateOnes = all.filter(onToday).filter((task) => isLate(task) && !rows.some((one) => one.id === task.id))
   // Counted as Tasks counts: a light subtask is a step of its task, never a task of its own.
-  const todos = rows.filter((task) => !task.light)
-  // Every task here with subtasks, for the fold beside its name, and its count.
-  const kidsOf = (id: string): Task[] => all.filter((one) => one.stepOf === id && one.status !== 'dropped')
+  // A subtask drawn under its task from another day, or done before today (`guests`), is not one of today's either.
+  const todos = rows.filter((task) => !task.light && !order.guests.has(task.id))
+  // Every task here with subtasks, for the fold beside its name, and its count: the ones its fold shows.
+  const kidsOf = (id: string): Task[] => all.filter((one) => one.stepOf === id && countedKid(one))
   const fold = (id: string): void => (chime(order.parents.has(id) ? 'fold' : 'slide'), setKidFolds((was) => new Map(was).set(id, !order.parents.has(id))))
   const struck = (task: Task): boolean => !!ticked[task.id] || task.status === 'done'
   const finished = todos.filter(struck).length

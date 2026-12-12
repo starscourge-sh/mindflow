@@ -158,17 +158,73 @@ class Broken extends Component<{ children: ReactNode }, { error: Error | null }>
     // The glow covers the whole screen and takes no clicks: nothing, rather
     // than a panel stuck over every app that cannot be pressed.
     if (params.get('view') === 'glow') return null
-    return (
-      <div role="alert" className="m-3 flex flex-col items-start gap-2 rounded-xl border bg-background p-4 text-sm text-foreground shadow-(--mf-panel-shadow)">
-        <p className="font-medium">This window ran into a problem and stopped.</p>
-        <p className="text-muted-foreground">Your notes are saved. Reload the window to carry on; if it happens again, restart {APP_NAME}.</p>
-        <p className="line-clamp-2 font-mono text-xs text-muted-foreground wrap-anywhere">{this.state.error.message}</p>
-        <button type="button" autoFocus onClick={() => location.reload()} className="mt-1 rounded-md border bg-accent/60 px-3 py-1 font-medium hover:bg-accent">
-          Reload window
-        </button>
-      </div>
-    )
+    return <BrokenScreen error={this.state.error} />
   }
+}
+
+/**
+ * The one screen a window shows when its page broke (every window's page is drawn inside `Broken`): centred in the
+ * window, clear of the window's buttons, a small drawn mark, a calm title, the one sentence, and "Reload window" first.
+ * What went wrong is tucked under a quiet fold, its words selectable for the person to copy (the clipboard is theirs:
+ * nothing here writes it), and the log where main kept it (main-errors.ts) one click away. Built from plain parts
+ * only: what broke may be any shared part, and this screen must still draw. The owner, 12 Dec: "low effort error
+ * screen" (a dark slab across the top, its title under the window's buttons).
+ */
+function BrokenScreen({ error }: { error: Error }): React.JSX.Element {
+  const [shown, setShown] = React.useState(false)
+  const [picked, setPicked] = React.useState(false)
+  const [logSaid, setLogSaid] = React.useState<string | null>(null)
+  const words = React.useRef<HTMLPreElement>(null)
+  // The message, then where it was thrown, the app's own lines first and short: a stack of framework lines says nothing.
+  const said = [error.message, ...(error.stack ?? '').split('\n').slice(1).map((line) => line.trim()).filter((line) => line.startsWith('at ')).slice(0, 6)].join('\n')
+  const pick = (): void => {
+    const box = words.current
+    if (!box) return
+    box.focus()
+    window.getSelection()?.selectAllChildren(box)
+    setPicked(true)
+  }
+  const log = (): void => void window.api.revealLogs().then((why) => setLogSaid(why || null), () => setLogSaid('The log could not be shown'))
+  const button = 'cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors [-webkit-app-region:no-drag] focus-visible:outline-none'
+  return (
+    <div role="alert" data-broken="" className="fixed inset-0 grid place-items-center overflow-auto bg-background p-8 text-foreground">
+      {/* The window can still be moved by its top, as every window's can. */}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-10 [-webkit-app-region:drag]" />
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
+        {/* A twig with its leaf come loose: the app's tree, drawn in the muted ink, the size of an empty page's mark. */}
+        <svg aria-hidden viewBox="0 0 48 48" className="mb-1 size-12 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 40 C 18 34, 24 26, 26 14" />
+          <path d="M20 31 C 24 30, 28 27, 30 23" />
+          <path d="M33 30 c 5 -1 8 2 8 6 c -4 1 -8 -1 -8 -6 z" className="text-foreground/50" stroke="currentColor" />
+          <path d="M36 33 l 3 3" className="text-foreground/50" stroke="currentColor" />
+        </svg>
+        <h1 className="text-heading font-semibold">This window stopped</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">Your notes are saved. Reload the window to carry on; if it happens again, restart {APP_NAME}.</p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <button type="button" autoFocus onClick={() => location.reload()} className={`${button} bg-primary text-primary-foreground hover:bg-primary/85 focus-visible:bg-primary/85`}>Reload window</button>
+          <button type="button" onClick={log} className={`${button} border border-border bg-secondary text-secondary-foreground hover:bg-accent focus-visible:bg-accent`}>Show the log</button>
+        </div>
+        {logSaid && <p className="text-xs text-muted-foreground">{logSaid}</p>}
+        <button type="button" data-broken-fold aria-expanded={shown} onClick={() => (setShown(!shown), setPicked(false))}
+          className="mt-3 flex cursor-pointer items-center gap-1 rounded px-1 text-xs text-muted-foreground transition-colors hover:text-foreground [-webkit-app-region:no-drag]">
+          Show what went wrong
+          <svg aria-hidden viewBox="0 0 16 16" className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${shown ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4l4 4-4 4" /></svg>
+        </button>
+        {/* Opened, it grows from nothing and fades in; folded, the reverse: never a jump. */}
+        <div className={`grid w-full transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!shown}>
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex flex-col items-stretch gap-2 rounded-lg bg-muted/60 p-3 text-left">
+              <pre ref={words} tabIndex={-1} data-broken-words className="max-h-40 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/80 select-text wrap-anywhere focus:outline-none">{said}</pre>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">{picked ? <>Selected: press <kbd className="rounded border border-border/80 px-1 font-sans">⌘</kbd> <kbd className="rounded border border-border/80 px-1 font-sans">C</kbd> to copy</> : 'To send it on, select it and copy'}</span>
+                <button type="button" onClick={pick} className="cursor-pointer rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">Select all</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // Reduce motion reaches a whole `transform: '...'` too, not only x, y and scale.
