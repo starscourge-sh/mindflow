@@ -176,8 +176,9 @@ try {
     three.length === 3 && alone.circles.length === 5 && JSON.stringify(many.circles) === JSON.stringify(alone.circles) && JSON.stringify(many.islands) === JSON.stringify(alone.islands) && /^Mark 3 done/.test(many.done ?? ''), JSON.stringify({ three, alone, many }))
   await h.locator('[role=menu] [role=group][aria-label="Its priority"] [role=menuitemradio]', { hasText: /^High$/ }).first().click().catch(() => {})
   await h.waitForTimeout(800)
-  const levels = (await s.v('tasks')).filter((t) => three.includes(t.id)).map((t) => t.priority)
-  check('…and High there makes all three High', levels.length === 3 && levels.every((one) => one === 2), JSON.stringify(levels))
+  const after = (await s.v('tasks')).filter((t) => three.includes(t.id))
+  const levels = after.map((t) => t.priority)
+  check('…and High there makes all three High', levels.length === 3 && levels.every((one) => one === 2), JSON.stringify(after.map((t) => ({ p: t.priority, status: t.status, step: !!t.stepOf, light: t.light, held: !!t.heldAt, title: t.title.slice(0, 20) }))))
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   // The carried-over card: "Pick a date" opens a small calendar in place, the task stays shut; "Tomorrow" in it moves it.

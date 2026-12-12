@@ -51,7 +51,8 @@ const audit = (target) => target.evaluate(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const words = node.textContent.trim()
       if (words.length < 3 || words.length > 48 || !words.includes(' ')) continue
-      if (node.parentElement?.closest('[data-task-row], [data-row], [data-task-title], [class*=line-clamp]')) continue
+      // The person's own words (a goal's name on its card, marked private-text as every name of theirs is) are content too.
+      if (node.parentElement?.closest('[data-task-row], [data-row], [data-task-title], [class*=line-clamp], .private-text')) continue
       // A heading inside a card that is a button (a goal's name on its card) is the card's name: content too.
       const head = node.parentElement?.closest('h1, h2, h3, h4')
       if (head && el.contains(head)) continue
@@ -82,7 +83,9 @@ const said = (list) => list.slice(0, 6).map((one) => `${one.kind}: "${one.text}"
 try {
   // A few tasks in Maybe, as on the owner's Today: its heading and hint are drawn on every Tasks tab.
   const at = await h.evaluate(() => new Date().toISOString())
-  const open = (await v('tasks')).filter((t) => t.status === 'open' && !t.light).reverse()
+  // Ones on Today (due today or before), so Today's list has a Maybe heading of its own.
+  const tonight = new Date(); tonight.setHours(23, 59, 59, 999)
+  const open = (await v('tasks')).filter((t) => t.status === 'open' && !t.light && !t.stepOf && t.dueAt && new Date(t.dueAt) <= tonight).reverse()
   for (const one of open.slice(0, 3)) await v('task:hold', one.id, at)
 
   const PAGES = [['home'], ['today'], ['upcoming'], ['alltasks'], ['day'], ['weekpage'], ['articles'], ['nuggets'], ['review'], ['goals'], ['calendar'], ['stats'], ['settings']]

@@ -38,7 +38,7 @@ try {
   const id = await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'the world is on fire' }] }, { type: 'paragraph' }] } }))
   await c.send('capture', id); await h.waitForTimeout(1800)
   // This note's own editor: on Today's page the day's writing line is an editor of the same kind, and was found first.
-  const ED = `[data-document="${id}"] .ProseMirror.haligtree-editor`
+  const ED = `[data-document="capture-${id}"] .ProseMirror.haligtree-editor`
   const lines = () => h.evaluate((sel) => document.querySelector(sel)?.querySelectorAll(':scope > p').length ?? 0, ED)
   const last = h.locator(`${ED} > p`).last()
   const spot = await last.boundingBox()
