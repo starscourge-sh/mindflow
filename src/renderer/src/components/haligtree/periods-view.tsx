@@ -436,6 +436,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
               onTokenClick={(token) => token.name === 'tag' && onOpen?.('tag', token.value)}
               outline={false}
+              // A journal's page, as the Day page is: no line numbers (the owner, 12 Dec: three numbers, 1 1 2, for one line; with “Relative” they count out from the caret).
+              lineNumbers={false}
               autofocus={false}
               onChange={(body) => void haligtree.savePeriod(key, { body })}
             />
