@@ -192,11 +192,15 @@ const geometry = () => h.evaluate((ED) => {
     range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (r.width < 2 || r.bottom < view.t || r.top > view.b) continue
-      // Only what shows: a line half scrolled out of the page is cut at the page's edge.
+      // Only what shows: a line half scrolled out of the page is cut at the page's edge, and a line under Vim's band
+      // keeps only what shows above and below it.
       const covered = bands.find((band) => band.left <= r.left + 1 && band.right >= r.right - 1 && band.top < r.bottom && band.bottom > r.top)
-      const b = Math.min(r.bottom, view.b, covered ? covered.top : Infinity)
-      if (b - Math.max(r.top, view.t) < 2) continue
-      words.push({ ...boxOf(r), t: Math.round(Math.max(r.top, view.t)), b: Math.round(b), text: node.textContent.trim().slice(0, 24) })
+      const t = Math.max(r.top, view.t), b = Math.min(r.bottom, view.b)
+      const parts = covered ? [[t, Math.min(b, covered.top)], [Math.max(t, covered.bottom), b]] : [[t, b]]
+      for (const [top, bottom] of parts) {
+        if (bottom - top < 2) continue
+        words.push({ ...boxOf(r), t: Math.round(top), b: Math.round(bottom), text: node.textContent.trim().slice(0, 24) })
+      }
     }
   }
   // Everything the page draws beside the words.

@@ -270,10 +270,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     </span>
   )
   // Vim's word stays in sight as the words run on under it, so, stuck at the pane's foot over them, it sits on a band of
-  // the page's own colour, across the words' column and on down past the foot (the scroller cuts it there): never on a
-  // line half hidden behind it (together-looks, 12 Dec: "Normal" stood on a line of words). Its top edge fades, so a
-  // line goes under it softly. At the note's end, with nothing under it, there is no band. It fades in and out.
-  const band = mode ? <span data-count-band data-clear={(clear && onWords) || undefined} aria-hidden style={paint ? { backgroundColor: paint } : undefined} className="pointer-events-none absolute inset-x-0 top-0 z-[6] h-[50vh] bg-background opacity-0 transition-opacity duration-200 [mask-image:linear-gradient(to_bottom,transparent,black_0.375rem)] data-clear:opacity-100" /> : null
+  // the page's own colour across the words' column, only as tall as its own row (the chip, 6px above and below): it
+  // hides just the line it would sit on, never a slab of a picture (together-looks, 12 Dec: "Normal" stood on a line of
+  // words). Its top and bottom edges fade, so a line goes under it softly. At the note's end, with nothing under it,
+  // there is no band. It fades in and out.
+  const band = mode ? <span data-count-band data-clear={(clear && onWords) || undefined} aria-hidden style={paint ? { backgroundColor: paint } : undefined} className="pointer-events-none absolute inset-x-0 top-0 z-[6] h-8 bg-background opacity-0 transition-opacity duration-200 [mask-image:linear-gradient(to_bottom,transparent,black_0.375rem,black_calc(100%_-_0.375rem),transparent)] data-clear:opacity-100" /> : null
   // The room under the words is still kept by the marker (haligtree-editor.scss): the pill itself is in the scroller.
   return holder && dom ? <>{room ? <span data-count-room hidden /> : null}{createPortal(<>{band}{face}</>, holder)}</> : face
 }
