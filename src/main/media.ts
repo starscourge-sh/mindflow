@@ -11,7 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { assetsDir, lookAhead } from './pictures'
 import { wordsOfPicture } from './picture-words'
 import { IN_PICTURE } from './picture-lines'
-import { MEDIA_ADDED as ADDED, addedRows, kindByEnd } from './find-files'
+import { BOOK_END, MEDIA_ADDED as ADDED, PDF_TITLES, addedRows, bookTitle, kindByEnd } from './find-files'
 import { TURNED, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
 
 /**
@@ -469,7 +469,13 @@ export function mediaInBin(): { type: string; id: string; title: string; kind: s
   return rows.filter((one) => {
     if (used.has(one.src)) mediaFromBin(one.src)
     return !used.has(one.src)
-  }).map((one) => ({ type: 'media', id: one.src, title: one.name, kind: kindByEnd(one.src) ?? 'file', at: one.at, line: null }))
+  }).map((one) => ({ type: 'media', id: one.src, title: named(db, one.src, one.name), kind: kindByEnd(one.src) ?? 'file', at: one.at, line: null }))
+}
+/** A file's name in the Bin: a book's is its title, as everywhere else a book is listed. */
+const named = (db: DatabaseSync, src: string, name: string): string => {
+  if (!BOOK_END.test(src)) return name
+  db.exec(PDF_TITLES)
+  return bookTitle(db, src, name)
 }
 /** One in the Bin as its preview shows it: the block it would be in a note. */
 export function mediaPeek(src: string): { type: string; id: string; title: string; kind: string; body: unknown; private: boolean; madeAt: string; binnedAt: string | null; attribution: null; tags: string[] } | null {
@@ -479,7 +485,7 @@ export function mediaPeek(src: string): { type: string; id: string; title: strin
   if (!one) return null
   const kind = kindByEnd(src)
   const block = kind === 'picture' || kind === 'gif' ? { type: 'image', attrs: { src, alt: one.name } } : { type: 'attachment', attrs: { src, name: one.name, size: one.size } }
-  return { type: 'media', id: src, title: one.name, kind: kind ?? 'file', body: { type: 'doc', content: [block] }, private: false, madeAt: one.at, binnedAt: one.binned, attribution: null, tags: [] }
+  return { type: 'media', id: src, title: named(db, src, one.name), kind: kind ?? 'file', body: { type: 'doc', content: [block] }, private: false, madeAt: one.at, binnedAt: one.binned, attribution: null, tags: [] }
 }
 
 /** Every file in the book, one tile each: what notes hold, then what was added with no note, newest first. */

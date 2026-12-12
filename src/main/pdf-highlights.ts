@@ -266,7 +266,7 @@ export async function libraryRows(): Promise<LibraryRow[]> {
     const src = one.id.slice(0, one.id.indexOf('|'))
     const read = reading.get(src)
     const cover = covers.get(src)
-    return { src, name: one.id.slice(one.id.indexOf('|') + 1), title: one.label, author: cover?.author ?? '', pages: read?.pages ?? cover?.pages ?? null, page: read?.page ?? null, ribbon: ribbons.get(src) ?? null, readAt: read?.readAt ?? null, addedAt: one.capturedAt, highlights: marks.get(src)?.n ?? 0, gems: marks.get(src)?.gems ?? 0, bytes: bytes(src), finishBy: read ? finishBy(days.get(src) ?? [], read.page, read.pages, localDay()) : null }
+    return { src, name: one.id.slice(one.id.indexOf('|') + 1), title: one.label, author: cover?.author ?? '', pages: read?.pages ?? cover?.pages ?? null, page: read?.page ?? null, ribbon: ribbons.get(src) ?? null, readAt: read?.readAt ?? null, addedAt: one.capturedAt, highlights: marks.get(src)?.n ?? 0, gems: marks.get(src)?.gems ?? 0, bytes: bytes(src), finishBy: read ? finishBy(days.get(src) ?? [], read.page, read.pages, localDay()) : null, held: one.held ?? 0 }
   })
 }
 

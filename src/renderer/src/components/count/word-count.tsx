@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useEditorDom } from '@/lib/editor-dom'
 import type { Editor } from "@tiptap/react"
@@ -114,6 +114,22 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     if (!node && told.current) (clearOfFoot(told.current, false), (told.current = null))
   }, [])
   const dom = useEditorDom(editor)
+  // Where it stands outside the box: in the note's own scroller, right after its words and before what comes after them
+  // (the Related footer), stuck to the foot of what shows of the note, never lower than its words' end (the owner, 12
+  // Dec: "the 'nornal chip' should float at the end of the note not at the end of the footer"). Sticky, so it rides
+  // with the scroll itself, never a frame behind it. Holds no room of its own: the room under the words is as it was.
+  const holder = useMemo(() => (BOX ? null : document.createElement("div")), [])
+  useLayoutEffect(() => {
+    if (!holder || !dom || !shows) return
+    holder.dataset.countHolder = ""
+    holder.className = "pointer-events-none sticky z-[6] h-0 flex-none"
+    // The pill hangs 6px under the holder, and stands 8px off the foot (and over a docked bar, blur-edge.tsx).
+    holder.style.bottom = "calc(2.125rem + var(--mf-dock-h, 0px))"
+    dom.after(holder)
+    return () => holder.remove()
+  }, [holder, dom, shows])
+  const modeNow = useRef(mode)
+  modeNow.current = mode
   const again = useRef<() => void>(() => {})
   useEffect(() => {
     if (!dom || !shows) return
@@ -133,8 +149,12 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       if (!at) return tell(false)
       // The cheap test first, from where the words end: still below the pill (all through a long note), words are
       // under it and nothing more is asked. Whatever the page puts after the words (its mentions) counts as words too.
+      // Vim's word on its own pill stays in sight as you write, over the words if they run on under it: the mode is
+      // what the keys will do. With no pill drawn round it (Paper, Brutal: plain words), it steps aside as the count does.
+      if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) return tell(true)
       let end = dom.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dom).paddingBottom || "0")
-      for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount) end = Math.max(end, next.getBoundingClientRect().bottom)
+      // Its own holder, right after the words, is no words.
+      for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount && next !== holder) end = Math.max(end, next.getBoundingClientRect().bottom)
       if (end > at.top - 4) return tell(false)
       // Past the last line, nothing else drawn there either (Related cards under a note): whatever sits under its
       // two ends and middle must be bare page. Only here is the page asked what is under a point.
@@ -170,9 +190,9 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       document.removeEventListener("scroll", scrolled, { capture: true })
       window.removeEventListener("resize", check)
     }
-  }, [dom, shows])
-  // Words come or go: whether any now reach the pill is looked at again, in the next frame, once.
-  useEffect(() => again.current(), [counts])
+  }, [dom, shows, holder])
+  // Words come or go, or the mode: whether any now reach the pill is looked at again, in the next frame, once.
+  useEffect(() => again.current(), [counts, mode])
 
   if (!editor || !counts) return null
   const keep = room ? <span data-count-room hidden /> : null
@@ -181,7 +201,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   if (!shows) return keep
   const { words, characters } = counts
 
-  return (
+  const face = (
     <span
       ref={hold}
       data-clear={clear || undefined}
@@ -191,12 +211,14 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // pill's place out (clearOfFoot, above).
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute bottom-2 z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))] text-muted-foreground'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))] text-muted-foreground'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
     </span>
   )
+  // The room under the words is still kept by the marker (haligtree-editor.scss): the pill itself is in the scroller.
+  return holder && dom ? <>{room ? <span data-count-room hidden /> : null}{createPortal(face, holder)}</> : face
 }
 
 /**

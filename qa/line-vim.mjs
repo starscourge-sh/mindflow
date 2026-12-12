@@ -31,6 +31,37 @@ try {
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   const left = await state()
   check('Vim on: Escape in normal mode leaves the line', !left.focused, JSON.stringify(left))
+
+  // A power user on keys in a short note (the owner, 12 Dec: "why is 'j' not working but 'k' for up does?"): the
+  // numbered room under its two lines is reached by j, ↓ and 3j, each line landed on made real; Vim's mode pill
+  // stands at the end of the note's words, in sight, never down past the footer.
+  const id = await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'the world is on fire' }] }, { type: 'paragraph' }] } }))
+  await c.send('capture', id); await h.waitForTimeout(1800)
+  // This note's own editor: on Today's page the day's writing line is an editor of the same kind, and was found first.
+  const ED = `[data-document="${id}"] .ProseMirror.haligtree-editor`
+  const lines = () => h.evaluate((sel) => document.querySelector(sel)?.querySelectorAll(':scope > p').length ?? 0, ED)
+  const last = h.locator(`${ED} > p`).last()
+  const spot = await last.boundingBox()
+  await h.mouse.click(spot.x + 20, spot.y + spot.height / 2); await h.waitForTimeout(300)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  const before = await lines()
+  await h.keyboard.press('j'); await h.waitForTimeout(300)
+  const one = await lines()
+  await h.keyboard.press('i'); await h.keyboard.press('ArrowDown'); await h.waitForTimeout(300)
+  const two = await lines()
+  await h.keyboard.press('Escape'); await h.keyboard.press('3'); await h.keyboard.press('j'); await h.waitForTimeout(300)
+  const all = await lines()
+  check('Vim on: j and ↓ from a short note\'s last line step into the numbered room, 3j to its last number and no further', before === 2 && one === 3 && two === 4 && all === 5, `${before} → j ${one} → ↓ ${two} → 3j ${all}`)
+  await h.keyboard.press('i'); await h.waitForTimeout(200)
+  const pill = await h.evaluate((sel) => {
+    const words = document.querySelector(sel)?.getBoundingClientRect()
+    const pill = document.querySelector(sel)?.closest('[data-document]')?.querySelector('.tiptap-word-count')
+    const box = pill?.getBoundingClientRect()
+    const scroller = document.querySelector(sel)?.closest('.haligtree-editor-content')?.getBoundingClientRect()
+    const foot = document.querySelector('[data-note-foot]:not(:empty)')?.getBoundingClientRect()
+    return box ? { text: pill.textContent, shown: getComputedStyle(pill).opacity, top: Math.round(box.top), words: Math.round(words.bottom), scroller: Math.round(scroller.bottom), foot: foot ? Math.round(foot.top) : null } : null
+  }, ED)
+  check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
 } finally {
   await c.close()
 }

@@ -490,7 +490,8 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
               pull left over from the boxed tab track put it 11px out, 26 Nov). */}
           {bar ? (
             // A list's toolbar: one shape in every state, set from the right edge in.
-            <div data-list-toolbar className="ml-auto flex shrink-0 items-center gap-2">
+            // It gives way only as its search opens in a narrow pane: the field takes the room the icons leave, the ⋯ stays.
+            <div data-list-toolbar className="ml-auto flex min-w-0 items-center gap-2 [&>*]:shrink-0 [&>[data-list-search]]:shrink">
               {actions}
               {countSaid}
               {search}

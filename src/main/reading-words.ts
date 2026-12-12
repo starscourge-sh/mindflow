@@ -24,6 +24,8 @@ export type LibraryRow = {
   bytes: number | null
   /** At your pace, the day you finish it (pace.ts); null until two days of reading say. */
   finishBy: string | null
+  /** How many notes and gems hold it: such a book is not moved to the Bin. */
+  held: number
 }
 
 export type ReadingEntry = LibraryRow & {

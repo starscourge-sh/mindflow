@@ -1156,7 +1156,7 @@ export function ListSearch({
     // field's right end, so it never slides out from under the pointer as the field opens to its left.
     <label ref={box} data-list-search={fold === 'always' ? 'icon' : fold ? 'fold' : ''} data-typed={value ? '' : undefined}
       className={fold === 'always'
-        ? 'flex h-7 w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-in-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
+        ? 'flex h-7 w-7 min-w-7 max-w-full flex-row-reverse cursor-pointer items-center gap-1.5 rounded-md px-[0.4375rem] text-control text-muted-foreground transition-[width,background-color] duration-200 ease-in-out hover:bg-accent/60 hover:text-foreground focus-within:w-48 focus-within:bg-accent focus-within:text-foreground data-[typed]:w-48 data-[typed]:bg-accent/60 motion-reduce:transition-none'
         : `flex h-7 ${className} max-w-full items-center gap-1.5 rounded-md bg-accent/60 px-2 text-control text-muted-foreground focus-within:bg-accent focus-within:text-foreground ${fold ? 'cursor-pointer transition-[width] duration-200 ease-in-out @max-[696px]/line:w-7 @max-[696px]/line:px-[0.4375rem] @max-[696px]/line:focus-within:w-40 @max-[696px]/line:data-[typed]:w-40 [&:not(:focus-within)]:hover:bg-accent' : ''}`}>
       <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       <input
@@ -1186,7 +1186,9 @@ export function ListSearch({
             onDone()
           }
         }}
-        className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        // No width of its own (an input's is about 20 letters): the field is as wide as its box, which gives way to
+        // the icons beside it in a narrow pane, never past the pane's edge (the owner, 12 Dec, "Search in haligtree" cut off).
+        className="w-0 min-w-0 flex-1 truncate bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
       />
       {value && (
         <button
