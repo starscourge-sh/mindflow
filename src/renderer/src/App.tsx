@@ -852,6 +852,10 @@ export default function App(): React.JSX.Element {
     })
     const offShown = window.api.onShown(() => {
       openedAt.current = Date.now()
+      // With Vim on, Escape puts the box away only from Normal mode, and it stayed there: opened again, the first
+      // letters typed were taken as commands and lost ("fig jam" left "m"). It opens ready to type, as a new box does
+      // (vimStart). Found by the owner-setup gate, 12 Dec.
+      editorRef.current?.commands.enterInsertMode()
       setAside()
       // Shown on this open: one more time it may be passed by (readLeftover lets it go after the third).
       const offered = readLeftover()
