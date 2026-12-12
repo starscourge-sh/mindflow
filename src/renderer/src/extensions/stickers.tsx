@@ -16,6 +16,7 @@ import { tipped } from "@/lib/lazy-root"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
+import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
 import { motionOff } from "@/lib/motion"
 import "@/components/haligtree/stickers.css"
@@ -455,7 +456,6 @@ function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; to
   const [shelf, setShelf] = useState<string[] | null>(null)
   const [over, setOver] = useState(false)
   const card = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
   useEffect(() => void haligtree.settings().then((now) => setShelf(now.stickerShelf ?? [])), [])
   useEffect(() => {
     const away = (event: PointerEvent): void => {
@@ -508,7 +508,7 @@ function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; to
         </Island>
       )}
       <Island title={shelf?.length ? undefined : "Stickers"} className="!mt-0">
-        <button type="button" data-row data-sticker-add className="hg-shelf-add" onClick={() => input.current?.click()}>
+        <button type="button" data-row data-sticker-add className="hg-shelf-add" onClick={() => void pickFiles({ title: "Choose a sticker", accept: "image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/heic" }).then(([one]) => take(one))}>
           <span className="hg-shelf-add-mark" aria-hidden><ImagePlus className="size-4" strokeWidth={1.75} /></span>
           <span className="flex min-w-0 flex-col items-start">
             <span>Add a picture…</span>
@@ -516,7 +516,6 @@ function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; to
           </span>
         </button>
       </Island>
-      <input ref={input} type="file" hidden accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/heic" onChange={(event) => take(event.target.files?.[0])} />
     </div>
   )
 }

@@ -45,6 +45,7 @@ import { HOME_GOALS, goalsForHome, moveOnHome, openOnes, setOnHome, useHomeGoals
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Avatar, markMe } from './avatar'
 import { isMe, pickAvatar, setAvatar, useAvatar, useMe } from '@/lib/people'
+import { pickFiles } from '@/lib/pick-files'
 import { setPageWidth, widthOf, type PageWidth } from '@/lib/reading'
 import { SoundPacks } from './sound-packs'
 import { FontPicker } from './font-picker'
@@ -2065,9 +2066,20 @@ function ShortcutRows(): React.JSX.Element | null {
  * or CSS variables by name) or a CSS file of variables. Each joins the theme
  * list, and can be taken out again here.
  */
+/** A theme file picked in the Mac's sheet, joined to the themes and switched to. */
+async function loadThemeFile(refresh: () => void): Promise<void> {
+  const [picked] = await pickFiles({ title: 'Load a theme file', accept: '.json,.css,application/json,text/css' })
+  if (!picked) return
+  const made = importTheme(picked.name, await picked.text())
+  if (typeof made === 'string') return refuse(made, 'error')
+  refresh()
+  applyTheme(made.id)
+  chime('settled')
+  toast(`Imported ${made.name} and switched to it`, () => (made.undo(), refresh()))
+}
+
 function ImportedThemes(): React.JSX.Element {
   const [themes, setThemes] = useState(customThemes)
-  const file = useRef<HTMLInputElement>(null)
   // The theme tiles above read the list again too.
   const refresh = (): void => {
     setThemes(customThemes())
@@ -2100,21 +2112,8 @@ function ImportedThemes(): React.JSX.Element {
         )}
       </>}
     >
-      <input ref={file} type="file" accept=".json,.css,application/json,text/css" className="hidden" onChange={(event) => {
-        const picked = event.target.files?.[0]
-        event.target.value = ''
-        if (!picked) return
-        void picked.text().then((text) => {
-          const made = importTheme(picked.name, text)
-          if (typeof made === 'string') return refuse(made, 'error')
-          refresh()
-          applyTheme(made.id)
-          chime('settled')
-          toast(`Imported ${made.name} and switched to it`, () => (made.undo(), refresh()))
-        })
-      }} />
       <Button variant="ghost" size="sm" onClick={saveStarterTheme}>Get a starter file…</Button>
-      <Button variant="outline" size="sm" onClick={() => file.current?.click()}>Load a theme file…</Button>
+      <Button variant="outline" size="sm" onClick={() => void loadThemeFile(refresh)}>Load a theme file…</Button>
     </Setting>
   )
 }

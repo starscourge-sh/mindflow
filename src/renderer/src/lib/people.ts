@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import { personKey } from '../../../main/names'
 import { chime } from './sound'
+import { pickFiles } from './pick-files'
 import type { Person } from '../../../main/people'
 export type { Person }
 
@@ -164,23 +165,10 @@ export async function setAvatar(given: string, picture: Blob | null): Promise<bo
 }
 
 /** A picture chosen from a file, for a name. */
-export const pickAvatar = (name: string): Promise<boolean> =>
-  new Promise((done) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    input.dataset.avatarPick = ''
-    input.style.display = 'none'
-    input.onchange = () => {
-      const file = input.files?.[0]
-      input.remove()
-      if (!file) return done(false)
-      void setAvatar(name, file).then(done)
-    }
-    input.oncancel = () => (input.remove(), done(false))
-    document.body.append(input)
-    input.click()
-  })
+export async function pickAvatar(name: string): Promise<boolean> {
+  const [file] = await pickFiles({ title: isMe(name) ? 'Choose a photo of you' : `Choose a picture for ${name}`, accept: 'image/*' })
+  return file ? setAvatar(name, file) : false
+}
 
 /** A picture on the clipboard, for a name. False if there is none. */
 export async function pasteAvatar(name: string): Promise<boolean> {

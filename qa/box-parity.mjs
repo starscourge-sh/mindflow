@@ -3,10 +3,13 @@
 // in this case a variant of something pre-exisitng and then marking it complete yet it is not to parity with the
 // version it is a variant of"). For each send: what the box says before it (its "This will" line, its "Similar to"
 // chip), every sound either window asks for after the send (sound.ts keeps each cue by name on window.haligtreeCued,
-// played or not), and the notice the main window shows, with its Undo. Beside it, the main window's own way: "Make it a
+// played or not), and the notice the main window shows, with its Undo. Last, /PDF in the box: the Mac's own sheet on
+// the box, which stays while it is up. Beside it, the main window's own way: "Make it a
 // task" on the same note, its words and its one sound.
 //   QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/box-parity.mjs
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PDFDocument } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -106,6 +109,73 @@ try {
   check('a short note kept before: the box says it is like that one', again.like.includes('Similar to “fig jam”'), again.like)
   const note = await sent('')
   check('one sound for a note', one(note, 'send'), JSON.stringify(note))
+
+  // 6. A first-timer types /PDF in the box (the owner, 12 Dec: "the / pdf slash command is buggy"). The browser's own
+  // picker went unheard in main: the box lost the keys to it and put itself away behind it, and the PDF picked went to
+  // a box no longer there. Now the Mac's own sheet, asked from main on the box and counted as a dialog that is up, so the
+  // box stays. Neither reaches the screen: a stand-in takes the sheet's place under the count (globalThis.nativeDialog),
+  // and the browser's picker is caught through the box's debugger (DevTools' "file chooser opened"). Each takes the keys
+  // from the box as the real one does (its blur), with the box putting itself away as a person's does (autohide on).
+  const paper = join(process.env.QA_DATA, 'probe-paper.pdf')
+  const pdf = await PDFDocument.create()
+  pdf.addPage([300, 400]).drawText('A paper for /PDF', { x: 30, y: 300 })
+  writeFileSync(paper, await pdf.save())
+  const boxUrl = page.url()
+  const ready = await electron.evaluate(async ({ BrowserWindow }, [file, url]) => {
+    const g = globalThis
+    const box = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)
+    if (!box) return 'no box'
+    const d = box.webContents.debugger
+    try {
+      if (!d.isAttached()) d.attach('1.3')
+      await d.sendCommand('Page.enable')
+      await d.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
+    } catch (e) { return `the browser's picker could not be kept off the screen: ${e}` }
+    g.qaChooser = null
+    d.on('message', (_e, method, params) => {
+      if (method !== 'Page.fileChooserOpened') return
+      box.emit('blur')
+      g.qaChooser = { stayed: box.isVisible() }
+      void d.sendCommand('DOM.setFileInputFiles', { files: [file], backendNodeId: params.backendNodeId }).catch(() => {})
+    })
+    process.env.HALIGTREE_QA_AUTOHIDE = '1'
+    if (g.nativeDialog) {
+      g.qaRealOpen = g.nativeDialog.showOpenDialog
+      g.nativeDialog.showOpenDialog = async (owner, options) => {
+        owner?.emit('blur')
+        g.qaAsked = { fromBox: owner === box, title: options?.title, filters: options?.filters, stayed: box.isVisible() }
+        return { canceled: false, filePaths: [file] }
+      }
+    }
+    return 'ready'
+  }, [paper, boxUrl])
+  check('the pickers are kept off the screen', ready === 'ready', ready)
+  if (ready === 'ready') {
+    try {
+      // On an empty line: a draft left in the box would take "/PDF" as words.
+      await typed('')
+      await page.keyboard.press('Meta+A')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('/PDF', { delay: 30 })
+      await page.waitForTimeout(400)
+      await page.keyboard.press('Enter')
+      const landed = await page.waitForFunction((sel) => JSON.stringify(document.querySelector(sel)?.editor?.getJSON() ?? {}).includes('probe-paper.pdf'), EDITOR, { timeout: 8000 }).then(() => true, () => false)
+      const { asked, browser, shown } = await electron.evaluate(({ BrowserWindow }, url) => ({ asked: globalThis.qaAsked ?? null, browser: globalThis.qaChooser ?? null, shown: !!BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)?.isVisible() }), boxUrl)
+      console.log(`(/PDF in the box: ${browser ? `the browser's own picker; the box ${browser.stayed ? 'stayed' : 'went away behind it'}` : `the Mac's sheet, asked ${JSON.stringify(asked)}`})`)
+      check('/PDF in the box opens the Mac’s own sheet through main, never the browser’s picker', !browser && !!asked, JSON.stringify({ browser, asked }))
+      check('the sheet is on the box, titled, and offers PDFs only', !!asked?.fromBox && asked?.title === 'Add a PDF' && JSON.stringify(asked?.filters) === '[{"name":"PDF","extensions":["pdf"]}]', JSON.stringify(asked))
+      check('the box stays while the picker has the keys', (asked ?? browser)?.stayed === true, JSON.stringify(asked ?? browser))
+      check('the picked PDF lands in the note, in the box still shown', landed && shown, JSON.stringify({ landed, shown }))
+    } finally {
+      await electron.evaluate(({ BrowserWindow }, url) => {
+        delete process.env.HALIGTREE_QA_AUTOHIDE
+        if (globalThis.qaRealOpen) globalThis.nativeDialog.showOpenDialog = globalThis.qaRealOpen
+        const d = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL() === url)?.webContents.debugger
+        try { d?.detach() } catch {}
+      }, boxUrl)
+      await page.keyboard.press('Escape').catch(() => {})
+    }
+  }
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

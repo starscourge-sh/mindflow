@@ -3257,6 +3257,8 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 
 .tiptap-image-dropzone {
   display: flex;
+  // A button now (the Mac's sheet, lib/pick-files.ts): as wide as the panel, as the label it was.
+  width: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;

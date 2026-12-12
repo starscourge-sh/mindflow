@@ -101,6 +101,7 @@ import { firstRun, isWelcoming, keepWindowBeforeWelcome, noteChord, welcomeBoxSp
 import { registerUnused } from './unused'
 import { registerSmallerPictures } from './smaller-pictures'
 import { registerMedia } from './media'
+import { registerPickFiles } from './pick-files'
 import { collecting, keepPicturesWith, registerCollect, startCollect, stop as stopCollect, toggleCollect, whenCollecting } from './collect'
 import { registerTranscribe } from './transcribe'
 import { meetingNow, meetingState, registerMeeting, startMeeting, stopMeeting, type Live } from './meeting'
@@ -372,15 +373,22 @@ let lastBounds: Electron.Rectangle | null = null
  * a file or message dialog takes it, so while one is up that waits.
  */
 let dialogs = 0
+/**
+ * The Mac's own dialogs, under the count. A test run gets them as globalThis.nativeDialog, to put a stand-in in place
+ * of the sheet while the count and the box's staying stay real (a stand-in for `dialog.showOpenDialog` itself skips
+ * both, and the box going away behind a dialog went unseen).
+ */
+const nativeDialog: Record<string, (...args: unknown[]) => Promise<unknown>> = {}
+if (process.env.HALIGTREE_QA_AWAY) (globalThis as { nativeDialog?: typeof nativeDialog }).nativeDialog = nativeDialog
 for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox'] as const) {
-  const real = dialog[name].bind(dialog) as (...args: unknown[]) => Promise<unknown>
+  nativeDialog[name] = dialog[name].bind(dialog) as (...args: unknown[]) => Promise<unknown>
   ;(dialog as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
     dialogs += 1
     // Asked for from the box, which takes the keys without making Haligtree the
     // active app: brought forward first, or the dialog can open behind.
     if (prompt?.isFocused()) app.focus({ steal: true })
     try {
-      return await real(...args)
+      return await nativeDialog[name](...args)
     } finally {
       dialogs -= 1
     }
@@ -6020,6 +6028,7 @@ app.whenReady().then(() => {
   registerUnused()
   registerSmallerPictures()
   registerMedia()
+  registerPickFiles()
   registerCollect(() => (home && !home.isDestroyed() ? home : null))
   registerTranscribe()
   registerMeeting({
