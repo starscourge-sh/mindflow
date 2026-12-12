@@ -91,8 +91,9 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   const chosen = useSelectionCounts(editor)
   const picked = chosen === "whole" ? counts : chosen
   const barShown = useFormatBarShown()
-  // Not in quick capture: its one line keeps its own end clear (main.css, [data-pill]).
-  const { word: mode, on: vimOn } = useVimWord(BOX ? null : editor)
+  // Not in quick capture: its one line keeps its own end clear (main.css, [data-pill]). Not where the note's bar says
+  // its size either: Vim's word stands in that bar, beside the size (note-size.tsx), never on a pill over the words.
+  const { word: mode, on: vimOn } = useVimWord(BOX || !whole ? null : editor)
   // Nothing to count says nothing: an empty box stays empty. A short note needs no count under it either, in the box
   // or on a page: the count turns up once it is long.
   const counted = whole && !!counts && counts.words >= BOX_FROM
@@ -152,8 +153,6 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     }))
     return () => void (editor.isDestroyed || editor.unregisterPlugin(slotKey))
   }, [holder, editor, room])
-  const modeNow = useRef(mode)
-  modeNow.current = mode
   const again = useRef<() => void>(() => {})
   useEffect(() => {
     if (!dom || !shows) return
@@ -173,9 +172,8 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       if (!at) return tell(false)
       // The cheap test first, from where the words end: still below the pill (all through a long note), words are
       // under it and nothing more is asked. Whatever the page puts after the words (its mentions) counts as words too.
-      // Vim's word on its own pill stays in sight as you write, over the words if they run on under it: the mode is
-      // what the keys will do. With no pill drawn round it (Paper, Brutal: plain words), it steps aside as the count does.
-      if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) return tell(true)
+      // Vim's word steps aside with the count, never over the words (12 Dec, together-looks: "Normal" stood on a line of
+      // them). Where a bar says the note's size, the word stands in that bar instead, always in sight (note-size.tsx).
       // The words end where the pill's own place begins (an offer drawn under them counts as words): never the note's
       // box, which keeps room for writing under a short note's last line.
       const place = holder?.parentElement
@@ -311,10 +309,11 @@ function PickedCount({ dom, words, characters }: { dom: HTMLElement; words: numb
 }
 
 /**
- * Vim's mode in a word, or null with Vim off: said in the count's own pill at the note's foot, where it is never over
- * the words, a grip or a line number (17 Nov: "Insert" sat under line 1's grip, "Normal" over a line number).
+ * Vim's mode in a word, or null with Vim off: said in the note's bar beside its size (note-size.tsx), or, where no bar
+ * says it, in the count's own pill at the note's foot. Never over the words, a grip or a line number (17 Nov: "Insert"
+ * sat under line 1's grip, "Normal" over a line number; 12 Dec: over a line of words).
  */
-function useVimWord(editor: Editor | null): { word: string | null; on: boolean } {
+export function useVimWord(editor: Editor | null): { word: string | null; on: boolean } {
   const [word, setWord] = useState<string | null>(null)
   // Vim on in this note, held or not: the pill's room is kept on that (WordCount), its word shown only while held.
   const [on, setOn] = useState(false)

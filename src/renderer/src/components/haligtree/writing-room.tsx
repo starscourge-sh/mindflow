@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Square } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 
-import { useCounts } from '@/components/count/word-count'
+import { useCounts, useVimWord } from '@/components/count/word-count'
 import { chime } from '@/lib/sound'
 import { Kbd } from './ui'
 import { num, plural } from '../../../../main/dates'
@@ -191,6 +191,8 @@ export function RoomFoot({ editor, title, spent, proof, live = proof, reads = tr
   }, [])
   const minutes = Math.round((spent ?? Date.now() - since) / 60_000)
   const words = counts?.words ?? 0
+  // Vim's word, in this bar beside the count as it is in the note's own bar (note-size.tsx): never over the words.
+  const { word: mode } = useVimWord(editor)
   // Out of the way while you write: it fades as you type and comes back as soon as the pointer moves.
   const [typing, setTyping] = useState(false)
   useEffect(() => {
@@ -222,6 +224,7 @@ export function RoomFoot({ editor, title, spent, proof, live = proof, reads = tr
       {/* One quiet bar: what it is, how far, how long on the left; "How it reads", the tools and the way out on the right. */}
       <div className="relative mx-auto flex max-w-[46rem] items-center gap-3">
         <span className="flex min-w-0 items-center gap-2">
+          {mode && <span data-vim-status role="status" className="shrink-0 animate-in fade-in-0 rounded-md bg-accent px-1.5 py-0.5 text-center text-foreground duration-200 [min-width:4.25em]">{mode}</span>}
           <span data-room-title className="min-w-0 truncate">{title}</span>
           <span aria-hidden>·</span>
           <span className="shrink-0">{num(words)} {words === 1 ? 'word' : 'words'}</span>

@@ -53,17 +53,17 @@ try {
   const all = await lines()
   check('Vim on: j and ↓ from a short note\'s last line step into the numbered room, 3j to its last number and no further', before === 2 && one === 3 && two === 4 && all === 5, `${before} → j ${one} → ↓ ${two} → 3j ${all}`)
   await h.keyboard.press('i'); await h.waitForTimeout(200)
+  // Vim's word stands in the note's bar beside its size: always in sight, never over the words (12 Dec, together-looks:
+  // on a pill at the note's foot it stood on them as they ran on under it).
   const pill = await h.evaluate((sel) => {
-    // The words end at the note's last block, not its box: a short note's box keeps room for writing under it.
-    const words = [...(document.querySelector(sel)?.children ?? [])].filter((one) => !one.classList.contains('ProseMirror-widget')).at(-1)?.getBoundingClientRect()
-    const pill = document.querySelector(sel)?.closest('[data-document]')?.querySelector('.tiptap-word-count')
-    const box = pill?.getBoundingClientRect()
-    const scroller = document.querySelector(sel)?.closest('.haligtree-editor-content')?.getBoundingClientRect()
-    const foot = document.querySelector('[data-note-foot]:not(:empty)')?.getBoundingClientRect()
-    return box ? { text: pill.textContent, shown: getComputedStyle(pill).opacity, top: Math.round(box.top), words: Math.round(words.bottom), scroller: Math.round(scroller.bottom), foot: foot ? Math.round(foot.top) : null } : null
+    const word = document.querySelector(sel)?.closest('[data-open]')?.querySelector('[data-note-head] [data-vim-status]')
+    const box = word?.getBoundingClientRect()
+    const words = document.querySelector(sel)?.getBoundingClientRect()
+    const stray = !!document.querySelector(sel)?.closest('[data-document]')?.querySelector('.tiptap-word-count [data-vim-status]')
+    return box ? { text: word.textContent, shown: getComputedStyle(word).opacity, bottom: Math.round(box.bottom), words: Math.round(words.top), stray } : null
   }, ED)
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill.png` })
-  check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
+  check('Vim\'s mode is in sight in the note\'s bar above the words, on no pill over them', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.bottom <= pill.words && !pill.stray, JSON.stringify(pill))
 
   // A power user on keys keeps Go in a code block (the owner, 12 Dec: "vim style indentation feature e.g '=='"):
   // `gg=G` sets the mis-indented function as gofmt lays it out, comments and all, and one `u` puts it back. Then
