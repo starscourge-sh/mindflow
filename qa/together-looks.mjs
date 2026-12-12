@@ -22,7 +22,10 @@
 //
 // After EVERY step the same look (`look`):
 //   - nothing drawn over the note's words: line numbers, the grip, margin notes and source, the form head, the
-//     furniture, the property strip, the contents rail, the dictionary entry (boxes compared with the words' own boxes)
+//     furniture, the property strip, the contents rail, the dictionary entry, the count and Vim's word (boxes compared
+//     with what shows of the words' own boxes; in the quiet room, what the page keeps under the room's sheet is noted)
+//   - the form's “subject :” over the title it names, with the note at its top
+//   - with Vim on, its word says Insert while typing, in sight in the note's bar
 //   - the words inside the page and the window, none cut off on the right
 //   - one thing on the right edge says where you are when scrolled: the scroll bar or the rail, never both, never more
 //   - no page or console errors
@@ -186,14 +189,20 @@ const geometry = () => h.evaluate((ED) => {
     range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (r.width < 2 || r.bottom < view.t || r.top > view.b) continue
-      words.push({ ...boxOf(r), text: node.textContent.trim().slice(0, 24) })
+      // Only what shows: a line half scrolled out of the page is cut at the page's edge.
+      words.push({ ...boxOf(r), t: Math.round(Math.max(r.top, view.t)), b: Math.round(Math.min(r.bottom, view.b)), text: node.textContent.trim().slice(0, 24) })
     }
   }
   // Everything the page draws beside the words.
   const ornaments = []
+  // The quiet room is a sheet of the page's own colour over the whole window (main.css, [data-room]): what the page
+  // keeps outside it (the details beside the page) is under that sheet, out of sight, and drawn over nothing.
+  const room = document.querySelector('[data-room]')
+  const behind = []
   const add = (kind, el) => {
     const r = el.getBoundingClientRect()
     if (r.width < 1 || r.height < 1 || r.bottom < view.t || r.top > view.b || !shown(el)) return
+    if (room && !room.contains(el)) return void behind.push(kind)
     ornaments.push({ kind, ...boxOf(r), text: (el.textContent ?? '').trim().slice(0, 16) })
   }
   const kinds = {
@@ -228,7 +237,8 @@ const geometry = () => h.evaluate((ED) => {
   }
   // The form's “subject :” stands over the title it names.
   const label = pane.querySelector('[data-form-head] [data-form-label]')
-  const title = ed.firstElementChild
+  // The title: the note's first line of words (never a widget the page puts before it).
+  const title = [...ed.children].find((one) => /^(P|H1|H2|H3)$/.test(one.tagName) && one.textContent.trim())
   // The title the form names, as drawn under its label: the nearest text of the title's words below “subject :”.
   const named = (() => {
     if (!label || !title) return null
@@ -249,7 +259,16 @@ const geometry = () => h.evaluate((ED) => {
   const form = label && shown(label) && named ? { label: Math.round(label.getBoundingClientRect().left), title: named.left, in: named.in, top: named.top } : null
   // The rail lit down to where you read; “Lines” lists the headings and says nothing of where you are.
   const rail = [...pane.querySelectorAll('.tiptap-toc.mf-rail')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && shown(el) }).length
-  return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+  // Vim's word, where it says what the keys will do: in sight, and what it says.
+  // In the quiet room, in its foot beside the count: the foot steps out of the way as you type, by the room's design
+  // (main.css, [data-room-foot][data-typing]), so there it is asked only to say the mode.
+  const mode = (() => {
+    const inRoom = room?.querySelector('[data-room-foot] [data-vim-status]')
+    if (inRoom) return { text: inRoom.textContent.trim(), shown: true, room: true }
+    const at = pane.querySelector('[data-note-head] [data-vim-status]')
+    return at ? { text: at.textContent.trim(), shown: shown(at) && Number(getComputedStyle(at).opacity) > 0.9 } : null
+  })()
+  return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
 }, ED)
 
 /** Scrolls the note so `text`'s block is in the middle, at once, and lets it hold still. */
@@ -280,6 +299,7 @@ const look = async (step) => {
     for (let n = 0; n < 3; n++) await new Promise((done) => requestAnimationFrame(done))
   }, ED)
   const head = await geometry()
+  if (shots) await h.screenshot({ path: `${shots}/together-${name.replace(/[^a-z0-9]+/gi, '-')}-head.png` })
   // A little way down, with the pointer on a line, so the grip shows.
   await scrollTo('Paragraph 1 of')
   const line = h.locator(`${ED} > p`).nth(1)
@@ -303,6 +323,11 @@ const look = async (step) => {
     if (vim && /normal/i.test(vim)) await h.keyboard.press('Shift+A')
     else await h.keyboard.press('End')
     await h.keyboard.type(' zebra', { delay: 20 }); await wait(300)
+    // With Vim on, its word says Insert while the words go in, in sight in the note's bar.
+    if (vim) {
+      const said = (await geometry()).mode
+      check(`${name}: Vim's word says Insert, in sight in the note's bar, as the words go in`, said?.text === 'Insert' && said.shown, JSON.stringify(said))
+    }
     typed = await h.evaluate((ED) => {
       const ed = document.querySelector(ED)
       const last = [...ed.children].filter((one) => one.textContent.includes('The last line')).at(-1)
@@ -324,7 +349,9 @@ const look = async (step) => {
   check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
   const says = top.bars.length + (top.rail ? 1 : 0)
   check(`${name}: one thing says where you are (a bar or the rail)`, says <= 1, `bars ${JSON.stringify(top.bars)}, rail ${top.rail}`)
-  if (head.form) check(`${name}: the form's “subject :” stands over the title it names`, Math.abs(head.form.label - head.form.title) <= 3, JSON.stringify(head.form))
+  if (head.label) check(`${name}: the form's “subject :” stands over the title it names`, !!head.form && Math.abs(head.form.label - head.form.title) <= 3, JSON.stringify(head.form))
+  const behind = [...new Set([...head.behind, ...top.behind, ...bottom.behind])]
+  if (behind.length) console.log(`NOTE  ${name}: under the quiet room's sheet, out of sight: ${behind.join(', ')}`)
   check(`${name}: a word typed at the end shows, and ⌘Z takes it back whole`, typed.shown && undone, `${JSON.stringify(typed).slice(0, 160)} undone ${undone}`)
   const fresh = c.errors.slice(errorsSeen)
   errorsSeen = c.errors.length
