@@ -24,7 +24,7 @@ try {
     made.push({ what: `capture (${kind})`, type: 'capture', id, name: `Zephyr${kind}name`, body: `Quillon${kind}body` })
   }
   const task = await v('task:add', 'Zephyrtaskname')
-  await v('task:save', task.id, { notes: 'Quillontaskbody' })
+  await v('task:save', task.id, { notes: 'Quillontaskbody', notesBase: null })
   made.push({ what: 'task', type: 'task', id: task.id, name: 'Zephyrtaskname', body: 'Quillontaskbody' })
   const gem = await v('gem:from', 'Quillongembody', {})
   const gemId = typeof gem === 'string' ? gem : gem.id
