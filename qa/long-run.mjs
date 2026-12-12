@@ -24,7 +24,9 @@
 // that chapter; with neither, the run stops at the first chapter boundary past LONG_RUN_BUDGET seconds (240) and
 // says which QA_FROM to give next, so each part stays inside solo's limit.
 //   qa/run-one.sh out-x long-run+empty                          the first part, from an empty folder
-//   qa/run-one.sh out-x long-run+empty QA_FROM=tasks            from the copy "remembering"... left (see the NOTE line)
+//   qa/run-one.sh out-x long-run+empty QA_FROM=tasks            from the copy the chapter before tasks left (the NOTE
+//                                                               line "next part: QA_FROM=..." says where to go on)
+// The whole walk took 300 s in one part on 12 Dec (SOLO_MAX=600 LONG_RUN_BUDGET=500); at the default budget it is two parts.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -124,6 +126,9 @@ const scrollBars = () => h.evaluate((NOTE) => {
     if (s.scrollbarWidth === 'none') continue
     const r = one.getBoundingClientRect()
     if (r.height < 120 || r.width < 200) continue
+    // A block that scrolls inside the note (a PDF's pages, a wide table) keeps its own bar where it stands: only bars
+    // at the pane's right edge are the page's.
+    if (Math.abs(r.right - pane.getBoundingClientRect().right) > 40) continue
     bars.push(`${one.className.toString().split(' ')[0] || one.tagName} ${Math.round(r.right)}`)
   }
   return bars
@@ -138,14 +143,26 @@ const stillTypes = async () => {
   // Past the editor's moment for grouping keys into one undo (500 ms), so ⌘Z takes back these words alone, never the
   // step's own typing with them.
   await wait(700)
-  await page.evaluate((one) => one.editor?.commands.focus('end'))
-  if (mode === 'normal') { await h.keyboard.press('A'); await wait(80) }
+  // The caret put where a person puts it: a click at the end of a plain line in sight.
+  const spot = await page.evaluate((one) => {
+    const lines = [...one.querySelectorAll(':scope > p')].filter((p) => p.textContent.trim() && !p.querySelector('a, [data-type], img') && p.getBoundingClientRect().top > 80 && p.getBoundingClientRect().bottom < innerHeight - 140)
+    const p = lines.at(-1)
+    if (!p) return null
+    const range = document.createRange(); range.selectNodeContents(p)
+    const r = [...range.getClientRects()].at(-1)
+    return r && { x: r.right - 2, y: r.top + r.height / 2 }
+  })
+  if (spot) await h.mouse.click(spot.x, spot.y)
+  else await page.evaluate((one) => one.editor?.commands.focus('end'))
+  await wait(150)
+  const nowMode = await page.getAttribute('data-vim-mode').catch(() => null)
+  if (nowMode === 'normal') { await h.keyboard.press('A'); await wait(80) } else await h.keyboard.press('End')
   await h.keyboard.type('zq', { delay: 30 })
   await wait(150)
   const typed = await page.evaluate((one) => one.textContent.includes('zq'))
-  if (mode === 'normal') { await h.keyboard.press('Escape'); await wait(80) }
+  if (nowMode === 'normal') { await h.keyboard.press('Escape'); await wait(80) }
   for (let i = 0; i < 3; i++) {
-    if (mode === 'normal') await h.keyboard.press('u')
+    if (nowMode === 'normal') await h.keyboard.press('u')
     else await h.keyboard.press('Meta+z')
     await wait(150)
     if ((await page.evaluate((one) => JSON.stringify(one.editor?.getJSON()))) === before) return { typed, undone: true }
@@ -175,7 +192,7 @@ const basics = async (step, { types = true } = {}) => {
 }
 
 /** One step a person takes: run, then the basics. A step that throws is a red line, and the run goes on. */
-const step = async (name, run, opts) => {
+const step = async (name, run, opts = {}) => {
   try {
     await run()
   } catch (error) {
@@ -184,7 +201,7 @@ const step = async (name, run, opts) => {
     await h.screenshot({ path: join(SHOTS, `err-${chapterName}-${name.replace(/\W+/g, '-').slice(0, 40)}.png`) }).catch(() => {})
     await h.keyboard.press('Escape').catch(() => {})
   }
-  await basics(name, opts)
+  if (!opts.skip) await basics(name, opts)
 }
 
 /** A thing to check inside a step: a red line names the chapter. */
@@ -448,13 +465,12 @@ const settingSwitch = async (search, title, on, label = null) => {
   await settle(500)
   return (await toggle.getAttribute('aria-checked')) === 'true'
 }
-/** A note opened by its name, as a person on keys does: ⌘P, the name, ↵. */
+/** A row of the sidebar, by its words, clicked. */
+const sideRow = (name) => h.getByRole('button', { name, exact: true }).or(h.getByRole('link', { name, exact: true })).or(h.locator('button:visible, a:visible, [role="treeitem"]:visible, [role="link"]:visible').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) })).locator('visible=true').first()
+/** A note opened by its name from the sidebar's Writing, as a person with the mouse does. */
 const openNote = async (name) => {
   await keys('Escape')
-  await keys('Meta+p'); await settle(600)
-  await write(name)
-  await settle(900)
-  await keys('Enter'); await settle(1500)
+  await sideRow(name).click(); await settle(1500)
   await h.locator(NOTE).first().waitFor({ timeout: 8000 })
   return (await noteText()).includes(name)
 }
@@ -524,8 +540,8 @@ chapters['together-actions'] = null
 // Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Embed a note".
 chapters.organising = async () => {
   await step('a folder in Writing', async () => {
-    await goKeys('a')
-    await h.getByRole('button', { name: 'New folder' }).first().click(); await settle(900)
+    await sideRow('Writing').click(); await settle(1200)
+    await h.locator('[data-folder-head] [data-folders-new-page], [data-folders-new-page]').first().click(); await settle(900)
     await keys('Meta+a'); await write('Birding'); await keys('Enter'); await settle(900)
     const folders = await v('folders')
     see('“New folder”, named, is a folder', folders.some((one) => one.name === 'Birding'), JSON.stringify(folders.map((one) => one.name)))
@@ -533,6 +549,9 @@ chapters.organising = async () => {
   await step('the long note kept in the folder', async () => {
     await openNote('Field notes')
     await h.locator('[data-note-head] button', { hasText: /^Writing/ }).first().click(); await settle(700)
+    console.log('  its place menu:', JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"], [cmdk-input], input')].map((one) => one.textContent.trim() || one.getAttribute('placeholder')).filter(Boolean))))
+    const keep = h.getByRole('menuitem', { name: /Keep in folder/ }).first()
+    if (await keep.isVisible().catch(() => false)) { await keep.click(); await settle(700) }
     await write('Birding'); await settle(600)
     await keys('Enter'); await settle(1200)
     const kept = await v('folders:items', (await v('folders')).find((one) => one.name === 'Birding')?.id).catch(() => [])
@@ -625,14 +644,12 @@ const undoNotice = async () => { await h.getByRole('button', { name: 'Undo' }).f
 chapters.tasks = async () => {
   const kids = ['Pack the map', 'Charge the camera', 'Book the bus', 'Ask Sam to come']
   await step('a task and its subtasks, written out on Today', async () => {
-    await goKeys('t')
-    await h.locator('[data-write-here]').first().click(); await settle(900)
-    if ((await h.locator('[data-write-line] .ProseMirror').getAttribute('data-vim-mode').catch(() => null)) === 'normal') await keys('i')
-    await write('Plan the spring walk')
-    await keys('Enter'); await settle(600)
-    await keys('Tab'); await settle(300)
-    for (const kid of kids) { await write(kid); await keys('Enter'); await settle(500) }
-    await keys('Escape'); await settle(200); await keys('Escape'); await settle(600)
+    await sideRow('Tasks').click(); await settle(1200)
+    // A new Today has no list yet, only “Add a task”: the plan is pasted in from a list kept elsewhere, as a list.
+    await h.locator('form input[data-task-input]').first().click(); await settle(300)
+    await paste(h, ['- Plan the spring walk', ...kids.map((kid) => `  - ${kid}`)].join('\n'))
+    await settle(1800)
+    await keys('Escape'); await settle(400)
     const parent = await taskBy('Plan the spring walk')
     const all = await tasks()
     const under = kids.map((kid) => all.find((one) => one.title === kid)?.stepOf === parent?.id)
@@ -670,17 +687,17 @@ chapters.tasks = async () => {
     await backUnder(kids[2], '“Remove” then Undo')
   }, { types: false })
   await step('in the Tasks list: right-click, “Move to the Bin”, then the Bin’s “Restore”', async () => {
-    await goKeys('t')
+    await sideRow('Tasks').click(); await settle(1200)
     const fold = h.locator(`[data-kids-fold="${await parentId()}"]`).first()
     if ((await fold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await fold.click(); await settle(700) }
     await h.locator('[data-task-row]', { hasText: kids[3] }).locator('[data-title]').first().click({ button: 'right' }); await settle(500)
     await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click(); await settle(1200)
     see('“Move to the Bin” closes it', (await taskBy(kids[3]))?.status === 'dropped', JSON.stringify(await taskBy(kids[3])))
-    await goKeys('d')
+    await h.getByRole('button', { name: 'Bin', exact: true }).first().click(); await settle(1200)
     await h.getByText(kids[3]).first().click({ button: 'right' }); await settle(500)
     await h.getByRole('menuitem', { name: /^Restore/ }).first().click(); await settle(1200)
     await backUnder(kids[3], 'Bin then “Restore”')
-    await goKeys('t')
+    await sideRow('Tasks').click(); await settle(1200)
     if ((await fold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await fold.click(); await settle(700) }
     const drawn = await h.locator(`[data-task-row][data-subtask-of="${await parentId()}"]`).count()
     see('Today draws all four under their task again', drawn === 4, String(drawn))
@@ -698,7 +715,7 @@ chapters.remembering = async () => {
     see('each line is a card', cards.length === 2, String(cards.length))
   })
   await step('studied in Review', async () => {
-    await goKeys('r')
+    await sideRow('Review').click(); await settle(1200)
     await h.locator('[data-study-now]').first().click(); await settle(1200)
     const asked = () => h.locator('[data-review-sheet] h2').first().textContent().catch(() => '')
     see('Review asks one of the cards', /Which bird/.test(await asked()), await asked())
@@ -758,7 +775,7 @@ chapters.restart = async () => {
     await c.electron.evaluate(({ app }) => setTimeout(() => app.quit(), 100))
     const how = await Promise.race([gone.then(() => 'quit'), new Promise((done) => setTimeout(() => done('still running'), 15000))])
     see('the app quits', how === 'quit', how)
-  }, { types: false })
+  }, { skip: true })
   c = await sandbox({ width: 1280, height: 860, seeded: false })
   h = c.h
   h.setDefaultTimeout(8000)
