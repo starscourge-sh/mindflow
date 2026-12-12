@@ -99,6 +99,17 @@ if [ -n "$dev" ]; then
 fi
 [ -n "$owner" ] && extra+=(OWNER_SETUP=1 OWNER_LOOK="$look" HALIGTREE_QA_FOCUS=1)
 log=$L/logs/$name.log
+# Frames on every run (the owner, 13 Dec: quick fixes were called done "with no regard for cohesion of if the page will
+# make sense or look right before and after"): a frame of the main window as it opens, every 2 seconds, and as it closes
+# (qa/sandbox-lib.mjs), laid out as contact sheets afterwards and named on the last line, to be read by eye before
+# anything is called done. QA_FRAMES=<folder> puts them elsewhere (the gate makes its sheets itself); QA_FRAMES=none:
+# none. The newest 5 runs of each probe are kept in qa/local.noindex/frames.
+frames=""; for arg in "$@"; do case "$arg" in QA_FRAMES=*) frames=given;; esac; done
+if [ -z "$frames" ]; then
+  frames=$L/frames/$(date +%m%d-%H%M%S)-$name
+  set -- "$@" "QA_FRAMES=$frames/$name"
+  ls -dt "$L"/frames/*[0-9]-"$name" 2>/dev/null | tail -n +6 | while read -r old; do rm -rf "$old"; done
+fi
 # Pictures a probe takes land under the logs unless QA_SHOTS is given (unset, they went to a folder named "undefined").
 env QA_SHOTS="$L/shots/$name" ${extra[@]+"${extra[@]}"} ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
   "$root/qa/solo.sh" node "qa/$probe.mjs" > "$log" 2>&1
@@ -109,4 +120,8 @@ p=$(grep -c '^PASS' "$log"); f=$(grep -c '^FAIL' "$log")
 if [ "$p" -eq 0 ] && [ "$f" -eq 0 ]; then echo "FAIL  the probe checked nothing: no PASS or FAIL line" >> "$log"; f=1; [ "$code" -eq 0 ] && code=1; fi
 echo "$name: $p passed, $f failed, exit $code"
 grep '^FAIL' "$log" | cut -c1-300
+if [ "$frames" != given ] && [ -d "$frames/$name" ]; then
+  "$root/qa/frame-sheets.sh" "$frames"
+  echo "frames: $(ls "$frames/$name" | wc -l | tr -d ' ') pictures, read the sheets: $frames/sheets"
+fi
 exit $code
