@@ -4,6 +4,7 @@
 #     out-dir   the build, inside this repo:  ./node_modules/.bin/electron-vite build --outDir out-gate
 #     probe     a file name in qa/ without .mjs (box-parity). Add "+book" (book-shelf+book) to run on a copy of
 #               a data folder with several books instead (qa/local.noindex/book-master, or BOOK_MASTER=<folder>).
+#               Add "+empty" (long-run+empty) to start on an empty data folder, no sandbox: a first launch.
 #     KEY=VAL   extra settings for the probe, such as QA_SHOTS=/some/folder.
 # The first run makes the seed (qa/make-seed.mjs) in qa/local.noindex/seed; delete that folder to make a fresh one,
 # which you should after a change to what the sandbox lays down (src/renderer/src/components/haligtree/sandbox.tsx).
@@ -16,7 +17,7 @@ out=$1; probe=$2; shift 2
 L=$root/qa/local.noindex
 entry=$root/$out/main/index.js
 [ -f "$entry" ] || { echo "No build at $out: run ./node_modules/.bin/electron-vite build --outDir $out first" >&2; exit 2; }
-data=sb; case "$probe" in *+book) data=book; probe=${probe%+book};; esac
+data=sb; case "$probe" in *+book) data=book; probe=${probe%+book};; *+empty) data=empty; probe=${probe%+empty};; esac
 [ -f "$root/qa/$probe.mjs" ] || { echo "No probe qa/$probe.mjs" >&2; exit 2; }
 mkdir -p "$L/runs" "$L/logs"
 cd "$root" || exit 1
@@ -47,7 +48,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 rm -rf "$D"
-if [ $data = book ]; then
+if [ $data = empty ]; then
+  mkdir -p "$D"; args=""
+elif [ $data = book ]; then
   master=${BOOK_MASTER:-$L/book-master}
   [ -f "$master/books.json" ] || { echo "No book master at $master: copy a data folder with several books there (never the real one, only a copy)" >&2; exit 2; }
   cp -cR "$master" "$D" 2>/dev/null || cp -R "$master" "$D"; args=""
