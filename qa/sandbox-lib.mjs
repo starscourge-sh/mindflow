@@ -1,6 +1,16 @@
 // Shared for the sandbox runs: open the app (QA_ARGS says whether it is the
 // sandbox), find the main window, wait for the seed, and a few helpers.
+import { readFileSync } from 'node:fs'
 import { open } from './harness.mjs'
+
+/**
+ * The owner setup (qa/run-one.sh <probe>+owner, the gate's second list qa/standing-owner.txt): the app opened as the
+ * owner has it, not as a fresh sandbox. Their look and keys (Vim on, Relative numbers following it, their theme, the
+ * sidebar as they left it: everything the app keeps in localStorage, read from a copy of their book by
+ * qa/owner-look.cjs), their window's size, their real-sized book (the book-master copy) and focus kept as events
+ * (HALIGTREE_QA_FOCUS, src/main/index.ts). Null outside it.
+ */
+const OWNER = process.env.OWNER_SETUP ? JSON.parse(readFileSync(process.env.OWNER_LOOK, 'utf8')) : null
 
 /** The clock moved by `offset` ms, in whichever process runs it (main or a window). */
 export function shiftClock(offset) {
@@ -64,6 +74,8 @@ async function untilSeeded(read, h) {
 
 /** `weekday` (0 is Sunday) with `at`: that time on the coming such day, today if it is one (the Sunday week card). */
 export async function sandbox({ width = 1000, height = 700, seeded = true, at, weekday } = {}) {
+  // The owner's own window, whatever size the probe asked for: the layout they see is the one tested.
+  if (OWNER?.size) ({ width, height } = OWNER.size)
   const qa = await open()
   const { electron, page } = qa
   const errors = []
@@ -102,6 +114,15 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   h.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)))
   page.on('pageerror', (e) => errors.push('BOX PAGEERROR ' + e.message))
   await h.waitForLoadState('domcontentloaded')
+  if (OWNER) {
+    // Planted in the windows' own storage (every window shares it), then each window loaded again to start with it.
+    await h.evaluate((look) => { for (const [key, value] of Object.entries(look)) localStorage.setItem(key, value) }, OWNER.look)
+    await h.reload()
+    await page.reload().catch(() => {})
+    await h.waitForLoadState('domcontentloaded')
+    await page.waitForSelector('.tiptap.ProseMirror', { timeout: 30000 }).catch(() => {})
+    console.log(`(owner setup: ${Object.keys(OWNER.look).length} keys of book ${OWNER.book}'s look, vim=${OWNER.look.vim ?? 'unset'}, theme=${OWNER.look.theme ?? 'unset'}, window ${width}x${height})`)
+  }
   const v = (channel, ...args) => h.evaluate(([c, a]) => window.api.haligtree(c, ...a), [channel, args])
   if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h)
   // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) pins itself once it is due, on the
@@ -137,7 +158,17 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   const look = async (name) => { await h.evaluate((n) => { localStorage.setItem('theme', n === 'light' ? 'paper' : n); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })) }, name); await h.waitForTimeout(400) }
   // One line for a pair of pictures: `await both('/tmp/x')` writes x-light.png and x-dark.png.
   const both = async (file, target = h) => { for (const name of ['light', 'dark']) { await look(name); await target.screenshot({ path: `${file}-${name}.png` }) } await look('light') }
-  const close = async () => { try { await qa.close() } catch {} ; try { qa.electron.process().kill('SIGKILL') } catch {} }
+  // Before closing: a window showing "This window stopped" (main.tsx Broken) fails the run, whatever its checks said;
+  // under the owner setup or the dev check (+owner, +dev) so does any error the page threw. React in development
+  // (StrictMode) is where 2fc83a452 and 5c71e663f broke a window a week apart.
+  const close = async () => {
+    for (const win of electron.windows()) {
+      const broken = await win.evaluate(() => document.querySelector('[data-broken]')?.textContent?.slice(0, 200) ?? '').catch(() => '')
+      if (broken) console.log(`FAIL  a window stopped: ${win.url().split('?')[1] ?? win.url()}  (${broken})`)
+    }
+    if (OWNER || process.env.QA_DEV) for (const error of new Set(errors.filter((one) => one.includes('PAGEERROR') && !/ResizeObserver loop/.test(one)))) console.log(`FAIL  page error: ${error.slice(0, 300)}`)
+    try { await qa.close() } catch {} ; try { qa.electron.process().kill('SIGKILL') } catch {}
+  }
   const now = () => new Date(Date.now() + offset)
   return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now }
 }
