@@ -1795,6 +1795,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (withKids.has(id) && !kidsShown.has(id)) foldKids([id], true)
     setWriting({ after: id, step: id, text })
   }
+  /**
+   * The task a row's + (or S) writes a new subtask under: its own, or on a subtask drawn under its task, that task, as a
+   * subtask holds none of its own (subtaskRefused). None on a made-up row, a done task, or a subtask shown alone.
+   */
+  const subtaskHome = (task: Task): string | null => {
+    if (example) return null
+    const home = !task.stepOf ? task.id : nested.has(task.id) ? task.stepOf : null
+    return home && every.some((one) => one.id === home && one.status === 'open') ? home : null
+  }
+  /** A row's + and S: the subtask line under it, as the right-click menu's "Add a subtask" opens it here. */
+  const addSubtaskHere = (home: string): void => (chime('tuck'), stepIn(home))
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || matrixed) return
@@ -1833,6 +1844,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (/^[0-4]$/.test(event.key)) return setPriority(task, Number(event.key))
+      // s: a subtask under the row, as its + does (on a subtask, one more beside it).
+      if (event.key === 's') {
+        const home = subtaskHome(task)
+        return void (home ? (event.preventDefault(), addSubtaskHere(home)) : chime('nope'))
+      }
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
       if (event.key === ';' && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
       // e completes, as in Todoist.
@@ -2686,12 +2702,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               const later = bucket(task)
               // Its subtasks counted, light and full (item 286): the count is the fold, where the steps' chip was.
               const kids = task.stepOf ? { done: 0, all: 0 } : kidsCount(task.id)
+              const home = subtaskHome(task)
               return (
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
                         // On every tab, a subtask written in place under it; in a project with sections, into another: each in its island.
                         ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
-                          step: example ? undefined : () => (chime('tuck'), stepIn(task.id)),
+                          step: example ? undefined : () => addSubtaskHere(task.id),
                           moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
                       ]}>
@@ -2762,6 +2779,19 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         </AnimatePresence>
                         {glossing === task.id && <GlossLine id={task.id} open onDone={() => setGlossing(null)} placeholder="A thought on it, kept with its logs" className="mf-held-folds w-full" />}
                         </TaskLine>
+                        {/* A subtask in one click, as a note's line has its + (the owner, 12 Dec: "right now its a bit of a
+                            chore to find it via context menu"): shown on pointing at the row, in the margin beside today's
+                            number in a wide list; with no margin, beside "Add a thought" (main.css [data-add-subtask]). */}
+                        {home && (
+                          <Tip label="Add a subtask  S">
+                            <button type="button" tabIndex={-1} data-add-subtask={home} data-under={nested.has(task.id) || undefined} aria-label="Add a subtask"
+                              onClick={(event) => (event.stopPropagation(), addSubtaskHere(home))}>
+                              <Plus aria-hidden />
+                            </button>
+                          </Tip>
+                        )}
+                        {/* Its room kept where there is none to add under (done, made up), so a row ticked never rewraps. */}
+                        {!home && <span aria-hidden data-add-subtask-room="" />}
                         {/* A thought without opening it: on hover, in the row's own line, so it never lands on the title. */}
                         <GlossButton className="static -mt-0.5 shrink-0" onClick={() => setGlossing(task.id)} />
                       </div>

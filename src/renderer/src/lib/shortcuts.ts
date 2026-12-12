@@ -210,6 +210,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: 'Esc', does: 'After a focus session, in its bubble: skip “How did it go?” (↵ keeps it as the recap)', where: 'The session bubble' },
   { group: 'Lists', keys: '⌘;', does: 'Add a thought while a field has the keys: the hint card, or the highlighted search result', where: 'Both windows' },
   { group: 'Lists', keys: 'E', does: 'Complete the task', where: 'Lists' },
+  { group: 'Lists', keys: 'S', does: 'Add a subtask under the task (on a subtask, one more beside it), as the + beside its row does', where: 'Tasks' },
   { group: 'Lists', keys: 'T', does: 'Move the task to today', where: 'Lists' },
   { group: 'Lists', keys: 'M', does: 'Move the task to tomorrow', where: 'Lists' },
   { group: 'Lists', keys: 'W', does: 'On a capture: move it to Writing, as a page. On a task: move it to a week from today', where: 'Lists' },

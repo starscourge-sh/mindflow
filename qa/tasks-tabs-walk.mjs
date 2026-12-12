@@ -59,6 +59,28 @@ try {
   await count.click(); await h.waitForTimeout(700)
   check('…and a second click folds it away', !(await h.locator(`[data-task-row][data-id="${first}"]`).count()), '')
 
+  // A subtask without the right-click menu (the owner, 12 Dec: "a plus sine next to to the number on the left for easy
+  // creation of subtasks"): an everyday user points at the first of the three, clicks the + that shows beside its
+  // number, types, ↵, and it is that task's subtask, its folded subtasks opened to show it. Then a power user does the
+  // same on keys: J to the row, S, the words, ↵.
+  const madeUnder = async (words) => (await s.v('tasks')).find((t) => t.title === words && t.status === 'open')?.stepOf
+  await h.locator(`[data-task-row][data-id="${parent.id}"] [data-title]`).first().hover(); await h.waitForTimeout(300)
+  const plus = h.locator(`[data-task-row][data-id="${parent.id}"] [data-add-subtask]`).first()
+  const plusShown = await plus.evaluate((el) => getComputedStyle(el).visibility === 'visible' && getComputedStyle(el).cursor === 'pointer').catch(() => false)
+  await plus.click(); await h.waitForTimeout(700)
+  const lineOpen = await h.evaluate((p) => ({ caret: !!document.activeElement?.closest(`[data-write-line][data-steps-of="${p}"]`), unfolded: document.querySelector(`[data-kids-fold="${p}"]`)?.getAttribute('aria-expanded') }), parent.id)
+  await h.keyboard.type('call the bank'); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+  check('pointing at one of the three shows a + by its number; clicked, its subtasks open and "call the bank" ↵ is its subtask', plusShown && lineOpen.caret && lineOpen.unfolded === 'true' && (await madeUnder('call the bank')) === parent.id, JSON.stringify({ plusShown, ...lineOpen, under: await madeUnder('call the bank') }))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+  await h.mouse.move(5, 5)
+  for (let n = 0; n < 30 && !(await h.locator(`[data-task-row][data-id="${parent.id}"][data-cursor]`).count()); n++) (await h.keyboard.press('j'), await h.waitForTimeout(60))
+  await h.keyboard.press('s'); await h.waitForTimeout(600)
+  await h.keyboard.type('bring the forms'); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+  check('…and on keys: J to the task, S, "bring the forms" ↵ is its subtask too', (await madeUnder('bring the forms')) === parent.id, JSON.stringify({ under: await madeUnder('bring the forms') }))
+  await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+  // Folded again, as the walk below expects to find it.
+  if ((await count.getAttribute('aria-expanded')) === 'true') (await count.click(), await h.waitForTimeout(700))
+
   // A subtask moved to the Bin from its task's list, then Undo (the owner, 12 Dec: "the task came back but as its own
   // task...?"): it is that task's subtask again, in the same place.
   const second = await s.v('task:light', parent.id, 'Write the notes')
