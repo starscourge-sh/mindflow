@@ -25,6 +25,7 @@ search-kinds
 folders
 books
 box-parity
+box-shot-copy
 feed
 review-walk
 study

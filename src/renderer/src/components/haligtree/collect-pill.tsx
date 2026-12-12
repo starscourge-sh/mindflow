@@ -150,7 +150,9 @@ window.addEventListener('haligtree:collect-stopped', (event) => {
   if (!done.count) return toast(`Nothing copied into “${done.title}”`, undefined, 'info')
   const undo = (): void => void collectApi()?.undo(done.id)
   toast(
-    `${copies(done.count)} kept in “${done.title}”`,
+    // A note made for it is in the Inbox, which the sidebar's tree of folders does not list: said, so it can be found
+    // there later too (the owner, 12 Dec, of this notice: "where is it?").
+    `${copies(done.count)} kept in “${done.title}”${done.made ? ', in the Inbox' : ''}`,
     undo,
     'success',
     { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', done.id) },
