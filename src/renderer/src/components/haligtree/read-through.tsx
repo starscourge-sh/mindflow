@@ -6,14 +6,13 @@ import { createPortal } from 'react-dom'
 import { chime, pageTurn } from '@/lib/sound'
 import { FLOAT } from '@/lib/float'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { toMarkdown } from '@/lib/export'
 import { AnimatePresence, motion } from 'motion/react'
 import { byKeys, EASE, shift, still, TURN } from '@/lib/motion'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { notePowers } from './note-powers'
 import { useLive, haligtree, when } from '@/lib/haligtree'
-import { readAgain, useWhole } from '@/lib/same-words'
+import { readAgain, useSameWords } from '@/lib/same-words'
 import { cn } from '@/lib/cn'
 import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { makeTask } from '@/lib/tasks'
@@ -470,12 +469,23 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     saving.current.run()
     saving.current = null
   }
-  const save = (target: Readable, doc: JSONContent, editor: Editor): void => {
+  // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
+  // note open in its own page or the other window is never written over, and what is written there shows here. A
+  // capture's Markdown copy goes with its words, as from its own page. Which table a note is in is kept by its id, for
+  // a save still on its way as the page turns to a note in the other.
+  const kinds = useRef(new Map<string, string>())
+  useEffect(() => void (item && kinds.current.set(item.id, item.type)), [item?.id, item?.type]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [again, setAgain] = useState(0)
+  const words = useSameWords(item?.type === 'capture' ? 'captures' : 'nuggets', item && item.body === undefined && page?.id === item.id ? item.id : undefined, page?.body ?? null,
+    (id, typed, wordsBase, markdown) => (kinds.current.get(id) === 'capture' ? window.api.captures.save(id, { words: typed, wordsBase, markdown }) : haligtree.saveItem(id, { words: typed, wordsBase })),
+    // Its words put in whole by the book (two notes joined, and that taken back): read again, with a new key.
+    (id) => void readAgain<{ body: unknown } | null>(kinds.current.get(id) === 'capture' ? window.api.captures.get(id) : haligtree.item(id), (found) => {
+      if (found) setPage((was) => (was?.id === id ? { ...was, body: found.body as JSONContent } : was))
+      setAgain((n) => n + 1)
+    }))
+  const save = (doc: JSONContent, editor: Editor): void => {
     if (saving.current) clearTimeout(saving.current.timer)
-    const run = (): void => void (target.type === 'capture'
-      // The Markdown copy too, where this editor can write one.
-      ? window.api.captures.save(target.id, { body: doc, markdown: (editor.storage as { markdown?: unknown }).markdown ? toMarkdown(editor) : undefined })
-      : haligtree.saveItem(target.id, { body: doc }))
+    const run = (): void => words.save(doc, editor)
     saving.current = { run, timer: setTimeout(() => ((saving.current = null), run()), 400) }
   }
   useEffect(() => flush, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -486,13 +496,6 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     window.addEventListener('haligtree:flush', now)
     return () => window.removeEventListener('haligtree:flush', now)
   })
-  // Its words put in whole by the book (two notes joined, and that taken back): read again, with a new key. This
-  // editor saves without looking, so it must never keep the words from before.
-  const [again, setAgain] = useState(0)
-  useWhole(item?.id, (id) => void readAgain<{ body: unknown } | null>(item?.type === 'capture' ? window.api.captures.get(id) : haligtree.item(id), (found) => {
-    if (found) setPage((was) => (was?.id === id ? { ...was, body: found.body as JSONContent } : was))
-    setAgain((n) => n + 1)
-  }))
 
   useEffect(() => {
     if (!item) return
@@ -882,6 +885,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                     // last line while writing here; words picked still show theirs.
                     foot={(editor) => <WordCount editor={editor} whole={false} />}
                     onReady={(editor) => {
+                      if (own) words.ready(editor)
                       reader.current = editor
                       setPageEditor({ id: item.id, editor })
                       // Locked or unlocked, the page stays where it was scrolled to.
@@ -893,7 +897,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                     defaultContent={shown.body ?? ''}
                     onChange={(doc, editor) => {
                       setPage((now) => (now && now.id === item.id ? { ...now, body: doc } : now))
-                      save(item, doc, editor)
+                      save(doc, editor)
                     }}
                     handles={false}
                     slash={writing}

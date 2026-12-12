@@ -7,7 +7,7 @@ import { Scale } from 'lucide-react'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { chime, type Cue } from '@/lib/sound'
-import { toMarkdown } from '@/lib/export'
+import { useSameWords } from '@/lib/same-words'
 import { EXITS, exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
 import { archive, changeKind } from '@/lib/notes'
@@ -158,18 +158,22 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     return () => void (current = false)
   }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
+  // note open in its own page or the other window is never written over, and what is written there shows here.
+  const saver = useSameWords('captures', page && page.id === item?.id ? page.id : undefined, page?.body ?? null,
+    (id, typed, wordsBase, markdown) => window.api.captures.save(id, { words: typed, wordsBase, markdown }))
   // Saved a moment after each mark, and at once when the page turns.
-  const saving = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => Promise<unknown> } | null>(null)
+  const saving = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null)
   const flush = async (): Promise<void> => {
     if (!saving.current) return
     clearTimeout(saving.current.timer)
     const { run } = saving.current
     saving.current = null
-    await run()
+    run()
   }
-  const save = (id: string, doc: JSONContent, from: Editor): void => {
+  const save = (doc: JSONContent, from: Editor): void => {
     if (saving.current) clearTimeout(saving.current.timer)
-    const run = (): Promise<unknown> => window.api.captures.save(id, { body: doc, markdown: (from.storage as { markdown?: unknown }).markdown ? toMarkdown(from) : undefined })
+    const run = (): void => saver.save(doc, from)
     saving.current = { run, timer: setTimeout(() => void ((saving.current = null), run()), 400) }
   }
   useEffect(() => () => void flush(), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,7 +201,9 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     chime(on ? 'tag' : 'untag')
     const putBack = async (): Promise<void> => {
       if (before === undefined) return tag(id, name, !on, true)
-      await window.api.captures.save(id, { body: before })
+      // Only over the words the tag left (src/main/saved-words.ts): written in since, the tag stays and that is said.
+      const answer = await window.api.captures.save(id, { body: before, base: doc } as never) as { conflict?: boolean } | undefined
+      if (answer?.conflict) return void toast('The note was written in after the tag went, so the tag was left off', undefined, 'warning')
       setPage((now) => (now && now.id === id ? { ...now, body: before as JSONContent, rev: now.rev + 1 } : now))
     }
     quietly(() => void putBack().then(() => chime('undo')))
@@ -467,9 +473,9 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                     // Only when the page first opens: opened again on a new tag, the tag field keeps the keys.
                     autofocus={tidy && page.rev === 0 ? 'start' : false}
                     defaultContent={page.body ?? ''}
-                    onReady={(one) => void (editor.current = one)}
+                    onReady={(one) => (saver.ready(one), void (editor.current = one))}
                     // Only once you have marked it: the editor tidying its own copy of old words is not an edit.
-                    onChange={(doc, one) => tidy && touched.current && save(item.id, doc, one)}
+                    onChange={(doc, one) => tidy && touched.current && save(doc, one)}
                     toolbar={false}
                     handles={false}
                     slash={false}

@@ -148,7 +148,8 @@ window.addEventListener('haligtree:collect-stopped', (event) => {
   if (!done) return
   if (!done.kept) return toast('Nothing copied, so no note was kept', undefined, 'info')
   if (!done.count) return toast(`Nothing copied into “${done.title}”`, undefined, 'info')
-  const undo = (): void => void collectApi()?.undo(done.id).then((did) => did === 'changed' && toast('Changed since; nothing undone', undefined, 'info'))
+  // Written in since the copies came, the note is left as it is: its words are never taken back with the copies.
+  const undo = (): void => void collectApi()?.undo(done.id).then((undone) => undone || toast(`“${done.title}” was written in after the copies came, so it was left as it is`, undefined, 'warning'))
   toast(
     // A note made for it is in the Inbox, which the sidebar's tree of folders does not list: said, so it can be found
     // there later too (the owner, 12 Dec, of this notice: "where is it?").

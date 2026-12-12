@@ -44,7 +44,7 @@ import { age, ago, dayMonth, dayName, heldFor, num, plural } from '../../../../m
 import { ReadThrough } from './read-through'
 import { MenuButton } from './collection-header'
 import { call } from '@/lib/haligtree'
-import { readAgain, useWhole } from '@/lib/same-words'
+import { readAgain, useSameWords } from '@/lib/same-words'
 import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
@@ -430,14 +430,15 @@ export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
  */
 export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element {
   useOpenNote({ table: 'nuggets', type: 'question', id: item.id, kind: item.kind, archived: !!item.archivedAt })
-  const seen = useRef<string | null>(null)
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
   // The open editor, for its size in the bar.
   const [editor, setEditor] = useState<Editor | null>(null)
   const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
-  // Its words put in whole by the book (two notes joined, and that taken back): read again with a new key, as after a
-  // version is restored; this editor saves without looking, so it must never keep the words from before.
-  useWhole(item.id, (id) => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 }))))
+  // Saved as every editor of writing is (lib/same-words.ts): only over the words it was opened on, so the same question
+  // open in the other window is never written over. Its words put in whole by the book (two notes joined, and that
+  // taken back): read again with a new key, as after a version is restored.
+  const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, typed, wordsBase) => haligtree.saveItem(id, { words: typed, wordsBase }),
+    (id) => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 }))))
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
   const { gotIt, letGo, holdAgain } = questionEndings(item, onOpen)
@@ -518,15 +519,9 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             autofocus={false}
             after={<><Clues item={item} onRead={readClues} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={item.id} onOpen={onOpen} /></div></>}
-            onReady={(instance) => void ((seen.current = JSON.stringify(instance.getJSON())), setEditor(instance))}
+            onReady={(instance) => (words.ready(instance), setEditor(instance))}
             foot={(instance) => <WordCount editor={instance} whole={false} />}
-            onChange={(body) => {
-              // The editor tidying a document as it opens is not an edit.
-              const now = JSON.stringify(body)
-              if (now === seen.current) return
-              seen.current = now
-              void haligtree.saveItem(item.id, { body })
-            }}
+            onChange={(body, instance) => words.save(body, instance)}
           />
         )}
         {/* A clue the moment it comes, pinned under the page; the ones so far a click away. */}

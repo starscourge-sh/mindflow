@@ -421,7 +421,7 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   const kick = await task('Plan the kick tomorrow')
   await call('task:save', kick, { subtasks: [{ text: 'Music cue: one minute before', done: true }, { text: 'Fill the bathtub', done: false }, { text: 'Get the van off the bridge', done: false }] })
   const django = await task('Rewatch Django Unchained on Saturday 8pm')
-  await call('task:save', django, { notes: doc('The D is silent. Bring the good popcorn, and Sam, who has never seen it.') })
+  await call('task:save', django, { notesBase: null, notes: doc('The D is silent. Bring the good popcorn, and Sam, who has never seen it.') })
   // A task that remembers the capture it came from.
   const plane = await capture({}, earlier(160))
   await write(plane, 'Follow the white rabbit. Probably a tattoo, but you never know.')
@@ -429,7 +429,7 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   tasks++
   // A task to practise a focus session on, its notes saying how.
   const voightKampff = await task('Run the Voight-Kampff test today')
-  await call('task:save', voightKampff, { notes: doc(`
+  await call('task:save', voightKampff, { notesBase: null, notes: doc(`
 The tortoise question first. Watch the eyes, not the answers, and keep the tea well away from the desk this time.
 `) })
   // A study task, made from the article.
@@ -875,12 +875,12 @@ Read it in two evenings. Lord Henry gets all the good lines, ${link(wilde, 'this
   window.api.stick('today', 'today', true)
 
   // --- the pages ---------------------------------------------------------------------------
-  await call('notes:day:save', day(0), {
+  await call('notes:day:save', day(0), { base: null,
     body: doc(`
 Morning: three coffees, one idea.
 `)
   })
-  await call('notes:day:save', day(-1), {
+  await call('notes:day:save', day(-1), { base: null,
     body: doc("Read Book 9 on the train. 'Nobody' is still the best fake name in literature.\n\nTen minutes at the wall. Six days running."),
     reviewed: true
   })
@@ -889,8 +889,8 @@ Morning: three coffees, one idea.
     [-12, 'Finished the Odyssey at last. Penelope is the cleverest person in it, and the poem knows it.\n\nWall: eight minutes. My fingers have opinions now.'],
     [-47, "Couldn't sleep, so I went out and looked up. Orion was already rising. Wrote down three questions I can't answer yet."],
     [-365, 'First day with a notebook that answers back. I caught nine things before lunch and could not tell you what any of them were by dinner. That is the problem to fix.']
-  ] as const) await call('notes:day:save', day(n), { body: doc(words), reviewed: true })
-  await call('period:save', `week:${monday()}`, {
+  ] as const) await call('notes:day:save', day(n), { base: null, body: doc(words), reviewed: true })
+  await call('period:save', `week:${monday()}`, { base: null,
     fields: { theme: 'Do, or do not', summary: 'Small steps on the big things: the oxygenator, the wall, Book 9.', projects: 'Mars, the Odyssey', people: 'Watney, TARS, Mr Wolf' },
     body: doc(`One page a week: what matters, and how it went.
 
@@ -2380,7 +2380,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     [-22, '**Morning pages:** a full week ahead. One thing at a time.\n\n**Glad of:** an hour on the phone with Mum, about nothing.'],
     [-38, 'Started a lore deck for Dune and Middle-earth, in my own words, so I stop looking things up mid-chapter.'],
     [-41, 'Began a Greek myth deck, after the Odyssey kept naming people I could not place. Prometheus first, then the Muses.']
-  ] as const) await call('notes:day:save', day(n), { body: doc(words), reviewed: true })
+  ] as const) await call('notes:day:save', day(n), { base: null, body: doc(words), reviewed: true })
   // More of the last month's days, in their own words and in every mood (a journal is not all bright), so the moods Hal AI
   // reads off them have a month of days to be counted over: no mood is written in here, the Mac's own model reads each one.
   for (const [n, words] of [
@@ -2400,7 +2400,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     [-26, "Power cut halfway through the review and the streak went with it. Unreasonably upset about it, which made me more upset."],
     [-28, "Birthday dinner with friends. They gave me a second-hand Meditations with someone's notes in the margin. Glad all evening.\n\n**Glad of:** the margins."],
     [-30, "Bored at my desk with nothing to say. Scrolled instead of writing, and then felt bad about the scrolling."]
-  ] as const) await call('notes:day:save', day(n), { body: doc(words), reviewed: true })
+  ] as const) await call('notes:day:save', day(n), { base: null, body: doc(words), reviewed: true })
   // The weather those days kept. Some came with a capture made that day (the way a capture keeps "Weather then"); the rest
   // are the person's own pick on the day's page. Written as a person would: nothing here says how a day felt.
   for (const [id, said] of [[duneNotes, '12°C, overcast'], [noFace, '17°C, sunny'], [rick, '13°C, cloudy'], [gilgamesh, '19°C, sunny'], [akkadian, '9°C, light rain'], [wildeCapture, '18°C, clear']] as const)
@@ -2418,7 +2418,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
     when.setDate(when.getDate() - 7 * weeks)
     return `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`
   }
-  await call('period:save', `week:${weekBack(1)}`, {
+  await call('period:save', `week:${weekBack(1)}`, { base: null,
     fields: { theme: 'Myths and monsters', summary: 'Frankenstein for the club, the Prometheus question answered, the drawings room.', projects: 'Book club, the Greek myth deck', people: 'Sam, Mary Shelley' },
     body: doc(`Closed ${link(prometheusQ, 'the Prometheus question', 'question')} and wrote ${link(creatureReads, "The creature's three books", 'article')}.`)
   })

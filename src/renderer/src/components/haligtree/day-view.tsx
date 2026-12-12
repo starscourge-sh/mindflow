@@ -14,7 +14,7 @@ import { unloaded, useLive, haligtree, type DaySession, type Pin, type Settings,
 import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { useKept } from '@/lib/nav'
-import { showIn } from '@/lib/same-words'
+import { useSameWords } from '@/lib/same-words'
 import { FoldItem, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -104,21 +104,15 @@ export function DayView({ onOpen, start, onScale, onView }: {
   // The quiet room: these words over the whole window (⇧⌘↵, Esc leaves); "Speak" comes into it to speak instead.
   const room = useWritingRoom(writer)
   useWritingSound(writer, day === today || room.on, room.on)
-  // Written elsewhere while open (the Feed's "Use this", a Blurt, the other
-  // window): with nothing of yours waiting to save, the page shows it at once.
-  // `known` is the stored words this editor last matched, `sent` its own words then.
-  const known = useRef<{ body: string; sent: string } | null>(null)
+  // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
+  // day open in the other window or pane is never written over; written elsewhere while open (the Feed's "Use this",
+  // a Blurt, the other window), with nothing of yours waiting to save, the page shows it at once.
+  const words = useSameWords('day', data?.day === day ? day : undefined, restored?.day === day ? restored.body : data?.body ?? null,
+    (at, typed, wordsBase) => notes.saveDay(at, { words: typed, wordsBase }))
   const ready = (editor: Editor): void => {
-    known.current = { body: JSON.stringify(data?.body ?? null), sent: JSON.stringify(editor.getJSON()) }
+    words.ready(editor)
     setWriter(editor)
   }
-  useEffect(() => {
-    if (!writer || writer.isDestroyed || !data || data.day !== day || past || !known.current) return
-    const body = JSON.stringify(data.body ?? null)
-    if (body === known.current.body || JSON.stringify(writer.getJSON()) !== known.current.sent) return
-    showIn(writer, data.body ?? '')
-    known.current = { body, sent: JSON.stringify(writer.getJSON()) }
-  }, [data, writer, day, past])
   const go = (to: string): void => {
     if (to === day) return
     chime('page')
@@ -190,7 +184,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
             // The writer's line is the page's one count: no chip of the editor's own under the words.
             foot={() => null}
             onReady={ready}
-            onChange={(body) => (known.current = { body: JSON.stringify(body), sent: JSON.stringify(body) }, void notes.saveDay(day, { body }))}
+            onChange={(body, editor) => words.save(body, editor)}
           />
           <CaretIn editor={writer} day={day} />
           <LivingCaret editor={writer} />

@@ -10,7 +10,7 @@ import { DROP_LIT, SortableList, SortableRow } from './sortable'
 import type { Stands } from './carry'
 import { Branches } from './branches'
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { showIn } from '@/lib/same-words'
+import { useSameWords } from '@/lib/same-words'
 import { remindersItem } from '@/lib/reminders'
 import { useToday } from '@/lib/use-today'
 import { SnoozedChip } from './everything'
@@ -2444,7 +2444,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               requestAnimationFrame(() => (addRef.current?.focus(), addRef.current?.setSelectionRange(typed.length, typed.length)))
             } }).then((made) => {
               const notes = notesOf(withIt)
-              if (made && !made.existed && notes) void haligtree.saveTask(made.id, { notes })
+              if (made && !made.existed && notes) void haligtree.saveTask(made.id, { notes, notesBase: null })
             })
           }}
         >
@@ -3091,17 +3091,10 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
       chime('tap')
       toast(set.said, set.undo)
     })
-  // Its description written elsewhere while this page is open (a long name moved into it, long-names.ts; the other
-  // window): shown here in place, the caret kept, so this editor's next save builds on it instead of writing over it.
-  // Its own saves come back the same as they went and are let be.
-  const notesEditor = useRef<Editor | null>(null)
-  const sentNotes = useRef(JSON.stringify(task.notes ?? null))
-  useEffect(() => {
-    const now = JSON.stringify(task.notes ?? null)
-    if (now === sentNotes.current) return
-    sentNotes.current = now
-    if (notesEditor.current && !notesEditor.current.isDestroyed) showIn(notesEditor.current, task.notes ?? { type: 'doc', content: [] })
-  }, [task.notes])
+  // Its description, saved as every editor of writing is (lib/same-words.ts): each save says the words it was made
+  // from, so the same task open in the other window is never written over; written elsewhere while this page is open
+  // (a long name moved into it, long-names.ts; the other window), with nothing of yours waiting, it shows here in place.
+  const words = useSameWords('tasks', task.id, task.notes ?? null, (at, typed, wordsBase) => haligtree.taskWords(at, typed, wordsBase))
   // "Pick a date…" from a task's menu: the Scheduled picker opens, here or as this panel first shows.
   const [dating, setDating] = useState(() => (dateWanted(first.id) ? 1 : 0))
   const settings = useLive(haligtree.settings, null as Settings | null)
@@ -3188,8 +3181,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           placeholder="Add a description: the details, links and steps that do not fit in the name"
           documentId={`task-${task.id}`}
           defaultContent={(task.notes as JSONContent | null) ?? ''}
-          onReady={(editor) => void (notesEditor.current = editor)}
-          onChange={(notes) => ((sentNotes.current = JSON.stringify(notes)), void haligtree.saveTask(task.id, { notes }))}
+          onReady={words.ready}
+          onChange={(notes, editor) => words.save(notes, editor)}
           foot={(editor) => <SessionFooter editor={editor} note={`task-${task.id}`} />}
         />
         {/* Kept while the task is: a change made elsewhere (the other window, an undo) is taken in by the list itself, so

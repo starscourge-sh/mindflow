@@ -293,10 +293,18 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     void haligtree.setSettings({ frog: off ? null : { id: task.id, day: tomorrow } })
     chime(off ? 'off' : 'pin')
   }
-  /** Lines added to the foot of today's page, in one write. */
+  /**
+   * Lines added to the foot of today's page, in one write, over the words just read (src/main/saved-words.ts): if the
+   * page open in the Journal saved in between, the lines go under its words instead, never over them.
+   */
   const addToPage = async (...lines: string[]): Promise<void> => {
-    const now = await notes.day(today)
-    await notes.saveDay(today, { body: lines.reduce<unknown>((body, one) => withLine(body, one), now.body) })
+    let base = (await notes.day(today)).body
+    for (let tries = 0; tries < 3; tries++) {
+      const answer = await notes.saveDay(today, { body: lines.reduce<unknown>((body, one) => withLine(body, one), base), base })
+      if (answer === true) return
+      base = answer.body
+    }
+    toast('Today’s page kept changing elsewhere; the lines were not added', undefined, 'warning')
   }
   const keepLine = async (): Promise<void> => {
     const text = line.trim()

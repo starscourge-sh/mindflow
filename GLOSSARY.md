@@ -356,6 +356,11 @@ The app's own helper: Writing help, typed answers checked by meaning, hints, car
 Code: `needs: 'ai'`, `caps.ai`, `main/understand.ts`, `main/write.ts`, setting `aiStudy`.
 _Avoid_: Apple Intelligence (for what the helper does), the model, the AI
 
+**Changed elsewhere**:
+What a save is told when the words it was made from are no longer the ones kept: the same writing was saved in another window, pane or way first. Your typing is folded in, or kept in the page's history with “Restore”; never written over the newer words.
+Code: `saveWords`, `useSameWords`.
+_Avoid_: conflict (in UI copy), overwritten, lost
+
 **Book**:
 One set of your notes, in its own data folder.
 Code: data folder.

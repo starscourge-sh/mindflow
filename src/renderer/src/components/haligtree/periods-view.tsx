@@ -31,6 +31,7 @@ import { EarlierPages, SERIF, weekSpan } from './issue'
 import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
+import { useSameWords } from '@/lib/same-words'
 import { DayGrid, YearMarks } from './milestones'
 import { ArrowLeft, ArrowRight, BookOpen as BookOpenText } from '@/components/ui/icons'
 import { Flag, History } from 'lucide-react'
@@ -342,6 +343,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   useKept('focus', monday, setMonday, thisWeek, 'step')
   const key = `week:${monday}`
   const page = usePeriod(key)
+  // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
+  // week open in the other window or pane is never written over, and what is written there shows here.
+  const words = useSameWords('period', page ? key : undefined, page?.body ?? null, (at, typed, wordsBase) => haligtree.savePeriod(at, { words: typed, wordsBase }))
   const current = monday === thisWeek
   const go = (by: -1 | 1 | 0): void => {
     const to = by === 0 ? thisWeek : addDays(monday, by * 7)
@@ -439,7 +443,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               // A journal's page, as the Day page is: no line numbers (the owner, 12 Dec: three numbers, 1 1 2, for one line; with “Relative” they count out from the caret).
               lineNumbers={false}
               autofocus={false}
-              onChange={(body) => void haligtree.savePeriod(key, { body })}
+              onReady={words.ready}
+              onChange={(body, editor) => words.save(body, editor)}
             />
             </div>
         </div>}

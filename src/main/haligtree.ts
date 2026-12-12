@@ -56,7 +56,8 @@ import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, thingsIn, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
-import { keptTagged, textOf, wordsOf } from './kept-words'
+import { keptTagged, textOf, wordsOf, type SavedWords } from './kept-words'
+import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
 import { LEARN_DECK, LEARN_EARLIER, LEARN_TAG } from './learn-deck'
 import { EXAMPLE_DECK, EXAMPLE_TAG, FORGETTING_CURVE } from './example-deck'
@@ -4950,7 +4951,7 @@ export function registerHaligtree(): void {
     if (kids.length) moved.kids = kids
     return moved
   }
-  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; goal?: string | null; sitesThrough?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null; kids?: { id: string; due: string | null }[] }) => {
+  const saveTaskOne = (id: string, patch: { stepOf?: string | null; allDay?: number; title?: string; until?: string | null; notes?: unknown; notesBase?: unknown; due?: string | null; recurrence?: string | null; status?: string; waitingOn?: string | null; subtasks?: unknown; estimate?: number | null; sortOrder?: number | null; important?: number; deadline?: string | null; deadlineTimed?: number; blocker?: string | null; blockedBy?: string | null; reschedules?: number; notify?: string | null; priority?: number; plan?: string | null; notifiedAt?: string | null; completedAt?: string | null; snoozedUntil?: string | null; getReady?: number | null; rollovers?: number; skips?: number; spanEnd?: string | null; touched?: string | null; goal?: string | null; sitesThrough?: string | null; link?: string | null; linkTitle?: string | null; linkIcon?: string | null; kids?: { id: string; due: string | null }[] }) => {
     // What a move changes on its own (the reschedule count, whether it was told
     // about), given back so its undo can put both back exactly.
     const before = db.prepare('select reschedules, notified_at as notifiedAt from tasks where id = ?').get(id) as ({ reschedules: number; notifiedAt: string | null } & Moved) | undefined
@@ -5028,7 +5029,8 @@ export function registerHaligtree(): void {
     if (patch.waitingOn) db.prepare('update tasks set due_at = ?, all_day = 1 where id = ? and due_at is null').run(dayjs().add(3, 'day').hour(9).startOf('hour').toISOString(), id)
     // Steps given (a pasted list's indented lines, a sorted-out list): added under it as light subtasks.
     if (patch.subtasks !== undefined) lightKids(id, patch.subtasks)
-    if (patch.notes !== undefined) db.prepare('update tasks set notes = ? where id = ?').run(JSON.stringify(patch.notes), id)
+    // Its description only over the words it was made from (saved-words.ts): never over words written since.
+    if (patch.notes !== undefined) saveWords(db, PLACES.tasks, id, { body: patch.notes, base: patch.notesBase }, (text) => void db.prepare('update tasks set notes = ? where id = ?').run(text, id))
     if (patch.due !== undefined) {
       // Pushed later is a reschedule, counted: after three the task asks to be
       // made smaller or dropped. A new time is also a new moment to be told about.
@@ -5048,6 +5050,10 @@ export function registerHaligtree(): void {
     return write(before ?? true)
   }
   handle('task:save', saveTaskOne)
+  // A task's description, from its editor (lib/same-words.ts): written only over the words it was made from, else
+  // answered with what is there now (saved-words.ts), as a note's editor is.
+  handle('task:words', (id: string, patch: SavedWords) =>
+    write(saveWords(db, PLACES.tasks, String(id), patch, (text) => void db.prepare('update tasks set notes = ? where id = ?').run(text, String(id))), undefined))
   // One light subtask written under a task (its page's Subtasks, Today's "Add a step"): its id, for the Undo.
   handle('task:light', (parent: string, text: string) => write(lightKids(String(parent), [{ text: String(text), done: false }])[0] ?? null))
   // Tasks named by a link whose page has not been asked yet (lib/task-links.ts asks, with the app's link preview).

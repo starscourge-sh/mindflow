@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 import { toast, whyFailed } from '@/components/haligtree/ui'
-import { notes, type NoteTable } from '@/lib/notes'
+import { notes, type WordsTable } from '@/lib/notes'
 import { forget } from '@/lib/early-read'
 import { toMarkdown } from '@/lib/export'
 import { writeOwedCopies } from '@/lib/owed-copies'
@@ -152,7 +152,9 @@ export function useWhole(id: string | undefined, reread: ((id: string) => void) 
 }
 
 /**
- * One note's editor saving without ever writing over someone else's words.
+ * One editor saving without ever writing over someone else's words: a note's, a day's page, a week's or month's, a
+ * task's description (`table`, src/main/saved-words.ts). Every editor of writing saves through this, and follows
+ * changes made elsewhere through it: the one way (docs/adr/0008-every-save-says-what-it-last-saw.md).
  *
  * Each save says which body it was made from; the main process writes it
  * only if that is still what is stored. When it is not (the note open in the
@@ -166,7 +168,7 @@ export function useWhole(id: string | undefined, reread: ((id: string) => void) 
  * the book put in whole (two notes joined, and that taken back: Change `whole`). Patched into this editor instead,
  * a join of two 135,000-word notes held the window for 38 s (16 Nov). Without it, those are patched in as any change is.
  */
-export function useSameWords(table: NoteTable, id: string | undefined, loaded: unknown, /** `words` and `base` as they are kept (`encoder` above); `markdown` is a capture's copy, when it goes with its words. */ send: (id: string, words: Uint8Array, base: Uint8Array, markdown?: string) => Promise<Answer>, reread?: (id: string) => void): {
+export function useSameWords(table: WordsTable, id: string | undefined, loaded: unknown, /** `words` and `base` as they are kept (`encoder` above); `markdown` is a capture's copy, when it goes with its words. */ send: (id: string, words: Uint8Array, base: Uint8Array, markdown?: string) => Promise<Answer>, reread?: (id: string) => void): {
   ready: (editor: Editor) => void
   save: (body: JSONContent, editor?: Editor) => void
 } {
@@ -282,8 +284,8 @@ export function useSameWords(table: NoteTable, id: string | undefined, loaded: u
     }
     // Shown at once, before anything more is typed over the old words.
     show(note, theirs)
-    const version = await notes.keep(note.id, mine)
-    toast('This note changed elsewhere; your words are saved in its history', undefined, 'warning', {
+    const version = await notes.keep(table, note.id, mine)
+    toast(`${table === 'day' || table === 'period' ? 'This page' : table === 'tasks' ? 'This description' : 'This note'} changed elsewhere; your words are saved in its history`, undefined, 'warning', {
       label: 'Restore',
       key: 'R',
       run: () => void notes.restore(table, note.id, version)

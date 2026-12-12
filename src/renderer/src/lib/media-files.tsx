@@ -95,7 +95,7 @@ const HOLDS_FILES = (type: string): boolean => !['task', 'event', 'pdf', 'web', 
 const bodyOf = async (type: string, id: string): Promise<unknown> =>
   type === 'capture' ? (await window.api.captures.get(id))?.body : type === 'day' ? (await notes.day(id)).body : (await haligtree.item(id))?.body
 const writeBody = (type: string, id: string, body: unknown, base: unknown): Promise<unknown> =>
-  type === 'capture' ? window.api.captures.save(id, { body, base } as never) : type === 'day' ? notes.saveDay(id, { body }) : haligtree.saveItem(id, { body, base } as never)
+  type === 'capture' ? window.api.captures.save(id, { body, base } as never) : type === 'day' ? notes.saveDay(id, { body, base }) : haligtree.saveItem(id, { body, base } as never)
 
 /** A note's name, to say where something went. */
 export async function noteTitle(type: string, id: string): Promise<string> {
