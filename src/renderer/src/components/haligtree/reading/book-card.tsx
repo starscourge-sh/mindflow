@@ -7,8 +7,11 @@ import { BookMenuContext, openBook, type Shelved } from './use-reading'
 /** The word after a card's author: what is new about the book, or how far you are. */
 function Tail({ one }: { one: Shelved }): React.JSX.Element | null {
   if (one.status === 'finished') return <span>Finished</span>
-  if (one.fresh) return <span className="reading-new" data-reading-new>NEW</span>
-  if (one.percent !== null) return <span className="tabular-nums">{one.percent}%</span>
+  // A book on the Want to Read list is unopened by its nature: NEW on every one of them was a stamp on every card of
+  // Home's row. NEW is for what came in and has no place yet.
+  if (one.fresh && one.status !== 'want') return <span className="reading-new" data-reading-new>NEW</span>
+  // A place on the first page is no progress to speak of: "0%" under every unread book said nothing.
+  if (one.percent) return <span className="tabular-nums">{one.percent}%</span>
   return null
 }
 

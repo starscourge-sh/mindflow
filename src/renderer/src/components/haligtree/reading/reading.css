@@ -28,12 +28,22 @@
 .reading-column {
   padding: 0.75rem 1.25rem 6rem;
 }
+/* Both edges are the line's: the right edge too, so "Show all", the plank and the covers end where “Add” ends, never at the
+   window's edge with the left one at the column's. A book's panel slides into the room at the right, and the covers keep
+   their place while it fits there; the room it takes past that is given up as it opens, gliding with it. */
 html:is([data-width='page'], [data-width='wide']) .reading-column,
 [data-pane]:is([data-width='page'], [data-width='wide']) .reading-column {
   padding-left: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
+  padding-right: calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem);
+  transition: padding-right 220ms var(--mf-ease);
+}
+html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column,
+[data-pane]:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-panel-slot) .reading-column {
+  padding-right: max(1.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem - 20rem));
 }
 [data-pane][data-width='full'] .reading-column {
   padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 /* Browse is a stage, not a list: it fills the side's height (a plain column is as tall as its rows, which left the stage none). */
 .reading-column:has([data-browsing]) {
@@ -57,6 +67,10 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   border-left: 1px solid var(--tt-border-color);
   background-color: var(--background);
 }
+.reading-panel-cover {
+  width: 10.5rem;
+  margin: 0.75rem auto 0;
+}
 .reading-panel-scroll {
   flex: 1;
   min-height: 0;
@@ -72,7 +86,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
     inset: 0 0 0 auto;
     z-index: 2;
     max-width: 100%;
-    box-shadow: -12px 0 24px -16px color-mix(in oklab, var(--foreground) 40%, transparent);
+    box-shadow: -12px 0 24px -16px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent);
   }
 }
 
@@ -85,7 +99,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   container-type: inline-size;
   border-radius: calc(var(--radius) * 0.2);
   background-color: color-mix(in oklab, var(--foreground) 7%, var(--background));
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 8px 16px -10px color-mix(in oklab, var(--foreground) 38%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 8px 16px -10px color-mix(in oklab, var(--mf-shadow-ink) 38%, transparent);
   transition: transform 220ms var(--mf-ease), box-shadow 220ms var(--mf-ease);
 }
 .reading-cover img {
@@ -102,8 +116,8 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   width: 9%;
   pointer-events: none;
   background: linear-gradient(90deg,
-    color-mix(in oklab, var(--foreground) 24%, transparent) 0,
-    color-mix(in oklab, var(--foreground) 6%, transparent) 38%,
+    color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent) 0,
+    color-mix(in oklab, var(--mf-shadow-ink) 6%, transparent) 38%,
     color-mix(in oklab, var(--background) 38%, transparent) 46%,
     transparent 100%);
 }
@@ -166,36 +180,38 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 .reading-card:focus-visible, .reading-hero-cover:focus-visible { outline: none; }
 .reading-card:is(:hover, :focus-visible) .reading-cover {
   transform: translateY(-2px);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 14px 22px -10px color-mix(in oklab, var(--foreground) 44%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 14px 22px -10px color-mix(in oklab, var(--mf-shadow-ink) 44%, transparent);
 }
 .reading-card[aria-pressed='true'] .reading-cover {
   transform: translateY(-5px);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 24%, transparent), 0 18px 26px -10px color-mix(in oklab, var(--foreground) 52%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 18px 26px -10px color-mix(in oklab, var(--mf-shadow-ink) 52%, transparent);
 }
+/* A title is read whole: up to two lines, set in the book's serif, and every card keeps two lines' room so a row's
+   names and authors stand on one line across. Chosen, nothing about the words changes (a bolder name rewrapped it):
+   the cover lifts and a dot stands in the gap before the name. */
 .reading-card-name {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
+  position: relative;
   min-width: 0;
-  font-size: var(--text-control);
-  line-height: var(--text-control--line-height);
+  font-family: var(--mf-display);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   font-weight: 500;
 }
 .reading-card-name > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.reading-card[aria-pressed='true'] .reading-card-name {
-  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .reading-dot {
-  flex: none;
+  position: absolute;
+  top: calc(var(--text-body--line-height) / 2 - 0.21875rem);
+  left: -0.8125rem;
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: 9999px;
   background-color: var(--tt-brand-color-500);
-  align-self: center;
   animation: reading-dot-in 180ms var(--mf-ease) both;
 }
 @keyframes reading-dot-in {
@@ -228,8 +244,8 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 /* The grid of covers. The Home rows draw one line of it and no more (the page counts how many fit): the rest are one press away on All. */
 .reading-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-  gap: 1.75rem 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 1.75rem 1.5rem;
   min-width: 0;
   padding-top: 0.5rem;
 }
@@ -249,7 +265,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   transition: transform 260ms var(--mf-ease);
 }
 .reading-hero-cover .reading-cover {
-  box-shadow: 0 2px 3px color-mix(in oklab, var(--foreground) 26%, transparent), 0 22px 30px -14px color-mix(in oklab, var(--foreground) 50%, transparent);
+  box-shadow: 0 2px 3px color-mix(in oklab, var(--mf-shadow-ink) 26%, transparent), 0 22px 30px -14px color-mix(in oklab, var(--mf-shadow-ink) 50%, transparent);
 }
 .reading-hero-cover:is(:hover, :focus-visible) {
   transform: rotate(0deg) translateY(-4px);
@@ -291,24 +307,6 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   gap: 0.25rem 0.875rem;
   margin-top: 1.25rem;
 }
-/* The shelf in small at the hero's right, on a wide page only; below that the other books in hand are a row of covers under it. */
-.reading-hero-side {
-  display: none;
-}
-@container reading (min-width: 64rem) {
-  .reading-hero {
-    grid-template-columns: minmax(8.5rem, 12.5rem) minmax(0, 1fr) auto;
-  }
-  .reading-hero-side {
-    display: block;
-    align-self: center;
-    min-width: 0;
-    max-width: 18rem;
-  }
-  .reading-also {
-    display: none;
-  }
-}
 @container reading (max-width: 36rem) {
   .reading-hero {
     grid-template-columns: 1fr;
@@ -318,47 +316,15 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   }
 }
 
-/* The filter list inside All: the sidebar's way of choosing, kept in the page. */
+/* All: one row of chips over the covers (the Shelf tab's own row), never a second sidebar beside the app's. */
 .reading-all {
   display: flex;
-  align-items: flex-start;
-  gap: 2.25rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.25rem;
 }
 .reading-filter {
-  position: sticky;
-  top: 0.75rem;
-  display: flex;
-  flex: none;
-  width: 11.5rem;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-@container reading (max-width: 46rem) {
-  /* Stretch, not start: a column that starts its items gives each its own content's width, and one long row of filters then sets the width of the covers. */
-  .reading-all {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 1rem;
-  }
-  /* One row that scrolls along: the five ways to look, then the collections as more of the same. */
-  .reading-filter {
-    position: static;
-    width: auto;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.25rem;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-    scrollbar-width: none;
-  }
-  .reading-filter::-webkit-scrollbar { display: none; }
-  .reading-filter > *, .reading-filter [data-reading-filter] { flex: none; width: auto !important; }
-  .reading-filter [data-reading-filter] { padding-inline: 0.75rem; }
-  .reading-filter [data-reading-fold] { display: none; }
-  .reading-filter [data-reading-collections-head] { margin-top: 0 !important; padding: 0; }
-  .reading-filter > .overflow-hidden, .reading-filter .reading-collections-list { display: contents; }
-  .reading-filter .reading-collections-list > svg { display: none; }
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

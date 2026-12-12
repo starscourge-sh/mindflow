@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { heroOpen } from '@/lib/hero'
 import { pageParts } from '@/components/pdf/pdf-labels'
@@ -6,11 +6,8 @@ import { ProgressBar } from '../progress-bar'
 import { SectionHead, Tip } from '../ui'
 import { RowMenu } from '../row-menu'
 import { num } from '../../../../../main/dates'
-import { usePdfCover } from '@/components/pdf/pdf-cover'
 import { BookCard, useAcross } from './book-card'
 import { BookCover } from './cover'
-import { Plank, PLANK } from './shelf-tab'
-import { ReadingSpine, spineLabel } from './spine'
 import { BookMenuContext, dayWord, openBook, placeOf, type Shelved } from './use-reading'
 
 /** One line of covers: as many as fit across, no more. The rest are one press away on All. */
@@ -23,48 +20,12 @@ function Row({ list, picked, onPick }: { list: Shelved[]; picked: string | null;
   )
 }
 
-/** The height of the spines that stand at the hero's right: a little under the shelf's own. */
-const SIDE_HIGH = 150
-
-/** One spine standing at the hero's right: a press picks it, its right click is the book's one menu. */
-function SideSpine({ one, lit, onPick, onHover }: { one: Shelved; lit: boolean; onPick: (one: Shelved) => void; onHover: (src: string | null) => void }): React.JSX.Element {
-  const cover = usePdfCover(one.book.src, one.book.name)
-  const menu = useContext(BookMenuContext)
-  return (
-    <RowMenu items={() => menu(one.book, { details: () => onPick(one) })}>
-      <button type="button" data-reading-side-book={one.book.src} aria-label={spineLabel(one.title, one.book.author, one.entry.year)} className="flex-none cursor-pointer appearance-none border-0 bg-transparent p-0 outline-none"
-        onClick={() => onPick(one)} onPointerEnter={() => onHover(one.book.src)} onPointerLeave={() => onHover(null)}>
-        <ReadingSpine title={one.title} author={one.book.author} year={one.entry.year} pages={one.book.pages} cover={cover?.image ?? null} spine={one.entry.spine} height={SIDE_HIGH} state={lit ? 'hover' : 'resting'} />
-      </button>
-    </RowMenu>
-  )
-}
-
-/**
- * What sits beside the book in hand on a wide page: the other books in hand, as spines on a short plank, so the hero's right side is the shelf in small. A narrow page shows them as a row of covers below instead.
- */
-function HeroSide({ list, onPick }: { list: Shelved[]; onPick: (one: Shelved) => void }): React.JSX.Element | null {
-  const [hover, setHover] = useState<string | null>(null)
-  if (!list.length) return null
-  return (
-    <div data-reading-hero-side className="reading-hero-side">
-      <p className="reading-kicker mb-3">Also in hand</p>
-      <div className="relative" style={{ paddingBottom: PLANK + 6 }}>
-        <div className="relative flex items-end gap-[3px]" style={{ height: SIDE_HIGH }}>
-          {list.slice(0, 4).map((one) => <SideSpine key={one.book.src} one={one} lit={hover === one.book.src} onPick={onPick} onHover={setHover} />)}
-        </div>
-        <div className="absolute inset-x-0" style={{ bottom: 6, height: PLANK }}><Plank /></div>
-      </div>
-    </div>
-  )
-}
-
 /**
  * The book in hand, the one loud thing on a calm page: its cover a degree and a half off true, its name large, and the
  * number you are at as the hero ("212" then "of 340 pages, finish by 9 Jan"). Set outside any island; it is a page of its
  * own, not a row. With nothing in hand it offers the next book you meant to read.
  */
-function InHand({ one, inHand, onPick, side }: { one: Shelved; inHand: boolean; onPick: (one: Shelved) => void; side: React.ReactNode }): React.JSX.Element {
+function InHand({ one, inHand, onPick }: { one: Shelved; inHand: boolean; onPick: (one: Shelved) => void }): React.JSX.Element {
   const { book } = one
   const at = placeOf(one)
   const open = useRef<HTMLButtonElement>(null)
@@ -102,7 +63,6 @@ function InHand({ one, inHand, onPick, side }: { one: Shelved; inHand: boolean; 
           <Button variant="ghost" className="cursor-pointer" onClick={() => onPick(one)}>Details</Button>
         </div>
       </div>
-      {side}
     </section>
   )
 }
@@ -118,9 +78,9 @@ export function HomeTab({ books, picked, onPick, onAll }: { books: Shelved[]; pi
   const waiting = hand ? want : want.slice(1)
   return (
     <div data-reading-home className="flex flex-col gap-10">
-      {lead ? <InHand one={lead} inHand={!!hand} onPick={onPick} side={<HeroSide list={also} onPick={onPick} />} /> : null}
+      {lead ? <InHand one={lead} inHand={!!hand} onPick={onPick} /> : null}
       {also.length ? (
-        <section data-reading-section="also" className="reading-also">
+        <section data-reading-section="also">
           <SectionHead title="Also in hand" size="sm" />
           <Row list={also} picked={picked} onPick={onPick} />
         </section>

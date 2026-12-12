@@ -55,13 +55,13 @@ try {
   await shot('all')
 
   // 3. An everyday reader: the filter list narrows the covers; a press picks a book and its panel opens beside the grid.
-  await h.locator('[data-reading-filter="all"]').click()
+  await h.locator('[data-reading-filters] [data-chip="all"]').click()
   const everything = await h.locator('[data-reading-book]').count()
-  await h.locator('[data-reading-filter="pdfs"]').click()
+  await h.locator('[data-reading-filters] [data-chip="pdfs"]').click()
   await wait(500)
   const pdfs = await h.locator('[data-reading-book]').count()
   check('the PDFs filter never shows more than All', pdfs <= everything, `${pdfs} of ${everything}`)
-  await h.locator('[data-reading-filter="all"]').click()
+  await h.locator('[data-reading-filters] [data-chip="all"]').click()
   await wait(500)
   const first = h.locator('[data-reading-book]').first()
   const src = await first.getAttribute('data-reading-book')
