@@ -413,6 +413,16 @@ export function BlockMenu({
     return false
   })()
 
+  /**
+   * A colour picked: on the block, and the menu closed, as every other row closes it. The swatches are plain buttons, not
+   * menu rows, so nothing of the menu's own closed it after one: it went away on a quote, and stayed open on a heading,
+   * a line, a list item, a task and a callout (together-actions, 12 Dec).
+   */
+  const paint = (color: Parameters<typeof editor.commands.setBlockColor>[0]): void => {
+    at(() => editor.commands.setBlockColor(color))
+    onOpenChange(false)
+  }
+
   /** A copy of the block, right after it. */
   const duplicate = () => {
     if (many) return void (duplicatePicked(editor.view), editor.commands.focus())
@@ -640,8 +650,11 @@ export function BlockMenu({
           // What it ran asks for words ("Edit formula…", "Edit link"): that field keeps the keys (quietClose hands it the focus).
           // The editor's focus lands a frame later, so asked for here it took the keys back from the field.
           if (document.querySelector("[data-ask], [data-name-in-place], [data-sure], [data-link-editor]")) return
-          // Closed without an action (Escape, a click away): back to the note.
-          if (!document.activeElement || document.activeElement === document.body) editor.commands.focus()
+          // Closed without an action (Escape, a click away): back to the note. On Escape the keys are still on the menu's
+          // own search field as it goes, so that counts as nowhere: left there, they went nowhere once it was gone, and
+          // ⌫ on the block the grip had picked did nothing (together-actions, 12 Dec).
+          const at = document.activeElement
+          if (!at || at === document.body || at.closest(".tiptap-block-menu")) editor.commands.focus()
         }}
       >
         <input
@@ -814,7 +827,7 @@ export function BlockMenu({
                   type="button"
                   data-color={color}
                   title={`${color} text`}
-                  onClick={() => at(() => editor.commands.setBlockColor({ text: color }))}
+                  onClick={() => paint({ text: color })}
                 >
                   A
                 </button>
@@ -826,19 +839,13 @@ export function BlockMenu({
                   type="button"
                   data-background={color}
                   title={`${color} background`}
-                  onClick={() =>
-                    at(() => editor.commands.setBlockColor({ background: color }))
-                  }
+                  onClick={() => paint({ background: color })}
                 />
               ))}
               <button
                 type="button"
                 className="tiptap-block-colors-clear"
-                onClick={() =>
-                  at(() =>
-                    editor.commands.setBlockColor({ background: null, text: null })
-                  )
-                }
+                onClick={() => paint({ background: null, text: null })}
               >
                 Clear
               </button>

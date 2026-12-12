@@ -139,11 +139,22 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
     return 0
   }
   const made: { id: string; existed: boolean; text: string }[] = []
+  // In the note's order, each task then its subtasks: what the lines are linked to, one after another.
+  const linking: { id: string; text: string }[] = []
   for (const task of todo) {
     const one = await haligtree.addTask(task.text, origin ?? undefined)
-    if (!one.existed && task.steps.length) await haligtree.saveTask(one.id, { subtasks: task.steps })
     // Matched to its line by the line's own words, colon and all.
     made.push({ id: one.id, existed: one.existed, text: task.line.text })
+    linking.push({ id: one.id, text: task.line.text })
+    if (one.existed) continue
+    // Each subtask by itself, so its line can be linked to it as the task's is: given all at once they came back
+    // without ids, and their lines stayed apart from them (ticking or deleting one did nothing to the other).
+    for (const step of task.steps) {
+      const kid = await haligtree.lightTask(one.id, step.text)
+      if (!kid) continue
+      if (step.done) await haligtree.doneTask(kid)
+      linking.push({ id: kid, text: step.text })
+    }
   }
   const steps = todo.reduce((sum, task) => sum + task.steps.length, 0)
   const before = editor.state.doc
@@ -171,7 +182,7 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
     tr.doc.nodesBetween(tr.mapping.map(from, -1), tr.mapping.map(to, 1), (node, pos) => {
       if (node.type.name !== 'taskItem' || node.attrs.taskId) return true
       const text = node.firstChild?.textContent.trim()
-      const match = made[at]
+      const match = linking[at]
       if (match && text === match.text) {
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, taskId: match.id })
         at += 1
@@ -193,7 +204,11 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
   chime(made.length === 1 ? 'noted' : 'promote')
   // Counts only, so a private note's words never show in the notice.
   toast(`${takeOut ? (made.length === 1 ? 'Made a task' : `Made ${num(made.length)} tasks`) : made.length === 1 ? 'A task, linked to its line' : `${num(made.length)} tasks, linked to their lines`}${steps ? `, with ${plural(steps, 'subtask')}` : ''}${joined ? `. ${num(joined)} joined ${joined === 1 ? 'a task' : 'tasks'} already there` : ''}`, () => {
-    void Promise.all(made.map((one) => haligtree.unmakeTask(one.id, one.existed, origin ? [origin] : [], [])))
+    void Promise.all([
+      ...made.map((one) => haligtree.unmakeTask(one.id, one.existed, origin ? [origin] : [], [])),
+      // The subtasks made with them go too, never left under a task that is gone.
+      ...linking.filter((one) => !made.some((task) => task.id === one.id)).map((one) => haligtree.unmakeTask(one.id, false, [], [])),
+    ])
     // Nothing written since: the note goes back exactly. Otherwise the lines keep their words and lose their links.
     if (editor.isDestroyed) return
     if (editor.state.doc.eq(after)) editor.commands.undo()
@@ -203,7 +218,7 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
       return true
     })
     else editor.commands.command(({ tr }) => {
-      for (const [id, item] of linkedItems(tr.doc)) if (made.some((one) => one.id === id)) tr.setNodeMarkup(item.pos, undefined, { ...tr.doc.nodeAt(item.pos)!.attrs, taskId: null })
+      for (const [id, item] of linkedItems(tr.doc)) if (linking.some((one) => one.id === id)) tr.setNodeMarkup(item.pos, undefined, { ...tr.doc.nodeAt(item.pos)!.attrs, taskId: null })
       return true
     })
   }, 'success', made.length === 1 ? { label: 'Open', key: 'O', run: () => window.api.openInHome('task', made[0].id) } : undefined)

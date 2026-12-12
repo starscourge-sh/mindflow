@@ -100,7 +100,10 @@ try {
   await slash('embed a note'); await type('Why Rome'); await wait(700); await h.keyboard.press('Enter'); await wait(800)
   made = await outline()
   log('researcher', 'embed a note', made)
-  check('researcher: a note embedded by name', made.some((one) => /embed/i.test(one)), JSON.stringify(made))
+  // The page of that name, not a second, empty note made under it: pages were left out of the list (12 Dec), so ↵ made
+  // "Why Rome", and "Move to…" further down sent its line there instead of to "Why Rome fell".
+  const shown = await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'noteEmbed')?.attrs ?? null, sel)
+  check('researcher: a page embedded by its name is that page, not a new note of the same name', made.some((one) => /embed/i.test(one)) && String(shown?.id).endsWith(target), JSON.stringify({ made, shown, target }))
   await h.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), sel)
   await slash('table'); await type('Source'); await h.keyboard.press('Tab'); await type('Year'); await h.keyboard.press('Tab'); await type('Trust')
   await slash2Safe()

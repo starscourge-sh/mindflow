@@ -498,6 +498,14 @@ export function embedNote(editor: Editor): void {
 }
 
 /**
+ * A row "Embed a note" can show whole: a note (its bare id) or a page, gem or question (`article:`, `nugget:`,
+ * `question:` and its id). Not a person, a character, a tag, a task, a PDF or a web page: none has words of its own to
+ * show. Pages were once left out with them (every id holding a colon), so a page's name found nothing and ↵ made a
+ * second, empty note of the same name.
+ */
+const hasPage = (one: NoteSuggestion): boolean => /^((article|nugget|question):)?[^:]+$/.test(one.id ?? "")
+
+/**
  * The note an editor is showing never offers itself: by its documentId,
  * `capture-<id>`, `item-<id>`, `task-<id>`, or `embed-<link>-<n>` for a note shown inside another.
  */
@@ -773,7 +781,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
      */
     const partsOf = async (query: string): Promise<NoteSuggestion[]> => {
       const [name, part] = [query.slice(0, query.indexOf("#")).trim(), query.slice(query.indexOf("#") + 1).trim().toLowerCase()]
-      const note = notItself(editor, (await findNotes(name)).filter((one) => one.id && !one.id.includes(":")))[0]
+      const note = notItself(editor, (await findNotes(name)).filter(hasPage))[0]
       if (!note) return []
       const lines = (await linkKinds.lines?.(note.id).catch(() => [])) ?? []
       const rows = lines
@@ -916,7 +924,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
                 if (query.includes("#")) return partsOf(query)
                 const name = query.trim()
                 // Notes only: a person, a tag or a task has no page to show.
-                const found = notItself(editor, (await findNotes(name)).filter((one) => one.id && !one.id.includes(":"))).slice(0, 12)
+                const found = notItself(editor, (await findNotes(name)).filter(hasPage)).slice(0, 12)
                 const rows: NoteSuggestion[] = [...found]
                 if (name && !found.some((one) => one.label.trim().toLowerCase() === name.toLowerCase())) rows.push({ id: "", label: name, make: true })
                 return rows
