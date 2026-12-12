@@ -5,6 +5,10 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 12 Dec (the owner's words)
+
+1. "why does the scroll bug still happen? if i scroll up on the page, the content snaps up" (two pictures: Tasks › Today, the task "hyperbolic chamber" open, Vim on; after one push of the wheel "Subtasks" stood about two lines higher, with no glide). **Done 12 Dec (helper h5)**: the first push of the wheel gave the task's words column the room kept under a page for "New" (home.tsx `roomOnWheel`), though "New" floats over the details beside it, and the column fills its height by growing the description, so the room came out of that and everything under it jumped up 59.5px (owner's book copy, 1500 x 770: "Subtasks" 652.1 → 592.6 in one 50 ms frame). The fix of 11 Dec (d38b77dfe) had kept the note's own scroller out of that room and missed this column. Now the wheel gives the room only to a box "New" floats over, as a scroll already did, and never to a page that fills its box by growing one of its parts (such a page keeps its room from its first frame). Probe: tasks-tabs-walk, the step "a Vim user wheeling over an open task".
+
 ## 11 Dec, afternoon (the owner's words; the owner: "take the wheel and stop lying to me")
 
 1. "begin work on the apple books inspired reader page" (with nine pictures); "dont gloss, and reference the ui references folder too / it must feel as premium and well thought out and playfull as the best parts of haligtree and in general too". The page is "Books". Plan: docs/product/reader-plan.md. **In progress 11 Dec**: three helpers (the data, the page with Home and All, the spine shelf); nothing merged yet. **Step 4 done 11 Dec** (PDFs and EPUBs leave Files, on branch worktree-agent-a51a72b19c1995f31, not yet merged): Files keeps pictures, videos, recordings and documents (a new Documents tab); no Books link is left in Files; search, “Show details”, Recent and the add notices all send a book to the Books page; the old Library panel is deleted.

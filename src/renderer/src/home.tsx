@@ -242,7 +242,15 @@ const roomOnWheel = (event: React.WheelEvent): void => {
     // A page's own scroller reaches down under the button; a table's or a code block's sideways scroll does not.
     const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
     const own = box.getBoundingClientRect()
-    if (fab && own.bottom >= fab.top && own.height >= innerHeight / 3) return markRoom(box)
+    // Only a box "New" floats over, as on a scroll (roomForNew): an open task's words stand beside its details, "New"
+    // over the details, and their column was given the room all the same.
+    if (!fab || own.bottom < fab.top || own.right < fab.left || own.height < innerHeight / 3) continue
+    // A page that fills its box by growing one of its parts (a task's words, standing its subtasks at the foot) would
+    // give that part's room to the spacer: everything under it jumped up 60px at the first push of the wheel, with no
+    // glide (the owner, 12 Dec: "if i scroll up on the page, the content snaps up"). Such a page keeps its room from
+    // its first frame (main.css, [data-open] > [data-grow]), never one met on a wheel.
+    if (box.scrollHeight <= box.clientHeight + 1 && [...box.children].some((one) => parseFloat(getComputedStyle(one).flexGrow) > 0)) return
+    return markRoom(box)
   }
 }
 
