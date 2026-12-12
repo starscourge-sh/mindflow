@@ -24,7 +24,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { DayBanner } from './scenery'
 import { DayBrief } from './day-brief'
 import { DayEvents } from './calendar-events'
-import { LivingCaret, PageCap, WriterLine, useWritingQuiet } from './day-writing'
+import { LivingCaret, PageCap, WriterLine, dayCaption, useWritingQuiet } from './day-writing'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { RoomFirst, RoomFoot, SpeakFoot, useWritingRoom } from './writing-room'
 import { Proofread } from './proofread'
@@ -87,6 +87,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
   const lengths = useMemo(() => new Map(tasks.map((one) => [one.id, one.estimate])), [tasks])
   const data = read?.day === day ? read : null
   const today = dayOf()
+  // The caption for the hour the page opened in: it never changes under your words.
+  const caption = useMemo(() => dayCaption(), [day])
   // A day still to come: what is planned for it, not what it held.
   const ahead = day > today
   // The row a thought is being written under: one at a time, by its section,
@@ -165,8 +167,8 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <div data-day-write data-caret-room {...room.room} spellCheck={settings?.spellJournal === false ? false : undefined} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
             className="relative mt-3 min-h-24 cursor-text rounded-2xl border bg-foreground/[0.035] px-5 pt-3 pb-2 transition-colors duration-200 hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05] [--mf-padding:0.25rem_0]">
           {room.on && <RoomFirst way={room.way} />}
-          {/* One prompt: the question for the hour that types into the empty page (DayBreath). The still caption over it
-              ("Morning pages: whatever is on your mind.") asked the same thing twice (the owner, 6 Dec). */}
+          {day === today && <p data-day-caption className="mb-1 text-sm text-muted-foreground">{caption}</p>}
+          {/* The caption above, and the question for the hour that types into the empty page (DayBreath). */}
           <HaligtreeEditor
             key={`${day}-${restored?.day === day ? restored.rev : 0}`}
             host={window.api}
