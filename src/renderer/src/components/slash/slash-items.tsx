@@ -11,7 +11,12 @@ import { recordMeeting } from '@/lib/meeting'
 import { talkInto } from '@/components/haligtree/talk'
 import { FileText } from '@/components/ui/icons'
 import { host, said } from '@/lib/host'
-import { ask } from '@/components/haligtree/ui'
+import { ask, refuse } from '@/components/haligtree/ui'
+import { MenuGlyph } from '@/components/ui/menu-icon'
+import { isMac } from '@/lib/tiptap-utils'
+import { fromIphone } from '@/lib/iphone'
+import { marginTarget, startMarginNote } from '@/extensions/margin-notes'
+import { MOVE_TO, MOVES_HEARD, pickRun } from '@/extensions/picked-blocks'
 import { fitToWidth } from '@/lib/table'
 
 import type { SlashItem } from '@/extensions/slash-command'
@@ -398,6 +403,19 @@ const everyItem: SlashItem[] = [
     when: (editor) => !!editor.extensionManager.extensions.find((one) => one.name === 'stickers'),
     run: (editor) => void editor.chain().focus().openStickerShelf().run()
   },
+  // A note of your own beside this line, in the page's margin: the block menu's "Margin note" and ⌥⌘M (extensions/margin-notes.ts).
+  {
+    title: 'Margin note',
+    group: 'Layout',
+    hint: '⌥⌘M',
+    keywords: ['margin', 'aside', 'annotate', 'annotation', 'gloss', 'side note', 'comment'],
+    icon: <MenuGlyph label="Margin note" />,
+    when: (editor) => editor.isEditable && !!editor.view.dom.closest('.note-pane') && !!marginTarget(editor.state, editor.state.selection.from),
+    run: (editor) => {
+      const target = marginTarget(editor.state, editor.state.selection.from)
+      if (target) startMarginNote(editor, target.pos)
+    }
+  },
   // A caption banner: the line in a bold display hand (extensions/banner.ts).
   {
     title: 'Caption banner',
@@ -407,6 +425,17 @@ const everyItem: SlashItem[] = [
     icon: <TextIcon />,
     when: (editor) => editor.isActive('paragraph'),
     run: (editor) => void editor.chain().focus().toggleBanner().run()
+  },
+  // Mac only (item 68): the iPhone's camera as the Mac offers it (Continuity Camera), the block menu's own line; the
+  // picture lands where the caret is.
+  {
+    title: 'From your iPhone…',
+    group: 'Pictures and media',
+    hint: 'photo or scan',
+    keywords: ['iphone', 'phone', 'camera', 'photo', 'scan', 'document', 'sketch', 'continuity'],
+    icon: <MenuGlyph label="From your iPhone…" />,
+    when: (editor) => editor.isEditable && isMac(),
+    run: (editor) => void fromIphone(editor)
   },
   {
     title: 'File',
@@ -489,6 +518,24 @@ const everyItem: SlashItem[] = [
     // Shown whole and live: edited here, it is edited where it lives.
     when: (editor) => !!editor.schema.nodes.noteEmbed,
     run: (editor) => embedNote(editor)
+  },
+  // The line the caret is in, to the end of another note: the block menu's "Move to…" and ⇧⌘P, by the same picker.
+  // Only where that menu listens (a note with block handles), so it never does nothing.
+  {
+    title: 'Move to…',
+    group: 'Other notes',
+    hint: '⇧⌘P',
+    keywords: ['move', 'send', 'another note', 'relocate', 'cut'],
+    icon: <MenuGlyph label="Move to…" />,
+    when: (editor) => editor.isEditable && MOVES_HEARD.has(editor.view.dom),
+    run: (editor) => {
+      const { $from } = editor.state.selection
+      if ($from.depth < 1) return
+      const pos = $from.before(1)
+      if (!editor.state.doc.nodeAt(pos)?.textContent.trim()) return void refuse('Nothing in this line to move: write it first')
+      editor.view.dispatch(editor.state.tr.setSelection(pickRun(editor.state.doc, pos, pos)))
+      editor.view.dom.dispatchEvent(new CustomEvent(MOVE_TO))
+    }
   },
   {
     title: 'Bookmark',

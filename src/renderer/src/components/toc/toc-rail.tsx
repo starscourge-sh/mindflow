@@ -23,7 +23,10 @@ export const useRailOn = (): boolean => useSyncExternalStore(watchToc, () => doc
 /** Whether the rail beside a note stands open where there is room ("Keep contents open" in a note's "…" › Look). */
 export const useRailStays = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.tocOpen !== 'hover')
 
-export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, foot, spread }: {
+/** Set on the box a drawn rail stands for: that box draws no scroll bar of its own (main.css). */
+const SHOWN_BY_RAIL = 'data-place-shown'
+
+export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, foot, spread, scroller }: {
   entries: RailEntry[]
   /** The one you are on (reading, or chosen); -1 before the first. */
   active: number
@@ -36,6 +39,13 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
   foot?: React.ReactNode
   /** Whether the rail stands open or folded to its line: the line is drawn again at once when it changes, never a frame after. */
   spread?: boolean
+  /**
+   * The box whose place this rail shows (the note's or the page's scroller; null for a picture of it). While the rail
+   * is drawn it is that box's one sign of where you are, so the box draws no scroll bar beside it: a bar there made the
+   * rail, its line and the bar's thumb read as three scrollers (the owner, 12 Dec). The wheel, the keys and a click on
+   * a heading still move it.
+   */
+  scroller: HTMLElement | null
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const measure = useRef<SVGPathElement>(null)
@@ -44,6 +54,14 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
   const depth = (one: RailEntry): number => Math.min(2, one.level - top)
   const lit = keyed ?? active
   const Row = (onGo ? 'button' : 'span') as 'button'
+
+  // Marked from the frame the rail has its box, and unmarked as the rail goes (fewer than two headings, contents off,
+  // the "Lines" style, no room), when the bar is back.
+  useLayoutEffect(() => {
+    if (!scroller) return
+    scroller.setAttribute(SHOWN_BY_RAIL, '')
+    return () => scroller.removeAttribute(SHOWN_BY_RAIL)
+  }, [scroller])
 
   // The line, drawn from where each row stands: down each row at its level's place, across to the next level between
   // rows. Read again whenever the rows change size (folded to rules, opened to words, a long one wrapping).

@@ -1410,8 +1410,9 @@ body > :not(#root, [data-paper-stage]),
 :focus-visible { outline: none; }
 /* Never on a row (below): the ring outweighed the row's own rule, so a sidebar heading or row reached by keys, or
    handed the focus back after a menu or a drag, wore a blue box (the Tags heading, 20 Nov). Nor on a heading that
-   folds (Tasks' "On hold", 23 Nov): a square box across the whole list. */
-:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], :is(h1, h2, h3, h4) > *)) {
+   folds (Tasks' "On hold", 23 Nov): a square box across the whole list. Nor on a menu line drawn as a button (the
+   editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec). */
+:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [role='option'], :is(h1, h2, h3, h4) > *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
      overflow cut the ring off wherever a control met the panel's edge. */
@@ -4166,6 +4167,11 @@ html:not([data-light]) {
    down), the whole of a long note's page with them. The room is its own scroller; writing mode's is a box on the
    words' way up (data-day-path, day-writing.tsx). What is faded has its bar faded with it. */
 [data-room], :root[data-day-writing] [data-day-path] { scrollbar-width: none; }
+/* One sign of where you are per box that scrolls: a box whose place its contents rail shows (toc-rail.tsx, set only
+   while the rail is drawn) draws no bar of its own beside it. With both, a long note's right edge read as three
+   scrollers: the rail's line, the bar's track and its thumb (the owner, 12 Dec). Under :root so it outweighs the
+   editor's own thin bars on everything in it (haligtree-editor.scss), which come later in the sheet. */
+:root [data-place-shown] { scrollbar-width: none; }
 
 /* The hand over everything that is pressed: a row of any list (Writing, Gems, the Inbox, the Bin, tasks), a
    button, a link, a tab, a chip, a switch; over the words inside it too, where the text cursor showed. Weightless
