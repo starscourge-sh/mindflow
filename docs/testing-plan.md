@@ -25,6 +25,10 @@ And fixes left nothing behind: of 77 real fixes read by hand, 4 (5%) are still g
 2. **The owner setup** (`qa/standing-owner.txt`, 8 journeys): `qa/run-one.sh <probe>+owner`.
    - Data: a copy of the book master (`qa/local.noindex/book-master`, the owner's books, databases only), which opens
      on Garden of Loose Ends. Its settings table comes with it (page width, start page, sounds and the rest).
+     Databases only, never the 4 GB folder, and only inside a folder whose name ends `.noindex` so Spotlight skips it
+     (12 Dec: Spotlight indexing whole-folder copies took the Mac's load to 300). The master lives in
+     `qa/local.noindex`, each run's copy in `qa/local.noindex/runs`, the look's read copy in
+     `$TMPDIR/haligtree-qa.noindex`; `run-one` refuses a `BOOK_MASTER` outside a `.noindex` folder.
    - Look and keys: everything the app keeps in localStorage (Vim, theme, the sidebar's state, view sorts), read once by
      `qa/owner-look.cjs` from a copy of their book's Local Storage, under the dev app's address (http://localhost:5173),
      into `qa/local.noindex/owner-look.json`, then planted in the test app's windows. Delete the file to read it again.

@@ -25,7 +25,8 @@ way to look at their setup, so every helper does it the same way.
 ## 1. Build (inside the repo)
 
 A worktree has no `node_modules`, so link the main checkout's first:
-`ln -s <main checkout>/node_modules node_modules` (git ignores it). Then:
+`ln -s <main checkout>/node_modules node_modules` (git ignores it). Run `uptime` before any build: above a load of 15,
+wait for it to come down (`qa/solo.sh` holds your turn) instead of piling on. Then:
 
 ```bash
 qa/solo.sh ./node_modules/.bin/electron-vite build --outDir out-<you>
@@ -33,18 +34,23 @@ qa/solo.sh ./node_modules/.bin/electron-vite build --outDir out-<you>
 
 ## 2. Copy the owner's data
 
-There are two kinds of copy. Pick the one the journey needs.
+Copy the database only, never the whole 4 GB folder unless the journey needs its PDFs or pictures. Every copy sits
+inside a folder whose name ends `.noindex`, so Spotlight skips it: on 12 Dec Spotlight indexing whole-folder copies
+took the Mac's load to 300. `run-one` refuses a book master outside such a folder.
 
-- **Databases only (the default, and fast)**: `qa/local.noindex/book-master` holds every book the owner has and opens
-  on Garden of Loose Ends. Rebuild it when it is old with `node qa/make-book-master.mjs`, which reads clones, never the
+- **The book master (the default)**: `qa/local.noindex/book-master` holds every book's database and opens on Garden
+  of Loose Ends. Rebuild it when it is old with `node qa/make-book-master.mjs`, which reads clones, never the
   originals. In a worktree, point at the main checkout's copy:
   `BOOK_MASTER=<main checkout>/qa/local.noindex/book-master`.
-- **The whole folder (pictures, PDFs, assets)**:
+- **One book, fresh from today**: its database and nothing else.
   ```bash
-  cp -cR "$HOME/Library/Application Support/haligtree" "$TMPDIR/owner-book-<you>"
-  rm -f "$TMPDIR/owner-book-<you>"/Singleton* "$TMPDIR/owner-book-<you>"/books/*/Singleton*
+  B="$HOME/Library/Application Support/haligtree"; C="$TMPDIR/owner-book-<you>.noindex"
+  mkdir -p "$C/books/b-3c09086d61" && cp "$B/books.json" "$C/"
+  cp "$B/books/b-3c09086d61"/haligtree.db* "$C/books/b-3c09086d61/"      # the .db with its -wal and -shm
   ```
-  Then run with `BOOK_MASTER=$TMPDIR/owner-book-<you>`.
+  Then run with `BOOK_MASTER=$C`.
+- **The whole folder**, only when the journey needs the PDFs or pictures: the same `.noindex` folder, the Singleton*
+  files deleted from the copy, and the copy deleted as soon as you are done.
 
 Their look and keys live in localStorage, stored under the dev app's address, which a built app cannot see.
 `qa/owner-look.cjs` reads them from a copy into `qa/local.noindex/owner-look.json`. `run-one` does this the first time
@@ -86,4 +92,4 @@ windows on 5199, with its own cache, and stops it afterwards.
   built or the dev app.
 - What each frame showed, plus the FAIL lines and the log's path (`qa/local.noindex/logs/<probe>+owner.log`).
 - Whether it differs from the same journey on the sandbox (`qa/run-one.sh out-<you> <probe>`), when that matters.
-- Then delete `qa/zz-<you>.mjs`, the shots, `out-<you>` and any `$TMPDIR/owner-book-<you>`.
+- Then delete `qa/zz-<you>.mjs`, the shots, `out-<you>` and any `$TMPDIR/owner-book-<you>.noindex`.

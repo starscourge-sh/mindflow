@@ -72,6 +72,9 @@ rm -rf "$D"
 if [ $data = book ]; then
   master=${BOOK_MASTER:-$L/book-master}
   [ -f "$master/books.json" ] || { echo "No book master at $master: copy a data folder with several books there (never the real one, only a copy)" >&2; exit 2; }
+  # Only from inside a folder Spotlight skips (its name ends .noindex): indexing copies of the owner's book took the
+  # Mac's load to 300 on 12 Dec. Each run's own copy is made under qa/local.noindex/runs, skipped the same way.
+  case "$master" in *.noindex/*) ;; *) echo "The book master must sit inside a folder whose name ends .noindex (qa/local.noindex/book-master, or \$TMPDIR/<name>.noindex/...): $master" >&2; exit 2;; esac
   cp -cR "$master" "$D" 2>/dev/null || cp -R "$master" "$D"; args=""
 else
   # -c clones on APFS (instant, no extra space); plain copy elsewhere.

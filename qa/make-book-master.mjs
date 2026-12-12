@@ -34,7 +34,10 @@ for (const base of backupRoots) {
 
 const making = `${dest}.making`
 rmSync(making, { recursive: true, force: true })
-const scratch = mkdtempSync(join(tmpdir(), 'book-master-'))
+// The clones sit in a folder Spotlight skips (its name ends .noindex): indexing copies of the owner's book took the
+// Mac's load to 300 on 12 Dec.
+mkdirSync(join(tmpdir(), 'haligtree-qa.noindex'), { recursive: true })
+const scratch = mkdtempSync(join(tmpdir(), 'haligtree-qa.noindex', 'book-master-'))
 const sql = (db, ...args) => execFileSync('sqlite3', [db, ...args], { encoding: 'utf8' }).trim()
 try {
   for (const [id, name, from] of books) {
