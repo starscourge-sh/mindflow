@@ -463,7 +463,7 @@ export function FirstScreen({ doc, documentId, wrapperClass, contentClass, style
       {railDrawn && (
         <nav ref={nav} className="tiptap-toc mf-rail" data-wide={wideNow ? "" : undefined} data-settled="" style={wideNow ? { left: wideNow.left, right: "auto", maxWidth: wideNow.width } : undefined} tabIndex={-1} aria-label="Document outline">
           <div className="tiptap-toc-list mf-more">
-            <TocRail entries={heads} active={stood?.at ?? -1} keyed={null} activeRef={noRow} rowId={(index) => `toc-${index}`} spread={!!wideNow}
+            <TocRail entries={heads} active={stood?.at ?? -1} keyed={null} activeRef={noRow} rowId={(index) => `toc-${index}`} spread={!!wideNow} scroller={scroller.current}
               head={railHead(stood?.minutes ?? 0)} foot={railFoot(stood && stood.at >= 0 ? heads[stood.at]?.text : undefined)} />
           </div>
         </nav>

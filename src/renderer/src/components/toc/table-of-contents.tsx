@@ -136,6 +136,10 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   const rail = useRailOn()
   const stays = useRailStays()
   const dom = useEditorDom(editor)
+  // The box the note scrolls in, whose place the rail shows. Found once the words are in it: the editor's words are
+  // put in their box in that box's own layout effect, after this one is drawn, so read in a render they had no box yet.
+  const [scroller, setScroller] = useState<HTMLElement | null>(null)
+  useEffect(() => setScroller(dom ? scrollerOf(dom) : null), [dom])
   const chosen = useRef<number | null>(null)
   // Where the rail stands open beside the note, when there is room for it; null folds it to the line at the edge.
   const [wide, setWide] = useState<Wide | null>(first?.wide ?? null)
@@ -260,7 +264,7 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
     >
       <div className="tiptap-toc-list mf-more">
       {rail ? (
-        <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`} spread={open}
+        <TocRail entries={headings} active={active} keyed={keyed} activeRef={activeRef} onGo={(index) => goRef.current(index)} rowId={(index) => `toc-${index}`} spread={open} scroller={scroller}
           head={railHead(reading.minutes)}
           foot={railFoot(active >= 0 ? headings[active]?.text : undefined)} />
       ) : (

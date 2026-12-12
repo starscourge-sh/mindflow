@@ -170,6 +170,39 @@ try {
   const cols = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column`)].map((col) => { const img = col.querySelector('img')?.getBoundingClientRect(); const box = col.getBoundingClientRect(); return { img: img && Math.round(img.width), col: Math.round(box.width), inside: img ? img.right <= box.right + 1 : null } }), sel)
   check('columns with pictures: each picture fits its column', cols.length === 2 && cols.every((one) => one.img > 0 && one.inside), JSON.stringify(cols))
   await shot('columns-pictures')
+
+  // A programmer reading a long source file kept as a note (the owner, 12 Dec: "crazy that i feel im seeing 3
+  // different scrollers when scrolling long files"): a few headings round a 700-line code block with long lines,
+  // Relative line numbers on, scrolled with the wheel. The right edge shows ONE thing that says where you are: the
+  // contents rail, standing in for the note's scroll bar, or the bar where there is no rail. The code block never
+  // scrolls up and down on its own inside the page; only sideways, for its long lines.
+  await v('settings:set', { lineNumbers: true, relativeLineNumbers: true, tocOpen: 'hover' })
+  const code = Array.from({ length: 700 }, (_, i) => (i % 9 ? `\tvalue${i} := compute(${i}, "x")` : `func handler${i}(w http.ResponseWriter, r *http.Request) { if err := json.NewEncoder(w).Encode(map[string]any{"line": ${i}, "detail": "runs well past the column"}); err != nil { log.Fatal(err) } }`)).join('\n')
+  const head = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [head(1, 'Notes on the server'), p('Reading the handlers.'), head(2, 'main.go'), { type: 'codeBlock', attrs: { language: 'go' }, content: [{ type: 'text', text: code }] }, head(2, 'Questions'), p('Why encode twice?'), head(2, 'Next'), p('Rewrite them.')]])
+  await wait(800)
+  const note = await h.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.min(window.innerHeight - 120, r.top + 300) } }, sel)
+  await h.mouse.move(note.x, note.y)
+  for (let i = 0; i < 6; i++) { await h.mouse.wheel(0, 500); await wait(60) }
+  await wait(500)
+  const edge = await h.evaluate((sel) => {
+    const wrapper = document.querySelector(sel).closest('.haligtree-editor-wrapper')
+    const pane = wrapper.closest('[data-pane]') ?? wrapper.parentElement
+    // The note's right edge: whatever ends there (a list or the sidebar beside the note has its own).
+    const right = wrapper.getBoundingClientRect().right
+    const bars = []
+    for (const el of pane.querySelectorAll('*')) {
+      if (!el.checkVisibility() || Math.abs(el.getBoundingClientRect().right - right) > 60) continue
+      const cs = getComputedStyle(el)
+      // A box that scrolls up and down and draws its own bar for it.
+      if (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 && cs.scrollbarWidth !== 'none' && el.clientHeight > 40) bars.push(String(el.className).slice(0, 40) || el.tagName)
+    }
+    const rails = [...pane.querySelectorAll('.tiptap-toc.mf-rail')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 0).length
+    const pre = pane.querySelector('.tiptap-code-block pre')
+    return { bars, rails, preOwnScroll: pre ? pre.scrollHeight > pre.clientHeight + 1 : null, scrolled: Math.round(wrapper.querySelector('.haligtree-editor-content')?.scrollTop ?? 0) }
+  }, sel)
+  check('a long code block, scrolled: one thing on the right edge says where you are (the rail or the scroll bar, never both), and the code block does not scroll up and down on its own', edge.scrolled > 0 && edge.bars.length + edge.rails === 1 && edge.preOwnScroll === false, JSON.stringify(edge))
+  await shot('long-code')
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {
   await c.close()
