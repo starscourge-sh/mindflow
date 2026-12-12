@@ -135,6 +135,9 @@ try {
     if (shots) await h.screenshot({ path: `${shots}/opened-highlight.png` })
   }
   check('no page errors', !c.errors.filter((e) => /PAGEERROR/.test(e)).length, c.errors.join(' | ').slice(0, 300))
+} catch (error) {
+  // A throw is said as a failure with its words, never a silent "0/0 passed".
+  check('the walk ran to its end', false, String(error?.stack ?? error).slice(0, 400))
 } finally {
   await c.close()
   done()
