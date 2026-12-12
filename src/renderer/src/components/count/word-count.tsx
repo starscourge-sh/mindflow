@@ -77,6 +77,15 @@ function useSelectionCounts(editor: Editor | null): { words: number; characters:
 const BOX = !/[?&](?:view|note|drawing)=/.test(window.location.search)
 /** The pill's place in a note: right after its last block (WordCount). */
 const slotKey = new PluginKey<DecorationSet>("countSlot")
+
+/** The colour the page is painted in round `el`: the first box above it with a colour of its own. */
+const pageColour = (el: Element): string => {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const colour = getComputedStyle(at).backgroundColor
+    if (!/^(transparent|rgba\(.*,\s*0\))$/.test(colour)) return colour
+  }
+  return ""
+}
 /** A short note needs no count: it shows from this many words, in the box and on a page. */
 const BOX_FROM = 40
 
@@ -111,6 +120,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   // The pill the pane's foot was last told of: a pill put away (words picked) or drawn anew is taken back out of it.
   const told = useRef<HTMLSpanElement | null>(null)
   const [clear, setClear] = useState(false)
+  // Vim's word stuck at the pane's foot with the note's words running on under it: it stands on its band then.
+  const [onWords, setOnWords] = useState(false)
+  // The band's colour: the page's as drawn round it (a look, Scrapbook's warmer page, or a theme can paint the page in
+  // another than the app's own background).
+  const [paint, setPaint] = useState("")
   // One ref for its life: a new one each render was called with null and the pill again on every render, and the
   // null took the pill back out of the foot's hole each time it was shown (its showing is a render).
   const hold = useCallback((node: HTMLSpanElement | null) => {
@@ -175,7 +189,15 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // under it and nothing more is asked. Whatever the page puts after the words (its mentions) counts as words too.
       // Vim's word on its own pill stays in sight as you write, over the words if they run on under it: the mode is
       // what the keys will do. With no pill drawn round it (Paper, Brutal: plain words), it steps aside as the count does.
-      if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) return tell(true)
+      if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) {
+        // The note's own last block still running on below it: the pill is stuck at the foot over the words.
+        const last = holder?.parentElement?.isConnected ? holder.parentElement.previousElementSibling?.getBoundingClientRect().bottom : undefined
+        const stuck = last !== undefined && last > at.top - 4
+        // Styles are settled in this frame (it runs after the scroll), so the few boxes above it are read cheaply.
+        if (stuck && holder) setPaint(pageColour(holder))
+        setOnWords(stuck)
+        return tell(true)
+      }
       // The words end where the pill's own place begins (an offer drawn under them counts as words): never the note's
       // box, which keeps room for writing under a short note's last line.
       const place = holder?.parentElement
@@ -207,12 +229,16 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     grows.observe(dom)
     document.addEventListener("scroll", scrolled, { capture: true, passive: true })
     window.addEventListener("resize", check)
+    // The theme or the page's look changed (on the window's root): the band's colour is read again.
+    const repaint = new MutationObserver(check)
+    repaint.observe(document.documentElement, { attributes: true })
     return () => {
       again.current = () => {}
       cancelAnimationFrame(frame)
       clearOfFoot(told.current, false)
       told.current = null
       grows.disconnect()
+      repaint.disconnect()
       document.removeEventListener("scroll", scrolled, { capture: true })
       window.removeEventListener("resize", check)
     }
@@ -243,8 +269,13 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
     </span>
   )
+  // Vim's word stays in sight as the words run on under it, so, stuck at the pane's foot over them, it sits on a band of
+  // the page's own colour, across the words' column and on down past the foot (the scroller cuts it there): never on a
+  // line half hidden behind it (together-looks, 12 Dec: "Normal" stood on a line of words). Its top edge fades, so a
+  // line goes under it softly. At the note's end, with nothing under it, there is no band. It fades in and out.
+  const band = mode ? <span data-count-band data-clear={(clear && onWords) || undefined} aria-hidden style={paint ? { backgroundColor: paint } : undefined} className="pointer-events-none absolute inset-x-0 top-0 z-[6] h-[50vh] bg-background opacity-0 transition-opacity duration-200 [mask-image:linear-gradient(to_bottom,transparent,black_0.375rem)] data-clear:opacity-100" /> : null
   // The room under the words is still kept by the marker (haligtree-editor.scss): the pill itself is in the scroller.
-  return holder && dom ? <>{room ? <span data-count-room hidden /> : null}{createPortal(face, holder)}</> : face
+  return holder && dom ? <>{room ? <span data-count-room hidden /> : null}{createPortal(<>{band}{face}</>, holder)}</> : face
 }
 
 /**

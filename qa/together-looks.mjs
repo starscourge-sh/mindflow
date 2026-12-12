@@ -25,7 +25,7 @@
 //     furniture, the property strip, the contents rail, the dictionary entry, the count and Vim's word (boxes compared
 //     with what shows of the words' own boxes; in the quiet room, what the page keeps under the room's sheet is noted)
 //   - the form's “subject :” over the title it names, with the note at its top
-//   - with Vim on, its word says Insert while typing, in sight in the note's bar
+//   - with Vim on, its word says Insert while typing, in sight on its chip at the end of the note
 //   - the words inside the page and the window, none cut off on the right
 //   - one thing on the right edge says where you are when scrolled: the scroll bar or the rail, never both, never more
 //   - no page or console errors
@@ -180,6 +180,9 @@ const geometry = () => h.evaluate((ED) => {
   const boxOf = (r) => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) })
   // The words: every text in the note on the screen, outside what scrolls sideways on purpose (code, tables).
   const words = []
+  // Under the band Vim's chip sits on (word-count.tsx, [data-count-band]), the page's own colour across the column,
+  // the words are covered: only what shows above it counts.
+  const bands = [...pane.querySelectorAll('[data-count-band]')].filter((el) => shown(el) && Number(getComputedStyle(el).opacity) > 0.9).map((el) => el.getBoundingClientRect())
   const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
   for (let node; (node = walker.nextNode());) {
     if (!node.textContent.trim()) continue
@@ -190,7 +193,10 @@ const geometry = () => h.evaluate((ED) => {
     for (const r of range.getClientRects()) {
       if (r.width < 2 || r.bottom < view.t || r.top > view.b) continue
       // Only what shows: a line half scrolled out of the page is cut at the page's edge.
-      words.push({ ...boxOf(r), t: Math.round(Math.max(r.top, view.t)), b: Math.round(Math.min(r.bottom, view.b)), text: node.textContent.trim().slice(0, 24) })
+      const covered = bands.find((band) => band.left <= r.left + 1 && band.right >= r.right - 1 && band.top < r.bottom && band.bottom > r.top)
+      const b = Math.min(r.bottom, view.b, covered ? covered.top : Infinity)
+      if (b - Math.max(r.top, view.t) < 2) continue
+      words.push({ ...boxOf(r), t: Math.round(Math.max(r.top, view.t)), b: Math.round(b), text: node.textContent.trim().slice(0, 24) })
     }
   }
   // Everything the page draws beside the words.
@@ -259,16 +265,27 @@ const geometry = () => h.evaluate((ED) => {
   const form = label && shown(label) && named ? { label: Math.round(label.getBoundingClientRect().left), title: named.left, in: named.in, top: named.top } : null
   // The rail lit down to where you read; “Lines” lists the headings and says nothing of where you are.
   const rail = [...pane.querySelectorAll('.tiptap-toc.mf-rail')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && shown(el) }).length
-  // Vim's word, where it says what the keys will do: in sight, and what it says.
-  // In the quiet room, in its foot beside the count: the foot steps out of the way as you type, by the room's design
-  // (main.css, [data-room-foot][data-typing]), so there it is asked only to say the mode.
+  // Vim's word, on its chip at the end of the note (the owner, 12 Dec: "the 'nornal chip' should float at the end of
+  // the note"), stuck to the pane's foot while the words run on: in sight, and what it says. The quiet room shows the
+  // words alone, chip and all put away (main.css [data-room]).
   const mode = (() => {
-    const inRoom = room?.querySelector('[data-room-foot] [data-vim-status]')
-    if (inRoom) return { text: inRoom.textContent.trim(), shown: true, room: true }
-    const at = pane.querySelector('[data-note-head] [data-vim-status]')
-    return at ? { text: at.textContent.trim(), shown: shown(at) && Number(getComputedStyle(at).opacity) > 0.9 } : null
+    if (room) return null
+    const at = pane.querySelector('.tiptap-word-count [data-vim-status]')
+    const chip = at?.closest('.tiptap-word-count')
+    return at ? { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9 } : null
   })()
-  return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+  // The band under Vim's chip is the page's own colour, as painted round it: never a darker or lighter slab.
+  const tint = (() => {
+    const band = [...pane.querySelectorAll('[data-count-band]')].find((el) => shown(el) && Number(getComputedStyle(el).opacity) > 0.9)
+    if (!band) return null
+    let page = ''
+    for (let at = band.parentElement; at && !page; at = at.parentElement) {
+      const colour = getComputedStyle(at).backgroundColor
+      if (!/^(transparent|rgba\(.*,\s*0\))$/.test(colour)) page = colour
+    }
+    return { band: getComputedStyle(band).backgroundColor, page }
+  })()
+  return { tint, words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
 }, ED)
 
 /** Scrolls the note so `text`'s block is in the middle, at once, and lets it hold still. */
@@ -323,10 +340,11 @@ const look = async (step) => {
     if (vim && /normal/i.test(vim)) await h.keyboard.press('Shift+A')
     else await h.keyboard.press('End')
     await h.keyboard.type(' zebra', { delay: 20 }); await wait(300)
-    // With Vim on, its word says Insert while the words go in, in sight in the note's bar.
-    if (vim) {
+    // With Vim on, its word says Insert while the words go in, in sight on its chip at the end of the note.
+    if (vim && !(await h.locator('[data-room]').count())) {
+      await wait(300)
       const said = (await geometry()).mode
-      check(`${name}: Vim's word says Insert, in sight in the note's bar, as the words go in`, said?.text === 'Insert' && said.shown, JSON.stringify(said))
+      check(`${name}: Vim's word says Insert, in sight on its chip, as the words go in`, said?.text === 'Insert' && said.shown, JSON.stringify(said))
     }
     typed = await h.evaluate((ED) => {
       const ed = document.querySelector(ED)
@@ -345,6 +363,7 @@ const look = async (step) => {
   const bottom = await geometry()
   const over = [...head.over, ...top.over, ...bottom.over]
   const cut = [...head.cut, ...top.cut, ...bottom.cut]
+  for (const one of [top, bottom]) if (one.tint) { check(`${name}: the band under Vim's word is the page's own colour`, one.tint.band === one.tint.page, JSON.stringify(one.tint)); break }
   check(`${name}: nothing drawn over the words`, top.words > 5 && over.length === 0, over.slice(0, 3).join(' | ') || `${top.words} word boxes; beside them ${top.ornaments.join(', ')}`)
   check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
   const says = top.bars.length + (top.rail ? 1 : 0)
