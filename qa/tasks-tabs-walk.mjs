@@ -36,7 +36,92 @@ try {
   const held = (await s.v('tasks:held')).length
   check("\"N to go\" counts the tasks shown, never those folded in Maybe", held > 0 && seen.All?.said === openFree && Object.entries(seen).every(([tab, one]) => tab === 'All' || one.said === null || one.said === one.rows), JSON.stringify({ seen, openFree, held }))
   check('"Maybe" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))
-  // Its tasks, opened: dates in quiet ink, never a red "Late". At the foot of the list, scrolled to.
+
+  // A task in Today's three whose one subtask is done (the owner, 12 Dec: "says it has a sub item, but when i click it
+  // there is no collapse"): an everyday user clicks its "1/1" count, sees the done subtask, struck, inside the three's
+  // paper; clicks again and it folds.
+  const parent = await s.v('task:add', 'Check the jackhammer run', null, true)
+  const first = await s.v('task:light', parent.id, 'Record the first loom')
+  await s.v('task:done', first)
+  await h.evaluate((id) => { const d = new Date(); const key = `three:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; localStorage.setItem(key, JSON.stringify([id])); localStorage.setItem(`${key}:n`, '3'); window.dispatchEvent(new CustomEvent('haligtree:today-order')) }, parent.id)
+  await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(500)
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+  const count = h.locator(`[data-kids-fold="${parent.id}"]`).first()
+  const said = (await count.textContent())?.replace(/\s+/g, '')
+  await count.click(); await h.waitForTimeout(700)
+  const opened = await h.evaluate(([p, k]) => {
+    const kid = document.querySelector(`[data-task-row][data-id="${k}"]`)
+    const band = [...document.querySelectorAll('[data-three-band]')].map((one) => one.getBoundingClientRect())
+    const r = kid?.getBoundingClientRect()
+    return { expanded: document.querySelector(`[data-kids-fold="${p}"]`)?.getAttribute('aria-expanded'), under: kid?.getAttribute('data-subtask-of'), ticked: kid?.querySelector('[data-task-tick]')?.getAttribute('aria-checked'), inBand: !!r && band.some((b) => r.top >= b.top - 1 && r.bottom <= b.bottom + 1) }
+  }, [parent.id, first])
+  check('a count of one done subtask ("1/1") opens it under its task, ticked, inside the three\'s paper', said === '1/1' && opened.expanded === 'true' && opened.under === parent.id && opened.ticked === 'true' && opened.inBand, JSON.stringify({ said, ...opened }))
+  await count.click(); await h.waitForTimeout(700)
+  check('…and a second click folds it away', !(await h.locator(`[data-task-row][data-id="${first}"]`).count()), '')
+
+  // A subtask moved to the Bin from its task's list, then Undo (the owner, 12 Dec: "the task came back but as its own
+  // task...?"): it is that task's subtask again, in the same place.
+  const second = await s.v('task:light', parent.id, 'Write the notes')
+  await h.waitForTimeout(500)
+  await count.click(); await h.waitForTimeout(700)
+  const before = (await s.v('tasks')).find((t) => t.id === second)
+  await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().click({ button: 'right' }); await h.waitForTimeout(400)
+  await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click(); await h.waitForTimeout(900)
+  await h.getByRole('button', { name: 'Undo' }).first().click(); await h.waitForTimeout(1200)
+  const back = (await s.v('tasks')).find((t) => t.id === second)
+  const row = await h.locator(`[data-task-row][data-id="${second}"]`).first().getAttribute('data-subtask-of').catch(() => null)
+  check('a subtask binned from its task\'s list comes back from Undo as that task\'s subtask, in its place', back?.status === 'open' && back?.stepOf === parent.id && back?.sortOrder === before?.sortOrder && row === parent.id, JSON.stringify({ before: { stepOf: before?.stepOf, sortOrder: before?.sortOrder }, back: { status: back?.status, stepOf: back?.stepOf, sortOrder: back?.sortOrder }, row }))
+
+  // A priority given to a subtask from its right-click menu (the owner, 12 Dec: "i picked 'high prioity' and the
+  // subtasks disappeard?"): a full subtask now, still counted, and still drawn open under its task in the paper.
+  await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().click({ button: 'right' }); await h.waitForTimeout(400)
+  await h.getByRole('menuitemradio', { name: /^High/ }).first().click(); await h.waitForTimeout(1200)
+  const high = await h.evaluate(([p, k]) => {
+    const kid = document.querySelector(`[data-task-row][data-id="${k}"]`)
+    const band = [...document.querySelectorAll('[data-three-band]')].map((one) => one.getBoundingClientRect())
+    const r = kid?.getBoundingClientRect()
+    return { expanded: document.querySelector(`[data-kids-fold="${p}"]`)?.getAttribute('aria-expanded'), under: kid?.getAttribute('data-subtask-of'), inBand: !!r && band.some((b) => r.top >= b.top - 1 && r.bottom <= b.bottom + 1) }
+  }, [parent.id, second])
+  const level = (await s.v('tasks')).find((t) => t.id === second)?.priority
+  check('a subtask given High from its menu stays open under its task, inside the three\'s paper', level === 2 && high.expanded === 'true' && high.under === parent.id && high.inBand, JSON.stringify({ level, ...high }))
+
+  // A first-timer writes straight into an empty place of the three (the owner, 12 Dec: "i should be able to add a task
+  // into the top list directly"): two of the three chosen, a click on the third's empty slot, the words, ↵, and it is
+  // the third, set for today.
+  const vet = await s.v('task:add', 'Ring the vet', null, true)
+  await h.evaluate((ids) => { const d = new Date(); localStorage.setItem(`three:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, JSON.stringify(ids)); window.dispatchEvent(new CustomEvent('haligtree:today-order')) }, [parent.id, vet.id])
+  await h.waitForTimeout(900)
+  await h.locator('[data-three-slot]').first().click(); await h.waitForTimeout(400)
+  await h.keyboard.type('call Mum 6pm'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  const mum = (await s.v('tasks')).find((t) => t.title.startsWith('call Mum') && t.status === 'open')
+  const slotAt = await h.evaluate((id) => { const d = new Date(); return JSON.parse(localStorage.getItem(`three:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) ?? '[]').indexOf(id) }, mum?.id)
+  const mumBand = await h.evaluate((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`)?.getBoundingClientRect(); return !!r && [...document.querySelectorAll('[data-three-band]')].some((b) => { const one = b.getBoundingClientRect(); return r.top >= one.top - 1 && r.bottom <= one.bottom + 1 }) }, mum?.id)
+  const sixPm = mum?.dueAt && new Date(mum.dueAt)
+  check('an empty place of the three takes a task written in it: "call Mum 6pm", ↵, and it is the third of the three, today at 6pm', slotAt === 2 && mumBand && !!sixPm && sixPm.getHours() === 18 && sixPm.toDateString() === new Date().toDateString(), JSON.stringify({ title: mum?.title, due: mum?.dueAt, slotAt, mumBand }))
+
+  // A power user renames a subtask by double-clicking its name: the words picked, typed over, ↵ keeps them.
+  await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().dblclick(); await h.waitForTimeout(300)
+  const field = h.locator(`[data-task-rename="${second}"]`)
+  const picked = await field.evaluate((el) => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length).catch(() => false)
+  await h.keyboard.type('Write the release notes'); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+  const renamed = (await s.v('tasks')).find((t) => t.id === second)?.title
+  const shows = await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().textContent()
+  check('a double-click on a subtask\'s name renames it in place: words picked, ↵ keeps the new name in the card', picked && renamed === 'Write the release notes' && shows?.trim() === 'Write the release notes', JSON.stringify({ picked, renamed, shows }))
+  // Its page open beside, its name typed there: the row under the card follows each key, before it is saved.
+  await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-task-name] [contenteditable="true"]').first().click(); await h.keyboard.press('End'); await h.keyboard.type(' twice'); await h.waitForTimeout(300)
+  const follows = (await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().textContent())?.trim()
+  const typedNow = (await h.locator('[data-task-name] [contenteditable="true"]').first().textContent())?.trim()
+  const savedNow = (await s.v('tasks')).find((t) => t.id === second)?.title
+  check('…and typed on its page, the row under the card follows the words before they are saved', !!follows && follows === typedNow && follows.includes('twice') && savedNow === 'Write the release notes', JSON.stringify({ follows, typedNow, savedNow }))
+  await h.keyboard.press('Enter'); await h.waitForTimeout(800)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  // Its page put away again, as a person would with its ×, so the list has its width back.
+  const shut = h.locator('[data-close-beside]').first()
+  if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  // Back on All, where the walk above left off: its tasks on hold, opened: dates in quiet ink, never a red "Late". At
+  // the foot of the list, scrolled to.
+  await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
   await h.mouse.move(700, 500); for (let n = 0; n < 12; n++) await h.mouse.wheel(0, 800); await h.waitForTimeout(600)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)
   const ink = await h.evaluate(() => { const meta = document.querySelector('[data-set-aside] [data-task-meta] span'); const quiet = document.createElement('span'); quiet.className = 'text-muted-foreground'; document.body.append(quiet); const want = getComputedStyle(quiet).color; quiet.remove(); return { got: meta && getComputedStyle(meta).color, want } })

@@ -34,6 +34,23 @@ const open = (box: HTMLElement): Keyframe => ({ height: `${box.offsetHeight}px`,
 const shut: Keyframe = { height: '0px', paddingBottom: '0px', opacity: 0 }
 
 /**
+ * The rows' words fade on their own beat, after their place has opened and before it shuts: the place is one box with
+ * what holds it (Today's three's paper, the tree line), and the words in it show only once it has room for them. Opening
+ * together, the rows stood whole while the paper round them was still short, the last ones hanging outside it (the
+ * owner, 12 Dec: "the list expands first and then the container, maybe it should be the other way around"). The place's
+ * own glide keeps FOLD_MS and its curve, so what glides beside it (sortable.tsx KeptHeight) stays in step.
+ */
+export const WORDS_MS = 120
+const placeFirst = (box: HTMLElement): Keyframe[] => {
+  const room = open(box)
+  return [{ ...shut, offset: 0, easing: FOLD_EASING }, { ...room, opacity: 0, offset: FOLD_MS / (FOLD_MS + WORDS_MS), easing: 'ease-out' }, { ...room, offset: 1 }]
+}
+const wordsFirst = (box: HTMLElement): Keyframe[] => {
+  const room = open(box)
+  return [{ ...room, offset: 0, easing: 'ease-in' }, { ...room, opacity: 0, offset: WORDS_MS / (FOLD_MS + WORDS_MS), easing: FOLD_EASING }, { ...shut, offset: 1 }]
+}
+
+/**
  * The place clips what is in it while it moves, and lets go once the motion is over or taken back. Overflow is not set
  * by an animation's frames, so a row's words ran out of their closing place: shutting, the subtasks squashed into
  * overlapping lines; opening, they were drawn whole over the part below while their place grew (the owner, 8 Dec).
@@ -53,10 +70,12 @@ export const shutPlace = (box: HTMLElement, glide = true): Animation => {
   return run
 }
 
-/** Rows fold shut, then `then` takes them out of the list in the same frame they finish. With motion off, at once. */
+/** Rows fade, their places fold shut, then `then` takes them out of the list in the same frame they finish. With motion off, at once. */
 export function shutRows(rows: HTMLElement[], then: () => void): void {
   if (still() || !rows.length) return then()
-  const runs = rows.map((row) => shutPlace(placeOf(row)))
+  const boxes = rows.map(placeOf)
+  const runs = boxes.map((box) => clipWhile(box, box.animate(wordsFirst(box), { duration: FOLD_MS + WORDS_MS, easing: 'linear', fill: 'forwards' }), 'cancel'))
+  say(boxes[0], runs)
   void Promise.all(runs.map((one) => one.finished)).then(
     () => (flushSync(then), runs.forEach((one) => one.cancel())),
     // Cut short (the list drawn anew under it): folded all the same.
@@ -64,10 +83,10 @@ export function shutRows(rows: HTMLElement[], then: () => void): void {
   )
 }
 
-/** Rows just drawn (or let go of a shut place) open out from nothing to their own height. */
+/** Rows just drawn (or let go of a shut place) open out from nothing to their own height, then their words fade in. */
 export function openRows(rows: HTMLElement[]): void {
   if (still() || !rows.length) return
   const boxes = rows.map(placeOf)
-  const runs = boxes.map((box) => clipWhile(box, box.animate([shut, open(box)], { duration: FOLD_MS, easing: FOLD_EASING }), 'finish'))
+  const runs = boxes.map((box) => clipWhile(box, box.animate(placeFirst(box), { duration: FOLD_MS + WORDS_MS, easing: 'linear' }), 'finish'))
   say(boxes[0], runs)
 }

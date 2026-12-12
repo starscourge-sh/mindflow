@@ -37,10 +37,11 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds } from '@/lib/tasks'
+import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds, countedKid, typeName, useTypedName } from '@/lib/tasks'
 import { dateIn, lengthApart, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
-import { openRows, shutRows } from '@/lib/row-folds'
+import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
+import { NameInPlace } from './name-in-place'
 import { short } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
@@ -1243,9 +1244,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */
   const kidsShown = new Set<string>()
   const withKids = new Set<string>()
-  /** A task's subtasks, light and full, for its count: every one not in the Bin. */
+  /** A task's subtasks, light and full, for its count: the ones its fold shows (lib/tasks.ts countedKid). */
   const kidsCount = (id: string): { done: number; all: number } => {
-    const kids = every.filter((one) => one.stepOf === id && one.status !== 'dropped')
+    const kids = every.filter((one) => one.stepOf === id && countedKid(one))
     return { done: kids.filter((one) => one.status === 'done').length, all: kids.length }
   }
 
@@ -1483,9 +1484,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A subtask sits right under its task, indented, a full row of its own (as Todoist draws one): wherever both are in one part.
   let nested = new Map<string, 'mid' | 'last'>()
   let parents = new Set<string>()
+  /** Rows drawn under their task that are not this list's own (light, done, or on another list): never counted here. */
+  let guests = new Set<string>()
   const tuckedKids = new Map<string, number>()
   /** A part's tasks to go: its rows, and the full subtasks folded away under them. */
-  const toGoIn = (list: Task[]): number => list.reduce((n, task) => n + (task.status === 'open' && !task.heldAt && !task.light ? 1 : 0) + (tuckedKids.get(task.id) ?? 0), 0)
+  const toGoIn = (list: Task[]): number => list.reduce((n, task) => n + (task.status === 'open' && !task.heldAt && !task.light && !guests.has(task.id) ? 1 : 0) + (tuckedKids.get(task.id) ?? 0), 0)
   {
     // Wherever its task stands in this list (a subtask due today under a task in today's three, say), the subtask
     // stands under it: sorted by its own day it was drawn in another part, flat, as if it had no task (25 Nov). Never
@@ -1497,14 +1500,15 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
-    // A ticked one goes as a ticked task goes, or stays struck till tomorrow when this list keeps ticked tasks.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')), (kid) => stay && doneNow(kid))
+    // Opened, a task shows every subtask its count counts, a ticked one struck where it stood.
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')))
     // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
     const after = new Set(laid.parts.flat().map((task) => task.id))
     for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open') tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)
     live.forEach((group, at) => (group[1] = laid.parts[at]))
     nested = laid.nested
     parents = laid.parents
+    guests = laid.guests
     for (const id of parents) kidsShown.add(id)
   }
   const foldedCount = [...tagCounts].reduce((sum, [tag, n]) => sum + (folds.includes(tag) ? n : 0), 0)
@@ -1530,7 +1534,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     let at = 0
     return rows.map((row) => ('id' in row ? order[at++] ?? row : row))
   }
-  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: heldHere.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
+  const rows: Row[] = groups.flatMap(([heading, list, key]) => (heading === THREE && threeOn ? [{ heading, count: list.filter((task) => !nested.has(task.id)).length, key: key ?? heading }, ...list, ...Array.from({ length: top }, (_, at) => at).slice(list.filter((task) => !nested.has(task.id)).length).map((slot) => ({ slot }))] : key === 'held' ? [{ heading, count: heldHere.length, key }, ...list] : key === 'done' ? [{ heading, count: doneList.length, key }, ...list] : key?.startsWith('donepart:') ? [{ heading, count: doneParts.find((part) => `donepart:${part.key}` === key)?.tasks.length ?? 0, key }, ...list] : key === 'done-earlier' ? [{ heading, count: earlierCount, key }] : key?.startsWith('fold:') ? [{ heading, count: tagCounts.get(heading) ?? 0, key }, ...list] : key?.startsWith('tgroup:') ? [{ heading, count: groupCounts.get(key.slice(7)) ?? 0, key }, ...list] : key === 'tsection:' ? list : key?.startsWith('tsection:') ? [{ heading, count: list.length, key }, ...list] : list.length ? [{ heading, count: heading === THREE ? list.filter((task) => !nested.has(task.id)).length : list.filter((task) => !task.light && !guests.has(task.id)).length + list.reduce((n, task) => n + (tuckedKids.get(task.id) ?? 0), 0), key: key ?? heading }, ...list] : []))
   // The line being written, right under the task it follows, or at the end of the day's own tasks. A subtask being
   // written is one more subtask: under the last of its task's subtasks, where ↵ adds the next, on their tree line at
   // their indent (the owner, 8 Dec: "why does the 'subtask being added' not look like the subtasks already there?").
@@ -2136,6 +2140,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     setThree(next)
     toast(from >= 0 ? 'Changed places' : was[n] ? `Swapped into ${topSaid(top)}` : `One of ${topSaid(top)}`, () => (setThree(was), undate()))
   }
+  /** Written in an empty place of today's three: made as the bar above makes a task (today, unless its words say a day), and put in that place. */
+  const writeInSlot = (text: string, plain: { from: number; to: number }[], n: number): void => {
+    const was = threeIds
+    void makeTask({ text, today: true, plain }, (made) => {
+      const slots = Array.from({ length: top }, (_, at) => was[at] ?? null)
+      slots[Math.min(n, top - 1)] = made.id
+      setThree(slots.filter((one): one is string => !!one))
+      return `One of ${topSaid(top)}`
+    }, { onUndo: () => setThree(was) })
+  }
   const dropOnTab = (id: string, place: string): void => {
     const task = shown.find((one) => one.id === id)
     if (!task) return
@@ -2524,7 +2538,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
           <div ref={rowsBox} data-task-list="" {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
-          {(three.length > 0 || threeOn) && <ThreeBand three={[...three, ...shown.filter((task) => nested.has(task.id) && three.includes(task.stepOf ?? '')).map((task) => task.id)]} />}
+          {(three.length > 0 || threeOn) && <ThreeBand three={three} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}
           {/* On every list, a row rested on another's middle becomes its step. */}
           {/* A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches). */}
@@ -2549,7 +2563,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             className="list-edge mb-6"
           >
             {(row) => {
-              if ('slot' in row) return <ThreeSlot n={row.slot} ghost={ghost?.n === row.slot ? ghostTitle : undefined} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} />
+              if ('slot' in row) return <ThreeSlot n={row.slot} ghost={ghost?.n === row.slot ? ghostTitle : undefined} choices={today.filter((task) => task.status === 'open' && !threeIds.includes(task.id) && !nested.has(task.id))} onPick={(id) => dropOnSlot(id, row.slot)} onWrite={(text, plain) => writeInSlot(text, plain, row.slot)} />
               if ('writer' in row)
                 return writing?.step || (!writing && stepGone) ? (
                   // One more subtask: drawn as the subtasks above it are (TaskLine `under`), its twig off their trunk, its
@@ -2663,7 +2677,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         data-twig-id={parents.has(task.id) || stepRow === task.id ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay ? 'mf-tick-leave' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay && !nested.has(task.id) ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
@@ -2813,7 +2827,50 @@ const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg
 
 /** What the list is searched for: a row whose words have it marks them; one shown only for its subtask's sake fades back. */
 const Sought = createContext('')
-export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, children }: {
+/**
+ * A task's name turned into a field where it stands (a double-click on it), as Finder renames: the app's one in-place
+ * name field (name-in-place.tsx NameInPlace), its words picked. ↵ or a click away keeps them, read as a task's name is
+ * typed anywhere (lib/tasks.ts renameTask: a day or priority in the words is taken), said with Undo, which ⌘Z takes too;
+ * Esc leaves the old words. Its #tags stay as they were. The owner, 12 Dec: "if i double click on the titles i should
+ * be able to rename in place".
+ */
+export function TaskRename({ task, onDone, className }: { task: Task; onDone: () => void; className?: string }): React.JSX.Element {
+  const named = splitTags(task.title)
+  return (
+    <NameInPlace initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id} className={className}
+      onDone={(words) => {
+        onDone()
+        if (!words || words === named.text) return
+        void renameTask(task, [words, ...[...new Set(named.tags)].map((tag) => `#${tag}`)].join(' ')).then((set) => set && (chime('tap'), toast(set.said, set.undo)))
+      }} />
+  )
+}
+
+/**
+ * The row a double-click means: the one its first click landed on. That click opens the task beside the list, as one
+ * click does, and the list moving under it (narrowed by the page) puts another row, or the gap between two, under the
+ * second click: read off the second click's target, the double-click renamed the wrong task or nothing at all. So the
+ * first click says which row it was (`firstPress`), each row that renames says how to start its field (`namers`), and
+ * the double-click, wherever it lands, starts that one.
+ */
+let firstPress: string | null = null
+const namers = new Map<string, () => void>()
+// A first press anywhere starts a new pair, so a double-click begun off the rows renames nothing.
+document.addEventListener('mousedown', (event) => void (event.detail === 1 && (firstPress = null)), true)
+document.addEventListener('dblclick', (event) => {
+  const start = firstPress ? namers.get(firstPress) : undefined
+  if (!start) return
+  firstPress = null
+  event.preventDefault()
+  window.getSelection()?.removeAllRanges()
+  start()
+}, true)
+/** The task whose name is a field now: kept outside its row, so a row drawn again as the list reloads keeps its field open. */
+let namingNow: string | null = null
+
+export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, renames = true, children }: {
+  /** A double-click on its name renames it in place (TaskRename); off for made-up example rows. */
+  renames?: boolean
   /** Drawn under its task: every circle there one size, light step or full subtask (the owner, 7 Dec: "weird inconsistency in circle size"). */
   under?: boolean
   task: Task
@@ -2837,7 +2894,19 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   children?: React.ReactNode
 }): React.JSX.Element {
   const done = task.status === 'done'
-  const name = taskName(task.title)
+  // Its name as typed on its page this moment, before it is saved (lib/tasks.ts typeName), else as saved.
+  const typedName = useTypedName(task.id)
+  const saved = taskName(task.title)
+  const name = typedName === null ? saved : { ...saved, text: typedName }
+  const [naming, setNamingRow] = useState(() => namingNow === task.id)
+  const setNaming = (on: boolean): void => ((namingNow = on ? task.id : namingNow === task.id ? null : namingNow), setNamingRow(on))
+  useEffect(() => {
+    if (!renames) return
+    const start = (): void => setNaming(true)
+    namers.set(task.id, start)
+    return () => void (namers.get(task.id) === start && namers.delete(task.id))
+  }, [renames, task.id])
+  const RowBox = (naming ? 'div' : 'button') as 'button'
   // A light subtask (item 286, what a step was): a small circle and its words, nothing more said under it.
   const light = !!task.light
   // The small circle: a light step anywhere, and any subtask drawn under its task, so siblings match.
@@ -2873,12 +2942,18 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         {time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-4 items-center" /> : rank > 0 && <span aria-hidden className="h-4" />}
       </span>
       <div className={`flex min-w-0 flex-1 flex-col items-start gap-1 ${faded}`}>
-        <button type="button" data-row data-id={task.id} data-picked={picked || undefined} onClick={onRow} className="-my-2 flex w-full min-w-0 cursor-pointer flex-col items-start gap-1 py-2 text-left">
+        {/* Renamed in place, the row is no button (a field inside one loses its clicks); its second click of a double
+            one opens nothing again: the first has opened it, as a single click does, with no wait put on every click. */}
+        <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-picked={picked || undefined}
+          onClick={naming ? undefined : (event: React.MouseEvent) => (renames && event.detail > 1 ? undefined : ((firstPress = task.id), onRow(event)))}
+          className={`-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left ${naming ? '' : 'cursor-pointer'}`}>
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
               cuts the name short (work list 274). */}
-          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
+          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''} ${naming ? 'w-full' : ''}`}>
             {frog && <FrogChip />}
-            <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>
+            {naming
+              ? <TaskRename task={task} onDone={() => setNaming(false)} className="-mx-1 min-w-0 flex-1 rounded bg-accent/60 px-1 outline-none" />
+              : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskLength task={task} />
           </span>
           {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
@@ -2918,7 +2993,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               </motion.span>
             )}
           </AnimatePresence>
-        </button>
+        </RowBox>
         {children}
       </div>
     </>
@@ -2971,6 +3046,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
   const [typing, setTyping] = useState<{ title: string; text: string } | null>(null)
   // The name as typed, and its #tags apart: saved back together, so a tag still files and routes the task.
   const named = splitTags(task.title)
+  // Closed while its name was being typed: the rows go back to the saved name.
+  useEffect(() => () => typeName(first.id, null), [first.id])
   const saveName = (text: string, tags: string[]): Promise<unknown> =>
     haligtree.saveTask(task.id, { title: [text.trim(), ...[...new Set(tags)].map((tag) => `#${tag}`)].filter(Boolean).join(' ') || task.title })
   // A day, a time or a priority written into the name is read as everywhere else a task is typed, and said with Undo.
@@ -3041,8 +3118,10 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           key={task.title}
           value={named.text}
           placeholder=""
-          onChange={(text) => setTyping({ title: task.title, text })}
-          onSave={(name) => void rename(name)}
+          // Every row of this task follows the words as they are typed (lib/tasks.ts typeName), until they are saved.
+          onChange={(text) => (setTyping({ title: task.title, text }), typeName(task.id, text.trim() === named.text ? null : text))}
+          onLeave={() => (title.current?.value ?? named.text).trim() === named.text && typeName(task.id, null)}
+          onSave={(name) => void rename(name).finally(() => typeName(task.id, null))}
         />
         {/* The people and sources it names, as the add bar shows them (lib/task-people.tsx): linked ones, and "+ Rory". */}
         <div className="page-narrow mx-auto mb-2 w-full px-12 empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
@@ -3997,37 +4076,67 @@ function TaskProject({ task }: { task: Task }): React.JSX.Element {
 
 /**
  * An empty one of today's three: a quiet dashed slot the height of a task's row, with the circle and number a task
- * would have there, that takes a task dropped on it (`data-row-drop`), or one picked from Today's list here.
+ * would have there, that takes a task dropped on it (`data-row-drop`), one picked from Today's list here, or one written
+ * in it: a click (or ↵ on it) turns its words into the page's own add field (TaskInput, read as the bar above reads
+ * it), and ↵ makes the task straight into this place (`onWrite`); Esc, or leaving it empty, gives the slot back. The
+ * owner, 12 Dec: "i should be able to add a task into the top list directly, instead having to create and then move".
  */
-function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; onPick: (id: string) => void; /** A task carried over it: its words shown here, faded. */ ghost?: string }): React.JSX.Element {
+function ThreeSlot({ n, choices, onPick, onWrite, ghost }: { n: number; choices: Task[]; onPick: (id: string) => void
+  onWrite: (text: string, plain: { from: number; to: number }[]) => void
+  /** A task carried over it: its words shown here, faded. */ ghost?: string }): React.JSX.Element {
+  const [writing, setWriting] = useState(false)
+  const [draft, setDraft] = useState('')
+  const kept = useKept()
+  const leave = (): void => (setWriting(false), setDraft(''), kept.set([]))
+  const write = (): void => void (!writing && !ghost && (chime('tap'), setWriting(true)))
   // Built as a task's row is (TaskLine): the circle's column with its number, then a title line and a small line set at a
   // today date's size, so a slot is exactly as tall as the row that fills it and the band never changes height (an empty
   // slot drawn 56px against a row's 58 made the band jump 2px as a task came in or went out, 26 Nov). The dashed edge
   // is an outline, which takes no room.
   return (
-    <div data-three-slot={n} data-row-drop={`three:${n}`} className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 ${DROP_LIT}`}>
+    <div data-three-slot={n} data-row-drop={`three:${n}`} data-writing={writing || undefined}
+      role={writing ? undefined : 'button'} tabIndex={writing ? undefined : 0} aria-label={writing ? undefined : `Place ${n + 1}: drop a task here, or write one`}
+      onClick={(event) => !(event.target as HTMLElement).closest('[data-three-pick]') && write()}
+      onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), write())}
+      className={`relative flex items-start gap-3 rounded-md list-ink py-2 outline-1 -outline-offset-1 outline-dashed outline-muted-foreground/30 focus-visible:bg-accent/40 ${writing ? '' : 'cursor-pointer'} ${DROP_LIT}`}>
       <span className="relative flex shrink-0 flex-col items-center gap-1">
         <ThreeMark n={n + 1} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none opacity-60" />
         <span aria-hidden className="mt-0.5 size-[1.0588rem] rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
         <span aria-hidden className="h-4" />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
-        <span className="flex max-w-full items-center gap-2">{ghost
-          ? <span data-three-ghost="" className="private-text truncate text-muted-foreground">{ghost}</span>
-          : <span className="truncate">Drop a task here</span>}</span>
-        <span className={`flex w-full items-center gap-x-3 text-control ${ghost ? 'invisible' : ''}`}>
-          {choices.length > 0 ? (
-            <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
-              <DropdownMenuTrigger asChild>
-                <button type="button" data-three-pick className="cursor-pointer rounded font-medium transition-colors hover:text-foreground">Pick from Today</button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-80 max-w-80 text-control">
-                {choices.map((task) => <DropdownMenuItem key={task.id} onSelect={() => onPick(task.id)}><span className="truncate">{taskName(task.title).text}</span></DropdownMenuItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : <span>or drag one up from your list</span>}
-        </span>
-      </div>
+      {writing ? (
+        // The page's add field, in this place: the same reading of a day, a time, "!!" and ">project" as the bar above.
+        <form className="flex min-w-0 flex-1 flex-col items-start gap-1" onSubmit={(event) => {
+          event.preventDefault()
+          if (!draft.trim()) return
+          onWrite(draft, keptIn(kept.list, draft))
+          leave()
+        }}>
+          <TaskInput value={draft} onChange={setDraft} kept={kept} autoFocus label={`A task for place ${n + 1} of today's top tasks`} placeholder="Call the accountant at 4pm"
+            attrs={{ 'data-three-write': n }} className="w-full"
+            onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), chime('fold'), leave())}
+            onBlur={() => !draft.trim() && leave()} />
+          <span className="flex h-(--text-control--line-height) w-full items-center gap-x-1 text-control text-muted-foreground"><Kbd>↵</Kbd> puts it here · <Kbd>Esc</Kbd> leaves it</span>
+        </form>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-muted-foreground">
+          <span className="flex max-w-full items-center gap-2">{ghost
+            ? <span data-three-ghost="" className="private-text truncate text-muted-foreground">{ghost}</span>
+            : <span className="truncate">Drop a task here, or click to write one</span>}</span>
+          <span className={`flex w-full items-center gap-x-3 text-control ${ghost ? 'invisible' : ''}`}>
+            {choices.length > 0 ? (
+              <DropdownMenu modal={false} onOpenChange={(open) => open && chime('open')}>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" data-three-pick className="cursor-pointer rounded font-medium transition-colors hover:text-foreground">Pick from Today</button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-80 max-w-80 text-control">
+                  {choices.map((task) => <DropdownMenuItem key={task.id} onSelect={() => onPick(task.id)}><span className="truncate">{taskName(task.title).text}</span></DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : <span>or drag one up from your list</span>}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -4040,6 +4149,8 @@ function ThreeSlot({ n, choices, onPick, ghost }: { n: number; choices: Task[]; 
 function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
   type Piece = { top: number; height: number; left: number; width: number }
   const [at, setAt] = useState<Piece[]>([])
+  // Following rows that fold in place, frame by frame: no glide of its own then.
+  const [moving, setMoving] = useState(false)
   // The list it lies in is its own parent: the list's ref is set only once its rows are drawn.
   const own = useRef<HTMLDivElement>(null)
   const ids = three.join(' ')
@@ -4050,7 +4161,10 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
       // Held still while a row is carried: the band is the three places, and the room a carried row leaves is not one of
       // them (the user, 23 Nov: the room took on the band's paper). Read again once it is let go.
       if (document.documentElement.hasAttribute('data-dragging')) return
-      const rows = [...ids.split(' ').filter(Boolean).map((id) => list.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`)), ...list.querySelectorAll<HTMLElement>('[data-three-slot]')].filter((one): one is HTMLElement => !!one)
+      // Each of the three with everything hanging off it on its tree line (data-twig-of): its subtasks, and the line a
+      // subtask is being written on. Known by id alone, that line was left out, so the band split around it and the line
+      // stood outside, between the first band and the second (the owner, 12 Dec: "ui bug").
+      const rows = [...ids.split(' ').filter(Boolean).flatMap((id) => [list.querySelector<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`), ...list.querySelectorAll<HTMLElement>(`[data-twig-of="${CSS.escape(id)}"]`)]), ...list.querySelectorAll<HTMLElement>('[data-three-slot]')].filter((one): one is HTMLElement => !!one)
       // Where each row is laid out, never where its glide has it this frame: read from the boxes on screen, a band
       // measured just after a drop caught the rows mid-glide and stayed there, over a heading or half a row (the user,
       // 25 Nov, "more bugs"). The band glides to the new place with them (its own transition, below).
@@ -4058,7 +4172,8 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
         let top = 0
         let left = 0
         for (let el: HTMLElement | null = row; el && el !== list; el = el.offsetParent as HTMLElement | null) (top += el.offsetTop, left += el.offsetLeft)
-        return { top, bottom: top + row.offsetHeight, left, right: left + row.offsetWidth }
+        // As much of it as its place shows: a place folding open or shut (lib/row-folds.ts) clips the row inside it.
+        return { top, bottom: top + Math.min(row.offsetHeight, placeOf(row.closest<HTMLElement>('[data-index] > *') ?? row).offsetHeight), left, right: left + row.offsetWidth }
       }
       const box = { top: 0, left: 0 }
       // Round the rows themselves, a hair outside them, never past the list's edges (the user, 23 Nov). Three split by a
@@ -4088,12 +4203,29 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
     // Let go of a carried row: read at once, where the rows now are laid out.
     const dropped = new MutationObserver(read)
     dropped.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dragging'] })
-    return () => (watch.disconnect(), come.disconnect(), dropped.disconnect())
+    // Subtasks folding open or shut, or a subtask's line opening (lib/row-folds.ts): the list keeps its height, so no
+    // size watch hears them. The paper follows their places frame by frame, as the tree line does (branches.tsx), with
+    // no glide of its own: gliding after them, it was still short while the rows stood whole below it (the owner,
+    // 12 Dec). The rows' words show only once their place is open, so nothing ever stands outside the paper.
+    let gliding = 0
+    let following = 0
+    const follow = (): void => { read(); following = gliding ? requestAnimationFrame(follow) : 0 }
+    const onMoving = (event: Event): void => {
+      gliding += 1
+      setMoving(true)
+      following ||= requestAnimationFrame(follow)
+      void (event as CustomEvent<Promise<void>>).detail.then(() => {
+        gliding -= 1
+        if (!gliding) requestAnimationFrame(() => (read(), setMoving(false)))
+      })
+    }
+    list.addEventListener(ROWS_MOVING, onMoving)
+    return () => (watch.disconnect(), come.disconnect(), dropped.disconnect(), cancelAnimationFrame(following), (gliding = 0), list.removeEventListener(ROWS_MOVING, onMoving))
   }, [ids])
   return (
     <>
       <div ref={own} hidden />
-      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className="pointer-events-none absolute -z-10 rounded-lg transition-[top,height] duration-200 motion-reduce:transition-none" style={{ ...one, transitionTimingFunction: EASING }} />)}
+      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className={`pointer-events-none absolute -z-10 rounded-lg ${moving ? '' : 'transition-[top,height] duration-200'} motion-reduce:transition-none`} style={{ ...one, transitionTimingFunction: EASING }} />)}
     </>
   )
 }

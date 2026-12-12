@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
+import { BUCKETS, bucket, countedKid, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Orb } from './orb'
@@ -145,10 +145,10 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // alone, full ones hang open and light ones stay tucked under the count.
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
   const { parts: [due], nested, parents } = nestSubtasks([ordered], real, (task, mine) => kidFolds.get(task.id) ?? mine.some((one) => !one.light))
-  // Each task's subtasks counted once a draw, light and full, done and all (none in the Bin), for the count that is their fold.
+  // Each task's subtasks counted once a draw, light and full, done and all: the ones its fold shows (lib/tasks.ts countedKid).
   const kidCounts = useMemo(() => {
     const out = new Map<string, { done: number; all: number }>()
-    for (const one of real) if (one.stepOf && one.status !== 'dropped') {
+    for (const one of real) if (countedKid(one)) {
       const at = out.get(one.stepOf) ?? { done: 0, all: 0 }
       out.set(one.stepOf, { done: at.done + (one.status === 'done' ? 1 : 0), all: at.all + 1 })
     }
@@ -359,6 +359,8 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
 }): React.JSX.Element {
   void picking
   const later = bucket(task)
+  // A done subtask stands struck under its opened task, as on Tasks; its tick puts it back to do.
+  const done = task.status === 'done'
   const { several, move, frog, now, gloss } = act.current
   return (
     <motion.div
@@ -370,25 +372,27 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
       exit="gone"
       data-twig-of={twig}
       data-twig-id={trunk ? task.id : undefined}
-      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${twig ? 'ml-6' : ''} ${picked ? PICKED_ROW : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${ticking ? 'mf-tick-leave' : ''}`}
+      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${twig ? 'ml-6' : ''} ${picked ? PICKED_ROW : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${ticking && !twig ? 'mf-tick-leave' : ''}`}
     >
       {/* A focus session running on it: the dot stands in the number's column while it runs, as in Tasks, and nothing in the row moves. */}
       {rank !== undefined && <span data-rank-column className="mt-px flex w-2.5 shrink-0 justify-center">{time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-[1.125rem] items-center" /> : rank > 0 && <ThreeMark n={rank} />}</span>}
-      <Tip label={tickSaid('Complete', task.priority)}>
+      <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
       <button
         type="button"
         data-task-tick
         data-twig-anchor=""
         data-priority={task.priority || undefined}
-        aria-label={tickSaid(taskName(task.title).text, task.priority)}
-        onClick={() => act.current.tick(task)}
+        role="checkbox"
+        aria-checked={done}
+        aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)}
+        onClick={() => (done ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : act.current.tick(task))}
         // The tick shows only over the circle itself: the row opens the
         // task, and a tick there read as if a click would complete it.
         className="group/tick relative after:absolute after:-inset-1 after:rounded-full mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors"
         // Ringed in its priority's colour, as on every list; a late or today's day says so in the small line.
-        style={{ borderColor: 'var(--muted-foreground)', ...tickRing(task.priority), background: ticking ? 'var(--tt-color-text-green)' : undefined }}
+        style={{ borderColor: 'var(--muted-foreground)', ...tickRing(task.priority), ...(ticking || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}
       >
-        <Check className={`size-2.5 transition-opacity ${ticking ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+        <Check className={`size-2.5 transition-opacity ${ticking || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
       </button>
       </Tip>
       {/* The row opens the task where its notes and sessions are. */}
@@ -400,7 +404,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
         // Read while the pointer rests on it: the click then opens it on its words in the same frame.
         onPointerEnter={() => readAhead('task', [task.id])} onClick={(event) => act.current.several.click(event, task.id) || act.current.onOpen(task.id)}>
         <p className="flex items-center gap-1.5">
-          <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : undefined}>{taskName(task.title).text}</span></span>
+          <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : undefined}>{taskName(task.title).text}</span></span>
           <Tags tags={taskName(task.title).tags} />
         </p>
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

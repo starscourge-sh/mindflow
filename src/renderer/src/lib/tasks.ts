@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { askFolder } from './folders'
 import { chime, binSound, type Cue } from './sound'
 import { unquoted } from '../../../main/clip'
@@ -335,36 +336,62 @@ export function onTodayIn(every: Task[]): (task: Task) => boolean {
 }
 
 /**
- * A task list's subtasks drawn right under their task, indented on the tree line (Branches), wherever both stand in
- * the list's parts: a full subtask leaves its own place for its task's; a light one (from `every`) stands only there.
- * `open(task, kids)`: whether its subtasks show; shut, the task is a plain row and its count is the fold. The one
- * nesting Tasks' tabs and quick capture's Tasks tab draw by. Rows that stand under a task are `nested`, last or not.
- * A ticked light subtask under a task still open goes as a ticked task goes, unless `keepDone` keeps it (Tasks' "Ticked
- * tasks: Stay until tomorrow"): drawn from `every`, it faded out on its tick and came back struck once the list was read
- * again (the owner, 7 Dec: "when i tick sub item, it disappears then pops back in"). Under a task done itself, its
- * ticked ones stay with it: that task's past.
+ * A task's name as it is being typed on its page, before it is saved (it saves on ↵ or leaving the field, read once for a
+ * day or priority in it): the one source every row drawn of the task reads its name from meanwhile, so the row under
+ * its task in Today's three changes with each key, as the page's tab does (the owner, 12 Dec: "why isnt the list item
+ * reflecting the change in name?"). Rows ask for their own task alone, so a key wakes only the rows of that task.
  */
-export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, kids: Task[]) => boolean, keepDone: (kid: Task) => boolean = () => false): { parts: Task[][]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
+const typedNames = new Map<string, string>()
+const typedHear = new Map<string, Set<() => void>>()
+export const typeName = (id: string, text: string | null): void => {
+  if ((typedNames.get(id) ?? null) === text) return
+  if (text === null) typedNames.delete(id)
+  else typedNames.set(id, text)
+  typedHear.get(id)?.forEach((tell) => tell())
+}
+export const useTypedName = (id: string): string | null => useSyncExternalStore((tell) => {
+  const all = typedHear.get(id) ?? new Set()
+  typedHear.set(id, all.add(tell))
+  return () => void (all.delete(tell), all.size || typedHear.delete(id))
+}, () => typedNames.get(id) ?? null)
+
+/**
+ * A subtask its task's count counts, and so one its fold shows: open or done, light or full, wherever its own day puts
+ * it; never one in the Bin, nor one held in Maybe (it stands there). The count and the fold read this one rule: the
+ * count said "1/1" for a done subtask while the fold drew open ones only, so pressing it opened nothing (the owner,
+ * 12 Dec: "says it has a sub item, but when i click it there is no collapse").
+ */
+export const countedKid = <T extends Pick<Task, 'stepOf' | 'status' | 'heldAt'>>(task: T): task is T & { stepOf: string } => !!task.stepOf && task.status !== 'dropped' && !task.heldAt
+
+/**
+ * A task list's subtasks drawn right under their task, indented on the tree line (Branches), wherever their task
+ * stands in the list's parts. `open(task, kids)`: whether its subtasks show; shut, the task is a plain row and its count
+ * is the fold. Opened, every subtask its count counts (`countedKid`) stands under it in their own order (`yourOrder`):
+ * a done one struck where it was ticked (it never fades out to come back struck, the owner, 7 Dec: "when i tick sub
+ * item, it disappears then pops back in"), and one whose own day is on another list too. Those not in the parts given
+ * (light ones, done ones, ones on another list) are `guests`: drawn here, never counted in this list's numbers. The one
+ * nesting Tasks' tabs, quick capture's Tasks tab and the desktop Today draw by. Rows that stand under a task are
+ * `nested`, last or not. One level deep: a subtask of a subtask stays where it is.
+ */
+export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, kids: Task[]) => boolean): { parts: Task[][]; nested: Map<string, 'mid' | 'last'>; parents: Set<string>; guests: Set<string> } {
   const nested = new Map<string, 'mid' | 'last'>()
   const parents = new Set<string>()
+  const guests = new Set<string>()
   const all = parts.flatMap((list) => list)
   const ids = new Set(all.map((task) => task.id))
   const top = new Map(all.map((task) => [task.id, task]))
-  // One level deep: a subtask of a subtask stays where it is.
   const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
-  const kids = all.filter(under)
-  const shows = (task: Task): boolean => task.status === 'open' || (task.status === 'done' && (top.get(task.stepOf!)?.status !== 'open' || keepDone(task)))
-  const lights = every.filter((task) => task.light && !task.heldAt && !!task.stepOf && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf && shows(task))
-    .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt))
-  if (!kids.length && !lights.length) return { parts, nested, parents }
+  const kids = [...all.filter(under), ...every.filter((task) => !ids.has(task.id) && countedKid(task) && under(task))].sort(yourOrder)
+  if (!kids.length) return { parts, nested, parents, guests }
   return {
     nested,
     parents,
+    guests,
     parts: parts.map((list) => list.filter((task) => !under(task)).flatMap((task) => {
-      const mine = [...kids, ...lights].filter((one) => one.stepOf === task.id)
+      const mine = kids.filter((one) => one.stepOf === task.id)
       if (!mine.length || !open(task, mine)) return [task]
       parents.add(task.id)
-      mine.forEach((kid, k) => nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'))
+      mine.forEach((kid, k) => (nested.set(kid.id, k === mine.length - 1 ? 'last' : 'mid'), !ids.has(kid.id) && guests.add(kid.id)))
       return [task, ...mine]
     }))
   }
@@ -825,7 +852,7 @@ export const kidsOpen = (task: Task, _kids: Task[]): boolean => kidFoldsSaved()[
  * ticked here today, which keep their place struck).
  */
 export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = todaySort(), open = kidsOpen, top = 3 }: { frog: string | null; notify?: string | null; /** How many the day's top tasks are (`topCount`). */ top?: number; kept?: Task[]; sort?: string
-  /** Whether a task's subtasks show under it: folded by hand, or as Tasks leaves them (`kidsOpen`). */ open?: (task: Task, kids: Task[]) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string> } {
+  /** Whether a task's subtasks show under it: folded by hand, or as Tasks leaves them (`kidsOpen`). */ open?: (task: Task, kids: Task[]) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string>; guests: Set<string> } {
   const stands = standsIn(every)
   const keep = new Set(kept.map((task) => task.id))
   const all = [...every.filter((task) => !keep.has(task.id)), ...kept]
@@ -833,7 +860,7 @@ export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = to
     .sort(TASK_ORDERS[sort] ?? yourOrder)
   const three = threeOf(base, every, frog, top)
   const parts = todayParts(base, all, { frog, three, notify })
-  // A subtask ticked here today keeps its place struck, as a task does; any other ticked one has gone.
-  const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], every, open, (kid) => keep.has(kid.id))
-  return { tasks: laid.parts.flat(), three, nested: laid.nested, parents: laid.parents }
+  // Under a task opened, every subtask its count counts, done ones struck (nestSubtasks); `guests` are not today's own.
+  const laid = nestSubtasks([parts.frog, parts.three, parts.late, parts.today, parts.blocked], all, open)
+  return { tasks: laid.parts.flat(), three, nested: laid.nested, parents: laid.parents, guests: laid.guests }
 }
