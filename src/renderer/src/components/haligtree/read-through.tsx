@@ -35,7 +35,7 @@ import { toast } from './ui'
 import { TagRow } from './pass'
 import { TagChip } from './tag-icon'
 import { dayjs, howLong, num, plural } from '../../../../main/dates'
-import { WordCount, useCounts } from '@/components/count/word-count'
+import { useCounts } from '@/components/count/word-count'
 import { minutesToRead } from '@/lib/note-size'
 
 /** Whether the queue panel was left open, for the next time the queue is read. */
@@ -868,8 +868,10 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                   {lead && !!meta && <MetaUnderLead host={wordsBox} meta={meta} onTag={openTag} />}
                   <HaligtreeEditor
                     key={`${item.id}-${writing}-${again}`}
+                    // The line under the title says how long it is, as a note's bar does: no second count under the
+                    // last line while writing here; words picked still show theirs (lib/editor-kinds.ts).
+                    kind="read"
                     shape="document"
-                    typewriter
                     // The same powers as its page in Pages; locked, words can still be kept.
                     {...(own && shown
                       ? notePowers({ table: item.type === 'capture' ? 'captures' : 'nuggets', id: item.id, kind: shown.kind ?? item.type, fields: shown.fields, text: shown.label, titled: !!shown.title, created: shown.created, updated: shown.updated, origin: item.type === 'capture' ? { captureId: item.id, from: item.id } : { captureId: shown.captureId, attribution: shown.attribution, from: item.id }, onOpen: (type, id) => (type === 'tag' ? openTag(id) : window.api.openInHome(type, id)), reading: !writing })
@@ -881,9 +883,6 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                     // Kept in state, not read from the click's ref at each render: an editor made again (StrictMode) is made with the same spot.
                     // Sorting writes as it reads, so it starts at the top of each note; E asks for the end.
                     autofocus={writing && openAt === null ? (sorting ? 'start' : 'end') : false}
-                    // The line under the title says how long it is, as a note's bar does: no second count under the
-                    // last line while writing here; words picked still show theirs.
-                    foot={(editor) => <WordCount editor={editor} whole={false} />}
                     onReady={(editor) => {
                       if (own) words.ready(editor)
                       reader.current = editor
@@ -899,12 +898,9 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
                       setPage((now) => (now && now.id === item.id ? { ...now, body: doc } : now))
                       save(doc, editor)
                     }}
-                    handles={false}
                     slash={writing}
-                    outline={false}
                     // Writing here, Vim as everywhere else (if you have it on): a quiet place to work text over. Reading, the keys are Read's.
                     vim={writing ? undefined : false}
-                    search={false}
                   />
                 </div>
               </div>

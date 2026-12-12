@@ -64,6 +64,34 @@ try {
   }, ED)
   if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/vim-pill.png` })
   check('Vim\'s mode pill is in sight just under the note\'s words, above any footer', !!pill && /Insert/.test(pill.text) && pill.shown === '1' && pill.top >= pill.words - 4 && pill.top <= pill.words + 24 && pill.top < pill.scroller && (pill.foot === null || pill.top < pill.foot), JSON.stringify(pill))
+
+  // An everyday user with line numbers on Relative and Vim on, through a note with another note shown in it, the Day
+  // page and the Week page: each editor shows the parts of its kind (lib/editor-kinds.ts), and only those. The note is
+  // numbered and keeps room for Vim's pill; the note shown inside it, the Day page and the Week page have no numbers,
+  // no pill and no room for one. Each part was once switched page by page, and a fix to one page missed its twin (the
+  // Week page's numbers, 12 Dec; the embed's own "Normal" pill and 40px of empty room under its words).
+  await v('settings:set', { lineNumbers: true, relativeLineNumbers: true })
+  const parts = (sel) => h.evaluate((sel) => [...document.querySelectorAll(sel)].map((pm) => {
+    const wrap = pm.closest('.haligtree-editor-wrapper')
+    const own = (part) => [...wrap.querySelectorAll(part)].filter((one) => one.closest('.haligtree-editor-wrapper') === wrap)
+    return { numbers: own('.mf-lines .mf-line').filter((one) => one.offsetParent && one.textContent.trim()).length, pill: own('.tiptap-word-count').length, room: own('[data-count-room]').length }
+  }), sel)
+  const shown = await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'shown inside another note' }] }] } }))
+  const host = await h.evaluate((shown) => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a note holding another' }] }, { type: 'noteEmbed', attrs: { id: shown, label: 'shown' } }] } }), shown)
+  await c.send('capture', host); await h.waitForTimeout(1800)
+  await h.locator(`[data-document="capture-${host}"] .ProseMirror.haligtree-editor > p`).first().click(); await h.waitForTimeout(400)
+  const note = (await parts(`[data-document="capture-${host}"] .ProseMirror.haligtree-editor`))[0]
+  await h.locator('.note-embed-body .ProseMirror').first().click(); await h.waitForTimeout(500)
+  const embed = (await parts('.note-embed-body .ProseMirror'))[0]
+  await go('day'); await h.waitForTimeout(1200)
+  await h.locator('[data-day-write] .ProseMirror').first().click(); await h.waitForTimeout(500)
+  const day = (await parts('[data-day-write] .ProseMirror'))[0]
+  await go('weekpage'); await h.waitForTimeout(1400)
+  await h.locator('[data-week-write] .ProseMirror').first().click(); await h.waitForTimeout(500)
+  const week = (await parts('[data-week-write] .ProseMirror'))[0]
+  const bare = (one) => !!one && one.numbers === 0 && one.pill === 0 && one.room === 0
+  check('Line numbers on Relative and Vim on: a note is numbered with room for the pill; the note shown in it, the Day page and the Week page show none of those',
+    !!note && note.numbers > 0 && note.room > 0 && bare(embed) && bare(day) && bare(week), JSON.stringify({ note, embed, day, week }))
 } finally {
   await c.close()
 }

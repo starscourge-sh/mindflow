@@ -106,7 +106,7 @@ export function SeasonPart(): React.JSX.Element | null {
         <p className="mt-0.5 text-control text-muted-foreground">Your playbook, “How I work”. Change anything that is not true any more, right here.</p>
         {playbook === undefined ? null : playbook ? (
           <div className="mt-2 max-h-44 overflow-y-auto rounded-md border [--mf-padding:0.5rem_0.75rem]">
-            <HaligtreeEditor documentId={`season-${playbook.id}`} defaultContent={playbook.body ?? ''} toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false}
+            <HaligtreeEditor documentId={`season-${playbook.id}`} defaultContent={playbook.body ?? ''} kind="box" toolbar={false} slash={false} autofocus={false}
               onChange={(body) => {
                 pending.current = { id: playbook.id, body }
                 clearTimeout(saving.current)

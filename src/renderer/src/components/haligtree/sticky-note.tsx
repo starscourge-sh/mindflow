@@ -758,7 +758,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
             <Suspense fallback={drawn}>
               <div className="[&_.tiptap-word-count]:hidden">
                 <HaligtreeEditor defaultContent={(editing.body as JSONContent | string | null) ?? ''} host={window.api} placeholder="Write…"
-                  toolbar={false} handles={false} slash={false} outline={false} search={false} vim={vimOn} smoothScroll={false} autofocus={editing.at ? false : 'end'}
+                  kind="box" toolbar={false} slash={false} vim={vimOn} smoothScroll={false} autofocus={editing.at ? false : 'end'}
                   onReady={(editor) => {
                     typed.ready(editor)
                     writerView.current = editor.view

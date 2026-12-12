@@ -22,7 +22,7 @@ export function WarmEditor(): React.JSX.Element | null {
   if (phase !== 'on') return null
   return (
     <div aria-hidden inert className="pointer-events-none fixed -left-[9999px] top-0 h-40 w-96 opacity-0">
-      <HaligtreeEditor defaultContent={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Warm' }] }] }} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+      <HaligtreeEditor defaultContent={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Warm' }] }] }} kind="preview" />
     </div>
   )
 }

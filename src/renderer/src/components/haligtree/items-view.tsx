@@ -37,7 +37,6 @@ import { keptDoc } from './haligtree-editor'
 import { Board, useBoard } from './board-view'
 import { textOf } from '../rot-cards'
 import { firstLineOf } from '@/extensions/tokens'
-import { WorksCitedFoot } from '@/extensions/citation'
 import { ReadThrough } from './read-through'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES, CaptureKindPicker, kindOf, signOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
@@ -63,7 +62,7 @@ import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-
 import { stickOnDesktop } from './sticky-note'
 import { Lineage } from './lineage'
 import { ReviewHistory } from './review-view'
-import { Mentions } from './mentions'
+import { NoteFoot } from './note-foot'
 import { FolderMargin, Marginalia, namesIn } from './marginalia'
 import { datesIn } from '../../../../main/task-words'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -77,7 +76,6 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import AlarmClockPlusIcon from '@/components/ui/alarm-clock-plus-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
-import { WordCount } from '@/components/count/word-count'
 import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { writerMenu } from './writer-tools'
@@ -1314,18 +1312,13 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           <HaligtreeEditor
             key={`past-${past.key}`}
             defaultContent={(past.body as JSONContent | string | null) ?? ''}
-            readOnly
-            toolbar={false}
-            handles={false}
-            slash={false}
-            outline={false}
-            search={false}
-            autofocus={false}
+            kind="preview"
           />
         ) : rereading ? <NoteWaiting title={name} /> : (
         <div className={boardShown ? 'hidden' : 'contents'} spellCheck={item.tier === 'article' && settings?.spellWriting === false ? false : undefined}>
         <HaligtreeEditor
           key={restored?.rev ?? 0}
+          kind="note"
           backToTop
           // A new page with no name starts in its words: its first line is its name.
           {...(item.tier === 'article' && !titled && !item.line ? { autofocus: 'start' as const } : {})}
@@ -1381,18 +1374,13 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               </div>
             )}
             <PageThoughts id={item.id} />
-            {/* The note's foot, one band set apart from the words under one rule (the owner, 26 Nov: "i still have a
-                tough time differentiating the note from its footer content"): its works cited, what links here, and
-                everything by them and from that work. main.css [data-note-foot]. */}
-            <div data-note-foot>
-              <WorksCitedFoot editor={ready} />
-              {later && <Mentions id={item.id} editor={ready} onOpen={onOpen} />}
+            {/* The note's foot band (note-foot.tsx), its source's links last in it: everything by them and from that work. */}
+            <NoteFoot id={item.id} editor={ready} related={later} onOpen={onOpen}>
               <div data-chrome data-source-foot className="page-narrow mx-auto mt-10 mb-6 w-full border-t px-[4.5rem] pt-3 empty:hidden [[data-mentions]+&]:-mt-2 [[data-mentions]+&]:border-t-0 [[data-mentions]+&]:pt-0">
                 <SourceFoot part="links" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} />
               </div>
-            </div>
+            </NoteFoot>
           </ReadsIn>}
-          foot={(instance) => <WordCount editor={instance} whole={false} />}
           onReady={(instance) => {
             editor.current = instance
             setReady(instance)

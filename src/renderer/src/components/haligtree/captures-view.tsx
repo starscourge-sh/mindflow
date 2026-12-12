@@ -1,6 +1,5 @@
 import { notePowers } from './note-powers'
 import { madeByLink } from '@/extensions/note-link'
-import { WorksCitedFoot } from '@/extensions/citation'
 import { PropertyStrip } from './property-strip'
 import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
@@ -31,7 +30,7 @@ import { InboxGraph, useGraphShown } from './inbox-graph'
 import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { EventSource } from './calendar-events'
-import { Mentions } from './mentions'
+import { NoteFoot } from './note-foot'
 import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, exit, exitMany, toWriting, follow } from '@/lib/capture-links'
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
@@ -972,31 +971,19 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               <HaligtreeEditor
                 key={`past-${open.id}-${past.key}`}
                 defaultContent={(past.body as JSONContent | string | null) ?? ''}
-                readOnly
-                toolbar={false}
-                handles={false}
-                slash={false}
-                outline={false}
-                search={false}
-                autofocus={false}
+                kind="preview"
               />
             ) : first !== null ? (
               <HaligtreeEditor
                 key={`first-${open.id}`}
                 defaultContent={(first as JSONContent | string | null) ?? ''}
-                readOnly
-                toolbar={false}
-                handles={false}
-                slash={false}
-                outline={false}
-                search={false}
-                autofocus={false}
+                kind="preview"
               />
             ) : (
             <div className={boardShown ? 'hidden' : 'contents'}>
             <HaligtreeEditor
               key={`${open.id}-${rev}`}
-              typewriter
+              kind="note"
               {...notePowers({ table: 'captures', id: open.id, kind: meta.kind, fields: meta.fields, text: meta.label, body: open.body, created: meta.capturedAt, updated: meta.editedAt, origin: { captureId: open.id, from: open.id }, cites: { who: meta.attribution, where: meta.medium }, onOpen: (type, id) => onOpen?.(type, id) })}
               caretOnOpen
               // The bar names the note as its tab does (its own title, a vault note's, before its first line).
@@ -1026,11 +1013,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 {/* Named after its page: offered, in place, to be named after its topic. */}
                 <PageThoughts id={open.id} />
                 {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={open.id} /></div>}
-                {/* The note's foot band, as a gem's or a page's (items-view.tsx, main.css [data-note-foot]). */}
-                <div data-note-foot>
-                  <WorksCitedFoot editor={editor} />
-                  {later && <Mentions id={open.id} editor={editor} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />}
-                </div>
+                <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
               onChange={words.save}

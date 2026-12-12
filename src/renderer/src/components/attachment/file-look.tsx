@@ -173,7 +173,7 @@ function Words({ one }: { one: Shown }): React.JSX.Element {
       {got === undefined ? <span className="grid flex-1 place-items-center"><Orb label="Reading it…" /></span>
         : got === null ? <p className="m-auto max-w-[30ch] text-center text-body text-foreground">Its words could not be read here: “Open in its app” opens it.</p>
         : <>
-            <HaligtreeEditor defaultContent={got.text} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+            <HaligtreeEditor defaultContent={got.text} kind="preview" />
             {got.more && <p className="px-12 pt-4 text-control text-muted-foreground">The first 200,000 letters: “Open in its app” shows the rest.</p>}
           </>}
     </div>

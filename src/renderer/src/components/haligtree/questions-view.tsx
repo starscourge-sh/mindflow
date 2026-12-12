@@ -27,10 +27,9 @@ import { Input } from '@/components/ui/input'
 import { type Entry } from './note-list'
 import { Lineage } from './lineage'
 import { pinQuestion } from './pinned-questions'
-import { Mentions } from './mentions'
+import { NoteFoot } from './note-foot'
 import { Aliases, LocalGraph, NoteHeader, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
-import { WordCount } from '@/components/count/word-count'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
 import { askFolder } from '@/lib/folders'
 import { moveToBookItem } from '@/lib/books'
@@ -48,7 +47,6 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
-import { WorksCitedFoot } from '@/extensions/citation'
 import { clipMiddle, quoted } from '../../../../main/clip'
 import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark as PinOff, ArchiveRestore as RotateCcw } from '@/components/ui/icons'
 
@@ -506,10 +504,11 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           )}
         </div>
         {past ? (
-          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} readOnly toolbar={false} handles={false} slash={false} outline={false} search={false} autofocus={false} />
+          <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
         ) : (
           <HaligtreeEditor
             key={restored?.rev ?? 0}
+            kind="note"
             {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: item.title, body: item.body, titled: true, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })}
             caretOnOpen
             // The bar names the question, as its tab does, not the first line written around it.
@@ -518,9 +517,8 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             autofocus={false}
-            after={<><Clues item={item} onRead={readClues} /><div data-note-foot><WorksCitedFoot editor={editor} /><Mentions id={item.id} onOpen={onOpen} /></div></>}
+            after={<><Clues item={item} onRead={readClues} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
             onReady={(instance) => (words.ready(instance), setEditor(instance))}
-            foot={(instance) => <WordCount editor={instance} whole={false} />}
             onChange={(body, instance) => words.save(body, instance)}
           />
         )}

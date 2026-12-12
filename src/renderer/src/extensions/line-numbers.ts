@@ -355,9 +355,9 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   let frame = 0
   let total = 0
 
-  // Never on a journal's page or in the quiet room: writing, not code, and with Vim's relative count the lines read
-  // 7, 6, 5 ... 1, 8 down the page (the owner, 6 Dec, "...?").
-  const shown = (): boolean => on && view.editable && !view.dom.closest("[data-day-write], [data-room]")
+  // Never in the quiet room: writing, not code, and with Vim's relative count the lines read 7, 6, 5 ... 1, 8 down the
+  // page (the owner, 6 Dec, "...?"). A journal's page has no numbers at all: its kind leaves them out (lib/editor-kinds.ts).
+  const shown = (): boolean => on && view.editable && !view.dom.closest("[data-room]")
   // Counted out from the caret only in the pane with the keys (`relabels`); everywhere outside the panes, as set.
   const countsHere = (): boolean => countsFrom(view.dom)
   const relabel = (): void => void (!frame && marks.length && countsHere() !== relative && label())
