@@ -13,11 +13,19 @@
 // ⌘Z puts the whole note back as it was before the action, a word typed after it shows and is still there once the
 // note is closed and opened again, and no page or console error came. Rows that reach outside the app (the clipboard,
 // the Mac's voice, a save or open dialog, the iPhone, another window) are named and left to their own probes.
-// QA_ONLY=menu,grip,slash,subtask,leave runs some parts.
+// Set up as a person sets it up (the owner, 12 Dec: "tests dont artificially set their data up"): both notes made with
+// "New", their blocks typed, with markdown keys and "/"; the tasks made from the lines picked, by the selection bar's
+// "Make … tasks"; Vim keys, line numbers, Relative and the dark theme clicked in Settings; the Margin look and Book
+// furniture from the note's "…" › Look. Nothing is written to the book behind the app's back; the book is only read,
+// to check. The seams that stay, each a stand-in for something outside the app:
+//   - the table and the picture come in by a paste event carrying their data (qa/pasteboard.mjs), never the Mac's clipboard;
+//   - a note is opened by the main window's own "open this note" message (home:open), as a link or ⌘K opens it.
+// QA_ONLY=menu,grip,slash,subtask,leave runs some parts (each well under ten minutes).
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/together-actions.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
-import { code, p, pic, t, table } from './long-note-doc.mjs'
+import { readFileSync } from 'fs'
+import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -31,27 +39,6 @@ const TITLE = 'Everything on, every action'
 const frame = () => h.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => SHOTS && h.screenshot({ path: `${SHOTS}/together-${name}.png` }).catch(() => {})
-
-const li = (text, more) => ({ type: 'listItem', content: [p(text), ...(more ? [more] : [])] })
-const task = (text, checked = false, more, taskId = null) => ({ type: 'taskItem', attrs: { checked, ...(taskId ? { taskId } : {}) }, content: [p(text), ...(more ? [more] : [])] })
-const head = (level, text) => ({ type: 'heading', attrs: { level }, content: [t(text)] })
-/** Every kind of block a person writes, with the linked task and its subtask given (`ids`). */
-const everyKind = (ids) => ({ type: 'doc', content: [
-  head(1, 'Reading week'),
-  p('A first line about the week, with ', t('bold', [{ type: 'bold' }]), ' words.'),
-  head(2, 'Lists'),
-  { type: 'bulletList', content: [li('Rome', { type: 'bulletList', content: [li('Republic', { type: 'bulletList', content: [li('Senate')] }), li('Empire')] }), li('Greece')] },
-  { type: 'orderedList', content: [li('One'), li('Two')] },
-  head(2, 'Tasks'),
-  { type: 'taskList', content: [task('Write the essay', false, { type: 'taskList', content: [task('Add whisper', false, null, ids.sub), task('Check the sources', true)] }, ids.parent), task('Return the books')] },
-  code(1),
-  table(3, 3),
-  { type: 'blockquote', content: [p('A quote worth keeping.')] },
-  { type: 'image', attrs: { src: pic } },
-  { type: 'callout', content: [p('A callout to read before the exam.')] },
-  { type: 'horizontalRule' },
-  p('The last line.')
-] })
 
 // The note, as a person sees it: ids made unique by the app (blockId) are not what they see, and come and go unasked.
 const snap = () => h.evaluate((ED) => JSON.stringify([...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.toJSON(), (key, value) => (key === 'blockId' ? undefined : value)), ED)
@@ -117,6 +104,16 @@ const openIt = async (id, words) => {
   await frame()
 }
 let n = 0
+/** The words typed after each step since the note was last opened: all still there once it is closed and opened again. */
+let words = []
+/** Closed (the other note opened in its place) and opened again, once a part: every word typed in it is kept. */
+const keptAll = async (part) => {
+  await openIt(otherId, 'Decline came')
+  await openIt(noteId, 'The last line')
+  const gone = await h.evaluate(([ED, words]) => { const text = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent; return words.filter((one) => !text.includes(one)) }, [ED, words])
+  check(`${part}: every word typed after each step is still there once the note is closed and opened again`, words.length > 0 && gone.length === 0, `${words.length} typed, gone: ${gone.join(' ')}`)
+  words = []
+}
 /**
  * One action, then the five checks. `act` does it as a person would; `undo: false` for one whose own Undo is a notice's
  * (a look, a page width), where ⌘Z in the words has nothing of the note's to take back and must take back nothing.
@@ -152,14 +149,10 @@ const step = async (label, act, { keys = 'Meta+z', times = 1 } = {}) => {
   await h.keyboard.press('Escape'); await frame()
   const typed = await h.evaluate(([ED, word]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent.includes(word), [ED, word])
   if (!typed) problems.push(`a word typed did not show (vim mode ${await mode()})`)
-  // Closed (another note opened in its place) and opened again: the word is kept.
-  await openIt(otherId, 'Decline came')
-  const kept = await openIt(noteId, word).then(() => true, () => false)
-  if (typed && !kept) problems.push('the word typed was gone once the note was opened again')
-  if (!kept) await openIt(noteId, 'The last line').catch(() => {})
+  if (typed) words.push(word)
   const errors = c.errors.slice(errorsAt).filter((one) => !/Autofill|favicon|net::ERR_FILE_NOT_FOUND/.test(one))
   if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ')}`)
-  check(`${label}: menus closed, nothing over the words, ⌘Z puts it back, it types and keeps the word`, problems.length === 0, problems.join(' || '))
+  check(`${label}: menus closed, nothing over the words, ⌘Z puts it back, it still types`, problems.length === 0, problems.join(' || '))
 }
 
 // The note's "…" menu: its rows read, then the one named run by the pointer.
@@ -206,17 +199,79 @@ const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a 
 const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy and sync|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Collect what I copy into this note|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study questions|Proofread|Cut out the subject|Move to a new book…|Move to the Bin)$/
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0, lineNumbers: true, relativeLineNumbers: true, tocOpen: 'stay' })
-  await h.evaluate(() => localStorage.setItem('vim', 'on'))
-  await c.theme('dark')
-  const parent = await v('task:add', 'Write the essay')
-  const sub = await v('task:light', parent.id, 'Add whisper')
-  ids = { parent: parent.id, sub: sub?.id ?? sub }
-  otherId = await v('article:new')
-  await v('item:save', otherId, { title: 'Why Rome fell', body: { type: 'doc', content: [p('Decline came from within.')] } })
-  noteId = await v('article:new')
-  ED = `[data-open="${noteId}"] .tiptap:not(.is-line):not(.is-plain)`
-  await v('item:save', noteId, { title: TITLE, body: everyKind(ids) })
+  // A person's own setup, by hand. Two pages, each from Writing's "New".
+  const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(600) }
+  const newPage = async (title) => {
+    await writing()
+    await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(900)
+    await h.keyboard.type(title, { delay: 10 }); await h.keyboard.press('Enter'); await wait(300)
+    const id = await h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
+    return id
+  }
+  otherId = await newPage('Why Rome fell')
+  console.log('DATA-OPEN', JSON.stringify(otherId), JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[data-open]')].map((one) => `${one.className.toString().split(' ')[0]}=${one.getAttribute('data-open')}`))))
+  await h.keyboard.type('Decline came from within.', { delay: 10 }); await wait(500)
+  noteId = await newPage(TITLE)
+  check('two pages were made with “New”', !!otherId && !!noteId && otherId !== noteId, JSON.stringify({ otherId, noteId }))
+  // Every kind of block, typed with markdown keys and "/", as a person writes a page.
+  const type = (words) => h.keyboard.type(words, { delay: 8 })
+  const enter = async (times = 1) => { for (let i = 0; i < times; i++) { await h.keyboard.press('Enter'); await wait(60) } }
+  const slashed = async (name) => { await type(`/${name}`); await wait(350); await enter(); await wait(350) }
+  await type('# Reading week'); await enter()
+  await type('A first line about the week, with **bold** words.'); await enter()
+  await type('## Lists'); await enter()
+  await type('- Rome'); await enter(); await h.keyboard.press('Tab'); await type('Republic'); await enter(); await h.keyboard.press('Tab'); await type('Senate'); await enter(); await h.keyboard.press('Shift+Tab'); await type('Empire'); await enter(); await h.keyboard.press('Shift+Tab'); await type('Greece'); await enter(2)
+  await type('1. One'); await enter(); await type('Two'); await enter(2)
+  await type('## Tasks'); await enter()
+  await type('[] Write the essay'); await enter(); await h.keyboard.press('Tab'); await type('Add whisper'); await enter(); await type('Check the sources'); await enter(); await h.keyboard.press('Shift+Tab'); await type('Return the books'); await enter(2)
+  await type('```'); await enter(); await type('function longFunction(one, two) { return one + two }'); await enter(3)
+  // A table, pasted from a spreadsheet; a picture, pasted as a screenshot is.
+  await paste(h, { 'text/html': '<table><tr><td>Column heading 1</td><td>Year</td><td>Pages</td></tr><tr><td>Gibbon</td><td>1776</td><td>71</td></tr></table>', 'text/plain': 'Column heading 1\tYear\tPages\nGibbon\t1776\t71' }); await wait(500)
+  // Out of the table's last cell, onto the line after it, as a person steps out with ↓.
+  await h.keyboard.press('ArrowDown'); await wait(100)
+  await type('> A quote worth keeping.'); await enter(2)
+  await paste(h, { files: [{ name: 'Screenshot.jpg', type: 'image/jpeg', bytes: [...readFileSync(new URL('./fixtures/long-note-pic.jpg', import.meta.url))] }] }); await wait(1500)
+  await h.keyboard.press('ArrowDown'); await wait(100)
+  await slashed('callout'); await type('A callout to read before the exam.'); await enter(2)
+  await type('---'); await wait(200)
+  await type('The last line.'); await wait(600)
+  ED = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
+  const shape = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.getJSON().content.map((one) => `${one.type}:${JSON.stringify(one).match(/"text":"([^"]{0,16})/)?.[1] ?? ''}`), ED)
+  console.log('MADE', JSON.stringify(shape))
+  const kinds = ['heading', 'bulletList', 'orderedList', 'taskList', 'codeBlock', 'table', 'blockquote', 'image', 'callout', 'horizontalRule']
+  check('the page typed holds every kind of block', kinds.every((one) => shape.some((block) => block.startsWith(one))), `missing: ${kinds.filter((one) => !shape.some((block) => block.startsWith(one))).join(', ') || 'none'}`)
+  // The task and its subtasks made tasks as a person makes them: the lines picked, then the selection bar's "Make … tasks".
+  const spot = (words, end) => h.evaluate(([ED, words, end]) => {
+    const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
+    let at = null
+    view.state.doc.descendants((node, pos) => { if (at == null && node.isText && node.text.includes(words)) at = pos + node.text.indexOf(words) + (end ? words.length : 0); return at == null })
+    const { node } = view.domAtPos(at)
+    if (!end) (node.nodeType === 1 ? node : node.parentElement).scrollIntoView({ block: 'center', behavior: 'instant' })
+    const box = view.coordsAtPos(at)
+    return { x: box.left + (end ? -1 : 1), y: (box.top + box.bottom) / 2 }
+  }, [ED, words, end])
+  await spot('Write the essay'); await wait(300)
+  const a = await spot('Write the essay'); await h.mouse.click(a.x, a.y)
+  const b = await spot('Check the sources', true); await h.keyboard.down('Shift'); await h.mouse.click(b.x, b.y); await h.keyboard.up('Shift')
+  await h.locator('[data-make-tasks]').first().click({ timeout: 5000 }); await wait(1200)
+  const made = (await v('tasks')).filter((one) => ['Write the essay', 'Add whisper', 'Check the sources'].includes(one.title))
+  const parent = made.find((one) => one.title === 'Write the essay')
+  const sub = made.find((one) => one.title === 'Add whisper')
+  ids = { parent: parent?.id, sub: sub?.id }
+  check('the lines picked became a task with its subtasks, by the selection bar', !!parent && sub?.stepOf === parent.id, JSON.stringify(made.map((one) => ({ title: one.title, stepOf: one.stepOf }))))
+  // Settings, by ⌘K: Vim keys, line numbers and Relative on, the dark theme.
+  await h.keyboard.press('Meta+k'); await wait(400); await type('Settings'); await wait(500); await enter(); await wait(1200)
+  const turnOn = async (title) => {
+    const it = h.locator(`[data-setting-title="${title}"] [role="switch"]`).first()
+    await it.scrollIntoViewIfNeeded()
+    if ((await it.getAttribute('aria-checked')) !== 'true') await it.click()
+    await wait(250)
+    return it.getAttribute('aria-checked')
+  }
+  const switched = { vim: await turnOn('Vim keys'), numbers: await turnOn('Line numbers'), relative: await turnOn('Relative') }
+  await h.locator('[data-theme-tile="dark"]').first().scrollIntoViewIfNeeded(); await h.locator('[data-theme-tile="dark"]').first().click(); await wait(500)
+  check('Settings: Vim keys, line numbers and Relative turned on by their switches', Object.values(switched).every((one) => one === 'true'), JSON.stringify(switched))
+  if (SHOTS) await shot('settings')
   await openIt(noteId, 'The last line')
   // Everything on: the Margin look and Book furniture from the note's own "…" › Look, as a person turns them on.
   await step('"…" › Look › “Margin” on', viaMore(['Look', 'Margin']))
@@ -227,6 +282,7 @@ try {
   }, ED)
   check('everything is on at once: Vim, line numbers, the dark theme, the contents rail', on.vim === 'normal' && on.dark && on.rail, JSON.stringify(on))
   await shot('all-on')
+  await keptAll('the looks turned on')
 
   if (ONLY.includes('menu')) {
     // Every row under each part of "…", read from the menu itself so a row added later is walked too.
@@ -250,6 +306,15 @@ try {
       }
       await step(`"…" › “${name}”`, viaMore([name]))
     }
+    await keptAll('the "…" menu')
+    // "Open over the page": the note in a sheet over the page, and the "…" menu it was chosen from gone, not left open behind it.
+    await home()
+    await viaMore(['Open in…', 'Open over the page'])()
+    await wait(600)
+    const behind = await h.evaluate(() => [...document.querySelectorAll('[role="menu"]')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4).map((one) => one.textContent.trim().slice(0, 60)))
+    await shot('over-the-page')
+    check('“Open over the page”: the note opens over the page and the "…" menu it came from is gone', behind.length === 0, JSON.stringify(behind))
+    await h.keyboard.press('Escape'); await wait(400); await home()
   }
 
   if (ONLY.includes('grip')) {
@@ -281,6 +346,7 @@ try {
         })
       }
     }
+    await keptAll('the grip menus')
   }
 
   if (ONLY.includes('slash')) {
@@ -297,6 +363,7 @@ try {
         await h.keyboard.press('Escape')
       }, { times: 2 })
     }
+    await keptAll('the "/" commands')
   }
 
   if (ONLY.includes('subtask')) {
@@ -325,6 +392,7 @@ try {
       await chooseGrip('Delete').click()
     })
     await inPlace('right-click › “Delete”')
+    await keptAll('the subtask deleted in the note')
     // The same subtask from the Tasks list: to the Bin, Undo; to the Bin again, then the Bin's Restore.
     const asTask = async () => (await v('tasks')).find((one) => one.id === ids.sub)
     const before = await asTask()
