@@ -39,10 +39,23 @@ const standIn: Pasteboard = {
   writeText: async (text) => void (held = [{ 'text/plain': words.encode(text) }])
 }
 
-export const pasteboard: Pasteboard = process.env.HALIGTREE_QA_AWAY ? standIn : clipboard
+/** Who hears what the app itself puts on the clipboard (collect.ts: a copy made inside Haligtree is not collected). */
+const written: ((items: Electron.ClipboardItem[]) => void)[] = []
+export const whenWritten = (listen: (items: Electron.ClipboardItem[]) => void): void => void written.push(listen)
+
+const board = process.env.HALIGTREE_QA_AWAY ? standIn : clipboard
+export const pasteboard: Pasteboard = {
+  clear: () => board.clear(),
+  has: (type) => board.has(type),
+  read: () => board.read(),
+  readText: () => board.readText(),
+  write: (items) => (written.forEach((listen) => listen(items)), board.write(items)),
+  writeText: (text) => (written.forEach((listen) => listen([new ClipboardItem({ 'text/plain': text })])), board.writeText(text))
+}
 
 if (process.env.HALIGTREE_QA_AWAY) {
-  ;(globalThis as { qaPasteboard?: Pasteboard }).qaPasteboard = pasteboard
+  // A probe's own copies stand for another app's, so they are not said as the app's (whenWritten).
+  ;(globalThis as { qaPasteboard?: Pasteboard }).qaPasteboard = board
   // The pages' side of the same stand-in (preload standInClipboard): what a page copies, and what it reads to paste.
   ipcMain.handle('qa:pasteboard-write', (_event, items: Carried[]) => void (held = items))
   ipcMain.handle('qa:pasteboard-read', () => held)

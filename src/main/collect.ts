@@ -1,7 +1,7 @@
 import { BrowserWindow, ClipboardItem, ipcMain, nativeImage, type WebContents } from 'electron'
 import { execFile } from 'child_process'
 import { createHash } from 'crypto'
-import { pasteboard } from './pasteboard'
+import { pasteboard, whenWritten } from './pasteboard'
 import { addToNote, collectNote, noteNow, putNoteBack } from './captures'
 import { clock, dayMonth } from './dates'
 
@@ -56,6 +56,8 @@ let now: (Collecting & { before: string | null }) | null = null
 let look: ReturnType<typeof setInterval> | undefined
 let last = ''
 let busy = false
+/** Why the last look could not read the clipboard, said once rather than twice a second. */
+let unread = ''
 /** The clipboard as collecting began, read: what was there then is not a copy. */
 let begun: Promise<void> = Promise.resolve()
 /** The last copy kept and when: the same words again inside DUPLICATE_MS are one copy (an app writing the clipboard twice). */
@@ -63,6 +65,19 @@ let landed: { key: string; at: number } | null = null
 const DUPLICATE_MS = 2000
 /** Under a test, the app a copy says it came from (lsappinfo would name whatever is in front of the Mac). */
 let frontAppSaid: string | null | undefined
+/**
+ * What Haligtree itself last put on the clipboard while collecting (a page's ⌘C or Copy button, main's own copy), as
+ * its words said plainly, or 'picture': that copy is not collected again. Said by whoever copies, as they copy, so a
+ * copy made in another app is collected even while a Haligtree window still holds the keys. That was the test before,
+ * and quick capture's box (a panel that keeps the keys without bringing Haligtree forward) held them through the
+ * owner's ⌘C on a screenshot, so the copy was passed over as the app's own: "0 copies" (12 Dec).
+ */
+let ownCopy: string | null = null
+const plainly = (said: string): string => said.replace(/\s+/g, ' ').trim()
+/** A copy as the app's own copies are said: its words, or 'picture' for a picture with none. */
+const sayingOf = (copied: Copied): string => plainly(copied.text) || (copied.image ? 'picture' : '')
+/** A page or main copied this (preload sayOwnCopies, pasteboard whenWritten). Kept only while collecting. */
+export const copiedHere = (said: string): void => void (now && (ownCopy = plainly(said) || 'picture'))
 
 /** A format of the Mac's own clipboard, by its macOS name, the way Electron asks after one. */
 const raw = (format: string): string => `electron application/osclipboard;format="${format}"`
@@ -86,12 +101,15 @@ async function words(items: Electron.ClipboardItem[], type: string): Promise<str
   return ''
 }
 
-/** The picture on the clipboard, as the app stores pictures, or null. */
+/** The Mac's picture kinds, read by their own names when Electron names no image/ kind (a TIFF only, as Preview copies). */
+const MAC_PICTURES = [raw('public.png'), raw('public.tiff'), raw('public.jpeg')]
+
+/** The picture on the clipboard, as the app stores pictures, or null. Read now: the file it came from may be gone soon. */
 async function picture(
   items: Electron.ClipboardItem[]
 ): Promise<{ mime: string; bytes: Uint8Array } | null> {
   for (const item of items) {
-    const mime = item.types.find((type) => type.startsWith('image/'))
+    const mime = item.types.find((type) => type.startsWith('image/')) ?? item.types.find((type) => MAC_PICTURES.includes(type))
     if (!mime) continue
     const bytes = new Uint8Array(await ((await item.getType(mime)) as Blob).arrayBuffer())
     if (!bytes.length) continue
@@ -227,8 +245,8 @@ async function keep(copied: Copied): Promise<void> {
   tell(true)
 }
 
-/** Look at the clipboard once. `outside`: a test's copy, said to come from another app whatever window is in front. */
-async function tick(outside = false): Promise<void> {
+/** Look at the clipboard once. */
+async function tick(): Promise<void> {
   if (!now) return
   // One look at a time: a big picture can take longer than the gap between looks.
   if (busy) return
@@ -242,12 +260,16 @@ async function tick(outside = false): Promise<void> {
     const sum = await summary(items)
     if (sum === last) return
     last = sum
-    // Copied inside Haligtree itself (a line of this very note): not collected again.
-    if (!outside && BrowserWindow.getFocusedWindow()) return
     const copied = await read(items)
-    if (copied) await keep(copied)
-  } catch {
-    // The clipboard could not be read this time: the next look tries again.
+    if (!copied) return
+    // Copied inside Haligtree itself (a line of this very note, a Copy button): not collected again.
+    const said = sayingOf(copied)
+    if (ownCopy && ownCopy === said) return void (ownCopy = null)
+    await keep(copied)
+  } catch (error) {
+    // The clipboard could not be read this time: the next look tries again. Its cause said once, for a report.
+    const why = error instanceof Error ? error.message : String(error)
+    if (why !== unread) console.error(`Collect what I copy could not read the clipboard: ${(unread = why)}`)
   } finally {
     busy = false
   }
@@ -296,6 +318,7 @@ export function startCollect(into?: string): Collecting | null {
     now = { id: made.id, title: made.title, count: 0, made: true, before: null }
   }
   landed = null
+  ownCopy = null
   last = ''
   // What is on the clipboard already was copied before: only what comes next is collected.
   begun = (async () => {
@@ -345,6 +368,9 @@ export function registerCollect(main: () => BrowserWindow | null): void {
     startCollect(typeof into === 'string' && into ? into : undefined)
   )
   ipcMain.handle('collect:stop', (event) => void stop(event.sender))
+  // A page copied (preload sayOwnCopies), or main did: that copy is the app's own.
+  ipcMain.on('collect:ours', (_event, said: unknown) => copiedHere(typeof said === 'string' ? said : ''))
+  whenWritten((items) => void (now && words(items, 'text/plain').then(copiedHere)))
   ipcMain.handle('collect:undo', (_event, id: unknown) => {
     const one = typeof id === 'string' ? undoable.get(id) : undefined
     if (!one || typeof id !== 'string') return false
@@ -352,8 +378,9 @@ export function registerCollect(main: () => BrowserWindow | null): void {
     putNoteBack(id, one.before, one.made)
     return true
   })
-  // A test run's copies (qa/collect-copy.mjs): put on the stand-in clipboard as another app would, then looked at
-  // once, as from another app. Never the Mac's clipboard, and only under a test run, as the stand-in itself.
+  // A test run's copies (qa/quick-capture-shots.mjs): put on the stand-in clipboard as another app would, then looked
+  // at once, whatever window holds the keys. `look` looks once more, after a page's own ⌘C. Never the Mac's clipboard,
+  // and only under a test run, as the stand-in itself.
   if (process.env.HALIGTREE_QA_AWAY)
     (globalThis as { qaCollect?: unknown }).qaCollect = {
       copy: async (
@@ -364,11 +391,12 @@ export function registerCollect(main: () => BrowserWindow | null): void {
           type,
           new Blob([typeof one === 'string' ? one : Uint8Array.from(one)], { type })
         ])
-        await pasteboard.write([new ClipboardItem(Object.fromEntries(parts))])
+        await (globalThis as { qaPasteboard?: typeof pasteboard }).qaPasteboard?.write([new ClipboardItem(Object.fromEntries(parts))])
         frontAppSaid = app
-        await tick(true)
+        await tick()
         return collecting()
       },
+      look: async (): Promise<Collecting | null> => (await tick(), collecting()),
       now: collecting
     }
 }

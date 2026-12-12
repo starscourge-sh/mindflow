@@ -6,6 +6,7 @@ import type { Moment } from '../main/celebrate'
 import type { Slept } from '../main/session-log'
 import type { PictureLines } from '../main/picture-words'
 import { standInClipboard } from './stand-in-clipboard'
+import { sayOwnCopies } from './say-own-copies'
 import { encodeWebP, smaller, TURNS } from '../main/webp-encode'
 
 // A test run's pages copy to and paste from main's stand-in, never the Mac's clipboard (main/pasteboard.ts).
@@ -14,6 +15,8 @@ if (process.env.HALIGTREE_QA_AWAY)
     func: standInClipboard,
     args: [{ write: (items: Record<string, Uint8Array>[]) => ipcRenderer.invoke('qa:pasteboard-write', items), read: () => ipcRenderer.invoke('qa:pasteboard-read') }]
   })
+// After the stand-in, so its writes are the ones said: what a page copies is the app's own, never collected again.
+contextBridge.executeInMainWorld({ func: sayOwnCopies, args: [(said: string) => ipcRenderer.send('collect:ours', said)] })
 
 // Every live view listens for changes; one IPC listener tells them all,
 // rather than one each past Node's limit of ten.
