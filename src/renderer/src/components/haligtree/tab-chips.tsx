@@ -7,6 +7,7 @@ import { still } from '@/lib/motion'
 import { num } from '../../../../main/dates'
 import { DROP_LIT } from './sortable'
 import { Rolling, Tip } from './ui'
+import { useSideways } from './display'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
 /** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
@@ -144,6 +145,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     }
   }, [])
   const inline = !!at?.inline
+  const row = useSideways()
   // The lists under a floating switch keep room for it at their foot, as they do for "New" (main.css), so the last row
   // scrolls clear; standing at the top, it needs none.
   useLayoutEffect(() => keepRoom(), [inline, !!at])
@@ -153,9 +155,15 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   // Once only: a pane kept out of sight measures nothing, and asking again would never end.
   useLayoutEffect(() => { if (at && !at.seen && !measured.current) (measured.current = true, placeNow.current()) }, [at])
   const top = (
-    // At the page's top, centred on its column, fading in where it now stands.
+    // At the page's top, centred on its column, fading in where it now stands: the floating pill itself, whole, with its
+    // shadow, never wider than the column. Where its tabs do not fit, they slide sideways INSIDE the pill, faded at the
+    // edge with more past it; the pill's ends and shadow stay put. They wrapped onto two lines before (the owner, 12 Dec:
+    // "just make it horizontal scrollable at this point, shadow included"); scrolling the whole pill cut its end and its
+    // shadow off at the column's edge.
     <div data-float-inline={id} className={`flex justify-center px-2 pt-3 pb-1 ${still() ? '' : 'animate-in fade-in-0 duration-300'}`}>
-      <div ref={pill} className="max-w-full rounded-[1.25rem] border bg-popover p-1 [&>[role=tablist]]:h-auto [&>[role=tablist]]:flex-wrap [&>[role=tablist]]:justify-center [&>[role=tablist]]:gap-y-0.5">{children}</div>
+      <div ref={pill} className="max-w-full min-w-0 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)">
+        <div ref={row.ref} style={row.style} className={`${row.className} flex rounded-full`}>{children}</div>
+      </div>
     </div>
   )
   return (

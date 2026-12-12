@@ -210,7 +210,7 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
     }
     // Clear of the fade, so the chosen one reads whole.
     const reveal = (): void => {
-      const on = row.querySelector<HTMLElement>('[aria-pressed="true"]')
+      const on = row.querySelector<HTMLElement>('[aria-pressed="true"], [role=tab][aria-selected="true"]')
       if (!on) return
       const room = 24
       const to = on.offsetLeft < row.scrollLeft + room ? on.offsetLeft - room : on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth - room ? on.offsetLeft + on.offsetWidth - row.clientWidth + room : null
@@ -224,7 +224,7 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
       measure()
       if (records.some((record) => record.type === 'attributes')) reveal()
     })
-    changed.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] })
+    changed.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-selected'] })
     row.addEventListener('scroll', measure, { passive: true })
     return () => {
       sized.disconnect()
