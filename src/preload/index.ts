@@ -735,6 +735,8 @@ const api = {
   glass: (dark: boolean, shapes: number[][]): void => ipcRenderer.send('glass:shapes', dark, shapes),
   /** The box shown again if it has gone, never put away: an undone send brought back. */
   revealPrompt: (): void => ipcRenderer.send('prompt:reveal'),
+  /** The app's log in Finder (main-errors.log, where a window's error is kept): '' when shown, otherwise why not. From the crash screen (main.tsx). */
+  revealLogs: (): Promise<string> => ipcRenderer.invoke('logs:reveal'),
   /** In the box: words sent to finish here (⌘K's "in quick capture"), now and from here on. */
   /**
    * Quick capture thrown toward an edge or corner: dx and dy say which way, -1 to 1.
