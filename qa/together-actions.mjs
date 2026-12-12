@@ -82,7 +82,8 @@ const lastLine = () => h.evaluate((ED) => {
   const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
   const last = view.state.doc.lastChild
   const pos = view.state.doc.content.size - last.nodeSize + 2
-  view.domAtPos(pos).node.parentElement?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  // The last block itself brought to the middle (a line holding only a formula has no text node to aim by).
+  view.nodeDOM(view.state.doc.content.size - last.nodeSize)?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
   const at = view.coordsAtPos(pos)
   return { x: at.left + 4, y: (at.top + at.bottom) / 2 }
 }, ED)
@@ -151,10 +152,11 @@ const step = async (label, act, { keys = 'Meta+z', times = 1, changes = false } 
   await h.keyboard.type(` ${word}`, { delay: 15 })
   await h.keyboard.press('Escape'); await frame()
   const typed = await h.evaluate(([ED, word]) => [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.textContent.includes(word), [ED, word])
-  if (!typed) problems.push(`a word typed did not show (vim mode ${await mode()})`)
+  if (!typed) problems.push(`a word typed did not show (vim mode ${await mode()}, keys going to ${await h.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${String(a.className).split(' ').slice(0, 2).join('.')}` : 'nothing' })})`)
   if (typed) words.push(word)
   const errors = c.errors.slice(errorsAt).filter((one) => !/Autofill|favicon|net::ERR_FILE_NOT_FOUND/.test(one))
   if (errors.length) problems.push(`errors: ${errors.slice(0, 2).join(' / ')}`)
+  if (problems.length) await shot(`${String(n).padStart(2, '0')}-problem`)
   check(`${label}: menus closed, nothing over the words, ⌘Z puts it back, it still types`, problems.length === 0, problems.join(' || '))
 }
 
