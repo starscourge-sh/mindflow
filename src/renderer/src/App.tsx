@@ -25,7 +25,8 @@ import { EXITS, exit, exitMany, findCaptures, findHeadings, follow } from './lib
 import { madeByLink, placePluginKey, saidByPluginKey } from './extensions/note-link'
 import { toMarkdown } from './lib/export'
 import { useSameWords } from './lib/same-words'
-import { CaptureList, inInboxWindow, selectionWays, tagCaptures, useCaptures, type CaptureMeta } from './components/capture-list'
+import { CaptureList, captureMenu, inInboxWindow, tagCaptures, useCaptures, type CaptureMeta } from './components/capture-list'
+import { actsOn } from './lib/one-or-many'
 import { Example } from './components/haligtree/example'
 import { exampleInbox } from './lib/examples'
 import { Waiting, textOf } from './components/rot-cards'
@@ -80,7 +81,7 @@ import { listInFront, useListScope } from './lib/list-front'
 import { usePicking } from './lib/pick-range'
 import { TipText } from '@/components/ui/kbd'
 import { PickDays } from './components/haligtree/late-tasks'
-import { binItem, moveToBin } from './lib/to-bin'
+import { moveToBin } from './lib/to-bin'
 import TrashIcon from './components/ui/trash-icon'
 import { WillDo, TokenHint } from './components/haligtree/will-do'
 import { useHas } from './lib/needs'
@@ -3682,7 +3683,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
     if (!inboxPicked.length) return refuse('Nothing changed: none of the picked captures is still in the Inbox')
     void exitMany(inboxPicked, status).then((went) => went && setChosen([]))
   }
-  const manyWays = selectionWays(inboxPicked, () => setChosen([]))
   useEffect(() => {
     picked.ids = chosen
     picked.inbox = inboxPicked
@@ -3876,22 +3876,13 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
                     Inbox page keeps its Graph. */}
                 <div data-kind-chips className="px-2 pb-2 empty:hidden [@container(max-height:240px)]:hidden">{chips && React.cloneElement(chips, { wrap: false })}</div>
                 {(islands ? groups.length > 0 : shown.length > 0) && <CaptureList groups={groups} islands={islands} density={density} selected={editing} cursor={cursor} onCursor={setCursor} chosen={chosen} onPick={(id) => onOpen(id, true)} picking={picking}
-                  // Right-clicked among several picked, the menu speaks for all of them.
-                  menu={(capture, usual) => chosen.includes(capture.id) && chosen.length > 1 ? [
-                    // The same lines, in the same order, as the selection's menu in the main window's Inbox (capture-list.tsx).
-                    ...manyWays.filter((way) => way.id === 'promoted' || way.id === 'writing'),
-                    { label: `Make ${num(chosen.length)} tasks`, run: makeEach },
-                    { label: 'Make one task', hint: 'From all of them', run: makeOne },
-                    ...manyWays.filter((way) => way.id === 'question'),
-                    'separator',
-                    ...manyWays.filter((way) => way.id === 'resolved'),
-                    { label: `Add a tag to ${num(chosen.length)}…`, run: () => void tagCaptures(chosen) },
-                    'separator',
-                    binItem(binRefs(chosen), () => setChosen([])),
-                    'separator',
-                    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-                    { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
-                  ] : [...usual, 'separator', { label: chosen.includes(capture.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => choose(capture.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]} />}
+                  // One builder for one note and for several picked, the same as the main window's Inbox (capture-list.tsx
+                  // `captureMenu`): right-clicked among several picked, the same islands and lines speak for all of them.
+                  menu={(capture) => captureMenu(actsOn(capture.id, chosen).flatMap((id) => captures.find((one) => one.id === id) ?? []), {
+                    onPick: (id) => onOpen(id, true),
+                    after: () => setChosen([]),
+                    pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => choose(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) }
+                  })} />}
                 {/* The older open ones, never out of reach: one line under the list, to the Inbox page that lists them. */}
                 {older > 0 && !unloaded(captures) && (
                   <p data-inbox-older="box" className="px-2 py-2 text-body text-(--mf-muted-strong)">

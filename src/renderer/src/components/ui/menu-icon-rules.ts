@@ -116,7 +116,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A length on its own ("15 min", "1 h 30 min", "2 h"): how long a task takes, picked from its menu (the owner, 3 Dec).
   [/^i have \d+ minutes?$|^~\d|^\d+ (min|h)( \d+ min)?$/i, Hourglass],
   [/^keep “/i, Plus],
-  [/^keep (it|[0-9,]+) in words$|^fill in (its meaning|[0-9,]+ meanings)$|^make it a term$/i, BookA],
+  [/^keep (it |[0-9,]+ )?in words$|^fill in (its meaning|[0-9,]+ meanings)$|^make it a term$/i, BookA],
   [/^study (it|[0-9,]+) as cards?$/i, GraduationCap],
   [/^a project…$/i, FolderInput],
   [/^a section$/i, ListStart],
@@ -319,7 +319,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Figma's ⌘G: notes gathered into a group in place, drawn as the stack a group starts with.
   [/^group (the picked|[0-9,]+ notes)/i, Layers],
   [/^decide/i, Scale],
-  [/^queue$|^read next/i, ListStart],
+  [/^queue$|^read( [0-9,]+)? next/i, ListStart],
   // The views of a note (the top of a note's "…"): each its own drawing.
   [/quiet room/i, PenLine],
   [/^read$/i, BookOpen],
@@ -418,7 +418,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // the task box, never the closed eye that means private.
   [/^hide until|^hidden until/i, Telescope],
   // Private blurs, so its drawing is the closed eye; the lock is Lock's own.
-  [/^private: blurred|^private$|^make it private/i, EyeOff],
+  [/^private: blurred|^private$|^make (it|[0-9,]+) private$/i, EyeOff],
   [/^raw data|^show the source|^hide the source/i, Braces],
   [/word count/i, Type],
   [/private|^lock/i, Lock],

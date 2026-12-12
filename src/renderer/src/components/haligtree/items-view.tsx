@@ -83,7 +83,8 @@ import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -602,10 +603,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   const allPicked = pickable.length > 0 && pickable.every((one) => chosenSet.has(one.id))
   // The picked ones into a folder, asked by the button that was pressed (or in the middle, from the folded menu).
   const keepInFolder = (at: Element | null): void => askFolder(chosen.map((id) => ({ type: items.find((one) => one.id === id)?.tier === 'question' ? 'question' as const : tier === 'article' ? 'article' as const : 'nugget' as const, id })), at)
-  const startPage = (): void => void haligtree.article(chosen).then((id) => {
+  const startPage = (ids = chosen): void => void haligtree.article(ids).then((id) => {
     // The same words and the same landing as the prompt's: the article opens.
     chime('promote')
-    toast(chosen.length > 1 ? `A page, from ${num(chosen.length)} gems` : 'A page, from this gem')
+    toast(ids.length > 1 ? `A page, from ${num(ids.length)} gems` : 'A page, from this gem')
     setChosen([])
     // Opened in Writing, where pages live: opened here, beside the gems, it read as nothing having happened, and a second press made a second page.
     onOpen ? onOpen('article', id) : pick(id)
@@ -716,24 +717,28 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     writing && !questionsOnly && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(folder?.id ?? null) },
     sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) },
   ]
-  const manyMenu: RowItem[] | null = chosen.length > 1 ? [
-    { label: `Make ${num(chosen.length)} tasks`, run: makeEach },
-    'separator',
-    ...folding.menu(chosen),
-    'separator',
-    binItem(binRefs(chosen), () => setChosen([])),
-    'separator',
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
-  ] : null
-  const menuFor = (item: Item): RowItem[] => manyMenu && chosenSet.has(item.id) ? manyMenu : item.tier === 'question' ? questionRowMenu(item, inView.has(item.id), {
-    open: () => pick(item.id),
-    onOpen: (type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id)),
-    pick: ['separator', { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
-  }) : gemMenu(item, () => pick(item.id), {
-    keep: [item.unsorted ? { label: 'Mark as sorted', hint: 'Kept where it is', run: () => markSorted([item.id], true) } : null, ...folding.menu([item.id])],
-    pick: ['separator', { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(item.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
-  })
+  // A row's right-click menu, the same on a row and on a card: one builder for one and for several picked (gemMenu,
+  // questionRowMenu), handed every picked row when the one right-clicked is among two or more picked (lib/one-or-many.ts).
+  const menuFor = (item: Item): RowItem[] => {
+    const on = actsOn(item.id, chosen)
+    const acted = on.flatMap((id) => byId.get(id) ?? [])
+    const these = acted.length ? acted : [item]
+    const selecting: Selecting = { picked: chosenSet.has(item.id), all: allPicked, toggle: () => toggle(item.id), selectAll, clear: () => (chime('off'), setChosen([])) }
+    const after = (): void => setChosen([])
+    const unsorted = these.filter((one) => one.unsorted).map((one) => one.id)
+    return these.every((one) => one.tier === 'question') ? questionRowMenu(these, inView.has(item.id), {
+      open: () => pick(item.id),
+      onOpen: (type, id) => ((questionsOnly ? type === 'question' : type === tier) ? pick(id) : onOpen?.(type, id)),
+      keep: folding.menu(on),
+      pick: selecting,
+      after
+    }) : gemMenu(these, () => pick(item.id), {
+      keep: [unsorted.length > 0 && { label: unsorted.length === 1 ? 'Mark as sorted' : `Mark ${num(unsorted.length)} as sorted`, hint: 'Kept where it is', run: () => (markSorted(unsorted, true), these.length > 1 && after()) }, ...folding.menu(on)],
+      pick: selecting,
+      after,
+      page: () => startPage(these.map((one) => one.id))
+    })
+  }
 
   // Where the open page lives, said over it: its folder in Folders, or the list's own name, with the lines its row's
   // menu has ("Keep in folder…", "Take out of …"), so the move, its notice and its Undo are the one way (lib/folders.ts).
@@ -868,7 +873,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
                 <Button variant="ghost" size="default" onClick={(event) => keepInFolder(event.currentTarget)}>Keep in folder…</Button>
               </Tip>
               <MenuRows><FoldItem icon={FolderInput} label="Keep in folder…" keys="⇧⌘M" onSelect={() => keepInFolder(null)} /></MenuRows>
-              {tier === 'nugget' && <Act variant="secondary" icon={FilePlus} label="Start a page" onSelect={startPage}>Start a page</Act>}
+              {tier === 'nugget' && <Act variant="secondary" icon={FilePlus} label="Start a page" onSelect={() => startPage()}>Start a page</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)}>Move to the Bin</Act>
               {!allPicked && <Act group="select" icon={ListChecks} label="Select all" tip="Every note on show" keys="⌘A" onSelect={selectAll}>Select all</Act>}
               <Act group="select" icon={X} words={false} label="Clear the selection" keys="Esc" onSelect={() => (chime('off'), setChosen([]))} />
@@ -1051,27 +1056,46 @@ const itemExport = (item: Item): { label: string; items: RowItem[] } => (
 
 /**
  * A gem's or a piece of writing's right-click menu, on its own list and on any other (a tag page, the sidebar), in the
- * islands a capture's has (capture-list.tsx `captureMenu`, item 183): keeping it in order, opening it, sharing it, the
- * Bin last. A gem is already dealt with, so it has no “Deal with it”. `keep`: the list's own lines for it (grouping it,
- * marking it sorted), with keeping it; `pick`: picking it in the list, last.
+ * islands a capture's has (capture-list.tsx `captureMenu`, item 183): keeping it in order, making something of it,
+ * opening it, sharing it, the Bin last. A gem is already dealt with, so it has no “Deal with it”. One builder for one and
+ * for several picked together (the owner, 12 Dec: "the same job written twice, and the copies disagree"): with several,
+ * each line acts on all of them and says how many; what only makes sense for one (Open, Change kind, its link) is left
+ * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
+ * `after`: with several, lets the picks go once something is done to them.
  */
-export const gemMenu = (item: Item, open: () => void, { keep = [], pick = [] }: { keep?: RowItem[]; pick?: RowItem[] } = {}): RowItem[] => {
-  const thing = { type: (item.tier === 'question' ? 'question' : item.tier === 'article' ? 'article' : 'nugget') as FolderKind, id: item.id }
+export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
+  const all = Array.isArray(picked) ? picked : [picked]
+  const item = all[0]
+  const one = all.length === 1
+  const n = all.length
+  const ids = all.map((each) => each.id)
+  const things = all.map((each) => ({ type: (each.tier === 'question' ? 'question' : each.tier === 'article' ? 'article' : 'nugget') as FolderKind, id: each.id }))
+  const every = (test: (each: Item) => boolean): boolean => all.every(test)
+  // Several picked: done to all of them at once, then the picks let go.
+  const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
+  const words = every((each) => each.kind === 'word')
   return [
-    { label: 'Open', keys: '↵', run: open },
+    one && { label: 'Open', keys: '↵', run: open },
     { island: 'Keep', rows: [
-      { label: item.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('nuggets', item.id, !item.pinnedAt) },
-      { label: 'Keep in folder…', keys: '⇧⌘M', run: () => askFolder([thing]) },
-      item.tier === 'nugget' && { label: 'Change kind…', run: () => void changeKind('nuggets', item.id, item.kind) },
-      { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-      { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
+      ...keepLines(n, {
+        pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('nuggets', ids, !every((each) => !!each.pinnedAt))) },
+        folder: () => askFolder(things),
+        kind: item.tier === 'nugget' ? () => void changeKind('nuggets', item.id, item.kind) : undefined,
+        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
+      }),
       ...keep
     ] },
-    { island: 'Open', rows: itemOpens(item) },
-    { island: 'Share', rows: [copyLinkItem(`${item.tier}:${item.id}`, item.title), itemExport(item), moveToBookItem([{ table: 'nuggets', id: item.id }], [thing])] },
-    ...pick,
+    { island: 'Turn it into', rows: [
+      ...turn,
+      ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())),
+      !!page && every((each) => each.tier === 'nugget') && { label: 'Start a page', hint: one ? 'From this gem' : 'From all of them', run: page }
+    ] },
+    { island: 'Open', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
+    { island: 'Share', rows: [one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
+    ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
-    binItem([{ type: item.tier, id: item.id }])
+    binItem(all.map((each) => ({ type: each.tier, id: each.id })), one ? undefined : after)
   ]
 }
 

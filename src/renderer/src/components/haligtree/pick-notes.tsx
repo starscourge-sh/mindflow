@@ -3,7 +3,8 @@ import { FolderInput, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
-import { binItem, moveToBin } from '@/lib/to-bin'
+import { moveToBin } from '@/lib/to-bin'
+import { pickLines } from '@/lib/one-or-many'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
 import { FoldItem, MenuRows, Tip, typing } from './ui'
@@ -70,14 +71,12 @@ export function usePickNotes(shown: string[], cursor: number, { here, noun, tier
       </MenuRows>
     </span>
   ) : null
+  // Right-clicked among several picked: the page's own move for all of them. The row's menu builds the rest, the same
+  // for one and for several (goals-view.tsx `menuFor`).
   const menu = (id: string): MenuItem[] | null => live.includes(id) && live.length > 1 ? [
-    put && { label: `${put.label}: ${num(live.length)} ${noun[1]}`, hint: put.hint, run: move },
-    put && 'separator',
-    binItem(live.map((id) => ({ type: tier, id })), () => setChosen([])),
-    'separator',
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    { label: 'Clear the selection', keys: 'esc', run: clear }
+    put && { label: `${put.label}: ${num(live.length)} ${noun[1]}`, hint: put.hint, run: move }
   ] : null
-  const rowItems = (id: string): MenuItem[] => ['separator', { label: live.includes(id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
+  // Picking in the list, for one row or several picked (lib/one-or-many.ts): the same lines every list has.
+  const rowItems = (id: string): MenuItem[] => ['separator', ...pickLines(live.includes(id) && live.length > 1 ? live.length : 1, { picked: live.includes(id), all: allPicked, toggle: () => toggle(id), selectAll, clear })]
   return { chosen: live, toggle, picking, bar, menu, rowItems, letGo: () => setChosen([]) }
 }

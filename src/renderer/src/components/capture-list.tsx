@@ -9,16 +9,18 @@ import { chime } from '@/lib/sound'
 import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, statusSaid, toWriting } from '@/lib/capture-links'
 import { splitTags, together, unread, haligtree, whenLetGo } from '@/lib/haligtree'
-import { backSaid, makeTask, snoozeItems } from '@/lib/tasks'
-import { Tip, ask, pin, refuse, toast, quietly } from './haligtree/ui'
+import { backSaid, makeTask, makeTasks, oneTask, snoozeItems } from '@/lib/tasks'
+import { Tip, ask, refuse, toast, quietly } from './haligtree/ui'
 import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
-import { archive, changeKind, notes, publishSite, saveAttachments } from '@/lib/notes'
+import { archive, changeKind, notes, notes as noteFields, pinMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
+import { folderLine, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
+import { quoted } from '../../../main/clip'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
-import { binItem, moveToBin } from '@/lib/to-bin'
+import { binItem, moveToBin, type BinRef } from '@/lib/to-bin'
 import { isFolder, type NoteGroup } from '@/lib/groups'
 import { GroupIcon } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
@@ -247,75 +249,128 @@ export const selectionWays = (ids: string[], after?: () => void): Way[] =>
     return { id: status, label: ids.length === 1 ? one.label : MANY[status](num(ids.length)), keys: one.key.toUpperCase(), tint: one.tint, run: () => void exitMany(ids, status).then((went) => went && after?.()) }
   })
 
-/** A capture's right-click menu: the same on a row in the list and on a card. */
-export const captureMenu = (capture: CaptureMeta, onPick?: (id: string) => void): RowItem[] => {
-  const live = capture.status !== 'discarded'
+/**
+ * A capture's right-click menu: the same on a row in the list and on a card, and one builder for one capture and for
+ * several picked together, so both read alike (the owner, 12 Dec: "the same job written twice, and the copies
+ * disagree"; tasks-view.tsx `taskMenu` is its twin). With several, each line acts on all of them with one notice and one
+ * Undo and says how many ("Archive 3"); what only makes sense for one (Open, Read, Change kind, Share's link) is left
+ * out. The shared lines (Favorites, a tag, private, Archive, the selection) come from lib/one-or-many.ts, so they read
+ * the same on every list. `after`: with several, lets the picks go once something is done to them. `pick`: the list's
+ * own picking lines, last before the Bin. `also`: other things picked with them (tasks, in the Inbox showing
+ * everything): their own lines at the head, and the Bin takes them too.
+ */
+export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after = () => undefined, pick, also }: {
+  onPick?: (id: string) => void
+  after?: () => void
+  pick?: Selecting
+  also?: { rows: RowItem[]; refs: BinRef[] }
+} = {}): RowItem[] => {
+  const all = Array.isArray(picked) ? picked : [picked]
+  const capture = all[0]
+  const one = all.length === 1 && !also?.refs.length
+  const n = all.length
+  const ids = all.map((each) => each.id)
+  const live = all.filter((each) => each.status !== 'discarded')
+  const inbox = all.filter((each) => each.status === 'open')
+  // Terms alone: what a term needs (its meaning), kept in Words, never a folder or Writing (items 200, 201).
+  const terms = all.every((each) => each.kind === 'word')
+  // Several picked: done to all of them at once, then the picks let go.
+  const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (R, P, W, H).
-  const ways = captureWays(capture)
-  const by = (id: string): Way[] => ways.filter((one) => one.id === id)
-  const folder = live && capture.kind !== 'word' && { label: 'Keep in folder…', keys: '⇧⌘M', run: () => askFolder([{ type: 'capture', id: capture.id }]) }
+  // Several take theirs through `exitMany` (`selectionWays`), the same names with the count, on those still in the Inbox.
+  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after)
+  const by = (id: string): Way[] => ways.filter((way) => way.id === id)
+  const filing = live.filter((each) => each.kind !== 'word')
+  const folder = filing.length > 0 && folderLine(filing.length, () => askFolder(filing.map((each) => ({ type: 'capture' as const, id: each.id }))))
+  const tasks: RowItem[] = one ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))
+  // The meanings still missing, asked one at a time.
+  const asked = all.filter((each) => each.kind === 'word' && each.lookup === 'asked')
   // Grouped by what the person is doing (the owner, 28 Nov: "isn't 'turn into' a form of resolving?", item 183): every
   // way out of the Inbox in one island, "Deal with it" (resolving, what it becomes, filing it, hiding it till later);
   // then keeping it in order; then where to open it; then taking it elsewhere; the Bin last. Each line has one home:
   // "Change kind…" (what it is, not what it becomes) sits with its tags, never inside "Turn it into" too.
-  const deal: RowItem[] = capture.status === 'open'
+  const deal: RowItem[] = inbox.length
     ? [
         // A Term's home is Words, its glossary: out of the Inbox it is kept there, never filed in a folder or Writing,
         // where it is found only by remembering the folder (the owner, 28 Nov, item 201).
-        ...by('resolved').map(({ hint: _, ...one }) => (capture.kind === 'word' ? { ...one, label: 'Keep in Words' } : one)),
+        ...by('resolved').map(({ hint: _, ...way }) => (terms ? { ...way, label: one ? 'Keep in Words' : `Keep ${num(inbox.length)} in Words` } : way)),
         ...by('keep'),
+        !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, hint: 'Asked one at a time', run: () => void fillMeanings(asked) },
         { label: 'Turn it into', items: [
-          ...['promoted', 'writing', 'question', 'task'].filter((id) => capture.kind !== 'word' || id !== 'writing').flatMap((id) => by(id)).map(({ hint: _, ...one }) => one),
+          // A term is studied as a card, said so for one and for several alike.
+          ...['promoted', 'writing', 'question'].filter((id) => !terms || id !== 'writing').flatMap((id) => by(id)).map(({ hint: _, ...way }) => (terms && way.id === 'promoted' ? { ...way, label: one ? 'Study it as a card' : `Study ${num(inbox.length)} as cards` } : way)),
+          ...tasks,
           // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
-          { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
-          ...by('clue').map((one) => ({ ...one, hint: 'Filed under a question you already have' })),
+          one && { label: 'Make it a goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
+          ...by('clue').map((way) => ({ ...way, hint: 'Filed under a question you already have' })),
           // A quote or a term by name, not three steps through “Change kind…” (the owner, 28 Nov, item 194): it stays in
           // the Inbox, its details then asking who said it or what it means, as a kind's own lines are offered.
-          capture.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', run: () => void changeKind('captures', capture.id, capture.kind, 'quote') },
-          capture.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', run: () => void changeKind('captures', capture.id, capture.kind, 'word') },
-          capture.kind !== 'word' && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: () => void highlightsToGems([capture.id]) }
+          one && capture.kind !== 'quote' && { label: 'Make it a quote', hint: 'Someone’s words, kept exact', run: () => void changeKind('captures', capture.id, capture.kind, 'quote') },
+          one && capture.kind !== 'word' && { label: 'Make it a term', hint: 'A word to learn, with its meaning', run: () => void changeKind('captures', capture.id, capture.kind, 'word') },
+          !terms && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
         ] },
         // Filing is dealing with it too: out of the Inbox, into a place (Folders' one picker, lib/folders.ts).
         folder,
-        snoozeItems('capture', capture, () => onPick?.(capture.id))
+        one && snoozeItems('capture', capture, () => onPick?.(capture.id))
       ]
-    : [...by('back'), folder, live && snoozeItems('capture', capture, () => onPick?.(capture.id))]
+    : [...by('back'), folder, one && live.length > 0 && snoozeItems('capture', capture, () => onPick?.(capture.id))]
+  // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
+  const kinds = [...new Set(all.map((each) => each.kind))].map((kind) => {
+    const count = all.filter((each) => each.kind === kind).length
+    const type = CAPTURE_TYPES.find((each) => each.id === kind)
+    return `${num(count)} ${(count === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
+  })
+  const every = (test: (each: CaptureMeta) => boolean): boolean => all.every(test)
+  const refs: BinRef[] = [...live.map((each) => ({ type: 'capture', id: each.id, status: each.status })), ...(also?.refs ?? [])]
   return [
-    { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
-    { island: capture.status === 'open' ? 'Deal with it' : 'Where it went', rows: deal },
-    { island: 'Keep', rows: [
-      { label: 'Add a tag…', run: () => void tagCaptures([capture.id]) },
-      { label: 'Change kind…', run: () => void changeKind('captures', capture.id, capture.kind) },
-      { label: capture.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('captures', capture.id, !capture.pinnedAt) },
-      { label: capture.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', capture.id, !capture.private) },
-      { label: capture.archivedAt ? 'Unarchive' : 'Archive', hint: capture.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [capture.id], !capture.archivedAt) }
-    ] },
-    { island: 'Open', rows: [
+    ...(also?.rows ?? []),
+    !one && kinds.length > 1 && { heading: kinds.join(', ') },
+    one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
+    { island: inbox.length ? 'Deal with it' : 'Where it went', rows: deal },
+    { island: 'Keep', rows: keepLines(n, {
+      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
+      tag: then(() => tagCaptures(ids)),
+      kind: () => void changeKind('captures', capture.id, capture.kind),
+      private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
+      archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
+    }) },
+    { island: 'Open', rows: one ? [
       // A Word is one word and its meaning: nothing to read through or queue up.
       capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
       ...openItems('capture', capture.id, true),
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
       capture.kind !== 'word' && queueMenu(capture.id)
-    ] },
+    ] : [!terms && queueMenu(ids)] },
     { island: 'Share', rows: [
-      copyLinkItem(capture.id, capture.label),
+      one && copyLinkItem(capture.id, capture.label),
       // In three groups (owner, 27 Nov, "there are issues here"): copying it, its one picture line (the sheet copies or
       // saves, a card or the whole note as it reads), then its files.
-      { label: 'Export', items: [
+      one && { label: 'Export', items: [
         { label: 'Copy text', run: () => copy(capture.label) },
         'separator',
-        cardItem({ body: () => window.api.captures.get(capture.id).then((one) => one?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium, document: `capture-${capture.id}` }),
+        cardItem({ body: () => window.api.captures.get(capture.id).then((each) => each?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium, document: `capture-${capture.id}` }),
         'separator',
         { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
         { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) }
       ] },
       // Another book is rare: last before the Bin, never among everyday lines.
-      live && moveToBookItem([{ table: 'captures', id: capture.id }], [{ type: 'capture', id: capture.id, status: capture.status }])
+      live.length > 0 && moveToBookItem(live.map((each) => ({ table: 'captures' as const, id: each.id })), live.map((each) => ({ type: 'capture', id: each.id, status: each.status })))
     ] },
-    // Housekeeping last, as on every card's menu.
-    live && 'separator',
-    live && binItem([{ type: 'capture', id: capture.id, status: capture.status }])
+    // Picking in the list, then housekeeping last, as on every card's menu.
+    ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : []),
+    refs.length > 0 && 'separator',
+    refs.length > 0 && binItem(refs, one ? undefined : after)
   ]
+}
+
+/** Each term with no meaning yet asked in turn, as turning one into a gem asks; Esc stops at that one. */
+async function fillMeanings(terms: CaptureMeta[]): Promise<void> {
+  for (const term of terms) {
+    const meaning = await ask(`What does ${quoted(term.label.split('\n')[0], 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
+    if (!meaning) return
+    await noteFields.setField('captures', term.id, 'definition', meaning)
+  }
+  chime('done')
 }
 
 /** A capture as any list draws it: its kind, its words, when and where from, and its menu. */
@@ -363,7 +418,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     private: !!capture.private,
     // A Lookup, as a dictionary sets it: the word, then its meaning (lib/headword.ts; the title itself is never changed).
     head: capture.kind === 'word' ? { ...headword(text, fieldOf(capture.fields, 'definition')), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,
-    menu: captureMenu(capture, onPick)
+    menu: captureMenu(capture, { onPick })
   }
 }
 

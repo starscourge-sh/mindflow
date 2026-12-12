@@ -15,6 +15,7 @@ import { cn } from '@/lib/cn'
 import { Branches } from './branches'
 import { GroupTile } from './kept-groups'
 import { type MenuItem } from './row-menu'
+import { actsOn, pickLines } from '@/lib/one-or-many'
 import { EntryRow, ListSearch, type Entry } from './note-list'
 import { Example } from './example'
 import { FolderRow } from './side-folder-section'
@@ -225,22 +226,20 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const total = list.things.length
   const empty = !unloaded(list) && !total && !list.folders.some((one) => one.archived)
-  // Right-clicked among several picked, the menu speaks for all of them.
-  const menuFor = (key: string, own: MenuItem[]): MenuItem[] => chosen.includes(key) && chosen.length > 1 ? [
-    { label: `Bring back ${num(chosen.length)}`, hint: 'Each where it came from', run: () => back(chosen) },
-    'separator',
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    { label: 'Clear the selection', keys: 'esc', run: clear },
-    'separator',
-    { label: `Move ${num(chosen.length)} to the Bin`, keys: '⌫', danger: true, run: () => toBin(chosen) }
-  ] : [
-    ...own,
-    'separator',
-    { label: chosen.includes(key) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => picking.toggle(key) },
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    'separator',
-    { label: 'Move to the Bin', keys: '⌫', danger: true, run: () => toBin([key]) }
-  ]
+  // A row's right-click menu: one builder for one row and for several picked (the owner, 12 Dec: "the same job written
+  // twice, and the copies disagree"). `own`: the row's own lines (Open, its "Bring back"), for it alone; among several
+  // picked, one "Bring back" for all of them, then the same picking lines and the Bin, said with the count.
+  const menuFor = (key: string, own: MenuItem[]): MenuItem[] => {
+    const on = actsOn(key, chosen)
+    const one = on.length === 1
+    return [
+      ...(one ? own : [{ label: `Bring back ${num(on.length)}`, hint: 'Each where it came from', run: () => back(on) }]),
+      'separator',
+      ...pickLines(on.length, { picked: chosen.includes(key), all: allPicked, toggle: () => picking.toggle(key), selectAll, clear }),
+      'separator',
+      { label: one ? 'Move to the Bin' : `Move ${num(on.length)} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
+    ]
+  }
   // "Bring back", shown on the row under the pointer or the keys, left of a folder row's own "…" (FolderRow).
   const backButton = (keys: string[], right = 'right-2'): React.JSX.Element => (
     <span className={cn('absolute top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity duration-80 group-hover/arch:opacity-100 group-focus-within/arch:opacity-100', right)}>

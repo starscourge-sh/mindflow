@@ -255,6 +255,26 @@ export async function archive(table: NoteTable, ids: string[], on: boolean, quie
   toast(on ? `Archived${many}: only in Archive now` : `Back from the archive${many}`, () => void archive(table, ids, !on, true).then(() => onUndo?.()), 'success', on ? { label: 'Open Archive', key: 'V', run: () => window.api.openInHome('view', 'archived') } : undefined)
 }
 
+/**
+ * Into Favorites or out of them, one or several at once (a menu built by lib/one-or-many.ts says which): one sound and,
+ * for several, one notice with one Undo. One keeps the quiet Undo ui.tsx `pin` gives it.
+ */
+export async function pinMany(table: 'captures' | 'nuggets', ids: string[], on: boolean): Promise<void> {
+  await Promise.all(ids.map((id) => haligtree.pin(table, id, on)))
+  chime(on ? 'pin' : 'unpin')
+  const undo = (): void => void Promise.all(ids.map((id) => haligtree.pin(table, id, !on))).then(() => chime('undo'))
+  if (ids.length === 1) return void (on || quietly(undo))
+  toast(on ? `${num(ids.length)} added to Favorites` : `${num(ids.length)} taken out of Favorites`, undo)
+}
+
+/** Private or not, one or several at once: one sound and one Undo. */
+export async function privateMany(table: 'captures' | 'nuggets', ids: string[], on: boolean): Promise<void> {
+  await Promise.all(ids.map((id) => haligtree.setPrivate(table, id, on, true)))
+  chime(on ? 'on' : 'off')
+  if (ids.length === 1) return
+  toast(on ? `${num(ids.length)} made private` : `${num(ids.length)} no longer private`, () => void Promise.all(ids.map((id) => haligtree.setPrivate(table, id, !on, true))).then(() => chime('undo')))
+}
+
 /** Every picture and file in these notes (or every note), under its own name, to a folder. */
 export async function saveAttachments(list?: { table: NoteTable; id: string }[]): Promise<void> {
   const done = await waiting('Saving files…', 'working', call<{ saved: number; total: number } | { stopped: true } | 0 | null>('notes:attachments', list), 'attachments')

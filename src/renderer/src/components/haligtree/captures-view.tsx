@@ -22,7 +22,7 @@ import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
-import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, selectionWays, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
+import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
@@ -40,14 +40,15 @@ import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './late-tasks'
-import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
+import { actsOn } from '@/lib/one-or-many'
+import { moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
 import { readable } from '../../../../main/page-address'
-import { Act, ask, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
+import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -70,10 +71,10 @@ import BookIcon from '@/components/ui/book-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
 import { ListSearch, NoteRail, PaneButtons, matches } from './note-list'
-import { archive, changeKind, notes, notes as noteFields, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
-import { askBook, moveToBookItem } from '@/lib/books'
-import { askFolder, useCaptureFolderOf, useFolders } from '@/lib/folders'
+import { askBook } from '@/lib/books'
+import { useCaptureFolderOf, useFolders } from '@/lib/folders'
 import { FolderIcon } from './kept-groups'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readCapture, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -487,25 +488,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const notes = chosen.filter((id) => !taskOf(id))
   const inbox = notes.filter((id) => all.find((one) => one.id === id)?.status === 'open')
   const picks = chosen.flatMap((id) => taskOf(id) ?? [])
-  const manyWays = selectionWays(inbox, () => setChosen([]))
-  // The kinds picked, counted ("3 terms, 2 links"), and whether they are all Terms, whose menu fits a term.
-  const pickedRows = notes.flatMap((id) => all.find((one) => one.id === id) ?? [])
-  const pickedKinds = [...new Set(pickedRows.map((one) => one.kind))].map((kind) => {
-    const n = pickedRows.filter((one) => one.kind === kind).length
-    const type = CAPTURE_TYPES.find((one) => one.id === kind)
-    return `${num(n)} ${(n === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
-  })
-  const termsOnly = pickedRows.length > 0 && pickedRows.every((one) => one.kind === 'word') && !picks.length
-  const meaningless = pickedRows.filter((one) => one.kind === 'word' && one.lookup === 'asked')
-  // Each term with no meaning yet asked in turn, as turning one into a gem asks; Esc stops at that one.
-  const fillMeanings = async (terms: CaptureMeta[]): Promise<void> => {
-    for (const term of terms) {
-      const meaning = await ask(`What does ${quoted(term.label.split('\n')[0], 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
-      if (!meaning) return
-      await noteFields.setField('captures', term.id, 'definition', meaning)
-    }
-    chime('done')
-  }
   const doneEach = (): void => void doneTasks(picks.filter((one) => one.status === 'open')).then(() => setChosen([]))
   // ⌘-click, ⇧-click, ⇧↑ and ⇧↓ pick as Finder does; x is a ⌘-click on the row under the cursor.
   const picking = usePicking(shown.map((one) => one.id), chosen, setChosen)
@@ -778,46 +760,25 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <CaptureList groups={groups} islands={islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} entryOf={entryOf}
-            // Right-clicked among several picked, the menu speaks for all of them.
-            menu={(capture, usual) => chosen.includes(capture.id) && chosen.length > 1 ? [
-              // Tasks among them: done together. Notes: a note's actions, on the notes only.
-              picks.some((one) => one.status === 'open') && { label: picks.length === 1 ? 'Mark the task done' : `Mark ${num(picks.filter((one) => one.status === 'open').length)} tasks done`, keys: 'E', run: doneEach },
-              // Their day, priority and tags, as one task's menu has them; said as the tasks' only when notes are picked too.
-              ...manyTaskItems(picks.map((one) => one.id), { mixed: notes.length > 0, after: () => setChosen([]) }),
-              picks.length > 0 && 'separator',
-              // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
-              pickedKinds.length > 1 && { heading: pickedKinds.join(', ') },
-              // Only those still in the inbox take a way out: the rest have taken theirs. What they can become first, each
-              // with the key that does it on the selection, then being done with them (one list, capture-list.tsx).
-              // Terms alone: what a term needs (its meaning), studied as cards, kept in Words; never a folder or Writing
-              // (items 200, 201). Tasks and questions from words are rarely meant: folded under "More".
-              ...(termsOnly ? ([
-                meaningless.length > 0 && { label: meaningless.length === 1 ? 'Fill in its meaning' : `Fill in ${num(meaningless.length)} meanings`, hint: 'Asked one at a time', run: () => void fillMeanings(meaningless) },
-                ...manyWays.filter((way) => way.id === 'promoted').map((way) => ({ ...way, label: inbox.length === 1 ? 'Study it as a card' : `Study ${num(inbox.length)} as cards` })),
-                ...manyWays.filter((way) => way.id === 'resolved').map((way) => ({ ...way, label: inbox.length === 1 ? 'Keep it in Words' : `Keep ${num(inbox.length)} in Words` })),
-                inbox.length > 0 && { label: 'More', items: [
-                  { label: `Make ${num(inbox.length)} tasks`, run: makeEach },
-                  ...manyWays.filter((way) => way.id === 'question')
-                ] }
-              ] as RowItem[]) : ([
-                ...manyWays.filter((way) => way.id === 'promoted' || way.id === 'writing'),
-                inbox.length > 0 && { label: inbox.length === 1 ? 'Make it a task' : `Make ${num(inbox.length)} tasks`, run: makeEach },
-                inbox.length > 1 && { label: 'Make one task', hint: 'From all of them', run: makeOne },
-                ...manyWays.filter((way) => way.id === 'question'),
-                inbox.length > 0 && 'separator',
-                ...manyWays.filter((way) => way.id === 'resolved')
-              ] as RowItem[])),
-              // Where they go, as one note's menu has it: a folder, or another book (lib/books.ts). Terms live in Words.
-              notes.length > 0 && !termsOnly && { label: `Keep ${num(notes.length)} in folder…`, keys: '⇧⌘M', run: () => askFolder(notes.map((id) => ({ type: 'capture' as const, id }))) },
-              notes.length > 0 && moveToBookItem(notes.map((id) => ({ table: 'captures' as const, id })), binRefs(notes)),
-              notes.length > 0 && { label: `Add a tag to ${num(notes.length)}…`, run: tagEach },
-              notes.length > 0 && { label: archived ? `Unarchive ${num(notes.length)}` : `Archive ${num(notes.length)}`, hint: archived ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', notes, !archived).then(() => setChosen([])) },
-              'separator',
-              binItem(binRefs(chosen), () => setChosen([])),
-              'separator',
-              !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-              { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
-            ] : [...usual, 'separator', { label: chosen.includes(capture.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => picking.toggle(capture.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]}
+            // One builder for one note and for several picked (capture-list.tsx `captureMenu`): right-clicked among several
+            // picked, the same islands and lines speak for all of them. Tasks among them: done together, with their day,
+            // priority and tags as one task's menu has them, at the head; the Bin takes them too.
+            menu={(capture) => {
+              const on = actsOn(capture.id, chosen)
+              const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
+              const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
+              const waiting = madeTasks.filter((one) => one.status === 'open')
+              return captureMenu(rows, {
+                onPick: pickRow,
+                after: () => setChosen([]),
+                pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => picking.toggle(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) },
+                also: madeTasks.length ? { rows: [
+                  waiting.length > 0 && { label: waiting.length === 1 ? 'Mark the task done' : `Mark ${num(waiting.length)} tasks done`, keys: 'E', run: doneEach },
+                  ...manyTaskItems(madeTasks.map((one) => one.id), { mixed: true, after: () => setChosen([]) }),
+                  'separator'
+                ], refs: madeTasks.map((one) => ({ type: 'task', id: one.id, status: one.status })) } : undefined
+              })
+            }}
             // A drag reorders in your own order, and in the list's own first sort (the Inbox's Newest), where it switches to
             // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,

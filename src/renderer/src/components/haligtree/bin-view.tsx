@@ -22,6 +22,7 @@ import { HoldButton } from './hold-button'
 import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
 import { RowMenu, copy, type MenuItem } from './row-menu'
+import { actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
 import { ListSearch } from './note-list'
 import { num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -236,15 +237,16 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
         {shown.length ? (
           <div className="list-edge"><Rows list={shown} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} asking={many ? null : asking?.[0] ?? null} onClick={click} onAsk={ask} onKeep={() => (chime('off'), setAsking(null))}
             onRestore={restore} onForget={(one) => forget([keyOf(one)])}
-            // Right-clicked among several picked, the menu speaks for all of them.
-            menuFor={(one) => chosen.includes(keyOf(one)) && chosen.length > 1 ? [
-              { label: `Restore ${num(chosen.length)}`, run: () => restoreMany(pickedRows) },
-              'separator',
-              { label: `Delete ${num(chosen.length)} for good…`, keys: '⌫', danger: true, run: () => ask(chosen) },
-              'separator',
-              !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-              { label: 'Clear the selection', keys: 'esc', run: clear }
-            ] : null}
+            // One menu for one row and for several picked (`binMenu`): right-clicked among several picked, it speaks for all of them.
+            menuFor={(one) => {
+              const on = actsOn(keyOf(one), chosen)
+              return binMenu(on.length > 1 ? pickedRows : one, {
+                restore: (rows) => (rows.length === 1 ? restore(rows[0]) : restoreMany(rows)),
+                look,
+                ask: () => ask(on),
+                pick: { picked: chosen.includes(keyOf(one)), all: allPicked, toggle: () => toggle(keyOf(one)), selectAll, clear }
+              })
+            }}
             onToggle={toggle} onSelectAll={allPicked ? undefined : selectAll} /></div>
         ) : unloaded(binned) ? null : (
           // Nothing in the Bin yet: a few made-up ones show what waits here, dimmed and out of reach.
@@ -431,6 +433,26 @@ const EXAMPLES = (): Binned[] => [
   { type: 'nugget', id: 'example:bin-gem', title: 'Every list is a wish', kind: 'note', at: new Date(Date.now() - 6 * 86400000).toISOString() }
 ]
 
+/**
+ * A binned row's right-click menu: one builder for one row and for several picked, so both read alike (the owner,
+ * 12 Dec: "the same job written twice, and the copies disagree"). Restore first, then what is only for one (Quick Look,
+ * its words to copy), picking in the list, and deleting for good last, behind its question. With several, each line
+ * says how many.
+ */
+const binMenu = (picked: Binned | Binned[], { restore, look, ask, pick }: { restore: (rows: Binned[]) => void; look?: (one: Binned) => void; ask?: () => void; pick?: Selecting }): MenuItem[] => {
+  const all = Array.isArray(picked) ? picked : [picked]
+  const one = all.length === 1
+  const n = all.length
+  return [
+    { label: one ? 'Restore' : `Restore ${num(n)}`, ...(one && { keys: '↵' }), run: () => restore(all) },
+    one && !!look && { label: 'Quick Look', keys: 'Space', run: () => look(all[0]) },
+    one && { label: 'Copy text', run: () => copy(all[0].title) },
+    ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
+    'separator',
+    !!ask && { label: one ? 'Delete for good…' : `Delete ${num(n)} for good…`, keys: '⌫', danger: true, run: ask }
+  ]
+}
+
 function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = null, asking = null, onClick, onLook, onAsk, onKeep, menuFor, onToggle, onSelectAll }: {
   list: Binned[]
   /** The row shown in the preview beside the list. */
@@ -459,15 +481,12 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
         const picked = chosen.includes(key)
         return (
         // A right-click offers what the row's button does, and its words to copy.
-        <RowMenu key={key} items={menuFor?.(one) ?? [
-          { label: 'Restore', keys: '↵', run: () => onRestore(one) },
-          !!onLook && { label: 'Quick Look', keys: 'Space', run: () => onLook(one) },
-          { label: 'Copy text', run: () => copy(one.title) },
-          !!onToggle && { label: picked ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => onToggle(key) },
-          !!onSelectAll && { label: 'Select all', about: 'list', keys: '⌘A', run: onSelectAll },
-          'separator',
-          !!onForget && { label: 'Delete for good…', keys: '⌫', danger: true, run: () => onAsk?.([key]) }
-        ]}>
+        <RowMenu key={key} items={menuFor?.(one) ?? binMenu(one, {
+          restore: (rows) => onRestore(rows[0]),
+          look: onLook,
+          ask: onForget && (() => onAsk?.([key])),
+          pick: onToggle && { picked, all: !onSelectAll, toggle: () => onToggle(key), selectAll: onSelectAll ?? (() => undefined), clear: () => undefined }
+        })}>
         <motion.li key={key} data-row data-id={one.id} data-bin-row={one.type} data-picked={picked || undefined} data-cursor={index === cursor || undefined}
           onClick={onClick ? (event) => !(event.target as Element).closest('button') && onClick(one, event) : undefined}
           data-looked={key === looked || undefined}
