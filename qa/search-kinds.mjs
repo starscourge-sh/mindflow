@@ -48,7 +48,8 @@ try {
   const eventId = event.key
   made.push({ what: 'event', type: 'event', id: eventId, name: 'Zephyreventname', body: 'Quilloneventbody' })
   const day = '2026-10-20'
-  await v('notes:day:save', day, { body: doc('Quillondaybody') })
+  // A save says what it last saw (src/main/saved-words.ts): an empty day, nothing yet.
+  await v('notes:day:save', day, { body: doc('Quillondaybody'), base: null })
   await v('journal:save', day, 'well', 'Quillonjournalbody')
 
   for (const one of made) {

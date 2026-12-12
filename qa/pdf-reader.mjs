@@ -668,17 +668,17 @@ try {
   check('beside the reader, the block shows no band behind its words', white2 > 0.5, String(white2))
 
   // The slash menu's "PDF" in a fresh note, typed as a person types: the picker hands back a PDF, its pages show.
-  await h.evaluate(([bytes]) => {
-    const file = new File([new Uint8Array(bytes)], 'slash-book.pdf', { type: 'application/pdf' })
-    // The picker stands in for Finder's: clicking the file input picks this PDF.
-    HTMLInputElement.prototype.click = function () {
-      if (this.type !== 'file') return
-      const data = new DataTransfer(); data.items.add(file)
-      this.files = data.files
-      window.__accept = this.accept
-      this.dispatchEvent(new Event('change'))
+  // The Mac's own Open sheet, asked from main (src/main/pick-files.ts), stood in for under the dialog count
+  // (globalThis.nativeDialog, test runs only): it hands back this PDF and keeps what it was asked to show.
+  const slashBook = (await import('node:path')).join(process.env.QA_DATA, 'slash-book.pdf')
+  ;(await import('node:fs')).writeFileSync(slashBook, Buffer.from(bytes))
+  await c.electron.evaluate((_, file) => {
+    const g = globalThis
+    g.nativeDialog.showOpenDialog = async (_owner, options) => {
+      g.qaAccept = (options?.filters ?? []).flatMap((one) => one.extensions).join(',')
+      return { canceled: false, filePaths: [file] }
     }
-  }, [bytes])
+  }, slashBook)
   const fresh = await v('article:new')
   await v('item:save', fresh, { title: 'Slash PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
   await c.send('article', fresh); await wait(1400)
@@ -690,8 +690,9 @@ try {
   check('typing /pdf in a fresh note shows the slash menu with "PDF"', offered.includes('PDF'), JSON.stringify(offered))
   await h.click('.tiptap-slash-menu-title:text-is("PDF")', { timeout: 3000 }).catch(() => {})
   await h.waitForSelector(`${FRESH} .tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer span`, { timeout: 15000 }).catch(() => {})
-  const slashed = await h.evaluate((sel) => ({ accept: window.__accept, words: document.querySelector(`${sel} .tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer`)?.textContent ?? '', slash: document.querySelector(sel).textContent.includes('/pdf') }), FRESH)
-  check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', /pdf/.test(slashed.accept) && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
+  const slashed = await h.evaluate((sel) => ({ words: document.querySelector(`${sel} .tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer`)?.textContent ?? '', slash: document.querySelector(sel).textContent.includes('/pdf') }), FRESH)
+  slashed.accept = await c.electron.evaluate(() => globalThis.qaAccept ?? null)
+  check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', slashed.accept === 'pdf' && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-slash.png` })
 
   // ⌘K finds the PDF by its own title and by the file's name, and opens it in the reader.

@@ -132,9 +132,10 @@ try {
   await h.evaluate(([id, body]) => window.api.captures.save(id, { body }), [note, doc('Trip to Peru')])
   // A day's page works the same.
   const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  await v('notes:day:save', today, { body: doc('Longest river :: The Nile') })
+  // Every save says what it last saw (src/main/saved-words.ts): nothing yet, then the words it wrote.
+  await v('notes:day:save', today, { body: doc('Longest river :: The Nile'), base: null })
   check('a day’s page makes cards too', (await v('items', 'card')).some((one) => one.lineOf === `day:${today}` && one.prompt === 'Longest river'))
-  await v('notes:day:save', today, { body: doc('') })
+  await v('notes:day:save', today, { body: doc(''), base: doc('Longest river :: The Nile') })
   // Only the cards written in a note were asked for.
   if (CARDS) {
     check('no page errors', !c.errors.some((one) => one.includes('PAGEERROR')), c.errors.filter((one) => one.includes('PAGEERROR')).join(' | '))

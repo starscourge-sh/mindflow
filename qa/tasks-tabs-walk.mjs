@@ -114,12 +114,13 @@ try {
   await h.evaluate((ids) => { const d = new Date(); localStorage.setItem(`three:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, JSON.stringify(ids)); window.dispatchEvent(new CustomEvent('haligtree:today-order')) }, [parent.id, vet.id])
   await h.waitForTimeout(900)
   await h.locator('[data-three-slot]').first().click(); await h.waitForTimeout(400)
-  await h.keyboard.type('call Mum 6pm'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  // A time still ahead today whenever the gate runs: "6pm" typed after six means tomorrow, as it should.
+  await h.keyboard.type('call Mum 11:59pm'); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
   const mum = (await s.v('tasks')).find((t) => t.title.startsWith('call Mum') && t.status === 'open')
   const slotAt = await h.evaluate((id) => { const d = new Date(); return JSON.parse(localStorage.getItem(`three:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) ?? '[]').indexOf(id) }, mum?.id)
   const mumBand = await h.evaluate((id) => { const r = document.querySelector(`[data-task-row][data-id="${id}"]`)?.getBoundingClientRect(); return !!r && [...document.querySelectorAll('[data-three-band]')].some((b) => { const one = b.getBoundingClientRect(); return r.top >= one.top - 1 && r.bottom <= one.bottom + 1 }) }, mum?.id)
   const sixPm = mum?.dueAt && new Date(mum.dueAt)
-  check('an empty place of the three takes a task written in it: "call Mum 6pm", ↵, and it is the third of the three, today at 6pm', slotAt === 2 && mumBand && !!sixPm && sixPm.getHours() === 18 && sixPm.toDateString() === new Date().toDateString(), JSON.stringify({ title: mum?.title, due: mum?.dueAt, slotAt, mumBand }))
+  check('an empty place of the three takes a task written in it: "call Mum 11:59pm", ↵, and it is the third of the three, today at 11:59pm', slotAt === 2 && mumBand && !!sixPm && sixPm.getHours() === 23 && sixPm.toDateString() === new Date().toDateString(), JSON.stringify({ title: mum?.title, due: mum?.dueAt, slotAt, mumBand }))
 
   // A power user renames a subtask by double-clicking its name: the words picked, typed over, ↵ keeps them.
   await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().dblclick(); await h.waitForTimeout(300)
