@@ -8,7 +8,7 @@ import { readingStore } from '../src/main/reading-store.ts'
 import { spineColour, type LibraryRow } from '../src/main/reading-words.ts'
 
 const file = (name: string): string => `haligtree://assets/${name.padEnd(64, '0')}.${name.startsWith('e') ? 'epub' : 'pdf'}`
-const row = (name: string, more: Partial<LibraryRow> = {}): LibraryRow => ({ src: file(name), name: `${name}.pdf`, title: name, author: '', pages: null, page: null, ribbon: null, readAt: null, addedAt: '2026-12-01T09:00:00.000Z', highlights: 0, gems: 0, bytes: null, finishBy: null, ...more })
+const row = (name: string, more: Partial<LibraryRow> = {}): LibraryRow => ({ src: file(name), name: `${name}.pdf`, title: name, author: '', pages: null, page: null, ribbon: null, readAt: null, addedAt: '2026-12-01T09:00:00.000Z', highlights: 0, gems: 0, bytes: null, finishBy: null, held: 0, ...more })
 
 /** The reader's own place table as registerPdfHighlights makes it, with the books it has read. */
 const shelfDb = (places: [LibraryRow['src'], number, number, string][] = []): DatabaseSync => {

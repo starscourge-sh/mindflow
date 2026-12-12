@@ -18,7 +18,7 @@ export const MEDIA_ADDED = 'create table if not exists media_added (src text pri
 /** The three made as the book opens, by main, its one writer: the reads below never make a table. */
 export const makeFindTables = (db: DatabaseSync): void => db.exec(`${PDF_TITLES}; ${WEB_ARTICLES}; ${MEDIA_ADDED}`)
 
-type Found<T extends string> = { type: T; id: string; number: null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string; text: string }
+type Found<T extends string> = { type: T; id: string; number: null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string; text: string; /** A book: how many notes and gems hold it. */ held?: number }
 
 export type AddedRow = { src: string; name: string; size: number; at: string }
 export const addedRows = (db: DatabaseSync): AddedRow[] => db.prepare('select src, name, size, added_at as at from media_added where binned_at is null').all() as AddedRow[]
@@ -55,11 +55,15 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
   const rows = db.prepare(`select body, captured_at as at from captures where status != 'discarded' and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')
     union all select body, created_at from nuggets where binned_at is null and tier not in ('card', 'deck') and body like '%"attachment"%' and (body like '%.pdf%' or body like '%.epub%')`).all() as { body: string; at: string }[]
   const found = new Map<string, Found<'pdf'>>()
+  // The notes and gems each book is in, by their place in `rows`: one that holds it twice counts once.
+  const holders = new Map<string, Set<number>>()
+  let holder = 0
   type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
   const walk = (node: Node | null | undefined, at: string): void => {
     if (!node || typeof node !== 'object') return
     const src = String(node.attrs?.src ?? ''), name = String(node.attrs?.name ?? '')
     const pdf = node.type === 'attachment' && /^(haligtree|mindflow):\/\/assets\//.test(src) && (BOOK_END.test(name) || BOOK_END.test(src))
+    if (pdf) holders.set(src, (holders.get(src) ?? new Set()).add(holder))
     // One PDF kept under two names is found by either.
     const known = pdf ? found.get(src) : undefined
     if (known && name) known.text += ` ${name.toLowerCase()}`
@@ -70,6 +74,7 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
     node.content?.forEach((one) => walk(one, at))
   }
   for (const row of rows) {
+    holder++
     try {
       walk(JSON.parse(row.body) as Node, row.at)
     } catch {
@@ -96,6 +101,8 @@ export function pdfsToFind(db: DatabaseSync): Found<'pdf'>[] {
   } catch {
     // No covers kept yet in a book that never opened the reader: no authors to add.
   }
+  // A book a note holds stays out of the Bin (media.ts `media:bin`): its menu says so instead of offering it (book-menu.tsx).
+  for (const [src, notes] of holders) { const one = found.get(src); if (one) one.held = notes.size }
   return [...found.values()]
 }
 

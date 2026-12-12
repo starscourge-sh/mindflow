@@ -49,7 +49,10 @@ function markFinished(one: Book): void {
  * collections: reading/use-reading.ts `useBookMenu`), the one island every place that shows a book adds, so a book's menu
  * is the same wherever it opens.
  */
-export function bookMenu(one: Book, { details, put, held, shelf }: { details?: () => void; put?: () => void; held?: number; shelf?: RowItem[] } = {}): RowItem[] {
+export function bookMenu(one: Book, { details, put, held: told, shelf }: { details?: () => void; put?: () => void; held?: number; shelf?: RowItem[] } = {}): RowItem[] {
+  // The library says how many notes hold it, so every place a book's menu opens (Home, the sidebar, search, the Books
+  // page) knows, not only one that counted: Home offered “Move to the Bin” for a book a note holds, then refused it.
+  const held = told ?? one.held ?? 0
   const at = resumeAt(one)
   const focus = pdfFocus(one.src, one.name)
   const there = at && at > 1
