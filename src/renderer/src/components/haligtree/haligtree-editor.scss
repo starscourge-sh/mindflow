@@ -2346,7 +2346,7 @@ html[data-motion="off"] :is(.prosemirror-dropcursor-block, .prosemirror-dropcurs
 }
 
 // Find has the bottom while it is open: the count would sit on top of it.
-.haligtree-editor-wrapper:has(.tiptap-find-bar:not([inert])) > :is(.tiptap-word-count, .mf-session-foot) {
+.haligtree-editor-wrapper:has(.tiptap-find-bar:not([inert])) :is(.tiptap-word-count, .mf-session-foot) {
   display: none;
 }
 
