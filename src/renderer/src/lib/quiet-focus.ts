@@ -15,6 +15,10 @@ export function quietClose<E extends Event>(own?: (event: E) => void): (event: E
     // It could not take it as it appeared: the menu held the focus until now.
     const asked = document.querySelector<HTMLElement>('[data-name-in-place], [data-ask] [data-ask-field], [data-sure] [data-sure-yes]')
     if (asked) return void (event.preventDefault(), asked.focus())
+    // What it ran put the keys in a field of its own ("Give it a title": the page's title field): they stay there. Handed
+    // back to the button, the empty field lost them and went away, and the next ↵ opened the menu again.
+    const typing = document.activeElement as HTMLElement | null
+    if (typing && !typing.closest('[role="menu"]') && typing.matches('input, textarea, [contenteditable="true"]')) return void event.preventDefault()
     // What it ran brought a column into sight (a note's Details or study questions, ui.tsx Props): the focus goes into
     // it, never back to the button above, whose focus would scroll a narrow window back up to it.
     const revealed = document.querySelector<HTMLElement>('[data-revealed]')

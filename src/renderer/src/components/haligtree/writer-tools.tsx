@@ -9,7 +9,7 @@ import { WritingSound } from './writing-sound'
 import { SlidersHorizontal } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
-import { Island, POP_ISLANDS } from './ui'
+import { Island, POP_ISLANDS, toast } from './ui'
 import { askProofread, checkingLive, grammarSentence, setCheckingLive } from '@/lib/grammar'
 import { quoted } from '../../../../main/clip'
 import { minutesToRead, sizeOf } from '@/lib/note-size'
@@ -150,9 +150,19 @@ export function writerMenu(editor: Editor | null, report: (text: string) => void
     ...(editor ? [
       { label: 'How it reads', run: () => void fullReport(editor).then(report) },
       { label: 'Proofread', run: askProofread },
-      { label: checkingLive() ? 'Stop marking mistakes as I write' : 'Mark mistakes as I write', run: () => (setCheckingLive(!checkingLive()), chime(checkingLive() ? 'on' : 'off')) }
+      { label: checkingLive() ? 'Stop marking mistakes as I write' : 'Mark mistakes as I write', run: () => markLive(!checkingLive()) }
     ] : [])
   ]
+}
+
+/**
+ * Marking mistakes as you write turned on or off from the page's menu: the menu closes, so its notice says what changed,
+ * with Undo (the switch in the tools panel shows its own state and needs none).
+ */
+const markLive = (on: boolean): void => {
+  setCheckingLive(on)
+  chime(on ? 'on' : 'off')
+  toast(on ? 'Mistakes are marked as you write' : 'Mistakes are no longer marked as you write', () => (setCheckingLive(!on), chime(on ? 'off' : 'on')))
 }
 
 /** The Prose report with what the grammar checker found folded in (it loads on first use). */
