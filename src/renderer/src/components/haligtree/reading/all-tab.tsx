@@ -82,7 +82,7 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
               ))}
               {naming ? (
                 <div className="flex h-7 items-center" data-reading-naming>
-                  <NameInPlace label="Collection name" placeholder="Philosophy, For the train, Exam year" onDone={(words) => void named(words)}
+                  <NameInPlace label="Collection name" placeholder="Name the collection" onDone={(words) => void named(words)}
                     className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-control text-foreground outline-none ring-1 ring-ring/40" />
                 </div>
               ) : !collections.length && (
