@@ -10,6 +10,7 @@
 #               focus kept as events (HALIGTREE_QA_FOCUS) instead of switched off.
 #               "+dev" (see-through+dev): the windows load from a dev server, React in development with StrictMode, as
 #               the owner's `npm run dev` does; on its own port (QA_DEV_PORT, 5199), never the owner's 5173.
+#               Add "+empty" (long-run+empty) to start on an empty data folder, no sandbox: a first launch.
 #     KEY=VAL   extra settings for the probe, such as QA_SHOTS=/some/folder.
 # The first run makes the seed (qa/make-seed.mjs) in qa/local.noindex/seed; delete that folder to make a fresh one,
 # which you should after a change to what the sandbox lays down (src/renderer/src/components/haligtree/sandbox.tsx).
@@ -27,6 +28,7 @@ while :; do case "$probe" in
   *+book) data=book; probe=${probe%+book};;
   *+owner) data=book; owner=1; probe=${probe%+owner};;
   *+dev) dev=1; probe=${probe%+dev};;
+  *+empty) data=empty; probe=${probe%+empty};;
   *) break;;
 esac; done
 [ -f "$root/qa/$probe.mjs" ] || { echo "No probe qa/$probe.mjs" >&2; exit 2; }
@@ -69,7 +71,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 rm -rf "$D"
-if [ $data = book ]; then
+if [ $data = empty ]; then
+  mkdir -p "$D"; args=""
+elif [ $data = book ]; then
   master=${BOOK_MASTER:-$L/book-master}
   [ -f "$master/books.json" ] || { echo "No book master at $master: copy a data folder with several books there (never the real one, only a copy)" >&2; exit 2; }
   # Only from inside a folder Spotlight skips (its name ends .noindex): indexing copies of the owner's book took the
