@@ -212,7 +212,34 @@ const chooseGrip = (title) => h.locator('.tiptap-block-menu[data-state="open"] [
 // Rows that open the note somewhere else (a list, a sheet over the page, a side pane, a tab, the quiet room) leave
 // this page: each is its own journey, walked by its own probe.
 const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room)$/
-const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy and sync|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Collect what I copy into this note|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study questions|Proofread|Cut out the subject|Move to a new book…|Move to the Bin)$/
+const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy and sync|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Collect what I copy into this note|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study questions|Proofread|Cut out the subject|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
+
+// Rows that show something of their own (a sheet, a way of reading, a field) and are left as a person leaves them: it
+// must have shown, then its own way out, and the note is back to write in.
+const ASKS = {
+  'Read': { said: ', then “Done reading”', shown: '[role="dialog"]', leave: 'Escape' },
+  // Its key is heard by the pane in front: a person has the board under the pointer, so it is clicked first.
+  'Board view': { said: ', then off again by ⌥⌘B', shown: null, leave: async () => { await h.locator('[data-open] h1').first().click().catch(() => {}); await wait(200); await h.keyboard.press('Alt+Meta+KeyB') } },
+  'Reading queue': { said: ', then Esc', shown: '[role="dialog"], [role="menu"] [role="menu"], [data-state="open"][role="menu"] ~ [role="menu"]', leave: 'Escape' },
+  'Keep in folder…': { said: ', then Esc', shown: '[role="dialog"], [role="listbox"]', leave: 'Escape' },
+  'Date it…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
+  'Set a word aim': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
+  'Share as picture…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
+  'Give it a title': { said: ', a title typed and ↵', shown: null, type: 'A title', leave: 'Enter' },
+}
+const asked = (name, one) => async () => {
+  const { shown, leave, type } = ASKS[one]
+  await viaMore(name ? [name, one] : [one])(); await wait(700)
+  // Board view: the note's words give way to its cards.
+  const there = shown ? await h.locator(shown).first().isVisible().catch(() => false)
+    : one === 'Board view' ? await h.waitForFunction((ED) => ![...document.querySelectorAll(ED)].some((one) => one.checkVisibility()), ED, { timeout: 3000 }).then(() => true, () => false) : true
+  if (type) await h.keyboard.type(type, { delay: 15 })
+  // Left in every case, so one that showed late is not left up for the next step.
+  if (typeof leave === 'function') await leave(); else await h.keyboard.press(leave)
+  await wait(600)
+  if (one === 'Board view') await h.waitForFunction((ED) => [...document.querySelectorAll(ED)].some((one) => one.checkVisibility()), ED, { timeout: 3000 }).catch(() => { throw new Error('the note did not come back from the board') })
+  if (!there) throw new Error(`nothing of its own showed (${shown ?? 'the board'})`)
+}
 
 try {
   // A person's own setup, by hand. Two pages, each from Writing's "New".
@@ -274,7 +301,9 @@ try {
   const parent = made.find((one) => one.title === 'Write the essay')
   const sub = made.find((one) => one.title === 'Add whisper')
   ids = { parent: parent?.id, sub: sub?.id }
-  check('the lines picked became a task with its subtasks, by the selection bar', !!parent && sub?.stepOf === parent.id, JSON.stringify(made.map((one) => ({ title: one.title, stepOf: one.stepOf }))))
+  // Each line made a task is linked to it in the note (a box ticked in one ticks the other), the subtasks too.
+  const linked = await h.evaluate((ED) => { const out = {}; [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.type.name === 'taskItem') out[node.firstChild?.textContent] = node.attrs.taskId ?? null }); return out }, ED)
+  check('the lines picked became a task with its subtasks, by the selection bar, each line linked to its task', !!parent && sub?.stepOf === parent.id && made.every((one) => linked[one.title] === one.id), JSON.stringify({ made: made.map((one) => ({ title: one.title, stepOf: one.stepOf })), linked }))
   // Settings, by ⌘K: Vim keys, line numbers and Relative on, the dark theme.
   await h.keyboard.press('Meta+k'); await wait(400); await type('Settings'); await wait(500); await enter(); await wait(1200)
   // Each found with Settings' own search, as a person looks for a setting they cannot see.
@@ -311,7 +340,8 @@ try {
     // Every row under each part of "…", read from the menu itself so a row added later is walked too.
     await openMore()
     const top = await menuRows()
-    await h.keyboard.press('Escape')
+    // Put away as a person does, a beat before the next thing: pressed while the menu was still fading, "…" was not heard.
+    await h.keyboard.press('Escape'); await wait(400)
     console.log('MENU', JSON.stringify(top))
     const NESTS = ['Open in…', 'Read', 'Look', 'Writing tools', 'Export']
     for (const name of top) {
@@ -319,15 +349,18 @@ try {
       if (NESTS.includes(name) || name === 'Pictures’ palette') {
         await openMore()
         await h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last().hover(); await wait(350)
-        const inner = (await menuRows()).filter((one) => !top.includes(one))
-        await h.keyboard.press('Escape'); await h.keyboard.press('Escape')
+        // The submenu's own rows (its first may share the part's name: "Read" › "Read").
+        const inner = await h.evaluate(() => { const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')]; return [...(menus.at(-1)?.querySelectorAll('[data-menu-line], [role^="menuitem"]') ?? [])].map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean) })
+        await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400)
         for (const one of inner) {
           if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin', 'Book furniture'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
-          await step(`"…" › ${name} › “${one}”`, viaMore([name, one]))
+          // Look's choices keep the menu up on purpose, so the page shows each one as it is picked: Esc puts it away.
+          const stays = name === 'Look' || name === 'Pictures’ palette'
+          await step(`"…" › ${name} › “${one}”${ASKS[one] ? ASKS[one].said : stays ? ', seen, then Esc' : ''}`, ASKS[one] ? asked(name, one) : stays ? async () => { await viaMore([name, one])(); await wait(300); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400) } : viaMore([name, one]))
         }
         continue
       }
-      await step(`"…" › “${name}”`, viaMore([name]))
+      await step(`"…" › “${name}”${ASKS[name] ? ASKS[name].said : ''}`, ASKS[name] ? asked(null, name) : viaMore([name]))
     }
     await keptAll('the "…" menu')
     // "Open over the page": the note in a sheet over the page, and the "…" menu it was chosen from gone, not left open behind it.
@@ -407,22 +440,40 @@ try {
     const inPlace = async (how) => { const now = await placeOf(); check(`a subtask deleted by ${how}, then brought back, is under its task, in its place`, JSON.stringify(now) === JSON.stringify(was) && now[0]?.under === 'Write the essay', JSON.stringify({ was, now })) }
     // Each way must really take the line out before it is brought back: a key that did nothing would pass the rest.
     const goneNow = async () => { await wait(200); if ((await placeOf()).length) throw new Error('the subtask is still in the note') }
-    await step('the subtask picked by its grip and ⌫', async () => { await gripOn('Add whisper'); await h.keyboard.press('Escape'); await frame(); await h.keyboard.press('Backspace'); await goneNow() })
+    const held = () => h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor; return `${ed.state.selection.constructor.name}${ed.isFocused ? '' : ' (not focused)'}` }, ED)
+    await step('the subtask picked by its grip and ⌫', async () => {
+      await gripOn('Add whisper'); const picked = await held()
+      // A person's pause before the next key, and where the keys then are.
+      await h.keyboard.press('Escape'); await wait(300); const after = `${await held()} keys on ${await h.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${String(a.className).split(' ').slice(0, 2).join('.')}` : 'nothing' })}`
+      const was = await snap(); await h.keyboard.press('Backspace'); await wait(200)
+      if ((await placeOf()).length) throw new Error(`the subtask is still in the note (grip: ${picked}; after Esc: ${after}; ⌫ ${diff(was, await snap()) ? 'changed something else' : 'changed nothing'})`)
+    })
     await inPlace('⌫ on its line picked')
     await step('the subtask’s grip › “Delete”', async () => { await gripOn('Add whisper'); await chooseGrip('Delete').click(); await goneNow() })
     await inPlace('the grip’s “Delete”')
-    await step('right-click on the subtask › “Delete”', async () => {
-      const at = await h.evaluate(([ED]) => { const el = [...document.querySelectorAll(`${ED} li`)].find((one) => one.firstElementChild?.nextElementSibling?.textContent.startsWith('Add whisper') || one.textContent.startsWith('Add whisper')); const r = (el?.querySelector('p') ?? el).getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } }, [ED])
-      await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(300)
-      await chooseGrip('Delete').click(); await goneNow()
+    // A subtask's line is a task too, so its right-click is the task's own menu: "Move to the Bin", and the notice's Undo.
+    await step('right-click on the subtask › “Move to the Bin”, then Undo', async () => {
+      const at = await h.evaluate(([ED]) => { const el = [...document.querySelectorAll(`${ED} li`)].find((one) => one.firstElementChild?.nextElementSibling?.textContent.startsWith('Add whisper') || one.textContent.startsWith('Add whisper')); const line = el?.querySelector('p') ?? el; line.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = line.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } }, [ED])
+      await frame(); await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(500)
+      const bin = h.getByRole('menuitem', { name: /Move to the Bin/ }).first()
+      if (!(await bin.count())) throw new Error(`no “Move to the Bin” in the right-click menu: ${JSON.stringify(await stillOpen())}`)
+      await bin.click(); await wait(700)
+      const gone = (await v('tasks')).find((one) => one.id === ids.sub)
+      await h.getByRole('button', { name: 'Undo' }).first().click(); await wait(900)
+      const back = (await v('tasks')).find((one) => one.id === ids.sub)
+      if (gone?.status === 'open' || back?.status !== 'open' || back?.stepOf !== ids.parent) throw new Error(`the subtask was not binned and brought back under its task: ${JSON.stringify({ gone: gone?.status, back: back?.status, under: back?.stepOf === ids.parent })}`)
     })
-    await inPlace('right-click › “Delete”')
+    await inPlace('right-click › “Move to the Bin” and Undo')
     await keptAll('the subtask deleted in the note')
     // The same subtask from the Tasks list: to the Bin, Undo; to the Bin again, then the Bin's Restore.
     const asTask = async () => (await v('tasks')).find((one) => one.id === ids.sub)
     const before = await asTask()
     for (const way of ['Undo', 'Restore']) {
+      // The task has no day, so it is under "All", not "Today": a person looks there for it.
       await c.go('today'); await wait(600)
+      await h.getByRole('tab', { name: 'All' }).first().click(); await wait(700)
+      // A long list: a person finds the task by its words.
+      await h.getByPlaceholder(/^Find in/).first().fill('Write the essay'); await wait(700)
       const count = h.locator(`[data-kids-fold="${ids.parent}"]`).first()
       if (await count.count() && (await count.getAttribute('aria-expanded')) !== 'true') { await count.click(); await wait(500) }
       await h.locator(`[data-task-row][data-id="${ids.sub}"] [data-title]`).first().click({ button: 'right' }); await wait(300)
@@ -438,7 +489,7 @@ try {
       check(`a subtask binned from the Tasks list comes back by ${way === 'Undo' ? 'its notice’s Undo' : 'the Bin’s “Restore”'} under its task, in its place`, back?.status === 'open' && back?.stepOf === ids.parent && back?.sortOrder === before?.sortOrder, JSON.stringify({ before: { stepOf: before?.stepOf, sortOrder: before?.sortOrder }, back: { status: back?.status, stepOf: back?.stepOf, sortOrder: back?.sortOrder } }))
     }
     await openIt(noteId, 'The last line')
-    await inPlace('the Tasks list, then brought back,')
+    await inPlace('the Tasks list')
   }
 
   if (ONLY.includes('leave')) {
