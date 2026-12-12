@@ -23,27 +23,45 @@ held() {
 }
 if [ "$1" = "--status" ]; then
   for s in "$D"/slot.*; do held "$s" && echo "RUNNING $(cat "$s/what" 2>/dev/null)"; done
+  for t in "$D"/queue/*; do [ -f "$t" ] && alive "${t##*.}" && echo "WAITING $(cat "$t")"; done
   echo "load:$(uptime | sed 's/.*averages*://')"
   exit 0
 fi
 [ $# -gt 0 ] || { echo "usage: qa/solo.sh <command...> | qa/solo.sh --status" >&2; exit 2; }
 mine=""; job=""; watch=""
+# Turns are taken in the order they were asked for: each waiter leaves a ticket (the second it asked, then its pid) and
+# only the oldest living ticket may take a free slot. Before, every waiter grabbed at once each second and the luckiest
+# won, so a gate's probe waited 24 minutes while helpers' jobs asked after it and ran (12 Dec).
+Q="$D/queue"; mkdir -p "$Q"
+ticket="$Q/$(printf '%012d.%08d' "$(date +%s)" "$$")"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$ticket"
 cleanup() {
   [ -n "$job" ] && kill -TERM -"$job" 2>/dev/null
   [ -n "$watch" ] && kill -TERM -"$watch" 2>/dev/null
   [ -n "$mine" ] && { rm -f "$mine/pid" "$mine/what"; rmdir "$mine" 2>/dev/null; }
+  rm -f "$ticket"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 start=$(date +%s)
-while [ -z "$mine" ]; do
-  for i in $(seq 1 "$slots"); do
-    s="$D/slot.$i"
-    held "$s" && continue
-    if mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; break; fi
+first() {
+  local t
+  for t in "$Q"/*; do
+    [ -f "$t" ] || continue
+    if alive "${t##*.}"; then echo "$t"; return; fi
+    rm -f "$t"
   done
+}
+while [ -z "$mine" ]; do
+  if [ "$(first)" = "$ticket" ]; then
+    for i in $(seq 1 "$slots"); do
+      s="$D/slot.$i"
+      held "$s" && continue
+      if mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; break; fi
+    done
+  fi
   [ -z "$mine" ] && sleep 1
 done
+rm -f "$ticket"
 echo "[solo] turn after $(( $(date +%s) - start ))s; load:$(uptime | sed 's/.*averages*://')" >&2
 # The job runs in its own process group, so stopping it stops everything it started.
 set -m
