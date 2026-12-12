@@ -10,7 +10,7 @@ import { storedSize } from '@/lib/stored-size'
 import { domOf } from '@/lib/editor-dom'
 import { openCue } from '@/lib/sound'
 import { frontPane } from '@/lib/split'
-import { useCounts, useVimWord } from './word-count'
+import { useCounts } from './word-count'
 import { howLong, num, plural } from '../../../../main/dates'
 
 /** The key that shows it, as Pages shows its word count. */
@@ -83,13 +83,6 @@ export function NoteSize({ editor, body }: { editor: Editor | null; /** The note
   const pressing = useRef(false)
   const cue = useCallback((node: HTMLDivElement | null) => void (asked.current && openCue(node)), [])
   const line = usePlace(editor, open)
-  // Vim's mode, in the bar beside the size while the note has the keys: always in sight as you write, never over the
-  // words (on a pill at the note's foot it stood on them as they ran on under it: together-looks, 12 Dec).
-  // Its room is kept while Vim is on in this note, held or not, so nothing beside it moves as the note takes or gives
-  // up the keys: the word fades in and out in its place.
-  const { word: mode, on: vimOn } = useVimWord(editor)
-  const lastMode = useRef('Normal')
-  if (mode) lastMode.current = mode
 
   // Its key, answered by the note in front: the pane that has the keys, in a window with several.
   useEffect(() => {
@@ -107,12 +100,7 @@ export function NoteSize({ editor, body }: { editor: Editor | null; /** The note
     return () => window.removeEventListener('keydown', onKey)
   }, [editor])
 
-  // One width for every mode, so the size beside it never moves as the mode changes; it fades in and out.
-  const said = vimOn && (
-    <span data-vim-status role={mode ? 'status' : undefined} aria-hidden={!mode || undefined}
-      className={`shrink-0 rounded-md bg-accent px-1.5 py-1 text-center text-meta leading-none whitespace-nowrap text-foreground transition-opacity duration-200 [min-width:4.25em] ${mode ? 'opacity-100' : 'opacity-0'}`}>{mode ?? lastMode.current}</span>
-  )
-  if (!size || (!size.words && size.lines < 2)) return said || null
+  if (!size || (!size.words && size.lines < 2)) return null
   const lines = plural(size.lines, 'line')
   const words = plural(size.words, 'word')
   const minutes = minutesToRead(size.words)
@@ -125,8 +113,6 @@ export function NoteSize({ editor, body }: { editor: Editor | null; /** The note
     ['Review cards', size.cards]
   ]
   return (
-    <>
-    {said}
     <Tooltip card open={open && !!counted} onOpenChange={(next) => (next || !pressing.current) && show(next)} delayDuration={500}>
       <TooltipTrigger asChild>
         <button type="button" data-note-size aria-label={`${lines}, ${words}`} aria-keyshortcuts="Shift+Meta+W"
@@ -169,6 +155,5 @@ export function NoteSize({ editor, body }: { editor: Editor | null; /** The note
         )}
       </TooltipContent>
     </Tooltip>
-    </>
   )
 }
