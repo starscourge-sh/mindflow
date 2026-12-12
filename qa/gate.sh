@@ -14,8 +14,12 @@
 # owner, 13 Dec). Kept in qa/local.noindex/frames/<when>, outside git and Spotlight; delete old ones freely.
 root=$(cd "$(dirname "$0")/.." && pwd); out=${1:-out-gate}
 frames=${GATE_FRAMES:-$root/qa/local.noindex/frames/gate-$(date +%Y%m%d-%H%M)}
-# The newest 3 gates' frames are kept.
+# Cleaned as each gate starts: the pictures only for the newest gate, the sheets for the newest 3 (about 3 MB each),
+# nothing older than 7 days. A gate's pictures come to about 0.5 GB (55 probes, 30 to 60 pictures each, 220 KB).
+mkdir -p "$root/qa/local.noindex/frames"
+find "$root/qa/local.noindex/frames" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} +
 ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | tail -n +3 | while read -r old; do rm -rf "$old"; done
+ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | while read -r old; do find "$old" -mindepth 1 -maxdepth 1 -type d ! -name sheets -exec rm -rf {} +; done
 export root out frames
 one() {
   local shots=()

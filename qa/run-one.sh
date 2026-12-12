@@ -103,12 +103,16 @@ log=$L/logs/$name.log
 # make sense or look right before and after"): a frame of the main window as it opens, every 2 seconds, and as it closes
 # (qa/sandbox-lib.mjs), laid out as contact sheets afterwards and named on the last line, to be read by eye before
 # anything is called done. QA_FRAMES=<folder> puts them elsewhere (the gate makes its sheets itself); QA_FRAMES=none:
-# none. The newest 5 runs of each probe are kept in qa/local.noindex/frames.
+# none. Kept in qa/local.noindex/frames (outside git and Spotlight), cleaned on every run: a run's pictures (about 220 KB
+# each) only for the newest run of each probe, its sheets for the newest 5, and nothing older than 7 days.
 frames=""; for arg in "$@"; do case "$arg" in QA_FRAMES=*) frames=given;; esac; done
 if [ -z "$frames" ]; then
   frames=$L/frames/$(date +%m%d-%H%M%S)-$name
   set -- "$@" "QA_FRAMES=$frames/$name"
-  ls -dt "$L"/frames/*[0-9]-"$name" 2>/dev/null | tail -n +6 | while read -r old; do rm -rf "$old"; done
+  mkdir -p "$L/frames"
+  find "$L/frames" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} +
+  ls -dt "$L"/frames/*[0-9]-"$name" 2>/dev/null | tail -n +5 | while read -r old; do rm -rf "$old"; done
+  ls -dt "$L"/frames/*[0-9]-"$name" 2>/dev/null | while read -r old; do rm -rf "$old/$name"; done
 fi
 # Pictures a probe takes land under the logs unless QA_SHOTS is given (unset, they went to a folder named "undefined").
 env QA_SHOTS="$L/shots/$name" ${extra[@]+"${extra[@]}"} ${1+"$@"} QA_ARGS="${QA_ARGS-$args}" QA_DATA="$D" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 \
