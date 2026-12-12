@@ -75,10 +75,10 @@ if [ $data = book ]; then
   # Only from inside a folder Spotlight skips (its name ends .noindex): indexing copies of the owner's book took the
   # Mac's load to 300 on 12 Dec. Each run's own copy is made under qa/local.noindex/runs, skipped the same way.
   case "$master" in *.noindex/*) ;; *) echo "The book master must sit inside a folder whose name ends .noindex (qa/local.noindex/book-master, or \$TMPDIR/<name>.noindex/...): $master" >&2; exit 2;; esac
-  cp -cR "$master" "$D" 2>/dev/null || cp -R "$master" "$D"; args=""
+  cp -cRH "$master" "$D" 2>/dev/null || cp -RH "$master" "$D"; args=""
 else
   # -c clones on APFS (instant, no extra space); plain copy elsewhere.
-  cp -cR "$L/seed" "$D" 2>/dev/null || cp -R "$L/seed" "$D"; args="--sandbox"
+  cp -cRH "$L/seed" "$D" 2>/dev/null || cp -RH "$L/seed" "$D"; args="--sandbox"
 fi
 # The dev check: a dev server for the windows only (the main process is the build's), on a port of its own and with a
 # cache of its own (qa/dev-server.mjs), so the owner's running `npm run dev` on 5173 is never touched.
