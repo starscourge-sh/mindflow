@@ -7,7 +7,7 @@
 // It never opens the owner's folder: the Local Storage folder is copied into a temp folder first and read from there.
 // Never on the screen: no window is shown, the app is never in the Dock or brought forward, no sound.
 const { app, BrowserWindow, protocol } = require('electron')
-const { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
+const { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { homedir, tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -20,7 +20,11 @@ if (out.startsWith(real)) throw new Error(`Refusing to write inside the owner's 
 const from = join(real, 'books', id, 'Local Storage')
 if (!existsSync(from)) throw new Error(`No Local Storage for book ${id} at ${from}`)
 
-const scratch = mkdtempSync(join(tmpdir(), 'owner-look-'))
+// Inside a folder whose name ends .noindex, so Spotlight never indexes the copy (12 Dec: indexing copies of the owner's
+// book took the Mac's load to 300).
+const quiet = join(tmpdir(), 'haligtree-qa.noindex')
+mkdirSync(quiet, { recursive: true })
+const scratch = mkdtempSync(join(quiet, 'owner-look-'))
 cpSync(from, join(scratch, 'Local Storage'), { recursive: true })
 rmSync(join(scratch, 'Local Storage/leveldb/LOCK'), { force: true })
 app.setPath('userData', scratch)
