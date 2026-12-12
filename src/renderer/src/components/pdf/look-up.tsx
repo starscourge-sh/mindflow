@@ -179,7 +179,8 @@ export function LookUpCard({ words, at, from, range, put, onClose }: { words: st
       role="dialog"
       aria-label={`Look up ${quoted(words, 80)}`}
       style={{ left, top: at.y + 8 }}
-      onMouseDown={(event) => event.target instanceof HTMLInputElement || event.preventDefault()}
+      // A press on a button keeps the note's selection where it was; anywhere else on the card selects its words to copy.
+      onMouseDown={(event) => void ((event.target as Element).closest?.("button, a") && event.preventDefault())}
     >
       {/* The word itself, as a dictionary prints it. */}
       <h3 className="look-up-headword">{found || !page ? words : page.title}</h3>
@@ -263,7 +264,7 @@ export function LookUpCard({ words, at, from, range, put, onClose }: { words: st
             ) : null}
             {!(term && !kept) && (
               <button type="button" className="look-up-keep" data-look-keep disabled={!!kept || meaning === "looking" || wiki === "looking"} onClick={() => void keep()}>
-                {kept ? (lookup && lookup.id === kept.id ? "Place added" : "Kept in Lookups") : lookup ? "Add this place" : known ? "Keep again" : !found && !page ? "Keep to answer later" : "Keep as a term"}
+                {kept ? (lookup && lookup.id === kept.id ? "Place added" : "Kept in Lookups") : lookup ? "Add this place" : known ? "Keep again" : !found && !page ? "Keep to answer later" : "Keep in Lookups"}
               </button>
             )}
           </span>

@@ -13,7 +13,7 @@ type Entry = { word: string; senses: Sense[] }
 /**
  * ⌘K's "Define …": a word or a phrase from WordNet, on this Mac. Words picked in a note go to the one Look up card
  * instead (pdf/look-up.tsx), under the words, which offers the meaning into the note; this is for a word asked with
- * nothing picked. Each sense in an island of its own, "Keep as a term" under it; Esc puts it away. Princeton's notice
+ * nothing picked. Each sense in an island of its own, "Keep in Lookups" under it; Esc puts it away. Princeton's notice
  * stays with the entry: the database may be used, and that line has to travel with it.
  */
 export function WordNetSheet(): React.JSX.Element | null {
@@ -54,7 +54,7 @@ export function WordNetSheet(): React.JSX.Element | null {
     }).then(async (id) => {
       await notes.setField('captures', id, 'definition', gloss)
       chime('noted')
-      toast(`Kept “${word}” as a term`)
+      toast(`Kept “${word}” in Lookups`)
       setWord(null)
     })
   }
@@ -71,7 +71,7 @@ export function WordNetSheet(): React.JSX.Element | null {
                 {sense.synonyms.length > 0 && <p className="text-meta text-muted-foreground">Same sense: {sense.synonyms.join(', ')}</p>}
                 {sense.broader.length > 0 && <p className="text-meta text-muted-foreground">Broader: {sense.broader.join(', ')}</p>}
                 {sense.narrower.length > 0 && <p className="text-meta text-muted-foreground">Narrower: {sense.narrower.join(', ')}</p>}
-                <button type="button" data-save-word className="-ml-1.5 mt-0.5 w-fit cursor-pointer rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-accent" onClick={() => save(sense)}>Keep as a term</button>
+                <button type="button" data-save-word className="-ml-1.5 mt-0.5 w-fit cursor-pointer rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-accent" onClick={() => save(sense)}>Keep in Lookups</button>
               </div>
             </Island>
           ))}

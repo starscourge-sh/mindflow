@@ -1902,6 +1902,9 @@
   border-radius: var(--mf-float-radius);
   font-size: 0.875rem;
   line-height: 1.5;
+  /* Its meaning and article can be selected and copied. */
+  user-select: text;
+  -webkit-user-select: text;
   animation: look-up-in 160ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
@@ -2041,11 +2044,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
   min-height: 1.75rem;
   margin-top: 0.125rem;
 }
 
-/* "Use as its meaning" or "Add to the note", then "Keep as a term": one row of quiet buttons. */
+/* "Use as its meaning" or "Add to the note", then "Keep in Lookups": one row of quiet buttons. */
 .look-up-actions {
   display: inline-flex;
   align-items: center;
@@ -2063,6 +2068,10 @@
   border-radius: 0.375rem;
   color: var(--foreground);
   font-weight: 500;
+  /* A label never breaks over two lines; a row too narrow puts Wikipedia on the next line instead. */
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
   cursor: pointer;
 }
 
@@ -2082,6 +2091,9 @@
   color: var(--mf-muted);
   font-size: 0.8125rem;
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
   cursor: pointer;
 }
 
