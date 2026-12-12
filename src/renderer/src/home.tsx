@@ -1991,8 +1991,9 @@ export function Home(): React.JSX.Element {
     const step = (): View => {
       if (folder) return { id: 'folders', folder, focus: id, tab: tabOfKind(type) }
       // A page opened from anywhere else (⌘K, a link) opens in Writing where it lives: its folder's page, or the top.
-      const kept = type === 'article' ? keptGems[id] : undefined
-      if (kept) return { id: 'folders', folder: kept, focus: id, tab: 'pages' }
+      // A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
+      const kept = type === 'article' || type === 'nugget' ? keptGems[id] : undefined
+      if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
       const task = type === 'task' ? peekRead<Task>('task', id) : undefined
       const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
       return list ? { id: list, focus: id } : stepOf(type, id)
