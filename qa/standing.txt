@@ -45,5 +45,6 @@ cmdk-every-hint
 write-day-keys
 slash-every
 calendar-keys
+together-looks
 # A check a unit test names
 see-through
