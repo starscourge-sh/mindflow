@@ -18,6 +18,7 @@ import { Chips, Display, arrange, useView, type Choice, type Density, type Facet
 import { IslandBox, useIslands } from './islands'
 import { ListSearch } from './note-list'
 import { usePickMixed } from './pick-mixed'
+import { pickLines } from '@/lib/one-or-many'
 import { RowMenu, type RowItem } from './row-menu'
 import { WithPictures } from './with-pictures'
 import { PasteCards } from './paste-cards'
@@ -559,22 +560,32 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       </div>
     )
 
-  const menu = (card: BrowsedCard): RowItem[] => (several.menu({ type: 'nugget', id: card.id }) && [moveItem(picked), 'separator', ...several.menu({ type: 'nugget', id: card.id })!]) || [
-    { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
-    { label: 'Open', keys: '↩', run: () => onOpen('nugget', card.id) },
-    canSplit() && { label: 'Open to the side', run: () => openAside('nugget', card.id) },
-    density === 'grid' && { label: over.has(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
-    'separator',
-    { label: 'Ask another way', run: () => fix(card, 'another') },
-    { label: 'Split in two', run: () => fix(card, 'split') },
-    { label: card.paused ? 'Bring back' : 'Pause', run: () => pause([card.id], !card.paused) },
-    card.reviews > 0 && { label: 'Reset progress', run: () => reset([card.id]) },
-    moveItem([card]),
-    { label: 'Copy', run: () => copy(card) },
-    'separator',
-    binItem([{ type: 'nugget', id: card.id }]),
-    ...several.rowItems({ type: 'nugget', id: card.id })
-  ]
+  // A card's right-click menu: one builder for one card and for several picked (the owner, 12 Dec: "the same job
+  // written twice, and the copies disagree"). With several, Pause, Reset and Move act on all of them and say how many;
+  // editing, opening, turning it over, a fix and copying are for one; then picking in the list, the Bin last.
+  const menu = (card: BrowsedCard): RowItem[] => {
+    const these = several.picked({ type: 'nugget', id: card.id }) && several.count > 1 ? picked : [card]
+    const one = these.length === 1
+    const n = num(these.length)
+    const ids = these.map((each) => each.id)
+    const paused = these.every((each) => each.paused)
+    return [
+      one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
+      one && { label: 'Open', keys: '↩', run: () => onOpen('nugget', card.id) },
+      one && canSplit() && { label: 'Open to the side', run: () => openAside('nugget', card.id) },
+      one && density === 'grid' && { label: over.has(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
+      'separator',
+      one && { label: 'Ask another way', run: () => fix(card, 'another') },
+      one && { label: 'Split in two', run: () => fix(card, 'split') },
+      { label: paused ? (one ? 'Bring back' : `Bring back ${n}`) : one ? 'Pause' : `Pause ${n}`, run: () => pause(ids, !paused) },
+      these.some((each) => each.reviews > 0) && { label: one ? 'Reset progress' : `Reset progress of ${n}`, run: () => reset(ids) },
+      moveItem(these),
+      one && { label: 'Copy', run: () => copy(card) },
+      ...(one ? several.rowItems({ type: 'nugget', id: card.id }) : ['separator' as const, ...pickLines(these.length, { picked: true, all: false, toggle: () => several.toggle({ type: 'nugget', id: card.id }), selectAll: several.selectAll, clear: several.clear })]),
+      'separator',
+      binItem(ids.map((id) => ({ type: 'nugget', id })), one ? undefined : several.clear)
+    ]
+  }
   const question = (card: BrowsedCard, className = ''): React.JSX.Element => (
     <span className={`min-w-0 ${className}`}><WithPictures text={card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim() || card.prompt} small /></span>
   )

@@ -16,6 +16,7 @@ import { ProgressBar } from './progress-bar'
 import { Highlight, useFluidHover } from './glide'
 import { ReadThrough } from './read-through'
 import { RowMenu, copy, type MenuItem } from './row-menu'
+import { pickLines } from '@/lib/one-or-many'
 import { openApart } from '@/lib/apart'
 import { isReadable, openArticle } from '@/components/pdf/pdf-reader'
 import { SortableList, SortableRow } from './sortable'
@@ -62,32 +63,48 @@ type Picking = {
   cursor: boolean
   /** ⌘-click picks one more, ⇧-click a run, as in Finder. */
   onPickClick: (event: React.MouseEvent) => boolean
-  /** The menu for every picked row, when this one is among several picked. */
-  menu: MenuItem[] | null
-  /** Select, Select all, for a single row's menu. */
-  rowItems: MenuItem[]
+  /** Every picked row, when this one is among several picked: the menu acts on all of them. */
+  these: QueueRow[] | null
+  /** Let the picked go, once something is done to them. */
+  after: () => void
+  /** Picking in the list (lib/one-or-many.ts): Select or Clear the selection, Select all. */
+  lines: MenuItem[]
+}
+
+/**
+ * An Up next row's right-click menu: one builder for one row and for several picked, so both read alike (the owner,
+ * 12 Dec: "the same job written twice, and the copies disagree"). What only one row can do (read from it, open it, move
+ * it a step) is for one; reading them next, copying, marking them read and taking them out say how many.
+ */
+function upNextMenu(row: QueueRow, at: number, rows: QueueRow[], pick: Picking): MenuItem[] {
+  const these = pick.these ?? [row]
+  const one = these.length === 1
+  const n = num(these.length)
+  const then = (work: Promise<unknown>): void => void work.then(() => one || pick.after())
+  return [
+    one && { label: row.bare ? 'Open the page' : 'Read from here', keys: '↵', run: () => play(rows, at) },
+    // A page the reader can read: there too, as every link's own menu offers it.
+    one && !!row.bare && isReadable(row.url) && { label: 'Open in the reader', run: () => openArticle(row.url!) },
+    one && !!row.bare && isReadable(row.url) && canSplit() && { label: 'Open in the reader to the side', run: () => openArticle(row.url!, undefined, 'aside') },
+    (!one || at > 0) && { label: one ? 'Read next' : `Read ${n} next`, hint: 'To the top of Up next', run: () => then(enqueue(these.map((each) => each.itemId), true)) },
+    // The drag's moves, for the keyboard and for anyone who never finds the grip.
+    one && at > 0 && { label: 'Move up', run: () => moveSaid(rows.map((each) => each.id), row.id, rows[at - 1].id, false) },
+    one && at < rows.length - 1 && { label: 'Move down', run: () => moveSaid(rows.map((each) => each.id), row.id, rows[at + 1].id, true) },
+    one && { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
+    one && !row.bare && { label: 'Open in new window', run: () => openApart(row.type, row.itemId) },
+    one && !!taskName(row.title).tags[0] && { label: `Go to #${taskName(row.title).tags[0]}`, run: () => window.api.openInHome('tag', taskName(row.title).tags[0]) },
+    one && !!row.bare && !!row.url && { label: 'Copy the link', run: () => copy(row.url!) },
+    !one && { label: 'Copy their names', keys: '⌘C', run: () => copy(these.map((each) => each.title).join('\n')) },
+    'separator',
+    { label: one ? 'Mark as read' : `Mark ${n} as read`, run: () => (one ? void readingQueue.done(row.id).then(() => (chime('done'), toast('Moved to Read', () => void readingQueue.undone(row.id, true)))) : then(finishAll(these))) },
+    { label: one ? 'Remove from queue' : `Remove ${n} from queue`, keys: '⌫', danger: true, run: () => then(dequeue(these)) },
+    ...pick.lines
+  ]
 }
 
 function QueueLine({ row, at, rows, pick }: { row: QueueRow; at: number; rows: QueueRow[]; pick: Picking }): React.JSX.Element {
   const kind = kindOf(row)
-  const menu: MenuItem[] = pick.menu ?? [
-    { label: row.bare ? 'Open the page' : 'Read from here', keys: '↵', run: () => play(rows, at) },
-    // A page the reader can read: there too, as every link's own menu offers it.
-    !!row.bare && isReadable(row.url) && { label: 'Open in the reader', run: () => openArticle(row.url!) },
-    !!row.bare && isReadable(row.url) && canSplit() && { label: 'Open in the reader to the side', run: () => openArticle(row.url!, undefined, 'aside') },
-    at > 0 && { label: 'Read next', hint: 'To the top of Up next', run: () => void enqueue([row.itemId], true) },
-    // The drag's moves, for the keyboard and for anyone who never finds the grip.
-    at > 0 && { label: 'Move up', run: () => moveSaid(rows.map((one) => one.id), row.id, rows[at - 1].id, false) },
-    at < rows.length - 1 && { label: 'Move down', run: () => moveSaid(rows.map((one) => one.id), row.id, rows[at + 1].id, true) },
-    { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
-    !row.bare && { label: 'Open in new window', run: () => openApart(row.type, row.itemId) },
-    !!taskName(row.title).tags[0] && { label: `Go to #${taskName(row.title).tags[0]}`, run: () => window.api.openInHome('tag', taskName(row.title).tags[0]) },
-    !!row.bare && !!row.url && { label: 'Copy the link', run: () => copy(row.url!) },
-    'separator',
-    { label: 'Mark as read', run: () => void readingQueue.done(row.id).then(() => (chime('done'), toast('Moved to Read', () => void readingQueue.undone(row.id, true)))) },
-    { label: 'Remove from queue', keys: '⌫', danger: true, run: () => void dequeue(row) },
-    ...pick.rowItems
-  ]
+  const menu = upNextMenu(row, at, rows, pick)
   return (
     <RowMenu items={menu}>
       <div data-row data-id={row.itemId} data-queue-row={row.id} data-private={row.private ? '' : undefined}
@@ -237,17 +254,10 @@ export function QueueView(): React.JSX.Element {
       }
       return true
     },
-    menu: live.includes(row.id) && live.length > 1 ? [
-      { label: `Read these ${num(live.length)} next`, run: () => void enqueue(rowsOf(live).map((one) => one.itemId), true).then(() => setChosen([])) },
-      { label: `Mark ${num(live.length)} as read`, run: () => markRead(live) },
-      { label: 'Copy their names', keys: '⌘C', run: () => copy(rowsOf(live).map((one) => one.title).join('\n')) },
-      'separator',
-      { label: `Take ${num(live.length)} out of the queue`, keys: '⌫', danger: true, run: () => takeOut(live) },
-      'separator',
-      !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-      { label: 'Clear the selection', keys: 'esc', run: clear }
-    ] : null,
-    rowItems: ['separator', { label: live.includes(row.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => toggle(row.id) }, !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll }]
+    // Among several picked, the row's menu (`upNextMenu`) acts on all of them; the same picking lines either way.
+    these: live.includes(row.id) && live.length > 1 ? rowsOf(live) : null,
+    after: () => setChosen([]),
+    lines: ['separator', ...pickLines(live.includes(row.id) && live.length > 1 ? live.length : 1, { picked: live.includes(row.id), all: allPicked, toggle: () => toggle(row.id), selectAll, clear })]
   })
   return (
     <Page title="Queue" search={!loading && (all.queue.length > 0 || all.read.length > 0) && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in the queue" />} count={live.length || queue.length} unit={live.length ? ['selected', 'selected'] : ['to read', 'to read']}
@@ -283,7 +293,7 @@ export function QueueView(): React.JSX.Element {
                 keeps the page's margin it has with rows in it (it stood 20px wider than the picture above it). */}
             <div className="px-[var(--list-ink)]">
               <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT} uncounted>
-                {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, menu: null, rowItems: [] }} />)}
+                {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, these: null, after: () => undefined, lines: [] }} />)}
               </IslandBox>
             </div>
           </Example>
@@ -334,23 +344,18 @@ export function QueueView(): React.JSX.Element {
                     const kind = kindOf(row)
                     const picked = readLive.includes(row.id)
                     // The same gestures as Up next: right-click, ⌘- or ⇧-click and x to pick, ⌘A, ⌫ out of Read, Esc.
-                    const menu: MenuItem[] = picked && readLive.length > 1 ? [
-                      { label: `Read these ${num(readLive.length)} again`, run: () => readAgain(readLive) },
-                      { label: 'Copy their names', keys: '⌘C', run: () => copy(readRows(readLive).map((one) => one.title).join('\n')) },
+                    // One builder for one row and for several picked: opening it is for one; reading again, copying and
+                    // taking out say how many, in the same order.
+                    const these = picked && readLive.length > 1 ? readLive : [row.id]
+                    const one = these.length === 1
+                    const menu: MenuItem[] = [
+                      one && { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
+                      { label: one ? 'Read it again' : `Read ${num(these.length)} again`, hint: 'Back on the queue, next', run: () => readAgain(these) },
+                      { label: one ? 'Copy its name' : 'Copy their names', ...(!one && { keys: '⌘C' }), run: () => copy(one ? row.title : readRows(these).map((each) => each.title).join('\n')) },
                       'separator',
-                      { label: `Take ${num(readLive.length)} out of Read`, keys: '⌫', danger: true, run: () => forgetRead(readLive) },
+                      { label: one ? 'Take out of Read' : `Take ${num(these.length)} out of Read`, hint: 'It stays where it is', keys: '⌫', danger: true, run: () => forgetRead(these) },
                       'separator',
-                      readLive.length < readIds.length && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAllRead },
-                      { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setReadChosen([])) }
-                    ] : [
-                      { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
-                      { label: 'Read it again', hint: 'Back on the queue, next', run: () => readAgain([row.id]) },
-                      { label: 'Copy its name', run: () => copy(row.title) },
-                      'separator',
-                      { label: 'Take out of Read', hint: 'It stays where it is', keys: '⌫', danger: true, run: () => forgetRead([row.id]) },
-                      'separator',
-                      { label: picked ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => readToggle(row.id) },
-                      readLive.length < readIds.length && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAllRead }
+                      ...pickLines(these.length, { picked, all: readLive.length >= readIds.length, toggle: () => readToggle(row.id), selectAll: selectAllRead, clear: () => (chime('off'), setReadChosen([])) })
                     ]
                     return (
                       <RowMenu key={row.id} items={menu}>

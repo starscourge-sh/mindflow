@@ -83,14 +83,18 @@ export async function finish(row: QueueRow, quiet = false): Promise<void> {
   toast(`Read: ${clip(row.title, 40)}`, () => void readingQueue.undone(row.id, true).then(() => chime('undo')))
 }
 
-/** The two verbs, for any row's or note's menu: Add to queue and Read next. */
-export const queueItems = (id: string): MenuItem[] => [
-  { label: 'Add to queue', run: () => void enqueue([id]) },
-  { label: 'Read next', run: () => void enqueue([id], true) }
-]
+/** The two verbs, for any row's or note's menu: Add to queue and Read next. For several picked, the same two with the count. */
+export const queueItems = (picked: string | string[]): MenuItem[] => {
+  const ids = Array.isArray(picked) ? picked : [picked]
+  const n = ids.length > 1 ? ` ${num(ids.length)}` : ''
+  return [
+    { label: `Add${n} to queue`, run: () => void enqueue(ids) },
+    { label: `Read${n} next`, run: () => void enqueue(ids, true) }
+  ]
+}
 
 /** The queue's two lines as one submenu, so a long menu stays short. */
-export const queueMenu = (id: string): { label: string; items: MenuItem[] } => ({ label: 'Reading queue', items: queueItems(id) })
+export const queueMenu = (picked: string | string[]): { label: string; items: MenuItem[] } => ({ label: 'Reading queue', items: queueItems(picked) })
 
 /** Read the queue from `start`, in read mode, wherever the main window is. */
 export const readQueue = (start = 0): void => void window.dispatchEvent(new CustomEvent('haligtree:queue-read', { detail: { start } }))

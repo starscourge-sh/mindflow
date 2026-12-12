@@ -211,6 +211,33 @@ try {
   // works once the notice has gone. Emptied by resolving every one: Inbox zero.
   await main('inbox')
   const I = page('inbox')
+  // An everyday user picks two notes and right-clicks them: the same menu as one note's (the owner, 12 Dec: "the same
+  // job written twice, and the copies disagree"), its islands the same, its Keep lines the same in the same order, said
+  // with the count; only "Change kind…", for one note at a time, is left out.
+  {
+    const two = (await readAt(h, I, '[data-row][data-id]')).rows.slice(0, 2)
+    const at = (id) => h.locator(`${I} [data-row][data-id="${id}"]`).first()
+    const menuOn = async (id) => {
+      await at(id).click({ button: 'right', position: { x: 30, y: 10 } })
+      await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
+      const seen = await h.evaluate(() => ({
+        islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
+        keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Keep"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim())
+      }))
+      await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
+      return seen
+    }
+    const alone = await menuOn(two[0])
+    for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
+    await h.waitForTimeout(300)
+    const both = await menuOn(two[1])
+    const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', Archive: 'Archive 2', Unarchive: 'Unarchive 2' }
+    const want = alone.keep.filter((one) => !/^Change kind/.test(one)).map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
+    const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim())
+    check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
+      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(both.islands.filter((one) => one !== 'Open')) === JSON.stringify(alone.islands.filter((one) => one !== 'Open')) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.
   const waiting = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'open' && !one.archivedAt).length
   const hidden = await h.evaluate((root) => !!document.querySelector(`${root} [data-island-more]`), I)

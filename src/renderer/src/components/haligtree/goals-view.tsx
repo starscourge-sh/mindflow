@@ -35,7 +35,8 @@ import { usePickLines } from '@/lib/pick-lines'
 import { AskKey, Empty, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
-import { archive, useOwnOrder } from '@/lib/notes'
+import { archive, privateMany, useOwnOrder } from '@/lib/notes'
+import { actsOn, privateLine } from '@/lib/one-or-many'
 import { reword } from './questions-view'
 import { Term } from './term'
 import { CollectionHeader, MenuButton, useTint } from './collection-header'
@@ -595,7 +596,7 @@ const endings = (item: Item): MenuItem[] => onIce(item) ? [{ label: ACT.thaw, hi
     { label: ACT.ice, hint: someday(item) ? 'Paused: out of the list until taken off' : 'Paused: its countdown stops', run: () => settle(item, 'on ice') }
   ]
 
-/** A goal's full right-click menu in a list: how it ends, where it shows, then the goal as a thing (a link, the Bin). */
+/** A goal's own right-click lines in a list: how it ends, where it shows, then the goal as a thing (a link); the row's menu adds picking and the Bin last. */
 const goalMenu = (item: Item): MenuItem[] => [
   ...openItems('goal', item.id),
   'separator',
@@ -607,8 +608,7 @@ const goalMenu = (item: Item): MenuItem[] => [
   // Goals pause on ice, not in the archive: only one archived before keeps a way back.
   !!item.archivedAt && { label: 'Unarchive', hint: 'Back in sight', run: () => void archive('nuggets', [item.id], false) },
   'separator',
-  copyLinkItem(`goal:${item.id}`, item.title),
-  binItem([{ type: 'goal', id: item.id }])
+  copyLinkItem(`goal:${item.id}`, item.title)
 ]
 /** A goal page's "…": only what its panel does not already hold (the panel has how it ends, its day, Home and privacy). */
 /** Its focus sessions on a calendar of its own (main/events.ts `goal:calendar`), shown or put away, with Undo. */
@@ -741,12 +741,25 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   const listLater = useAfterFirstPaint()
   const listShown = listFirst || listLater
   letGo.current = several.letGo
-  // A row's menu: what to do with it, the group lines, then picking. Right-clicked among several picked, it speaks for them all.
-  // Only this goal's own lines: "Stick all goals" is about every goal, so it lives on the page's bar and in ⌘K, never here.
+  // A row's menu: one builder for one goal and for several picked (the owner, 12 Dec: "the same job written twice, and
+  // the copies disagree"): what to do with it, the group lines, picking, the Bin last. With several, the lines that act
+  // on all of them say how many (on ice or off it, private); how one ends, Home and its link are for one.
+  // Only the goals' own lines: "Stick all goals" is about every goal, so it lives on the page's bar and in ⌘K, never here.
   const menuFor = (one: Item): MenuItem[] => {
-    const many = several.menu(one.id)
-    return many ? [...(folding.menu(several.chosen) as MenuItem[]), 'separator', ...many]
-      : [{ label: 'Open', keys: '↵', run: () => pick(one.id) }, ...goalMenu(one), 'separator', ...(folding.menu([one.id]) as MenuItem[]), ...several.rowItems(one.id)]
+    const ids = actsOn(one.id, several.chosen)
+    const these = ids.length > 1 ? ids.flatMap((id) => all.find((each) => each.id === id) ?? []) : [one]
+    const secret = these.every((each) => !!each.private)
+    return [
+      ...(ids.length === 1 ? [{ label: 'Open', keys: '↵', run: () => pick(one.id) }, ...goalMenu(one)] : [
+        ...(several.menu(one.id) ?? []),
+        privateLine(ids.length, { on: secret, run: () => void privateMany('nuggets', ids, !secret).then(several.letGo) })
+      ]),
+      'separator',
+      ...(folding.menu(ids) as MenuItem[]),
+      ...several.rowItems(one.id),
+      'separator',
+      binItem(ids.map((id) => ({ type: 'goal', id })), ids.length > 1 ? several.letGo : undefined)
+    ]
   }
   // “log progress” on a row: the goal opens with its log field taking the keys (Logs listens for it).
   const logOn = (id: string): void => {

@@ -31,7 +31,7 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
     // "Book details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
     const capture = type === 'capture' ? captures.find((one) => one.id === id) : undefined
-    if (capture) return captureMenu(capture, open)
+    if (capture) return captureMenu(capture, { onPick: open })
     const gem = type === 'nugget' || type === 'article' ? gems.find((one) => one.id === id) : undefined
     return gem ? gemMenu(gem, open) : null
   }

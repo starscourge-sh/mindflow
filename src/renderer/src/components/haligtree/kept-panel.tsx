@@ -10,18 +10,18 @@ import { Example } from './example'
 import { makeTask, makeTasks } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
-import { binItem, moveToBin } from '@/lib/to-bin'
-import { archive } from '@/lib/notes'
+import { moveToBin } from '@/lib/to-bin'
 import { Chips } from './display'
-import { copy, type MenuItem } from './row-menu'
-import { Empty, ask, pin, toast, typing, useListKeys, useReadKey, Strip, Tip, startAt, Rolling } from './ui'
+import type { MenuItem } from './row-menu'
+import { Empty, ask, toast, typing, useListKeys, useReadKey, Strip, Tip, startAt, Rolling } from './ui'
 import { GlossButton, GlossLine } from './gloss-line'
 import { Button } from '@/components/ui/button'
-import { itemEntry, useItemDisplay } from './items-view'
+import { gemMenu, itemEntry, useItemDisplay } from './items-view'
+import { actsOn, type Selecting } from '@/lib/one-or-many'
 import { NoteList, type Entry } from './note-list'
 import BookIcon from '@/components/ui/book-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
-import { questionEntry, startQuestion } from './questions-view'
+import { questionEntry, questionRowMenu, startQuestion } from './questions-view'
 import { num } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 
@@ -76,6 +76,8 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
   // A Set, read once a row: with thousands picked, includes on every row froze the window.
   const chosenSet = new Set(chosen)
   const allPicked = items.length > 0 && items.every((one) => chosenSet.has(one.id))
+  // The questions held in quick capture, so a question's menu says whether it shows there.
+  const pinned = new Set(useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).map((one) => one.id))
   // A study task for each one picked, linked to it, as "Study this" makes one.
   const makeEach = (): void =>
     void makeTasks(chosen.flatMap((id) => {
@@ -92,49 +94,29 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
       toast(ids.length > 1 ? `A page, from ${num(ids.length)} gems` : 'A page, from this gem')
       onOpen('article', id)
     })
-  // A question is held, not tested: its own short menu.
-  const questionItems = (item: Item): MenuItem[] => [
-    { label: 'Open', keys: '↵', run: () => onOpen('question', item.id) },
-    { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-    // Out of sight, not gone: the same way out as in the main window, undoable.
-    { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
-    binItem(binRefs([item.id])),
-    { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => choose(item.id) },
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    'separator',
-    { label: 'Copy the question', run: () => copy(item.title) }
-  ]
   // The thought button sits in the row's own line, after its marks, so it
   // never lands on the title or on the private mark.
   const withThought = (entry: Entry): Entry => ({ ...entry, marks: <>{entry.marks}<GlossButton onClick={() => setGlossing(entry.id)} className="static opacity-0 group-hover/row:opacity-100 group-data-[cursor]/row:opacity-100" /></> })
-  // Right-clicked among several picked: the menu speaks for all of them. Made once, not once a row.
-  const manyMenu: MenuItem[] | null = chosen.length > 1 ? [
-    { label: `Make ${num(chosen.length)} tasks`, run: makeEach },
-    tier === 'nugget' && { label: 'Start a page', hint: 'From all of them', run: () => article(chosen) },
-    'separator',
-    { label: `Archive ${num(chosen.length)}`, hint: 'Kept, out of sight', run: () => void archive('nuggets', chosen, true).then(() => setChosen([])) },
-    binItem(binRefs(chosen), () => setChosen([])),
-    'separator',
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    { label: 'Clear the selection', keys: 'esc', run: () => (chime('off'), setChosen([])) }
-  ] : null
-  const menuFor = (item: Item): MenuItem[] => manyMenu && chosenSet.has(item.id) ? manyMenu : [
-    { label: 'Open', keys: '↵', run: () => onOpen(tier, item.id) },
-    { label: 'Add a thought', keys: ';', run: () => setGlossing(item.id) },
-    { label: item.prompt ? 'Change the question' : 'Test me on this', run: () => void ask('The question it answers', item.prompt ?? 'A question this answers', { action: item.prompt ? 'Change the question' : 'Test me on it' }).then((prompt) => { if (prompt) void haligtree.saveItem(item.id, { prompt }).then(() => toast('Now tested: it will come up in review')) }) },
-    ...(tier === 'nugget' ? [{ label: 'Start a page', run: () => article([item.id]) }] : []),
-    { label: 'Study this', run: () => void ask('When will you study it?', 'e.g. read it again on Thursday', { action: 'Make the task' }).then((when) => { if (when) void makeTask({ item: item.id, text: `Study ${quoted(item.title, 200)} ${when}` }, 'A task, with this linked') }) },
-    'separator',
-    { label: item.pinnedAt ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin('nuggets', item.id, !item.pinnedAt) },
-    { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-    { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
-    binItem(binRefs([item.id])),
-    'separator',
-    { label: chosenSet.has(item.id) ? 'Unselect' : 'Select', about: 'list', keys: 'X', run: () => choose(item.id) },
-    !allPicked && { label: 'Select all', about: 'list', keys: '⌘A', run: selectAll },
-    'separator',
-    { label: 'Copy title', run: () => copy(item.title) }
-  ]
+  // A row's right-click menu: the very menu the main window's Gems, Writing and Questions give it (items-view.tsx
+  // `gemMenu`, questions-view.tsx `questionRowMenu`), one builder for one and for several picked, handed every picked row
+  // when the one right-clicked is among two or more picked (lib/one-or-many.ts). Here a question's held in quick capture.
+  const menuFor = (item: Item): MenuItem[] => {
+    const these = actsOn(item.id, chosen).flatMap((id) => all.find((one) => one.id === id) ?? [])
+    const acted = these.length ? these : [item]
+    const selecting: Selecting = { picked: chosenSet.has(item.id), all: allPicked, toggle: () => choose(item.id), selectAll, clear: () => (chime('off'), setChosen([])) }
+    const after = (): void => setChosen([])
+    if (tier === 'question') return questionRowMenu(acted, pinned.has(item.id), { open: () => onOpen('question', item.id), onOpen, pick: selecting, after }) as MenuItem[]
+    return gemMenu(acted, () => onOpen(tier, item.id), {
+      turn: acted.length > 1 ? [] : [
+        { label: 'Add a thought', keys: ';', run: () => setGlossing(item.id) },
+        { label: item.prompt ? 'Change the question' : 'Test me on this', run: () => void ask('The question it answers', item.prompt ?? 'A question this answers', { action: item.prompt ? 'Change the question' : 'Test me on it' }).then((prompt) => { if (prompt) void haligtree.saveItem(item.id, { prompt }).then(() => toast('Now tested: it will come up in review')) }) },
+        { label: 'Study this', run: () => void ask('When will you study it?', 'e.g. read it again on Thursday', { action: 'Make the task' }).then((when) => { if (when) void makeTask({ item: item.id, text: `Study ${quoted(item.title, 200)} ${when}` }, 'A task, with this linked') }) }
+      ],
+      page: () => article(acted.map((one) => one.id)),
+      pick: selecting,
+      after
+    }) as MenuItem[]
+  }
   return (
     <div className="flex flex-col gap-1 text-sm">
       <Strip className="@container/strip flex h-8 min-w-0 items-center gap-1 px-1">
@@ -166,7 +148,7 @@ export function KeptPanel({ onOpen, open, onRead, inFront }: { onOpen: (type: st
       {tier !== 'question' && <div className="px-1 pb-3 empty:hidden">{chips}</div>}
       {items.length ? (
         <NoteList
-          groups={groups.map(([name, list]) => [name, list.map((item) => (tier === 'question' ? questionEntry(item, false, questionItems(item)) : withThought(itemEntry(item, menuFor(item)))))] as [string, Entry[]])}
+          groups={groups.map(([name, list]) => [name, list.map((item) => (tier === 'question' ? questionEntry(item, pinned.has(item.id), menuFor(item)) : withThought(itemEntry(item, menuFor(item)))))] as [string, Entry[]])}
           density={tier === 'question' ? 'list' : density}
           table="nuggets"
           cursor={cursor}

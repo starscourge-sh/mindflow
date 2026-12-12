@@ -18,7 +18,9 @@ import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
 import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
-import { archive, saveAttachments, useOpenNote } from '@/lib/notes'
+import { archive, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
+import { keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
+import { makeTasks } from '@/lib/tasks'
 import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -385,30 +387,46 @@ export const questionEnds = (item: Item, onOpen?: (type: string, id: string) => 
 
 /**
  * A question's right-click menu, in the islands a capture's has (capture-list.tsx `captureMenu`, item 183): how it
- * ends, keeping it, opening it, sharing it, the Bin last. `pick`: picking it in the list.
+ * ends, keeping it, making something of it, opening it, sharing it, the Bin last. One builder for one question and for
+ * several picked together, so both read alike (the owner, 12 Dec): with several, each line acts on all of them and says
+ * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
+ * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (item: Item, shown: boolean, { open, onOpen, pick = [] }: { open: () => void; onOpen?: (type: string, id: string) => void; pick?: RowItem[] }): RowItem[] => [
-  { label: 'Open', keys: '↵', run: open },
-  { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item, onOpen) },
-  { island: 'Keep', rows: [
-    !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
-    { label: 'Keep in folder…', run: () => askFolder([{ type: 'question', id: item.id }]) },
-    { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-    { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) }
-  ] },
-  { island: 'Open', rows: [
-    ...openItems('question', item.id, true),
-    ...queueItems(item.id)
-  ] },
-  { island: 'Share', rows: [
-    copyLinkItem(`question:${item.id}`, item.title),
-    { label: 'Copy the question', run: () => copy(item.title) },
-    moveToBookItem([{ table: 'nuggets', id: item.id }], [{ type: 'question', id: item.id }])
-  ] },
-  ...pick,
-  'separator',
-  binItem([{ type: 'question', id: item.id }])
-]
+export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, onOpen, keep = [], pick, after = () => undefined }: { open: () => void; onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+  const all = Array.isArray(picked) ? picked : [picked]
+  const item = all[0]
+  const one = all.length === 1
+  const n = all.length
+  const ids = all.map((each) => each.id)
+  const every = (test: (each: Item) => boolean): boolean => all.every(test)
+  const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
+  return [
+    one && { label: 'Open', keys: '↵', run: open },
+    one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item, onOpen) },
+    { island: 'Keep', rows: [
+      one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
+      ...keepLines(n, {
+        folder: () => askFolder(ids.map((id) => ({ type: 'question' as const, id }))),
+        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
+      }),
+      ...keep
+    ] },
+    { island: 'Turn it into', rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
+    { island: 'Open', rows: [
+      ...(one ? openItems('question', item.id, true) : []),
+      ...queueItems(ids)
+    ] },
+    { island: 'Share', rows: [
+      one && copyLinkItem(`question:${item.id}`, item.title),
+      one && { label: 'Copy the question', run: () => copy(item.title) },
+      moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), ids.map((id) => ({ type: 'question', id })))
+    ] },
+    ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
+    'separator',
+    binItem(ids.map((id) => ({ type: 'question', id })), one ? undefined : after)
+  ]
+}
 
 /** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
 export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
