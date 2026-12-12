@@ -8,7 +8,7 @@ import type { Layout } from '@/lib/group-layout'
  */
 
 export type NoteGroup = { id: string; name: string; icon: string | null; color: string | null; folded: number; members: string[]; /** The group a subgroup sits in. */ parent: string | null; /** 1: a folder, a place that opens; 0: a group, a panel of notes in the list it is in. */ folder: number }
-type Separated = { group: Record<string, string | number | null>; ids: string[]; subs?: string[] }
+type Separated = { group: Record<string, string | number | null>; ids: string[]; subs?: string[]; position?: number | null }
 
 export const groups = {
   list: (list: string) => call<NoteGroup[]>('groups', list),

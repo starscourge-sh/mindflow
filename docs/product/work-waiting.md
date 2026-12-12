@@ -5,6 +5,11 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 12 Dec, hardening (the owner's words: "are addressing symptons not underlying causes leaving me feeling the app is not trustworthy accrooss its features"; "dig deeper, review for oversight, have a more critical eye"; helper H2)
+
+- [x] Undo puts back everything a delete took (12 Dec, H2). One record of how a thing was before the Bin (main/before-bin.ts) that every Undo, ⌘Z, “Restore” and “Bring it back” restores from: a ticked task closed from its row now comes back ticked. A folder deleted keeping its contents comes back with its decks, tasks, calendars and the things of it in the Bin (main/folder-gone.ts). A Writing folder deleted keeping its notes comes back as the same folder, in its place, with its folders inside. A Books collection comes back with its id and place. Collect's Undo refuses once the note was written in since. ADR 0007.
+- [x] ⌘Z always goes to the note you are in (12 Dec, H2). A notice's Undo no longer takes ⌘Z inside a note or a field; it runs from its button, or ⌘Z with nothing being written in. ⌘Z after a toolbar bold took a binned page out of the Bin before.
+
 ## 12 Dec (the owner's words; "everytime i think i can start seriously using haligtree, i find these stupid bugs that mean i cant trust")
 
 1. "why is 'j' not working but 'k' for up does?" (a short note, Vim on, line numbers Relative, the caret on the last line over the numbered room). **Done 12 Dec (06097e6af), helper h4, not yet seen on a build**: j, a count before it (3j) and ↓ on the last line step down into the numbered room, each line reached made a real empty line, as a click there makes one (nothing trims it after, the click's rule too). G still goes to the last real line.

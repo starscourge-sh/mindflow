@@ -14,7 +14,7 @@ type Api = {
     now: () => Promise<Collecting | null>
     start: (into?: string) => Promise<Collecting | null>
     stop: () => Promise<void>
-    undo: (id: string) => Promise<boolean>
+    undo: (id: string) => Promise<boolean | 'changed'>
   }
 }
 export const collectApi = (): Api['collect'] => (window as unknown as { api?: Api }).api?.collect

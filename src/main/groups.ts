@@ -208,6 +208,8 @@ export function registerGroups(): void {
     // Its notes and its subfolders go up one level, into the folder that held it (or the list itself), as Finder's
     // "Delete folder, keep its notes" would; Undo puts them back in it.
     const subs = (db.prepare('select id from note_groups where parent_id = ?').all(id) as { id: string }[]).map((one) => one.id)
+    // Its own place in the list, for Undo to put it back there, not beside its first note.
+    const position = (db.prepare('select position from note_order where list = ? and id = ?').get(group.list, KEY + id) as { position: number } | undefined)?.position ?? null
     atomically(() => {
       db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(group.parent, id)
       db.prepare('update nuggets set group_id = ?, group_order = null where group_id = ?').run(group.parent, id)
@@ -215,7 +217,7 @@ export function registerGroups(): void {
       db.prepare('delete from note_groups where id = ?').run(id)
     })
     changed()
-    return { group, ids, subs }
+    return { group, ids, subs, position }
   })
   // A group with everything in it: its notes and subgroups' notes, and the groups themselves, innermost first.
   handle('groups:holds', (id: string) => {
@@ -226,16 +228,16 @@ export function registerGroups(): void {
     }
     return gather(id)
   })
-  handle('groups:restore', (was: { group: Record<string, string | number | null>; ids: string[]; subs?: string[] }) => {
+  handle('groups:restore', (was: { group: Record<string, string | number | null>; ids: string[]; subs?: string[]; position?: number | null }) => {
     const { id, list, name, icon, color, folded, createdAt, parent, folder } = was.group
     atomically(() => {
       db.prepare('insert or replace into note_groups (id, list, name, icon, color, folded, created_at, parent_id, folder) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, list, name, icon, color, folded, createdAt, parent ?? null, folder ?? 1)
       const put = db.prepare('update nuggets set group_id = ?, group_order = ? where id = ?')
       was.ids.forEach((one, at) => put.run(id, at, one))
       for (const sub of was.subs ?? []) db.prepare('update note_groups set parent_id = ? where id = ?').run(id, sub)
-      // Back where its first note is.
-      const first = db.prepare('select position from note_order where list = ? and id = ?').get(list, was.ids[0]) as { position: number } | undefined
-      if (first) db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(list, KEY + id, first.position - 0.5)
+      // Back where it stood, else where its first note is.
+      const first = was.position ?? (db.prepare('select position from note_order where list = ? and id = ?').get(list, was.ids[0]) as { position: number } | undefined)?.position ?? null
+      if (first !== null) db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(list, KEY + id, was.position ?? first - 0.5)
     })
     changed()
     return true

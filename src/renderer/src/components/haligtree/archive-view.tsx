@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
 import { ArchiveRestore, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, Trash2, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { call, haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
+import { haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
 import { archived, bringBack, type ArchiveFolder, type ArchiveList, type Item, type Thing } from '@/lib/archive'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
@@ -182,12 +182,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     setPicked([])
     chime('away')
     const removeFolders = (): Promise<Awaited<ReturnType<typeof folders.remove>>[]> => Promise.all(folderIds.map((id) => folders.remove(id)))
-    // Put back as they were: a folder comes back archived, in Archive, never loose in Writing (folders.restore alone
-    // makes it again unarchived).
-    const putBack = (was: Awaited<ReturnType<typeof folders.remove>>[]): Promise<unknown> => {
-      const kept = was.filter((one): one is NonNullable<typeof one> => !!one)
-      return Promise.all(kept.map((one) => folders.restore(one))).then(() => kept.length && call('archive:folders', kept.map((one) => one.row.id)))
-    }
+    // Put back as they were: a folder comes back whole, archived as it was, in Archive (main/folder-gone.ts).
+    const putBack = (was: Awaited<ReturnType<typeof folders.remove>>[]): Promise<unknown> =>
+      Promise.all(was.filter((one): one is NonNullable<typeof one> => !!one).map((one) => folders.restore(one)))
     if (!things.length) {
       void removeFolders().then((was) => toast(folderIds.length === 1 ? 'Folder moved to the Bin' : `${num(folderIds.length)} folders moved to the Bin`, () => void putBack(was).then(() => chime('undo'))))
       return

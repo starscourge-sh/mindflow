@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call, unloaded, useLive } from './haligtree'
 import type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus } from '../../../main/reading-words'
+import type { CollectionGone } from '../../../main/reading-store'
 export type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus }
 
 /**
@@ -37,8 +38,10 @@ export const readingActions = {
   createCollection: (name: string, srcs?: string | string[]) => call<string | null>('reading:collection:create', name, srcs),
   /** False when no name was typed or another collection has it. */
   renameCollection: (collection: string, name: string) => call<boolean>('reading:collection:rename', collection, name),
-  /** Takes the collection away, never its books. Answers its name and books, so Undo is createCollection(name, srcs); null when it was not there. */
-  deleteCollection: (collection: string) => call<{ name: string; srcs: string[] } | null>('reading:collection:delete', collection)
+  /** Takes the collection away, never its books. Answers all it was, for Undo's restoreCollection; null when it was not there. */
+  deleteCollection: (collection: string) => call<CollectionGone | null>('reading:collection:delete', collection),
+  /** A deleted collection back as it was: same id, same place, its books in order. */
+  restoreCollection: (was: CollectionGone) => call<boolean>('reading:collection:restore', was)
 }
 
 export type ReadingShelfNow = ReadingShelf & {

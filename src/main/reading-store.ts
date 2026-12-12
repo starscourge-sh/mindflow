@@ -173,14 +173,22 @@ export function readingStore(db: DatabaseSync) {
       return Number(db.prepare('update reading_collections set name = ? where id = ?').run(typed, id).changes) > 0
     },
 
-    /** Takes the collection away, never its books. Answers what was in it, so Undo is createCollection(name, srcs); null when there was none. */
-    deleteCollection(id: string): { name: string; srcs: string[] } | null {
-      const one = db.prepare('select name from reading_collections where id = ?').get(id) as { name: string } | undefined
+    /** Takes the collection away, never its books. Answers all it was (its id, name and place, and its books in order), for Undo's `restoreCollection`; null when there was none. */
+    deleteCollection(id: string): CollectionGone | null {
+      const one = db.prepare('select id, name, position, created_at as made from reading_collections where id = ?').get(id) as Omit<CollectionGone, 'srcs'> | undefined
       if (!one) return null
       const srcs = (db.prepare('select src from reading_collection_books where collection_id = ? order by position').all(id) as { src: string }[]).map((row) => row.src)
       db.prepare('delete from reading_collection_books where collection_id = ?').run(id)
       db.prepare('delete from reading_collections where id = ?').run(id)
-      return { name: one.name, srcs }
+      return { ...one, srcs }
+    },
+
+    /** Undo of a deleted collection: the same one (its id, so a filter or a link to it still works), in its place, its books in their order. False when its name was taken meanwhile. */
+    restoreCollection(was: CollectionGone): boolean {
+      if (db.prepare('select 1 from reading_collections where id = ? or lower(name) = lower(?)').get(was.id, was.name)) return false
+      db.prepare('insert into reading_collections (id, name, position, created_at) values (?, ?, ?, ?)').run(was.id, was.name, was.position, was.made)
+      store.addToCollection(was.id, was.srcs)
+      return true
     },
 
     /** Puts books in a collection, after the ones there; one already in is not put in twice. Answers how many were added. */
@@ -211,3 +219,5 @@ export function readingStore(db: DatabaseSync) {
 }
 
 export type ReadingStore = ReturnType<typeof readingStore>
+/** A collection as it was when deleted (`deleteCollection`), for its Undo. */
+export type CollectionGone = { id: string; name: string; position: number; made: string; srcs: string[] }

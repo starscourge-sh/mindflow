@@ -231,7 +231,7 @@ const api = {
     now: (): Promise<{ id: string; title: string; count: number; made: boolean } | null> => ipcRenderer.invoke('collect:now'),
     start: (into?: string): Promise<{ id: string; title: string; count: number; made: boolean } | null> => ipcRenderer.invoke('collect:start', into ?? null),
     stop: (): Promise<void> => ipcRenderer.invoke('collect:stop'),
-    undo: (id: string): Promise<boolean> => ipcRenderer.invoke('collect:undo', id)
+    undo: (id: string): Promise<boolean | 'changed'> => ipcRenderer.invoke('collect:undo', id)
   },
 
   /** Read a linked image, which the renderer's own content policy forbids. */

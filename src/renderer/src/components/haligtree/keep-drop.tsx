@@ -42,7 +42,7 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
     if (row.type === 'routine') {
       await haligtree.saveTask(row.id, { status: 'dropped' })
       binSound()
-      toast(`${quoted(row.name, 80)} is in the Bin`, () => void haligtree.saveTask(row.id, { status: 'open' }))
+      toast(`${quoted(row.name, 80)} is in the Bin`, () => void haligtree.restore('task', row.id))
     } else {
       await haligtree.closeGoal(row.id, 'let go')
       chime('away')

@@ -115,8 +115,8 @@ export async function exit(id: string, status: string, onUndo?: () => void): Pro
   // Kept, and it can be taken back like the other exits: the gem goes, the capture is open again.
   const fresh = status === 'promoted' && recallOffered((await window.api.captures.get(id))?.capturedAt)
   if (status === 'promoted') toast(one.done, typeof result === 'string' ? () => void (expectBack([id]), unpromote(id, result)).then(() => onUndo?.()) : undefined, 'success', typeof result === 'string' && fresh ? { label: 'Add a question', key: 'Q', run: () => void askQuestion(result) } : undefined)
-  // Back to exactly the status it had: always open, as exits are taken from there.
-  else toast(one.done, () => void (expectBack([id]), window.api.captures.save(id, { status: ((result as SaveResult | null)?.was ?? 'open') as 'open' })).then(() => onUndo?.()), 'success', status === 'discarded' ? seeTheBin : undefined)
+  // Back to exactly the status it had: always open, as exits are taken from there. Out of the Bin by the Bin's own way back.
+  else toast(one.done, () => void (expectBack([id]), status === 'discarded' ? haligtree.restore('capture', id) : window.api.captures.save(id, { status: ((result as SaveResult | null)?.was ?? 'open') as 'open' })).then(() => onUndo?.()), 'success', status === 'discarded' ? seeTheBin : undefined)
   return true
 }
 

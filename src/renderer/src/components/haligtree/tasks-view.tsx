@@ -745,7 +745,7 @@ async function turnIntoGoal(task: Task): Promise<void> {
   const id = await startGoal((type, which) => window.api.openInHome(type, which), splitTags(task.title).text || task.title, task.spanEnd ?? undefined)
   if (!id) return
   await haligtree.saveTask(task.id, { status: 'dropped' })
-  toast('Now a goal: the task left Tasks', () => void Promise.all([haligtree.dropGoal(id), haligtree.saveTask(task.id, { status: 'open' })]))
+  toast('Now a goal: the task left Tasks', () => void Promise.all([haligtree.dropGoal(id), haligtree.restore('task', task.id)]))
 }
 
 /** The way into Maybe (a task planned for someday goes there, main's someday_is_maybe), with no count left over to ask again; Undo puts the day and the counts back. */

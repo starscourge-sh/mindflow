@@ -58,19 +58,14 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
   const captures = going.filter((one) => one.type === 'capture')
   const others = going.filter((one) => one.type !== 'capture' && one.type !== 'task')
   const tasks = going.filter((one) => one.type === 'task')
-  // Every write at once, each giving back how to take it back. Settled one by one, so a part
-  // that fails leaves the rest moved and still undoable.
-  const parts: { count: number; write: Promise<(() => Promise<unknown>)[]> }[] = [
-    ...(captures.length ? [{ count: captures.length, write: window.api.captures.saveMany(captures.map((one) => ({ id: one.id, patch: { status: 'discarded', bin: true } })))
-      .then((saved) => [() => window.api.captures.saveMany(captures.map((one, at) => ({ id: one.id, patch: { status: (saved[at]?.was ?? 'open') as 'open', bin: true } })))]) }] : []),
-    ...(others.length ? [{ count: others.length, write: haligtree.toBinMany(others.map((one) => one.id)).then(() => [() => haligtree.restoreMany(others.map((one) => ({ type: one.type, id: one.id })))]) }] : []),
-    // A task keeps its own way: a done one comes back done at the time it was done.
-    ...tasks.map((one) => ({ count: 1, write: (async () => {
-      const was = one.status && one.status !== 'dropped' ? one.status : 'open'
-      const doneAt = was === 'done' ? ((await haligtree.task(one.id))?.completedAt ?? null) : null
-      await haligtree.saveTask(one.id, { status: 'dropped' })
-      return [() => haligtree.saveTask(one.id, { status: was, ...(doneAt ? { completedAt: doneAt } : {}) })]
-    })() }))
+  // Every write at once, each giving back what went. Settled one by one, so a part that fails leaves the rest moved
+  // and still undoable. Main notes how each stood as it goes in (main/before-bin.ts), and the Undo is the Bin's own
+  // “Restore” for all of them: a done task comes back done, a filed note filed, a pinned gem pinned.
+  const back = (list: BinRef[]): { type: string; id: string }[] => list.map((one) => ({ type: one.type, id: one.id }))
+  const parts: { count: number; write: Promise<{ type: string; id: string }[]> }[] = [
+    ...(captures.length ? [{ count: captures.length, write: window.api.captures.saveMany(captures.map((one) => ({ id: one.id, patch: { status: 'discarded', bin: true } }))).then(() => back(captures)) }] : []),
+    ...(others.length ? [{ count: others.length, write: haligtree.toBinMany(others.map((one) => one.id)).then(() => back(others)) }] : []),
+    ...tasks.map((one) => ({ count: 1, write: haligtree.saveTask(one.id, { status: 'dropped' }).then(() => back([one])) }))
   ]
   const settled = Promise.allSettled(parts.map((part) => part.write))
   const gems = going.filter((one) => one.type === 'capture' && one.status === 'promoted').length
@@ -85,7 +80,7 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
     // As they are drawn again, the rows part for them on the clock they closed on.
     expectBack(going.map((one) => one.id))
     void settled
-      .then((all) => Promise.all(all.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])).map((back) => back())))
+      .then((all) => haligtree.restoreMany(all.flatMap((one) => (one.status === 'fulfilled' ? one.value : []))))
       .then(() => (onUndo?.(), window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: going.map((one) => one.id) }))))
   }
   last = { ids: going.map((one) => one.id), undo, at: Date.now(), page: pageInFront() }

@@ -642,7 +642,7 @@ export function closeTask(id: string, then?: () => void): void {
     if (binned([id])) then?.()
     binSound()
     // Said where it went: the Bin, one key away, as every move there says it.
-    toast('Closed without doing: it is in the Bin', () => void (expectBack([id]), haligtree.saveTask(id, { status: 'open' })).then(() => window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: [id] }))), 'success', seeTheBin)
+    toast('Closed without doing: it is in the Bin', () => void (expectBack([id]), haligtree.restore('task', id)).then(() => window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: [id] }))), 'success', seeTheBin)
   })
 }
 

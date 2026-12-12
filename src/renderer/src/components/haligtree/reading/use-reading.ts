@@ -122,7 +122,7 @@ export function deleteCollection(id: string): void {
   void readingActions.deleteCollection(id).then((gone) => {
     if (!gone) return
     chime('away')
-    toast(`Collection ${quoted(gone.name, 41)} deleted: its books stay on your shelf`, () => void readingActions.createCollection(gone.name, gone.srcs))
+    toast(`Collection ${quoted(gone.name, 41)} deleted: its books stay on your shelf`, () => void readingActions.restoreCollection(gone))
   })
 }
 

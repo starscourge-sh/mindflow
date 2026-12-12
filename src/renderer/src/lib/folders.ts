@@ -44,12 +44,12 @@ export const folders = {
   nest: (id: string, parent: string | null) => call<true | string>('folders:nest', id, parent),
   place: (id: string, target: string, after: boolean) => call<{ ids: string[]; parent: string | null } | null>('folders:place', id, target, after),
   arrange: (id: string, was: { ids: string[]; parent: string | null }) => call<boolean>('folders:arrange', id, was),
-  remove: (id: string) => call<{ row: Record<string, string | number | null>; things: Thing[]; subs: string[] } | null>('folders:remove', id),
-  restore: (was: { row: Record<string, string | number | null>; things: Thing[]; subs: string[] }) => call<boolean>('folders:restore', was),
+  remove: (id: string) => call<FolderGone | null>('folders:remove', id),
+  restore: (was: FolderGone) => call<boolean>('folders:restore', was),
   moved: () => call<{ folders: number; things: number } | { failed: string } | null>('folders:moved'),
   offers: () => call<{ id: string; name: string; n: number }[]>('folders:offers'),
-  archiveInstead: (id: string) => call<{ row: Record<string, string | number | null>; things: Thing[]; subs: string[] } | null>('folders:archive-instead', id),
-  unarchive: (was: { row: Record<string, string | number | null>; things: Thing[]; subs: string[] }) => call<boolean>('folders:unarchive', was),
+  archiveInstead: (id: string) => call<(FolderGone & { things: Thing[] }) | null>('folders:archive-instead', id),
+  unarchive: (was: FolderGone & { things: Thing[] }) => call<boolean>('folders:unarchive', was),
   unmove: () => call<boolean>('folders:unmove'),
   moveState: () => call<'moved' | 'undone' | null>('folders:move-state'),
   moveAgain: () => call<{ moved: false; why: string } | { moved: true; folders: number; things: number }>('folders:move-again'),
@@ -63,6 +63,7 @@ export const folders = {
 }
 export type { GemIdea, FolderQuote } from '../../../main/folder-gems'
 import type { GemIdea, FolderQuote } from '../../../main/folder-gems'
+import type { FolderGone } from '../../../main/folder-gone'
 
 /**
  * "Write from this folder" (its menu, its page): a new page in Writing with the folder's gems and highlights in its

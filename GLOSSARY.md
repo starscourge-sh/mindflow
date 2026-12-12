@@ -99,6 +99,11 @@ The one place anything removed goes, of every kind, until you bring it back or d
 Code: view id `discarded`; capture status `discarded`, task status `dropped`.
 _Avoid_: Trash, Discard, Delete (except "Delete for good" inside the Bin), Let it go
 
+**How it was before the Bin**:
+What a thing was as it went into the Bin (a note filed or open, a task ticked and when, a gem pinned), kept with it so
+every way back (Undo, ⌘Z, “Restore”, “Bring it back”) puts it back the same. Code: `binned_was`, `src/main/before-bin.ts`.
+_Avoid_: restoring to "open" by hand
+
 **Archived**:
 Kept, but out of sight: not in the Inbox or lists, never in the Bin, back any time. "Put old captures away" archives on its own after a while.
 Code: `archived_at`, view id `archived`, `put_away`.

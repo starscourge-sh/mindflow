@@ -4,7 +4,7 @@ import { join } from 'path'
 import { changed, database } from './captures'
 import { epubCover, libraryCount, libraryRows, onCoverKept } from './pdf-highlights'
 import { assetsDir } from './pictures'
-import { readingStore, type ReadingStore } from './reading-store'
+import { readingStore, type CollectionGone, type ReadingStore } from './reading-store'
 import { spineColour, type ReadingStatus } from './reading-words'
 
 let store: ReadingStore | null = null
@@ -104,6 +104,7 @@ export function registerReadingShelf(): void {
   write('collection:create', (name: string, srcs?: string | string[]) => reading().createCollection(name, srcs))
   write('collection:rename', (id: string, name: string) => reading().renameCollection(id, name))
   write('collection:delete', (id: string) => reading().deleteCollection(id))
+  write('collection:restore', (was: CollectionGone) => reading().restoreCollection(was))
   write('collection:add', (id: string, srcs: string | string[]) => reading().addToCollection(id, srcs))
   write('collection:remove', (id: string, srcs: string | string[]) => reading().removeFromCollection(id, srcs))
 }

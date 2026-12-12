@@ -336,7 +336,10 @@ export function startCollect(into?: string): Collecting | null {
 /** What a stop leaves, for its notice: the note, how many copies went in, and whether the note was kept. */
 export type Stopped = Collecting & { kept: boolean }
 /** Kept for Undo: the words each note had before collecting began. */
-const undoable = new Map<string, { before: string | null; made: boolean }>()
+/** Per note: its words before, whether it was made for this, and its words as Stop left them, to tell an edit since. */
+const undoable = new Map<string, { before: string | null; made: boolean; after: string | Uint8Array | null }>()
+/** The same words, kept as text or as bytes. */
+const sameWords = (a: string | Uint8Array | null, b: string | Uint8Array | null): boolean => (a === null || b === null ? a === b : Buffer.from(a).equals(Buffer.from(b)))
 
 /**
  * Stop collecting. A note made for it that took no copies is not kept. Said (its notice, with Undo) by the window
@@ -350,7 +353,7 @@ export function stop(asker?: WebContents): Stopped | null {
   if (!was) return null
   const kept = was.count > 0 || !was.made
   if (!kept) putNoteBack(was.id, null, true)
-  else undoable.set(was.id, { before: was.before, made: was.made })
+  else undoable.set(was.id, { before: was.before, made: was.made, after: noteNow(was.id)?.body ?? null })
   tell()
   const stopped: Stopped = { id: was.id, title: was.title, count: was.count, made: was.made, kept }
   const to = asker && !asker.isDestroyed() ? asker : speaker()
@@ -374,6 +377,9 @@ export function registerCollect(main: () => BrowserWindow | null): void {
   ipcMain.handle('collect:undo', (_event, id: unknown) => {
     const one = typeof id === 'string' ? undoable.get(id) : undefined
     if (!one || typeof id !== 'string') return false
+    // Written in since Stop (or moved to the Bin): Undo would throw those words away, or delete the note with them.
+    // Nothing is undone, and the notice says so; the note's own ⌘Z still has every step.
+    if (!sameWords(noteNow(id)?.body ?? null, one.after)) return 'changed'
     undoable.delete(id)
     putNoteBack(id, one.before, one.made)
     return true

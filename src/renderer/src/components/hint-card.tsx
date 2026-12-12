@@ -224,10 +224,10 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                   setHint(null)
                   land?.()
                   const was = hint
-                  void (capture ? window.api.captures.save(id, { status: 'discarded', bin: true }) : haligtree.saveItem(id, { suspended: true })).then((saved) =>
+                  void (capture ? window.api.captures.save(id, { status: 'discarded', bin: true }) : haligtree.saveItem(id, { suspended: true })).then(() =>
                     // Undone: back to the status it had, and the card back where it was.
                     toast(capture ? 'Moved to the Bin' : 'It will not come up again', () =>
-                      void (capture ? window.api.captures.save(id, { status: ((saved as { was?: string } | null)?.was ?? 'open') as 'open', bin: true }) : haligtree.saveItem(id, { suspended: false })).then(() => setHint(was)), 'success', capture ? seeTheBin : undefined))
+                      void (capture ? haligtree.restore('capture', id) : haligtree.saveItem(id, { suspended: false })).then(() => setHint(was)), 'success', capture ? seeTheBin : undefined))
                 } }
 ]
   // A memory may be something already dealt with, so it is opened, fixed or

@@ -262,6 +262,50 @@ try {
     check('Bin: “Keep them” keeps every one, Esc clears', after.rows.length === s.rows.length && !after.picked)
   } else check('Bin: has rows to try', false)
 
+  // A power user moves a page to the Bin from Writing, opens another, bolds a word with the toolbar and presses ⌘Z: the
+  // bold goes and the page stays in the Bin. ⌘Z in a note is always the note's own (the ADR “undo-puts-back-what-it-took”); it was the notice's
+  // whenever nothing had been typed since, and the toolbar is not typing, so the page came back and the bold stayed.
+  {
+    const doc = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    const ED = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
+    const gone = await v('article:new')
+    await v('item:save', gone, { title: 'Undo probe: to the Bin', body: doc('This page goes to the Bin.') })
+    const kept = await v('article:new')
+    await v('item:save', kept, { title: 'Undo probe: bold', body: doc('Make orbital bold here.') })
+    await main('articles')
+    await rowAt(h, page('articles'), gone).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
+    await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click({ timeout: 3000 }).catch(() => {})
+    await h.waitForTimeout(900)
+    const binnedFirst = !!(await v('item', gone))?.binnedAt
+    await c.send('article', kept)
+    await h.waitForFunction((ED) => /orbital/.test(document.querySelector(ED)?.textContent ?? ''), ED, { timeout: 8000 }).catch(() => {})
+    await h.waitForTimeout(500)
+    // The word picked with the pointer (a double-click), as a person picks it: no key pressed in the note.
+    const at = await h.evaluate((ED) => {
+      const root = document.querySelector(ED)
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const i = node.textContent.indexOf('orbital')
+        if (i < 0) continue
+        const range = document.createRange()
+        range.setStart(node, i); range.setEnd(node, i + 'orbital'.length)
+        const box = range.getBoundingClientRect()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      }
+      return null
+    }, ED)
+    if (at) await h.mouse.dblclick(at.x, at.y)
+    await h.waitForTimeout(500)
+    await h.locator('button[aria-label="Bold"]:visible').first().click({ timeout: 3000 }).catch(() => {})
+    await h.waitForTimeout(400)
+    const boldNow = () => h.evaluate((ED) => JSON.stringify(document.querySelector(ED)?.editor?.getJSON() ?? {}).includes('"bold"'), ED)
+    const bolded = await boldNow()
+    await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+    const after = { bold: await boldNow(), inBin: !!(await v('item', gone))?.binnedAt }
+    check('Power user: a page to the Bin, a word bolded with the toolbar in another, ⌘Z takes off the bold and the page stays in the Bin',
+      binnedFirst && bolded && !after.bold && after.inBin, JSON.stringify({ binnedFirst, bolded, ...after }))
+  }
+
   // No list anywhere says "Discard" in a label a person reads.
   for (const id of ['all', 'inbox', 'discarded', 'archived']) {
     await main(id)

@@ -4,6 +4,7 @@ import { QUESTIONS, type Question } from './journal-words'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { forgetBeforeBin, noteBeforeBin } from './before-bin'
 import { z } from 'zod'
 import Papa from 'papaparse'
 import { join, posix } from 'path'
@@ -775,8 +776,9 @@ export function registerCaptures(): void {
     const binning = !!patch.bin && (patch.status === 'discarded' || was === 'discarded')
     const refused = !binning && !!patch.status && patch.status !== 'open' && was !== 'open'
     if (refused) patch.status = undefined
-    if (binning && patch.status === 'discarded' && was !== 'discarded') db.prepare('update captures set binned_was = ? where id = ?').run(was ?? 'open', key)
-    if (binning && patch.status && patch.status !== 'discarded') db.prepare('update captures set binned_was = null where id = ?').run(key)
+    // The one record of how it stood (before-bin.ts), which every way back puts it back from.
+    if (patch.status === 'discarded') noteBeforeBin(db, 'capture', key)
+    if (binning && patch.status && patch.status !== 'discarded') forgetBeforeBin(db, 'capture', key)
     // #bit written in makes it private, once: taken off by hand, it stays off. The words as they were are asked
     // only of a note not private yet whose new words carry the tag.
     const bit = kept !== null && !!before && !before.private && keptTagged(kept, 'bit')

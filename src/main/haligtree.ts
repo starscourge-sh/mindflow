@@ -20,6 +20,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, movedOn, owedNoMore, quietly, type Change } from './captures'
 import { fileThings } from './folders'
+import { forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
 import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
@@ -1411,6 +1412,8 @@ export function registerHaligtree(): void {
   column('captures', 'plain_tags text')
   // Where a capture was before the Bin (resolved, saved as a gem), so Restore puts it back there.
   column('captures', 'binned_was text')
+  // How a task stood before the Bin (ticked, and when), so every way back puts it back so (before-bin.ts).
+  column('tasks', 'binned_was text')
   // Kept by the database, so no exit can forget them: when a capture left the
   // inbox, and when it was first used (opened, exited or given a who or where),
   // which time to first use is measured by. Not in its first minute: that is
@@ -2801,23 +2804,18 @@ export function registerHaligtree(): void {
     // A calendar event goes by the same door (events.ts).
     if (eventToBin(id)) return true
     if (practiceToBin(id)) return true
-    const done = db.prepare("update nuggets set binned_at = ?, binned_was = json_object('pinned_at', pinned_at, 'archived_at', archived_at), archived_at = coalesce(archived_at, ?), pinned_at = null where id = ?").run(now(), now(), id)
-    goalLog('to the Bin', id, `(${how}${done.changes ? '' : ', no row changed'})`)
+    const done = itemIntoBin(db, id, now())
+    goalLog('to the Bin', id, `(${how}${done ? '' : ', no row changed'})`)
     return done
   }
-  /**
-   * A subtask coming out of the Bin goes back under its task, which it kept while binned (task:save). Its task deleted
-   * for good meanwhile, it stands as a task of its own; one still in the Bin comes back with it (one Undo restores both).
-   */
-  const orphanOutOfBin = (id: string): void =>
-    void db.prepare("update tasks set step_of = null where id = ? and status = 'dropped' and step_of is not null and not exists (select 1 from tasks p where p.id = tasks.step_of)").run(id)
+  // Every way out of the Bin (Undo, ⌘Z, “Restore”, “Bring it back”) comes here, and is put back from the one record
+  // kept as it went in (before-bin.ts). A subtask goes back under its task, still in the Bin or not.
   const outOfBin = (type: string, id: string): void => {
-    if (type === 'capture') db.prepare("update captures set status = coalesce(binned_was, 'open'), binned_was = null where id = ? and status = 'discarded'").run(id)
-    else if (type === 'task') (orphanOutOfBin(id), db.prepare("update tasks set status = 'open', completed_at = null where id = ? and status = 'dropped'").run(id))
+    if (type === 'capture' || type === 'task') putBackFromBin(db, type, id)
     else if (type === 'event' || type === 'calendar') eventFromBin(id)
     else if (type === 'practice') practiceFromBin(id)
     else if (type === 'media') mediaFromBin(id)
-    else db.prepare("update nuggets set binned_at = null, archived_at = json_extract(binned_was, '$.archived_at'), pinned_at = coalesce(pinned_at, json_extract(binned_was, '$.pinned_at')), binned_was = null where id = ?").run(id)
+    else putBackFromBin(db, 'item', id)
   }
   // A note's group left with fewer than two notes comes apart as the note goes to the Bin, and is back with it (groups.ts).
   handle('bin:put', (id: string) => {
@@ -3162,7 +3160,7 @@ export function registerHaligtree(): void {
       // An edit of its words like any other: as first written kept, and when (captures.ts `saveOne`).
       const edit = !grew ? [] : keep.table === 'captures' ? ['original_body = coalesce(original_body, body)', 'edited_at = ?'] : ['updated_at = ?']
       if (names.length || grew) db.prepare(`update ${keep.table} set ${[...names.map((name) => `${name} = ?`), ...edit].join(', ')} where id = ?`).run(...(names.map((name) => sets[name]) as string[]), ...(grew ? [now()] : []), keep.id)
-      if (other.table === 'captures') db.prepare("update captures set binned_was = status, status = 'discarded' where id = ?").run(other.id)
+      if (other.table === 'captures') (noteBeforeBin(db, 'capture', other.id), db.prepare("update captures set status = 'discarded' where id = ?").run(other.id))
       else putInBin(other.id, 'joined into another')
       for (const one of linking) db.prepare(`update ${one.table} set body = ? where id = ?`).run(one.now, one.id)
     })
@@ -4995,10 +4993,16 @@ export function registerHaligtree(): void {
     if (patch.due && patch.allDay === undefined && !(db.prepare('select due_at from tasks where id = ?').get(id) as { due_at: string | null } | undefined)?.due_at) patch = { ...patch, allDay: 1 }
     const deadlineWas = patch.deadline !== undefined ? (db.prepare('select deadline_at from tasks where id = ?').get(id) as { deadline_at: string | null } | undefined)?.deadline_at : undefined
     // A subtask put in the Bin keeps its task, its place among the others and its kind (light: under a task with no day),
-    // so every Undo and the Bin's "Restore", which only open it again, put it back under that task where it stood. It was
+    // so every Undo and the Bin's "Restore" put it back under that task where it stood. It was
     // let go of its task here, unrecorded, and came back from Undo a loose task (the owner, 12 Dec: "the task came back but
     // as its own task...?").
-    if (patch.status && patch.status !== 'dropped' && patch.stepOf === undefined) orphanOutOfBin(id)
+    // Into the Bin, how it stood is noted (ticked, and when) for every way back; a status set outright on the way out
+    // is the person's own, and the note goes (before-bin.ts). Every Undo of a move to the Bin goes by bin:restore.
+    if (patch.status === 'dropped') noteBeforeBin(db, 'task', id)
+    else if (patch.status) {
+      if (patch.stepOf === undefined) freeOrphan(db, id)
+      forgetBeforeBin(db, 'task', id)
+    }
     // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
     const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
     if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) linkTaskPeople(id, patch.title, [], nameWas)
@@ -5185,6 +5189,7 @@ export function registerHaligtree(): void {
         db.prepare("insert into captures (id, number, title, kind, body, captured_at, source, private) values (?, (select coalesce(max(number), 0) + 1 from captures), ?, 'note', ?, ?, '', 0)")
           .run(made, title, JSON.stringify(body), now())
       }
+      noteBeforeBin(db, 'task', id)
       db.prepare("update tasks set status = 'dropped', completed_at = ? where id = ?").run(now(), id)
       kept.push({ task, links, done, reopened, made })
     } })

@@ -395,14 +395,11 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
     'separator',
     // Its notes go to the Bin with it, as a deleted folder's do in Finder; keeping them is the second choice.
     group.members.length > 0 && { label: 'Delete folder', hint: 'Its notes go to the Bin too', danger: true, run: () => void binGroup(group.id) },
+    // Undo brings back the same folder, in its place, folded as it was, with its folders and notes inside (groups:separate).
     { label: group.members.length ? 'Delete folder, keep its notes' : 'Delete folder', hint: group.members.length ? 'They move up a level' : undefined, danger: !group.members.length, run: () => {
-      const { id, name: was, icon, color, parent, members } = group
       chime('separate')
-      sayNow(groups.remove(id), `Deleted ${was}: its notes stay`, () => void (async () => {
-        const back = await groups.make(list, was, parent)
-        await groups.set(back, { icon, color })
-        await groups.place(members.map((one, at) => ({ id: one, group: back, order: at })))
-      })())
+      const gone = groups.separate(group.id)
+      sayNow(gone, `Deleted ${group.name}: its notes stay`, () => void gone.then((was) => was && groups.restore(was)))
     } }
   ]
   return (

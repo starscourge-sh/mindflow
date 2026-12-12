@@ -87,11 +87,17 @@ test('first-timer clicks the wrong thing in collections: nothing doubles, nothin
   // Taking a book out touches that collection only. Deleting a collection keeps every book, and says what was in it for Undo.
   assert.equal(store.removeFromCollection(gothic, walden), 1)
   assert.deepEqual(shelf().entries.find((one) => one.src === walden)!.collections, [ideas])
+  const order = shelf().collections.map((one) => one.id)
   const gone = store.deleteCollection(gothic)!
-  assert.deepEqual(gone, { name: 'gothic nights', srcs: [emma, dune] })
+  assert.equal(gone.id, gothic)
+  assert.deepEqual([gone.name, gone.srcs], ['gothic nights', [emma, dune]])
   assert.equal(shelf().entries.length, 3)
   assert.equal(store.deleteCollection(gothic), null)
-  const back = store.createCollection(gone.name, gone.srcs)!
+  // Undo is the same collection: its id (a filter on it still holds), its place before Ideas, its books in their order.
+  assert.equal(store.restoreCollection(gone), true)
+  assert.deepEqual(shelf().collections.map((one) => one.id), order)
+  assert.deepEqual(shelf().entries.filter((one) => one.collections.includes(gothic)).map((one) => one.src).sort(), [emma, dune].sort())
+  const back = gothic
   assert.equal(shelf().collections.find((one) => one.id === back)!.count, 2)
 
   // A book gone from Files no longer counts in its collection.

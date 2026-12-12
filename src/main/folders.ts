@@ -10,6 +10,7 @@ import { dayKey } from './dates'
 import { freshTable } from './start-fresh'
 import { archiveFolders, bringBack } from './archive'
 import { dissolveSmallGroups, reviveGroups } from './groups'
+import { removeFolder, restoreFolder, type FolderGone } from './folder-gone'
 
 /**
  * Folders: one tree for the whole book, where a thing lives, of any kind (a page, a gem, a note from the Inbox, a
@@ -427,26 +428,16 @@ export function registerFolders(): void {
     changed()
     return true
   })
-  // Gone, a folder: what it held, things and folders, moves up a level. Gives back what Undo needs.
+  // Gone, a folder: what it held, things and folders, moves up a level. Gives back what Undo needs: every row that was
+  // in it, of every kind and state, and the folder's own row whole (folder-gone.ts).
   handle('folders:remove', (id: string) => {
-    const row = db.prepare('select id, name, icon, color, parent_id as parent, starred, created_at as made from note_groups where id = ?').get(id) as Record<string, string | number | null> | undefined
-    if (!row) return null
-    const things = folderItems(id).map(({ type, id: one }) => ({ type, id: one }))
-    const subs = (db.prepare('select id from note_groups where parent_id = ?').all(id) as { id: string }[]).map((one) => one.id)
-    atomically(() => {
-      for (const table of ['nuggets', 'captures', 'tasks']) db.prepare(`update ${table} set folder_id = ? where folder_id = ?`).run(row.parent, id)
-      if (!row.parent) db.prepare("update captures set status = 'open' where status = 'filed' and folder_id is null").run()
-      db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(row.parent, id)
-      db.prepare('delete from note_groups where id = ?').run(id)
-    })
-    changed()
-    return { row, things, subs }
+    const was = atomically(() => removeFolder(db, id))
+    if (was) changed()
+    return was
   })
-  handle('folders:restore', (was: { row: Record<string, string | number | null>; things: Thing[]; subs: string[] }) => {
-    const { id, name, icon, color, parent, starred, made } = was.row
-    db.prepare(`insert or replace into note_groups (id, list, name, icon, color, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, ?, ?, 1, ?, ?)`).run(id, name, icon, color, parent, starred, made)
-    for (const sub of was.subs) db.prepare('update note_groups set parent_id = ? where id = ?').run(id, sub)
-    fileThings(was.things, id as string)
+  handle('folders:restore', (was: FolderGone) => {
+    atomically(() => restoreFolder(db, was))
+    changed()
     return true
   })
   handle('folders:unmove', () => unmoveFolders())
@@ -473,26 +464,21 @@ export function registerFolders(): void {
   // (`folders:unarchive`) puts it all back.
   handle('folders:archive-instead', (id: string) => {
     const things = folderItems(id).filter((one) => !one.archived).map(({ type, id: one }) => ({ type, id: one }))
-    atomically(() => {
+    // The folder goes as a deleted one does (folder-gone.ts), so Undo brings back the same folder holding all it held.
+    const gone = atomically(() => {
       for (const one of things) if (one.type !== 'task') db.prepare(`update ${tableOf(one.type)} set archived_at = ? where id = ?`).run(now(), one.id)
+      return removeFolder(db, id)
     })
-    const row = db.prepare('select id, name, icon, color, parent_id as parent, starred, created_at as made from note_groups where id = ?').get(id) as Record<string, string | number | null> | undefined
-    if (!row) return null
-    atomically(() => {
-      for (const table of ['nuggets', 'captures', 'tasks']) db.prepare(`update ${table} set folder_id = ? where folder_id = ?`).run(row.parent, id)
-      db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(row.parent, id)
-      db.prepare('delete from note_groups where id = ?').run(id)
-    })
+    if (!gone) return null
     changed()
-    return { row, things, subs: [] as string[] }
+    return { ...gone, things }
   })
-  handle('folders:unarchive', (was: { row: Record<string, string | number | null>; things: Thing[]; subs: string[] }) => {
+  handle('folders:unarchive', (was: FolderGone & { things: Thing[] }) => {
     atomically(() => {
       for (const one of was.things) if (one.type !== 'task') db.prepare(`update ${tableOf(one.type)} set archived_at = null where id = ?`).run(one.id)
+      restoreFolder(db, was)
     })
-    const { id, name, icon, color, parent, starred, made } = was.row
-    db.prepare(`insert or replace into note_groups (id, list, name, icon, color, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, ?, ?, 1, ?, ?)`).run(id, name, icon, color, parent, starred, made)
-    fileThings(was.things, id as string)
+    changed()
     return true
   })
   // The move's notice, said once, on the first window that asks.
