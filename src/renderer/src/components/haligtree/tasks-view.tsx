@@ -32,7 +32,7 @@ import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
 import { useOpened } from '@/lib/nav'
-import { moveToBin, useCameBack } from '@/lib/to-bin'
+import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
@@ -68,7 +68,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/compon
 import { Textarea } from '@/components/ui/textarea'
 import { Tip, jumpTo } from '@/components/haligtree/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { LateMenu } from './late-tasks'
+import { LateMenu, forMany } from './late-tasks'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Rest } from './scenery'
 import { OptionsMenu } from './options-menu'
@@ -911,7 +911,17 @@ export const giveLength = (task: Task, minutes: number | null): void => {
   })
 }
 
-export function taskMenu(task: Task, { open, complete = () => void completeTask(task), move = moveTo, frog, now, thought, closed, step, moreMoves = [] }: {
+/**
+ * A task's menu: one builder for one task and for several picked together, so both read alike (the owner, 12 Dec:
+ * "why the inconsistency"). The same islands, date chips and priority circles; with several, each acts on every
+ * picked one with one notice and one ⌘Z (late-tasks.tsx `forMany`). What only makes sense for one (a focus session,
+ * Repeat, How long it takes, a subtask, Share) is left out for several, and the rest say how many ("Mark 6 done").
+ */
+export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo, frog, now, thought, closed, step, moreMoves = [], after = () => undefined, elsewhere = [] }: {
+  /** With several picked: lets them go once something is done to them. */
+  after?: () => void
+  /** With several picked: the list's own lines for them in "Elsewhere" (a project's Group). */
+  elsewhere?: RowItem[]
   /** Where the list writes a subtask in place under it: in "Do", never a loose line after the islands. Left out, its page does. */
   step?: () => void
   /** The list's own places to move it (a project's sections): inside "Move to…" with the rest. */
@@ -929,11 +939,24 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
   /** The running session and the frog, from `useTaskNow`. */
   now?: TaskNow
 }): RowItem[] {
+  const all = Array.isArray(picked) ? picked : [picked]
+  const task = all[0]
+  const one = all.length === 1
+  const ids = all.map((each) => each.id)
+  const n = num(all.length)
+  // A chip or a circle is lit only when every picked one has it.
+  const allAre = (test: (each: Task) => boolean): boolean => all.every(test)
+  // Several picked: each move made to all of them at once, then the picks let go.
+  const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(after)
+  const toDay = (days: 0 | 1 | 7): (() => void) => (one ? () => void move(task, days) : then(() => forMany.to(ids, days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'week')))
+  const toList = (which: keyof typeof BUCKETS): (() => void) => (one ? () => planFor(task, which) : then(() => forMany.later(ids, which)))
+  const toLevel = (level: number): (() => void) => (one ? () => setPriority(task, level) : then(() => forMany.priority(ids, level)))
+  const pickADay = (): void => (one ? pickDate(task.id, open) : (after(), forMany.pick(ids)))
   const first = frog !== undefined ? frog : now?.frog
   // On its own page it is open already: a date picked there opens its calendar in place.
   const opened = open ?? ((): void => undefined)
-  const running = now?.focus && now.focus.taskId === task.id ? now.focus : null
-  const open_ = task.status === 'open'
+  const running = one && now?.focus && now.focus.taskId === task.id ? now.focus : null
+  const open_ = all.some((each) => each.status === 'open')
   const paused = !!running?.pausedAt
   // A session already on it: the pill's own lines, never a second start.
   // Pause in reach; showing, adding time and ending one line deeper, so the menu keeps its length.
@@ -946,90 +969,96 @@ export function taskMenu(task: Task, { open, complete = () => void completeTask(
         ] },
         'separator'
       ]
-    : !focusToolsShown() ? [] : [open_ && { label: `Start a focus session${task.estimate ? `, ${hoursSaid(task.estimate)}` : ', 25 min'}`, run: () => startOn(task) }, open_ && { label: `Try it for ${TRY_MINUTES} minutes`, run: () => tryFive(task) }]
+    : !one || !focusToolsShown() ? [] : [open_ && { label: `Start a focus session${task.estimate ? `, ${hoursSaid(task.estimate)}` : ', 25 min'}`, run: () => startOn(task) }, open_ && { label: `Try it for ${TRY_MINUTES} minutes`, run: () => tryFive(task) }]
   // The lines in islands by what they are for, as the page's “…” menu and the list's Sort and View menu group theirs
   // (the owner, 30 Nov: "this is another menu that needs a similar treatment"): When, Do, Open, Move, Share, then the
   // Bin alone at the foot.
-  const finish: RowItem[] = [
-    open_ ? { label: 'Mark it done', keys: 'E', run: complete } : task.status === 'done' && !task.recurrence && { label: 'Not done', run: () => notDone(task) },
+  const finish: RowItem[] = one ? [
+    open_ ? { label: 'Mark it done', keys: 'E', run: complete ?? (() => void completeTask(task)) } : task.status === 'done' && !task.recurrence && { label: 'Not done', run: () => notDone(task) },
     open_ && !!task.recurrence && { label: 'Skip this time', hint: 'On to the next date, not counted as done', run: () => skipTask(task) }
-  ]
+  ] : [open_ && !!complete && { label: `Mark ${n} done`, run: complete }]
   // Every way of giving it a day in one line, as its date chip has them: the menu stays short, and T, M and W still work with it open.
-  const spanned = spanOf(task)
-  const date: RowItem[] = [open_ && { label: spanned ? `Date: ${spanWords(spanned.first, spanned.last)}` : task.dueAt ? `Date: ${when(task.dueAt, !!task.allDay)}` : 'Date', items: [
-    first !== undefined && { label: first === task.id ? 'No longer first today' : 'Do this first today', run: () => void (first === task.id ? markFrog(null, task.id) : ((placed(task) ?? Infinity) >= startOfDay(1) && move(task, 0), markFrog(task.id, first ?? null))) },
-    { label: 'Do it today', keys: 'T', run: () => move(task, 0) },
-    { label: 'Do it tomorrow', keys: 'M', run: () => move(task, 1) },
-    { label: 'Do it next week', keys: 'W', run: () => move(task, 7) },
-    { label: 'Pick a date…', run: () => pickDate(task.id, open) },
+  const spanned = one ? spanOf(task) : null
+  const dated = all.some((each) => each.status === 'open' && !!each.dueAt)
+  const date: RowItem[] = [open_ && { label: spanned ? `Date: ${spanWords(spanned.first, spanned.last)}` : one && task.dueAt ? `Date: ${when(task.dueAt, !!task.allDay)}` : 'Date', items: [
+    one && first !== undefined && { label: first === task.id ? 'No longer first today' : 'Do this first today', run: () => void (first === task.id ? markFrog(null, task.id) : ((placed(task) ?? Infinity) >= startOfDay(1) && move(task, 0), markFrog(task.id, first ?? null))) },
+    // T, M and W act on the row under the cursor: said only where one is picked.
+    { label: one ? 'Do it today' : 'Do them today', ...(one && { keys: 'T' }), run: toDay(0) },
+    { label: one ? 'Do it tomorrow' : 'Do them tomorrow', ...(one && { keys: 'M' }), run: toDay(1) },
+    { label: one ? 'Do it next week' : 'Do them next week', ...(one && { keys: 'W' }), run: toDay(7) },
+    { label: 'Pick a date…', run: pickADay },
+    dated && { label: one ? 'Clear the date' : `Clear the date of ${n}`, run: then(() => forMany.clearDate(ids)) },
     'separator' as const,
     { heading: 'No day yet, for' },
-    ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: () => planFor(task, which) })),
-    'separator' as const,
-    snoozeItems('task', task, opened)
+    ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: toList(which) })),
+    ...(one ? ['separator' as const, snoozeItems('task', task, opened)] : [])
   ] }]
   // A day and a priority in one press, at the top, as Todoist's task menu has them (the user, 25 Nov): each its mark,
-  // named on pointing; the full Date and Priority lines below keep everything else.
-  const day = placed(task)
+  // named on pointing; the full Date and Priority lines below keep everything else. With several, lit when all have it.
+  const litOn = (from: number): boolean => allAre((each) => { const day = placed(each); return !spanOf(each) && day !== null && day >= startOfDay(from) && day < startOfDay(from + 1) })
   const quick: RowItem[] = open_ ? [
     { name: 'Its date', swatches: [
-      { label: 'Today  T', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: !spanned && day !== null && day >= startOfDay() && day < startOfDay(1), closes: true, run: () => void move(task, 0) },
-      { label: 'Tomorrow  M', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: !spanned && day !== null && day >= startOfDay(1) && day < startOfDay(2), closes: true, run: () => void move(task, 1) },
-      { label: 'Next week  W', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: () => void move(task, 7) },
-      { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: !!task.heldAt, closes: true, run: () => planFor(task, 'someday') },
-      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: () => pickDate(task.id, open) }
+      { label: one ? 'Today  T' : 'Today', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: litOn(0), closes: true, run: toDay(0) },
+      { label: one ? 'Tomorrow  M' : 'Tomorrow', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: litOn(1), closes: true, run: toDay(1) },
+      { label: one ? 'Next week  W' : 'Next week', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: toDay(7) },
+      { label: 'Maybe', word: 'Maybe', color: '', icon: <SomedayMark className="size-4" style={{ color: 'var(--tt-color-text-blue)' }} />, on: allAre((each) => !!each.heldAt), closes: true, run: toList('someday') },
+      { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: pickADay }
     ] },
   ] : []
-  const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: `${PRIORITY_NAMES[level]}  ${level}`, word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: (task.priority || 0) === level, closes: true, run: () => setPriority(task, level) })) }] : []
-  const about: RowItem[] = [
+  // The number keys set the priority of the row under the cursor: said only where one is picked.
+  const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: one ? `${PRIORITY_NAMES[level]}  ${level}` : PRIORITY_NAMES[level], word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: allAre((each) => (each.priority || 0) === level), closes: true, run: toLevel(level) })) }] : []
+  const about: RowItem[] = one ? [
     open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
     open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
     // The length the day page offers on pointing, here too, so it is found without hovering.
     open_ && lengthMenu(task)
-  ]
+  ] : []
+  const held = all.filter((each) => each.status === 'open' && !!each.heldAt)
   const opening: RowItem[] = [
     // No "Open": a click (or ↵) opens it, as every row does (the owner, 1 Dec: "do we really need an 'open'").
-    open_ && !!task.heldAt && { label: 'Bring it back', hint: 'Out of “Maybe”, counted in your list again', run: () => bringBack(task) },
-    ...openItems('task', task.id),
+    held.length > 0 && { label: one ? 'Bring it back' : `Bring back ${num(held.length)}`, hint: 'Out of “Maybe”, counted in your list again', run: one ? () => bringBack(task) : () => void bringAllBack(held).then((back) => back && after()) },
+    ...(one ? openItems('task', task.id) : []),
     // The note under its name, to read or change (the tracker: "so how do i edit that attached file here?").
-    !!task.fromId && { label: `Open ${quoted(splitTags(task.fromTitle ?? '').text || 'New note', 80)}`, hint: task.fromType === 'task' ? 'The task it was a subtask of' : 'The note it came from', run: () => (chime('open'), window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: task.fromType ?? 'capture', id: task.fromId } }))) },
-    thought && { label: 'Add a thought…', keys: ';', run: thought },
+    one && !!task.fromId && { label: `Open ${quoted(splitTags(task.fromTitle ?? '').text || 'New note', 80)}`, hint: task.fromType === 'task' ? 'The task it was a subtask of' : 'The note it came from', run: () => (chime('open'), window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: task.fromType ?? 'capture', id: task.fromId } }))) },
+    one && thought && { label: 'Add a thought…', keys: ';', run: thought },
+    // A tag for several at once; one task's tags are typed in its name.
+    !one && open_ && { label: `Add a tag to ${n}…`, run: then(() => forMany.tag(ids)) },
     // Tasks live in projects, never in folders (lib/projects.ts).
-    { label: 'Move to project…', keys: '⇧⌘M', run: () => askProject([task.id]) },
-    !!task.projectId && { label: 'Take out of its project', hint: 'Stays in Tasks', run: () => void moveToProject([task.id], null) },
+    { label: 'Move to project…', keys: '⇧⌘M', run: () => askProject(ids) },
+    all.some((each) => !!each.projectId) && { label: one ? 'Take out of its project' : 'Take out of their projects', hint: 'Stays in Tasks', run: then(() => moveToProject(ids, null)) },
     // Bigger than a task: a goal, with a day or none (Someday), its name brought along; the task leaves Tasks with Undo
     // (the owner, 24 Nov: "what to do when a task becomes a long term goal or someday").
-    open_ && { label: 'Turn into a goal…', hint: 'With a day, or Someday; it leaves Tasks', run: () => void turnIntoGoal(task) }
+    one && open_ && { label: 'Turn into a goal…', hint: 'With a day, or Someday; it leaves Tasks', run: () => void turnIntoGoal(task) }
   ]
   const share: RowItem[] = [
     copyLinkItem(`task:${task.id}`, splitTags(task.title).text || task.title),
     { label: 'Copy the task', run: () => copy(splitTags(task.title).text || task.title, 'Task copied') },
     remindersItem(task)
   ]
-  const leaving: RowItem[] = [
+  const leaving: RowItem[] = one ? [
     // Said as every list says it, so a task picked with ⌘A reads the same as a note: ⌫ does it.
     open_ && { label: 'Move to the Bin', hint: 'Closed without doing; it can come back', keys: '⌫', danger: true, run: () => closeTask(task.id, closed) },
     // A done one too: off the list and out of what counts as done, coming back done at its own time with Undo.
     task.status === 'done' && { label: 'Move to the Bin', hint: 'No longer counted as done; it can come back', keys: '⌫', danger: true, run: () => void moveToBin([{ type: 'task', id: task.id, status: 'done' }]) }
-  ]
+  ] : [binItem(all.map((each) => ({ type: 'task', id: each.id, status: each.status })), after)]
   // Moving it elsewhere (a project or out of one, a goal, a note, a folder) is one choice, so one line that opens them,
   // and sharing another: islands group, and what is one decision folds behind one line, so the menu stays short (the
   // owner, 1 Dec: "not just grouping but encapsulating similar things together so the main list does not grow too long").
   const movesAt = opening.findIndex((item) => !!item && item !== 'separator' && 'label' in item && item.label === 'Move to project…')
-  const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem([task.id]), open_ && toFolderItem([task.id])]
+  const moves: RowItem[] = [...opening.slice(movesAt), open_ && toNoteItem(ids, after), open_ && toFolderItem(ids, after)]
   // A subtask, light or full, out from under its task by right-click as by a drag (item 281): a line of its own, never
   // folded inside "Move to…", where it could not be found.
   // Or under another (the owner, 3 Dec, a drag onto one of today's three only swapping): the picker of open tasks.
-  const out: RowItem[] = task.stepOf
-    ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }]
+  const out: RowItem[] = !one ? []
+    : task.stepOf ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }]
     : open_ && !task.recurrence ? [{ label: 'Make it a subtask of…', hint: 'Under another open task, still a whole task', run: () => askParent(task.id) }] : []
   // A subtask of its own, written where the list can (Today's line under it), else on its page: a subtask holds none.
-  const sub = open_ && !task.stepOf && { label: 'Add a subtask', hint: 'Something to do as part of it', run: step ?? (() => addSubtask(task.id, opened)) }
+  const sub = one && open_ && !task.stepOf && { label: 'Add a subtask', hint: 'Something to do as part of it', run: step ?? (() => addSubtask(task.id, opened)) }
   return [
     { island: 'When', rows: [...quick, ...date, ...about] },
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
-    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), goalMenuItem(task), { label: 'Move to…', items: [...moves, ...moreMoves] }, { label: 'Share', items: share }] },
+    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), one && goalMenuItem(task), { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, one && { label: 'Share', items: share }, ...elsewhere] },
     ...leaving
   ]
 }
