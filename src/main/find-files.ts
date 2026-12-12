@@ -33,6 +33,15 @@ export const kindByEnd = (src: string): MediaKind => {
 /** A book the reader opens: a PDF, or an EPUB, which the Books page and search keep with the PDFs as one more book. */
 export const BOOK_END = /\.(pdf|epub)$/i
 
+/**
+ * A book's name as the shelf, Home and search say it: the title read out of the file, else its file name made readable.
+ * The Bin says it so too: there it was the raw file name ("Ten Caesars ... (z-library.sk, 1lib.sk).pdf"), a different
+ * thing from the book just moved there (the owner, 12 Dec: "something inconsistent about deletions of books").
+ */
+export const bookTitle = (db: DatabaseSync, src: string, name: string): string =>
+  (db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title ??
+  (cleanTitle(name.replace(BOOK_END, '')) || name.replace(BOOK_END, '') || 'PDF')
+
 /** The PDFs added with no note, as search and the shelf take them. */
 export const addedPdfs = (db: DatabaseSync): AddedRow[] => addedRows(db).filter((one) => kindByEnd(one.src) === 'pdf')
 
