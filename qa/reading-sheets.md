@@ -2,7 +2,7 @@
 
 Every qa/run-one.sh run and every gate leaves contact sheets (qa/frame-sheets.sh). A check only asks what someone
 thought to ask; the sheets are read the way the owner reads the app. Read every frame of every sheet, the whole window,
-not only the part the change touched, and write down everything in these four kinds (the owner, 13 Dec: "look for
+not only the part the change touched, and write down everything in these six kinds (the owner, 13 Dec: "look for
 everything that would fall in the category of visual bugs and general inconsistencies or lack of synergy and
 duplication"):
 
@@ -15,6 +15,13 @@ duplication"):
    covers the list it sits in, a setting one page honours and the next does not).
 4. Duplication: one thing listed twice, two controls for the same choice on one screen (the sidebar's Week, Month,
    Year and the page's own Day, Week, Month, Year switch), the same words said twice.
+
+5. Vagueness: a label, notice or control that does not say plainly what it is or what will happen ("not counted yet"
+   with no way to count it shown, a card whose point is in 6-point type, an icon with no word), a heading that names
+   nothing, a page whose purpose a first-timer cannot read in three seconds.
+6. Spacing (the owner, 13 Dec): too much padding or gap (an empty band, a box far taller than what is in it, a page
+   that floats in white space) and too little (no breathing room: things pressed against each other or an edge);
+   uneven gaps between siblings that should match; a column whose edge differs from its neighbours'.
 
 Each finding: the kind, what a person sees in plain words, the sheet and frame, and whether it is new. Nothing is
 "by design" without the owner's own words saying so (docs/product/work-waiting.md, git log).
