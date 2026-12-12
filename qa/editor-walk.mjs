@@ -118,6 +118,71 @@ try {
   check('planner: a checklist of two', made.some((one) => one.startsWith('taskList:Essay draft')), JSON.stringify(made))
   await shot('planner')
 
+  // Everyday user: a block's own menu from its grip, on a line and on a table. Its rows sit in labelled islands as the
+  // Tasks menu's do, the delete apart at the foot in red, and each row does what its name says (the owner, 12 Dec:
+  // "editor menu looking different to rest of app, especially that delete option", "honestly im doubting the rest too").
+  // "Copy" is only seen, never pressed: a probe never touches the clipboard.
+  const cells = (words, kind = 'tableCell') => ({ type: 'tableRow', content: words.map((one) => ({ type: kind, content: [p(one)] })) })
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Alpha line.'), p('Beta line.'), { type: 'table', content: [cells(['Source', 'Year']), cells(['Gibbon', '1776'])] }, p('')]])
+  await wait(400)
+  const openGrip = async (words) => {
+    const at = await h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent.includes(words)); const r = one.getBoundingClientRect(); return { x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) } }, [sel, words])
+    await h.mouse.move(at.x, at.y)
+    await h.waitForFunction((y) => { const g = document.querySelector('[data-open] .tiptap-drag-handle-grip')?.getBoundingClientRect(); return !!g?.height && Math.abs((g.top + g.bottom) / 2 - y) < 30 }, at.y, { timeout: 5000 })
+    const g = await h.locator('[data-open] .tiptap-drag-handle-grip').boundingBox()
+    await h.mouse.click(g.x + g.width / 2, g.y + g.height / 2)
+    await h.locator('.tiptap-block-menu[data-state="open"]').first().waitFor({ timeout: 4000 }); await wait(200)
+    return h.evaluate(() => {
+      const menu = document.querySelector('.tiptap-block-menu[data-state="open"]')
+      const rows = [...menu.querySelectorAll('[role^="menuitem"]')]
+      return {
+        islands: [...menu.querySelectorAll('[data-menu-group]')].map((one) => one.dataset.menuGroup),
+        rows: rows.map((one) => one.querySelector('.tiptap-slash-menu-title')?.textContent ?? ''),
+        foot: [...menu.querySelectorAll('[data-menu-foot] [data-variant="destructive"] .tiptap-slash-menu-title')].map((one) => one.textContent),
+        lastIsFoot: !!rows.at(-1)?.closest('[data-menu-foot]'),
+        // In the red every menu's delete wears: its own colour, not the rows' ink.
+        red: !!rows.at(-1) && rows.at(-1).dataset.variant === 'destructive' && getComputedStyle(rows.at(-1)).color !== getComputedStyle(rows[0]).color,
+      }
+    })
+  }
+  const choose = (title) => h.locator('.tiptap-block-menu[data-state="open"] button', { has: h.locator('.tiptap-slash-menu-title', { hasText: new RegExp(`^${title}$`) }) }).first().click()
+  const onLine = await openGrip('Alpha line.')
+  if (shots) await shot('grip-menu-line')
+  check('everyday: a line\'s grip menu groups its rows in "Change" and "Copy and move" islands, Copy, Duplicate and Move to… among them, and Delete alone at the foot, last, in red',
+    onLine.islands.includes('Change') && onLine.islands.includes('Copy and move') && ['Copy', 'Duplicate', 'Move to…', 'Turn into', 'Color'].every((one) => onLine.rows.includes(one)) && onLine.foot.join() === 'Delete' && onLine.lastIsFoot && onLine.red, JSON.stringify(onLine))
+  await choose('Duplicate'); await wait(300)
+  made = await outline()
+  check('everyday: "Duplicate" puts a second copy of the line right under it', made.filter((one) => one === 'paragraph:Alpha line.').length === 2 && made.indexOf('paragraph:Alpha line.') + 1 === made.lastIndexOf('paragraph:Alpha line.'), JSON.stringify(made))
+  await openGrip('Beta line.')
+  await h.locator('.tiptap-block-menu[data-state="open"] [data-turn-into-sub]').hover(); await wait(250)
+  await h.locator('.tiptap-block-menu-sub .tiptap-slash-menu-title', { hasText: /^Heading 1$/ }).first().click(); await wait(300)
+  made = await outline()
+  check('everyday: "Turn into" › "Heading 1" makes the line a heading, its words kept', made.includes('heading1:Beta line.'), JSON.stringify(made))
+  await openGrip('Beta line.')
+  await h.locator('.tiptap-block-menu[data-state="open"] [role="menuitem"]', { has: h.locator('.tiptap-slash-menu-title', { hasText: /^Color$/ }) }).first().hover(); await wait(250)
+  await h.locator('.tiptap-block-colors [data-background="yellow"]').first().click(); await wait(300)
+  const tinted = await h.evaluate((sel) => JSON.stringify(document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'heading')?.attrs ?? {}), sel)
+  check('everyday: "Color" › a yellow background tints that block', /yellow/.test(tinted), tinted)
+  await h.keyboard.press('Escape'); await wait(200)
+  const onTable = await openGrip('Gibbon')
+  if (shots) await shot('grip-menu-table')
+  check('everyday: a table\'s grip menu has its header and width rows in the "Change" island and Delete alone at the foot', onTable.islands.includes('Change') && ['Header row', 'Header column', 'Fit to width'].every((one) => onTable.rows.includes(one)) && onTable.foot.join() === 'Delete' && onTable.lastIsFoot, JSON.stringify(onTable))
+  await choose('Header column'); await wait(300)
+  const headed = await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'table')?.content.every((row) => row.content[0].type === 'tableHeader'), sel)
+  check('everyday: "Header column" makes the first cell of every row a header', headed === true, String(headed))
+  await openGrip('Gibbon')
+  await choose('Delete'); await wait(400)
+  const gone = !(await outline()).some((one) => one.startsWith('table:'))
+  await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(500)
+  made = await outline()
+  check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 3, JSON.stringify({ gone, made }))
+  await openGrip('Alpha line.')
+  await choose('Move to…'); await wait(400)
+  await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800); await h.keyboard.press('Enter'); await wait(1200)
+  made = await outline()
+  const there = JSON.stringify((await v('item', target))?.body ?? '')
+  check('everyday: "Move to…" takes the line out of this note and puts it at the end of the note picked', made.filter((one) => one === 'paragraph:Alpha line.').length === 1 && there.includes('Alpha line.'), JSON.stringify({ made, there: there.slice(-200) }))
+
   // Worst case: 500 blocks.
   const big = Array.from({ length: 500 }, (_, i) => (i % 25 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] } : p(`Line ${i}: a sentence of ordinary length about the reading for this week, to fill the page.`)))
   let t = Date.now()

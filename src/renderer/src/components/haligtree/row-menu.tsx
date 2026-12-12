@@ -1,5 +1,5 @@
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
-import { useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { Children, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { ISLAND, refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
@@ -18,12 +18,28 @@ export type MenuItem = { label: string; /** What it means, on a quiet line under
   can?: () => boolean } | 'separator' | false | null | undefined
 /** A row menu's line can also open a few more beside it (Group with…). */
 /** A menu line with what it means on a quiet line under its name, the one way every menu draws one (a menu built by hand too). */
-export const Hinted = ({ label, hint, icon }: { label: string; hint: string; icon?: ReactNode }): React.JSX.Element => (
+export const Hinted = ({ label, hint, icon, nameClass }: { label: string; hint: string; icon?: ReactNode; /** The name's own class where its menu reads it (the editor's menus: `tiptap-slash-menu-title`). */ nameClass?: string }): React.JSX.Element => (
   <>
     {icon ?? <MenuGlyph label={label} small />}
-    <span className="flex min-w-0 flex-col"><span className={MENU_LINE}>{label}</span><span data-menu-hint className={MENU_HINT}>{hint}</span></span>
+    <span className="flex min-w-0 flex-col"><span className={cn(MENU_LINE, nameClass)}>{label}</span><span data-menu-hint className={MENU_HINT}>{hint}</span></span>
   </>
 )
+/**
+ * A labelled rounded island of menu lines: the one way every menu groups its rows (a task's When, Do and Elsewhere, a
+ * note's “…”, a block's Change, Add and Copy and move), whatever menu kind draws the rows inside it. Its name sits over
+ * it in small bold muted words, unless `said` is false; nothing is drawn when none of its lines is.
+ */
+export function MenuIsland({ title, said = true, children }: { title: string; said?: boolean; children: ReactNode }): React.JSX.Element | null {
+  if (!Children.toArray(children).length) return null
+  return (
+    // A line that draws nothing (a component with no lines here) leaves its body empty: the island hides itself then.
+    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0 has-[[data-island-body]:empty]:hidden">
+      {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
+      <div data-island-body className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
+    </div>
+  )
+}
+
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }
   /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
   | { island: string; rows: RowItem[] }
@@ -183,11 +199,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
         ))}
       </div>
     ) : 'island' in item ? (
-      // A labelled island of lines, drawn as the page's “…” menu draws its own (note-extras.tsx `island`).
-      <div key={`island-${item.island}`} role="group" aria-label={item.island} data-menu-group={item.island} className="mt-1.5 first:mt-0">
-        <ContextMenuLabel className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground">{item.island}</ContextMenuLabel>
-        <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{lines(item.rows.filter(Boolean) as Shown[])}</div>
-      </div>
+      <MenuIsland key={`island-${item.island}`} title={item.island}>{lines(item.rows.filter(Boolean) as Shown[])}</MenuIsland>
     ) : 'heading' in item ? (
       <ContextMenuLabel key={`heading-${item.heading}`}>{item.heading}</ContextMenuLabel>
     ) : 'panel' in item ? (

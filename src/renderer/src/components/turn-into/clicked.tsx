@@ -4,7 +4,7 @@ import { TextSelection } from "@tiptap/pm/state"
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/tiptap-ui-primitive/dropdown-menu"
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { removeLink } from "@/components/haligtree/link-editor"
-import { copyLink } from "@/components/haligtree/row-menu"
+import { MenuIsland, copyLink } from "@/components/haligtree/row-menu"
 import { ask, renameHere } from "@/components/haligtree/ui"
 import { openPdf } from "@/components/pdf/pdf-reader"
 import { isWebPage, openArticle } from "@/components/pdf/web-reader"
@@ -463,11 +463,18 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
   return lines.filter((one): one is Line => !!one && (!one.edits || editor.isEditable))
 }
 
-/** The clicked thing's lines, drawn as the block menu draws its own. */
+/**
+ * The clicked thing's lines, drawn as the block menu draws its own: in an island named for what was clicked ("Link",
+ * "Picked words"), as every menu groups its lines (row-menu.tsx MenuIsland); among the block's own island when `within`.
+ */
 export function ClickedRows({ editor, clicked, matches, onDone, within = false }: { editor: Editor; clicked: Clicked; matches: (label: string) => boolean; onDone: () => void; /** Among the block's own lines (a picture is its block): no heading of its own, nothing the block's lines say already. */ within?: boolean }): React.JSX.Element {
+  const rows = <ClickedLines editor={editor} clicked={clicked} matches={matches} onDone={onDone} />
+  return within ? rows : <div data-clicked-group={clicked.kind}><MenuIsland title={clickedName(clicked)}>{rows}</MenuIsland></div>
+}
+
+function ClickedLines({ editor, clicked, matches, onDone }: { editor: Editor; clicked: Clicked; matches: (label: string) => boolean; onDone: () => void }): React.JSX.Element {
   return (
     <>
-      {within ? null : <div className="tiptap-slash-menu-group" data-clicked-group={clicked.kind}>{clickedName(clicked)}</div>}
       {clickedLines(editor, clicked)
         // Filtered, a folded line's own lines show flat where they match.
         .flatMap((line) => (line.sub && !matches(line.label) ? line.sub : [line]))

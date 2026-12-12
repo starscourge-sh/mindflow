@@ -27,6 +27,8 @@ export const ITEMS = new Set(["listItem", "taskItem"])
 
 /** Told to a note's own element: "Move to…" asked for its picked blocks by ⇧⌘P. */
 export const MOVE_TO = "haligtree:move-picked"
+/** The notes whose block menu hears MOVE_TO (block-menu.tsx): only there is "Move to…" offered by `/`, so it never does nothing. */
+export const MOVES_HEARD = new WeakSet<Element>()
 
 /**
  * The pick. Read again from where its ends went whenever the note changes under it, at the depth they then share: a
