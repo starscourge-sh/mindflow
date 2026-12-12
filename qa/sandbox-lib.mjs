@@ -1,6 +1,6 @@
 // Shared for the sandbox runs: open the app (QA_ARGS says whether it is the
 // sandbox), find the main window, wait for the seed, and a few helpers.
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { open } from './harness.mjs'
 
 /**
@@ -170,7 +170,7 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // Before closing: a window showing "This window stopped" (main.tsx Broken) fails the run, whatever its checks said;
   // under the owner setup or the dev check (+owner, +dev) so does any error the page threw. React in development
   // (StrictMode) is where 2fc83a452 and 5c71e663f broke a window a week apart.
-  const close = async () => {
+  let close = async () => {
     for (const win of electron.windows()) {
       const broken = await win.evaluate(() => document.querySelector('[data-broken]')?.textContent?.slice(0, 200) ?? '').catch(() => '')
       if (broken) console.log(`FAIL  a window stopped: ${win.url().split('?')[1] ?? win.url()}  (${broken})`)
@@ -198,5 +198,26 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // waits while its window is in the background, as on a Mac). Never the Mac's own focus: a test run's focus() is the
   // app's record only (src/main/index.ts).
   const mainUp = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.focus())
+  // A frame of the main window every QA_FRAMES_EVERY ms (default 2000) into QA_FRAMES, while the run lasts, so what no
+  // check asks about can still be seen afterwards (the owner, 13 Dec: "do you take screenshots at an intereval so that
+  // by the time the tests are over you may look at the screenshots for problem checks would not catch"). One at a time,
+  // at most 900, stopped by close: nothing outlives the run.
+  if (process.env.QA_FRAMES && process.env.QA_FRAMES !== 'none') {
+    const dir = process.env.QA_FRAMES
+    mkdirSync(dir, { recursive: true })
+    let n = 0, busy = false
+    const every = Math.max(500, Number(process.env.QA_FRAMES_EVERY) || 2000)
+    const shoot = () => {
+      if (busy || n >= 900) return Promise.resolve()
+      busy = true
+      return h.screenshot({ path: `${dir}/${String(++n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 }).catch(() => {}).finally(() => (busy = false))
+    }
+    // One as it opens, one every beat, and the last as it closes: a short run still leaves its first and last.
+    void shoot()
+    const timer = setInterval(shoot, every)
+    timer.unref()
+    const shut = close
+    close = async () => (clearInterval(timer), await shoot(), shut())
+  }
   return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
 }
