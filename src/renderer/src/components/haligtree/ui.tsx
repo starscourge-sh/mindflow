@@ -11,7 +11,8 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
 import { clearOfFoot } from './blur-edge'
-import { byKeys, EASE, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
+import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
+import { ROWS_MOVING } from '@/lib/row-folds'
 import { stepTap } from '@/lib/haptics'
 import { detent, slotTicker } from '@/lib/proximity'
 import { Arrow } from './marks'
@@ -993,8 +994,12 @@ function placeRow(row: Element): void {
   const at = row.getBoundingClientRect()
   // Under a band held at the scroller's top (its scroll-padding, a tag's head), a row is not in view.
   const view = box.getBoundingClientRect()
-  const place = rowPlace(at.top, at.bottom, { top: view.top + (parseFloat(getComputedStyle(box).scrollPaddingTop) || 0), bottom: view.bottom })
-  if (place !== 'still') row.scrollIntoView({ block: place === 'edge' ? 'nearest' : 'center' })
+  const pad = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
+  const place = rowPlace(at.top, at.bottom, { top: view.top + pad, bottom: view.bottom })
+  // A step to the row just past the view's edge glides there (followTo): the list jumped a row's height at each J past
+  // its foot. A jump to a row far off is there at once, centred, its first frame its last.
+  if (place === 'edge') followTo(box, box.scrollTop + (at.top < view.top + pad ? at.top - view.top - pad : at.bottom - view.bottom))
+  else if (place === 'centre') row.scrollIntoView({ block: 'center' })
 }
 
 /**
@@ -2348,7 +2353,11 @@ export function useSmooth(box: HTMLElement | null): void {
     }
     const wake = (): void => {
       idle = 0
-      if (!frame) frame = requestAnimationFrame(loop)
+      if (frame) return
+      // Its clock starts again from here: asleep, Lenis kept the time of its last frame, so the first frame after a rest
+      // was seconds long and a glide asked of it (glideTo: J past a list's foot, G) was over in that one frame, a jump.
+      lenis.time = 0
+      frame = requestAnimationFrame(loop)
     }
     const off = lenis.on('virtual-scroll', wake)
     const scrollTo = lenis.scrollTo.bind(lenis)
@@ -2378,6 +2387,19 @@ export function jumpTo(box: HTMLElement, top: number): void {
   // second and then jumped to the place (the owner, 30 Nov: "the page glitches when trying to show you where you were").
   if (lenis) (lenis.resize(), lenis.scrollTo(top, { immediate: true, force: true }))
   else box.scrollTop = top
+}
+/**
+ * A list following the row the keys or a new line are on, aimed again as often as that row moves. On a box that scrolls
+ * smoothly, its own easing, the wheel's: each frame a share of the way left, so a new aim mid-way carries on at the same
+ * pace (glideTo's timed curve starts again from rest at each aim, and the 0.4s fast-out one on such a box covered half the
+ * way in its first 50ms). Elsewhere glideTo; there at once with Motion off, Reduce motion or "Smooth scrolling" off,
+ * never the fade glideTo gives those, which on each J would blink the list.
+ */
+export function followTo(box: HTMLElement, top: number): void {
+  const lenis = smooth.get(box)
+  if (!glides()) jumpTo(box, top)
+  else if (lenis) lenis.scrollTo(top)
+  else if (Math.abs(top - box.scrollTop) >= 1) glideTo(box, top)
 }
 /** The glide each box is making, stopped by the next one asked of it or by the person taking the scroll. */
 const gliding = new WeakMap<HTMLElement, () => void>()
@@ -3048,10 +3070,25 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
   // later, so where the list starts in its scroller is known by then.
   // Placed once per row: the same row at a new index (one above it ticked off or let go) is left where it stands.
   const placedRow = useRef<{ key: string | null; again: number }>({ key: null, again: -1 })
+  // Rows of this list opening or folding (lib/row-folds.ts), till they are done: a glide to the keyboard's row follows
+  // them, as a task's subtasks unfold above the line for a new one and push it down.
+  const moving = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const at = box.current
+    if (!at) return
+    const onMoving = (event: Event): void => {
+      const done = (event as CustomEvent<Promise<void>>).detail
+      moving.current = done
+      void done.then(() => void (moving.current === done && (moving.current = null)))
+    }
+    at.addEventListener(ROWS_MOVING, onMoving)
+    return () => at.removeEventListener(ROWS_MOVING, onMoving)
+  }, [scroller])
   useEffect(() => {
     if (!scroller || cursor === undefined || cursor < 0 || cursor >= items.length) return
     const key = keyOf(items[cursor])
     if (placedRow.current.key === key && placedRow.current.again === again) return
+    let following = 0
     const frame = requestAnimationFrame(() => {
       const row = rows.measurementsCache[cursor]
       if (!row || !scroller.isConnected || !box.current) return
@@ -3067,11 +3104,36 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, estimate = 4
       // Under a band held at the scroller's top (its scroll-padding, a tag's head), a row is not in view: one stepped
       // to above it stops just under the band.
       const pad = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0
-      const place = rowPlace(row.start, row.end, { top: scroller.scrollTop + pad, bottom: scroller.scrollTop + scroller.clientHeight })
-      if (place === 'edge' && pad && row.start < scroller.scrollTop + pad) (scroller.scrollTop = row.start - pad)
-      else if (place !== 'still') rows.scrollToIndex(cursor, { align: place === 'edge' ? 'auto' : 'center' })
+      // Nor is it in view under what floats over the scroller's foot (shownHeight: the Today/Upcoming switch, "New") or
+      // under its fade (.mf-fade-end's scroll-padding-bottom): a line opened there was left blurred under the switch.
+      const foot = Math.max(parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0, scroller.clientHeight - shownHeight(scroller))
+      const place = rowPlace(row.start, row.end, { top: scroller.scrollTop + pad, bottom: scroller.scrollTop + scroller.clientHeight - foot })
+      // A step to a row just past the edge (J, a line opened under a task: a subtask's or a new task's) glides there
+      // (followTo), never jumps; a row far off is there at once, centred, as the list's first frame.
+      if (place === 'still') return
+      if (pad && row.start < scroller.scrollTop + pad) return void (place === 'edge' ? followTo(scroller, row.start - pad) : rows.scrollToIndex(cursor, { align: 'center' }))
+      // The edge it comes in at, kept while it glides: asked afresh, a row already in view gives no edge, and the glide stopped.
+      const way = row.start < scroller.scrollTop ? 'start' : 'end'
+      const edgeOf = (): number | undefined => {
+        const at = rows.getOffsetForIndex(cursor, way)?.[0]
+        return at === undefined || way === 'start' ? at : Math.min(at + foot, scroller.scrollHeight - scroller.clientHeight)
+      }
+      const edge = edgeOf()
+      if (edge === undefined) return
+      // Within a screen of the edge, a row is near however many rows lie between (a task's subtasks unfolding above the
+      // line for a new one, near the list's foot): it glides in too. Only one further off is centred, there at once.
+      if (place === 'centre' && Math.abs(edge - scroller.scrollTop) > scroller.clientHeight) return rows.scrollToIndex(cursor, { align: 'center' })
+      let aimed = edge
+      followTo(scroller, edge)
+      // While rows round it open or fold, it moves: the glide is aimed again at where it now is, each frame till they are done.
+      const follow = (): void => {
+        const now = edgeOf()
+        if (now !== undefined && Math.abs(now - aimed) > 1) (aimed = now, followTo(scroller, now))
+        following = moving.current ? requestAnimationFrame(follow) : 0
+      }
+      if (moving.current) following = requestAnimationFrame(follow)
     })
-    return () => cancelAnimationFrame(frame)
+    return () => (cancelAnimationFrame(frame), cancelAnimationFrame(following))
   }, [cursor, scroller, again]) // eslint-disable-line react-hooks/exhaustive-deps
   // “Show in list” (lib/show-in-list.ts): the row asked for scrolled to its place, drawn or not yet.
   const now = useRef({ items, keyOf, holds })
