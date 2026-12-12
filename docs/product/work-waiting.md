@@ -5,6 +5,9 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 12 Dec, hardening
+- "what are the odds we could have some kind of code formatting + vim style indentation feature e.g '=='?" Then, on `=` by bracket depth now and full formatting (Prettier, gofmt) not now: "go". **Done 12 Dec (helper h9), not yet seen on a build**: with Vim on, in a code block, `==` sets the line in by how many brackets are open above it (in strings and comments they do not count), `3==` three lines, `=j`, `=G`, `gg=G`, `=ip` as far as the motion, `=` on selected lines; Go's `case` and `default:` sit at the switch's level as gofmt has them. The block keeps its own step (tabs, or its spaces). Python, YAML and the others whose indents mean something are left as they are, and a notice says so. One `u` takes it back; `.` does it again. Prose is left as `=` always left it. Found on the way and fixed: `3dd`, `3yy` and `3>>` in a code block reached past the cursor's line into the blocks after the code (`3dd` deleted the words under the code); `cc` and `S` emptied the whole code block, not the line; `G` in a note ending in code went to the code's first line. Full formatting (Prettier, gofmt) is not built.
+
 ## 12 Dec (the owner's words; "everytime i think i can start seriously using haligtree, i find these stupid bugs that mean i cant trust")
 
 1. "why is 'j' not working but 'k' for up does?" (a short note, Vim on, line numbers Relative, the caret on the last line over the numbered room). **Done 12 Dec (06097e6af), helper h4, not yet seen on a build**: j, a count before it (3j) and ↓ on the last line step down into the numbered room, each line reached made a real empty line, as a click there makes one (nothing trims it after, the click's rule too). G still goes to the last real line.
