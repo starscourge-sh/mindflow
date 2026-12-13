@@ -610,7 +610,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   const due = dayjs(next.end).format('D MMMM')
   return (
     <>
-      <Label>Next</Label>
+      {/* No "Next" label over it: the margin's tab says it beside it (the 13 Dec walk: the word three times on one page). */}
       <div className="my-auto max-w-[30em]">
         <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
         {kept ? (
@@ -661,7 +661,9 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const key = `${f.period}:${f.from}`
   const arrives = arrivesOn(f)
   const whose = f.period === 'week' ? 'next week’s you' : f.period === 'month' ? 'next month’s you' : 'next year’s you'
-  const lands = dayjs(arrives).format('dddd D MMMM')
+  // With its year when it is not this one: the year's card said "Monday 20 December", which read as this coming week's
+  // 20th, a year early (the 13 Dec walk).
+  const lands = dayjs(arrives).format(dayjs(arrives).isSame(dayjs(), 'year') ? 'dddd D MMMM' : 'dddd D MMMM YYYY')
   const today = dayKey()
   const [text, setText] = useState('')
   const [sent, setSent] = useState(() => sentFrom.get(key) ?? null)
@@ -709,7 +711,6 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const typed = (body: string): React.JSX.Element => <p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{body}</p>
   return (
     <div ref={box} data-letter={sent ? 'sent' : 'writing'} className="relative flex min-h-0 flex-1 flex-col">
-      <Label>Post</Label>
       <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-[2.6em]">
         <div ref={slot} data-letter-card className="relative shrink-0" style={{ fontSize: '0.92em', width: `${CARD_W}em`, height: `${CARD_H}em` }}>
           {!sent && (
@@ -1432,8 +1433,15 @@ function Heading({ title, note, lead = false }: { title: ReactNode; note?: React
   )
 }
 
+/**
+ * Whether a line's speaker is only its work's name again: a character the work is named for ("Jane Eyre", Jane Eyre).
+ * Said once, never "JANE EYRE, Jane Eyre" (the 13 Dec digest walk).
+ */
+const sameName = (who: string | null | undefined, from: string | null | undefined): boolean =>
+  !!who && !!from && who.trim().toLowerCase() === from.trim().toLowerCase()
 /** Who said a line and where: the name as a label, the work in italic; each cut at a word, so it never runs off the page. */
-function Said({ who, from, className = '' }: { who: string | null; from: string | null; className?: string }): React.JSX.Element | null {
+function Said({ who: speaker, from, className = '' }: { who: string | null; from: string | null; className?: string }): React.JSX.Element | null {
+  const who = sameName(speaker, from) ? null : speaker
   if (!who && !from) return null
   return (
     <p className={`m-0 mt-[0.5em] ${className}`} style={{ ...ROLE.small, fontSize: '0.8em' }}>
@@ -1498,7 +1506,64 @@ function LeadIn({ label, ink, seconds }: { label: string; ink: PageInk; seconds:
     </motion.div>
   )
 }
+/**
+ * The page's words made to fit its paper: every size on a page is in ems of the paper's own size, so when what a page
+ * holds runs past the foot of its paper or its right edge (a shelf of spines) (a long week on a short window: the journal's "This time last year" was cut
+ * off under the card's edge, 13 Dec), the paper's size steps down until it all stands inside, never below 68%. Laid
+ * out before the page is painted, so nothing is seen at the larger size first; measured again when the card changes
+ * size or a picture on it loads. Drawings (aria-hidden) may bleed as they are drawn to.
+ */
+function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.RefObject<HTMLDivElement | null>): void {
+  useLayoutEffect(() => {
+    const p = paper.current
+    const room = stage.current
+    if (!p || !room) return
+    // How far what the page holds runs past its stage: below its foot, or past its right edge (a shelf of spines).
+    const over = (): number => {
+      const box = room.getBoundingClientRect()
+      let bottom = box.top
+      let right = box.left
+      // What a box clips (the film strip's frames wound past its window) is never seen, so only the box itself counts:
+      // counted, the Seen page shrank to its smallest for frames no one sees (the 13 Dec walk).
+      const walk = (from: Element): void => {
+        for (const one of from.children) {
+          if (one.matches('[aria-hidden="true"], [aria-hidden=""], [data-wrap-tab]')) continue
+          const r = one.getBoundingClientRect()
+          if (r.height && r.width) (bottom = Math.max(bottom, r.bottom), right = Math.max(right, r.right))
+          if (getComputedStyle(one).overflow === 'visible') walk(one)
+        }
+      }
+      walk(room)
+      const tall = bottom > box.bottom + 0.5 ? box.height / (bottom - box.top) : 1
+      const wide = right > box.right + 0.5 ? box.width / (right - box.left) : 1
+      return Math.min(tall, wide)
+    }
+    const fit = (fresh: boolean): void => {
+      let k = fresh ? 1 : Number(p.style.getPropertyValue('--wrap-fit') || 1)
+      p.style.setProperty('--wrap-fit', String(k))
+      for (let n = 0; n < 5; n++) {
+        const by = over()
+        if (by >= 1 || k <= 0.68) break
+        k = Math.max(0.68, k * by * 0.985)
+        p.style.setProperty('--wrap-fit', String(k))
+      }
+    }
+    fit(true)
+    let size = `${room.clientWidth}x${room.clientHeight}`
+    const resized = new ResizeObserver(() => {
+      const now = `${room.clientWidth}x${room.clientHeight}`
+      if (now !== size) (size = now, fit(true))
+    })
+    resized.observe(room)
+    const loaded = (): void => fit(false)
+    room.addEventListener('load', loaded, true)
+    return () => (resized.disconnect(), room.removeEventListener('load', loaded, true))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+}
 function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'dot', thump }: SheetProps): React.JSX.Element {
+  const paper = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  useFitted(paper, stage)
   const field = grid === 'quad'
     ? { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--wp-ink) 8%, transparent) 1px, transparent 1px)', backgroundSize: '16px 16px' }
     : { backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--wp-ink) 16%, transparent) 0.85px, transparent 1px)', backgroundSize: '13px 13px' }
@@ -1507,14 +1572,14 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
   return (
     <div data-wrap-sheet className="absolute inset-0 overflow-hidden">
       {/* The notebook page is the card itself, edge to edge: its own paper, squared or dotted, a red margin rule, the lamp across it. */}
-      <div data-wrap-paper className="absolute inset-0 overflow-hidden text-[clamp(12px,1.55cqi,16.5px)]" style={{ background: 'var(--wp-page)' }}>
+      <div ref={paper} data-wrap-paper className="absolute inset-0 overflow-hidden" style={{ background: 'var(--wp-page)', fontSize: 'calc(clamp(12px, 1.55cqi, 16.5px) * var(--wrap-fit, 1))' }}>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ ...field, backgroundPosition: '10px 8px', opacity: 0.8, maskImage: ruled }} />
         <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 55% at 22% 12%, rgb(255 248 230 / 0.14), transparent 62%), radial-gradient(ellipse 90% 70% at 50% 115%, rgb(60 40 20 / 0.10), transparent 60%)' }} />
         <div aria-hidden className="absolute inset-y-0 left-[9.5%] w-px" style={{ background: 'color-mix(in srgb, var(--wp-red) 55%, transparent)' }} />
         {/* The section's name down the margin, as a notebook's tab is written. */}
         <p aria-hidden data-wrap-tab className="pointer-events-none absolute top-[10%] left-[3.2%] m-0 whitespace-nowrap" style={{ ...ROLE.tab, color: 'color-mix(in srgb, var(--wp-red) 70%, var(--wp-ink))', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{tab}</p>
-        <div data-wrap-stage className="absolute top-[5.5%] right-[4%] bottom-[5%] left-[13%] flex flex-col">
+        <div ref={stage} data-wrap-stage className="absolute top-[5.5%] right-[4%] bottom-[5%] left-[13%] flex flex-col">
           <div className="mb-[1.1em] flex items-start justify-between gap-4">
             {head ? <Label className="pt-[0.3em]">{head}</Label> : <span />}
             <DateStamp label={dayjs(date).format('MMM D').toUpperCase()} color="var(--wp-red)" className="shrink-0" thump={thump} />
@@ -1572,6 +1637,16 @@ const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at
 /** A public-domain painting the app ships, in place of a drawing (the owner, 3 Dec: "tacky artwork ... just using the art pieces you already have access to"). */
 const ink = (seed: string, className: string): React.JSX.Element => <Painting seed={seed} className={className} />
 
+/**
+ * The focus receipt's rows, which add up to its total: the tasks most of it went on, then the rest in one row (focus on
+ * smaller tasks, or with none named). The 13 Dec walk's receipt listed 3 h of rows under a total of 3 h 50 min.
+ */
+const focusRows = (f: Facts): { name: string; said: string }[] => {
+  const rows = f.focusTasks.map((one) => ({ name: cut(one.name, 60), said: howLong(one.minutes) }))
+  const rest = f.minutes - f.focusTasks.reduce((sum, one) => sum + one.minutes, 0)
+  if (rest >= 1) rows.push({ name: rows.length ? 'Everything else' : 'Focus, no task named', said: howLong(rest) })
+  return rows
+}
 /** One page of the story. */
 function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
@@ -1671,7 +1746,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
                   <motion.li key={one} className="flex break-inside-avoid items-baseline gap-[0.7em] border-b py-[0.32em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}
                     initial={accent === undefined || still() ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + 0.06 * i }}>
                     <span className="w-[1.4em] shrink-0 tabular-nums" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate" style={{ ...ROLE.body, fontFamily: TYPE.display }}>{LABEL[one]}</span>
+                    <span className="min-w-0 flex-1 text-pretty leading-[1.2]" style={{ ...ROLE.body, fontFamily: TYPE.display }}>{LABEL[one]}</span>
                   </motion.li>
                 ))}
               </ol>
@@ -1728,7 +1803,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {shown.map((one, i) => (
             <li key={one.id} data-wrap-line={i + 1} className={i ? 'border-t pt-[1.1em]' : ''} style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 14%, transparent)' }}>
               <p className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: i === 0 ? '1.45em' : shown.length > 3 ? '1.08em' : '1.2em', lineHeight: 1.35 }}>“{cut(one.text, i === 0 ? 200 : 160)}”</p>
-              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who ? cut(one.who, 40) : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`, ${cut(one.from, 56)}`}</span> : null}</p>
+              <p className="m-0 mt-[0.35em]" style={ROLE.label}>{one.who && !sameName(one.who, one.from) ? cut(one.who, 40) : one.from ? '' : 'Kept without a name'}{one.from ? <span className="normal-case tracking-normal italic" style={{ fontFamily: TYPE.serif, fontSize: '1.25em', fontWeight: 400 }}>{`${one.who && !sameName(one.who, one.from) ? ', ' : ''}${cut(one.from, 56)}`}</span> : null}</p>
               {i === 0 && one.back >= 3 && <p data-wrap-line-back className="m-0 mt-[0.4em]" style={ROLE.small}>The line you went back to most: {times(one.back)}.</p>}
               {i === 0 && one.thought && <p data-wrap-line-aside className="m-0 mt-[0.4em] text-pretty" style={{ fontFamily: TYPE.hand, fontSize: '1.2em', lineHeight: 1.15, color: 'var(--wp-red)' }}>{cut(one.thought, 90)}</p>}
             </li>
@@ -1756,7 +1831,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <figure data-wrap-margin-papers className="m-0 my-auto">
             <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
             <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: '1.9em', lineHeight: 1.35 }}>{quoted(t.passage, 260)}</blockquote>
-            {t.who && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
+            {t.who && !sameName(t.who, t.from) && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
           </figure>
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
         </>,
@@ -1804,7 +1879,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             const line = b.lines.find((one) => one.from && one.from.toLowerCase().startsWith(top.title.toLowerCase()))
             return (
               <div data-wrap-shelf-said className="my-auto">
-                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by ? `, ${cut(top.by, 30)}` : ''}.</p>
+                <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
                 {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
               </div>
             )
@@ -1843,7 +1918,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         ratio: '0.85fr 1.15fr',
         a: <>
-          <Heading title="The words you reach for" note={<>Each bar, how often you wrote the word: “{b.used[0].word}” most, {times(b.used[0].n)}{b.used[1] ? <>; “{b.used[1].word}”, {times(b.used[1].n)}</> : null}. Common words like “the” and “with” left out.</>} wash={WASH.sap} />
+          <Heading title="The words you reach for" note="Each bar is how often you wrote the word, with common words like “the” and “with” left out." wash={WASH.sap} />
           {/* The word where you used it: one sentence of yours with it in, so the count reads as your own writing, not a
               tally (the roast, item 132: "three", "left" and "line" counted as your words). */}
           {b.usedLine && <figure data-wrap-word-line className="m-0 mt-[1em]">
@@ -1876,7 +1951,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             ))}
           </ol>}
         </>,
-        b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YY').toUpperCase()} at={accent} /></div>
+        b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
       })
     }
     case 'journal': {
@@ -1887,6 +1962,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // hand; which way the month leaned; the day you write on; how long you write; and the same span a year ago.
       // Plain words found in your entries, never a guess or a diagnosis. The year's page, which the owner kept, is as it was.
       const insights = f.period !== 'year' && read && (read.feelings.length > 0 || read.weekday || read.yearAgo)
+      // This time last year is said once: on "What you keep returning to" when that page has it, else here.
+      const yearAgo = read?.yearAgo && !(contents.includes('about') && b.about?.lastYear) ? read.yearAgo : null
       const lifts = read?.feelings.filter((one) => one.lifts) ?? []
       const weighs = read?.feelings.filter((one) => !one.lifts) ?? []
       return sheet({
@@ -1907,7 +1984,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
               neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
           <div data-wrap-journal-horizon className="w-[62%]">{ink(`journal:${f.from}`, 'w-full')}</div>
-          {read.feelings.slice(0, read.yearAgo ? 2 : 3).map((one) => (
+          {read.feelings.slice(0, yearAgo ? 2 : 3).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
               <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.55em] leading-[1.22] text-pretty" />
@@ -1920,7 +1997,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             {read.lean.lifts ? <>{num(read.lean.lifts)} {read.lean.lifts === 1 ? 'word' : 'words'} like {lifts.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : 'nothing like “glad”'}
             {read.lean.weighs ? <>, against {num(read.lean.weighs)} like {weighs.slice(0, 2).map((one) => `“${one.word}”`).join(' and ')}</> : <>, and nothing like “tired” or “anxious”</>}.
           </p>}
-          {read.yearAgo && <p className="m-0 text-pretty" style={ROLE.body}><span style={ROLE.label}>This time last year </span><br />{plural(read.yearAgo.days, 'day')} written{read.yearAgo.word ? <>, and the feeling that came most was “{read.yearAgo.word}”</> : null}.</p>}
+          {yearAgo && <p className="m-0 text-pretty" style={ROLE.body}><span style={ROLE.label}>This time last year </span><br />{plural(yearAgo.days, 'day')} written{yearAgo.word ? <>, and the feeling that came most was “{yearAgo.word}”</> : null}.</p>}
         </div> : <div className="my-auto space-y-[1.8em]">
           {j.first && <div>
             <div><Label>{j.last ? 'The first line' : 'Its one day'}, {dayFull(j.first.day)}</Label></div>
@@ -2018,9 +2095,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const p = m.patterns!
       const average = m.days.length ? m.days.reduce((sum, one) => sum + one.mood, 0) / m.days.length : 0
       // One column: the sentences, then the span as a dot a day on the same left edge, then where it was counted from
-      // (the 5 Dec review: the dots floated bottom right while the left column stood empty under the sentence).
+      // (the 5 Dec review: the dots floated bottom right while the left column stood empty under the sentence). A
+      // painting has the other column, so two thirds of the page no longer stand empty (the 13 Dec walk).
       return sheet({
-        ratio: '1fr',
+        drawing: ink(`moods:${f.from}`, 'w-full'),
         a: <>
           <Heading title="How the days felt" wash={WASH.sienna} />
           <div data-wrap-mood-lines className="max-w-[34em] space-y-[0.8em]">
@@ -2047,7 +2125,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // each sentence counted from your own journal and tasks, each with the line it rests on, never a label or a guess.
       const a = f.book.about!
       return sheet({
-        ratio: '1fr',
+        // A painting in the second column, as the pages either side have: one column alone left two thirds of the page
+        // empty (the 13 Dec walk).
+        drawing: ink(`about:${f.from}`, 'w-full'),
         a: <>
           <Heading title="What you keep returning to" wash={WASH.sienna} />
           <div data-wrap-about className="max-w-[36em] space-y-[1.3em]">
@@ -2070,7 +2150,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             {a.lastYear && <div data-wrap-last-year>
               <Label>This time last year</Label>
               <p className="m-0 mt-[0.4em] text-pretty" style={ROLE.body}>
-                {plural(a.lastYear.then.perWeek, 'day')} a week then, {num(a.lastYear.now.perWeek)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
+                {/* Never a figure of nothing ("0 days a week then", the 13 Dec walk): a year ago with no journal says so in words. */}
+                {a.lastYear.then.perWeek ? <>{plural(a.lastYear.then.perWeek, 'day')} a week then, {num(a.lastYear.now.perWeek)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.</> : <>Hardly a day a week then; {num(a.lastYear.now.perWeek)} now, at {plural(a.lastYear.now.words, 'word')} an entry.</>}
               </p>
               <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
             </div>}
@@ -2143,7 +2224,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         </>,
         b: <div className="my-auto"><Held by={6}><Receipt at={accent} title={`${APP_NAME} · focus`} when={spanSaid(f)} total="Total"
           totalSaid={howLong(f.minutes)} foot={plural(f.sessions, 'session')}
-          rows={f.focusTasks.length ? f.focusTasks.map((one) => ({ name: cut(one.name, 60), said: howLong(one.minutes) })) : [{ name: 'Focus, no task named', said: howLong(f.minutes) }]} /></Held></div>
+          rows={focusRows(f)} /></Held></div>
       })
     }
     case 'sites': {
@@ -2472,7 +2553,7 @@ function BriefBanner({ src, title, lead, at }: { src: string; title: string; lea
       <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgb(10 8 6 / 0.12) 0%, rgb(10 8 6 / 0.05) 40%, rgb(10 8 6 / 0.72) 100%)' }} />
       <motion.figcaption className="absolute right-[8%] bottom-[7%] left-[8%] [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]" style={{ color: warm }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: ENTER, delay: at ?? 0 }}>
-        <span className="block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
+        <span className="mb-[0.15em] block italic" style={{ fontFamily: TYPE.serif, fontSize: '1.3em', lineHeight: 1 }}>The</span>
         <span className="block" style={{ fontFamily: TYPE.display, fontSize: 'min(3.4em, 10.5cqw)', lineHeight: 0.9, letterSpacing: '-0.01em' }}>{lead} Digest</span>
       </motion.figcaption>
     </figure>

@@ -275,7 +275,7 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
  * the value corner, the span in small capitals. `blank`: the quiet page's stamp, no numeral. `at`: set down then.
  */
 export function SeriesStamp({ period, from, words, blank = false, at, mark = true, picture, tag, className = '' }: { period: Period; from: string; /** A tag's stamp instead of the span's: a coil stamp with its picture, its count as the value and its name in the title band (CoilStamp). */ tag?: { name: string; count: number; unit: string; picture?: { src: string; title: string } | null }; /** The span, in small capitals at its foot. */ words: string; blank?: boolean; at?: number; /** The postmark, pressed after it lands. */ mark?: boolean; /** One of your pictures, printed in the stamp's field in the cloth's ink, as a stamp's engraving is. */ picture?: { src: string; title: string }; className?: string }): React.JSX.Element {
-  if (tag) return <CoilStamp {...tag} at={at} className={className} postDay={dayjs(from).format('MMM YY').toUpperCase()} />
+  if (tag) return <CoilStamp {...tag} at={at} className={className} postDay={dayjs(from).format('D MMM').toUpperCase()} />
   const cloth = clothInk(period)
   const issue = issueOf(period, from)
   return (
@@ -965,6 +965,9 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
   const most = Math.max(1, top?.n ?? 1)
   // The hero fills the column: fewer letters, larger, never past its edge (cqw: the column's own width).
   const size = Math.min(34, 150 / Math.max(3, top?.word.length ?? 3))
+  // The first two bars inked darker, by their count, not their place: two words used as often look the same (the 13 Dec
+  // walk: "earth" 7× dark beside "frankenstein" 7× light). A count shared with the shortest bar is never darker.
+  const lead = (n: number): boolean => n >= (rest[1]?.n ?? 0) && n > (rest.at(-1)?.n ?? 0)
   return (
     <div data-series-word-bars className="[container-type:inline-size]">
       {/* The hero set loose enough that its descenders sit inside its own box, and the count a clear line under them: the gap is most of the count's own line (the owner, 3 Dec: "i told you these things are too close"). */}
@@ -979,7 +982,7 @@ export function WordBars({ words, at }: { words: { word: string; n: number }[]; 
             <span className="truncate text-[1.05em]" style={{ fontFamily: TYPE.serif }}>{one.word}</span>
             <span className="relative h-[0.5em]">
               <motion.span className="absolute inset-y-0 left-0 block" {...grow(at === undefined ? undefined : at + 0.3, i, 'x')}
-                style={{ ...grow(at, i, 'x').style, width: `${Math.max(2, (one.n / most) * 100)}%`, background: `color-mix(in srgb, var(--wp-ink) ${i < 2 ? 70 : 40}%, transparent)` }} />
+                style={{ ...grow(at, i, 'x').style, width: `${Math.max(2, (one.n / most) * 100)}%`, background: `color-mix(in srgb, var(--wp-ink) ${lead(one.n) ? 70 : 40}%, transparent)` }} />
             </span>
             <span className="text-[0.8em] tabular-nums" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label }}>{num(one.n)}×</span>
           </li>

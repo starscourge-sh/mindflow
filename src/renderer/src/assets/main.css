@@ -5384,6 +5384,10 @@ aside[data-side-on='window'][data-book-tint] {
 .wrap-card :is([data-series-spine], [data-wrap-line]) { animation-duration: 0.66s; animation-delay: -0.47s; }
 .wrap-card :is([data-wrap-drawing], [data-wrap-lines-art], [data-wrap-brief]) { animation-duration: 0.9s; animation-delay: -0.2s; }
 .wrap-card [data-wrap-grain-layer] { animation: grain-boil 0.5s steps(1, end) infinite; }
+/* A painting on a digest page steps down with the page's words when they are made to fit its paper (wrap-story.tsx
+   useFitted): its picture is sized by its column's width, not by the words, so alone it stayed full size and ran past
+   the card's foot (the 13 Dec walk: the year's journal page). */
+.wrap-card [data-wrap-stage] [data-wrap-drawing='painting'] > span { width: calc(100% * var(--wrap-fit, 1)); }
 /* The crumpled paper under each lead-in (wrap-story.tsx Crumple, lib/crumple.ts): five frames of one sheet, one shown at
    a time for a quarter second each (CRUMPLE_STEP), stepped, never morphed, as stop motion is. Only their opacity changes,
    which the compositor does on its own: nothing is drawn again while it plays. With Reduce motion or Motion off, the

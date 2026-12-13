@@ -1,0 +1,261 @@
+// Every digest, page by page, as an everyday reader meets them on a Sunday evening (the owner, 13 Dec: "the digest is
+// also good because it is rife with visual bugs", "remember that there are different digests"): the week's opened from
+// its ticket on Home, the month's and the year's from ⌘K. Each is turned through by the keys, held on every page (P),
+// and each page read as it stands: nothing cut off or spilling out of the card, nothing over anything else. The opening,
+// one turn and the close are read frame by frame for anything that jumps.
+//   qa/run-one.sh out-x digests [QA_ONLY=week|month|year] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
+// QA_FIRST=1: a brand-new book with a first week in it (four notes), not the sandbox: pages with almost nothing to say.
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { checks, paintedFrames, jumpsIn } from './harness.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
+
+// Hal AI on, as a stand-in in main (main/write.ts), so the week's draft page is there as a person with it has it.
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
+const FIRST = !!process.env.QA_FIRST
+if (FIRST) {
+  process.env.QA_ARGS = ''
+  process.env.QA_DATA = mkdtempSync(join(process.env.QA_DATA ? dirname(process.env.QA_DATA) : tmpdir(), 'digests-first-'))
+}
+const SHOTS = process.env.QA_SHOTS ?? ''
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const ONLY = (process.env.QA_ONLY ?? 'week,month,year').split(',')
+const LOOKS = (process.env.QA_LOOKS ?? 'light').split(',')
+const WIDTH = Number(process.env.QA_WIDTH) || 1300
+const { check, done } = checks()
+const s = await sandbox({ width: WIDTH, height: 860, at: '19:30', weekday: 0, seeded: !FIRST })
+const { h, v } = s
+h.setDefaultTimeout(8000)
+const wait = (ms) => h.waitForTimeout(ms)
+const shot = async (name) => {
+  if (!SHOTS) return
+  for (const look of LOOKS) {
+    if (LOOKS.length > 1 || look !== 'light') (await s.look(look), await wait(1500))
+    await h.screenshot({ path: join(SHOTS, `${name}-${look}.png`), timeout: 10000 }).catch((error) => console.log(`shot ${name} not taken: ${error.message.split('\n')[0]}`))
+  }
+  if (LOOKS.at(-1) !== 'light') (await s.look('light'), await wait(1200))
+}
+// A quick frame for a run of them, named by its time since `t0`.
+const frames = async (name, ms, every = 50) => {
+  if (!SHOTS) return
+  // A burst of at most a second, only through a move: pictures every 50 ms load the whole Mac (the lead, 13 Dec).
+  ms = Math.min(ms, 1000)
+  const t0 = Date.now()
+  for (let n = 0; n < 400 && Date.now() - t0 < ms; n++) {
+    const t = Date.now()
+    await h.screenshot({ path: join(SHOTS, `${name}-${String(t - t0).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 50, scale: 'css', timeout: 3000 }).catch(() => {})
+    const left = every - (Date.now() - t)
+    if (left > 0) await wait(left)
+  }
+}
+const kindNow = () => h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
+const atNow = () => h.evaluate(() => Number(document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-at') ?? -1))
+// What a page shows plainly wrong: words cut off or spilling past the card, a part outside the card, two runs of words
+// over each other. Read inside the page, on the page as it stands.
+const faults = () => h.evaluate(() => {
+  const out = []
+  const card = document.querySelector('[data-wrap-room]')?.getBoundingClientRect()
+  const area = document.querySelector('[data-wrap-page-area]')
+  if (!card || !area) return ['no card']
+  const texts = []
+  const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(), n = 0; node && n < 800; node = walker.nextNode(), n++) {
+    const text = node.textContent.trim()
+    const el = node.parentElement
+    if (!text || !el) continue
+    const style = getComputedStyle(el)
+    if (style.visibility === 'hidden' || Number(style.opacity) === 0 || el.closest('[aria-hidden="true"], .sr-only')) continue
+    const range = document.createRange(); range.selectNodeContents(node)
+    for (const r of range.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue
+      if (r.left < card.left - 1 || r.right > card.right + 1 || r.top < card.top - 1 || r.bottom > card.bottom + 1) out.push(`past the card: "${text.slice(0, 40)}"`)
+      // Only the band the letters fill, not the line's leading (a big figure's tall line box over its own label is no
+      // fault), and never text on a thing turned in depth (the book on the figures page), whose boxes are its shadow.
+      const fs = parseFloat(style.fontSize), band = Math.min(r.height, fs * 0.8)
+      let turned = false
+      for (let up = el; up && up !== area && !turned; up = up.parentElement) turned = getComputedStyle(up).transform.startsWith('matrix3d')
+      if (!turned) texts.push({ text: text.slice(0, 30), r: { left: r.left, right: r.right, top: r.top + (r.height - band) / 2, bottom: r.bottom - (r.height - band) / 2, height: band }, el })
+    }
+    // Cut by a box that clips it, with no "…" said.
+    for (let up = el; up && up !== area; up = up.parentElement) {
+      const s = getComputedStyle(up)
+      if (s.overflow === 'visible' && s.overflowX === 'visible' && s.overflowY === 'visible') continue
+      const c = up.getBoundingClientRect()
+      const rr = range.getBoundingClientRect()
+      if (s.textOverflow === 'ellipsis' || up.style.webkitLineClamp || s.webkitLineClamp !== 'none') break
+      if (rr.right > c.right + 1.5 || rr.bottom > c.bottom + 1.5 || rr.left < c.left - 1.5 || rr.top < c.top - 1.5) { out.push(`cut off: "${text.slice(0, 40)}" (${Math.round(rr.bottom - c.bottom)}px below, ${Math.round(rr.right - c.right)}px right of its box)`); break }
+    }
+  }
+  for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+    const a = texts[i], b = texts[j]
+    if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue
+    const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
+    const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
+    if (x > 3 && y > Math.min(a.r.height, b.r.height) * 0.4) out.push(`over each other: "${a.text}" and "${b.text}"`)
+  }
+  return [...new Set(out)].slice(0, 12)
+})
+const sizes = () => h.evaluate(() => {
+  const area = document.querySelector('[data-wrap-page-area]')
+  const seen = {}
+  const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement
+    if (!node.textContent.trim() || el.closest('[aria-hidden="true"]')) continue
+    const px = Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10
+    seen[px] = (seen[px] ?? 0) + 1
+  }
+  return seen
+})
+
+// What a reader checks on a page as it stands, beyond words in their place: what it holds reaches past its top half;
+// no speaker named twice as his own work ("Jane Eyre, Jane Eyre"); the contents never cut a page's name; the focus
+// receipt's rows add up to its total; equal word counts drawn in equal ink; no figure of nothing ("0 days a week").
+const read = () => h.evaluate(() => {
+  const stage = document.querySelector('[data-wrap-room] [data-wrap-stage]')
+  const area = document.querySelector('[data-wrap-page-area]')
+  const text = area?.innerText ?? ''
+  const box = stage?.getBoundingClientRect()
+  // How far down the page what it holds reaches: a page whose words stop in its top half leaves an empty band.
+  let reach = 0
+  if (stage && box) for (const one of stage.querySelectorAll('*')) {
+    if (one.closest('[aria-hidden="true"], [data-wrap-tab]')) continue
+    const r = one.getBoundingClientRect()
+    if (r.width >= 4 && r.height >= 4) reach = Math.max(reach, (r.bottom - box.top) / box.height)
+  }
+  const twice = [...text.matchAll(/\b([A-Z][a-z']+(?: [A-Z][a-z']+)+), \1\b/gi)].map((m) => m[0])
+  const cut = [...document.querySelectorAll('[data-wrap-contents] li span')].filter((one) => getComputedStyle(one).textOverflow === 'ellipsis' && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent)
+  const minutes = (said) => { const m = /(?:(\d+) h)?\s*(?:(\d+) min)?/.exec(said ?? ''); return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : NaN }
+  const receipt = document.querySelector('[data-series-receipt]')
+  const rows = [...(receipt?.querySelectorAll('[data-series-receipt-row]') ?? [])].map((one) => minutes(one.lastElementChild?.textContent))
+  const totalSaid = receipt?.querySelector('.tabular-nums[style*="2.4em"]')?.textContent ?? null
+  const sums = receipt && !/ more$/.test(receipt.innerText.split('\n').find((line) => /^and \d+ more/.test(line)) ?? '') ? { rows: rows.reduce((a, b) => a + b, 0), total: minutes(totalSaid), n: rows.length } : null
+  const bars = [...document.querySelectorAll('[data-series-word-bars] li')].map((one) => [one.lastElementChild?.textContent, getComputedStyle(one.querySelector('span span')).backgroundColor])
+  const inks = {}
+  for (const [n, ink] of bars) (inks[n] ??= new Set()).add(ink)
+  const unevenInk = Object.entries(inks).filter(([, set]) => set.size > 1).map(([n]) => n)
+  const nothing = [...text.matchAll(/(?<![\d.,])0 (?:days?|words?|things?|notes?) (?:a|an|in|written)\b/g)].map((m) => m[0])
+  const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
+  return { fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+})
+
+const openFrom = async (period) => {
+  if (period === 'week') {
+    const ticket = h.locator('[data-wrap-open]').first()
+    if (await ticket.count()) {
+      const jumps = paintedFrames(h, 90, '[data-wrap-story]')
+      await ticket.click()
+      void frames(`${period}-open`, 2500)
+      return jumps
+    }
+    console.log('no week ticket on Home: opened from ⌘K')
+  }
+  await h.keyboard.press('Meta+k'); await wait(600)
+  await h.keyboard.type({ week: 'Your week’s digest', month: 'Your month’s digest', year: 'Your year’s digest' }[period]); await wait(900)
+  const row = h.locator('div[aria-label="Search"] button', { hasText: { week: 'Your week’s digest', month: 'Your month’s digest', year: 'Your year’s digest' }[period] }).first()
+  const jumps = paintedFrames(h, 90, '[data-wrap-story]')
+  await row.click()
+  void frames(`${period}-open`, 2500)
+  return jumps
+}
+
+try {
+  if (FIRST) {
+    // A first week: a few things kept, as a person new to the app would have them.
+    await v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
+    await v('settings:set', { sounds: false, hintRate: 0, wrapOffer: true, wrapsSeen: [] })
+    for (const text of ['Buy coffee filters', 'The unexamined life is not worth living', 'Read chapter two of Middlemarch', 'Call the dentist']) await h.evaluate((t) => window.api.captures.create({ body: t }), text)
+    await v('article:new').catch(() => {})
+    await h.reload(); await wait(3000)
+  }
+  await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {})
+  await wait(2500)
+  await shot('home')
+  const corner = await h.evaluate(() => ({ ticket: document.querySelectorAll('[data-wrap-open]').length, corner: document.querySelectorAll('[data-wrap-corner]').length }))
+  console.log('home digest:', JSON.stringify(corner), 'told:', JSON.stringify(await v('wrap:told').catch(() => null)))
+  for (const period of ONLY) {
+    const jumpsOpen = await openFrom(period)
+    await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
+    // The full arrival, every 50 ms of painted frames for its first part, then pictures at its moments.
+    const opened = jumpsIn(await jumpsOpen)
+    console.log(`${period} open jumps:`, JSON.stringify(opened.slice(0, 8)))
+    // The arrival is watched whole on the first digest only (it is the same on each), or on all when pictures are kept.
+    if (SHOTS || period === ONLY[0]) {
+      const opening = Date.now() - 1500
+      for (const t of [3000, 6000, 8500, 9500, 11000, 13000, 16000]) { await wait(Math.max(0, t - (Date.now() - opening))); if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-arrival-${t}.jpg`), type: 'jpeg', quality: 60, scale: 'css' }) }
+      // The page comes up at 17 s: framed every 50 ms through it.
+      const upJumps = paintedFrames(h, 120, '[data-wrap-story]')
+      void frames(`${period}-pageup`, 2500)
+      console.log(`${period} page-up jumps:`, JSON.stringify(jumpsIn(await upJumps).slice(0, 8)))
+    }
+    await pastArrival(h)
+    await wait(1500)
+    // Held, so nothing turns by itself under the walk.
+    const foot = await h.locator('[data-wrap-controls]').boundingBox().catch(() => null)
+    if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
+    await h.keyboard.press('p'); await wait(300)
+    const seen = []
+    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = []
+    let letter = ''
+    // Each page read as it stands, then a picture of it.
+    const readPage = async () => {
+      const kind = await kindNow()
+      const at = await atNow()
+      seen.push(kind)
+      const found = await faults()
+      const page = await read()
+      if (found.length) issues.push(`${kind}: ${found.join(' | ')}`)
+      if (page.reach < 0.55) empty.push(`${kind} ${Math.round(page.reach * 100)}%`)
+      twice.push(...page.twice.map((one) => `${kind}: ${one}`))
+      cut.push(...page.cut)
+      if (page.sums && page.sums.n && Math.abs(page.sums.rows - page.sums.total) > page.sums.n) sums.push(page.sums)
+      uneven.push(...page.unevenInk.map((n) => `${kind}: ${n}`))
+      nothing.push(...page.nothing.map((one) => `${kind}: ${one}`))
+      if (page.lastYear) lastYear.push(kind)
+      if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
+      if (kind === 'letter') letter = page.text
+      console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
+      await shot(`${period}-${String(at).padStart(2, '0')}-${kind}`)
+      return at
+    }
+    await readPage()
+    // One turn on, framed every 50 ms: the page's name written on alone, then the page coming up under it.
+    const turnJumps = paintedFrames(h, 90, '[data-wrap-story]')
+    await h.keyboard.press('ArrowRight')
+    void frames(`${period}-turn`, 3600)
+    console.log(`${period} turn jumps:`, JSON.stringify(jumpsIn(await turnJumps).slice(0, 8)))
+    // Then on through every page with →, each read once its name has been written on and its pieces have set down.
+    // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
+    await wait(3400)
+    for (let i = 0; i < 24; i++) {
+      const at = await readPage()
+      await h.keyboard.press('ArrowRight'); await wait(3400)
+      if ((await atNow()) === at) break
+    }
+    console.log(`${period} pages:`, seen.join(' '))
+    // Read page by page as a person reads them (the 13 Dec walk of every digest found each of these).
+    check(`${period}: every page's words stand inside the card, none cut off or over another`, seen.length > 3 && !issues.length, JSON.stringify(issues.slice(0, 6)))
+    check(`${period}: no page stops in its top half, an empty band under it`, !empty.filter((one) => !one.startsWith('quiet')).length, JSON.stringify(empty))
+    check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
+    check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
+    check(`${period}: the contents name every page whole, none cut with "…"`, !cut.length, JSON.stringify(cut))
+    check(`${period}: the focus receipt's rows add up to its total`, !sums.length, JSON.stringify(sums))
+    check(`${period}: two words used as often are inked alike`, !uneven.length, JSON.stringify(uneven))
+    check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))
+    check(`${period}: "This time last year" is said on one page, not two`, lastYear.length <= 1, JSON.stringify(lastYear))
+    if (period === 'year' && letter) check('year: the note to next year says the year it arrives', new RegExp(`${new Date().getFullYear() + 1}`).test(letter), letter.slice(0, 300))
+    // The close: × on the foot, framed.
+    const closeJumps = paintedFrames(h, 60, 'body')
+    await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
+    void frames(`${period}-close`, 1500)
+    console.log(`${period} close jumps:`, JSON.stringify(jumpsIn(await closeJumps).filter((one) => /wrap/.test(one.key)).slice(0, 8)))
+    await wait(2000)
+    await shot(`${period}-after`)
+  }
+} catch (error) {
+  check('ran', false, error.stack?.split('\n').slice(0, 3).join(' < '))
+} finally {
+  await s.close()
+}
+done()
