@@ -1567,7 +1567,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
         </Group>
         <Group section="Help" title="Getting started">
           <WelcomeRow />
-          <Setting title="Tour" note="Five places to know, each lit up in turn." more="The Inbox, Review, quick capture, search and Getting started." keywords="tour coach marks show me around where things are">
+          <Setting title="Tour" note="The places to know, each lit up in turn." more="The Inbox, Review, quick capture, search and Getting started." keywords="tour coach marks show me around where things are">
             <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('haligtree:tour-stops'))}>Show me around</Button>
           </Setting>
           <Setting title="Sandbox" note={SANDBOX ? "You're in it now: a peek into someone else's book." : "A peek into someone else's book, to try anything on."} more="Their reading, films, questions and goals. Your own notes stay exactly as they are." keywords="sandbox practice examples demo try sample playground peek someone">

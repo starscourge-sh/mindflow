@@ -201,6 +201,10 @@ chapters.first = async () => {
     await h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
     await settle(2500)
     console.log('  after the welcome:', JSON.stringify(await onScreen()))
+    // Home's Getting started says one count, its own “1 of 6”: a row naming a number of its own (“Take the five-stop
+    // tour”) read against it and the tour card's “1 of 5” (13 Dec long run).
+    const shelf = (await h.locator('section[data-tour="started"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')
+    see('Getting started names no number but its own count', !!shelf && !/\b(two|three|four|five|six|seven|eight|nine|ten)\b/i.test(shelf), shelf.slice(0, 200))
     // A first card offers a tour (“Skip”, “Next”): the first-timer has had enough of tours.
     const skip = h.getByRole('button', { name: /^Skip/ }).first()
     if (await skip.isVisible().catch(() => false)) { await skip.click(); await settle(800) }
@@ -217,6 +221,15 @@ chapters.first = async () => {
     await settle(800)
     see('the first note holds its title and line', /My first week/.test(await noteText()) && /starts here/.test(await noteText()), await noteText())
   })
+  await step('Settings › Reader card counts both notes', async () => {
+    // A thought caught in the welcome and a page in Writing: the card's “A hundred notes” says 2 of 100, never only
+    // the Inbox's 1 (13 Dec long run: “1 of 100” in a book of four notes).
+    await openSettings('Reader card')
+    const far = await h.locator('[data-stamp="A hundred notes"]').first().innerText().catch(() => '')
+    const n = Number((/([\d,]+) of 100/.exec(far)?.[1] ?? '0').replace(/,/g, ''))
+    see('“A hundred notes” counts the welcome’s thought and the Writing page', n >= 2, far.replace(/\s+/g, ' '))
+    await keys('Escape')
+  }, { skip: true })
 }
 
 /** A small orange picture, as a PNG's bytes: what a person copies from another app and pastes. */

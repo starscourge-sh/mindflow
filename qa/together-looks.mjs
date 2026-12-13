@@ -94,8 +94,29 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const kinds = await h.evaluate((ED) => { const seen = new Set(); document.querySelector(ED).editor.state.doc.descendants((one) => void seen.add(one.type.name)); return [...seen] }, ED)
     const want = ['heading', 'bulletList', 'orderedList', 'taskList', 'codeBlock', 'table', 'blockquote', 'image', 'callout']
     check('the note was written with every kind of block (typed, pasted, “/”)', want.every((one) => kinds.includes(one)), `missing ${want.filter((one) => !kinds.includes(one)).join(', ') || 'none'}; has ${kinds.join(', ')}`)
+    // The code block's header row (its name and controls) takes only its own room: the code starts under it, not at
+    // the foot of the box under an empty band (13 Dec long run: 52px of nothing over the first line).
+    const code = await h.evaluate((ED) => {
+      const pre = document.querySelector(`${ED} .tiptap-code-block pre`)
+      const text = pre && document.createTreeWalker(pre.querySelector('code') ?? pre, NodeFilter.SHOW_TEXT).nextNode()
+      if (!text) return null
+      const range = document.createRange(); range.selectNodeContents(text)
+      const box = pre.getBoundingClientRect(), line = range.getClientRects()[0]
+      const header = [...pre.parentElement.querySelectorAll('.tiptap-code-controls, .tiptap-code-name')].map((one) => one.getBoundingClientRect()).filter((r) => r.height)
+      const room = Math.max(0, ...header.map((r) => r.bottom - box.top))
+      return { above: Math.round(line.top - box.top), header: Math.round(room) }
+    }, ED)
+    check('the code block: its first line sits right under the header row, no empty band above it', !!code && code.above - code.header <= 10, JSON.stringify(code))
   }
 
+  /** ⌘K, a note's name typed: the rows say the name once, never a stored “Untitled” under it. */
+  const findByName = async () => {
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Everything together', { delay: 15 }); await wait(900)
+    const said = await h.evaluate(() => (document.querySelector('[role="dialog"]')?.innerText ?? '').replace(/\s+/g, ' '))
+    check('⌘K finds the note by its name, and its line under it says no “Untitled”', /Everything together/.test(said) && !/Untitled/.test(said), said.slice(0, 240))
+    await h.keyboard.press('Escape'); await wait(300)
+  }
   const open = async () => {
     await c.send('article', id)
     await h.waitForFunction((ED) => document.querySelector(ED)?.editor?.state.doc.childCount > 10, ED, { timeout: 20000 })
@@ -166,6 +187,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
 
   try {
     await write()
+    await findByName()
     await open()
     await look('as it starts')
 
@@ -189,12 +211,31 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
     await lookMenu('Show details'); await look('details shown')
+    // One count of words for the note: the header's. Details' writing line said “485 words typed” beside the header's
+    // “478 words” (13 Dec long run).
+    const counts = await h.evaluate(() => ({ head: document.querySelector('[data-open] [data-note-head]')?.innerText.match(/([\d,]+) words?/)?.[0] ?? null, details: document.querySelector('[data-open] [data-writing-spent]')?.textContent ?? null }))
+    check('details shown: the note says one count of words, the header\'s, none other in Details', !counts.details || !/\d[\d,]* words?/.test(counts.details) || counts.details.includes(counts.head ?? '\u0000'), JSON.stringify(counts))
     await setting('Properties', choose('beside')); await look('properties beside')
     await setting('Paper', choose('grid')); await look('grid paper')
     await setting('Rule under the title', flipSwitch(true)); await look('rule under the title')
     await setting('Contents style', choose('lines')); await look('contents as lines')
     await setting('Text font', font('Monospace')); await look('monospace text')
     await setting('Heading font', font('Instrument Serif')); await look('instrument serif headings')
+    // Every heading reads bigger than the words under it in the monospace text: a heading face with short small letters
+    // (Instrument Serif) set “The end” smaller than the paragraph after it (13 Dec long run). The small letters' height
+    // as the page draws them: the font's own, or what font-size-adjust sets it to.
+    const xs = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED), pen = document.createElement('canvas').getContext('2d')
+      const x = (el) => {
+        const cs = getComputedStyle(el), adjust = parseFloat(cs.fontSizeAdjust)
+        if (adjust) return adjust * parseFloat(cs.fontSize)
+        pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        return pen.measureText('x').actualBoundingBoxAscent
+      }
+      const body = [...ed.querySelectorAll(':scope > p')].find((one) => one.textContent.length > 60)
+      return { body: Math.round(x(body) * 10) / 10, heads: [...ed.querySelectorAll(':scope > :is(h1, h2, h3, h4)')].map((one) => [one.textContent.trim().slice(0, 20), Math.round(x(one) * 10) / 10]) }
+    }, ED)
+    check('instrument serif headings: every heading\'s small letters stand taller than the monospace words under it', xs.heads.length > 0 && xs.heads.every(([, size]) => size > xs.body), JSON.stringify(xs))
     await setting('Text size', slide('ArrowRight', 3)); await look('text bigger')
     await setting('Text and controls size', slide('ArrowRight', 2)); await look('everything bigger')
     await setting('Theme', (row) => row.locator('[data-theme-tile="dark"]').click()); await look('dark')

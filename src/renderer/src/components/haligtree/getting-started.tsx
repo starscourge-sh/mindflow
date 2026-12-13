@@ -19,7 +19,7 @@ import { APP_NAME } from '../../../../main/name'
  * ("2 of 6"): the three firsts that show what Haligtree is for (catch a thought
  * from anywhere, keep it, have it come back), then your first space, your
  * notes from the app you came from (only if you said one Haligtree can bring
- * things in from), a goal, and the five-stop tour. Each ticks itself from
+ * things in from), a goal, and the tour (its card counts its own stops; a number here said “five” beside the shelf's “1 of 6”). Each ticks itself from
  * what is really there (the main process reads the data). Each row does its
  * step, or takes you to where it is done. All of them, and it celebrates
  * once, then says Done and goes three days later. Hidden from its ··· menu;
@@ -39,7 +39,7 @@ function stepsFor(setup: Setup | null): Step[] {
     { id: 'space', label: setup?.space ? `Your first tag: #${setup.space}` : 'Pick your first #tag, for a project or a course' },
     ...(from && from !== 'Other files' ? [{ id: 'import' as const, label: `Bring your notes from ${from}` }] : []),
     { id: 'goal', label: 'Set a goal' },
-    { id: 'tour', label: 'Take the five-stop tour' }
+    { id: 'tour', label: 'Take the tour of where things are' }
   ]
 }
 export const LINGER = 3 * 86400000

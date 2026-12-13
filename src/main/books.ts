@@ -14,6 +14,7 @@ import { atomically, changed, database } from './captures'
 import { dayKey } from './dates'
 import { BOOK, SANDBOX, bookRoot, dataRoot, isBookId, readShelf, realRoot, relaunch, sandboxRoot, writeShelf } from './sandbox'
 import { cut } from './clip'
+import { NOTES_IN_BOOK } from './counts'
 
 /**
  * Books, as the app uses them: the list, a new one, a name changed, one
@@ -399,7 +400,10 @@ function cardOf(id: BookId): Card | null {
         return or
       }
     }
-    const notes = one("select count(*) n, min(captured_at) first from captures where status != 'discarded'", { n: 0, first: null as string | null }, (row) => ({ n: Number(row?.n ?? 0), first: (row?.first as string | null) ?? null }))
+    const notes = {
+      n: one(NOTES_IN_BOOK, one("select count(*) n from captures where status != 'discarded'", 0, (row) => Number(row?.n ?? 0)), (row) => Number(row?.n ?? 0)),
+      first: one("select min(captured_at) first from captures where status != 'discarded'", null as string | null, (row) => (row?.first as string | null) ?? null)
+    }
     const seed = one("select value from settings where key = 'readerSeed'", null as number | null, (row) => {
       const value = row ? JSON.parse(String(row.value)) : null
       return typeof value === 'number' ? value : null
