@@ -94,12 +94,12 @@ try {
     const box = row.getBoundingClientRect()
     const mask = getComputedStyle(row).webkitMaskImage || getComputedStyle(row).maskImage || ''
     // Where the left fade turns solid: the first stop after "transparent", or none.
-    const fade = /^linear-gradient\(to right, transparent, rgb\(0, 0, 0\) ([\d.]+)px/.exec(mask)?.[1]
+    const fade = /^linear-gradient\(to right, (?:transparent|rgba\(0, 0, 0, 0\))[^,]*, (?:black|rgb\(0, 0, 0\)) ([\d.]+)(px|rem)/.exec(mask)
     const whole = [...row.querySelectorAll('button')].filter((one) => one.offsetWidth && !one.parentElement.closest('button')).map((one) => one.getBoundingClientRect()).find((one) => one.left >= box.left - 0.5)
     const words = whole && [...row.querySelectorAll('button')].find((one) => Math.abs(one.getBoundingClientRect().left - whole.left) < 0.5)?.textContent.trim()
-    return { scrolled: Math.round(row.scrollLeft), fade: fade ? Math.round(Number(fade)) : 0, first: words, at: whole ? Math.round(whole.left - box.left) : null }
+    return { mask: mask.slice(0, 60), scrolled: Math.round(row.scrollLeft), fade: fade ? Math.round(Number(fade[1]) * (fade[2] === 'rem' ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1)) : 0, first: words, at: whole ? Math.round(whole.left - box.left) : null }
   })
-  check('the chips row\'s left fade covers no word of its first whole chip, and shows only with a chip scrolled out', edge.row !== false && (edge.scrolled > 2 ? edge.at !== null && edge.at >= edge.fade - 0.5 : edge.fade === 0), JSON.stringify(edge))
+  check('the chips row\'s left fade covers no word of its first whole chip, and shows only with a chip scrolled out', edge.row !== false && (edge.scrolled > 2 ? edge.fade > 0 && edge.at !== null && edge.at >= edge.fade - 0.5 : edge.fade === 0), JSON.stringify(edge))
   await shot('empty-collection')
 
   // 7. Fills it the way the empty page says: back to all books, right-click Moby-Dick, "Add to collection", its name.
