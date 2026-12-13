@@ -269,7 +269,8 @@ try {
     await reveal('Pride and Prejudice, chapter 34')
     const row = rowOf('Pride and Prejudice, chapter 34')
     if (await row.count()) {
-      await row.scrollIntoViewIfNeeded()
+      // A press, as a person makes it: the click finds the row again if the list draws it anew while it settles (a
+      // scroll-into-view first gave up on the row it had in hand).
       await row.click()
       for (let n = 0; n < 12; n++) { await h.screenshot({ path: `${shots}/frames-open-${String(n).padStart(2, '0')}.png` }); await wait(50) }
     }
