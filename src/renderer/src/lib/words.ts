@@ -145,7 +145,7 @@ export const WORDS: Word[] = [
     line: 'A few minutes over the latest captures: tags and formatting, no decisions',
     origin: 'Middle English, timely',
     here: '**A few minutes a day over your latest captures, deciding nothing.** Add a tag, bold the line that matters, fold a section, cross off what is done.',
-    try: 'Press ⌘K and choose “Tidy captures”.',
+    try: 'Press ⌘K and choose “Tidy this week’s captures”.',
     history: 'Tidy comes from tide, which once meant time or season, so tidy first meant timely, in season. Only later did it come to mean neat and in good order.',
     see: ['decide', 'inbox', 'rot']
   },
