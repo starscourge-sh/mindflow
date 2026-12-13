@@ -13,7 +13,7 @@ import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Orb } from './orb'
 import { Chips, Display, arrange, useView } from './display'
-import { TaskPriority, TaskWhen, landed, useTickOff, moveTo, taskFacets, taskMenu, useTaskNow } from './tasks-view'
+import { TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
 import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
@@ -362,6 +362,10 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
   // A done subtask stands struck under its opened task, as on Tasks; its tick puts it back to do.
   const done = task.status === 'done'
   const { several, move, frog, now, gloss } = act.current
+  // Double-clicked, its name is a field where it stands, as on Tasks (tasks-view.tsx useTaskNaming, TaskRename): the
+  // owner, 12 Dec: "if i double click on the titles i should be able to rename in place". The row is no button then.
+  const { naming, done: named, pressed } = useTaskNaming(task.id)
+  const RowBox = (naming ? 'div' : 'button') as 'button'
   return (
     <motion.div
       layout={long ? false : 'position'}
@@ -400,11 +404,14 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
         ...taskMenu(task, { open: () => act.current.onOpen(task.id), complete: () => act.current.tick(task), move, frog, now, thought: () => act.current.gloss(task.id) }),
         ...several.rowItems(task.id)
       ]}>
-      <button type="button" data-row data-id={task.id} data-open={open || undefined} data-cursor={cursor || undefined} data-picked={picked || undefined} className={`min-w-0 flex-1 text-left ${open ? 'font-medium' : ''}`}
-        // Read while the pointer rests on it: the click then opens it on its words in the same frame.
-        onPointerEnter={() => readAhead('task', [task.id])} onClick={(event) => act.current.several.click(event, task.id) || act.current.onOpen(task.id)}>
+      <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-open={open || undefined} data-cursor={cursor || undefined} data-picked={picked || undefined} className={`min-w-0 flex-1 text-left ${open ? 'font-medium' : ''}`}
+        // Read while the pointer rests on it: the click then opens it on its words in the same frame. The second click
+        // of a double one opens nothing again: the first has opened it, as a single click does.
+        onPointerEnter={() => readAhead('task', [task.id])} onClick={naming ? undefined : (event: React.MouseEvent) => (event.detail > 1 ? undefined : act.current.several.click(event, task.id) || (pressed(), act.current.onOpen(task.id)))}>
         <p className="flex items-center gap-1.5">
-          <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : undefined}>{taskName(task.title).text}</span></span>
+          {naming
+            ? <TaskRename task={task} onDone={named} />
+            : <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : undefined}>{taskName(task.title).text}</span></span>}
           <Tags tags={taskName(task.title).tags} />
         </p>
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -428,7 +435,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
             </Tip>
           )}
         </p>
-      </button>
+      </RowBox>
       </RowMenu>
       {/* A thought without opening it: on hover, top right, or ; on the row. */}
       <GlossButton onClick={() => gloss(task.id)} />

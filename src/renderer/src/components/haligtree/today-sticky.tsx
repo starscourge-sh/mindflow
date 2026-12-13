@@ -24,7 +24,7 @@ import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
 import { Branches } from './branches'
 import { stickyMenu } from './row-menu'
-import { taskMenu, useTaskNow } from './tasks-view'
+import { TaskRename, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
 import { Check, ChevronRight } from '@/components/ui/icons'
@@ -34,6 +34,26 @@ import { usePillWords } from './desk-pill'
 
 /** When a task is for: the day it is due, else its deadline's. */
 const dueDay = (task: Task): string | null => (task.dueAt ? dayKey(task.dueAt) : task.deadline ? dayKey(task.deadline) : null)
+
+const openTask = (task: Task): void => (chime('open'), window.api.openSticky('task', task.id, task.title, false))
+/**
+ * An open task's name: a click opens it in Haligtree; a double-click makes it a field where it stands, as on Tasks
+ * (tasks-view.tsx useTaskNaming, TaskRename; the owner, 12 Dec: "if i double click on the titles i should be able to
+ * rename in place"). The first click of the two still opens it, as one click does.
+ */
+function StickyTaskName({ task, time, tick, taskNow }: { task: Task; time: ReturnType<typeof useTaskTime>; tick: (task: Task) => void; taskNow: ReturnType<typeof useTaskNow> }): React.JSX.Element {
+  const { naming, done, pressed } = useTaskNaming(task.id)
+  if (naming) return <TaskRename task={task} onDone={done} />
+  return (
+    <SpentTip task={task} time={time}>
+    <button type="button" data-task-title data-sticky-task={task.id} onClick={(event) => (event.detail > 1 ? undefined : (pressed(), openTask(task)))}
+      onContextMenu={(event) => (event.preventDefault(), void stickyMenu(taskMenu(task, { open: () => openTask(task), complete: () => tick(task), now: taskNow }), { x: event.clientX, y: event.clientY }))}
+      className="relative min-w-0 text-left leading-snug text-foreground decoration-foreground/30 underline-offset-2 after:absolute after:-inset-y-1 after:inset-x-0 hover:underline">
+      {taskName(task.title).text}
+    </button>
+    </SpentTip>
+  )
+}
 
 /** A task ticked here: kept in its place, struck through, with what to put back if it is unticked. */
 type Ticked = { task: Task; was?: Finished; pen?: boolean }
@@ -220,13 +240,7 @@ export function TodaySticky(): React.JSX.Element {
                       {/* Right-clicked, the menu a task has on every list, drawn by the Mac: ours would not fit the sticky. The sticky's own menu stays on the rest of it. */}
                       {/* The time spent on it: said in its name's tip, the row having no small line. */}
                       {task.link && <span className="flex pt-[0.2rem]"><TaskSite task={task} /></span>}
-                      <SpentTip task={task} time={time}>
-                      <button type="button" data-task-title data-sticky-task={task.id} onClick={() => (chime('open'), window.api.openSticky('task', task.id, task.title, false))}
-                        onContextMenu={(event) => (event.preventDefault(), void stickyMenu(taskMenu(task, { open: () => (chime('open'), window.api.openSticky('task', task.id, task.title, false)), complete: () => tick(task), now: taskNow }), { x: event.clientX, y: event.clientY }))}
-                        className="relative min-w-0 text-left leading-snug text-foreground decoration-foreground/30 underline-offset-2 after:absolute after:-inset-y-1 after:inset-x-0 hover:underline">
-                        {taskName(task.title).text}
-                      </button>
-                      </SpentTip>
+                      <StickyTaskName task={task} time={time} tick={tick} taskNow={taskNow} />
                       {/* The tag right after the words, as every list has it. */}
                       <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags} alone /></span>
                       {/* Its subtasks' count is their fold, the chevron turning, as on Tasks: as small as the paper needs. */}

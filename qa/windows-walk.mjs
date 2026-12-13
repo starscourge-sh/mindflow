@@ -1,5 +1,6 @@
 // A first-timer exploring the windows beyond the main one, one after another on one book:
-//   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; ⌃3 Review says what is due.
+//   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; a task renamed there, and another on Today's
+//   sticky, by a double-click on its name, as on Tasks; ⌃3 Review says what is due.
 //   A picture pasted into quick capture and saved, and ⌃5 Recent has it at its top; in the Inbox, its row's "Stick on the desktop" puts it on a sticky
 //   with its picture; a click on the picture opens Quick Look, Esc puts it away and the sticky shows it again; the
 //   sticky's X takes it down.
@@ -83,6 +84,24 @@ try {
   check("quick capture ⌃2 Tasks: every open task on Today's sticky, and besides them only the late ones the sticky counts apart", tasksTab !== null && openOnSticky.length > 0 && !notInBox.length && !extra.length,
     JSON.stringify({ sticky: stickyRows.length, open: openOnSticky.length, box: boxTasks.length, lateLine, notInBox: notInBox.map((id) => of(id)?.title), extra: extra.map((id) => `${of(id)?.title} ${of(id)?.dueAt}`) }))
   await shot(box, 'box-tasks')
+  // A task renamed where it stands, in quick capture's Tasks and on Today's sticky, as on Tasks in the main window (the
+  // owner, 12 Dec: "if i double click on the titles i should be able to rename in place"; the work list: "Not yet in
+  // quick capture's Tasks or the desktop Today"): a double-click on its name, the words picked, typed over, ↵ keeps them.
+  const renameIn = async (win, title, id, words) => {
+    await win.locator(title).first().dblclick(); await win.waitForTimeout(400)
+    const picked = await win.locator(`[data-task-rename="${id}"]`).first().evaluate((el) => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length, null, { timeout: 2000 }).catch(() => false)
+    await win.keyboard.type(words, { delay: 20 }); await win.keyboard.press('Enter'); await win.waitForTimeout(1200)
+    const saved = (await today()).find((one) => one.id === id)?.title ?? ''
+    const shows = ((await win.locator(title).first().textContent({ timeout: 2000 }).catch(() => '')) ?? '').trim()
+    return { picked, saved, shows, ok: picked && saved.startsWith(words) && shows.startsWith(words) }
+  }
+  const boxOne = openOnSticky.find((id) => boxTasks.includes(id))
+  const inBox = boxOne ? await renameIn(box, `[data-box-tab="today"] [data-row][data-id="${boxOne}"] [data-task-title]`, boxOne, 'Renamed in the box') : null
+  check("quick capture's Tasks: a double-click on a task's name renames it in place, words picked, ↵ keeps them", !!inBox?.ok, JSON.stringify({ boxOne, ...inBox }))
+  const stickyOne = openOnSticky.find((id) => id !== boxOne)
+  const onSticky = sticky && stickyOne ? await renameIn(sticky, `[data-sticky-row="${stickyOne}"] [data-task-title]`, stickyOne, 'Renamed on the sticky') : null
+  check("Today's sticky: a double-click on a task's name renames it in place, words picked, ↵ keeps them", !!onSticky?.ok, JSON.stringify({ stickyOne, ...onSticky }))
+  await boxUp(); await box.waitForTimeout(600)
   const reviewTab = await tab('Control+3', 'review')
   check('…⌃3 Review: says what is due, or that nothing is', !!reviewTab && reviewTab.length > 8, reviewTab?.slice(0, 120))
   await shot(box, 'box-review')

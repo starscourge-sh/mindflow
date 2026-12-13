@@ -2892,6 +2892,8 @@ const CARD_META = '[&>*]:max-w-full [&>*]:min-w-0 [&>*]:whitespace-nowrap [&_svg
 
 /** What the list is searched for: a row whose words have it marks them; one shown only for its subtask's sake fades back. */
 const Sought = createContext('')
+/** The name field's look where it stands in a row, the same on every list. */
+const RENAME_FIELD = '-mx-1 min-w-0 flex-1 rounded bg-accent/60 px-1 outline-none'
 /**
  * A task's name turned into a field where it stands (a double-click on it), as Finder renames: the app's one in-place
  * name field (name-in-place.tsx NameInPlace), its words picked. ↵ or a click away keeps them, read as a task's name is
@@ -2899,7 +2901,7 @@ const Sought = createContext('')
  * Esc leaves the old words. Its #tags stay as they were. The owner, 12 Dec: "if i double click on the titles i should
  * be able to rename in place".
  */
-export function TaskRename({ task, onDone, className }: { task: Task; onDone: () => void; className?: string }): React.JSX.Element {
+export function TaskRename({ task, onDone, className = RENAME_FIELD }: { task: Task; onDone: () => void; className?: string }): React.JSX.Element {
   const named = splitTags(task.title)
   return (
     <NameInPlace initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id} className={className}
@@ -2932,6 +2934,22 @@ document.addEventListener('dblclick', (event) => {
 }, true)
 /** The task whose name is a field now: kept outside its row, so a row drawn again as the list reloads keeps its field open. */
 let namingNow: string | null = null
+/**
+ * A row that renames its task in place on a double-click, the one way for every list that draws tasks (Tasks' rows,
+ * quick capture's Tasks, the desktop Today): whether its field is open (draw TaskRename then, the row no button),
+ * `done` for the field's end, and `pressed` for the row's first click, so the double-click renames that row.
+ */
+export function useTaskNaming(id: string, renames = true): { naming: boolean; done: () => void; pressed: () => void } {
+  const [naming, setNamingRow] = useState(() => namingNow === id)
+  const setNaming = (on: boolean): void => ((namingNow = on ? id : namingNow === id ? null : namingNow), setNamingRow(on))
+  useEffect(() => {
+    if (!renames) return
+    const start = (): void => setNaming(true)
+    namers.set(id, start)
+    return () => void (namers.get(id) === start && namers.delete(id))
+  }, [renames, id])
+  return { naming, done: () => setNaming(false), pressed: () => void (firstPress = id) }
+}
 
 export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, renames = true, children }: {
   /** A double-click on its name renames it in place (TaskRename); off for made-up example rows. */
@@ -2963,14 +2981,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const typedName = useTypedName(task.id)
   const saved = taskName(task.title)
   const name = typedName === null ? saved : { ...saved, text: typedName }
-  const [naming, setNamingRow] = useState(() => namingNow === task.id)
-  const setNaming = (on: boolean): void => ((namingNow = on ? task.id : namingNow === task.id ? null : namingNow), setNamingRow(on))
-  useEffect(() => {
-    if (!renames) return
-    const start = (): void => setNaming(true)
-    namers.set(task.id, start)
-    return () => void (namers.get(task.id) === start && namers.delete(task.id))
-  }, [renames, task.id])
+  const { naming, done: named, pressed } = useTaskNaming(task.id, renames)
   const RowBox = (naming ? 'div' : 'button') as 'button'
   // A light subtask (item 286, what a step was): a small circle and its words, nothing more said under it.
   const light = !!task.light
@@ -3009,14 +3020,14 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
         {/* Renamed in place, the row is no button (a field inside one loses its clicks); its second click of a double
             one opens nothing again: the first has opened it, as a single click does, with no wait put on every click. */}
         <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-picked={picked || undefined}
-          onClick={naming ? undefined : (event: React.MouseEvent) => (renames && event.detail > 1 ? undefined : ((firstPress = task.id), onRow(event)))}
+          onClick={naming ? undefined : (event: React.MouseEvent) => (renames && event.detail > 1 ? undefined : (pressed(), onRow(event)))}
           className={`-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left ${naming ? '' : 'cursor-pointer'}`}>
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
               cuts the name short (work list 274). */}
           <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''} ${naming ? 'w-full' : ''}`}>
             {frog && <FrogChip />}
             {naming
-              ? <TaskRename task={task} onDone={() => setNaming(false)} className="-mx-1 min-w-0 flex-1 rounded bg-accent/60 px-1 outline-none" />
+              ? <TaskRename task={task} onDone={named} />
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskLength task={task} />
           </span>
