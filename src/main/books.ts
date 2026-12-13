@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomBytes, randomUUID } from 'crypto'
-import { existsSync, readFileSync, statSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { copyFile, cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'fs/promises'
 import { keepNewest } from './keep-days'
 import { DatabaseSync } from 'node:sqlite'
@@ -348,7 +348,25 @@ export async function backUpOthers(dirFor: (id: string | null) => string): Promi
 }
 
 /** A book's reader card on the shelf (books.tsx ShelfBook, reader-card.tsx ShelfCover): its seed and the facts behind its stamps. */
-type Card = { seed: number | null; facts: { notes: number; since: string | null; linked: boolean; journal: number; reviewed: boolean } }
+type Card = { seed: number | null; facts: { notes: number; since: string | null; linked: boolean; journal: number; reviewed: boolean; arriving?: number } }
+/**
+ * How many things copied or moved in wait in a book's arriving folder, taken in the next time it opens: its card says
+ * so, where "Nothing in it yet" stood under "Copied 3 into Apple Notes test" (R1, 13 Dec).
+ */
+function arrivingIn(folder: string): number {
+  const dir = join(folder, ARRIVING)
+  if (!existsSync(dir)) return 0
+  let count = 0
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue
+    try {
+      count += (JSON.parse(readFileSync(join(dir, name), 'utf8')) as Parcel).items?.length ?? 0
+    } catch {
+      // One that cannot be read is said by the book that takes it in, as it opens.
+    }
+  }
+  return count
+}
 /** Each book's card, kept until its file changes: pointing along the shelf again asks nothing of any book. */
 const cards = new Map<string, { stamp: number; card: Card | null }>()
 /** Books whose card could not be read, said once each in the log. */
@@ -365,7 +383,8 @@ function cardOf(id: BookId): Card | null {
   const file = folder && join(folder, 'haligtree.db')
   if (!folder || !file || !existsSync(file)) return null
   const wal = `${file}-wal`
-  const stamp = statSync(file).mtimeMs + (existsSync(wal) ? statSync(wal).mtimeMs : 0)
+  const waiting = join(folder, ARRIVING)
+  const stamp = statSync(file).mtimeMs + (existsSync(wal) ? statSync(wal).mtimeMs : 0) + (existsSync(waiting) ? statSync(waiting).mtimeMs : 0)
   const kept = cards.get(id)
   if (kept?.stamp === stamp) return kept.card
   let other: DatabaseSync | null = null
@@ -392,7 +411,8 @@ function cardOf(id: BookId): Card | null {
         since: notes.first,
         linked: one(`select 1 from captures where status != 'discarded' and (body like '%"noteLink"%' or body like '%[[@%') limit 1`, false, (row) => !!row),
         journal: one("select count(distinct day) n from journal where answer != ''", 0, (row) => Number(row?.n ?? 0)),
-        reviewed: one('select 1 from review_log limit 1', false, (row) => !!row)
+        reviewed: one('select 1 from review_log limit 1', false, (row) => !!row),
+        arriving: id === here() ? 0 : arrivingIn(folder)
       }
     }
   } catch (error) {

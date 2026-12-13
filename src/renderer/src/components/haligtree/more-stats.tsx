@@ -119,7 +119,7 @@ export function UntouchedSection(): React.JSX.Element | null {
           {stats.pages.map((one) => (
             <li key={one.id}>
               <button type="button" onClick={() => (chime('open'), window.api.openInHome('article', one.id))} className="flex w-full cursor-pointer rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
-                <span className="max-w-full truncate text-foreground">{one.title || 'New page'}</span>
+                <span className="max-w-full truncate text-foreground">{one.title || 'New note'}</span>
               </button>
             </li>
           ))}

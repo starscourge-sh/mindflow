@@ -1796,7 +1796,15 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
 /** How many notice areas this window has up: with none, a failed save is said on the nudge card instead (main.tsx). */
 export let toasters = 0
 
-export function Toaster(): React.JSX.Element | null {
+export function Toaster({ page }: {
+  /**
+   * The page in front (the main window's view). A notice already up when the person moves to another page goes there
+   * and then, its Undo kept for ⌘Z as when its time runs out: left up, "Paragraph deleted Undo" sat over Settings' rows
+   * and a lookup's error over the next page's (R1, 13 Dec). One said by the very act that moves (made, then opened)
+   * stays. A problem stays to be read.
+   */
+  page?: string
+} = {}): React.JSX.Element | null {
   const [shown, setShown] = useState<{ text: string; undo?: () => void; tone?: ToastTone; action?: ToastAction; made?: Made; key: number } | null>(null)
   const shownNow = useRef(shown)
   shownNow.current = shown
@@ -1993,6 +2001,22 @@ export function Toaster(): React.JSX.Element | null {
     })
     return () => (offNudge?.(), window.removeEventListener('haligtree:undoable', onHeld))
   }, [])
+  // Moved on: the notice that was up before this page came goes (`page`). One set in the same draw as the move is the
+  // move's own notice and stays; so does a problem's.
+  const shownBefore = useRef(shown)
+  const pageWas = useRef(page)
+  useEffect(() => {
+    if (page === pageWas.current) return
+    pageWas.current = page
+    const up = shownNow.current
+    if (up && up === shownBefore.current && up.tone !== 'error' && up.tone !== 'warning') {
+      clearTimeout(clock.current.timer)
+      clock.current.timer = undefined
+      clock.current.left = 0
+      expire()
+    }
+  }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (shownBefore.current = shown))
   // The toast's next step on its own key, while it is up and you are not writing: a tool's key
   // (lib/tool-keys.ts), asked before the app's own, so a toast's C is never also a new capture.
   useToolKeys(shown?.action ? (event) => {

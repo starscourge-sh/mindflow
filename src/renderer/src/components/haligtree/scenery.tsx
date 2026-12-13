@@ -618,8 +618,11 @@ export function DayBanner({ day, seed = `day:${day}`, title, line, named: titled
       {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx), the owner asking for one way (27 Nov). */}
       {named && <span className="mf-over absolute right-2 bottom-2 z-10 flex rounded-lg bg-popover p-0.5 shadow-sm"><AnotherPicture page={seed} /><CoverMenu page={seed} /></span>}
     </div>
-    {/* The painting's name, under the card, always there (the owner, 6 Dec: "i liked the attributation under the banner"). */}
-    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1"><PictureCredit className="text-right">{named}</PictureCredit></figcaption>}
+    {/* The painting's name, under the card, always there (the owner, 6 Dec: "i liked the attributation under the banner"),
+        coming in with the painting as the pool behind the words does: named over an empty dark banner while the picture
+        was still on its way, it named nothing (R1, 13 Dec: "Bernina, Switzerland" under a blank Week banner). Its room is
+        kept, so nothing moves as it comes. */}
+    {named && <figcaption className="mt-1.5 flex items-center justify-end gap-1 transition-opacity duration-500 [figure:has([data-scene]:not([data-shown]))_&]:opacity-0"><PictureCredit className="text-right">{named}</PictureCredit></figcaption>}
     </figure>
   )
 }

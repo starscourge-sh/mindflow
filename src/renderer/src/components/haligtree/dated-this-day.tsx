@@ -62,7 +62,7 @@ export function DatedThisDay({ day, onOpen, className = '' }: { day: string; onO
         const gone = year - then
         return (
           <EntryRow key={`${one.type}:${one.id}`} onPick={() => onOpen?.(one.type, one.id)}
-            entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'Untitled', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
+            entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'New note', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `${dayjs(one.from).format('D MMMM YYYY')}${gone > 0 ? `, ${gone === 1 ? 'a year' : `${gone} years`} ago` : gone < 0 ? `, ${-gone} years on` : ''}` }} />
         )
       })}
     </Island></div>
