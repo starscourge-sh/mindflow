@@ -407,8 +407,10 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
         <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
           title={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)}
-          line={[weekSpan(monday), current && 'This week'].filter(Boolean).join(' · ')}
-          fallback={<Masthead parts={[weekSpan(monday), current && 'This week']}
+          // Its dates under a name of its own only: unnamed, the dates are its name, and "7 – 13 December" stood over
+          // "7–13 Dec '26 · This week", the same days twice in two styles (the reader of 13 Dec's sheets).
+          line={[(fields.theme || fields.summary) && weekSpan(monday), current && 'This week'].filter(Boolean).join(' · ')}
+          fallback={<Masthead parts={[(fields.theme || fields.summary) && weekSpan(monday), current && 'This week']}
             headline={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)} />} />
         <p className="mt-2 min-h-lh text-meta text-muted-foreground">
           {/* Only once the page is read: never "Nothing written" on the way to the real line. A written week says
@@ -667,7 +669,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
                     {now && <span aria-hidden className="size-1.5 shrink-0 self-center rounded-full bg-[var(--tt-brand-color-400)]" />}
                   </span>
                   <span className="min-w-0">
-                    <span className={`block text-body text-pretty ${page?.season ? 'text-foreground' : 'text-muted-foreground'}`}>{page?.season || (now ? 'Not named yet: open it to name it' : 'Not named')}</span>
+                    <span className={`block text-body text-pretty ${page?.season ? 'text-foreground' : 'text-muted-foreground'}`}>{/* An unnamed month past says nothing: eleven rows of "Not named" read as a wall (13 Dec sheets); the line over
+                        the list says how one gets a name, and the month you are in says it once. */}
+                      {page?.season || (now ? 'Not named yet: open it to name it' : '')}</span>
                     {page?.focus && <span className="mt-0.5 block truncate text-xs text-muted-foreground">Focus: {page.focus}</span>}
                   </span>
                 </button>

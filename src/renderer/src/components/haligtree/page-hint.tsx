@@ -237,7 +237,8 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     <AnimatePresence key={page} initial={false}>
       {!seen && (
         <Line key={page} name={page} onDone={done} done="Got it" learned={got === page} onOff={allOff}>
-          {got === page ? <strong>You’ve got it.</strong> : <>
+          {/* What was got, said with it: "You've got it." alone named nothing (the reader of 13 Dec's sheets). */}
+          {got === page ? <><strong>You’ve got it:</strong> <span className="text-muted-foreground">{lead.charAt(0).toLowerCase() + lead.slice(1)}</span></> : <>
           <strong>{lead}</strong> <Typed text={rest} delay={0} within={220} />
           {/* Home's line: the five-stop tour, again. */}
           {page === 'home' && <>{' '}<button type="button" onClick={() => (chime('tap'), window.dispatchEvent(new CustomEvent('haligtree:tour-stops')))} className="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Show me around</button></>}

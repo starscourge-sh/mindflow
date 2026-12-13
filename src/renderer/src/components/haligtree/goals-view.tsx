@@ -548,8 +548,12 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
               said the same goal two ways (3 Dec). What only the card adds sits by its button at the foot. */}
           <span className="flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground">
             <span data-goal-day className="shrink-0 tabular-nums">{dayFull(item.goalAt!)}</span>
-            <span aria-hidden className="text-muted-foreground/60">·</span>
-            <span data-need-last className="truncate">{item.lastLog ? `last log ${ago(item.lastLog)}` : 'No log yet'}</span>
+            {/* Said once: where the card's corner already tells of its logs ("No log for 6 days"), the line does not say
+                "last log 6 days ago" again under it (the reader of 13 Dec's sheets). */}
+            {!(left >= 0 && quiet) && <>
+              <span aria-hidden className="text-muted-foreground/60">·</span>
+              <span data-need-last className="truncate">{item.lastLog ? `last log ${ago(item.lastLog)}` : 'No log yet'}</span>
+            </>}
           </span>
         </span>
         {left >= 0 && (
@@ -558,7 +562,7 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
             <Button variant="outline" size="sm" data-need-log className="h-7 cursor-pointer px-3" {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}>
               <Plus className="size-3.5" />Log progress
             </Button>
-            <span data-need-logs className="ml-auto truncate text-xs text-muted-foreground tabular-nums">{percent(way)} of the time gone{item.clues ? ` · ${plural(item.clues, 'log')} in ${plural(span, 'day')}` : ''}</span>
+            <span data-need-logs className="ml-auto min-w-0 text-right text-xs text-pretty text-muted-foreground tabular-nums">{percent(way)} of the time gone{item.clues ? ` · ${plural(item.clues, 'log')} in ${plural(span, 'day')}` : ''}</span>
           </span>
         )}
       </div>

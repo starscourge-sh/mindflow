@@ -180,6 +180,10 @@ try {
   await go('home')
   await go('review', ':today')
   await wait(1200)
+  // Under a card being studied it is not there (a second thing to do while one is in hand); it waits under the decks.
+  check('no Struggling shelf under the card in hand', !(await has('[data-review-top]')) || !(await has('[data-struggling]')), await text('[data-struggling]'))
+  await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
+  for (let i = 0; i < 20 && !(await has('[data-struggling]')); i++) await wait(150)
   check('the Struggling shelf keeps it, paused', (await text('[data-struggling]')).includes('What are the Lagrange points?') && (await text('[data-struggling]')).includes('Paused'), await text('[data-struggling]'))
   await shot('struggling-shelf')
   // Brought back from the shelf.

@@ -94,7 +94,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
     onPointerCancel: () => setDragging(null)
   })
   return (
-    <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="list-words mt-4 select-none">
+    <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="@container/strip list-words mt-4 select-none">
       <div ref={strip} className="relative">
         {/* The days: ruled columns, today's lit, its fine line down through every rule. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -115,8 +115,11 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
           {days.map((day) => {
             const date = dayjs(day)
             const lit = day === today
+            // Four weeks in a narrow list (beside an open task): a column is some 11px, and "2122232425" ran together. There
+            // only each Monday and today keep their number; the rest come back once each column has room for two digits.
+            const quiet = weeks > 1 && !lit && date.day() !== 1 ? 'invisible @[34rem]/strip:visible' : ''
             return (
-              <span key={day} data-span-day={day} className={`pb-2 text-center text-[0.6471rem] tabular-nums leading-5 ${lit ? 'font-semibold text-(--tt-brand-color-400)' : 'text-muted-foreground'}`}>
+              <span key={day} data-span-day={day} className={`pb-2 text-center text-[0.6471rem] tabular-nums leading-5 ${quiet} ${lit ? 'font-semibold text-(--tt-brand-color-400)' : 'text-muted-foreground'}`}>
                 {weeks === 1 ? `${date.format('ddd')} ${date.format('D')}` : date.format('D')}
               </span>
             )

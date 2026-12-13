@@ -1419,8 +1419,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       ]
     : []
   // The list shrinking, seen: what was done today beside what is still to go (the owner, 30 Nov: "I'm losing the
-  // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
-  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
+  // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither. Today counts the day's whole, as All
+  // does: Today said "1 done today" beside All's "8 done today", one day told two ways (the reader of 13 Dec's sheets).
+  // Not on a project's page: its head says what was done this week, and its List said "2 done today" where its Board said
+  // nothing, one project told two ways (tasks-tabs-walk).
+  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || mode === 'today' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
   const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
   const groups: [string, Task[], string?][] = [...(
@@ -2387,7 +2390,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-40" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday && !project ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {!several.bar && (givenLead ?? lead)}
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}

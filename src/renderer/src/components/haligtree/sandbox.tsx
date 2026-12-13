@@ -7,12 +7,12 @@ import { HaligtreeEditor, readMarkdown } from '@/components/haligtree'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import ArrowBackUpIcon from '@/components/ui/arrow-back-up-icon'
 import RefreshIcon from '@/components/ui/refresh-icon'
-import { Tip, refuse, toast } from '@/components/haligtree/ui'
+import { Tip, news, refuse, toast } from '@/components/haligtree/ui'
 import { Orb } from '@/components/haligtree/orb'
 import { HoldButton } from '@/components/haligtree/hold-button'
 import { ProgressBar, type BarStyle } from '@/components/haligtree/progress-bar'
 import { applyTheme, currentTheme } from '@/lib/theme'
-import { EASE, shift } from '@/lib/motion'
+import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
 import { CARRY_CELEBRATIONS, SANDBOX, enterSandbox, leaveSandbox, resetSandbox, sandboxState, startSandboxOver, type Carry, type Going as GoingTo } from '@/lib/sandbox'
@@ -225,7 +225,6 @@ export function SandboxHost(): React.JSX.Element | null {
     document.documentElement.toggleAttribute('data-seeding', seeding)
     return () => document.documentElement.removeAttribute('data-seeding')
   }, [seeding])
-  const [stale, setStale] = useState<number | null>(null)
 
   useEffect(() => {
     // From the menu bar: the same ways in and out as everywhere else.
@@ -308,7 +307,9 @@ export function SandboxHost(): React.JSX.Element | null {
           }
         }
         const days = state.seededOn ? Math.round((Date.now() - new Date(`${state.seededOn}T12:00`).getTime()) / 86_400_000) : 0
-        if (days > 7) setStale(days)
+        // Said as the one notice, at the window's foot: a pill of its own at the top stood over the page's bar and the
+        // sidebar's buttons ("Sort: Your order" read "t: Your order" under it, the reader of 13 Dec's sheets).
+        if (days > 7) news(`These examples are from ${num(days)} days ago, so their dates have drifted`, undefined, 'info', { label: 'Freshen', key: 'F', run: () => void resetSandbox() })
         return
       }
       // Once per sandbox: a seed cut short is never seeded over (main clears the sandbox and starts it again).
@@ -378,24 +379,6 @@ export function SandboxHost(): React.JSX.Element | null {
           </motion.div>
         )}
       </AnimatePresence>, document.body)}
-      <AnimatePresence>
-        {stale && !seeding && (
-          <motion.div key="stale" role="status"
-            initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }}
-            transition={{ duration: 0.2, ease: EASE }}
-            // The tape's tint on the page's own colour: it floats over rows, so nothing shows through it.
-            style={{ ...TAPE, backgroundColor: 'color-mix(in srgb, var(--tt-color-text-yellow) 11%, var(--background))' }}
-            className="fixed inset-x-0 top-12 z-50 mx-auto flex w-fit items-center gap-2 rounded-full border border-dashed bg-background px-3 py-1 text-control shadow-(--mf-panel-shadow)">
-            {(
-              <>
-                <span className="text-foreground/85">These examples are from {stale} days ago, so their dates have drifted.</span>
-                <button type="button" onClick={() => (setStale(null), void resetSandbox())} className="font-semibold hover:underline">Freshen</button>
-                <button type="button" aria-label="Not now" onClick={() => setStale(null)} className="text-muted-foreground hover:text-foreground">Not now</button>
-              </>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   )
 }
