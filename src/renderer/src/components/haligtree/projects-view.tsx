@@ -177,7 +177,9 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   const week = monday.toISOString()
   const done = tasks.filter((task) => task.projectId === id && task.status === 'done' && !!task.completedAt && task.completedAt >= week).length
-  const counts = [project.open > 0 && `${num(project.open)} open`, done > 0 && `${num(done)} done this week`].filter(Boolean).join(' · ') || 'No tasks yet'
+  // How many are still to go is the page's own count, on the line above (List's and Board's alike): said here as well, the
+  // page read "2 to go" over "2 open" (13 Dec frames). Here only what the line does not say.
+  const counts = done > 0 ? `${num(done)} done this week` : project.open > 0 ? '' : 'No tasks yet'
   return (
     <div data-project-head={id} className="@container/head flex flex-col">
       <ProjectPath trail={path} onOpen={onOpen} />
@@ -226,11 +228,11 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
       </Popover>
       {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
       <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-8 text-meta text-muted-foreground tabular-nums">
-        <span data-project-counts="">{counts}</span>
+        {counts && <span data-project-counts="">{counts}</span>}
         {/* Why tasks come here on their own: the tag it gathers (work list 278), a way to that tag's page. */}
         {project.gathers && (
           <>
-            <span aria-hidden>·</span>
+            {counts && <span aria-hidden>·</span>}
             <span data-project-gathers={project.gathers} className="flex items-center gap-1">
               Gathers
               <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
@@ -239,7 +241,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
           </>
         )}
         {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
-        <span aria-hidden>·</span>
+        {(counts || project.gathers) && <span aria-hidden>·</span>}
         {folder ? (
           <span data-project-folder={folder.id} className="flex items-center gap-1">
             Folder:
