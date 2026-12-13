@@ -189,7 +189,6 @@ export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: s
         <div className="flex min-w-0 flex-1 flex-col gap-20">
           {RELEASES.map((release) => {
             const list = NEWS.filter((one) => one.release === release.id)
-            const leads = list.slice(0, 3).map((one) => one.lead.replace(/\.$/, ''))
             return (
               <article key={release.id} data-release-page={release.id} data-day={release.day} className="min-w-0 scroll-mt-6">
                 <p className="text-control text-muted-foreground tabular-nums">{dayjs(release.day).format('D MMMM YYYY')}</p>
@@ -198,9 +197,8 @@ export function WhatsNewPage({ focus, onView }: { focus?: string; onView: (id: s
                   {release.version && <span data-release-version className="inline-flex h-7 items-center rounded-full border border-foreground/70 px-3 text-control font-medium text-foreground tabular-nums">{APP_NAME} {release.version}</span>}
                   <span className="inline-flex h-7 items-center rounded-full border px-3 text-control text-muted-foreground tabular-nums">{plural(list.length, 'change')}</span>
                 </div>
-                <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-snug text-pretty text-foreground italic" style={{ fontFamily: 'var(--mf-display)' }}>
-                  {leads.join(', ')}{list.length > leads.length ? `, and ${list.length - leads.length} more.` : '.'}
-                </p>
+                {/* No line joining the first three headings under the title: it said again the headings just below it,
+                    each still capitalised mid-sentence ("Search remembers, Only your own book in the Feed"), 13 Dec. */}
                 <ol className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 @[52rem]/page:grid-cols-2">
                   {list.map((news) => (
                     <li key={news.id} data-news={news.id} className="flex min-w-0 flex-col">
