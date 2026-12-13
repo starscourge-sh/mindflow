@@ -143,6 +143,44 @@ try {
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
   check('on Home, the floating "New" stands in its own place, lifted by no page left behind', lifted.length === 0, lifted.join(' | '))
+  // A person on a narrow window (820 wide): Home's "New" sits on no words at rest, and every list under it scrolls its
+  // last line clear of it ("New must never sit on words at any width", the owner via the digest helper, 13 Dec).
+  for (const tall of [800, 600]) {
+  await c.size(820, tall)
+  await go('home')
+  await h.waitForTimeout(800)
+  const under = () => h.evaluate(() => {
+    const fab = document.querySelector('div[data-new-float]:not(:root)')
+    const at = fab?.firstElementChild?.getBoundingClientRect() ?? fab?.getBoundingClientRect()
+    if (!at || !at.width) return ['no New']
+    const words = new Set()
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const text = node.textContent.trim()
+      const host = node.parentElement
+      if (!text || !host || fab.contains(host) || !host.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const range = document.createRange(); range.selectNodeContents(node)
+      for (const box of range.getClientRects()) {
+        if (box.right <= at.left + 1 || box.left >= at.right - 1 || box.bottom <= at.top + 1 || box.top >= at.bottom - 1) continue
+        // Words a scroller has cut away are not seen.
+        const seen = document.elementsFromPoint(Math.max(box.left, at.left) + 2, Math.max(box.top, at.top) + 2)
+        if (seen.includes(host)) words.add(text.slice(0, 30))
+      }
+    }
+    return [...words]
+  })
+  const atRest = await under()
+  check(`at 820 by ${tall}, Home\'s floating "New" sits on no words at rest`, atRest.length === 0, atRest.join(' | '))
+  await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
+  await h.mouse.move(400, 500); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
+  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
+  await h.waitForTimeout(700)
+  const atEnd = await under()
+  if (shots) await h.screenshot({ path: `${shots}/home-820-end.png` })
+  check(`at 820 by ${tall}, scrolled to the end, Home\'s last line ends above "New"`, atEnd.length === 0, atEnd.join(' | '))
+  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop) one.scrollTop = 0 })
+  }
+  await c.size(1200, 800)
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
   const pdf = await PDFDocument.create()
   pdf.setTitle('Quiet Sentences')
