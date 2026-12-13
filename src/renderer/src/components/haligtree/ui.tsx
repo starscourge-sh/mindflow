@@ -693,7 +693,7 @@ export function Props({ children, className, fold = false }: { children: ReactNo
   // base made some rows grow and others not. A caller's classes are merged
   // over these, so the prompt's drawer can drop the width and the rule.
   // Questions take the Details' own width: wider, they squeezed the note to a letter a line beside a list.
-  const aside = <aside ref={box} tabIndex={-1} data-chrome className={cn('flex w-full shrink-0 flex-col gap-px overflow-y-auto border-t p-3 pt-4 text-control text-muted-foreground outline-none @[40rem]/page:w-64 @[40rem]/page:border-t-0 @[40rem]/page:border-l', fold && 'mf-details', className)}>{fold && questions ? <NoteQuestions /> : children}</aside>
+  const aside = <aside ref={box} tabIndex={-1} data-chrome data-props className={cn('flex w-full shrink-0 flex-col gap-px overflow-y-auto border-t p-3 pt-4 text-control text-muted-foreground outline-none @[40rem]/page:w-64 @[40rem]/page:border-t-0 @[40rem]/page:border-l', fold && 'mf-details', className)}>{fold && questions ? <NoteQuestions /> : children}</aside>
   return fold ? <FoldIslands.Provider value>{aside}</FoldIslands.Provider> : aside
 }
 /** Where reading a list starts: the note open now, else the keyboard cursor, else the top. */
@@ -2598,8 +2598,15 @@ export function MoreBelow({ target: given, foot = 12 }: { /** The box, or a ref 
     const added = new MutationObserver(() => { for (const one of box.children) sized.observe(one) })
     added.observe(box, { childList: true })
     box.addEventListener('scroll', check, { passive: true })
-    return () => (box.removeEventListener('scroll', check), sized.disconnect(), added.disconnect())
+    // Its own lane: the box empties the strip the round ↓ stands in (main.css [data-more-room]), so it is never on a
+    // row's words or a field ("Emmy ↓ether", an event's end "03:2↓"), wherever it floats. Each box had its own fade,
+    // or none, and the ↓ sat on whatever that fade left half inked (13 Dec frames).
+    box.setAttribute('data-more-room', '')
+    box.style.setProperty('--mf-pill-foot', `${foot}px`)
+    return () => (box.removeEventListener('scroll', check), sized.disconnect(), added.disconnect(), box.removeAttribute('data-more-room'), box.removeAttribute('data-more-below-on'))
   }, [given, foot]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Said on the box while the ↓ shows, so its strip is emptied only then: at the end of the box its last row is whole.
+  useEffect(() => void boxOf()?.toggleAttribute('data-more-below-on', below), [below, given]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (a probe leaves such pairs be).
     <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">

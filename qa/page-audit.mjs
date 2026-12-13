@@ -18,7 +18,10 @@ export function audit() {
       if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
       const c = at.getBoundingClientRect()
       if (s.overflowX !== 'visible') { left = Math.max(left, c.left); right = Math.min(right, c.right) }
-      if (s.overflowY !== 'visible') { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom) }
+      // A box with the round ↓ "More below" shows nothing in the strip it empties at its foot (main.css
+      // [data-more-room]): a row passing there is out of sight, not under the ↓.
+      const strip = at.hasAttribute('data-more-below-on') ? parseFloat(s.getPropertyValue('--mf-pill-clear')) || 0 : 0
+      if (s.overflowY !== 'visible') { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom - strip) }
     }
     return { left, top, right, bottom, width: right - left, height: bottom - top }
   }

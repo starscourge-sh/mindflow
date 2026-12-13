@@ -8,6 +8,17 @@ const s = await sandbox({ width: 1300, height: 900 })
 const { h, close } = s
 h.setDefaultTimeout(8000)
 try {
+  // A first-timer's sandbox at 900 tall, as it opens: the welcome line and the week's digest both want the sidebar's
+  // corner. One card at a time, and the list above keeps a dozen rows or more (13 Dec: the two stacked left 10 at 900
+  // and 3 at 700; a moment's card made three).
+  await h.waitForTimeout(2500)
+  const corner = await h.evaluate(() => {
+    const list = document.querySelector('[data-menu-room].mf-fade-end').getBoundingClientRect()
+    const rows = [...document.querySelectorAll('[data-menu-room].mf-fade-end [data-side-row]')].filter((one) => { const r = one.getBoundingClientRect(); return r.height > 0 && r.top >= list.top && r.bottom <= list.bottom }).length
+    const cards = [...(document.querySelector('[data-corner-dock]')?.children ?? [])].filter((one) => one.getBoundingClientRect().height > 0).length
+    return { rows, cards, list: Math.round(list.height) }
+  })
+  check('the sandbox at 900 tall: one card in the sidebar\'s corner at a time, the list keeps 12 rows or more', corner.cards <= 1 && corner.rows >= 12, JSON.stringify(corner))
   await s.v('settings:set', { carryAsk: 2 })
   await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1500)
   // A fresh start's leftovers: some on hold, as on the user's book.
@@ -132,11 +143,27 @@ try {
   check('a double-click on a subtask\'s name renames it in place: words picked, ↵ keeps the new name in the card', picked && renamed === 'Write the release notes' && shows?.trim() === 'Write the release notes', JSON.stringify({ picked, renamed, shows }))
   // Its page open beside, its name typed there: the row under the card follows each key, before it is saved.
   await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().click(); await h.waitForTimeout(900)
-  await h.locator('[data-task-name] [contenteditable="true"]').first().click(); await h.keyboard.press('End'); await h.keyboard.type(' twice'); await h.waitForTimeout(300)
+  // To the line's end as a Mac person goes there, ⌘→ (End is not line end on a Mac: it left the caret where the click
+  // put it, and " twice" landed mid-name, "Write the releas twicee notes", while the check only asked for "twice").
+  await h.locator('[data-task-name] [contenteditable="true"]').first().click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.type(' twice'); await h.waitForTimeout(300)
   const follows = (await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().textContent())?.trim()
   const typedNow = (await h.locator('[data-task-name] [contenteditable="true"]').first().textContent())?.trim()
   const savedNow = (await s.v('tasks')).find((t) => t.id === second)?.title
-  check('…and typed on its page, the row under the card follows the words before they are saved', !!follows && follows === typedNow && follows.includes('twice') && savedNow === 'Write the release notes', JSON.stringify({ follows, typedNow, savedNow }))
+  check('…and typed on its page, the row under the card follows the words before they are saved', follows === 'Write the release notes twice' && follows === typedNow && savedNow === 'Write the release notes', JSON.stringify({ follows, typedNow, savedNow }))
+  // Its details beside it, at rest, as the person left them: the floating "New" stands on none of its choices (it stood
+  // on the Reminder's "Pull" and "Alert", 13 Dec frames).
+  const underNew = await h.evaluate(() => {
+    const fab = document.querySelector('div[data-new-float] button')?.getBoundingClientRect()
+    if (!fab) return ['no New']
+    return [...document.querySelectorAll('aside[data-props] button')].filter((one) => {
+      // Only what shows: a choice scrolled past the column's foot is not under New.
+      const box = one.closest('aside').getBoundingClientRect()
+      const r = one.getBoundingClientRect()
+      const top = Math.max(r.top, box.top), bottom = Math.min(r.bottom, box.bottom)
+      return r.width > 0 && bottom > top && r.right > fab.left && r.left < fab.right && bottom > fab.top && top < fab.bottom && one.checkVisibility()
+    }).map((one) => one.textContent.trim() || one.getAttribute('aria-label'))
+  })
+  check('…its details beside it: "New" stands on none of their choices', underNew.length === 0, underNew.join(', '))
   await h.keyboard.press('Enter'); await h.waitForTimeout(800)
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   // Its page put away again, as a person would with its ×, so the list has its width back.

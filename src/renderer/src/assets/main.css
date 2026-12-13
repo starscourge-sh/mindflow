@@ -2185,6 +2185,32 @@ html[data-card-focus] [data-cursor] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.5));
 }
 @keyframes mf-fade-clear { from { --mf-fade-end: 4.5rem; } to { --mf-fade-end: 0px; } }
+/* Any box with the round ↓ "More below" (ui.tsx MoreBelow): while it shows, the box's foot is empty paper from its
+   foot to a little above the ↓, and fades out over the rows above that, so the ↓ never stands on a row's words or a
+   panel's field (13 Dec frames: "Kepler ↓ awn" in the sidebar, an event's end time "03:2↓" in the Calendar's side
+   panel, "Highlights" in a book's details). Each box had its own fade, some 2.5rem to the edge, with the ↓ inside it
+   on half-inked words. At the box's end the ↓ goes and the strip glides back to nothing: the last row is whole. The
+   top keeps its own fade (.mf-more's --mf-less). Doubled, so it outranks the box's own fade wherever that is set. */
+@property --mf-pill-clear { syntax: '<length>'; inherits: false; initial-value: 0px; }
+[data-more-room][data-more-room] {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mf-less), #000 calc(100% - var(--mf-pill-clear) * 1.75), transparent calc(100% - var(--mf-pill-clear)));
+  transition: --mf-pill-clear 200ms var(--mf-ease), background-color 150ms var(--mf-ease);
+}
+[data-more-room][data-more-below-on] { --mf-pill-clear: calc(var(--mf-pill-foot, 12px) + 2rem); }
+@media (prefers-reduced-motion: reduce) { [data-more-room][data-more-room] { transition: none; } }
+/* The sidebar's corner (home.tsx [data-corner-dock]) holds one card at a time: a moment just reached ("100 captures
+   kept", celebrate.tsx) first, as it leaves on its own; then the sandbox's welcome line until "Got it"; then the week's
+   digest. Stacked, two or three of them left the list above some 5 to 7 rows at 900px (13 Dec frames). The one
+   waiting fades in where it stands when its turn comes. */
+[data-corner-dock]:has(> [data-celebration]) > :not([data-celebration]),
+[data-corner-dock]:has(> [data-sandbox-arrival]) > [data-corner-card='digest'] { display: none; }
+[data-corner-dock] > * { animation: mf-corner-turn 240ms var(--mf-ease) both; }
+@keyframes mf-corner-turn { from { opacity: 0; } to { opacity: 1; } }
+[data-motion='off'] [data-corner-dock] > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { [data-corner-dock] > * { animation: none; } }
+/* A short window (under 820px, the sidebar's list under some 12 rows with the digest's ticket beside it): the digest
+   keeps its words in the corner and lets its ticket go, so the list keeps the room; a click on the words opens it. */
+@media (max-height: 820px) { [data-corner-card='digest'] [data-wrap-ticket-art] { display: none; } }
 /* A page under a floating switch (Day, Week, Month, Year; tab-chips.tsx FloatingSwitch): while more is below, its
    foot fades out and is clear under the switch, so a line never runs sharp beneath it (3 Dec pass: a task's words ran
    under "Day Week Month Year" at the top of the Day). At the end of the page, no fade, and the foot's room
@@ -5244,6 +5270,19 @@ aside[data-side-on='window'][data-book-tint] {
    rather than scrolling to them, so it is given the room as padding, never a spacer met on a first scroll. */
 :root[data-float-room] [data-open] > [data-grow] { padding-bottom: 5rem; }
 :root[data-float-room] [data-open] > aside::after { content: ''; display: block; flex-shrink: 0; min-height: 3.5rem; pointer-events: none; }
+/* Settings searched (settings-view.tsx): the groups holding a setting found by its own name come first, the rest in
+   the book's order after them; spaced by the column's gap, since the first in place may not be the first in order. */
+[data-settings-column][data-listing] { display: flex; flex-direction: column; row-gap: 1.5rem; }
+[data-settings-column][data-listing] > [data-group] { margin-top: 0; }
+[data-settings-column][data-listing] > [data-group]:has([data-title-hit]) { order: -1; }
+
+/* The details column beside an open thing (ui.tsx Props: a task's Priority and Reminder, an event's, a goal's) stands
+   in the window's right-hand corner, where the floating "New" is: its foot ends above New, so New has its own lane
+   and never stands on a row of choices at rest (tasks-tabs-walk, 13 Dec: New over "Pull" and "Alert"). Under the
+   page, at a narrow width, it is not beside, and keeps its length. */
+@container page (min-width: 40rem) {
+  :root[data-new-float] aside[data-props] { margin-bottom: var(--mf-new-room); }
+}
 
 /* A panel's names in one column across its islands (Display, display.tsx): the panel is a grid of two columns (the
    widest name, never under 4.75rem, then what each sets), and each island, its body and each PanelRow borrow those

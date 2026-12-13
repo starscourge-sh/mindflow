@@ -2760,7 +2760,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
   return createPortal(
     <AnimatePresence initial={false}>
       {shows && (
-        <motion.div key={ready.id} className="overflow-visible"
+        <motion.div key={ready.id} data-corner-card="digest" className="overflow-visible"
           initial={{ height: 0, marginTop: -9, opacity: 0 }} animate={{ height: 'auto', marginTop: 4, opacity: 1, transition: { ...room, opacity: { duration: 0.18 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}
           exit={{ height: 0, marginTop: -9, opacity: 0, transition: { ...room, opacity: { duration: 0.14 * quick, ease: [0.42, 0, 0.58, 1] as const } } }}>
         <motion.div data-wrap-corner={ready.id} className="group/corner relative mx-auto mb-3"
@@ -2769,7 +2769,7 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
           exit={{ y: 8, scale: 0.97, transition: { duration: 0.2 * quick, ease: EASE } }}
           transition={first ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const, delay: 0.08 * quick } : { duration: 0.26 * quick, ease: EASE }}>
           <button type="button" aria-label={`Open ${ready.title}`} onClick={(event) => openReady(ready, event.currentTarget)} className="group/open block cursor-pointer text-left outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
-            <WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={width} />
+            <span data-wrap-ticket-art className="block"><WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={width} /></span>
             {/* What it is, said under it at the sidebar's own size: on the ticket it is in 6-point print ("YOUR WEEK'S
                 DIGEST, 21 GEMS AND 12 PAGES KEPT"), there for the look of a printed ticket, not to be read (13 Dec frames). */}
             <span data-wrap-corner-said className="mt-2 block px-0.5 text-control leading-snug">
