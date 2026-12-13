@@ -112,6 +112,14 @@ try {
   // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
   // sized to a few lines to write, not a third of the window.
   await c.send('view', 'day')
+  await wait(1500)
+  // The question shows only on an empty page, and the sandbox's day may already hold a line ("Morning: three coffees,
+  // one idea."): cleared as a person would, all of it picked and deleted, then the page left alone.
+  const today = h.locator('[data-day-write] .tiptap.ProseMirror').first()
+  if (((await today.innerText().catch(() => '')) || '').trim()) {
+    await today.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(600)
+    await c.send('view', 'home'); await wait(800); await c.send('view', 'day')
+  }
   await wait(3500)
   const asked = await h.evaluate(() => document.querySelector('[data-day-write]')?.style.getPropertyValue('--mf-day-ph') ?? '')
   await wait(9000)

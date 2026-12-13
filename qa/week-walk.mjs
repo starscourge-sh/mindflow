@@ -318,10 +318,11 @@ try {
     // The same week, counted in two places: Close the week's "finished" and Stats' "Tasks closed" this week.
     // Read inside "This week" only: Today's own "Tasks closed" row comes first on the page, and when tasks lead the
     // week they are its big figure ("15 tasks closed since Monday"), not a row.
-    const week = glance.slice(glance.indexOf('This week'))
+    // The section itself, its name then its big figure: the contents rail at the top names "This week" too.
+    const week = glance.slice(Math.max(0, glance.search(/This week\s*\n\s*\d/)))
     const m = week.match(/Tasks closed\s*(\d+)|(\d+)\s*tasks? closed since Monday/)
     const closed = Number(m?.[1] ?? m?.[2] ?? NaN)
-    check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures, week: week.slice(0, 240) }))
+    check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures, week: week.slice(0, 400) }))
     await tab('Your month')
     const month = await pageText()
     await tab('Your year')

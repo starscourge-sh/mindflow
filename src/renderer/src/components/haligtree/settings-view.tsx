@@ -13,7 +13,7 @@ import iconBronze from '@/assets/app-icon/bronze.png'
 import iconGold from '@/assets/app-icon/gold.png'
 import { WorkdaySample } from './week-fit'
 import { lengthSaid } from '../../../../main/day-load'
-import { createContext, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, createContext, isValidElement, useContext, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStepped } from '@/lib/nav'
 import { PACKS, SCAPES, TICKS, scapeSample, type Scape, chime, click, setVolume, soundOn, step, thockSample, tickSample, typingOn, type PackName, type TickSound } from '@/lib/sound'
 import { NOTE_FONTS } from '@/lib/editor-setup'
@@ -329,6 +329,19 @@ function Group({ title, section = title, bare = false, aside, children }: { titl
 }
 
 /** A group as it appears: a section picked with a click brings its groups in one after another; one reached by keys or a search is simply there. */
+/** Searching, the rows found by their own name come first in their island, each with the choices set in under it
+ * (`under`), so "line num" gives Line numbers (and its Relative) before Math as you type, found only by its words. */
+function nameFirst(children: ReactNode, query: string): ReactNode {
+  const q = query.trim().toLowerCase()
+  if (!q) return children
+  const bundles: { hit: boolean; rows: ReactNode[] }[] = []
+  for (const one of Children.toArray(children)) {
+    const props = isValidElement(one) ? (one.props as { title?: unknown; under?: boolean }) : {}
+    if (props.under && bundles.length) bundles[bundles.length - 1].rows.push(one)
+    else bundles.push({ hit: typeof props.title === 'string' && props.title.toLowerCase().includes(q), rows: [one] })
+  }
+  return [...bundles.filter((one) => one.hit), ...bundles.filter((one) => !one.hit)].flatMap((one) => one.rows)
+}
 function GroupIsland({ title, section, query, bare, aside, children }: { title: string; section: string; query: string; bare: boolean; aside?: ReactNode; children: ReactNode }): React.JSX.Element {
   const first = useFirstVisit(`settings:${section}`)
   const [enter] = useState(() => first && !byKeys())
@@ -339,7 +352,7 @@ function GroupIsland({ title, section, query, bare, aside, children }: { title: 
         <h3 className="text-body font-semibold text-foreground">{query.trim() && <span className="font-normal text-muted-foreground">{section} · </span>}<Marked text={title} query={query} /></h3>
         {aside && <div className="ml-auto flex items-center">{aside}</div>}
       </div>
-      <div className={bare ? '' : 'mf-island divide-y divide-border/60 overflow-hidden rounded-xl border bg-accent/25'}>{children}</div>
+      <div className={bare ? '' : 'mf-island divide-y divide-border/60 overflow-hidden rounded-xl border bg-accent/25'}>{nameFirst(children, query)}</div>
     </section>
   )
 }
