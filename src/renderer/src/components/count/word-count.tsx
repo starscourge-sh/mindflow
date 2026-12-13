@@ -241,9 +241,10 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Never under the pane's soft foot (blur-edge.tsx), whose blur read the mode word as a ghost of itself (the
       // owner, 6 Dec: "theres that bug again"; 8 Dec): no z-index in the page reaches over it, so the foot leaves the
       // pill's place out (clearOfFoot, above).
-      // Tinted from the ink, so it shows on a page the colour of the background too (Paper).
+      // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
+      // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))] text-muted-foreground'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}

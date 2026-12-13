@@ -65,7 +65,10 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
     'separator',
     waiting && kind === 'todo' && { label: 'Mark it done', run: () => void exit(id, 'resolved') },
     waiting && kind !== 'todo' && { label: 'Make it a task', run: () => void makeTask({ capture: id }) },
-    !capture && {
+    // A gem (or a question) is named by its first line (items-view.tsx onChange), and its page's own menu (gemMenu) has
+    // no "Rename…": renamed here, its tab said the new name while its page still began with the old line (R2, 13 Dec).
+    // Its name changes where it is written. Writing has a title of its own, and keeps it.
+    !capture && type !== 'nugget' && {
       label: 'Rename…',
       // Renamed where its name is, in the row right-clicked.
       run: () => void renameHere(title, 'New name').then((name) => {
