@@ -251,6 +251,14 @@ let throwaway
   })
   await picker(c).locator(`[data-book="${second}"]`).click()
   check('three copied from the multi-selection', await toasted(c, 'Copied 3 into Apple Notes test'))
+  // Then to Settings › Your book, as a person checks it went: the book's row says what waits to come in, never
+  // "Nothing in it yet" under the notice that copied into it (R1, 13 Dec).
+  await c.go('settings')
+  const rowSays = await c.h.waitForFunction((id) => {
+    const text = document.querySelector(`[data-book-row="${id}"]`)?.textContent ?? ''
+    return /waiting to come in/.test(text) && text
+  }, second, { timeout: 5000 }).then((got) => got.jsonValue()).catch(async () => c.h.evaluate((id) => document.querySelector(`[data-book-row="${id}"]`)?.textContent ?? 'no row', second))
+  check('the book copied into says what waits to come in, not "Nothing in it yet"', /waiting to come in/.test(rowSays) && !/Nothing in it yet/.test(rowSays), rowSays)
   // Import into a throwaway book, named in the picker: made, switched to, and the import asked for there.
   await c.go('settings')
   await c.h.locator('button', { hasText: 'Import and backups' }).first().click()

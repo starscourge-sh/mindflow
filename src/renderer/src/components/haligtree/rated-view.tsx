@@ -44,7 +44,7 @@ export function RatedView({ onOpen }: { onOpen: (type: string, id: string) => vo
               </h2>
               <div className="list-edge flex flex-col gap-px">
                 {here.map((one) => (
-                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'Untitled', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
+                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'New note', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
                     onPick={() => onOpen(one.type, one.id)} />
                 ))}
               </div>

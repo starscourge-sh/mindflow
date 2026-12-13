@@ -83,7 +83,7 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
       .then((all) => haligtree.restoreMany(all.flatMap((one) => (one.status === 'fulfilled' ? one.value : []))))
       .then(() => (onUndo?.(), window.dispatchEvent(new CustomEvent('haligtree:came-back', { detail: going.map((one) => one.id) }))))
   }
-  last = { ids: going.map((one) => one.id), undo, at: Date.now(), page: pageInFront() }
+  last = { ids: going.map((one) => one.id), undo, at: Date.now(), page: pageInFront(), visit }
   // Said as the writes go out, before the first lands: the rows never leave ahead of the notice and its Undo.
   toast(said ?? `${saidOf(going.length)}${extra ? `: ${extra}` : ''}`, undo, 'success', said ? undefined : seeTheBin, { type: 'view', id: 'discarded', at: going.map((one) => one.id).join(',') })
   const all = await settled
@@ -113,12 +113,19 @@ export async function moveToBin(refs: BinRef[], onUndo?: () => void, said?: stri
 export const binned = (ids: string[]): boolean => window.dispatchEvent(new CustomEvent('haligtree:binned', { detail: ids, cancelable: true }))
 
 /** The last move to the Bin, for a page it emptied to offer its Undo. Taken back, it is gone. */
-let last: { ids: string[]; undo: () => void; at: number; page: string | null } | null = null
+let last: { ids: string[]; undo: () => void; at: number; page: string | null; visit: number } | null = null
+/**
+ * The pages moved through (home.tsx calls `movedOn` as the page in front changes). A page emptied into the Bin says where
+ * its things went for as long as the person stays on it, not for a few seconds: 846 archived notes took longer than that
+ * to go, and the emptied Archive showed the first-timer's example under "Moved 846 to the Bin" (R1, 13 Dec).
+ */
+let visit = 0
+export const movedOn = (): void => void visit++
 export const lastBinned = (): { ids: string[]; undo: () => void } | null => last
 /** The page the keys were on (home.tsx marks each with data-page). */
 const pageInFront = (): string | null => (document.activeElement?.closest('[data-page]') ?? document.querySelector('[data-page]'))?.getAttribute('data-page') ?? null
 /** The move to the Bin that emptied this page a moment ago, if one did: its example waits, so nothing looks as if it stayed. */
-export const justEmptied = (page: string | null): { ids: string[]; undo: () => void } | null => (last && last.page === page && Date.now() - last.at < 4000 ? last : null)
+export const justEmptied = (page: string | null): { ids: string[]; undo: () => void } | null => (last && last.page === page && last.visit === visit ? last : null)
 
 /** A right-click line for the lot: “Move 12 to the Bin”, its keys shown. */
 export const binItem = (refs: BinRef[], after?: () => void): { id: string; label: string; keys: string; danger: true; icon: ReactNode; run: () => void } => ({

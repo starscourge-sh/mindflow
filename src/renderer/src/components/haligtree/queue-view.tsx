@@ -147,6 +147,12 @@ export function QueueView(): React.JSX.Element {
   const read = all.read.filter((row) => !words || row.title.toLowerCase().includes(words))
   const { done, total } = progressOf(all)
   const loading = unloaded(all)
+  // Emptied while you look (all taken out, or cleared): the quiet rest that says so, never the first-timer's example rows
+  // under "Took 4 out of the queue", which read as if some had stayed (R1, 13 Dec, the owner's book). The next visit,
+  // empty from the start, shows the example.
+  const everHad = useRef(false)
+  if (all.queue.length || all.read.length) everHad.current = true
+  const fresh = !loading && !all.queue.length && !all.read.length && !everHad.current
   // Emptied in front of you (the last one read, or taken off): the clear chord.
   // Not under the reading page, which has its own ending.
   const had = useRef<number | null>(null)
@@ -176,6 +182,7 @@ export function QueueView(): React.JSX.Element {
   const readFold = useFold('queue:read', { total: read.length })
   const readShown = readFold.whole ? read : read.slice(0, 50)
   const readIds = readShown.map((row) => row.id)
+  const readOrder = readIds.join()
   const [readChosen, setReadChosen] = useState<string[]>([])
   const readLive = readChosen.filter((id) => readIds.includes(id))
   const readRows = (list: string[]): QueueRow[] => read.filter((row) => list.includes(row.id))
@@ -286,8 +293,8 @@ export function QueueView(): React.JSX.Element {
         </span>
       )}>
       {/* Empty, the example sits in the page's column as on every list; with rows, they keep the page's margin. */}
-      <div className={!loading && !all.queue.length && !all.read.length ? 'w-full pb-16' : 'w-full px-5 pt-6 pb-16'}>
-        {!loading && !all.queue.length && !all.read.length ? (
+      <div className={fresh ? 'w-full pb-16' : 'w-full px-5 pt-6 pb-16'}>
+        {fresh ? (
           <Example tryIt="right-click any note, gem or page and choose “Reading queue”, then “Add to queue”. Then read them one after the other.">
             {/* The example's rows reach out to the list's ink edge, as a bare list's do; an island has its own frame, so it
                 keeps the page's margin it has with rows in it (it stood 20px wider than the picture above it). */}
@@ -303,7 +310,7 @@ export function QueueView(): React.JSX.Element {
               // Everything read: a rest, not a flat line, and the way to fill it again.
               <Rest seed="queue-read" strip>
                 <div data-queue-empty className="mb-6 flex flex-col items-start gap-2 px-1">
-                  <p className="text-body"><strong className="font-semibold">Everything in the queue is read.</strong> <span className="text-muted-foreground">Queue up what you mean to read next.</span></p>
+                  <p className="text-body"><strong className="font-semibold">{read.length || all.read.length ? 'Everything in the queue is read.' : 'The queue is empty.'}</strong> <span className="text-muted-foreground">Queue up what you mean to read next.</span></p>
                   <Button variant="outline" size="sm" onClick={() => (chime('open'), window.api.openInHome('view', 'nuggets'))}>Add some from Gems</Button>
                 </div>
               </Rest>
@@ -338,7 +345,7 @@ export function QueueView(): React.JSX.Element {
             {read.length > 0 && (
               <div className="mt-6">
               <IslandBox name="Read" island={readFold} shown={readShown.length} icon={<CircleCheck aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
-                <div ref={readBox}>
+                <div ref={readBox} data-read-box>
                 <AnimatePresence initial={false}>
                   {readShown.map((row) => {
                     const kind = kindOf(row)
@@ -357,9 +364,12 @@ export function QueueView(): React.JSX.Element {
                       'separator',
                       ...pickLines(these.length, { picked, all: readLive.length >= readIds.length, toggle: () => readToggle(row.id), selectAll: selectAllRead, clear: () => (chime('off'), setReadChosen([])) })
                     ]
+                    // Read's rows glide only as Read's own rows change (one in, one out): moved as a whole by Up next growing
+                    // above it (⌘Z after "Take out of queue"), the rows flew up over Up next's rows while the box and its
+                    // "Clear all from Read" stood in their new place, empty (R1, 13 Dec). As the sortable rows do (sortable.tsx).
                     return (
                       <RowMenu key={row.id} items={menu}>
-                      <motion.div layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }}
+                      <motion.div layout="position" layoutDependency={readOrder} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }}
                         data-read-row data-read-id={row.id} data-picked={picked ? '' : undefined} data-private={row.private ? '' : undefined}
                         onClickCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.preventDefault(), event.stopPropagation(), readToggle(row.id))}
                         className={`group/r flex items-center gap-3 rounded-md px-3 py-2 ${PICKED_MARK}`}>

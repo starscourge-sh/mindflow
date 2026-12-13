@@ -147,16 +147,20 @@ export function SessionDot({ id, time, className = '' }: { id: string; time: Tas
   )
 }
 
-/** “40 min so far”; against its length when it has one, “40 min of 1 h”, said the same past it; “40 min of focus” once it is done. */
-export const spentSaid = (task: Pick<Task, 'estimate' | 'status'>, minutes: number): string =>
-  task.estimate ? `${hoursSaid(minutes)} of ${hoursSaid(task.estimate)}` : task.status === 'open' ? `${hoursSaid(minutes)} so far` : `${hoursSaid(minutes)} of focus`
+/**
+ * “40 min so far”; against its length when it has one, “40 min of 1 h”, said the same past it; “40 min of focus” once it
+ * is done. A task that repeats is long each time, and its time is every time's together: “4 h 50 min in all”, never
+ * “4 h 50 min of 10 min” on a ten-minute daily task (R1, 13 Dec, "Chip at the wall").
+ */
+export const spentSaid = (task: Pick<Task, 'estimate' | 'status'> & { recurrence?: string | null }, minutes: number): string =>
+  task.recurrence ? `${hoursSaid(minutes)} in all` : task.estimate ? `${hoursSaid(minutes)} of ${hoursSaid(task.estimate)}` : task.status === 'open' ? `${hoursSaid(minutes)} so far` : `${hoursSaid(minutes)} of focus`
 
 /** What the time counts, said where a person would ask: as the task's own page counts it. */
 export const spentCounts = (sessions: number): string =>
   `${sessions === 1 ? 'In 1 focus session' : `Across ${num(sessions)} focus sessions`}, pauses left out. A session ended early counts for the time it ran; an abandoned one does not.`
 
 /** The time spent on a task, the last thing in its row's small line. Nothing before the first whole minute. */
-export function TaskSpent({ task, time, className = '' }: { task: Pick<Task, 'id' | 'estimate' | 'status'>; time: TaskTime; className?: string }): React.JSX.Element | null {
+export function TaskSpent({ task, time, className = '' }: { task: Pick<Task, 'id' | 'estimate' | 'status'> & { recurrence?: string | null }; time: TaskTime; className?: string }): React.JSX.Element | null {
   const spent = time.of(task.id)
   if (!spent) return null
   return (
@@ -170,7 +174,7 @@ export function TaskSpent({ task, time, className = '' }: { task: Pick<Task, 'id
 }
 
 /** The same time as words in a line of words (“Today, any time · 40 min so far”): last, after the line's own dot, with the same tip. */
-export function TaskSpentWords({ task, time, lead = ' · ' }: { task: Pick<Task, 'id' | 'estimate' | 'status'>; time: TaskTime; /** What parts it from the words before it; nothing when it is the line's only words. */ lead?: string }): React.JSX.Element | null {
+export function TaskSpentWords({ task, time, lead = ' · ' }: { task: Pick<Task, 'id' | 'estimate' | 'status'> & { recurrence?: string | null }; time: TaskTime; /** What parts it from the words before it; nothing when it is the line's only words. */ lead?: string }): React.JSX.Element | null {
   const spent = time.of(task.id)
   if (!spent) return null
   return <>{lead}<Tip label={spentCounts(spent.sessions)}><span data-task-spent={spent.minutes} className="tabular-nums">{spentSaid(task, spent.minutes)}</span></Tip></>
@@ -180,7 +184,7 @@ export function TaskSpentWords({ task, time, lead = ' · ' }: { task: Pick<Task,
  * For a row with no small line: the time said in a tip on its name, with what it counts. With no time on the task
  * the tip has no words and stays shut, and the name keeps the same parents either way (a made-up row given no time too).
  */
-export function SpentTip({ task, time, children }: { task: Pick<Task, 'id' | 'estimate' | 'status'>; time?: TaskTime; children: React.ReactElement<{ 'aria-label'?: string; children?: ReactNode }> }): React.JSX.Element {
+export function SpentTip({ task, time, children }: { task: Pick<Task, 'id' | 'estimate' | 'status'> & { recurrence?: string | null }; time?: TaskTime; children: React.ReactElement<{ 'aria-label'?: string; children?: ReactNode }> }): React.JSX.Element {
   const spent = time?.of(task.id)
   return <Tip label={spent ? `${spentSaid(task, spent.minutes)}. ${spentCounts(spent.sessions)}` : ''}>{cloneElement(children, { 'data-task-spent-tip': spent?.minutes } as object)}</Tip>
 }

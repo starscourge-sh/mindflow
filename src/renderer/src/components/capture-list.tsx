@@ -281,7 +281,15 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after)
   const by = (id: string): Way[] => ways.filter((way) => way.id === id)
   const filing = live.filter((each) => each.kind !== 'word')
-  const folder = filing.length > 0 && folderLine(filing.length, () => askFolder(filing.map((each) => ({ type: 'capture' as const, id: each.id }))))
+  // Among several, the ones a folder does not take are said under its line, so its count adds up to the picked (R1, 13
+  // Dec: 97 picked, "Keep 92 in folder…" with no word of the other 5).
+  const notFiled = !one ? [
+    [all.filter((each) => each.status !== 'discarded' && each.kind === 'word').length, 'term', 'terms', 'they stay in Words'],
+    [all.length - live.length, 'in the Bin', 'in the Bin', ''],
+    [also?.refs.filter((each) => each.type === 'task').length ?? 0, 'task', 'tasks', 'they stay in Tasks']
+  ].filter(([count]) => (count as number) > 0).map(([count, single, many, why]) => `${num(count as number)} ${count === 1 ? single : many}${why ? ` (${why})` : ''}`) : []
+  const folder = filing.length > 0 && { ...folderLine(filing.length, () => askFolder(filing.map((each) => ({ type: 'capture' as const, id: each.id })))),
+    ...(notFiled.length && { hint: `Not the ${notFiled.length > 1 ? `${notFiled.slice(0, -1).join(', ')} and ${notFiled.at(-1)}` : notFiled[0]}` }) }
   const tasks: RowItem[] = one ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))
   // The meanings still missing, asked one at a time.
   const asked = all.filter((each) => each.kind === 'word' && each.lookup === 'asked')

@@ -1,4 +1,5 @@
 import { ArchiveView } from './components/haligtree/archive-view'
+import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
@@ -713,6 +714,8 @@ export function Home(): React.JSX.Element {
   // something said how (a link, a search), so moving down a list is not counted.
   // Where the window opens is not a move.
   const seen = useRef<{ id: string; focus?: string } | null>(null)
+  // Another page in front: an emptied page's "they are in the Bin" is over (lib/to-bin.ts `justEmptied`).
+  useEffect(() => movedOn(), [view.id])
   useEffect(() => {
     const was = seen.current
     seen.current = { id: view.id, focus: view.focus }
@@ -2180,8 +2183,8 @@ export function Home(): React.JSX.Element {
     }
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
-      // An empty Writing page is "Untitled" here as in the sidebar's Writing: its tab said "New note" beside it (13 Dec sheets).
-      return { type: item.tier, id: item.id, name: { title: item.title || (item.tier === 'article' ? 'Untitled' : 'New note'), icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
+      // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
+      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
@@ -2556,7 +2559,7 @@ export function Home(): React.JSX.Element {
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
     <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
       {/* Centred over the page, not the sidebar beside it. */}
-      <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster /></div>
+      <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster page={view.id} /></div>
       <ExportPreview />
       <WordNetSheet />
       <PutBookPicker />

@@ -163,7 +163,8 @@ export function DayBrief({ day, onOpen, between }: {
         </div>
       </div>
       {/* The painting's name, under the banner, always there (the owner, 6 Dec: "i liked the attributation under the banner"). */}
-      {named && <p data-day-credit className="m-0 mt-1.5 flex justify-end"><PictureCredit className="text-right">{named}</PictureCredit></p>}
+      {/* Coming in with the painting, as the Week's does (scenery.tsx DayBanner): never naming a blank banner. */}
+      {named && <p data-day-credit className="m-0 mt-1.5 flex justify-end transition-opacity duration-500 [div:has([data-scene]:not([data-shown]))+&]:opacity-0"><PictureCredit className="text-right">{named}</PictureCredit></p>}
       {/* The day's events from your Mac's calendar, read only, and the day's focus sessions, by the hour. */}
       {lined && (
         <DayTimeline events={mac.events} tasks={[]} sessions={sessions} now={now} done={() => false} pen={() => false} onTick={() => undefined} time={taskTime} />
