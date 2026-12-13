@@ -48,7 +48,7 @@ import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
 import { readable } from '../../../../main/page-address'
-import { Act, MenuRows, Empty, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
+import { Act, MenuRows, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -256,7 +256,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // The older ones fold and show more on their own: an older note open in another tab, shown past "Show more" among
   // them, opened the recent ones' island of the same kind as well ("Show 1 more" was "Show fewer" back on that tab).
   const olderIsland = useIslands(`captures:${title}:older`, islandsOn(view) && (density === 'list' || density === 'compact'))
-  const { groups, islands } = (olderShown ? olderIsland : island)(narrowed)
+  const { groups, islands } = (olderShown ? olderIsland : island)(narrowed, query)
   // Counted whole, islands or not: a folded island still holds its notes.
   const counted = narrowed.reduce((sum, [, list]) => sum + list.length, 0)
   // Graph, beside the Inbox's kinds: what you have been capturing, as a map.
@@ -801,11 +801,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           const took = lastBinned()
           if (title === 'Inbox' && binnedAll && (binnedAll.how === 'binned' || (!!took && binnedAll.left.every((id) => took.ids.includes(id))))) return <Rest seed="inbox"><InboxBinned left={binnedAll.left} /></Rest>
           return <Rest seed="inbox"><Empty title={said.title}>{said.body}</Empty></Rest>
-        })()) : kept.length ? (
-          <Empty found title="Nothing matches">
-            {query.trim() ? 'No title here has those words. Escape clears the search.' : "The filters hide everything here. Clear them with the × above, or press F to change them."}
-          </Empty>
-        ) : archived ? (
+        })()) : kept.length ? (query.trim() ? <NoMatch typed={query} what="No title here" /> : (
+          <Empty found title="Nothing matches">The filters hide everything here. Clear them with the × above, or press F to change them.</Empty>
+        )) : archived ? (
           <Empty title="Nothing archived">
             {'Archive keeps a note out of sight, not in the Bin. Right-click any note, or ⌘K, to archive it; it waits here.'}
           </Empty>

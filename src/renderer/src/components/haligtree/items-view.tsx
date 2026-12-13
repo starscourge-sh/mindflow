@@ -54,7 +54,7 @@ import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
-import { AskKey, Empty, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
+import { AskKey, Empty, NoMatch, news, focusField, Grows, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, useReadKey, typing, pin, Stepper, startAt, Typed, showTopTitle, askClearWho, Rolling, namedByApp } from './ui'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -982,7 +982,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
             <NoteList groups={[['', ask === 'words' ? exampleWords().map((one) => itemEntry(one)) : exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
-          <Empty found title="Nothing matches">No title here has those words. Escape clears the search.</Empty>
+          <NoMatch typed={query} what="No title here" />
         ) : inFolder?.aside && !unloaded(all) ? (
           // A folder holding only folders, which the sidebar beside the page already shows: words only, no made-up pages.
           <Empty found title="Only folders in here">Its folders are in the sidebar, under {inFolder.name}.</Empty>

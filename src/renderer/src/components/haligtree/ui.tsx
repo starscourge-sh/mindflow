@@ -650,6 +650,19 @@ export function Empty({ shaped = false, title, children, action, compact = false
   return art || found ? words : <Rest seed={typeof title === 'string' ? title : 'empty'} compact={compact}>{words}</Rest>
 }
 
+/**
+ * A search that found nothing, said the one way in every list (Tasks, Inbox, Writing, Gems, Questions, Sources): never a
+ * blank page or a list's own empty picture under typed words (the owner, 9 Dec: "we need to hunt down all such and similar
+ * bugs"). `what` names what was looked through; `also` is one more line before the way out.
+ */
+export function NoMatch({ typed, what = 'Nothing here', also }: { typed: string; what?: string; also?: string }): React.JSX.Element {
+  return (
+    <Empty found title="Nothing matches">
+      {what} has “{typed.trim()}” in it. {also ? `${also} ` : ''}Escape clears the search.
+    </Empty>
+  )
+}
+
 /** A key, as shadcn draws one, with a hairline edge so it reads as a cap. */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }): React.JSX.Element {
   return <ShadKbd className={cn('rounded border border-border/80 text-key', className)}>{children}</ShadKbd>

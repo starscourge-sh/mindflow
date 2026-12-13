@@ -47,7 +47,7 @@ import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, ti
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './pass'
-import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
 import { Display, arrange, fadeSides, useView, type Facet } from './display'
@@ -2832,9 +2832,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         ) : sought ? (
           // A search with no match says so, as every other list does; never the empty day's picture, which said "Nothing
           // due today" over a day of thirteen tasks (the owner, 9 Dec). It points to the one tab that looks everywhere.
-          <Empty found title="Nothing matches">
-            {mode === 'alltasks' ? <>No open task or subtask has “{typed.trim()}” in it. Escape clears the search.</> : <>Nothing here has “{typed.trim()}” in it. “All” looks through every task. Escape clears the search.</>}
-          </Empty>
+          mode === 'alltasks' ? <NoMatch typed={typed} what="No open task or subtask" /> : <NoMatch typed={typed} also="“All” looks through every task." />
         ) : (
           <Rest seed="today" off={mode !== 'today'}>
           <Empty

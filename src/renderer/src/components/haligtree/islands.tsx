@@ -33,7 +33,7 @@ export type IslandState = {
  * back only the rows that show, so the arrow keys and the cursor see what you
  * see; ⌘A and "Select all" take the groups as they came, the whole list.
  */
-export function useIslands(key: string, on: boolean): <T>(groups: [string, T[]][]) => { groups: [string, T[]][]; islands?: Record<string, IslandState> } {
+export function useIslands(key: string, on: boolean): <T>(groups: [string, T[]][], sought?: string) => { groups: [string, T[]][]; islands?: Record<string, IslandState> } {
   const store = `islands:${key}`
   type Kept = { folded: string[]; whole: string[]; more?: Record<string, number> }
   const read = (): Kept => {
@@ -53,13 +53,20 @@ export function useIslands(key: string, on: boolean): <T>(groups: [string, T[]][
     }
   }
   const flip = (list: string[], name: string): string[] => (list.includes(name) ? list.filter((one) => one !== name) : [...list, name])
-  return <T,>(groups: [string, T[]][]): { groups: [string, T[]][]; islands?: Record<string, IslandState> } => {
+  // While words are typed in the list's search, every island holding a match stands open, as Tasks unfolds a task to show
+  // its matching subtask: a folded kind kept its one match out of sight under typed words (the owner, 9 Dec: "we need to
+  // hunt down all such and similar bugs"). Folded again during that search, it stays folded for those words only; the
+  // folds you keep come back as the search is cleared.
+  const [searchFolds, setSearchFolds] = useState<{ words: string; folded: string[] }>({ words: '', folded: [] })
+  return <T,>(groups: [string, T[]][], sought?: string): { groups: [string, T[]][]; islands?: Record<string, IslandState> } => {
     // One unnamed group is a plain list, not an island.
     if (!on || (groups.length === 1 && !groups[0][0])) return { groups }
     const islands: Record<string, IslandState> = {}
     // An empty kind is left out.
     const shown = groups.filter(([, list]) => list.length > 0).map(([name, list]) => {
-      const folded = kept.folded.includes(name)
+      const words = sought?.trim() ?? ''
+      const foldedNow = words ? (searchFolds.words === words ? searchFolds.folded : []) : null
+      const folded = foldedNow ? foldedNow.includes(name) : kept.folded.includes(name)
       // How many show: the first few, and a lot more for each "Show more" (one kept "whole" before this counts as one).
       const count = kept.more?.[name] ?? (kept.whole.includes(name) ? ISLAND_FEW + MORE_STEP : ISLAND_FEW)
       const whole = count >= list.length
@@ -68,7 +75,7 @@ export function useIslands(key: string, on: boolean): <T>(groups: [string, T[]][
         total: list.length,
         folded,
         whole,
-        onFold: (quiet) => (quiet === true || chime(folded ? 'open' : 'fold'), save({ ...kept, folded: flip(kept.folded, name) })),
+        onFold: (quiet) => (quiet === true || chime(folded ? 'open' : 'fold'), foldedNow ? setSearchFolds({ words, folded: flip(foldedNow, name) }) : save({ ...kept, folded: flip(kept.folded, name) })),
         onWhole: (quiet) => (quiet === true || chime('open'), set(count + MORE_STEP)),
         onFewer: () => (chime('fold'), set(ISLAND_FEW)),
         onShow: (at) => save({ ...kept, folded: kept.folded.filter((one) => one !== name), whole: kept.whole.filter((one) => one !== name), more: { ...kept.more, [name]: at < count ? count : ISLAND_FEW + Math.ceil((at + 1 - ISLAND_FEW) / MORE_STEP) * MORE_STEP } })

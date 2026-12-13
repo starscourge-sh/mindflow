@@ -427,7 +427,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   }, [ordered, grouping, view.group, view.sort]) // eslint-disable-line react-hooks/exhaustive-deps
   // Each group folds under its heading, in every density: in the grid, a deck's first card faces and "Show more".
   const island = useIslands('cards', !!grouping && view.islands !== false)
-  const { groups: drawn, islands } = island(groups)
+  const { groups: drawn, islands } = island(groups, query)
   const shown = drawn.flatMap(([, one]) => one)
   const several = usePickMixed(ordered.map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), { here })
   const picked = ordered.filter((card) => several.picked({ type: 'nugget', id: card.id }))
