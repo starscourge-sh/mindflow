@@ -171,18 +171,23 @@ export async function addSection(project: string): Promise<string> {
   // Seen being made and named where it stands: no notice, but ⌘Z takes it back.
   quietly(() => void projects.removeSection(id))
   naming = id
+  fresh.add(id)
   window.dispatchEvent(new CustomEvent('haligtree:section-name', { detail: { id } }))
   return id
 }
 /** The section just made, named in place by whichever heading or column draws it first (it is drawn after it is made). */
 let naming: string | null = null
+/** Sections made and not yet named: their first name is how they are added, said as "Added", never "Renamed" (week-walk, 13 Dec). */
+const fresh = new Set<string>()
 export const takeSectionName = (id: string): boolean => (naming === id ? ((naming = null), true) : false)
 export function renameSection(section: TaskSection, name: string | null): void {
   const next = name?.trim()
+  const made = fresh.delete(section.id)
   if (!next || next === section.name) return
   chime('tap')
   const saved = projects.set(section.id, { name: next })
-  toast(`Renamed the section ${next}`, () => void saved.then(() => projects.set(section.id, { name: section.name })))
+  if (made) toast(`Added the section ${next}`, () => void saved.then(() => projects.removeSection(section.id)))
+  else toast(`Renamed the section ${next}`, () => void saved.then(() => projects.set(section.id, { name: section.name })))
 }
 /** A section a place along among its project's (-1: up or left). */
 export function moveSection(all: TaskSection[], section: TaskSection, by: -1 | 1): void {
