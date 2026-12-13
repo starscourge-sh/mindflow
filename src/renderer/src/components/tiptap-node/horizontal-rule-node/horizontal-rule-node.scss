@@ -16,11 +16,13 @@
     background-color: var(--horizontal-rule-color);
   }
 
+  // About a line's room on each side, its click area included (the owner, 13 Dec: "excessive line margin/padding"):
+  // 2.25em and 0.75rem more on each side put about 48px over and under a 1px line.
   [data-type="horizontalRule"] {
-    margin-top: 2.25em;
-    margin-bottom: 2.25em;
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
+    margin-top: 0.25em;
+    margin-bottom: 0.25em;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
   }
 }
 

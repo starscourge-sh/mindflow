@@ -1690,17 +1690,19 @@ html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
   > p.mf-after-h:where(:not(.mf-under-widget)) {
     margin-top: 0.35em;
   }
+  /* About a line of air over a heading, not two or three (the owner, 13 Dec: "excessive line margin/padding" under a
+     list): its size and weight already mark a new part. In each heading's own em, so a big heading gets a little more. */
   > h1 {
-    margin-top: 1.5em;
+    margin-top: 0.8em;
   }
   > h2 {
-    margin-top: 1.9em;
+    margin-top: 1em;
     margin-bottom: 0.45em;
     padding-bottom: 0.3em;
     border-bottom: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
   }
-  > h3 {
-    margin-top: 1.5em;
+  > :is(h3, h4) {
+    margin-top: 0.9em;
   }
   > :is(h1, h2, h3, h4):first-child {
     margin-top: 0;

@@ -108,6 +108,22 @@ try {
   }, sel)
   check('a bullet line is a line like any other: plain, bullet and plain lines all step down by the same height', steps.length === 4 && steps.every((one) => Math.abs(one - steps[0]) <= 1), JSON.stringify(steps))
 
+  // The owner, 13 Dec: "excessive line margin/padding" between a list, a divider and the heading after them. Typed: a
+  // bullet, "/" Divider, "/" Heading 1. The room between each is about a line, never two or three.
+  await fresh('Maps')
+  await type('- go has several ways to make a map'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await slash('divider'); await wait(300)
+  await slash('heading 1'); await type('Via var and'); await wait(400)
+  const room = await h.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const li = [...ed.querySelectorAll('li')].find((one) => /several ways/.test(one.textContent))?.getBoundingClientRect()
+    const hr = ed.querySelector('hr')?.getBoundingClientRect()
+    const h1 = [...ed.querySelectorAll('h1')].find((one) => /Via var/.test(one.textContent))?.getBoundingClientRect()
+    const line = parseFloat(getComputedStyle(ed.querySelector('p')).lineHeight)
+    return li && hr && h1 ? { line: Math.round(line), aboveRule: Math.round(hr.top - li.bottom), belowRule: Math.round(h1.top - hr.bottom) } : null
+  }, sel)
+  check('a list, a divider, then a heading: about a line of room above and below the divider, never two', !!room && room.aboveRule <= room.line * 1.4 && room.belowRule <= room.line * 1.6, JSON.stringify(room))
+
   // Reader.
   await fresh('From Meditations, book 2.')
   await slash('quote'); await type('You have power over your mind, not outside events.')
