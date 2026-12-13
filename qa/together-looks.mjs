@@ -195,8 +195,20 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await c.size(720, 900); await look('narrow window, everything on')
     await c.size(2000, 1000); await look('wide window, everything on')
     await c.size(...size)
+    const inertBefore = await h.evaluate(() => document.querySelectorAll('[inert]').length)
     await h.keyboard.press('Shift+Meta+Enter'); await wait(1200); await look('quiet room')
+    // In the room only its words and its foot are there: the sidebar, the tabs and the page's bar under it are no
+    // control a key or the pointer can reach (they stayed live under it, 43 of them, 13 Dec gate). Tab from the foot
+    // stays in the room.
+    const roomShut = await h.evaluate(() => {
+      const room = document.querySelector('[data-room]')
+      const live = [...document.querySelectorAll('button, a[href], [role="tab"], input')].filter((one) => !room?.contains(one) && !one.closest('[inert]') && one.checkVisibility({ visibilityProperty: true }) && one.getBoundingClientRect().width > 0)
+      return { room: !!room, live: live.length, first: live.slice(0, 3).map((one) => (one.getAttribute('aria-label') || one.textContent || one.tagName).trim().slice(0, 30)) }
+    })
+    check('quiet room: nothing under it stays a live control', roomShut.room && roomShut.live === 0, JSON.stringify(roomShut))
     await h.keyboard.press('Shift+Meta+Enter'); await wait(1200); await look('quiet room left')
+    const back = await h.evaluate(() => ({ inert: document.querySelectorAll('[inert]').length, shut: document.querySelectorAll('[data-room-shut]').length, tabs: !!document.querySelector('[data-tabs]')?.checkVisibility({ visibilityProperty: true }) }))
+    check('quiet room left: the page under it is whole and live again', back.shut === 0 && back.inert <= inertBefore && back.tabs, JSON.stringify({ ...back, inertBefore }))
 
     // A word, with every look still on: its dictionary entry.
     const word = await h.evaluate(async () => (await window.api.captures.list()).find((one) => one.kind === 'word')?.id ?? null)

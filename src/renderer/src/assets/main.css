@@ -4147,6 +4147,9 @@ html:not([data-light]) {
 /* Leaving, the room fades back into the page before it goes (writing-room.tsx), never a jump. */
 [data-room][data-room-leaving] { animation: mf-room-out 160ms var(--mf-ease) both; pointer-events: none; }
 @keyframes mf-room-out { to { opacity: 0; } }
+/* What the room covers, once it has faded in over it: shut and undrawn (writing-room.tsx), never a live control a Tab
+   or a pointer could find under the room. */
+[data-room-shut] { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { [data-room], [data-room][data-room-leaving] { animation: none; } }
 /* Spoken in the room, the words still being settled read as words, a shade lighter than the ones kept. */
 [data-room] .mf-talk-faint { color: var(--foreground); opacity: 0.55; transition: opacity 200ms var(--mf-ease); }
@@ -4861,7 +4864,9 @@ textarea[data-talking]::selection {
    Quick capture, stickies and a note's window sit on see-through windows, where the card's words showed sharp
    through a frosted menu's fill (quick capture's Block menu over a table, 15 Nov): text over text is never shown, so
    there the fill stays whole. So does it under Reduce Transparency, an imported light theme or
-   a sticky's solid look (data-solid), and in Brutal. */
+   a sticky's solid look (data-solid), and in Brutal.
+   A submenu stays whole too: it lies over its own menu's rows and the words beside them, text over text, and its
+   page showed through it ("Year 1776" through "Turn into" ›, the notes behind "Export" ›, 13 Dec gate). */
 :root {
   --mf-frost-fill: 88%;
   /* Quiet words on frost come half way to the main ink, Apple's vibrancy rule: what shows through the fill takes
@@ -4869,7 +4874,7 @@ textarea[data-talking]::selection {
   --mf-frost-quiet: color-mix(in oklab, var(--muted-foreground) 42%, var(--popover-foreground));
 }
 @media (prefers-reduced-transparency: no-preference) {
-  :root[data-dim='veil']:not([data-solid]):not([data-style='brutal']) :is(.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel, .tiptap-icon-picker):not([data-frost-off]) {
+  :root[data-dim='veil']:not([data-solid]):not([data-style='brutal']) :is(.mf-frost, .tiptap-slash-menu, .tiptap-block-menu, .tiptap-emoji-list, .tiptap-table-menu, .tiptap-image-panel, .tiptap-icon-picker):not([data-frost-off]):not([data-slot$='sub-content']) {
     background-color: color-mix(in oklab, var(--popover) var(--mf-frost-fill), transparent);
     /* How strong, the one frost's own: a surface may ask for less (the room behind the digest, 1.5px), never its own blur. */
     -webkit-backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));

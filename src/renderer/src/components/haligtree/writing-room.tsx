@@ -58,6 +58,8 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
   const close = (): void => {
     if (!on || leaving) return
     chime('fold')
+    // The page under it drawn again before the room fades off it.
+    document.querySelectorAll('[data-room-shut]').forEach((one) => one.removeAttribute('data-room-shut'))
     if (still()) return setOn(false)
     setLeaving(true)
     going.current = window.setTimeout(() => (setOn(false), setLeaving(false)), LEAVE)
@@ -97,9 +99,34 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
     // Each box the room sits in is named (data-room-way), so main.css lets it out of their frames. Asked of the page
     // as `:has([data-room])`, going in made the browser look again at every box in the window.
     const way: Element[] = []
-    for (let up = domOf(editor)?.closest('[data-room]')?.parentElement; up && up !== document.documentElement; up = up.parentElement) (up.setAttribute('data-room-way', ''), way.push(up))
+    const room = domOf(editor)?.closest('[data-room]')
+    for (let up = room?.parentElement; up && up !== document.documentElement; up = up.parentElement) (up.setAttribute('data-room-way', ''), way.push(up))
+    // The room covers the whole window, and what it covers is shut while it is up (inert): the sidebar, the tabs and the
+    // page's own bar stayed live under it, a Tab away from the words and named to VoiceOver, and the window's check read
+    // all of them as covered by the room's foot (43 of them, 13 Dec gate). The notices and a sheet or question asked
+    // from the room stay open: they come over it.
+    const KEEP = '[data-toast-lane], [data-toast], [role="dialog"], [role="alertdialog"], [data-ask]'
+    const shut: HTMLElement[] = []
+    const hush = (el: Element): void => {
+      if (!(el instanceof HTMLElement) || el.inert || el.matches(KEEP) || /^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName)) return
+      if (el.querySelector(KEEP)) return void [...el.children].forEach(hush)
+      el.inert = true
+      shut.push(el)
+    }
+    if (room) for (let at: Element = room; at.parentElement && at !== document.body; at = at.parentElement) for (const one of at.parentElement.children) if (one !== at) hush(one)
+    // And left undrawn once the room has faded in over them (main.css [data-room-shut]): drawn till then, the page
+    // never blinks out under a room still coming in. Leaving, they are drawn again first (close, above).
+    const hide = (event?: Event): void => void ((!event || event.target === room) && shut.forEach((one) => one.setAttribute('data-room-shut', '')))
+    if (still()) hide()
+    else room?.addEventListener('animationend', hide)
     document.documentElement.setAttribute('data-in-room', '')
-    return () => (cancelAnimationFrame(frame), way.forEach((one) => one.removeAttribute('data-room-way')), document.documentElement.removeAttribute('data-in-room'))
+    return () => {
+      cancelAnimationFrame(frame)
+      room?.removeEventListener('animationend', hide)
+      way.forEach((one) => one.removeAttribute('data-room-way'))
+      shut.forEach((one) => ((one.inert = false), one.removeAttribute('data-room-shut')))
+      document.documentElement.removeAttribute('data-in-room')
+    }
   }, [on, editor])
   return { on, way, toggle, open, room: on ? { 'data-room': '', ...(leaving ? { 'data-room-leaving': '' as const } : {}) } : {}, focus }
 }
