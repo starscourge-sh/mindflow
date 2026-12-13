@@ -1783,8 +1783,10 @@
   flex: none;
 }
 
+// The name whole and the hint after it cut, never the other way: "Cards in a row" read "Card…" beside its hint.
 .tiptap-slash-menu-title {
-  flex: 1;
+  flex: 1 0 auto;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1793,7 +1795,10 @@
 }
 
 .tiptap-slash-menu-hint {
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
