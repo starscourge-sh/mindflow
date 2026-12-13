@@ -27,6 +27,7 @@ books
 box-parity
 box-shot-copy
 feed
+keep-walk
 review-walk
 study
 focus-wave
