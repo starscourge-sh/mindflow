@@ -5407,15 +5407,6 @@ aside[data-side-on='window'][data-book-tint] {
    useFitted): its picture is sized by its column's width, not by the words, so alone it stayed full size and ran past
    the card's foot (the 13 Dec walk: the year's journal page). */
 .wrap-card [data-wrap-stage] [data-wrap-drawing='painting'] > span { width: calc(100% * var(--wrap-fit, 1)); }
-/* The crumpled paper under each lead-in (wrap-story.tsx Crumple, lib/crumple.ts): five frames of one sheet, one shown at
-   a time for a quarter second each (CRUMPLE_STEP), stepped, never morphed, as stop motion is. Only their opacity changes,
-   which the compositor does on its own: nothing is drawn again while it plays. With Reduce motion or Motion off, the
-   first frame alone. */
-@keyframes crumple-step { 0% { opacity: 1; } 20%, 100% { opacity: 0; } }
-.wrap-card [data-crumple-frame] { opacity: 0; will-change: opacity; animation: crumple-step 1.25s steps(1, end) infinite; }
-.wrap-card [data-crumple-frame='0'] { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .wrap-card [data-crumple-frame] { animation: none; } }
-:root[data-motion='off'] .wrap-card [data-crumple-frame] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .wrap-card :is([data-wrap-drawing], [data-series-stamp], [data-series-spine], [data-series-turned], [data-series-figure],
     [data-wrap-card-note], [data-wrap-passage], [data-wrap-lines-art], [data-wrap-brief], [data-series-film], [data-series-cassette],

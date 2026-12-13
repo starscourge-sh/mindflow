@@ -180,6 +180,53 @@ const read = () => h.evaluate(() => {
   return { paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
+// Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
+// turning, and a lead-in page of a section's name, where one is drawn) with how visible each is (its opacity times its
+// parents' up to the page). Kept: frames where two layers' words show at once; runs of frames with no words at all
+// between two pages; and the run of whole pages a reader saw, one entry each time a different layer holds the page.
+// Stops when the digest closes, and after at most 20,000 frames.
+const watchTurns = () => h.evaluate(() => {
+  const log = { overlap: [], blank: [], states: [] }
+  window.__wrapTurns = log
+  const seen = (el, area) => { let o = 1; for (let up = el; up && up !== area; up = up.parentElement) o *= Number(getComputedStyle(up).opacity); return o }
+  // A line written on behind a clip shows nothing until the clip opens past a tenth of it.
+  const clipped = (el) => { const m = /inset\(\S+ (\S+)%/.exec(getComputedStyle(el).clipPath); return !!m && Number(m[1]) >= 90 }
+  let blankFrom = null, shownOnce = false, last = '', n = 0
+  const tick = (now) => {
+    const story = document.querySelector('[data-wrap-story]')
+    const area = story?.querySelector('[data-wrap-page-area]')
+    if (!story || n++ > 20000) return
+    if (area) {
+      const layers = []
+      const turning = [...area.querySelectorAll('[data-wrap-turning]')]
+      for (const page of turning.length ? turning : [...area.children]) {
+        const o = seen(page, area)
+        const lead = page.querySelector('[data-wrap-lead-in]')
+        const l = lead ? seen(lead, page) : 0
+        if (lead) {
+          const title = lead.querySelector('p')
+          layers.push({ name: `lead-in "${(title?.textContent ?? '').slice(0, 30)}"`, o: title && !clipped(title) ? o * l : 0 })
+        }
+        if (page.textContent.trim()) layers.push({ name: `page "${(page.querySelector('h2, [data-wrap-quiet-head]')?.textContent ?? page.textContent).trim().slice(0, 30)}"`, o: o * (1 - l) })
+      }
+      const shown = layers.filter((one) => one.o > 0.1)
+      if (shown.length > 1 && log.overlap.length < 12) log.overlap.push(shown.map((one) => `${one.name} ${one.o.toFixed(2)}`).join(' with '))
+      if (!shown.length && shownOnce) blankFrom ??= now
+      if (shown.length) {
+        if (blankFrom !== null && now - blankFrom > 150 && log.blank.length < 12) log.blank.push(Math.round(now - blankFrom))
+        blankFrom = null
+        shownOnce = true
+        const top = layers.reduce((a, b) => (b.o > a.o ? b : a))
+        const state = top.o > 0.5 ? (top.name.startsWith('lead-in') ? top.name : `page ${story.getAttribute('data-wrap-card')}`) : last
+        if (state !== last) (log.states.push(state), last = state)
+      }
+    }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+})
+const turnsSeen = () => h.evaluate(() => window.__wrapTurns ?? null)
+
 const openFrom = async (period) => {
   if (period === 'week') {
     const ticket = h.locator('[data-wrap-open]').first()
@@ -238,6 +285,10 @@ try {
     const foot = await h.locator('[data-wrap-controls]').boundingBox().catch(() => null)
     if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
     await h.keyboard.press('p'); await wait(300)
+    // Held by P, the foot says so in plain words with the key, as the app's other keys are shown: never "Held".
+    const footSays = await h.locator('[data-wrap-foot]').first().innerText().catch(() => '')
+    check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
+    await watchTurns()
     const seen = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
@@ -286,12 +337,12 @@ try {
       return at
     }
     await readPage()
-    // One turn on, framed every 50 ms: the page's name written on alone, then the page coming up under it.
+    // One turn on, framed every 50 ms: the old page's words going, then the new page coming up whole.
     const turnJumps = paintedFrames(h, 90, '[data-wrap-story]')
     await h.keyboard.press('ArrowRight')
     void frames(`${period}-turn`, 3600)
     console.log(`${period} turn jumps:`, JSON.stringify(jumpsIn(await turnJumps).slice(0, 8)))
-    // Then on through every page with →, each read once its name has been written on and its pieces have set down.
+    // Then on through every page with →, each read once its pieces have set down.
     // (Never back with ←: the last page holds the note to write, where ← moves the caret.)
     await wait(3400)
     for (let i = 0; i < 24; i++) {
@@ -300,6 +351,12 @@ try {
       if ((await atNow()) === at) break
     }
     console.log(`${period} pages:`, seen.join(' '))
+    // Every turn of the walk, read from its painted frames (watchTurns).
+    const turns = await turnsSeen()
+    console.log(`${period} pages as seen:`, JSON.stringify(turns?.states))
+    check(`${period}: a turn never shows two pages' words at once (the old page's words gone before the new ones show)`, !!turns && !turns.overlap.length, JSON.stringify(turns?.overlap.slice(0, 4)))
+    check(`${period}: no turn holds an empty page between two pages (over 150 ms with no words)`, !!turns && !turns.blank.length, `blank runs in ms: ${JSON.stringify(turns?.blank)}`)
+    check(`${period}: no page of a section's name alone: the pages seen, cover to the last, are the digest's own pages, one each`, !!turns && turns.states.length === seen.length && !turns.states.some((one) => one.startsWith('lead-in')), `${turns?.states.length} seen for ${seen.length} pages: ${JSON.stringify(turns?.states.slice(0, 8))}`)
     // Read page by page as a person reads them (the 13 Dec walk of every digest found each of these).
     check(`${period}: every page's words stand inside the card, none cut off or over another`, (seen.length > 3 || seen.every((kind) => kind === 'quiet')) && !issues.length, JSON.stringify(issues.slice(0, 6)))
     check(`${period}: no page stops in its top half, an empty band under it`, !empty.filter((one) => !one.startsWith('quiet')).length, JSON.stringify(empty))

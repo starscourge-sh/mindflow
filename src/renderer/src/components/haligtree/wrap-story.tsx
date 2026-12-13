@@ -8,7 +8,6 @@ import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { meets, readCaps, useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
-import { CRUMPLE_STEP, crumpleFrames, crumpleKept } from '@/lib/crumple'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
@@ -23,7 +22,7 @@ import { Orb } from './orb'
 import { finale, WrapMusic } from './wrap-music'
 import { curiousOf } from './wrap-curious'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
-import { refuse, Tip, toast } from './ui'
+import { Kbd, refuse, Tip, toast } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
 import { settle } from './goals-view'
 import { Copy, Download, X } from 'lucide-react'
@@ -81,8 +80,9 @@ import { FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard,
  *   +0.60       one accent                       the date stamp thumps on (the title page)    the light breathes with it
  *   +1.20       rest                             the page's living drawing and the gull's     idle life, after the page has arrived
  *                                                own flight (it keeps flying, page to page)
- *   a turn      the page                         crossfades, old out and new in, 0.22, with   the slider stays put; nothing
- *                                                a 5 px drift the way you are going           builds, nothing clipped
+ *   a turn      the page                         the old page's words go first (0.12, out),   the slider and the paper stay
+ *                                                then the new page comes whole (0.2, in),     put; never two pages' words at
+ *                                                each with a 5 px drift the way you go        once, never a blank sheet between
  *   0.25        at most one accent               the page's hero figure counts up (Days,      most pages have none
  *                                                Figures); the title page's stamp
  *   rest        the gull flies to its place,     then the living drawing comes in             the gull never moves during a turn
@@ -143,16 +143,27 @@ const CLOSE = {
 } as const
 /** The page coming up inside the slider: from 8 px low, never scaled; its fade even (MOVE), so paper over the light never flashes on. */
 const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MOVE } } as const
-const TURN = { fade: 0.22, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 /**
- * Between pages, going on: the page goes, the next one's name rises alone on the paper and holds, then the page comes
- * (the owner, 3 Dec: "all taking its time and leading you to the first/next stat dump"; Wrapped's lead-in line before
- * each reveal). Never going back, never on a quick run of turns, never with Reduce motion.
+ * A turn is a hand-off, never a crossfade (the 13 Dec digest audit: the last page's title lay half faded over the next
+ * page's words): the old page leaves in `out`, quicker than the new one arrives in `in`, and the new one starts only once
+ * the old has gone (mode "wait"). The paper under both never fades, so the gap between them is one or two frames of the
+ * same paper, never a blank page held for a beat. Each page arrives whole: its section's name (the running head and
+ * the margin tab), its words and its drawing come as one, with no stagger; its one accent plays after it lands.
  */
-// Long enough to read, never a flash (the owner, 3 Dec: "the lead ins are basically flashing in and out"): a page name
-// is two to five words; a reader takes about a second to find the line and a quarter second a word, so the name is
-// fully up by 0.9 s and held to 2.3 s, then the page comes up under it over half a second.
-const INTER = 2.8
+const TURN = { out: 0.12, in: 0.2, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
+// No lead-in page between pages any more (the 13 Dec audit, "take the wheel"): eighteen sections each behind a page of
+// their own name on crumpled paper doubled the turns, its name was written on letter by letter ("How the days f"), and
+// it faded off over the page's words. The section's name now arrives on the page itself, as its running head.
+/**
+ * A line in the hand written on, left to right, under a soft-edged mask: a hard clip cut letters in half as it passed,
+ * and a frame caught "the" as " ;" ("But one line rose above ;", the 13 Dec audit). The mask is three times the line's
+ * width, solid for its first third and fading over the next 7%, slid from fully off to fully on.
+ */
+const WRITE = {
+  style: { maskImage: 'linear-gradient(90deg, #000 33%, transparent 40%)', maskSize: '300% 100%', maskRepeat: 'no-repeat' },
+  from: { maskPosition: '100% 0%' },
+  to: { maskPosition: '0% 0%' }
+} as const
 /** How long an accent takes. */
 const ACCENT = 0.6
 /** Seconds after the figures page's accent until the first figure comes in (no envelope first: the owner, 3 Dec). */
@@ -840,8 +851,6 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const ink = PAGES[useSurface()]
   // While the pages are open, the corner's cards wait (main's showNudge), so nothing sits over them.
   useEffect(() => (window.api.wrapReading(true), () => window.api.wrapReading(false)), [])
-  // The crumpled paper is drawn while the arrival plays, so the first lead-in has it from its first frame.
-  useEffect(() => void crumpleFrames().catch(() => undefined), [])
 
   // On a Mac with Apple Intelligence, the title page's one line (how the span went against the last) said again in
   // the story's voice (main/wrap-lines.ts); without it, or when its line fails the check (main hands back the plain
@@ -992,10 +1001,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const shownKind = kinds[at] as Kind | undefined
   const accentKind = shownKind ? ACCENT_OF[shownKind] : undefined
   // When this page's one accent plays, and when the page comes to rest (its living drawing and the gull may move).
-  // The lead-in before a page reached going on (INTER): its accent and its rest wait for it.
-  const inter = !openingNow && turn.dir > 0 && !still() ? INTER : 0
-  const accentAt = openingNow ? OPEN.accent - shift : TURN.accent + inter
-  const restAt = openingNow ? OPEN.rest - shift : (accentKind ? TURN.accent + ACCENT : TURN.rest) + inter
+  // After a turn the new page starts only once the old has gone (TURN.out): its accent and its rest count from there.
+  const turnIn = openingNow || still() ? 0 : TURN.out
+  const accentAt = openingNow ? OPEN.accent - shift : TURN.accent + turnIn
+  const restAt = openingNow ? OPEN.rest - shift : (accentKind ? TURN.accent + ACCENT : TURN.rest) + turnIn
   // The light behind the card takes the new page's wash once the page has come to rest.
   const [litKind, setLitKind] = useState<Kind>('intro')
   useEffect(() => {
@@ -1187,8 +1196,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                     </motion.span>
                   </h2>
                   {/* Written on left to right, as the welcome's "A commonplace book kept by …" is. */}
-                  <motion.p className="m-0 mt-[0.35em] pl-[0.12em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(24px, 2.8vw, 38px)', color: 'rgb(255 255 255 / 0.92)' }}
-                    initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                  <motion.p className="m-0 mt-[0.35em] pl-[0.12em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(24px, 2.8vw, 38px)', color: 'rgb(255 255 255 / 0.92)', ...WRITE.style }}
+                    initial={WRITE.from} animate={WRITE.to}
                     transition={{ delay: gap + (tl.hand ? tl.hand[0] : tl.name[1]), duration: tl.hand ? tl.hand[1] - tl.hand[0] : 1.4, ease: [0.42, 0, 0.58, 1] as const }}>
                     kept by {shelf?.name ?? APP_NAME}
                   </motion.p>
@@ -1224,8 +1233,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                   </motion.p>
                 ))}
                 {/* The promise, as Wrapped's "But one rose above them all": what waits at the end, so the pages are a way there. */}
-                <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)' }}
-                  initial={{ clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                <motion.p className="m-0 mt-[1.1em]" style={{ fontFamily: TYPE.hand, fontSize: 'clamp(22px, 2.6vw, 34px)', color: 'rgb(255 255 255 / 0.92)', ...WRITE.style }}
+                  initial={WRITE.from} animate={WRITE.to}
                   transition={{ delay: promiseAt, duration: 1.1, ease: [0.42, 0, 0.58, 1] as const }}>
                   {facts.book.lines.length ? 'But one line rose above the rest. It waits at the end.' : `Here is what ${facts.name} kept.`}
                 </motion.p>
@@ -1246,22 +1255,20 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         <div data-wrap-page-area className="relative z-[2] min-h-0 flex-1 overflow-hidden" style={{ background: ink.page }}
           // Pressed and held, the page holds still (as a story does under a thumb); let go, it goes on.
           onPointerDown={() => setHeld((was) => ({ ...was, press: true }))} onPointerUp={() => setHeld((was) => ({ ...was, press: false }))} onPointerLeave={() => setHeld((was) => (was.press ? { ...was, press: false } : was))}>
-          {/* A turn is one quiet crossfade: the old page goes as the new one comes, each drifting 5 px the way you are
-              going. Every page is whole when it shows; with Reduce motion it simply replaces the last. */}
+          {/* A turn is a hand-off (TURN): the old page's words go, then the new page comes whole, each drifting 5 px the
+              way you are going; the paper under them stays. With Reduce motion a page simply replaces the last. */}
           <WrapRest.Provider value={restAt}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
               <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
-          {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
+          {play && <AnimatePresence key={turn.run} mode="wait" initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
             {facts && kind && rise && (
-              <motion.div key={at} data-wrap-turning className="absolute inset-0" style={{ background: ink.page }}
+              <motion.div key={at} data-wrap-turning className="absolute inset-0"
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
-                variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift }) }} exit="gone"
-                transition={{ duration: TURN.fade, ease: EASE }}>
-                {/* The lead-in: the page's name alone on the paper, then the page fades up under it as it goes. */}
-                {inter > 0 && <LeadIn label={LABEL[kind]} ink={ink} seconds={inter} />}
+                variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.4, 0, 1, 1] as const } }) }} exit="gone"
+                transition={{ duration: TURN.in, ease: EASE }}>
                 <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
@@ -1295,7 +1302,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
               clock={auto && kinds.length > 1 && at !== last && kinds[at] !== 'next' ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[1rem] min-[1151px]:sr-only`}>›</button>
-            {held.key && at !== last && <span data-wrap-held className="text-[0.7059rem] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Held · P to play</span>}
+            {/* Said as the app's other keys are, a keycap in plain words (the 13 Dec audit: "Held" meant nothing to a newcomer). */}
+            {held.key && at !== last && <span data-wrap-held className="inline-flex items-center gap-[0.35em] text-[0.7059rem] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Paused · <Kbd className="border-current/40 bg-transparent text-current">P</Kbd> to play</span>}
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
               {/* The page kept as a picture: two small marks with their tips. */}
               <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
@@ -1355,7 +1363,7 @@ const launchFrom = (from?: WrapFrom): { x: number; y: number; scale: number; far
 }
 
 /** The page's inks as CSS names, so the drawn pieces (wrap-art.tsx) take the page's own. */
-const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity, '--wp-crumple': ink.crumple } as CSSProperties)
+const vars = (ink: PageInk): CSSProperties => ({ '--wp-page': ink.page, '--wp-ink': ink.ink, '--wp-quiet': ink.quiet, '--wp-rule': ink.rule, '--wp-red': ink.red, '--wp-blend': ink.blend, '--wp-grain': ink.grain, '--wp-grain-blend': ink.grainBlend, '--wp-grain-opacity': ink.grainOpacity } as CSSProperties)
 
 /** "Your November, wrapped", "Your 2026, wrapped", "Your week, wrapped". */
 /** The span as a file name says it: "23 to 29 Nov 2026", "30 Nov to 6 Dec 2026", "November 2026", "2026". */
@@ -1456,55 +1464,12 @@ function Said({ who: speaker, from, className = '' }: { who: string | null; from
  * drawing with its one wash sits in the foot of the first column where the page has room.
  */
 type SheetProps = {
-  head: string; date: string; tab: string
+  head: ReactNode; date: string; tab: string
   a: ReactNode; b?: ReactNode; drawing?: ReactNode; ratio?: string
   /** Squared paper or dotted. */
   grid?: 'quad' | 'dot'
   /** The date stamp is pressed on this many seconds in (the opening only); otherwise it is simply there. */
   thump?: number
-}
-/**
- * The lead-in's paper, crumpled and re-crumpled in stop motion (the owner, 6 Dec, Vox's crumpled paper; lib/crumple.ts):
- * one sheet of our own in five frames, laid in "soft light" so its creases crease the page's own colour, light or dark,
- * under the page's name. Only on the lead-ins (the owner, 6 Dec: "only meant for the lead-in background because lead ins
- * are dry"): the pages themselves keep their plain paper. Comes in with a fade once drawn; goes with the lead-in.
- */
-function Crumple(): React.JSX.Element | null {
-  const [frames, setFrames] = useState(crumpleKept)
-  useEffect(() => {
-    if (frames) return
-    let live = true
-    void crumpleFrames().then((made) => live && setFrames(made), () => undefined)
-    return () => void (live = false)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!frames) return null
-  return (
-    <div aria-hidden data-wrap-crumple className="pointer-events-none absolute inset-0 animate-in fade-in duration-500" style={{ mixBlendMode: 'soft-light', opacity: 'var(--wp-crumple)' as unknown as number }}>
-      {frames.map((src, n) => <div key={n} data-crumple-frame={n} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${src})`, animationDelay: `${-n * CRUMPLE_STEP}s` }} />)}
-    </div>
-  )
-}
-/**
- * The lead-in: the page's name alone on the paper, written on, then the page fades up under it as it goes. The one page
- * on crumpled paper, alive in stop motion; the pages themselves stay still. Once faded it leaves the page, its paper with
- * it, so nothing steps on under a page being read.
- */
-function LeadIn({ label, ink, seconds }: { label: string; ink: PageInk; seconds: number }): React.JSX.Element | null {
-  const [over, setOver] = useState(false)
-  if (over) return null
-  return (
-    <motion.div aria-hidden data-wrap-lead-in className="pointer-events-none absolute inset-0 z-[5] grid place-items-center" style={{ background: ink.page }}
-      initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.5, ease: MOVE, delay: seconds - 0.5 }} onAnimationComplete={() => setOver(true)}>
-      <Crumple />
-      {/* The paper's grain, as every other page of the digest has it (the owner, 6 Dec). */}
-      <div aria-hidden data-wrap-grain-layer className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '160px', mixBlendMode: 'var(--wp-grain-blend)' as 'multiply', opacity: 'calc(var(--wp-grain-opacity) * 0.6)' as unknown as number }} />
-      <motion.p className="relative m-0 text-center" style={{ ...ROLE.big, color: ink.ink, fontSize: 'clamp(30px, 4.4cqi, 58px)', lineHeight: 1.1 }}
-        // Written on, left to right, as the cover's hand is (the owner, 4 Dec: "write animation on lead ins").
-        initial={{ clipPath: 'inset(-20% 100% -20% 0%)' }} animate={{ clipPath: 'inset(-20% 0% -20% 0%)' }} transition={{ duration: 1.1, ease: [0.42, 0, 0.58, 1] as const, delay: 0.2 }}>
-        {label}
-      </motion.p>
-    </motion.div>
-  )
 }
 /**
  * The page's words made to fit its paper: every size on a page is in ems of the paper's own size, so when what a page
@@ -1656,7 +1621,10 @@ const focusRows = (f: Facts): { name: string; said: string }[] => {
 function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** The reader card's drawing (Settings › Your book), for the book on the last page. */ seed: number | undefined; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
   // The title page says the span in its own words below; a running head over it would only say it again.
-  const head = kind === 'intro' ? '' : f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
+  const span = f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
+  // The running head names the section first, in the page's ink, then the span, quieter: the section's name arrives
+  // with its page instead of on a page of its own (the 13 Dec audit).
+  const head = kind === 'intro' ? '' : <><span data-wrap-section style={{ color: 'var(--wp-ink)' }}>{LABEL[kind]}</span> · {span}</>
   // The postmark's day: the span's last, or today while it still runs.
   const date = dayKey() < f.to ? dayKey() : f.to
   const tab = kind === 'intro' ? 'Digest' : kind === 'drafts' && f.period !== 'week' ? 'Weeks' : TAB[kind]
