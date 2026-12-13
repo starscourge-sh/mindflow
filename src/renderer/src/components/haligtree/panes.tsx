@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { AnimatePresence, LayoutGroup, motion, useIsPresent } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 
 import '@/assets/split.css'
-import { byKeys, EASE, growFrom, still } from '@/lib/motion'
+import { byKeys, EASE, EASING, growFrom, still } from '@/lib/motion'
 import { takeLanding } from './split-drop'
 import { chime } from '@/lib/sound'
 import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneWidth } from '@/lib/split'
@@ -165,15 +165,32 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
     chime('tap')
     onSizes(panes.map(() => 1 / panes.length))
   }
+  // Each pane's place as last laid out, kept by its own size watch (PaneFrame): a pane gone, the ones left glide out to
+  // their new room. They are laid out once at their new width and their edge sweeps out to it (a clip), never a width
+  // eased frame by frame, which rewrapped every line on the way.
+  const places = useRef(new Map<string, { left: number; right: number }>())
+  const keys = panes.map((one) => one.key).join(' ')
+  const count = useRef(panes.length)
+  useLayoutEffect(() => {
+    const fewer = panes.length < count.current
+    count.current = panes.length
+    if (!fewer || byKeys() || still()) return
+    for (const pane of box.current?.querySelectorAll<HTMLElement>(':scope > [data-pane]') ?? []) {
+      const was = places.current.get(pane.dataset.pane ?? '')
+      const now = pane.getBoundingClientRect()
+      if (!was || (was.left - now.left < 1 && now.right - was.right < 1)) continue
+      const from = `inset(0px ${Math.max(0, now.right - was.right)}px 0px ${Math.max(0, was.left - now.left)}px)`
+      pane.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px)' }], { duration: 220, easing: EASING })
+    }
+  }, [keys]) // eslint-disable-line react-hooks/exhaustive-deps
   const groupOf = (pane: PaneShown): TabGroup => ({ pane: pane.key, tabs: pane.tabs, active: pane.active, front: pane.key === front })
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={box} data-split-area data-split-scrolls={scrolls ? '' : undefined} className={`relative flex min-h-0 min-w-0 flex-1 ${scrolls ? 'overflow-x-auto overscroll-x-contain' : ''}`}>
-        <AnimatePresence initial={false}>
-          {panes.map((pane, index) => (
-            <PaneFrame key={pane.key} pane={pane} apis={apis} split={split} front={pane.key === front} hidden={turns && pane.key !== front}
+        {panes.map((pane, index) => (
+            <PaneFrame key={pane.key} pane={pane} apis={apis} places={places} split={split} front={pane.key === front} hidden={turns && pane.key !== front}
               least={scrolls} groups={turns && pane.key === front ? panes.map(groupOf) : [groupOf(pane)]} actions={actions}
-              lead={turns || index === 0 ? lead : undefined} title={title} tail={turns || index === panes.length - 1 ? tail : undefined} corner={(turns ? pane.key === front : index === panes.length - 1) ? corner : undefined} edge={turns ? 0 : index === 0 ? -1 : index === panes.length - 1 ? 1 : 0}
+              lead={turns || index === 0 ? lead : undefined} title={title} tail={turns || index === panes.length - 1 ? tail : undefined} corner={(turns ? pane.key === front : index === panes.length - 1) ? corner : undefined}
               share={turns ? 1 : shares[index]} held={!!dragged || turns} onFront={onFront} onWidth={onWidth} divider={!turns && index > 0 ? (
                 <div role="separator" data-pane-divider aria-orientation="vertical" aria-label="Drag to resize, double-click to share equally"
                   onPointerDown={drag(index - 1)} onDoubleClick={even}
@@ -182,7 +199,6 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
                 </div>
               ) : null} />
           ))}
-        </AnimatePresence>
       </div>
     </div>
   )
@@ -192,13 +208,14 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
  * One pane: the page card, which keeps how its page was scrolled for Back,
  * and comes to the front when pointed at, or tabbed into.
  */
-function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, share, edge, divider, onFront, onWidth, lead, tail, title, corner }: {
+function PaneFrame({ pane, apis, places, split, front, hidden, least, groups, actions, share, divider, onFront, onWidth, lead, tail, title, corner }: {
   lead?: ReactNode
   corner?: HTMLElement | null
   title?: ReactNode
   tail?: ReactNode
   pane: PaneShown
   apis: RefObject<Map<string, PaneApi>>
+  places: RefObject<Map<string, { left: number; right: number }>>
   split: boolean
   front: boolean
   hidden: boolean
@@ -210,8 +227,6 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
   share: number
   /** A divider is in the hand, or only one pane is on show. Every share now follows at once, so this no longer changes anything. */
   held: boolean
-  /** Which edge the pane sits at, -1 left, 1 right, 0 between, for it to leave toward. */
-  edge: -1 | 0 | 1
   divider: ReactNode
   onFront: (key: string) => void
   onWidth: (key: string, width: PaneWidth) => void
@@ -379,18 +394,23 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
     }
   }, [pane.at])
   const width = useMemo(() => ({ width: pane.width, set: (next: PaneWidth) => onWidth(pane.key, next) }), [pane.width, pane.key, onWidth])
-  // Closing, the pane simply goes and the panes beside it take the room at
-  // once: a width eased frame by frame rewrapped every line on the way.
-  const present = useIsPresent()
-  const cardWidth = useRef(0)
+  // Closing, the pane goes at once, in the same moment as its tab leaves, and the panes beside it glide out to the room
+  // (SplitPanes). Never held while its page's own parts played their way out: held so (Motion's AnimatePresence waits on
+  // every part with an exit inside), a pane lingered up to 430ms after its last tab was carried away, and the owner saw
+  // the room it had left standing empty beside the pane kept (13 Dec).
+  const frameRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const el = pageRef.current
+    const el = frameRef.current
     if (!el) return
-    const watch = new ResizeObserver(() => present && (cardWidth.current = el.offsetWidth))
-    // The watch tells of its first size once the pane is laid out: read at once, it laid out the pane still mounting.
+    const key = pane.key
+    // Where it stands, read after each layout that changed its size: what the glide starts from when a neighbour goes.
+    const watch = new ResizeObserver(() => {
+      const box = el.getBoundingClientRect()
+      places.current.set(key, { left: box.left, right: box.right })
+    })
     watch.observe(el)
-    return () => watch.disconnect()
-  }, [present])
+    return () => (watch.disconnect(), void places.current.delete(key))
+  }, [pane.key, places])
   // A pane opened by dropping a note beside the page grows out of the card
   // that was carried, from where it was let go: you see where it went.
   // A frame on: the pane opens at no width and takes its share after its first frame (unseen, at no opacity).
@@ -409,31 +429,28 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
       page.style.opacity = ''
     }
   }, [])
-  const kept = present || !cardWidth.current ? undefined : { width: cardWidth.current, minWidth: cardWidth.current }
   return (
     <>
-      {divider && (
-        // The gap before a pane closes with it, so its neighbour slides over rather than jumping 8px at the end.
-        <motion.div className="flex shrink-0 overflow-hidden" initial={false} exit={{ width: 0, opacity: 0, transition: { duration: 0 } }} style={{ width: GAP }}>{divider}</motion.div>
-      )}
+      {divider}
       <motion.div
+        ref={frameRef}
         // Widths change at once, never frame by frame (that rewrapped every
         // pane's words as it went): a new pane only fades in where it lands,
         // and one closed simply goes. By a key, with Motion off or with Reduce
-        // motion, the new one is simply there too.
-        initial={byKeys() || still() ? false : { opacity: 0, flexGrow: 0 }}
-        animate={{ opacity: 1, flexGrow: share }}
-        exit={{ opacity: 0, flexGrow: 0, transition: { duration: 0 } }}
-        transition={{ default: { duration: 0.16, ease: EASE }, flexGrow: { duration: 0 } }}
+        // motion, the new one is simply there too. Its share is its own style,
+        // set as it draws, never left to a frame of Motion's.
+        initial={byKeys() || still() ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.16, ease: EASE }}
         data-pane={pane.key}
         data-pane-front={split && front ? '' : undefined}
         data-pane-back={split && !front ? '' : undefined}
         data-width={split && pane.width ? (pane.width === 'narrow' ? 'page' : pane.width) : undefined}
         onPointerDownCapture={() => !front && onFront(pane.key)}
         onFocusCapture={() => tabbed && !front && onFront(pane.key)}
-        className={`relative min-h-0 min-w-0 flex-col ${hidden ? 'hidden' : 'flex'} ${present ? '' : `pointer-events-none overflow-hidden ${edge > 0 ? 'items-end' : edge < 0 ? 'items-start' : 'items-center'}`}`}
+        className={`relative min-h-0 min-w-0 flex-col ${hidden ? 'hidden' : 'flex'}`}
         // The page's own background, for the pane in front to be raised from.
-        style={{ flexBasis: 0, minWidth: least ? MIN : undefined, '--mf-under': 'var(--background)' } as React.CSSProperties}
+        style={{ flexBasis: 0, flexGrow: share, minWidth: least ? MIN : undefined, '--mf-under': 'var(--background)' } as React.CSSProperties}
       >
         {/* Split, the pane with the keys reads as the surface in front, the way Dia
             shows it: a firmer hairline and a soft shadow, its words at full
@@ -442,7 +459,6 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
             On its own, the page is the card it always was. */}
         <TabRow pane={pane.key} groups={groups} actions={actions} lead={lead} tail={tail} title={title} corner={corner} />
         <div ref={pageRef} data-pane-card
-          style={kept}
           className={`@container/page relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border transition-[opacity,border-color,box-shadow] duration-150 ${
           !split ? '' : `isolate after:pointer-events-none after:absolute after:inset-0 after:z-[2147483647] after:bg-white after:opacity-0 after:transition-opacity after:duration-150 ${front
             // In a dark theme (every theme carries .dark; light ones add data-light) a shadow barely reads, so the key pane's surface is raised a step, as macOS lifts its key window:
@@ -461,8 +477,6 @@ function PaneFrame({ pane, apis, split, front, hidden, least, groups, actions, s
           <PaneFoot />
         </div>
       </motion.div>
-      {/* The leftmost pane leaving takes the gap after it along, as the pane now first lets its own go. */}
-      {!present && edge < 0 && <motion.div aria-hidden className="shrink-0" initial={{ width: GAP }} animate={{ width: 0 }} transition={{ duration: 0 }} />}
     </>
   )
 }

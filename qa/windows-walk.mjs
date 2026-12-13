@@ -10,6 +10,8 @@
 //   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
 //   the note holds what was drawn.
 //   ⌘K "Gallery wall": the book's pictures in frames; Esc. ⌘K "define serendipity": the WordNet sheet's senses; Esc.
+//   ⌘\ splits the main window; the right side's only tab dragged onto the left side's tabs: the split closes at once and
+//   the side left glides out to the whole page, no room left standing empty (the owner, 13 Dec).
 // Everything set up through the screen (tests-set-up-like-a-person); each seam is named where it is used. Each window
 // that is not the main one is pictured into QA_SHOTS (the 2-second frames show only the main window).
 //   qa/run-one.sh out-x windows-walk
@@ -270,6 +272,48 @@ try {
   check('⌘K "define serendipity": the WordNet sheet with its senses', senses.senses > 0 && /serendipity/i.test(senses.said), JSON.stringify(senses))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown(h, '[data-wordnet]')))
+
+  // ── A split, and its right side's only tab carried back to the left ──
+  // The owner (13 Dec): "i moved the last tab that was on the split on the right, now there just an open space there".
+  // ⌘\ splits; the right pane's one tab dragged by the mouse onto the left pane's row of tabs. The split closes and the
+  // pane left glides out to the whole page: nothing empty beside it.
+  await mainUp()
+  await h.keyboard.press('Escape')
+  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.keyboard.press('Meta+Backslash')
+  const panes = () => h.evaluate(() => [...document.querySelectorAll('[data-split-area] [data-pane]')].map((one) => ({ key: one.getAttribute('data-pane'), tabs: [...one.querySelectorAll('[data-tab]')].map((tab) => tab.getAttribute('data-tab')), left: Math.round(one.getBoundingClientRect().left), width: Math.round(one.getBoundingClientRect().width) })))
+  await until(async () => (await panes()).length === 2)
+  const two = await panes()
+  check('⌘\\ splits the page in two, the new side with one tab', two.length === 2 && two[1].tabs.length === 1, JSON.stringify(two))
+  if (two.length === 2) {
+    const grab = await h.locator(`[data-tab="${two[1].tabs[0]}"]`).boundingBox()
+    const onto = await h.locator(`[data-tab-row="${two[0].key}"]`).boundingBox()
+    const from = { x: grab.x + grab.width / 2, y: grab.y + grab.height / 2 }
+    const to = { x: onto.x + onto.width - 20, y: onto.y + onto.height / 2 }
+    await h.mouse.move(from.x, from.y)
+    await h.mouse.down()
+    for (let i = 1; i <= 12; i++) (await h.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12), await wait(40))
+    // Watched on every frame from just before the let-go: a frame where the tab already stands in the left side's row
+    // while the side it left still stands is the room left empty. Before, the side was held until its page's own parts
+    // had played their way out (Motion waits on each one), up to 430ms, and the owner saw that room standing empty.
+    await h.evaluate((left) => {
+      window.__splitFrames = []
+      const look = (n) => {
+        const moved = document.querySelectorAll(`[data-tab-row="${left}"] [data-tab]`).length > 1
+        window.__splitFrames.push(`${moved ? 'm' : '-'}${document.querySelectorAll('[data-split-area] [data-pane]').length}`)
+        if (n > 0) requestAnimationFrame(() => look(n - 1))
+      }
+      look(40)
+    }, two[0].key)
+    await h.mouse.up()
+    await wait(900)
+    const frames = await h.evaluate(() => window.__splitFrames)
+    check('…the moment it is let go, the side it left is gone, never standing empty beside the tab it gave up', frames.some((one) => one === 'm1') && !frames.includes('m2'), frames.join(' '))
+    const area = await h.evaluate(() => { const one = document.querySelector('[data-split-area]').getBoundingClientRect(); return { left: Math.round(one.left), width: Math.round(one.width) } })
+    const one = await panes()
+    check('…its only tab dragged onto the left side\'s tabs: one pane, as wide as the page, nothing empty beside it',
+      one.length === 1 && one[0].tabs.length === 2 && Math.abs(one[0].left - area.left) <= 1 && Math.abs(one[0].width - area.width) <= 1, JSON.stringify({ area, one }))
+  }
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
 } catch (error) {
