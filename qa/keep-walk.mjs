@@ -64,6 +64,33 @@ const display = async (name) => {
   await h.keyboard.press('Escape'); await wait(400)
   return there
 }
+// At a list's end, nothing on the page is under the floating "New": the list keeps room at its foot for it (main.css
+// --mf-new-room). Scrolled there by the wheel, as a person does; a word is under New when its line box meets New's.
+const footClear = async (name) => {
+  const box = await h.locator('[data-pane-front] [data-page], [data-page]').first().boundingBox()
+  if (!box) return check(`${name}: the page is there to scroll`, false, await said())
+  await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  // One flick of the wheel to the end, as a person throws a long list to its foot.
+  await h.mouse.wheel(0, 40000)
+  await wait(2200)
+  const under = await h.evaluate(() => {
+    const fab = document.querySelector('div[data-new-float]:not(:root)')?.getBoundingClientRect()
+    if (!fab || !fab.width) return null
+    const hits = []
+    const all = document.createTreeWalker(document.querySelector('[role="main"]') ?? document.body, NodeFilter.SHOW_TEXT)
+    for (let node = all.nextNode(); node; node = all.nextNode()) {
+      const el = node.parentElement
+      if (!node.textContent.trim() || !el || el.closest('[data-new-float], [data-floating], [data-float-switch], [data-toast], [role="dialog"], [role="menu"]')) continue
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const range = document.createRange(); range.selectNodeContents(node)
+      if ([...range.getClientRects()].some((one) => one.width && one.right > fab.left + 2 && one.left < fab.right - 2 && one.bottom > fab.top + 2 && one.top < fab.bottom - 2)) hits.push(node.textContent.trim().slice(0, 40))
+    }
+    return hits
+  })
+  check(`${name}: at the list's end nothing is under "New"`, Array.isArray(under) && under.length === 0, JSON.stringify(under))
+  for (let i = 0; i < 10; i++) { await h.mouse.wheel(0, -2500); await wait(60) }
+  await wait(500)
+}
 // A row's right-click, then "Open in…" › the way asked for (row-menu.tsx folds every other way to open in there).
 const openIn = async (row, label) => {
   await row.click({ button: 'right' }); await wait(500)
@@ -115,19 +142,38 @@ try {
       return tops.length > 1 && new Set(tops).size === tops.length
     })
     check('List puts it back to one row each', back)
+    await footClear('Inbox')
     reached.add('inbox:tiles')
   })
 
   // ---------- 4. Tidy and Decide ----------
   await chapter('Tidy and Decide', async () => {
-    for (const [words, label, aria] of [['Tidy captures', 'Tidy captures', 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
+    // The Inbox's "Today's tidy" line and ⌘K's tidy walk different sets: each says what it counts, and the pass agrees.
+    // ("Today's tidy: 2 captures" sat over a ⌘K "Tidy captures" that opened 20, with nothing to say why, 13 Dec.)
+    await side('Inbox')
+    const line = h.locator('[data-inbox-line="old"]').first()
+    if (await line.count()) {
+      const n = Number(((await line.innerText()).match(/(\d+)\s+capture/) ?? [])[1] ?? NaN)
+      await line.locator('button', { hasText: /^Tidy them/ }).first().click()
+      await waitFor(async () => (await anyDialog()).includes('Tidy'), 4000)
+      const progress = await h.locator('[data-pass-progress]').innerText().catch(() => '')
+      check('"Today\'s tidy" opens as many as its line says, and the pass says they were picked for today', Number((progress.match(/of\s*(\d+)/) ?? [])[1]) === n && /picked for today/.test(progress), `line ${n}, pass "${progress}"`)
+      await h.keyboard.press('Escape'); await wait(700)
+    }
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Tidy', { delay: 20 }); await wait(900)
+    const tidyRow = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).find((one) => /^\s*Tidy\b.*captures/.test(one)) ?? ''
+    await h.keyboard.press('Escape'); await wait(400)
+    check('⌘K\'s tidy says which captures it walks (this week\'s), not one more "Tidy captures"', /week/i.test(tidyRow), tidyRow.replace(/\s+/g, ' '))
+    for (const [words, label, aria] of [['Tidy', /^Tidy\b.*captures/, 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
       const found = await cmdk(words, label)
       check(`⌘K has "${label}"`, found)
       if (!found) continue
       const up = await waitFor(async () => (await anyDialog()).includes(aria), 4000)
-      if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-sonner-toast]').count()) > 0, await said()); continue }
+      if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-toast]').count()) > 0, await said()); continue }
       const progress = await h.locator('[data-pass-progress]').innerText().catch(() => '')
       const m = progress.match(/^(\d+)\s*of\s*(\d+)/)
+      if (aria === 'Tidy') check('⌘K\'s tidy pass says its captures are from this week', /from this week/.test(progress), progress)
       check(`${aria}: it says where you are, "1 of N"`, !!m && m[1] === '1' && Number(m[2]) >= 1, progress)
       if (m && Number(m[2]) > 1) {
         await h.keyboard.press(aria === 'Tidy' ? 'Enter' : 'ArrowRight'); await wait(700)
@@ -205,6 +251,13 @@ try {
     await keys('g', 'w')
     check('G W opens the Feed', (await page()) === 'feed', await said())
     await tab('feed', 'notes')
+    // The day's count holds still while nothing changes: the cards the Feed makes from your notes while open come in one
+    // at a time, and the line climbed "26 posts", 27, 28 as they landed (13 Dec).
+    const posts1 = await h.locator('[data-feed-holds]').first().innerText().catch(() => '')
+    await wait(10000)
+    const posts2 = await h.locator('[data-feed-holds]').first().innerText().catch(() => '')
+    check('the Feed\'s "N posts" stays the same while you only look', !!posts1 && posts1 === posts2, `"${posts1}" then "${posts2}"`)
+    await footClear('Feed')
     // Like one post in Notes, so Liked has it.
     const like = h.locator('[data-feed-post] [data-feed-reaction="like"]').first()
     await like.scrollIntoViewIfNeeded().catch(() => {})
@@ -220,6 +273,7 @@ try {
       check('a page in Reading opens to read', (await h.locator('[data-reading-actions]').count()) > 0 || (await anyDialog()).length > 0, await said())
       await h.keyboard.press('Escape'); await wait(700)
     }
+    await footClear('Feed › Reading')
     reached.add('feed:reading')
     await tab('feed', 'liked')
     check('Feed › Liked is on', await chipOn('feed', 'liked'))
@@ -235,6 +289,7 @@ try {
   await chapter('Questions tabs', async () => {
     await keys('g', 'h')
     check('G H opens Questions', (await page()) === 'questions', await said())
+    await footClear('Questions')
     for (const [value, label] of [['answered', 'Answered'], ['looked', 'Looked up'], ['words', 'Words']]) {
       await tab('questions', value)
       check(`Questions › ${label} is on`, await chipOn('questions', value), await said())
@@ -254,6 +309,7 @@ try {
   await chapter('Gems and Sources as grids', async () => {
     await side('Gems')
     const listed = await count()
+    await footClear('Gems')
     check('Display offers "Grid" for Gems', await display('Grid'))
     const grid = await h.evaluate(() => {
       const tops = [...document.querySelectorAll('[data-page="nuggets"] [data-id]')].filter((el) => el.getClientRects().length).slice(0, 8).map((el) => Math.round(el.getBoundingClientRect().top))
@@ -275,6 +331,7 @@ try {
     check('Sources › Grid shows each person as a face, several to a row', sgrid.across, JSON.stringify(sgrid))
     check('Sources\' count is the same as a grid', (await count()) === sourceCount, `${await count()} vs ${sourceCount}`)
     await display('List')
+    await footClear('Sources › Grid')
     reached.add('sources:grid')
   })
 
@@ -319,6 +376,14 @@ try {
     check("⌘K \"What's new\" opens it", found && (await page()) === 'whatsnew', await said())
     const releases = await h.locator('[data-release-page]').count()
     check("What's new lists the releases, each dated", releases > 0 && (await h.locator('[data-release-page][data-day]').count()) === releases, releases)
+    // No line under a release's title that only says its first headings again, joined (with their capitals mid-line).
+    const echo = await h.evaluate(() => {
+      const page = document.querySelector('[data-release-page]')
+      if (!page) return null
+      const heads = [...page.querySelectorAll('[data-news] > p:first-child')].map((one) => one.textContent.trim())
+      return [...page.querySelectorAll('p')].filter((one) => !one.closest('[data-news]')).map((one) => one.textContent.trim()).find((text) => heads.filter((head) => head && text.includes(head)).length >= 2) ?? ''
+    })
+    check("What's new: no line under the title repeats the headings below it", echo === '', echo)
     const months = h.locator('[data-month]:not([disabled])')
     if ((await months.count()) > 1) {
       await months.nth(1).click(); await wait(900)
@@ -354,6 +419,9 @@ try {
     // was plain there, and in the row's hover title, 13 Dec).
     const secret = await h.evaluate((id) => window.api.captures.list().then((all) => !!all.find((one) => one.id === id)?.private), note.id)
     if (secret) {
+      // Its folder unfolded in the sidebar first, by a plain click on its row, as a person opens it to look.
+      const fold = h.locator(`aside [data-side-folder="${folder.id}"]`).first()
+      if ((await fold.getAttribute('aria-expanded').catch(() => null)) === 'false') { await fold.click(); await wait(800) }
       const row = h.locator(`aside [data-side-thing="${note.id}"]`).first()
       await row.waitFor({ timeout: 4000 }).catch(() => {})
       check('a private note in a folder is blurred in the sidebar, its name not in a hover title', (await row.count()) === 1 && (await row.getAttribute('data-private')) !== null && !(await row.getAttribute('title')), `${await row.count()} rows, private=${await row.getAttribute('data-private').catch(() => 'none')}`)
@@ -400,6 +468,12 @@ try {
     const pictures = Number((await h.locator('[data-media-kinds] button', { hasText: /^Pictures/ }).first().innerText()).replace(/[^0-9]/g, '')) || null
     check('Display offers "Table" for Files', await display('Table'))
     const tableRows = await h.locator('[data-page="media"] [data-table-row]').count()
+    // Sort by: two orders named so a person can tell them apart ("Newest" beside a bare "Recent" did not say how, 13 Dec).
+    await h.keyboard.press('f'); await wait(700)
+    const sortWords = (await h.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').filter({ hasText: 'Sort' }).last().innerText().catch(() => '')).split('\n').map((one) => one.trim())
+    await h.keyboard.press('Escape'); await wait(400)
+    check('Files\' Sort by never offers "Newest" beside a bare "Recent"', sortWords.includes('Newest') && !sortWords.includes('Recent'), sortWords.slice(0, 12).join(' | '))
+    await footClear('Files › Table')
     check('Files › Table lists the files as rows', tableRows > 0, await said())
     check('the Table holds as many as the tab says', pictures === null || tableRows === pictures || (await count()) === pictures, `${tableRows} rows, ${await count()} counted, chip ${pictures}`)
     await h.keyboard.press('Escape'); await wait(300)
@@ -416,11 +490,9 @@ try {
     await cmdk(String(title).split(/[:(]/)[0].trim().slice(0, 30))
     const up = await waitFor(async () => (await page()) === 'pdf', 6000)
     check('⌘K and the book\'s name opens it in the reader', up, await said())
-    const words = await waitFor(() => h.evaluate(() => {
-      const frames = [...document.querySelectorAll('[data-page="pdf"] iframe')]
-      const inFrame = frames.some((one) => { try { return (one.contentDocument?.body?.innerText ?? '').trim().length > 100 } catch { return false } })
-      return inFrame || (document.querySelector('[data-page="pdf"]')?.textContent ?? '').length > 400
-    }), 10000)
+    // The book's words are drawn inside the reader's own closed frame (foliate-view), out of a probe's reach: what shows
+    // they are there is the reader ready, its page counted from the words, and the time left in the chapter said.
+    const words = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-epub-reader][data-ready] [data-epub-page]') && /min left/.test(document.querySelector('[data-epub-reader]')?.textContent ?? '')), 10000)
     check('the EPUB shows its words', words, await said())
     reached.add('epub')
   })
@@ -434,6 +506,8 @@ try {
     check('it opens "Open anything here" in the pane', up, await said())
     // Asked for over a page, Esc goes back to it: the foot says so too, never "close the tab" under a lead saying "goes back".
     const words = await h.locator('[data-pane-picker]').innerText().catch(() => '')
+    const tabName = await h.evaluate(() => [...document.querySelectorAll('[data-tab][data-tab-on]')].map((one) => one.getAttribute('data-drag-title') ?? '').join(' | '))
+    check('its tab is named as its page, "Open anything here", never "New tab"', /Open anything here/.test(tabName) && !/New tab/.test(tabName), tabName)
     check('over a page, the lead and the foot both say Esc goes back', /esc\s+goes back/i.test(words) && /go back/i.test(words) && !/close the tab/i.test(words), words.replace(/\s+/g, ' ').slice(-160))
     await h.keyboard.type('Gems', { delay: 30 }); await wait(900)
     await h.keyboard.press('Enter'); await wait(1400)
@@ -450,7 +524,9 @@ try {
     await chip.dblclick(); await wait(900)
     check('Gems\' "Quote" chip double-clicked is back off, every gem listed', (await count()) === before && (await chip.getAttribute('aria-pressed')) !== 'true', `${await count()} vs ${before}`)
     await h.keyboard.press('f'); await wait(500)
-    await h.mouse.click(700, 500); await wait(600)
+    // Outside it, on the empty left of the page's top line, not on a row (a row clicked opens its gem beside the list).
+    const top = await h.locator('[data-page="nuggets"]').first().boundingBox()
+    await h.mouse.click((top?.x ?? 300) + 40, (top?.y ?? 40) + 14); await wait(600)
     check('a click outside Display closes it', !(await h.locator('[data-slot="popover-content"]').isVisible().catch(() => false)))
     await h.keyboard.press('Meta+z'); await wait(900)
     check('⌘Z with nothing to undo leaves Gems as it was', (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
@@ -459,7 +535,7 @@ try {
     if (liked) {
       await h.locator('[data-liked-row] [data-feed-reaction="like"]').first().click(); await wait(900)
       check('unliking takes it out of Liked', (await h.locator('[data-liked-row]').count()) === liked - 1)
-      const undo = h.locator('[data-sonner-toast] button', { hasText: 'Undo' }).first()
+      const undo = h.locator('[data-toast] button', { hasText: /^Undo/ }).first()
       if (await undo.count()) { await undo.click(); await wait(900) }
       check('Undo puts it back', (await h.locator('[data-liked-row]').count()) === liked)
     }
