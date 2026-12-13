@@ -39,8 +39,10 @@ export const useSessionsSpan = (from: number, to: number): SpanSession[] =>
  * still ahead of it); ended, a plain faint block. Right-click opens it or,
  * while it runs, ends it early.
  */
+// Soft stripes, the words over them in full ink and a step bolder: at 34% against 10% the stripes' dark bands ran through
+// the block's second line ("Focus session · 14:10 to 14:11 · Now") and it read faint (13 Dec frames).
 const STRIPES: CSSProperties = {
-  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--tt-brand-color-400) 34%, var(--background)) 0 5px, color-mix(in oklab, var(--tt-brand-color-400) 10%, var(--background)) 5px 10px)'
+  backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in oklab, var(--tt-brand-color-400) 20%, var(--background)) 0 5px, color-mix(in oklab, var(--tt-brand-color-400) 8%, var(--background)) 5px 10px)'
 }
 const FAINT: CSSProperties = { background: 'color-mix(in oklab, var(--tt-brand-color-400) 9%, var(--background))' }
 
@@ -78,7 +80,7 @@ export function SessionRow({ one, now }: { one: SpanSession; now: number }): Rea
           {/* Full ink over the stripes: anything fainter falls under 4.5:1 on Paper's. A soft halo of the page's own
               colour lifts the words off the stripes without a box behind them. */}
           <span data-session-name className={`block truncate text-[0.9375rem] font-semibold ${running ? 'text-foreground [text-shadow:0_0_2px_var(--background),0_0_8px_var(--background)]' : 'text-(--mf-muted-strong)'}`}>{one.title || 'Focus'}</span>
-          <span data-session-when className={`mt-0.5 block truncate text-sm text-foreground tabular-nums ${running ? '[text-shadow:0_0_2px_var(--background),0_0_8px_var(--background)]' : ''}`}>Focus session · {standing(one, end, now)}</span>
+          <span data-session-when className={`mt-0.5 block truncate text-sm text-foreground tabular-nums ${running ? 'font-medium [text-shadow:0_0_2px_var(--background),0_0_2px_var(--background),0_0_8px_var(--background)]' : ''}`}>Focus session · {standing(one, end, now)}</span>
         </button>
         {/* Kept going past its time: the minutes after, dashed, until counted or left out. */}
         <OverDraft session={one} className="mt-1" />
