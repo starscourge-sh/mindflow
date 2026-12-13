@@ -154,6 +154,22 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
 
   // The note's "…" menu: its rows read, then the one named run by the pointer.
   const MORE = '[data-open] [data-note-head] [aria-label="More"]'
+  // The notice a row of "…" leaves stands at the foot, over the thought bar if it must, never on the note's own lines:
+  // stepped up over the thought bar, "Archived: only in Archive now" lay on its "Write the essay" line (13 Dec frames).
+  const noticeOnWords = () => h.evaluate(() => {
+        const toast = [...document.querySelectorAll('[data-toast]')].find((one) => one.getBoundingClientRect().width)
+        if (!toast) return ['no notice']
+        const at = toast.getBoundingClientRect()
+        const foot = [...document.querySelectorAll('[data-composer], [data-float-switch]')].map((one) => one.getBoundingClientRect())
+        const hits = new Set()
+        for (let y = at.top + 6; y <= at.bottom - 6; y += 8) for (let n = 0; n <= 10; n++) {
+          const x = at.left + 8 + ((at.width - 16) * n) / 10
+          if (foot.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) continue
+          const top = document.elementsFromPoint(x, y).find((one) => !toast.contains(one) && !one.contains(toast))
+          if (top && [...top.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim())) hits.add(top.textContent.trim().slice(0, 30))
+        }
+        return [...hits]
+      })
   const openMore = async () => { await h.locator(MORE).last().click(); await h.locator('[role="menu"][data-state="open"]').first().waitFor({ timeout: 4000 }); await frame() }
   const menuRows = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"][data-state="open"] [data-menu-line], [role="menu"][data-state="open"] [role^="menuitem"]')]
     .map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean))
@@ -433,6 +449,11 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
           continue
         }
         await step(`"…" › “${name}”${ASKS[name] ? ASKS[name].said : ''}`, ASKS[name] ? asked(null, name) : viaMore([name]))
+        if (name === 'Archive') {
+          await wait(600)
+          const onWords = await noticeOnWords()
+          check('“Archive” from "…": its notice stands clear of the note\'s own lines, over the thought bar if it must', onWords.length === 0, JSON.stringify(onWords))
+        }
       }
       await keptAll('the "…" menu')
       // "Open over the page": the note in a sheet over the page, and the "…" menu it was chosen from gone, not left open behind it.
@@ -582,23 +603,6 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       await h.locator('[role="menu"][data-state="open"] [data-menu-line="Move to the Bin"]').last().click(); await wait(700)
       const gone = (await v('item', noteId))?.binnedAt
       await h.getByRole('button', { name: 'Undo' }).first().click(); await wait(900)
-      // The notice that says so stands at the foot, over the thought bar if it must, never on the note's own lines: stepped
-      // up over the thought bar, "Archived: only in Archive now" lay on its "Write the essay" line (13 Dec frames).
-      const onWords = await h.evaluate(() => {
-        const toast = [...document.querySelectorAll('[data-toast]')].find((one) => one.getBoundingClientRect().width)
-        if (!toast) return ['no notice']
-        const at = toast.getBoundingClientRect()
-        const foot = [...document.querySelectorAll('[data-composer], [data-float-switch]')].map((one) => one.getBoundingClientRect())
-        const hits = new Set()
-        for (let y = at.top + 6; y <= at.bottom - 6; y += 8) for (let n = 0; n <= 10; n++) {
-          const x = at.left + 8 + ((at.width - 16) * n) / 10
-          if (foot.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) continue
-          const top = document.elementsFromPoint(x, y).find((one) => !toast.contains(one) && !one.contains(toast))
-          if (top && [...top.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim())) hits.add(top.textContent.trim().slice(0, 30))
-        }
-        return [...hits]
-      })
-      check('the notice stands clear of the note\'s own lines, over the thought bar if it must', onWords.length === 0, JSON.stringify(onWords))
       const back = await v('item', noteId)
       check('“Move to the Bin” takes the note out, and its Undo brings it back', !!gone && !back?.binnedAt, JSON.stringify({ gone, back: back?.binnedAt }))
       await openIt(noteId, 'The last line')
