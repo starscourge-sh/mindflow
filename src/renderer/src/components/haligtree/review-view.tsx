@@ -211,6 +211,13 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // Nothing has a question to be tested on yet: an example card shows what Review does with one.
   const ideas = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'])
   const card = queue?.[at]
+  // One count of what is due, the one the sidebar and Home show: a card that came due after the sitting was taken
+  // (missed a few minutes ago and back now, or brought sooner) is taken up again, never "Done for today" over it.
+  const dueNow = useLive(haligtree.dueCount, null as number | null, [], ['item'])
+  const ended = !!queue && !card && !round && !learning && !slipping && !tag
+  useEffect(() => {
+    if (ended && dueNow) void takeQueue().then((cards) => void (cards.length && fresh(cards, null)))
+  }, [ended, dueNow]) // eslint-disable-line react-hooks/exhaustive-deps
   // Exams ahead, nearest first, each with how ready it is.
   const exams = useLive(haligtree.exams, [] as Exam[])
   // What the line over the card, the shelf under it and the ending are drawn from, read here too (each read is

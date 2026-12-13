@@ -1,4 +1,5 @@
 import { nameIfLong } from './long-names'
+import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
 import { chipLabel } from './cite-ids'
@@ -1185,8 +1186,11 @@ const landed = (due: Date, load: DayLoad): Date => {
  * the grade sets another. `load` is shared by a whole queue's cards, so the days are read once.
  */
 const preview = (state: string | null, cap: (due: Date) => Date = (due) => due, retention?: number | null, load: DayLoad = dueLoad()): Record<number, string> => {
-  const record = scheduler(retention).repeat(cardOf(state), new Date())
-  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(landed(record[grade as Grade].card.due, load)).toISOString()]))
+  const at = new Date()
+  const record = scheduler(retention).repeat(cardOf(state), at)
+  // Each grade later than the one under it (grade-days.ts): Good and Easy never both "in 24 hours".
+  const days = gradesInOrder(Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, landed(record[grade as Grade].card.due, load)])), at)
+  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(days[grade]).toISOString()]))
 }
 
 // --- tasks ----------------------------------------------------------------
@@ -3976,6 +3980,8 @@ export function registerHaligtree(): void {
       const key = local(row.at < today ? today : row.at)
       if (row.at >= start || row.at < today) days[key] = (days[key] ?? 0) + 1
     }
+    // Today is the one count of what is due, as the sidebar, Home and Review say it.
+    if (start === today) { const n = reviewCount(); if (n) days[local(today)] = n; else delete days[local(today)] }
     return days
   })
   // --- study stats: reviews a day, how often you remembered, what falls due, and a year of review days
@@ -3999,6 +4005,8 @@ export function registerHaligtree(): void {
     const due = Array.from({ length: 14 }, () => 0)
     for (const row of db.prepare(`select due_at as at from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and suspended = 0 and archived_at is null and binned_at is null and superseded_by is null and due_at is not null and due_at < ?`).all(day(14)) as { at: string }[])
       due[Math.max(0, Math.floor((Date.parse(row.at) - startOfDay(0)) / 86400000))] += 1
+    // Today is the one count of what is due, the one the sidebar, Home and Review show: new cards and the day's limits in.
+    due[0] = reviewCount()
     // Known: remembered at least once across a gap of 15 days or more, the
     // only proof a card has moved past short-term memory. Of every card.
     const known = (db.prepare(`select count(distinct item_id) n from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
