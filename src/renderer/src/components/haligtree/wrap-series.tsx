@@ -4,6 +4,7 @@ import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { barsOf, issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs, num, plural } from '../../../../main/dates'
+import { barCount, hourName, hourTicks, tickAlign } from '@/lib/hour-chart'
 import { TYPE } from './wrap-look'
 import { Avatar } from './avatar'
 import { RollText } from './wrap-art'
@@ -842,7 +843,9 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
   // a picture of yours showing it under its date. Nothing tilted, lifted or tallied; days to come faint.
   const rule = 'color-mix(in srgb, var(--wp-ink) 18%, transparent)'
   return (
-    <div data-series-calendar className="my-auto">
+    // Hung from the top of its column, level with the page's figure beside it, not floated to the middle: centred, a
+    // week's one row sat low on the right with the page's top half bare (the owner, 13 Dec).
+    <div data-series-calendar>
       <div className="grid grid-cols-7">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
       </div>
@@ -860,7 +863,7 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
               <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
               {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
                   things kept that day, on every day written, a picture's day too. */}
-              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }}>{n} kept</span>}
+              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)} kept</span>}
             </motion.span>
           )
         })}
@@ -907,23 +910,24 @@ export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; a
   // A bar an hour, its count over it, read without the words above (the owner, 13 Dec: "unless i read the text above,
   // ive never quite understand this graph"): the grey filler dots read as texture, and the lit ones were scaled, so 8
   // things showed as 6 dots. Now each bar's height is its share of the busiest hour and its own figure says how many.
+  // No caption of its own: the card's one small-caps line over it says what the bars are (two stacked lines said it
+  // twice). Counts and axis names are cut to a bar's width (lib/hour-chart.ts): "1.2k", never "1,234" over three bars,
+  // and a sixth hour gives way to the busiest beside it, never "Midnight" printed over "1 am".
   const most = Math.max(1, ...hours)
-  const label = (h: number): string => (h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? `${h} am` : `${h - 12} pm`)
   return (
     <div data-series-dots>
-      <p className="m-0 mb-[0.5em]" style={caps('max(0.6em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.1em' })}>Things caught, each hour of the day</p>
       <div className="grid h-[6em] items-end gap-x-[0.2em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
         {hours.map((n, h) => (
-          <span key={h} data-hour={h} className="flex h-full flex-col items-center justify-end gap-[0.2em]">
-            {n > 0 && <span className="tabular-nums leading-none" style={{ fontSize: 'max(0.6em, var(--wp-floor, 0px))', color: h === hour ? MONO.lit : MONO.grey }}>{n}</span>}
+          <span key={h} data-hour={h} className="flex h-full min-w-0 flex-col items-center justify-end gap-[0.2em]">
+            {n > 0 && <span data-hour-n title={num(n)} className="tabular-nums leading-none whitespace-nowrap" style={{ fontSize: 'max(0.6em, var(--wp-floor, 0px))', color: h === hour ? MONO.lit : MONO.grey }}>{barCount(n)}</span>}
             <motion.span className="w-full max-w-[0.7em] origin-bottom rounded-[2px]" style={{ height: n ? `${Math.max(6, (n / most) * 78)}%` : '1px', background: n ? (h === hour ? MONO.lit : MONO.ink) : MONO.dim }}
               initial={at !== undefined && !still() ? { scaleY: 0 } : false} animate={{ scaleY: 1 }}
               transition={{ duration: 0.35, ease: EASE, delay: (at ?? 0) + h * 0.025 }} />
           </span>
         ))}
       </div>
-      <div className="mt-[0.4em] grid border-t pt-[0.4em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', ...caps('max(0.55em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.06em' }), borderColor: MONO.dim }}>
-        {hours.map((_, h) => <span key={h} className="whitespace-nowrap text-center" style={{ gridColumn: `${h + 1}`, visibility: h % 6 === 0 || h === hour ? 'visible' : 'hidden', color: h === hour ? MONO.lit : undefined }}>{h % 6 === 0 || h === hour ? label(h) : '.'}</span>)}
+      <div data-hour-axis className="mt-[0.4em] grid border-t pt-[0.4em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', ...caps('max(0.55em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.06em' }), borderColor: MONO.dim }}>
+        {hourTicks(hour).map((h) => <span key={h} data-hour-tick={h} className="whitespace-nowrap" style={{ gridColumn: `${h + 1}`, gridRow: 1, justifySelf: tickAlign(h), color: h === hour ? MONO.lit : undefined }}>{hourName(h)}</span>)}
       </div>
     </div>
   )
@@ -954,7 +958,8 @@ export function HabitDots({ habits, from, to, of, at }: { habits: { name: string
               <span className="min-w-0 truncate text-[0.95em]" style={{ color: MONO.ink, fontFamily: TYPE.serif }}>{habit.name}</span>
               <span className="shrink-0 tabular-nums" style={caps('0.62em', { color: MONO.grey })}>{num(habit.days.length)} of {num(of)} days</span>
             </div>
-            <div className="grid gap-[0.16em]" style={{ gridTemplateColumns: `repeat(${Math.min(cells, 31)}, minmax(0, 1fr))` }}>
+            {/* A year's weeks on one line, as a month's days are: at 31 to a row its 53 weeks broke over two rows that read as two habits. */}
+            <div className="grid gap-[0.16em]" style={{ gridTemplateColumns: `repeat(${weeks ? cells : Math.min(cells, 31)}, minmax(0, 1fr))` }}>
               {fill.map((n, i) => (
                 <motion.span key={i} className="aspect-square w-full max-w-[0.55em] rounded-full" style={{ background: n ? (weeks ? `color-mix(in srgb, var(--wp-ink) ${Math.round(30 + 70 * n)}%, transparent)` : MONO.ink) : MONO.dim }}
                   initial={n && at !== undefined && !still() ? { opacity: 0.25 } : false} animate={{ opacity: 1 }}

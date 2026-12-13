@@ -226,6 +226,36 @@ const watchTurns = () => h.evaluate(() => {
   requestAnimationFrame(tick)
 })
 const turnsSeen = () => h.evaluate(() => window.__wrapTurns ?? null)
+// The hours chart as a newcomer reads it (the owner, 13 Dec: "unless i read the text above, ive never quite understand
+// this graph"): one small-caps line over it, not two saying the same; every bar with things in it carries its count
+// inside its own bar's width; the axis names stand apart and inside the chart.
+const hoursChart = () => h.evaluate(() => {
+  const box = document.querySelector('[data-wrap-room] [data-wrap-hours]')
+  const dots = box?.querySelector('[data-series-dots]')
+  if (!box || !dots) return null
+  const lines = [...box.querySelectorAll('p')].filter((p) => getComputedStyle(p).textTransform === 'uppercase' && p.innerText.trim()).map((p) => p.innerText.trim())
+  const wide = [], bare = []
+  for (const col of dots.querySelectorAll('[data-hour]')) {
+    const c = col.getBoundingClientRect()
+    const said = [...col.querySelectorAll('span')].find((one) => /\d/.test(one.textContent) && !one.children.length)
+    const bar = [...col.children].at(-1)?.getBoundingClientRect()
+    if (bar && bar.height > 2 && !said) bare.push(col.getAttribute('data-hour'))
+    if (said) { const r = said.getBoundingClientRect(); if (r.left < c.left - 2 || r.right > c.right + 2) wide.push(`${col.getAttribute('data-hour')}h "${said.textContent}"`) }
+  }
+  const edge = dots.getBoundingClientRect()
+  const names = [...dots.lastElementChild.querySelectorAll('span')].filter((one) => getComputedStyle(one).visibility !== 'hidden' && one.textContent.trim()).map((one) => ({ text: one.textContent.trim(), r: one.getBoundingClientRect() }))
+  const crowd = []
+  for (const [i, a] of names.entries()) {
+    if (a.r.left < edge.left - 2 || a.r.right > edge.right + 2) crowd.push(`"${a.text}" past the chart`)
+    for (const b of names.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1) crowd.push(`"${a.text}" over "${b.text}"`)
+  }
+  return { lines, wide, bare, crowd }
+})
+const hoursRead = (said, one) => {
+  check(`${said}: the hours chart has one line over it, not two`, one.lines.length === 1, JSON.stringify(one.lines))
+  check(`${said}: every hour with things in it has its count, inside its own bar`, !one.bare.length && !one.wide.length, JSON.stringify({ bare: one.bare, wide: one.wide.slice(0, 6) }))
+  check(`${said}: the hours' names stand apart, inside the chart`, !one.crowd.length, JSON.stringify(one.crowd.slice(0, 6)))
+}
 
 const openFrom = async (period) => {
   if (period === 'week') {
@@ -293,6 +323,7 @@ try {
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
+    let hours = null
     // Each page read as it stands, then a picture of it.
     // A page is read once it has set down: its words still for 400 ms (a receipt still printing, or a count still
     // rolling, read as rows over each other and sums that did not add up on the owner's book). At most 8 s.
@@ -332,6 +363,7 @@ try {
       split.push(...page.split.map((w) => `${kind}: ${w}`))
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (kind === 'letter') letter = page.text
+      if (kind === 'hours') hours = await hoursChart()
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
       await shot(`${period}-${String(at).padStart(2, '0')}-${kind}`)
       return at
@@ -373,6 +405,7 @@ try {
     check(`${period}: two words used as often are inked alike`, !uneven.length, JSON.stringify(uneven))
     check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))
     check(`${period}: "This time last year" is said on one page, not two`, lastYear.length <= 1, JSON.stringify(lastYear))
+    if (hours) hoursRead(period, hours)
     if (period === 'year' && letter) check('year: the note to next year says the year it arrives', new RegExp(`${new Date().getFullYear() + 1}`).test(letter), letter.slice(0, 300))
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
@@ -381,6 +414,41 @@ try {
     console.log(`${period} close jumps:`, JSON.stringify(jumpsIn(await closeJumps).filter((one) => /wrap/.test(one.key)).slice(0, 8)))
     await wait(2000)
     await shot(`${period}-after`)
+  }
+  // A power user's month, laid over the real one as worst-case facts (break-ui): thousands caught, the most at 1 am,
+  // right beside midnight, and something every hour. Most other pages are emptied so the hours page is in the run.
+  if (ONLY.includes('month') && !FIRST) {
+    const id = await h.evaluate(() => { const d = new Date(); return `month:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` })
+    const worst = await h.evaluate(async (id) => {
+      const d = new Date()
+      const day = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+      const book = await window.api.haligtree('wrap:book', day(new Date(d.getFullYear(), d.getMonth(), 1)), day(new Date(d.getFullYear(), d.getMonth() + 1, 0)))
+      const hours = Array.from({ length: 24 }, (_, h) => (h === 1 ? 4210 : h === 0 ? 3980 : 1000 + h * 37))
+      return {
+        thin: false, hours, hour: 1, captures: hours.reduce((a, b) => a + b, 0),
+        goals: [], well: [], learned: [], drafts: [], sites: [], planRows: [], minutes: 0, line: null, tag: null, moods: null, pictures: [],
+        book: { ...book, lines: [], thought: null, habits: [], themes: [], used: [], again: null, back: null, known: null, about: null, nights: { well: [], learned: [] }, journal: { ...book.journal, days: 0 } }
+      }
+    }, id)
+    await h.evaluate(([one, facts]) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: { id: one, worst: facts } })), [id, worst])
+    await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
+    await pastArrival(h)
+    await wait(1500)
+    const foot = await h.locator('[data-wrap-controls]').boundingBox().catch(() => null)
+    if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
+    await h.keyboard.press('p'); await wait(300)
+    for (let i = 0; i < 24 && (await kindNow()) !== 'hours'; i++) {
+      const at = await atNow()
+      await h.keyboard.press('ArrowRight'); await wait(1600)
+      if ((await atNow()) === at) break
+    }
+    await wait(2500)
+    const one = (await kindNow()) === 'hours' ? await hoursChart() : null
+    check('month, thousands caught, most at 1 am: the hours page is in the run', !!one, await kindNow())
+    if (one) hoursRead('month, thousands at 1 am', one)
+    await shot('month-worst-hours')
+    await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
+    await wait(2000)
   }
 } catch (error) {
   check('ran', false, error.stack?.split('\n').slice(0, 3).join(' < '))

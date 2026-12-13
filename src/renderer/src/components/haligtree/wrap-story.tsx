@@ -2052,6 +2052,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const ofSpan = f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
       return sheet({
         ratio: '0.9fr 1.1fr',
+        // A painting under the figure, so the left column is not bare below it while the calendar hangs level beside
+        // the figure (the owner, 13 Dec: "You wrote every day" crowded low right and left half the page empty).
+        drawing: ink(`days:${f.from}`, 'w-[78%]'),
         a: <>
           <Heading title={every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} wash={WASH.sienna} />
           <div>
@@ -2153,7 +2156,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <Heading title={`Your ideas came in the ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 22 ? 'evening' : 'night'}`} wash={WASH.indigo}
             note="More of what you caught came in this hour than in any other. A good time to keep free for thinking." />
           <div data-wrap-hours className="my-auto w-full max-w-[40em]">
-            <MonoCard at={accent} hero={hourSaid(hour)} unit="the hour most came in" chips={[`${plural(f.hours[hour], 'thing')} caught then`, `${num(f.captures)} in all`]}><HourDots hours={f.hours} hour={hour} at={accent} /></MonoCard>
+            <MonoCard at={accent} hero={hourSaid(hour)} unit="the hour most came in" chips={[`${plural(f.hours[hour], 'thing')} caught then`, `${num(f.captures)} in all, a bar an hour`]}><HourDots hours={f.hours} hour={hour} at={accent} /></MonoCard>
           </div>
         </>
       })
