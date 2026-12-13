@@ -45,7 +45,7 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -621,9 +621,9 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         ) : (
           <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`}
-              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-35 focus:border-current/70"
+              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-55 focus:border-current/70"
               style={{ ...ROLE.lead, fontSize: '1.5em', transition: 'border-color 200ms var(--mf-ease)' }} />
-            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35"
+            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55"
               style={{ background: 'var(--wp-red)' }}>Keep it</button>
           </form>
         )}
@@ -719,7 +719,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
                 <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
-                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-40" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-60" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
               )}
             </div>
           )}
@@ -742,7 +742,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
               <Heading title={`Write to ${whose}`} note={<>It comes to the top of Home on {lands}, with the day you wrote it. Only you will ever read it.</>} />
               <Tip label="Send it (⌘ Return)">
                 <button type="button" data-letter-send disabled={!text.trim()} onClick={() => void send()}
-                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35" style={{ background: 'var(--wp-red)' }}>Send it</button>
+                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55" style={{ background: 'var(--wp-red)' }}>Send it</button>
               </Tip>
             </>
           )}
@@ -817,6 +817,8 @@ export function WrapSheet(): React.JSX.Element | null {
 }
 
 function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
+  // Each opening gives out its paintings afresh, none printed twice in it (wrap-series.tsx paintingFor).
+  useMemo(() => freshPaintings(), [id])
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   // Read fresh each time it opens: what was kept since Home read its hero is in it.
@@ -1547,6 +1549,9 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
         k = Math.max(0.68, k * by * 0.985)
         p.style.setProperty('--wrap-fit', String(k))
       }
+      // The smallest print allowed on the page, in pixels, for fine print set in a piece's own units (a stamp's cqw):
+      // just under the labels' 0.66em, so no word drops below what the labels allow (reading-sheets kind 19).
+      p.style.setProperty('--wp-floor', `${(parseFloat(getComputedStyle(p).fontSize) * 0.62).toFixed(2)}px`)
     }
     fit(true)
     let size = `${room.clientWidth}x${room.clientHeight}`
@@ -1849,7 +1854,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // The works you kept lines from as spines on a shelf, the most lines tallest ("Favorite books", the re-reads page).
       const shelf = b.sources.length > 0
       const surprise = keptSaid(f, b)
-      const more = (b.finished.length > 0 || total > 0 || surprise.length > 0) && <div className={`space-y-[1.4em] ${shelf ? 'mt-[0.4em]' : 'my-auto'}`}>
+      const more = (b.finished.length > 0 || total > 0 || surprise.length > 0) && <div className={`space-y-[1.4em] ${shelf ? '' : 'my-auto'}`}>
         {/* Where the lines came from, from what was really kept: the person most quoted, and a site that gave more than books did. */}
         {surprise.length > 0 && <div data-wrap-kept-from>
           <Label>Where they came from</Label>
@@ -1881,10 +1886,12 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               <div data-wrap-shelf-said className="my-auto">
                 <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
                 {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
+                {/* Where they came from right under it, one block in the middle of the column: set at the column's foot it
+                    left a band of bare paper between (the 13 Dec walk). */}
+                {more && <div className="mt-[1.8em]">{more}</div>}
               </div>
             )
           })()}
-          {shelf ? more : null}
         </>,
         drawing: shelf ? undefined : ink(`sources:${f.from}`, 'w-[60%]'),
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
@@ -1949,6 +1956,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
                 <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
               </li>
             ))}
+            {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
+            {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more on the film</li>}
           </ol>}
         </>,
         b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
@@ -2262,6 +2271,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     }
     case 'goals':
+      // Every goal got something: that is said under the list, and a painting has the other column. Said alone there,
+      // the line floated mid-right in empty paper (the 13 Dec walk).
+      if (f.goals.every(touchedIn)) return sheet({ a: <><GoalsTouched f={f} /><Note className="mt-[1em]">Every goal under way got something {spanWord(f)}.</Note></>, drawing: ink(`goals:${f.from}`, 'w-full') })
       return sheet({ a: <GoalsTouched f={f} />, b: <GoalsUntouched f={f} /> })
     case 'next':
       return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })

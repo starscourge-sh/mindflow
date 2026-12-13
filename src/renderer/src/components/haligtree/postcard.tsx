@@ -68,9 +68,10 @@ export function PostcardFace({ day, children }: { day: string; children: ReactNo
       {/* The dashed edge and the fine frame inside it, as printed postcards have. */}
       <div aria-hidden className="pointer-events-none absolute" style={{ inset: '0.5em', border: `1px dashed ${c.edge}`, borderRadius: '0.25em' }} />
       <div aria-hidden className="pointer-events-none absolute" style={{ inset: '0.95em', border: `1px solid color-mix(in srgb, ${c.edge} 55%, transparent)` }} />
-      <p className="absolute m-0 uppercase" style={{ left: '1.75em', top: '1.7em', fontSize: '0.6em', letterSpacing: '0.14em', color: c.quiet }}>{dayjs(day).format('MMMM D, YYYY')}</p>
+      <p className="absolute m-0 uppercase" style={{ left: '1.75em', top: '1.7em', fontSize: 'max(0.6em, var(--wp-floor, 0px))', letterSpacing: '0.14em', color: c.quiet }}>{dayjs(day).format('MMMM D, YYYY')}</p>
       <Stamp color={c.stamp} />
-      <div aria-hidden className="absolute" style={{ left: '3.9em', top: '3.4em', width: '8.4em' }}><Postmark at={day} color={c.ink} /></div>
+      {/* Set high, between the date and the words: lower, its cancel lines ran over "Dear …" (the 13 Dec walk). */}
+      <div aria-hidden className="absolute" style={{ left: '3.9em', top: '2.2em', width: '8.4em' }}><Postmark at={day} color={c.ink} /></div>
       <div className="absolute" style={{ left: '1.75em', right: '1.75em', top: '6.4em', bottom: '1.75em', fontSize: '0.82em', lineHeight: 1.62 }}>{children}</div>
     </div>
   )

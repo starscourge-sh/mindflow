@@ -159,11 +159,25 @@ const hashOf = (text: string): number => [...text].reduce((h, c) => Math.imul(h 
 const PAINTED = Object.entries(import.meta.glob('../../assets/scenery/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
   .map(([path, src]) => ({ src, name: path.replace(/^.*\//, '').replace(/\.webp$/, '') }))
   .filter((one) => !/moon|night|twilight|dnieper/.test(one.name))
+/**
+ * The paintings given out since the digest opened, by seed, so no painting is printed twice in one digest: the Lines
+ * page and the Themes stamp both drew Turner's Dido building Carthage (the 13 Dec walk). A seed keeps its painting for
+ * as long as the digest is open; `freshPaintings` starts the count again as one opens.
+ */
+const given = new Map<string, (typeof PAINTED)[number]>()
+export const freshPaintings = (): void => given.clear()
 /** A painting for a seed, the same one each time; one by the painter quoted first, when the app ships one of theirs. */
 export const paintingFor = (seed: string, painter?: string | null): { src: string; title: string; credit: string | null } => {
   const who = painter?.trim().toLowerCase() ?? ''
-  const by = who.length >= 4 ? PAINTED.find((one) => (paintingCredit(one.name) ?? '').toLowerCase().includes(who)) : undefined
-  const one = by ?? PAINTED[hashOf(seed) % PAINTED.length]
+  const key = `${seed}|${who}`
+  let one = given.get(key)
+  if (!one) {
+    const taken = new Set([...given.values()].map((each) => each.name))
+    const by = who.length >= 4 ? PAINTED.find((each) => !taken.has(each.name) && (paintingCredit(each.name) ?? '').toLowerCase().includes(who)) : undefined
+    const start = hashOf(seed) % PAINTED.length
+    one = by ?? PAINTED.map((_, i) => PAINTED[(start + i) % PAINTED.length]).find((each) => !taken.has(each.name)) ?? PAINTED[start]
+    given.set(key, one)
+  }
   const credit = paintingCredit(one.name)
   return { src: one.src, title: credit ?? one.name, credit }
 }
@@ -264,7 +278,7 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
         {/* The cancel over the picture's top corner, rings only (no lines over the value or the name). */}
         <Postmark at={at === undefined ? undefined : at + 0.75} ink="var(--wp-red)" label={postDay} waves="left" seed={hashOf(name) % 50} className="top-[-11.7%] left-[-15%] w-full" />
       </motion.div>
-      {painting?.credit && <figcaption className="mt-[0.9em] text-center" style={caps('0.56em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
+      {painting?.credit && <figcaption className="mt-[0.9em] text-center" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
     </figure>
   )
 }
@@ -597,11 +611,11 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
       <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset' }}>
         <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
         <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
-        {top.by && <span className="relative mt-[0.5em]" style={caps('0.46em', { opacity: 0.8, letterSpacing: '0.1em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
+        {top.by && <span className="relative mt-[0.5em]" style={caps('0.62em', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
         <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden"><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: '0.62em' }}>{num(top.n)}</span>
-          <span style={caps('0.42em', { opacity: 0.75, letterSpacing: '0.12em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
+          <span style={caps('0.62em', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
         </span>
       </div>
     </motion.div>
@@ -826,7 +840,7 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
   return (
     <div data-series-calendar className="my-auto">
       <div className="grid grid-cols-7">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.56em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
       </div>
       <div className="grid grid-cols-7" style={{ border: `1px solid ${rule}`, gap: '1px', background: rule }}>
         {cells.map((day, i) => {
@@ -842,7 +856,7 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
               <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
               {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
                   things kept that day, on every day written, a picture's day too. */}
-              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.5em', { color: 'var(--wp-quiet)', letterSpacing: '0.06em' }) }}>{n} kept</span>}
+              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }}>{n} kept</span>}
             </motion.span>
           )
         })}
@@ -1018,7 +1032,7 @@ export function ThemeCountdown({ themes, at }: { themes: { name: string; n: numb
           <span className="flex min-w-0 items-baseline gap-[0.8em] px-[0.8em] py-[0.35em]" style={{ ...LIFT, background: 'var(--wp-ink)', color: 'var(--wp-page)', rotate: `${((i * 7) % 3) - 1}deg`,
             clipPath: 'polygon(0.6% 4%, 99.2% 0, 100% 52%, 99.4% 100%, 0 96%, 0.8% 48%)' }}>
             <span className="min-w-0 truncate" style={caps('1.05em', { letterSpacing: '0.1em' })}>#{one.name.length > 22 ? `${one.name.slice(0, 21)}…` : one.name}</span>
-            <span className="shrink-0 tabular-nums" style={caps('0.7em', { opacity: 0.75 })}>{num(one.n)} {one.n === 1 ? 'note' : 'notes'}</span>
+            <span className="shrink-0 tabular-nums" style={caps('max(0.7em, var(--wp-floor, 0px))', { opacity: 0.75 })}>{num(one.n)} {one.n === 1 ? 'note' : 'notes'}</span>
           </span>
         </motion.li>
       ))}
@@ -1059,8 +1073,8 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             <div className="absolute inset-[7%_5%_9%_6%] flex">
               <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
                 <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
-                <span className="mt-auto" style={caps('4.2cqw', { letterSpacing: '0.08em' })}>{one.label}</span>
-                {one.note && <span className="mt-[1cqw] truncate" style={caps('3.2cqw', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
+                <span className="mt-auto" style={caps('max(4.2cqw, var(--wp-floor, 0px))', { letterSpacing: '0.08em' })}>{one.label}</span>
+                {one.note && <span className="mt-[1cqw] truncate" style={caps('max(3.2cqw, var(--wp-floor, 0px))', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
               </div>
               {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
               <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>
