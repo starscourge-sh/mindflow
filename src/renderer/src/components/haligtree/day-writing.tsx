@@ -29,11 +29,13 @@ import { BlurEdge } from './blur-edge'
 /** The caption over today's words, for the hour the page opened in: the same parts of the day the page's question
  * takes (dayPart), so 4:51 in the morning is late at night for both, never "Morning pages" over "What's keeping you up?".
  * Brought back as it was on 12 Dec (the owner: "i want it back"; gone since 6 Dec, when it "asked the same thing twice"). */
+// Each says what the box is for, a place to write freely, never only a name for a habit the app knows ("Afternoon pages:
+// wherever the day has got to." read as a riddle, 13 Dec frames).
 export const dayCaption = (hour = new Date().getHours()): string =>
-  dayPart(hour) === 'late' ? 'Night pages: whatever will not let you sleep.'
-    : hour < 12 ? 'Morning pages: whatever is on your mind.'
-    : hour < 18 ? 'Afternoon pages: wherever the day has got to.'
-      : 'Evening pages: what happened, what stayed with you.'
+  dayPart(hour) === 'late' ? 'Night pages: write down whatever is keeping you awake.'
+    : hour < 12 ? 'Morning pages: write freely about whatever is on your mind.'
+    : hour < 18 ? 'Afternoon pages: write freely about how the day is going so far.'
+      : 'Evening pages: write about what happened today and what stayed with you.'
 
 /** A pause this long and you are no longer typing: the count and the squiggles come back. */
 const TYPING = 1200

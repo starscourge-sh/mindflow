@@ -6089,9 +6089,11 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 
 // The Journal's day: the page to write on is plainly the place to start (the owner, 6 Dec: "make the text/input area
 // of the journal larger so its obvious to journalers that this is you area to start"). Its words a step larger than a
-// note's, and room for a third of the window under the prompt, every bit of it taking the caret.
+// note's, and ruled room under the prompt, every bit of it taking the caret. Five lines: a third of the window (nine
+// lines at 900px) was an empty band far taller than the one line of prompt in it, while the hour list above was packed
+// (13 Dec frames); five still reads as the page to write on, and it grows with the words.
 [data-day-write] .tiptap.ProseMirror.haligtree-editor {
-  min-height: clamp(11rem, 32vh, 20rem);
+  min-height: calc(5 * 1.7em);
   font-size: 1.125rem;
   line-height: 1.7;
 }

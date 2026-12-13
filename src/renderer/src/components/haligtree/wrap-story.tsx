@@ -2768,8 +2768,14 @@ export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.
           initial={quick ? (first ? { y: 44, rotate: -7, scale: 0.94 } : { y: 6, scale: 0.98 }) : false} animate={{ y: 0, rotate: 0, scale: 1 }}
           exit={{ y: 8, scale: 0.97, transition: { duration: 0.2 * quick, ease: EASE } }}
           transition={first ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const, delay: 0.08 * quick } : { duration: 0.26 * quick, ease: EASE }}>
-          <button type="button" aria-label={`Open ${ready.title}`} onClick={(event) => openReady(ready, event.currentTarget)} className="block cursor-pointer outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
+          <button type="button" aria-label={`Open ${ready.title}`} onClick={(event) => openReady(ready, event.currentTarget)} className="group/open block cursor-pointer text-left outline-none transition-transform duration-200 ease-(--mf-ease) focus-visible:scale-[1.04]">
             <WrapTicket id={ready.id} title={ready.title} figure={ready.headline} width={width} />
+            {/* What it is, said under it at the sidebar's own size: on the ticket it is in 6-point print ("YOUR WEEK'S
+                DIGEST, 21 GEMS AND 12 PAGES KEPT"), there for the look of a printed ticket, not to be read (13 Dec frames). */}
+            <span data-wrap-corner-said className="mt-2 block px-0.5 text-control leading-snug">
+              <span className="block font-medium text-foreground group-hover/open:underline group-hover/open:decoration-foreground/30 group-hover/open:underline-offset-4">{ready.title} is out</span>
+              <span className="block text-(--mf-muted-strong)">{ready.headline}</span>
+            </span>
           </button>
           <Tip label="Off this corner; Home keeps it">
             <button type="button" aria-label="Not now" data-wrap-away onClick={() => (chime('fold'), setAway([...awayNow(), ready.id]))}
