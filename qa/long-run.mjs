@@ -201,6 +201,10 @@ chapters.first = async () => {
     await h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
     await settle(2500)
     console.log('  after the welcome:', JSON.stringify(await onScreen()))
+    // Home's Getting started says one count, its own “1 of 6”: a row naming a number of its own (“Take the five-stop
+    // tour”) read against it and the tour card's “1 of 5” (13 Dec long run).
+    const shelf = (await h.locator('section[data-tour="started"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')
+    see('Getting started names no number but its own count', !!shelf && !/\b(two|three|four|five|six|seven|eight|nine|ten)\b/i.test(shelf), shelf.slice(0, 200))
     // A first card offers a tour (“Skip”, “Next”): the first-timer has had enough of tours.
     const skip = h.getByRole('button', { name: /^Skip/ }).first()
     if (await skip.isVisible().catch(() => false)) { await skip.click(); await settle(800) }
