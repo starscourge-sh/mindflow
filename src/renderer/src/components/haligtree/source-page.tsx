@@ -79,6 +79,8 @@ export async function notAQuote(item: { type: string; id: string }): Promise<voi
 
 /** The web page a note was written over: its address (exact: at a video's second or a picked sentence) and the page's own name. */
 export type PageIn = { url: string; name?: string | null }
+/** A page's name as it reads: without the count of unread things a site puts first in its tab ("(906) Exposing…" on YouTube). */
+const nameOf = (page: PageIn): string | null => page.name?.replace(/^\(\d+\+?\)\s+/, '').trim() || null
 
 /** A note's page, from its fields (a capture's `pageUrl` and `windowTitle`, a gem's `pageUrl` and `pageName`); null when it has none. */
 export const pageIn = (url: string | null | undefined, name: string | null | undefined): PageIn | null => (url && /^https?:\/\//i.test(url) ? { url, name: name?.trim() || null } : null)
@@ -100,7 +102,7 @@ function PageRow({ page }: { page: PageIn }): React.JSX.Element {
       className="flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
       <Link2 className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
       <span className="grid min-w-0">
-        <span className="truncate font-medium text-foreground">{page.name || readable(page.url)}</span>
+        <span className="truncate font-medium text-foreground">{nameOf(page) || readable(page.url)}</span>
         <span className="truncate text-control text-muted-foreground">Open {place || 'the page it came from'}{page.name ? ` · ${readable(page.url)}` : ''}</span>
       </span>
     </button>
@@ -114,7 +116,7 @@ function PageChip({ page }: { page: PageIn }): React.JSX.Element {
     <button type="button" data-open-page={page.url} onClick={() => openPage(page.url)} title={`${readable(page.url)}. Opens the page it came from${place ? `, ${place}` : ''}`}
       className="-ml-3 flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
       <ArrowUpRight className="size-3.5 shrink-0" />
-      <span className="truncate">{page.name || readable(page.url)}{place ? ` · ${place.replace(/^at /, '')}` : ''}</span>
+      <span className="truncate">{nameOf(page) || readable(page.url)}{place ? ` · ${place.replace(/^at /, '')}` : ''}</span>
     </button>
   )
 }
@@ -138,7 +140,9 @@ function SourceLinks({ who, where, pdf, page }: { who?: string | null; where?: s
   )
   return (
     <section data-source-links className="text-body">
-      <h3 className="mb-1 px-2 text-meta text-muted-foreground">More from this source</h3>
+      {/* Only the page it was met on, with no who or where yet: under "No source yet" a heading "More from this source"
+          said there was one (13 Dec frames). */}
+      <h3 className="mb-1 px-2 text-meta text-muted-foreground">{links.length || pdf ? 'More from this source' : 'Where you found it'}</h3>
       {/* The web page it came from, at the exact place it was written over (its video's second, its picked sentence). */}
       {page && <PageRow page={page} />}
       {/* The page it came from, opened in the reader (⌥ beside), its pages previewed on hover. */}
