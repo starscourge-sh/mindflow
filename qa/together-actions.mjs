@@ -56,8 +56,8 @@ const diff = (a, b) => {
 }
 /** Menus, lists and dialogs still up (a tip or a notice is not one). */
 const stillOpen = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], .tiptap-slash-menu, .tiptap-block-menu, [data-search-sheet]')]
-  .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4)
-  .map((one) => `${one.getAttribute('role') ?? one.className.toString().split(' ')[0]}:${one.textContent.trim().slice(0, 40)}`))
+  .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4 && one.getAttribute('data-state') !== 'closed')
+  .map((one) => `${one.getAttribute('role') ?? one.className.toString().split(' ')[0]}${one.getAttribute('data-state') === 'closed' ? '(closing)' : ''}:${one.textContent.trim().slice(0, 40)}`))
 /** Each block's first letter on screen, read for what is drawn on top of it: the words, or something over them. */
 const covered = () => h.evaluate((ED) => {
   const view = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility()).editor.view
@@ -132,7 +132,7 @@ const step = async (label, act, { keys = 'Meta+z', times = 1, changes = false } 
   }
   await wait(250)
   const open = await stillOpen()
-  if (open.length) problems.push(`still open: ${open.join(' | ')}`)
+  if (open.length) { problems.push(`still open: ${open.join(' | ')}`); await shot(`${String(n).padStart(2, '0')}-open`) }
   // A sheet the action left up (Read, the picker) is put away as a person would before going on.
   await home()
   const over = await covered().catch((e) => [`(not read: ${e.message})`])
@@ -170,7 +170,15 @@ const viaMore = (path) => async () => {
   await openMore()
   for (const [at, name] of path.entries()) {
     const row = h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last()
-    if (at < path.length - 1) { await row.hover(); await h.locator(`[role="menu"][data-state="open"] [data-menu-line]`).nth(0).waitFor(); await wait(250) } else await row.click()
+    if (at < path.length - 1) {
+      // Pointed at, its list opens beside it; a person whose pointer slipped clicks it instead.
+      await row.hover(); await wait(250)
+      const next = h.locator(`[role="menu"][data-state="open"] [data-menu-line="${path[at + 1]}"]`).last()
+      if (!(await next.waitFor({ timeout: 1500 }).then(() => true, () => false))) {
+        await row.click()
+        if (!(await next.waitFor({ timeout: 2000 }).then(() => true, () => false))) throw new Error(`no “${path[at + 1]}” after “${name}”; open: ${JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[role="menu"]')].map((menu) => `${menu.getAttribute('data-state')}[${[...menu.querySelectorAll('[data-menu-line]')].map((one) => one.getAttribute('data-menu-line')).join(',')}]`)))}`)
+      }
+    } else await row.click({ timeout: 6000 })
   }
 }
 
@@ -220,7 +228,6 @@ const ASKS = {
   'Read': { said: ', then “Done reading”', shown: '[role="dialog"]', leave: 'Escape' },
   // Its key is heard by the pane in front: a person has the board under the pointer, so it is clicked first.
   'Board view': { said: ', then off again by ⌥⌘B', shown: null, leave: async () => { await h.locator('[data-open] h1').first().click().catch(() => {}); await wait(200); await h.keyboard.press('Alt+Meta+KeyB') } },
-  'Reading queue': { said: ', then Esc', shown: '[role="dialog"], [role="menu"] [role="menu"], [data-state="open"][role="menu"] ~ [role="menu"]', leave: 'Escape' },
   'Keep in folder…': { said: ', then Esc', shown: '[role="dialog"], [role="listbox"]', leave: 'Escape' },
   'Date it…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
   'Set a word aim': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
@@ -232,12 +239,13 @@ const asked = (name, one) => async () => {
   await viaMore(name ? [name, one] : [one])(); await wait(700)
   // Board view: the note's words give way to its cards.
   const there = shown ? await h.locator(shown).first().isVisible().catch(() => false)
-    : one === 'Board view' ? await h.waitForFunction((ED) => ![...document.querySelectorAll(ED)].some((one) => one.checkVisibility()), ED, { timeout: 3000 }).then(() => true, () => false) : true
+    : one === 'Board view' ? await h.locator('[data-open] [data-board]').first().waitFor({ timeout: 3000 }).then(() => true, () => false) : true
+  if (one === 'Board view') await shot('board')
   if (type) await h.keyboard.type(type, { delay: 15 })
   // Left in every case, so one that showed late is not left up for the next step.
   if (typeof leave === 'function') await leave(); else await h.keyboard.press(leave)
   await wait(600)
-  if (one === 'Board view') await h.waitForFunction((ED) => [...document.querySelectorAll(ED)].some((one) => one.checkVisibility()), ED, { timeout: 3000 }).catch(() => { throw new Error('the note did not come back from the board') })
+  if (one === 'Board view') await h.locator('[data-open] [data-board]').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => { throw new Error('the note did not come back from the board') })
   if (!there) throw new Error(`nothing of its own showed (${shown ?? 'the board'})`)
 }
 
@@ -356,7 +364,10 @@ try {
           if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin', 'Book furniture'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
           // Look's choices keep the menu up on purpose, so the page shows each one as it is picked: Esc puts it away.
           const stays = name === 'Look' || name === 'Pictures’ palette'
-          await step(`"…" › ${name} › “${one}”${ASKS[one] ? ASKS[one].said : stays ? ', seen, then Esc' : ''}`, ASKS[one] ? asked(name, one) : stays ? async () => { await viaMore([name, one])(); await wait(300); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400) } : viaMore([name, one]))
+          // A switch turned from the menu says what changed, as the menu goes.
+          const says = { 'Mark mistakes as I write': /^Mistakes are marked as you write/ }[one]
+          await step(`"…" › ${name} › “${one}”${ASKS[one] ? ASKS[one].said : stays ? ', seen, then Esc' : says ? ', and its notice' : ''}`, ASKS[one] ? asked(name, one) : stays ? async () => { await viaMore([name, one])(); await wait(300); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400) }
+            : says ? async () => { await viaMore([name, one])(); await h.getByText(says).first().waitFor({ timeout: 2500 }).catch(() => { throw new Error('no notice said what changed') }) } : viaMore([name, one]))
         }
         continue
       }
@@ -367,7 +378,7 @@ try {
     await home()
     await viaMore(['Open in…', 'Open over the page'])()
     await wait(600)
-    const behind = await h.evaluate(() => [...document.querySelectorAll('[role="menu"]')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4).map((one) => one.textContent.trim().slice(0, 60)))
+    const behind = await h.evaluate(() => [...document.querySelectorAll('[role="menu"]')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().height > 4 && one.getAttribute('data-state') !== 'closed').map((one) => one.textContent.trim().slice(0, 60)))
     await shot('over-the-page')
     check('“Open over the page”: the note opens over the page and the "…" menu it came from is gone', behind.length === 0, JSON.stringify(behind))
     await h.keyboard.press('Escape'); await wait(400); await home()

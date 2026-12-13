@@ -909,7 +909,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 {island('Open and look', false, [
                   ...finds.map((one) => entry(one)),
                   nest('Open in…', opens),
-                  nest('Read', [...readLines, ...queue]),
+                  // The queue's two rows sit in Read's own list, apart by a line: a list inside a list inside the menu
+                  // was gone before the pointer reached it (the owner's call, 13 Dec).
+                  nest('Read', [...readLines, ...queue.flatMap((one): (Line | Nest | 'separator')[] => ['separator', ...('items' in one ? shown(one.items) : [one])])]),
                   nest('Look', lookLines, lookExtra)
                 ])}
                 {island('Keep', true, [

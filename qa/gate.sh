@@ -21,14 +21,17 @@ find "$root/qa/local.noindex/frames" -mindepth 1 -maxdepth 1 -type d -mtime +7 -
 ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | tail -n +3 | while read -r old; do rm -rf "$old"; done
 ls -dt "$root"/qa/local.noindex/frames/gate-* 2>/dev/null | while read -r old; do find "$old" -mindepth 1 -maxdepth 1 -type d ! -name sheets -exec rm -rf {} +; done
 export root out frames
+# A line may carry settings after the probe's name ("together-actions QA_ONLY=menu"): each word reaches run-one.sh,
+# and its pictures get a folder of their own ("together-actions-QA_ONLY-menu").
 one() {
-  local shots=()
-  shots=("QA_FRAMES=$frames/$1"); [ "$frames" = none ] && shots=("QA_FRAMES=none")
-  line=$("$root/qa/run-one.sh" "$out" "$1" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
+  local shots=() name
+  name=$(echo "$*" | tr -c 'A-Za-z0-9+_\n' '-')
+  shots=("QA_FRAMES=$frames/$name"); [ "$frames" = none ] && shots=("QA_FRAMES=none")
+  line=$("$root/qa/run-one.sh" "$out" "$@" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
   case "$line" in *"0 failed, exit 0"*) echo "$line"; return;; esac
-  [ "$frames" != none ] && rm -rf "$frames/$1"
-  line=$("$root/qa/run-one.sh" "$out" "$1" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
-  [ -n "$line" ] || line="$1: no result (crashed)"
+  [ "$frames" != none ] && rm -rf "$frames/$name"
+  line=$("$root/qa/run-one.sh" "$out" "$@" "${shots[@]}" 2>&1 | grep -E 'passed,' | head -1)
+  [ -n "$line" ] || line="$*: no result (crashed)"
   echo "$line"
 }
 export -f one
