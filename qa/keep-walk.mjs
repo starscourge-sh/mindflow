@@ -91,6 +91,53 @@ const footClear = async (name) => {
   for (let i = 0; i < 10; i++) { await h.mouse.wheel(0, -2500); await wait(60) }
   await wait(500)
 }
+// A floating switch pressed, read in pictures taken as fast as they come (about every 50 ms) through its glide. Each
+// tab's words are seen when the middle of its box holds both dark and light ink; the dark pill, read along a line near
+// its top (above the words), is never wider than the widest tab (13 Dec: "Answered" and "Looked up" blank under a pill
+// caught between them; then a pill ballooned over two tabs mid-glide).
+const glideSeen = async (chips, value) => {
+  const tabs = await h.$$eval(`[data-chips="${chips}"] [role="tab"]`, (all) => all.map((one) => { const r = one.getBoundingClientRect(); return { label: one.textContent.trim(), x: r.x, y: r.y, w: r.width, h: r.height } }))
+  const left = Math.min(...tabs.map((t) => t.x)), top = Math.min(...tabs.map((t) => t.y))
+  const clip = { x: left, y: top, width: Math.max(...tabs.map((t) => t.x + t.w)) - left, height: Math.max(...tabs.map((t) => t.h)) }
+  await h.locator(`[data-chips="${chips}"] [data-chip="${value}"]`).first().click()
+  const shots = []
+  for (const end = Date.now() + 700; Date.now() < end;) shots.push((await h.screenshot({ clip })).toString('base64'))
+  if (process.env.QA_SHOTS) {
+    const fs = await import('node:fs')
+    fs.mkdirSync(process.env.QA_SHOTS, { recursive: true })
+    for (const [at, one] of shots.entries()) fs.writeFileSync(`${process.env.QA_SHOTS}/${chips}-${value}-${String(at).padStart(2, '0')}.png`, Buffer.from(one, 'base64'))
+  }
+  const lost = new Set()
+  let widest = 0
+  for (const shot of shots) {
+    const seen = await h.evaluate(async ({ shot, tabs, left, width }) => {
+      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode()
+      const canvas = new OffscreenCanvas(img.width, img.height); const g = canvas.getContext('2d'); g.drawImage(img, 0, 0)
+      const scale = img.width / width
+      const lum = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+      const flat = tabs.filter((t) => {
+        const x = Math.round((t.x - left + t.w * 0.2) * scale), w = Math.max(1, Math.round(t.w * 0.6 * scale)), y = Math.round(t.h * 0.3 * scale), hh = Math.max(1, Math.round(t.h * 0.4 * scale))
+        const d = g.getImageData(x, y, w, hh).data
+        let lo = 255, hi = 0
+        for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, lum(d, i)); hi = Math.max(hi, lum(d, i)) }
+        return hi - lo < 60
+      }).map((t) => t.label)
+      const line = g.getImageData(0, Math.round(img.height * 0.2), img.width, 1).data
+      let first = -1, last = -1
+      for (let i = 0; i < line.length; i += 4) if (lum(line, i) < 90) { if (first < 0) first = i / 4; last = i / 4 }
+      return { flat, pill: first < 0 ? 0 : (last - first + 1) / scale }
+    }, { shot, tabs, left, width: clip.width })
+    for (const one of seen.flat) lost.add(one)
+    widest = Math.max(widest, seen.pill)
+  }
+  await wait(500)
+  return { lost: [...lost], shots: shots.length, widest: Math.round(widest), most: Math.round(Math.max(...tabs.map((t) => t.w))) }
+}
+const glideCheck = async (chips, value, label) => {
+  const glide = await glideSeen(chips, value)
+  check(`${label}: every tab's words stay seen through the glide, and the pill never grows past one tab`, glide.shots >= 3 && glide.lost.length === 0 && glide.widest <= glide.most + 6,
+    `${glide.shots} pictures; words lost on: ${glide.lost.join(', ') || 'none'}; pill at most ${glide.widest}px, widest tab ${glide.most}px`)
+}
 // A row's right-click, then "Open in…" › the way asked for (row-menu.tsx folds every other way to open in there).
 const openIn = async (row, label) => {
   await row.click({ button: 'right' }); await wait(500)
@@ -111,6 +158,16 @@ try {
       await wait(600)
       check(`⌘K opens "What Haligtree can do"`, (await page()) === 'powers', await said())
       await h.locator(`[data-page="powers"] [data-sections] button[data-section="${group}"]`).first().click(); await wait(900)
+      // Left to sit, the page's moving pictures play once and rest: nothing on it still types or moves 12 seconds on
+      // (they typed and moved for as long as the page lay open, 13 Dec).
+      if (power === 'glossary') {
+        await wait(12000)
+        // Read as a person sees it: two pictures of the page two seconds apart are the same.
+        const look = async () => (await h.locator('[data-page="powers"]').first().screenshot().catch(() => Buffer.alloc(0))).toString('base64')
+        const first = await look()
+        await wait(2000)
+        check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', first.length > 0 && first === (await look()))
+      }
       const card = h.locator(`[data-power="${power}"]`).first()
       await card.scrollIntoViewIfNeeded().catch(() => {})
       await card.locator('button[aria-label="Try it"]').first().click()
@@ -263,7 +320,7 @@ try {
     await like.scrollIntoViewIfNeeded().catch(() => {})
     await like.click(); await wait(800)
     check('the heart on a post fills in', (await like.getAttribute('aria-pressed')) === 'true')
-    await tab('feed', 'reading')
+    await glideCheck('feed', 'reading', 'Feed › Reading')
     check('Feed › Reading is on', await chipOn('feed', 'reading'))
     const pages = await h.locator('[data-reading-row]').count()
     const said1 = await h.locator('[data-reading-count]').innerText().catch(() => '')
@@ -275,7 +332,7 @@ try {
     }
     await footClear('Feed › Reading')
     reached.add('feed:reading')
-    await tab('feed', 'liked')
+    await glideCheck('feed', 'liked', 'Feed › Liked')
     check('Feed › Liked is on', await chipOn('feed', 'liked'))
     const liked = await h.locator('[data-liked-row]').count()
     const holds = await h.locator('[data-liked-holds]').innerText().catch(() => '')
@@ -291,7 +348,7 @@ try {
     check('G H opens Questions', (await page()) === 'questions', await said())
     await footClear('Questions')
     for (const [value, label] of [['answered', 'Answered'], ['looked', 'Looked up'], ['words', 'Words']]) {
-      await tab('questions', value)
+      await glideCheck('questions', value, `Questions › ${label}`)
       check(`Questions › ${label} is on`, await chipOn('questions', value), await said())
       const ids = await rows()
       const empty = await h.evaluate(() => (document.querySelector('[data-page]')?.textContent ?? '').match(/Nothing|No [a-z]+ yet|none yet/i)?.[0] ?? '')
@@ -530,6 +587,36 @@ try {
     check('a click outside Display closes it', !(await h.locator('[data-slot="popover-content"]').isVisible().catch(() => false)))
     await h.keyboard.press('Meta+z'); await wait(900)
     check('⌘Z with nothing to undo leaves Gems as it was', (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
+    // A first-timer clicks a gem open and types at the start of its long name: the spelling offer that comes on a pause
+    // sits where it covers no words (it lay on the name's next line, "GAW ⇥" over "hobgoblin", 13 Dec).
+    await side('Gems')
+    const gem = h.locator('[data-page="nuggets"] [data-id]', { hasText: /A foolish consistency/ }).first()
+    if (await gem.count()) {
+      await gem.click(); await wait(1500)
+      const title = h.locator('[data-pane-front] .ProseMirror > :first-child, .ProseMirror > :first-child').filter({ hasText: /A foolish consistency/ }).first()
+      const box = await title.boundingBox()
+      if (box) {
+        await h.mouse.click(box.x + 2, box.y + box.height / 4); await wait(300)
+        await h.keyboard.press('Meta+ArrowLeft'); await wait(150)
+        await h.keyboard.type('gw', { delay: 60 }); await wait(2600)
+        const over = await h.evaluate(() => {
+          const pill = document.querySelector('[data-spell-hint]')?.getBoundingClientRect()
+          if (!pill) return null
+          const hits = []
+          for (const page of document.querySelectorAll('.ProseMirror')) {
+            const all = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
+            for (let node = all.nextNode(); node; node = all.nextNode()) {
+              const range = document.createRange(); range.selectNodeContents(node)
+              if ([...range.getClientRects()].some((r) => r.width && r.right > pill.left + 1 && r.left < pill.right - 1 && r.bottom > pill.top + 1 && r.top < pill.bottom - 1)) hits.push(node.textContent.trim().slice(0, 30))
+            }
+          }
+          return hits
+        })
+        check('the spelling offer on a gem\'s name covers none of its words', Array.isArray(over) && over.length === 0, over === null ? 'no offer came' : JSON.stringify(over))
+        await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(600)
+      }
+      await h.keyboard.press('Escape'); await wait(600)
+    }
     await keys('g', 'w'); await tab('feed', 'liked')
     const liked = await h.locator('[data-liked-row]').count()
     if (liked) {
