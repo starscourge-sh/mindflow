@@ -1068,9 +1068,12 @@
   display: flex;
   flex-direction: column;
 }
+// 20px a row at 100%, the words' own 18px and a hair: at 26px a long note's rail had to scroll to show a few sections
+// (the owner, 13 Dec: "surely we could compress the distances a little more, to fit in more at a glance").
 .mf-rail .mf-rail-item.tiptap-toc-item {
   justify-content: flex-start;
-  min-height: 1.625rem;
+  min-height: 1.25rem;
+  padding-block: 0;
   min-width: calc(1.25rem + var(--rail-x, 0px));
   padding-left: calc(1rem + var(--rail-x, 0px));
   padding-right: 0;
