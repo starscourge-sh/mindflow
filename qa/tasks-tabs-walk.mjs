@@ -155,7 +155,7 @@ try {
   const underNew = await h.evaluate(() => {
     const fab = document.querySelector('div[data-new-float] button')?.getBoundingClientRect()
     if (!fab) return ['no New']
-    return [...document.querySelectorAll('aside[data-props] button')].filter((one) => {
+    return [...document.querySelectorAll('[data-open] > aside button')].filter((one) => {
       // Only what shows: a choice scrolled past the column's foot is not under New.
       const box = one.closest('aside').getBoundingClientRect()
       const r = one.getBoundingClientRect()
