@@ -10,6 +10,47 @@ import { readLibrary, type Book } from "./book-head"
 import { titleOf } from "./book-menu"
 import { useBookMenu } from "../haligtree/reading/use-reading"
 import { heroOpen } from "@/lib/hero"
+import { clothOf, inked } from "@/components/haligtree/book-box"
+import { PALE_HUES, plainHue } from "@/components/haligtree/reading/spine"
+
+/**
+ * A book whose first page cannot be drawn (the file gone, or one pdf.js cannot read) gets the cover the Books page draws
+ * for it (reading/cover.tsx): its cloth taken from its title, the title set on it. The row takes pictures, so it is drawn
+ * as one. Blank white cards stood in its place on Home (13 Dec: six of them, "Ten Caesars", "Nietzsche's Values").
+ */
+function drawnCover(title: string): string | null {
+  const hue = plainHue(title)
+  const pale = PALE_HUES.has(hue)
+  // The theme's colours, as the page has them now: read off an element, for the canvas takes no var().
+  const probe = document.createElement("span")
+  document.body.append(probe)
+  probe.style.color = clothOf(hue)
+  const cloth = getComputedStyle(probe).color
+  probe.style.color = inked(hue, pale ? 0.25 : 0.94, pale ? 0.05 : 0.03)
+  const ink = getComputedStyle(probe).color
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--mf-display").trim() || "Georgia, serif"
+  probe.remove()
+  const [w, h] = [360, 500]
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const pen = canvas.getContext("2d")
+  if (!pen) return null
+  pen.fillStyle = cloth
+  pen.fillRect(0, 0, w, h)
+  pen.fillStyle = ink
+  pen.font = `600 34px ${font}`
+  pen.textBaseline = "top"
+  // The title, word by word onto lines no wider than the cover's middle, at most five.
+  const lines: string[] = []
+  for (const word of title.split(/\s+/)) {
+    const last = lines.at(-1)
+    if (last && pen.measureText(`${last} ${word}`).width <= w - 72) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  lines.slice(0, 5).forEach((line, at) => pen.fillText(line, 36, 48 + at * 42, w - 72))
+  return canvas.toDataURL("image/png")
+}
 
 /**
  * Home's "Continue reading": the books you are part way through, last read
@@ -49,7 +90,7 @@ function ReadingRow({ going }: { going: Book[] }): React.JSX.Element {
   // A book whose printed numbers differ from the file's says which is which: "p. 29 · 53 of 535 in the file", never a
   // bare second number beside "p. 247 of 423" (3 Dec pass).
   const items = useMemo(
-    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover?.image ?? null), title: titleOf(one), noteLead: pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!).lead, note: `${((p) => `${p.lead}${p.rest.startsWith('of') ? ' ' : ' · '}${p.rest}${p.rest.startsWith('of') ? '' : ' in the file'}`)(pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!))}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
+    () => going.map((one) => ({ id: one.src, pdf: { src: one.src, name: one.name }, src: () => pdfCover(one.src, one.name).then((cover) => cover?.image ?? drawnCover(titleOf(one)), () => drawnCover(titleOf(one))), title: titleOf(one), noteLead: pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!).lead, note: `${((p) => `${p.lead}${p.rest.startsWith('of') ? ' ' : ' · '}${p.rest}${p.rest.startsWith('of') ? '' : ' in the file'}`)(pageParts(one.src, (one.ribbon ?? one.page)!, one.pages!))}${one.finishBy ? `\nDone by ${new Date(`${one.finishBy}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`, aspect: COVER_SHAPE })),
     [going]
   )
   return (

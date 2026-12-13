@@ -14,3 +14,8 @@ Gem line in the Write chapter's example note
   Leonardo da Vinci, The Notebooks of Leonardo da Vinci, section 19,
   translated by Jean Paul Richter (1883). Public domain.
   Source: https://www.gutenberg.org/ebooks/5000
+
+dunes.webp (the welcome's Dune link card; also quick capture's link chip and the sandbox's Dune link)
+  Title:   Great Sand Dunes at sunset, Colorado
+  Author:  US National Park Service
+  Licence: Public domain (a work of the US federal government), as recorded when it was added (commit edb839cfd, 10 Oct 2026)
