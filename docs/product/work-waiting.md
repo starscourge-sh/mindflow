@@ -10,7 +10,7 @@ work) · **needs your OK** · **on ice**.
 - Digest: "wtf" (grey slab beside the stamp, contents cut off at the right), handwriting "on every line at the same time", "remove the starry animated react bits background", the hours chart "ive never quite understand this graph", "show a label from now on" on each background, music "should tapper in and out longer". **done** 13 Dec (805983807 and after; digests probe in batch 8)
 - "the pill remained but started gittering in its position" while scrolling: the notice holds still while the page scrolls. **done** 13 Dec (16dfd0e78)
 - Day page: Weather, Sessions and On this day on three edges, Sessions pressed under Weather ("remember the whole point of the visual checks"). **done** 13 Dec (focus-wave step)
-- Weather: "why cant the app find it out on its own?" Waiting on the owner: the weather service was cut 11 Dec (no licence for a sold app); Apple's WeatherKit needs a paid Apple Developer team and a signed build.
+- Weather: "why cant the app find it out on its own?" Then "are you telling me there is no free weather source?" and "yes go ahead": today's weather from MET Norway (free, NLOD/CC BY, credit shown), using the place's Mac location. **building** (helper)
 - Week page "was now indicating it was loading ... what on the week page would take that long". **open** (helper)
 - Year page: "i like the view of the months at the top there but feeeling like that bottom is mostly unjustified duplication: maybe we could consolidate". **open** (helper)
 - "yiw then putting cursor over another word then viw -> p does not work in vim mode?": visual p and P added. **done** 13 Dec (line-vim FAIL then PASS)
