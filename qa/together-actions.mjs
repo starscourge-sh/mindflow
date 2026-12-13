@@ -257,6 +257,12 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     await wait(600)
     if (one === 'Board view') await h.locator('[data-open] [data-board]').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => { throw new Error('the note did not come back from the board') })
     if (!there) throw new Error(`nothing of its own showed (${shown ?? 'the board'})`)
+    // Given a title, the bar beside the tabs never names the page by its old first line: the title stands over the words
+    // already (13 Dec sheets: "Everything on, every action" right of the tabs, under the tab "A title").
+    if (one === 'Give it a title') {
+      const bar = await h.evaluate(() => document.querySelector('[data-top-title]')?.textContent?.trim() ?? '')
+      if (bar && bar !== 'A title') throw new Error(`the bar beside the tabs says “${bar}”`)
+    }
     // With the looks on (the margin among them), the title given stands on the page, its first letter in sight, and the
     // note's first line stays in the words' column: the margin's room and its pull for a title were taken by the title's
     // own field too, and "A title" stood off the page's left edge as "tle" (13 Dec sheets).

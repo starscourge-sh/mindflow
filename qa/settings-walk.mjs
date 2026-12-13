@@ -331,6 +331,9 @@ try {
   // ── Help: the tour; Import and backups: unused files ──
   await openSettings()
   await section('Help')
+  // Every page's first line back, as a person asks for them again, so the tour's Inbox stop meets the Inbox's own line.
+  const again = row('What pages are for').locator('button', { hasText: 'Show them again' })
+  if (await again.count()) (await again.first().click(), await wait(600))
   await row('Tour').locator('button', { hasText: 'Show me around' }).first().click(); await wait(900)
   const tour = () => h.evaluate(() => { const one = document.querySelector('[role="dialog"][aria-label="Where things are"]'); return one ? one.textContent.replace(/\s+/g, ' ').trim() : '' })
   const stop1 = await tour()
@@ -339,6 +342,13 @@ try {
   check('Help: "Show me around" starts the tour at "1 of N", and → steps to the next place', /1 of \d/.test(stop1) && /2 of \d/.test(stop2) && stop1 !== stop2, JSON.stringify([stop1.slice(0, 80), stop2.slice(0, 80)]))
   await h.keyboard.press('Escape'); await wait(600)
   check('…Esc ends it', !(await tour()))
+  // The Inbox, after the tour's Inbox stop said what it is for: its own line does not say it again (13 Dec).
+  await h.keyboard.press('Escape'); await wait(600)
+  await goKeys(['g', 'i'])
+  await wait(1200)
+  const inboxTip = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line="inbox"]')].some((one) => one.checkVisibility()))
+  check('after the tour named the Inbox, the Inbox does not say it again in a tip', (await pageId()) === 'inbox' && !inboxTip, JSON.stringify({ page: await pageId(), inboxTip }))
+  await openSettings()
   await section('Import and backups')
   await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
