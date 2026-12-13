@@ -37,6 +37,11 @@ labels-whole
 export-trust
 db-quit
 save-backup-import
+# together-actions is longer than one job may run (solo.sh stops a job at 600 s), so it runs as its four parts
+together-actions SOLO_MAX=600 QA_ONLY=menu
+together-actions SOLO_MAX=600 QA_ONLY=grip
+together-actions SOLO_MAX=600 QA_ONLY=slash
+together-actions SOLO_MAX=600 QA_ONLY=subtask,leave
 # Power user on keys
 gestures
 line-vim

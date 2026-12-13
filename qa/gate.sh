@@ -5,11 +5,12 @@
 # A red probe is rerun once alone before it counts (a busy Mac makes a click time out).
 root=$(cd "$(dirname "$0")/.." && pwd); out=${1:-out-gate}
 export root out
+# A line may carry settings after the probe's name ("together-actions QA_ONLY=menu"): each word reaches run-one.sh.
 one() {
-  line=$("$root/qa/run-one.sh" "$out" "$1" 2>&1 | grep -E 'passed,' | head -1)
+  line=$("$root/qa/run-one.sh" "$out" "$@" 2>&1 | grep -E 'passed,' | head -1)
   case "$line" in *"0 failed, exit 0"*) echo "$line"; return;; esac
-  line=$("$root/qa/run-one.sh" "$out" "$1" 2>&1 | grep -E 'passed,' | head -1)
-  [ -n "$line" ] || line="$1: no result (crashed)"
+  line=$("$root/qa/run-one.sh" "$out" "$@" 2>&1 | grep -E 'passed,' | head -1)
+  [ -n "$line" ] || line="$*: no result (crashed)"
   echo "$line"
 }
 export -f one

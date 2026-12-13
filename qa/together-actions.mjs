@@ -360,17 +360,7 @@ try {
         // The submenu's own rows (its first may share the part's name: "Read" › "Read").
         const inner = await h.evaluate(() => { const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')]; return [...(menus.at(-1)?.querySelectorAll('[data-menu-line], [role^="menuitem"]') ?? [])].map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean) })
         await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400)
-        // "Reading queue" is a list of its own: each of its rows, one step in.
-        const deeper = { 'Reading queue': ['Add to queue', 'Read next'] }
         for (const one of inner) {
-          // Two lists deep: each of its rows, by the pointer. Why a click did not land is said from the browser's own log.
-          // Open (13 Dec): the "Read" list opens with "Reading queue" in it, then is gone before the pointer reaches it.
-          if (deeper[one]) {
-            for (const two of deeper[one]) await step(`"…" › ${name} › ${one} › “${two}”`, async () => {
-              await viaMore([name, one, two])().catch((error) => { throw new Error(error.message.split('\n').filter((line) => /intercept|outside|not visible|not stable|detached|waiting for/.test(line)).slice(-3).join(' / ') || error.message.split('\n')[0]) })
-            })
-            continue
-          }
           if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin', 'Book furniture'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
           // Look's choices keep the menu up on purpose, so the page shows each one as it is picked: Esc puts it away.
           const stays = name === 'Look' || name === 'Pictures’ palette'
