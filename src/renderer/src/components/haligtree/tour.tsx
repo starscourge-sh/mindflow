@@ -47,7 +47,7 @@ export function Tour(): React.JSX.Element | null {
   // Said here, a page's own line would say it again on the first visit: put away as the stop is shown.
   useEffect(() => {
     const page = stop?.page
-    if (page) void onboarding.state().then((now) => !now.hintsSeen.includes(page) && onboarding.set({ hintsSeen: [...now.hintsSeen, page] }))
+    if (page) void onboarding.state().then((now) => { if (!now.hintsSeen.includes(page)) void onboarding.set({ hintsSeen: [...now.hintsSeen, page] }) })
   }, [stop?.page])
   // Where the lit part is, measured after layout and again when the window changes size.
   const [rect, setRect] = useState<DOMRect | null>(null)
