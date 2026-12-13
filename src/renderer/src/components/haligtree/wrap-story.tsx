@@ -1894,7 +1894,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           })()}
         </>,
         // Beside the shelf, a painting at the column's foot, so the words under the heading do not leave the half bare.
-        drawing: ink(`sources:${f.from}`, shelf ? 'w-[56%]' : 'w-[60%]'),
+        drawing: ink(`sources:${f.from}`, shelf ? 'w-[68%]' : 'w-[60%]'),
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
@@ -1961,7 +1961,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more on the film</li>}
           </ol>}
         </>,
-        b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
+        // Under the list, a painting at the column's foot, and the film larger, so the page is used top to bottom (the 13 Dec walk).
+        drawing: ink(`seen:${f.from}`, 'w-[78%]'),
+        b: <div data-wrap-prints className="my-auto text-[1.5em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
       })
     }
     case 'journal': {
