@@ -80,6 +80,14 @@ try {
   await page.waitForTimeout(300)
   await electron.evaluate(() => globalThis.qaCollect.look())
   check('a line copied in the box is not collected', (await chip()) === '1 copy', `chip “${await chip()}”`)
+  // The main window's own "Collecting" pill stands on New's line, never on the hint line's words under the page (13 Dec frames).
+  const clash = await h.evaluate(() => {
+    const pill = document.querySelector('[data-collecting]')?.getBoundingClientRect()
+    const hint = document.querySelector('[data-hint-line]')?.getBoundingClientRect()
+    if (!pill?.height || !hint?.height) return `pill ${!!pill?.height}, hint line ${!!hint?.height}`
+    return pill.bottom > hint.top + 1 && pill.top < hint.bottom && pill.right > hint.left && pill.left < hint.right ? 'over the hint line' : 'clear'
+  })
+  check('main window: the "Collecting" pill is not over the hint line', clash !== 'over the hint line', clash)
   await shot('one-copy')
 
   // 3. Stop, then Open on its notice: the main window on that note, with the picture.
