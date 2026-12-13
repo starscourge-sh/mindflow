@@ -17,9 +17,12 @@ export type SandboxLay = {
   src: string
   title: string
   author: string
-  /** The real book's length, and the page the person is on (null: not begun; the same as `pages`: finished). */
-  pages: number
+  /** The file's own length and the page the person is on (null: not begun; the same as `pages`: finished). An EPUB's
+   *  pages are counted by the reader as it lays the book out, so one never opened has none (null) and no page yet. */
+  pages: number | null
   page: number | null
+  /** Its word, for an EPUB that has no place yet: begun or finished. */
+  said?: 'reading' | 'finished' | null
   /** Days since it was last read. */
   ago: number | null
   want: boolean

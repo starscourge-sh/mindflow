@@ -47,27 +47,36 @@ try {
   await h.locator(`[data-reading-book="${moby}"]`).click()
   check('pressing the cover opens its details', await waitFor(() => count(`[data-reading-panel="${moby}"]`).then((n) => n === 1)))
   const read = h.locator('[data-reading-read]')
-  check('the details offer to continue where they left off', /Continue at p\./.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
+  check('the details offer to continue, or to start a book with no place yet', /Continue at p\.|Start reading/.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
   await wait(400)
   await shot('details')
+  // The pages its details give before it is opened: what its file has, or "Not counted yet" for a book the reader counts
+  // as it lays it out (an EPUB never opened). Never a count the reader then contradicts (13 Dec: "Pages 635", then
+  // "Pages 2" once opened, the sandbox's file holding the book's opening pages).
+  const pagesSaid = () => h.evaluate(() => /Pages\s*([\d,]+|Not counted yet)/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[1] ?? '')
+  const pagesBefore = await pagesSaid()
 
   // 4. Opens it: the app's own reader comes up on that book.
   const wanted = Number(/p\. (\d+)/.exec((await read.textContent()) ?? '')?.[1] ?? 0)
   await read.click()
-  check('"Continue" opens the reader', await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader-bar')), 15000))
+  check('the button opens the reader', await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader-bar')), 15000))
   // At the page the button said, or the book's last page when its file holds fewer (the sandbox keeps the opening
   // pages): never p. 1 under "Continue at p. 388" (gate 13 Dec, reading-everyday frames 4 to 7).
   const landed = await waitFor(() => h.evaluate((want) => {
     const [, on, of] = /p\. (\d+) of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '') ?? []
     return !!on && Number(on) === Math.min(want, Number(of))
   }, wanted), 8000)
-  check('"Continue at p." opens at that page, or the last the file has', landed, await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
+  const readerOf = await h.evaluate(() => /p\. \d+ of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[1] ?? '')
+  check('"Continue at p." opens at that page, or the last the file has; "Start reading" at the first', wanted ? landed : await h.evaluate(() => /p\. 1 of/.test(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')), await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
   await wait(800)
 
   // 5. Comes back with ⌘[: the Books page, on All, as it was left.
   await h.keyboard.press('Meta+[')
   check('Back returns to the Books page', await waitFor(onPage))
   check('on the tab it was left on', await waitFor(() => tab('All').getAttribute('aria-selected').then((v) => v === 'true')))
+  // One count of its pages everywhere: the details before (unless not counted yet), the reader, the details after.
+  const pagesAfter = await pagesSaid()
+  check('its pages are one count: the details before opening it, the reader, and the details after', !!readerOf && pagesAfter === readerOf && (pagesBefore === 'Not counted yet' || pagesBefore === readerOf), `before ${pagesBefore}, reader ${readerOf}, after ${pagesAfter}`)
   // Just read: its details say today, not the day before it was opened.
   const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
   check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
