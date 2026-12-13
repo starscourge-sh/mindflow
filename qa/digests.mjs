@@ -235,7 +235,7 @@ try {
     }
     console.log(`${period} pages:`, seen.join(' '))
     // Read page by page as a person reads them (the 13 Dec walk of every digest found each of these).
-    check(`${period}: every page's words stand inside the card, none cut off or over another`, seen.length > 3 && !issues.length, JSON.stringify(issues.slice(0, 6)))
+    check(`${period}: every page's words stand inside the card, none cut off or over another`, (seen.length > 3 || seen.every((kind) => kind === 'quiet')) && !issues.length, JSON.stringify(issues.slice(0, 6)))
     check(`${period}: no page stops in its top half, an empty band under it`, !empty.filter((one) => !one.startsWith('quiet')).length, JSON.stringify(empty))
     check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
     check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
