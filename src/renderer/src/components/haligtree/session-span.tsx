@@ -5,6 +5,7 @@ import { TIME_COLUMN, clock } from '@/lib/clock'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, toast } from './ui'
 import { OverDraft } from './over-draft'
+import { howLong } from '../../../../main/dates'
 
 /**
  * A focus session in time: when it began and when it ends. A running one
@@ -60,7 +61,9 @@ const standing = (one: SpanSession, end: number | null, now: number): string => 
   const to = end === null ? 'no end set' : clock(end)
   if (one.endedAt) return `${clock(one.startedAt)} to ${to} · Done`
   if (one.pausedAt) return `${clock(one.startedAt)} to ${to} · Paused`
-  return `${clock(one.startedAt)} to ${to} · ${end !== null && end <= now ? "Time's up" : 'Now'}`
+  // Past its end and still running: said as it is, never “14:10 to 14:11 · Now” at 14:35.
+  if (end !== null && end <= now) return `${clock(one.startedAt)} to ${to} · Still going, ${howLong(Math.floor((now - end) / 60_000))} past its time`
+  return `${clock(one.startedAt)} to ${to} · Now`
 }
 
 /** A session in Today's line by the hour: the time on the left, as an event's is, and its block. */
