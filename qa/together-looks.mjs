@@ -205,6 +205,10 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
     await lookMenu('Show details'); await look('details shown')
+    // One count of words for the note: the header's. Details' writing line said “485 words typed” beside the header's
+    // “478 words” (13 Dec long run).
+    const counts = await h.evaluate(() => ({ head: document.querySelector('[data-open] [data-note-head]')?.innerText.match(/([\d,]+) words?/)?.[0] ?? null, details: document.querySelector('[data-open] [data-writing-spent]')?.textContent ?? null }))
+    check('details shown: the note says one count of words, the header\'s, none other in Details', !counts.details || !/\d[\d,]* words?/.test(counts.details) || counts.details.includes(counts.head ?? '\u0000'), JSON.stringify(counts))
     await setting('Properties', choose('beside')); await look('properties beside')
     await setting('Paper', choose('grid')); await look('grid paper')
     await setting('Rule under the title', flipSwitch(true)); await look('rule under the title')

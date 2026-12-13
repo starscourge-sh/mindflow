@@ -47,7 +47,7 @@ import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
 import ExpandIcon from '@/components/ui/expand-icon'
 import { GraphCanvas, showOnMap, type Graph } from './graph-canvas'
-import { age, dated as datedAs, dayKey, dayMonth, dayjs, daysFromToday, noon, num, howLong, plural } from '../../../../main/dates'
+import { age, dated as datedAs, dayKey, dayMonth, dayjs, daysFromToday, noon, num, howLong } from '../../../../main/dates'
 import { Switch } from './mono-card'
 import { moment, when } from '@/lib/clock'
 import { DatePicker } from './date-picker'
@@ -956,9 +956,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
 // --- the time a note took to write
 
 /**
- * A line for a note's Details: the time spent writing it here, the words it
- * gained, and over how many days ("About 40 min writing it, 1,240 words over
- * 6 days"). Counted as you write (word-log.ts), so a note brought in whole
+ * A line for a note's Details: the time spent writing it here, and over how
+ * many days ("About 40 min over 6 days"). No count of words: the words typed
+ * (485) beside the header's words in the note (478) read as one count that
+ * disagreed (13 Dec long run); the header's is the note's one count. Counted as you write (word-log.ts), so a note brought in whole
  * says nothing, and nothing shows until there is a minute of it.
  */
 export function WritingSpent({ id, took = 0, fallback = null }: { id: string; /** The quick capture's own time to write it, in ms, counted in. */ took?: number; /** Shown instead while there is under a minute of writing here. */ fallback?: React.ReactNode }): React.JSX.Element | null {
@@ -967,7 +968,7 @@ export function WritingSpent({ id, took = 0, fallback = null }: { id: string; /*
   if (!spent || spent.seconds < 60) return <>{fallback}</>
   return (
     <Prop icon={PenLine}>
-      <span data-writing-spent className="min-w-0"><span className="mr-1.5 text-muted-foreground">Writing</span>About {howLong(seconds / 60)}, {plural(spent.words, 'word', 'words')} typed{spent.days > 1 ? ` over ${num(spent.days)} days` : ''}</span>
+      <span data-writing-spent className="min-w-0"><span className="mr-1.5 text-muted-foreground">Writing</span>About {howLong(seconds / 60)}{spent.days > 1 ? ` over ${num(spent.days)} days` : ''}</span>
     </Prop>
   )
 }
