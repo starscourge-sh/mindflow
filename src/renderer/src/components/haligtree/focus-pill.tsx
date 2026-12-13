@@ -1748,7 +1748,9 @@ function EndScreen({ id, ms, onDone, early = false, bare = false, onBack, onFold
             </button>
           </Tip>
         )}
-        <button type="button" data-end-done onClick={closes} className={PRIMARY}>Done</button>
+        {/* One filled button at a time: while "Count it?" waits for its answer, its "Count" is the one, and Done stays quiet
+            beside it; answered (or no time past the end), Done fills in, fading (the owner, 13 Dec: "visual competition"). */}
+        <button type="button" data-end-done data-quiet={ms > 0 && !chose ? '' : undefined} onClick={closes} className={ms > 0 && !chose ? `${WORD_BUTTON} text-foreground` : PRIMARY} style={{ transition: 'background-color 200ms, color 200ms, filter 120ms' }}>Done</button>
       </span>
     </span>
   )

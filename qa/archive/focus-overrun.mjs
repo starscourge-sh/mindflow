@@ -71,6 +71,9 @@ try {
   await pill.locator('[data-island-panel] button', { hasText: /^Done$/ }).first().click()
   const asked = await until(() => pill.evaluate(() => !!document.querySelector('[data-over-ask]')))
   check('closing it asks once, in the pill', asked && /You kept going 23 min past time/.test(await pill.locator('[data-over-ask]').innerText()), asked ? await pill.locator('[data-over-ask]').innerText() : 'no ask')
+  // One filled button at a time (the owner, 13 Dec: "visual competition" between “Count” and Done).
+  const waiting = await pill.evaluate(() => [...document.querySelectorAll('[data-end-screen] button')].filter((one) => getComputedStyle(one).backgroundColor !== 'rgba(0, 0, 0, 0)').map((one) => one.textContent.trim()))
+  check('while it asks, “Count” is the one filled button; Done waits, quiet', waiting.length === 1 && /^Count/.test(waiting[0]), waiting.join(' | '))
   check('the session itself counts up to its end, the overrun not yet', Math.round((await spentMs(task)) / 1000) === 60, `${await spentMs(task)} ms`)
   await both('2-ask', (path) => pill.screenshot({ path }))
 
@@ -78,6 +81,9 @@ try {
   await pill.click('[data-over-leave]')
   await until(() => pill.evaluate(() => document.querySelector('[data-over-ask]')?.getAttribute('data-over-ask') === 'left'))
   check('“Leave it out” leaves it out, and says so with Undo', (await v('session:over-of', id))?.state === 'left' && await pill.locator('[data-over-undo]').isVisible())
+  await wait(400)
+  const answered = await pill.evaluate(() => [...document.querySelectorAll('[data-end-screen] button')].filter((one) => getComputedStyle(one).backgroundColor !== 'rgba(0, 0, 0, 0)').map((one) => one.textContent.trim()))
+  check('answered, Done fills in: the one filled button now', answered.length === 1 && answered[0] === 'Done', answered.join(' | '))
   await pill.click('[data-over-undo]')
   await until(() => pill.evaluate(() => !!document.querySelector('[data-over-count]')))
   check('Undo puts the question back, the minutes a draft again', (await v('session:over-of', id))?.state === 'draft' && await pill.locator('[data-over-count]').isVisible())

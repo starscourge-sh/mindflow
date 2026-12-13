@@ -1,6 +1,7 @@
 // Shared for the sandbox runs: open the app (QA_ARGS says whether it is the
 // sandbox), find the main window, wait for the seed, and a few helpers.
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { audit } from './page-audit.mjs'
 import { open } from './harness.mjs'
 
 /**
@@ -210,14 +211,20 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     const shoot = () => {
       if (busy || n >= 900) return Promise.resolve()
       busy = true
-      return h.screenshot({ path: `${dir}/${String(++n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 }).catch(() => {}).finally(() => (busy = false))
+      const frame = String(++n).padStart(4, '0')
+      return h.screenshot({ path: `${dir}/${frame}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 })
+        // And what the page plainly shows wrong in that frame (qa/page-audit.mjs), each told once with its first frame.
+        .then(() => h.evaluate(audit)).then((found) => { for (const [kind, what] of found) { const key = `${kind}: ${what}`; if (!leads.has(key)) leads.set(key, frame) } })
+        .catch(() => {}).finally(() => (busy = false))
     }
+    const leads = new Map()
+    const tell = () => writeFileSync(`${dir}.seen.txt`, [...leads].map(([key, frame]) => `${frame}  ${key}`).sort().join('\n') + (leads.size ? '\n' : ''))
     // One as it opens, one every beat, and the last as it closes: a short run still leaves its first and last.
     void shoot()
     const timer = setInterval(shoot, every)
     timer.unref()
     const shut = close
-    close = async () => (clearInterval(timer), await shoot(), shut())
+    close = async () => (clearInterval(timer), await shoot(), tell(), shut())
   }
   return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
 }
