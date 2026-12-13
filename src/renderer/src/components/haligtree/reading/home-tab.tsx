@@ -71,7 +71,8 @@ function InHand({ one, inHand, onPick }: { one: Shelved; inHand: boolean; onPick
         ) : null}
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <Button ref={open} size="lg" data-reading-continue className="cursor-pointer px-5" onClick={() => heroOpen(open.current, () => openBook(one))}>
-            {inHand && at && at > 1 ? `Continue at p. ${parts?.lead.replace(/^p\. /, '') ?? at}` : 'Start reading'}
+            {/* Any saved place, p. 1 too, as the book's details say: "Start reading" only with none. */}
+            {inHand && at ? `Continue at p. ${parts?.lead.replace(/^p\. /, '') ?? at}` : 'Start reading'}
           </Button>
           <Button variant="ghost" className="cursor-pointer" onClick={() => onPick(one)}>Details</Button>
         </div>

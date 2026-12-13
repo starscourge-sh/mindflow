@@ -76,6 +76,9 @@ try {
   check('on the tab it was left on', await waitFor(() => tab('All').getAttribute('aria-selected').then((v) => v === 'true')))
   // One count of its pages everywhere: the details before (unless not counted yet), the reader, the details after.
   const pagesAfter = await pagesSaid()
+  // Read once, it has a place: its button says where, p. 1 too, never "Start reading" under "Reading · 50%" (13 Dec).
+  const againSaid = ((await h.locator('[data-reading-read]').textContent().catch(() => '')) ?? '').trim()
+  check('read once, its button continues at its page, p. 1 too', /^Continue at p\. \d+/.test(againSaid), againSaid)
   check('its pages are one count: the details before opening it, the reader, and the details after', !!readerOf && pagesAfter === readerOf && (pagesBefore === 'Not counted yet' || pagesBefore === readerOf), `before ${pagesBefore}, reader ${readerOf}, after ${pagesAfter}`)
   // Just read: its details say today, not the day before it was opened.
   const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
