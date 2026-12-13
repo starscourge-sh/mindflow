@@ -1755,7 +1755,8 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // 13 Dec: "the pill remained but started gittering in its position").
     let scrolled = 0
     const onScroll = (): void => void (scrolled = performance.now())
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    // Only the person's own scrolling (the wheel or the trackpad): a page that scrolls itself (a row brought into view,
+    // a list laid out again) kept every check skipped, and the notice stayed over the rows it should step round.
     document.addEventListener('wheel', onScroll, { capture: true, passive: true })
     const check = (): void => {
       if (performance.now() - scrolled < 300) return
@@ -1899,7 +1900,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // before that menu has begun to close.
     let off = afterPaint(() => (off = afterPaint(check)))
     const timer = setInterval(() => (off(), (off = afterPaint(check))), 150)
-    return () => (off(), clearInterval(timer), bar(false), document.removeEventListener('scroll', onScroll, { capture: true }), document.removeEventListener('wheel', onScroll, { capture: true }))
+    return () => (off(), clearInterval(timer), bar(false), document.removeEventListener('wheel', onScroll, { capture: true }))
   }, [on])
   const style: React.CSSProperties | undefined = !on ? spot : !placed ? { ...spot, visibility: 'hidden', transition: 'none' } : placed === 1 ? { ...spot, transition: 'none' } : spot
   return { spot, style }
