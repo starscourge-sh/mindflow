@@ -131,7 +131,7 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
       </AnimatePresence>
       {/* Which background this is, by React Bits' own name, so the owner can name the ones to cut (13 Dec: "show a label
           from now on, so i can tell you"). For the audit: take out with it. */}
-      <span data-wrap-backdrop-name className="absolute top-3 left-4 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[11px] text-white/80">Background: {BACKDROP_NAME[look]}</span>
+      <span data-wrap-backdrop-name className="absolute top-3 left-4 rounded-full bg-neutral-900 px-2 py-0.5 font-mono text-[11px] text-neutral-200">Background: {BACKDROP_NAME[look]}</span>
     </div>
   )
 }

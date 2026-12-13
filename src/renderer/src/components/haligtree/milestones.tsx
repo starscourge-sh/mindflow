@@ -698,7 +698,7 @@ function MonthWays({ year, first, count, xOf, endOf, width, pan, months }: {
         const said = months.said[month]
         const now = month === thisMonth
         if (month > thisMonth) {
-          return <span key={month} data-year-month={month} data-year-month-ahead className="absolute top-0 text-[0.6471rem] leading-4 text-muted-foreground/70" style={{ left }}>{short}</span>
+          return <span key={month} data-year-month={month} data-year-month-ahead className="absolute top-0 text-[0.6471rem] leading-4 text-muted-foreground" style={{ left }}>{short}</span>
         }
         const tip = `${said?.season ? `${full}: ${said.season}` : now ? `${full}: open it to give it a name` : `Open ${full}'s page`}${said?.focus ? `. Focus: ${said.focus}` : ''}`
         return (
