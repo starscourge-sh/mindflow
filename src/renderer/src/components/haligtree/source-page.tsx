@@ -1,4 +1,5 @@
 import { PlainField, type PlainHandle } from './presets'
+import { itemName } from '@/lib/tasks'
 import { meets, useCaps } from '@/lib/needs'
 import { Orb } from './orb'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -872,10 +873,10 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
               <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
             {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
             {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
-              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: one.title, tags: [], icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
+              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => (chime('open'), onOpen('task', id))} />, tasks.length)}
             {box('cited', said.cited, <BookMarked aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: one.title, tags: [], icon: signOf(one.type, one.kind), tint: kindOf(one.kind).tint, menu: [{ label: 'Open', run: () => (chime('open'), onOpen(one.type, one.id)) }] }))]]}
+              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind), tint: kindOf(one.kind).tint, menu: [{ label: 'Open', run: () => (chime('open'), onOpen(one.type, one.id)) }] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
               <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}

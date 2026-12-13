@@ -225,6 +225,8 @@ export function HistoryPanel({ fresh, onOpen, onClose, className = '' }: {
         {list?.map((one, index) => {
           const header = !!one.at && (index === 0 || !list[index - 1].at || dayKey(list[index - 1].at!) !== dayKey(one.at))
           const open = (): void => (chime('tap'), onOpen(one.type, one.id))
+          // Its #tags as tags, never in its name ("The Picture of Dorian Gray #b…" stood in a row; week-walk, 13 Dec).
+          const name = itemName(one.type, one.title ?? '')
           return (
             <Fragment key={`${one.type}-${one.id}`}>
               {header && <h3 className="px-2 pt-3 pb-1 text-meta text-muted-foreground">{dayHeader(one.at!)}</h3>}
@@ -232,7 +234,8 @@ export function HistoryPanel({ fresh, onOpen, onClose, className = '' }: {
                 <button type="button" data-history-row={`${one.type}:${one.id}`} data-private={one.private ? '' : undefined} onClick={open}
                   className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-control">
                   <OpenedIcon one={one} className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="private-text min-w-0 flex-1 truncate text-foreground">{one.title || 'New note'}</span>
+                  <span className="private-text min-w-0 flex-1 truncate text-foreground">{name.text || 'New note'}</span>
+                  <Tags tags={name.tags} />
                   {one.at && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{time(one.at)}</span>}
                 </button>
               </RowMenu>

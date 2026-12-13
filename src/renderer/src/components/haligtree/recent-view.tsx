@@ -4,6 +4,7 @@ import { BookOpen } from 'lucide-react'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { openItems } from '@/lib/open-ways'
+import { itemName } from '@/lib/tasks'
 import { clock } from '@/lib/clock'
 import { History } from '@/components/ui/icons'
 import { dayName, daysFromToday } from '../../../../main/dates'
@@ -47,8 +48,10 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
     for (const one of list) {
       const part = one.at ? dayHead(one.at) : 'Earlier'
       const open = (): void => onOpen(one.type, one.id)
+      // Its #tags as tags, never in its name, as the history panel and every list show them (a raw "#book" stood in a row).
+      const name = itemName(one.type, one.title ?? '')
       const entry: Entry = {
-        id: one.id, type: one.type, title: one.title || 'New note', tags: [], icon: iconOf(one), private: !!one.private,
+        id: one.id, type: one.type, title: name.text || 'New note', tags: name.tags, icon: iconOf(one), private: !!one.private,
         sub: one.at ? `${kindSaid(one)} · opened ${clock(one.at)}` : kindSaid(one),
         // Made as the menu opens, never as the row is drawn (note-list.tsx menuOf).
         get menu() { return fullMenu(one.type, one.id, open) ?? [{ label: 'Open', run: open }, ...openItems(one.type, one.id)] }
