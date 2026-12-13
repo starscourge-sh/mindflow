@@ -74,8 +74,16 @@ try {
   }
 
   // Through ⌘K itself: typed, the row is there, and a click opens it.
+  // Home has no bar at its foot: the floating "New" stands in its own place there, never lifted for a page left behind
+  // (13 Dec frames: about 100px up, over the feed card's last words).
+  const lifted = []
+  let lastOpened = 'nothing yet'
   const viaPalette = async (what, words, key, shown, preview) => {
     await go('home')
+    await h.waitForTimeout(400)
+    const lift = await h.evaluate(() => { const fab = document.querySelector('div[data-new-float]:not(:root)'); return fab ? fab.style.getPropertyValue('--mf-new-lift') : 'no New' })
+    if (lift) lifted.push(`${lift} after ${lastOpened}`)
+    lastOpened = what
     await h.keyboard.press('Meta+k')
     await h.waitForTimeout(500)
     await h.keyboard.type(words)
@@ -134,6 +142,7 @@ try {
   // A gem's page shows its words, not a name.
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
+  check('on Home, the floating "New" stands in its own place, lifted by no page left behind', lifted.length === 0, lifted.join(' | '))
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.
   const pdf = await PDFDocument.create()
   pdf.setTitle('Quiet Sentences')

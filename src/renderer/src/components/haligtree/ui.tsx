@@ -1734,6 +1734,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // A menu or a popover is stepped round by holding still and fading, never by moving: a toast that flew up over a
       // context menu opened on it, then went, read as a glitch (the user, 15 Nov 2026).
       const menus: DOMRect[] = []
+      // The foot bar (the thought bar while it is not being typed in, a list's tab chips): controls a person can reach again
+      // a second later, so a notice may stand over them, never over the person's words or rows instead (the lead, 13 Dec:
+      // stepped over the thought bar, "Archived: only in Archive now" lay on a note's "Write the essay" line).
+      const foot: DOMRect[] = []
       // Wrapped's book covers the whole window: what lies under it (a composer, a hint line) is out of sight, not stepped round.
       const book = document.querySelector('[data-wrap-story]')
       for (const one of document.querySelectorAll<HTMLElement>(PANELS)) {
@@ -1763,7 +1767,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           for (const part of one.querySelectorAll<HTMLElement>('[data-wrap-room]')) boxes.push(part.getBoundingClientRect())
         } else if (one.getAttribute('aria-label') === 'Reading' || one.hasAttribute('data-pass')) {
           for (const part of one.querySelectorAll<HTMLElement>('footer, [aria-label="Keys"]')) boxes.push(part.getBoundingClientRect())
-        } else boxes.push(at)
+        } else {
+          boxes.push(at)
+          if (one.matches('[data-float-switch]') || (one.matches('[data-composer]') && !one.contains(document.activeElement))) foot.push(at)
+        }
       }
       // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
       // gap between them ("Card made" across the PDF and the note beside it, 13 Dec frames).
@@ -1802,8 +1809,23 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const wide = Math.min(half, (toast?.offsetWidth || 2 * half) / 2) + 8
       const soft = first === null ? [] : controlsIn({ left: middle - wide, right: middle + wide, top: Math.max(0, height - first - tall - 200), bottom: Math.min(height, height - first + 60) }, [lane.current])
       const clearOf = (bottom: number): boolean => free(bottom) && soft.every((at) => apart(bottom, at, 8))
-      const best = first === null || clearOf(first) ? first
+      const stepped = first === null || clearOf(first) ? first
         : [...spots, ...soft.flatMap((at) => [height - at.bottom - tall - 8, height - at.top + 8])].filter((bottom) => bottom >= first - 60 && bottom <= first + 200 && clearOf(bottom)).sort(near(first))[0] ?? first
+      // Words where it would stand: what is on top at points across its box, past the notice and the foot bar, that holds
+      // words of its own (a row, a line of a note, a heading).
+      const wordsAt = (bottom: number): boolean => {
+        for (let y = height - bottom - tall + 6; y <= height - bottom - 6; y += 10) for (let n = 0; n <= 8; n++) {
+          const x = middle - wide + ((2 * wide) * n) / 8
+          const top = document.elementsFromPoint(x, y).find((one) => !lane.current?.contains(one))
+          if (!top || foot.some((at) => x >= at.left && x <= at.right && y >= at.top && y <= at.bottom)) continue
+          if ([...top.childNodes].some((one) => one.nodeType === 3 && one.textContent?.trim()) || top.closest('[data-task-row],[data-row],[data-index]')) return true
+        }
+        return false
+      }
+      // Stepped off its usual place only round the foot bar, onto words: it stands over the foot bar instead.
+      const overFoot = foot.length > 0 && stepped !== null && stepped !== usual && usual >= 8
+        && hit.every((at) => foot.includes(at) || apart(usual, at, AIR)) && wordsAt(stepped) && !wordsAt(usual)
+      const best = overFoot ? usual : stepped
       // With no free place at all it stays in its one place at the foot: never at the window's top, where it lay over the
       // tab bar's names and ✕ while the Feed and a focus session's overrun said theirs at the foot (13 Dec gate).
       const clear: React.CSSProperties | undefined = best === null || best === usual ? undefined : { bottom: best }

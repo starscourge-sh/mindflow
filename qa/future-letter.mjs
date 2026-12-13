@@ -55,7 +55,10 @@ for (const name of ['sistine', 'word-origins', 'garden', 'sleep', 'matcha']) awa
 check('five are ticked, one more room (six at most)', (await pressed()).length === 5)
 await h.keyboard.press('Escape')
 await wait(400)
-check('Esc closes the sheet and leaves the digest where it was', (await h.locator('[data-share-card]').count()) === 0 && (await kind()) === 'themes')
+{
+  const left = { sheet: await h.locator('[data-share-card]').count(), page: await kind(), focus: await h.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? '') }
+  check('Esc closes the sheet and leaves the digest where it was', left.sheet === 0 && left.page === 'themes', JSON.stringify(left))
+}
 
 // The last page: a postcard. Keys typed on it are the card's, never a page turn.
 await h.keyboard.press('End')
