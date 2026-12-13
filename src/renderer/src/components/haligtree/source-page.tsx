@@ -183,7 +183,10 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   const web = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(where?.trim() ?? '')
   // Kept from a web page (the reader's gems: where "Roman Empire, Wikipedia", the page beside it): no pages either.
   const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web && !page))
-  if (part === 'caption' && sourced) return (paged && cite) || page ? <>{paged && cite && <PageNumber {...cite} from={pdf?.page} inline />}{page && <PageChip page={page} />}</> : null
+  // Under the quote, the page it came from only when its words do not already link it: a web gem's citation line names the
+  // page itself, and the caption said it again over it, a third time with "More from this source" (wiki-reader f15, 13 Dec).
+  const cited = !!page && ((said) => said.includes(page.url) || said.includes(encodeURIComponent(page.url)))(typeof body === 'string' ? body : JSON.stringify(body ?? ''))
+  if (part === 'caption' && sourced) return (paged && cite) || (page && !cited) ? <>{paged && cite && <PageNumber {...cite} from={pdf?.page} inline />}{page && !cited && <PageChip page={page} />}</> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} page={page} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
       {paged && cite && <PageNumber {...cite} from={pdf?.page} />}

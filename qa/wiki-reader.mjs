@@ -175,6 +175,9 @@ try {
     await c.both(`${shots}/w4-gem-citation`)
     // A web page has no pages: its gem asks for none (the owner, 6 Dec, of "Add page" on a web quote: "whats that?").
     check('the gem kept from a web page offers no page number', await h.evaluate((id) => !document.querySelector(`[data-open="${id}"] [data-page-number]`), gem.id), '')
+    // Its source said once in its words (the citation line) and once in "More from this source": the caption under the
+    // quote no longer names the same page a third time (gate 13 Dec, wiki-reader f15).
+    check('the gem names its web page once under its words, not again in the caption', await h.evaluate((id) => document.querySelectorAll(`[data-open="${id}"] [data-open-page]`).length <= 1, gem.id), String(await h.evaluate((id) => document.querySelectorAll(`[data-open="${id}"] [data-open-page]`).length, gem.id)))
   }
 
   // Nothing in the reader's bar moves as a page comes: each tool stands where it stood while the page was read.
