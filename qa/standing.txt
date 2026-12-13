@@ -38,6 +38,9 @@ meeting-record
 line-tasks
 tasks-tabs-walk
 week-walk
+# every digest read page by page on a Sunday evening; two parts so each stays well inside a job's time
+digests QA_ONLY=week
+digests QA_ONLY=month,year
 labels-whole
 export-trust
 db-quit
