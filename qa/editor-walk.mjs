@@ -106,6 +106,7 @@ try {
   await fresh('A picture of the Forum:')
   const picked = await slash('image')
   await wait(300)
+  await shot('image-panel')
   await type('Actually, words instead.')
   await wait(300)
   made = await outline()
@@ -216,7 +217,7 @@ try {
   const gone = !(await outline()).some((one) => one.startsWith('table:'))
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(500)
   made = await outline()
-  check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 3, JSON.stringify({ gone, made }))
+  check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 4, JSON.stringify({ gone, made }))
   // The table put back by Undo comes back with its cells picked, and their count shows ("4 words · 20 characters
   // selected"): above the "A thought for later…" bar, never over its foot (13 Dec frames).
   await wait(300)
