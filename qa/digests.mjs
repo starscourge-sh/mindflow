@@ -150,7 +150,10 @@ const read = () => h.evaluate(() => {
     const el = walker.currentNode.parentElement
     const said = walker.currentNode.textContent.trim()
     if (!said || !el || el.closest('[aria-hidden="true"]')) continue
-    const px = parseFloat(getComputedStyle(el).fontSize)
+    // As seen: a thing drawn scaled (the book on the figures page) shows its print at its scale, not its set size.
+    const box = el.getBoundingClientRect()
+    const scale = el.offsetHeight > 0 && box.height > 0 ? box.height / el.offsetHeight : 1
+    const px = parseFloat(getComputedStyle(el).fontSize) * scale
     if (px < paper * 0.6) tiny.push(`"${said.slice(0, 24)}" ${px.toFixed(1)}px`)
   }
   // Hal AI's read never counts other than the page: a number of notes or things in it must be one the page says.

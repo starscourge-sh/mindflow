@@ -263,7 +263,7 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
             {/* The value, as "12c" is set: the count large, what it counts small under it, white over a soft shade. */}
             <span data-series-stamp-value className="absolute top-[2.4cqw] right-[3cqw] flex flex-col items-end" style={{ color: '#fbf7ee', textShadow: '0 0.2cqw 0.6cqw rgb(0 0 0 / 0.45), 0 0 3cqw rgb(0 0 0 / 0.4)' }}>
               <span className="tabular-nums" style={{ fontFamily: HEAVY, fontSize: count > 999 ? '9cqw' : '13cqw', lineHeight: 0.95, letterSpacing: '-0.02em' }}>{num(count)}</span>
-              <span style={caps('3.6cqw', { letterSpacing: '0.18em' })}>{unit}</span>
+              <span style={caps('max(3.6cqw, var(--wp-floor, 0px))', { letterSpacing: '0.18em' })}>{unit}</span>
             </span>
           </div>
           <div data-series-stamp-band className="flex h-[17cqw] shrink-0 gap-[1.3cqw]">
@@ -611,11 +611,11 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
       <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset' }}>
         <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
         <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
-        {top.by && <span className="relative mt-[0.5em]" style={caps('0.62em', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
+        {top.by && <span className="relative mt-[0.5em]" style={caps('max(0.62em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
         <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden"><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
-          <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: '0.62em' }}>{num(top.n)}</span>
-          <span style={caps('0.62em', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
+          <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
+          <span style={caps('max(0.62em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
         </span>
       </div>
     </motion.div>
@@ -825,7 +825,9 @@ export function Painting({ seed, className = '' }: { seed: string; className?: s
  * its own seven days. The pieces lift slightly as the page shows.
  */
 export function TornCalendar({ from, to, period, written, lines, at, perDay = {}, pictures = new Map() }: { from: string; to: string; period: Period; written: Set<string>; lines?: Map<string, string>; at?: number; /** Things written each day. */ perDay?: Record<string, number>; /** A picture you kept on a day, by its day. */ pictures?: Map<string, string> }): React.JSX.Element {
-  const cloth = clothInk(period)
+  // The book's cloth drawn toward the page's ink, so it reads on a dark page as on a light one: the week's navy was
+  // near black on the dark paper, its dates and day numbers lost (the 13 Dec walk).
+  const cloth = `color-mix(in srgb, ${clothInk(period)} 60%, var(--wp-ink))`
   const start = period === 'week' ? dayjs(from) : dayjs(from).startOf('month')
   const cells: (string | null)[] = period === 'week' ? [] : Array.from({ length: (start.day() + 6) % 7 }, () => null)
   const end = period === 'week' ? dayjs(to) : start.endOf('month')

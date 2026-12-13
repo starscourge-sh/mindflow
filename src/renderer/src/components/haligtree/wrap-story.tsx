@@ -1589,13 +1589,13 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
             {head ? <Label className="pt-[0.3em]">{head}</Label> : <span />}
             <DateStamp label={dayjs(date).format('MMM D').toUpperCase()} color="var(--wp-red)" className="shrink-0" thump={thump} />
           </div>
-          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @2xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
+          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
             <div className="flex min-h-0 min-w-0 flex-col">
               {a}
-              {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
+              {drawing && b && <div className="mt-auto hidden pt-[1em] @xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
+            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -2539,11 +2539,13 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
     return () => clearTimeout(up)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} className="relative min-h-[8em] w-full flex-1">
+    // A picture of your book, as the stamps are pictures: its fine print (milestone badges, "Kept since") is the cover's
+    // print, read whole in Settings, so here the book is one image named for what it shows (the 13 Dec walk).
+    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} role="img" aria-label="Your book" className="relative min-h-[8em] w-full flex-1">
       {/* Unseen while it waits, lying back (it read as stuck for a second, then swinging in: the owner, 27 Nov); it fades in
           as it rises, so its coming up is the first thing seen of it. */}
       <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-in-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
-        <ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} />
+        <div aria-hidden><ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} /></div>
       </div>
     </div>
   )
@@ -2592,9 +2594,9 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
     for (let d = first; d.isSame(first, 'month'); d = d.add(1, 'day')) cells.push(dayKey(d))
     return (
       <div key={month.format('YYYY-MM')} className="min-w-0">
-        {year && <Label className="mb-[0.3em] !text-[0.58em]">{month.format('MMM')}</Label>}
+        {year && <Label className="mb-[0.3em]">{month.format('MMM')}</Label>}
         <div className={`grid grid-cols-7 ${year ? 'gap-[0.2em]' : 'gap-x-[0.35em] gap-y-[0.3em]'}`}>
-          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}>{one}</span>)}
+          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
           {cells.map((day, i) => {
             if (!day) return <span key={i} />
             const on = wrote.has(day) && inSpan(day)
@@ -2739,7 +2741,7 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
       {/* The month as a calendar across the column, each day its own square with its date (the owner, 3 Dec, of a grid of
           small dots in an empty column: "waste of space"); what the day held shows in its fill, never in its size. */}
       <div className="grid w-full max-w-[15em] grid-cols-7 gap-[0.25em]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center text-[0.62em] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600 }}>{one}</span>)}
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
           <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), position: 'relative', fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
@@ -2775,7 +2777,7 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
           const days = Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
           return (
             <div key={month.format('YYYY-MM')} className="contents">
-              {year && <span className="pr-[0.4em] text-[0.6em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)' }}>{month.format('MMM')}</span>}
+              {year && <span className="pr-[0.4em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}>{month.format('MMM')}</span>}
               <span className="flex flex-wrap gap-[0.16em]">
                 {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-rule) 80%, transparent)' }} />)}
               </span>
@@ -2783,7 +2785,7 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
           )
         })}
       </div>
-      {!year && <p className="m-0 mt-[0.4em] flex justify-between text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
+      {!year && <p className="m-0 mt-[0.4em] flex justify-between" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
     </div>
   )
 }
