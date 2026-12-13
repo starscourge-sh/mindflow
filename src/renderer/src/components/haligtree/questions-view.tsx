@@ -700,7 +700,7 @@ export function QuestionBack({ back, onOpen, onDone, again = '', onUndone }: {
   const [adding, setAdding] = useState(!!again)
   return (
     <>
-      <p className="text-sm">
+      <p className="text-body">
         <Typed text={`Still open: ${shownName(back.title)}`} step={28} delay={120} />
       </p>
       {adding ? (
@@ -726,7 +726,7 @@ export function QuestionBack({ back, onOpen, onDone, again = '', onUndone }: {
       ) : (
         // The fact on the left; the three buttons beside it, or under it together where the card is too narrow.
         <ActionRow className="mt-2 text-muted-foreground"
-          lead={<span className="flex items-center gap-1.5 text-xs"><Orbit className="size-3.5 shrink-0" /><Rolling by="word" text={`${heldFor(back.createdAt)} · ${cluesSaid(back.clues)}`} /></span>}>
+          lead={<span className="flex items-center gap-1.5 text-control"><Orbit className="size-3.5 shrink-0" /><Rolling by="word" text={`${heldFor(back.createdAt)} · ${cluesSaid(back.clues)}`} /></span>}>
           <Button variant="ghost" size="sm" onClick={() => (chime('open'), onOpen('question', back.id), onDone())}>Open</Button>
           <Button variant="ghost" size="sm" onClick={() => (chime('tap'), setAdding(true))}>Add a clue</Button>
           <Button variant="ghost" size="sm" onClick={() => (chime('fold'), onDone())}>Not now</Button>

@@ -131,7 +131,7 @@ export function SandboxChip(): React.JSX.Element | null {
   if (!SANDBOX) return null
   return (
     <Tip label={SAID}>
-      <span tabIndex={0} style={TAPE} className="mr-2 flex h-6 items-center gap-1 rounded-full border border-dashed px-2 text-xs font-semibold outline-none">
+      <span tabIndex={0} style={TAPE} className="mr-2 flex h-6 items-center gap-1 rounded-full border border-dashed px-2 text-control font-semibold outline-none">
         <FlaskConical className="size-3 shrink-0" strokeWidth={2.25} />
         Sandbox
       </span>

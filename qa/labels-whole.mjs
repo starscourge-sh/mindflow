@@ -153,7 +153,9 @@ try {
   // person's ⌥Space does, which is when it picks its next card.
   await v('settings:set', { hintRate: 1 })
   await box.evaluate(() => { Math.random = () => 0 })
-  await electron.evaluate(({ BrowserWindow }) => { const one = BrowserWindow.getAllWindows().find((w) => !/[?&]view=/.test(w.webContents.getURL())); one?.webContents.send('window:hiding') })
+  // The box's own window, by its address: the first window without "?view=" was the guides' ("#view=guides"), so the
+  // box was never told it went and the card never came (SKIP below, on every run before 13 Dec).
+  await electron.evaluate(({ BrowserWindow }, url) => { BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url)?.webContents.send('window:hiding') }, box.url())
   await box.waitForSelector('[data-hint-surface]', { timeout: 6000 }).catch(() => {})
   await box.waitForTimeout(900)
   const card = await box.evaluate(() => {
@@ -164,11 +166,48 @@ try {
     return { says: surface.textContent.trim().slice(0, 40), right: Math.round(edge.right), buttons }
   })
   if (shots) await box.screenshot({ path: `${shots}/still-open-card.png` })
+  // Quick capture and the card under it read as one family (the owner, 13 Dec: "the text sizes are weirdly different
+  // here arent they"): every label and control on one step (text-control: the day, the buttons, the card's heading),
+  // the writing and the card's words on the next (text-body). Before, the day was 12.75px, the "Write a thought…"
+  // hint 17px, the buttons 13.8px, the card's heading 13px under words of 14.9px. Keycaps keep their own step.
+  const familyOf = () => box.evaluate(() => {
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const steps = [0.8125 * root, 0.875 * root]
+    const odd = []
+    const seen = new Set()
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement
+      if (!n.textContent.trim() || !el || seen.has(el) || el.closest('kbd, svg, [data-sonner-toaster], [role=status]') || !el.checkVisibility({ opacityProperty: true })) continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 1 || r.bottom < 0 || r.top > innerHeight) continue
+      seen.add(el)
+      const px = parseFloat(getComputedStyle(el).fontSize)
+      if (!steps.some((one) => Math.abs(one - px) < 0.2)) odd.push(`${n.textContent.trim().slice(0, 24)} ${px.toFixed(2)}px`)
+    }
+    const hint = document.querySelector('.ProseMirror p.is-editor-empty')
+    const hintPx = hint ? parseFloat(getComputedStyle(hint, '::before').fontSize) : steps[1]
+    if (Math.abs(hintPx - steps[1]) >= 0.2) odd.push(`the "Write a thought…" hint ${hintPx.toFixed(2)}px`)
+    // The card's heading whole beside its votes, which show only on pointing ("Came …" for buttons nobody could see).
+    const head = document.querySelector('[data-hint-mark] .truncate')
+    if (head && head.scrollWidth > head.clientWidth + 1) odd.push(`the heading "${head.textContent}" cut`)
+    return { odd, card: !!document.querySelector('[data-hint-surface]') }
+  })
+  const family = await familyOf()
+  check('quick capture and its "Still open" card: labels and controls on one step, the writing on the next, nothing a third size', family.card && family.odd.length === 0, JSON.stringify(family))
   // Quick capture's own row, its card and any notice in it, by the same rule as the pages.
   const inBox = await audit(box)
   check('in quick capture, no button, key, hint or notice breaks mid-phrase or is cut', inBox.length === 0, said(inBox))
   if (!card) console.log('SKIP the "Still open" card: no question came back in this seed (none open, or held back today)')
   else check('the "Still open" card keeps every button whole and inside its edge', card.buttons.length > 0 && card.buttons.every((b) => b.whole && b.right <= card.right - 1), JSON.stringify(card))
+  // The same box with a note of yours come back ("Still in your Inbox", "Came back"): no question this time, a hint.
+  await box.evaluate(() => { let n = 0; Math.random = () => (n++ === 0 ? 0 : 0.9) })
+  await electron.evaluate(({ BrowserWindow }, url) => { BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url)?.webContents.send('window:hiding') }, box.url())
+  await box.waitForSelector('[data-hint-card]', { timeout: 6000 }).catch(() => {})
+  await box.waitForTimeout(900)
+  const hinted = await familyOf()
+  if (shots) await box.screenshot({ path: `${shots}/came-back-card.png` })
+  check('quick capture and a note come back: one step for labels and controls, one for writing, its heading whole', hinted.card && hinted.odd.length === 0, JSON.stringify(hinted))
   const thrown = errors.filter((e) => /PAGEERROR/.test(e))
   check('no page error on the way', thrown.length === 0, thrown.slice(0, 3).join(' | '))
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
