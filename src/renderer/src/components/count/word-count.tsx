@@ -214,9 +214,9 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     // A picture under a box (its two ends and middle): "Normal" stood on a painting at the foot of a note (13 Dec, the
     // long run). Bare of words, but not bare page.
     const onPicture = (left: number, top: number, width: number, height: number): boolean =>
-      [left + 2, left + width / 2, left + width - 2].some((x) => {
-        const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
-        return !!under?.closest("img, video, canvas, figure")
+      [...dom.querySelectorAll("img, video, canvas, .node-excalidraw, .node-pdfEmbed")].some((one) => {
+        const r = one.getBoundingClientRect()
+        return r.width > 0 && r.left < left + width && r.right > left && r.top < top + height && r.bottom > top
       })
     // The box the note scrolls in: the room either side of the column is its.
     const scroller = (): HTMLElement | null => {
@@ -269,6 +269,9 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       const view = (scroller() ?? dom).getBoundingClientRect()
       const right = column.right + 16
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
+      // The words' own right edge, inside a box wider than they are (a wide window's page): the room past it is margin too.
+      const past = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") + 16
+      if (past + at.width <= Math.min(view.right, column.right) - 8 && bareAt(past, at.top, at.width, at.height) && !onPicture(past, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(past - column.left)}px`), side("inner"), tell(true))
       const figures = [...(scroller()?.querySelectorAll(".mf-line") ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
       const edge = Math.min(column.left, ...figures.map((r) => r.left))
       const left = edge - 16 - at.width
@@ -276,11 +279,12 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
         el.style.setProperty("--mf-aside-past", `${Math.round(column.left - edge)}px`)
         return (side("left"), tell(true))
       }
-      // Else inside the column at its right edge, only where no line in sight reaches, top to bottom: short lines (a
-      // list, code, numbered lines in a wide window) leave that band bare, and a line typed out into it hides it again.
+      // Else inside the column, just past the longest line in sight, top to bottom (never the end of its own row, which
+      // grows as you write: "capa Insert f the slice"): numbered lines in a wide window leave that room bare, and a
+      // line typed out to it moves it on or sends it aside.
       const inner = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") - at.width
-      const band = letters(view.top, view.bottom).some((r) => r.right > inner - 24)
-      if (!band && bareAt(inner, at.top, at.width, at.height) && !onPicture(inner, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(inner - column.left)}px`), side("inner"), tell(true))
+      const reach = Math.max(0, ...letters(view.top, view.bottom).map((r) => r.right)) + 32
+      if (reach <= inner && bareAt(reach, at.top, at.width, at.height) && !onPicture(reach, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(reach - column.left)}px`), side("inner"), tell(true))
       // Only a picture under its own place and no margin free (a narrow window): it stays there, in sight, as the mode is
       // what the keys will do. With words there too, it steps aside and the caret's shape says the mode.
       return (side(null), tell(own))
