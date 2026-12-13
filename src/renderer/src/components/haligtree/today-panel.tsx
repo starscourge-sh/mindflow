@@ -144,7 +144,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   // Subtasks under their task on the tree line, folding at its count, as on Tasks (lib/tasks.ts nestSubtasks): left
   // alone, full ones hang open and light ones stay tucked under the count.
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
-  const { parts: [due], nested, parents } = nestSubtasks([ordered], real, (task, mine) => kidFolds.get(task.id) ?? mine.some((one) => !one.light))
+  const { parts: [due], nested, parents } = nestSubtasks([ordered], real, (task) => kidFolds.get(task.id) ?? true)
   // Each task's subtasks counted once a draw, light and full, done and all: the ones its fold shows (lib/tasks.ts countedKid).
   const kidCounts = useMemo(() => {
     const out = new Map<string, { done: number; all: number }>()

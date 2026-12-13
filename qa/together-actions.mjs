@@ -1,6 +1,6 @@
 // An everyday user with many things on at once (the owner, 12 Dec: "why dont we have comprensive tests that actually
 // mimmic reals usage and a user turning on different (all features) and using them together"): Vim keys, line numbers
-// counted from the caret, the Margin look, Book furniture, the contents always open, the dark theme. On one note
+// counted from the caret, the Margin look, the contents always open, the dark theme. On one note
 // holding every kind of block (headings, nested bullets, tasks with subtasks, code, a table, a quote, a picture, a
 // callout) they use every action the editor offers:
 //   menu     every row of the note's "…" and its submenus (Open and look, Read, Look, Keep, Edit, Share)
@@ -16,8 +16,8 @@
 // the Mac's voice, a save or open dialog, the iPhone, another window) are named and left to their own probes.
 // Set up as a person sets it up (the owner, 12 Dec: "tests dont artificially set their data up"): both notes made with
 // "New", their blocks typed, with markdown keys and "/"; the tasks made from the lines picked, by the selection bar's
-// "Make … tasks"; Vim keys, line numbers, Relative and the dark theme clicked in Settings; the Margin look and Book
-// furniture from the note's "…" › Look. Nothing is written to the book behind the app's back; the book is only read,
+// "Make … tasks"; Vim keys, line numbers, Relative and the dark theme clicked in Settings; the Margin look
+// from the note's "…" › Look. Nothing is written to the book behind the app's back; the book is only read,
 // to check. The seams that stay, each a stand-in for something outside the app:
 //   - the table and the picture come in by a paste event carrying their data (qa/pasteboard.mjs), never the Mac's clipboard;
 //   - a note is opened by the main window's own "open this note" message (home:open), as a link or ⌘K opens it.
@@ -400,9 +400,8 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       check('Settings: Vim keys, line numbers and Relative turned on by their switches', Object.values(switched).every((one) => one === 'true'), JSON.stringify(switched))
       if (SHOTS) await shot('settings')
       await openIt(noteId, 'The last line')
-      // Everything on: the Margin look and Book furniture from the note's own "…" › Look, as a person turns them on.
+      // Everything on: the Margin look from the note's own "…" › Look, as a person turns it on.
       await step('"…" › Look › “Margin” on', viaMore(['Look', 'Margin']))
-      await step('"…" › Look › “Book furniture” on', viaMore(['Look', 'Book furniture']))
       const on = await h.evaluate((ED) => {
         const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
         return { vim: ed.getAttribute('data-vim-mode'), numbers: !!document.querySelector('[data-open] .mf-line-numbers, [data-open] [data-line-numbers]'), dark: document.documentElement.classList.contains('dark'), rail: !!document.querySelector('[data-open] .tiptap-toc.mf-rail') }
@@ -429,7 +428,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
           const inner = await h.evaluate(() => { const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')]; return [...(menus.at(-1)?.querySelectorAll('[data-menu-line], [role^="menuitem"]') ?? [])].map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean) })
           await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400)
           for (const one of inner) {
-            if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin', 'Book furniture'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
+            if (OUTSIDE.test(one) || ELSEWHERE.test(one) || ['Margin'].includes(one)) { if (OUTSIDE.test(one) || ELSEWHERE.test(one)) console.log(`LEFT "${name} › ${one}"`); continue }
             // Look's choices keep the menu up on purpose, so the page shows each one as it is picked: Esc puts it away.
             const stays = name === 'Look' || name === 'Pictures’ palette'
             // A switch turned from the menu says what changed, as the menu goes.

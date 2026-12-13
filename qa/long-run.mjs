@@ -383,7 +383,7 @@ const openNote = async (name) => {
 const looks = () => h.evaluate(() => {
   // The note on the screen: other notes stay laid out, out of sight, in the tabs behind it.
   const pane = [...document.querySelectorAll('[data-open]:has(.tiptap)')].find((one) => one.checkVisibility() && one.querySelector('.tiptap')?.checkVisibility())
-  return { margin: !!pane?.hasAttribute('data-look-margin'), furniture: !!pane?.hasAttribute('data-look-furniture'), theme: localStorage.getItem('theme'), numbers: [...document.querySelectorAll('[data-open] .mf-lines > *')].filter((one) => one.getBoundingClientRect().width > 0 && getComputedStyle(one).visibility !== 'hidden' && one.textContent.trim()).length, vim: document.querySelector('[data-open] .tiptap[data-vim-mode]')?.getAttribute('data-vim-mode') ?? null }
+  return { margin: !!pane?.hasAttribute('data-look-margin'), theme: localStorage.getItem('theme'), numbers: [...document.querySelectorAll('[data-open] .mf-lines > *')].filter((one) => one.getBoundingClientRect().width > 0 && getComputedStyle(one).visibility !== 'hidden' && one.textContent.trim()).length, vim: document.querySelector('[data-open] .tiptap[data-vim-mode]')?.getAttribute('data-vim-mode') ?? null }
 })
 /** A few lines written at the end of the open note, Vim or not, and seen there. */
 const writeMore = async (lines) => {
@@ -397,8 +397,8 @@ const writeMore = async (lines) => {
 }
 
 // 3. Customising: Settings, then the note's own Look, then writing with all of it on.
-// Features: Settings › Line numbers and “Relative”, “Vim keys”, Theme (Dark); a note's "…" › Look › Margin, Book
-// furniture and “Contents always open”; Vim's insert and normal modes while writing.
+// Features: Settings › Line numbers and “Relative”, “Vim keys”, Theme (Dark); a note's "…" › Look › Margin and
+// “Contents always open”; Vim's insert and normal modes while writing.
 chapters.customising = async () => {
   await step('Settings › Line numbers on, Relative', async () => {
     see('“Line numbers” turns on', await settingSwitch('line numbers', 'Line numbers', true))
@@ -441,9 +441,14 @@ chapters.customising = async () => {
     const kept = await h.evaluate((start) => [...document.querySelectorAll('[data-margin-note] .mf-margin-text')].map((one) => ({ text: one.textContent, line: one.closest('p, h1, h2, h3, blockquote, ul, ol')?.textContent.replace(one.textContent, '').slice(0, 30) })).find((one) => /chapter two/.test(one.text)) ?? null, at.text)
     see('the note stands in the margin beside the line clicked', !!kept && kept.line?.startsWith(at.text.slice(0, 12)), JSON.stringify({ kept, clicked: at.text }))
   })
-  await step('Look › Book furniture', async () => {
-    await noteMenu('Look', 'Book furniture')
-    see('the book furniture is on', (await looks()).furniture, JSON.stringify(await looks()))
+  // The owner, 13 Dec, of the ribbon and the sideways section tabs: "its ugly, i dont want it". Gone from Look.
+  await step('Look offers no “Book furniture”', async () => {
+    await h.locator('[data-note-head] button[aria-label="More"]').first().click(); await settle(400)
+    await h.locator('[data-menu-line="Look"]').last().hover(); await settle(500)
+    const rows = await h.locator('[data-menu-line]').evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-menu-line')))
+    await keys('Escape', 'Escape'); await settle(400)
+    const tabs = await h.locator('[data-fore-tab], [data-ribbon-mark]').count()
+    see('no “Book furniture” in Look, and no tab or ribbon by the words', rows.includes('Margin') && !rows.includes('Book furniture') && !tabs, JSON.stringify({ rows, tabs }))
   })
   await step('Look › Contents always open', async () => {
     await noteMenu('Look', 'Contents always open')

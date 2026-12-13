@@ -1536,7 +1536,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
     // Opened, a task shows every subtask its count counts, a ticked one struck where it stood.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? view.group === 'note')))
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? true)))
     // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
     const after = new Set(laid.parts.flat().map((task) => task.id))
     for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open') tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)

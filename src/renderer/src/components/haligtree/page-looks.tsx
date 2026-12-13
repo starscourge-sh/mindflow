@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 
 import { useLive } from '@/lib/haligtree'
 import { notes, type NoteTable } from '@/lib/notes'
-import { placeOf } from '@/lib/note-place'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 import { chime } from '@/lib/sound'
 import type { PageWidth } from '@/lib/reading'
@@ -18,15 +17,13 @@ import './page-looks.css'
  *  - “Subject and date”: the head as a printed form, the date it was begun set as a rubber stamp (item 248).
  *  - “Margin”: a narrow column beside the words: where a quote or gem came from, in a hand, and a quote's opening mark
  *    hung out into it (item 249); and notes of your own beside a block (item 109, extensions/margin-notes.ts).
- *  - “Book furniture”: page numbers down a long note, its sections as printed tabs on the fore-edge, and a ribbon
- *    where you stopped reading (item 256).
  *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).
  *  - “Dictionary entry”: a kept word set as a dictionary prints it (item 255).
  * Only the look: the words and pictures are as they were, and each is kept in the note's own hidden property, so it
  * travels with the note.
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
-export type PageLooks = { form: boolean; margin: boolean; furniture: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
+export type PageLooks = { form: boolean; margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
 const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
@@ -40,7 +37,6 @@ export const usePageLooks = (table: NoteTable | undefined, id: string): PageLook
   return {
     form: !!fields[FIELD.form],
     margin: !!fields[FIELD.margin],
-    furniture: !!fields[FIELD.furniture],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
     entry: !!fields[FIELD.entry],
     width: fields[FIELD.width] === 'narrow' || fields[FIELD.width] === 'wide' || fields[FIELD.width] === 'full' ? (fields[FIELD.width] as PageWidth) : null
@@ -66,7 +62,7 @@ function flip(table: NoteTable, id: string, key: keyof typeof FIELD, now: unknow
  * source, the dictionary line only on a word: never a choice that would change nothing.
  */
 export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { source: boolean; word: boolean }): (Line | { label: string; items: Line[] })[] {
-  const line = (key: 'form' | 'margin' | 'furniture' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
+  const line = (key: 'form' | 'margin' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
     label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
   // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
@@ -74,7 +70,6 @@ export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, ha
   return [
     line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
     line('margin', 'Margin', 'A column beside the words for your own notes and where it came from', marginSaid, 'The margin is put away'),
-    line('furniture', 'Book furniture', 'Page numbers, tabs for its sections, a ribbon where you stopped', 'Book furniture on, for this note only', 'Book furniture put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
       label: 'Pictures’ palette',
@@ -96,7 +91,7 @@ function marginFits(id: string): boolean {
 }
 
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
-export const PAGE_LOOK_LABELS = /^(Subject and date|Margin|Book furniture|Dictionary entry|Pictures’ palette)$/
+export const PAGE_LOOK_LABELS = /^(Subject and date|Margin|Dictionary entry|Pictures’ palette)$/
 
 /** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window. */
 function useFilters(): void {
@@ -144,17 +139,16 @@ export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table:
     if (!pane) return
     pane.toggleAttribute('data-look-form', looks.form)
     pane.toggleAttribute('data-look-margin', looks.margin)
-    pane.toggleAttribute('data-look-furniture', looks.furniture)
     if (looks.palette) pane.dataset.lookPalette = looks.palette
     else delete pane.dataset.lookPalette
     // What stands beside the words and measures them (the line numbers) is told the page changed under it.
     const told = (): void => pane.querySelectorAll('.tiptap').forEach((one) => one.dispatchEvent(new CustomEvent(PAGE_LOOK)))
     told()
     return () => {
-      for (const name of ['data-look-form', 'data-look-margin', 'data-look-furniture', 'data-look-palette']) pane.removeAttribute(name)
+      for (const name of ['data-look-form', 'data-look-margin', 'data-look-palette']) pane.removeAttribute(name)
       told()
     }
-  }, [looks.form, looks.margin, looks.furniture, looks.palette])
+  }, [looks.form, looks.margin, looks.palette])
   return <span ref={mark} hidden />
 }
 
@@ -217,7 +211,7 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
  * which scrolls with them). The header is drawn before the editor; the editor lays its words into its box in an effect
  * of its own; and it can make its words afresh inside the same box when the note is read again. So the pane is watched,
  * and the words are taken again whenever the ones held have left the page: a look that held a box, or words no longer
- * on the page, measured nothing (Book furniture: 0 pages and no tabs, three runs, 2 and 3 Dec).
+ * on the page, measured nothing (three runs, 2 and 3 Dec).
  */
 /** A note's own words in its pane: the editor's element in its box, not the first screen's copy. */
 const WORDS = '.tiptap.ProseMirror:not([data-first-screen])'
@@ -348,99 +342,7 @@ export function MarginSource({ on, who, where, year }: { on: boolean; who?: stri
   )
 }
 
-/** A page of a long note: as tall as a notebook's page is for its width (1 : 1.41). */
-const PAGE_RATIO = 1.41
 
-/**
- * Book furniture (item 256), each only where it says something true: a page number at the foot of each page of a
- * note longer than a page and a half; a printed tab on the fore-edge for each section (a heading after the title),
- * level with it, opening it on a click; and, in a note you have read into before, the ribbon laid where you stopped.
- * Measured when the words' box changes size (a ResizeObserver), never on each render.
- */
-/**
- * A heading's own words, as written: the editor lays its own marks inside a heading (its level, "H2", its fold), which
- * are not editable and are not the heading's words, so they are left out (the tab read "H2The ice", 3 Dec).
- */
-function wordsOf(head: HTMLElement): string {
-  const walk = document.createTreeWalker(head, NodeFilter.SHOW_TEXT, {
-    acceptNode: (text) => (text.parentElement?.closest('[contenteditable="false"], .ProseMirror-widget') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
-  })
-  let words = ''
-  for (let text = walk.nextNode(); text; text = walk.nextNode()) words += text.textContent ?? ''
-  return words.replace(/\s+/g, ' ').trim()
-}
-
-export function Furniture({ on, place }: { on: boolean; /** The note's kept place's name (its documentId). */ place: string }): React.JSX.Element {
-  const mark = useRef<HTMLSpanElement>(null)
-  const held = useWords(on, mark)
-  const box = held?.box ?? null
-  const [laid, setLaid] = useState<{ pages: number; page: number; edge: number; tabs: { top: number; label: string; at: number }[] }>({ pages: 0, page: 0, edge: 0, tabs: [] })
-  // Read once as the note opens: where you stopped last time, before this visit moves it.
-  const [ribbon] = useState(() => {
-    const kept = placeOf(place)
-    return kept && !kept.done && kept.top > 400 ? kept.top : null
-  })
-  // What the look is doing, on the pane for a probe to read: off, waiting (no words on the page yet), short (under a
-  // page and a half and fewer than two sections: nothing true to draw), drawn.
-  useLayoutEffect(() => {
-    const pane = mark.current?.closest<HTMLElement>('[data-open]')
-    if (!pane) return
-    pane.dataset.furnitureState = !on ? 'off' : !held ? 'waiting' : laid.pages || laid.tabs.length ? 'drawn' : 'short'
-    return () => void delete pane.dataset.furnitureState
-  }, [on, held, laid])
-  useEffect(() => {
-    const words = held?.words
-    if (!box || !words) return
-    const measure = (): void => {
-      // A page is the words' own measure at a notebook's proportion, its gutters left out.
-      const style = getComputedStyle(words)
-      const page = Math.round((words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * PAGE_RATIO)
-      const tall = words.getBoundingClientRect().height
-      const top = box.getBoundingClientRect().top
-      const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
-      // The fore-edge is the words' own right edge, just past their last letters: the pane's far right is where the
-      // page's contents rail and its scroller's edge sit, and a tab there was under them and could not be clicked.
-      const rect = words.getBoundingClientRect()
-      const edge = Math.round(rect.right - parseFloat(getComputedStyle(words).paddingRight) - box.getBoundingClientRect().left + 16)
-      // What it measured, on the pane for a probe to read when it draws nothing (data-furniture-measure).
-      words.closest<HTMLElement>('[data-open]')?.setAttribute('data-furniture-measure', JSON.stringify({ page, tall: Math.round(tall), heads: heads.length, held: Math.round(words.getBoundingClientRect().height) }))
-      setLaid({
-        page,
-        edge,
-        pages: page > 0 && tall > page * 1.5 ? Math.floor(tall / page) : 0,
-        tabs: heads.length >= 2 ? heads.slice(0, 12).map((head, at) => ({ top: Math.round(head.getBoundingClientRect().top - top), label: wordsOf(head).slice(0, 18), at })) : []
-      })
-    }
-    const watch = new ResizeObserver(measure)
-    watch.observe(words)
-    return () => watch.disconnect()
-  }, [held]) // eslint-disable-line react-hooks/exhaustive-deps
-  const open = (at: number): void => {
-    const words = held?.words
-    const heads = words ? [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, n) => !(n === 0 && head === words.firstElementChild)) : []
-    chime('tap')
-    heads[at]?.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth', block: 'start' })
-  }
-  return (
-    <>
-      <span ref={mark} hidden />
-      {box && createPortal(
-        <div data-furniture aria-hidden={laid.tabs.length ? undefined : true}>
-          {Array.from({ length: laid.pages }, (_, n) => (
-            <span key={n} data-page-number style={{ top: `${(n + 1) * laid.page}px` }}>{n + 1}</span>
-          ))}
-          {laid.tabs.map((tab) => (
-            <button key={tab.at} type="button" data-fore-tab aria-label={`Go to ${tab.label}`} style={{ top: `${tab.top}px`, left: `${laid.edge}px` }} onClick={() => open(tab.at)}>{tab.label}</button>
-          ))}
-          {/* Hung just past the words' own edge, beside the tabs, never at a set distance from the pane's right: a narrow
-              column (the quiet room's) ran its lines under it (13 Dec, the long run). */}
-          {ribbon !== null && <span data-ribbon-mark title="Where you stopped" style={{ top: `${ribbon}px`, ...(laid.edge ? { left: `${laid.edge - 12}px`, right: 'auto' } : {}) }} />}
-        </div>,
-        box
-      )}
-    </>
-  )
-}
 
 /**
  * A kept word as a dictionary prints it (item 255, the "love / [luv] noun" card on the oxblood wall): the word large in

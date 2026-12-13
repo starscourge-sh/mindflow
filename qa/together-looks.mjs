@@ -13,7 +13,7 @@
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
 //   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`, scrapbook.tsx):
-//     Subject and date, Margin, Book furniture, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
+//     Subject and date, Margin, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
 //     or on full paper, Contents always open or when pointed at, Reading time left, Show details, Quiet room.
 //   Dictionary entry: only on a word, so a sandbox word is opened with everything above still on.
 //   Window: a narrow one (720) and a wide one (2000).
@@ -205,7 +205,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Links and mentions on full paper'); await look('links on full paper')
     await lookMenu('Subject and date'); await look('subject and date')
     await lookMenu('Margin'); await look('margin')
-    await lookMenu('Book furniture'); await look('book furniture')
     await lookMenu('Pictures’ palette', 'Sepia'); await look('pictures in sepia')
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
@@ -288,7 +287,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Margin'); await look('margin off')
     await command('Turn line numbers off'); await look('line numbers off')
     await setting('Text size', slide('ArrowLeft', 3)); await look('text back')
-    await lookMenu('Book furniture'); await look('furniture off')
     await setting('Vim keys', flipSwitch(false)); await look('vim off')
     await lookMenu('Subject and date'); await look('subject and date off')
     await setting('Contents style', choose('rail')); await look('contents as the rail')

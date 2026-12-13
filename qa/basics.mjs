@@ -1,8 +1,8 @@
 // The one look every long walk takes after each step (qa/long-run.mjs, qa/together-looks.mjs, qa/together-actions.mjs),
 // so a step is held to the same basics whichever walk it is in (the coordinator, 12 Dec: "one shared basics check").
 // On the open note, measured from the boxes on the screen:
-//   - nothing drawn over the note's words: line numbers, the grip, margin notes and their source, the form head, the
-//     furniture, the property strip, the contents rail, the dictionary entry, and anything else found standing on a
+//   - nothing drawn over the note's words: line numbers, the grip, margin notes and their source, the form head,
+//     the property strip, the contents rail, the dictionary entry, and anything else found standing on a
 //     line's first letter (boxes compared with what shows of the words' own lines; a line half scrolled out of the
 //     page counts only for the part that shows; in the quiet room, what the page keeps under the room's sheet is noted)
 //   - the controls floating at the pane's foot on pills of their own (Vim's chip, the count, “Top”, “New”) may cover
@@ -83,8 +83,6 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       'margin source': '[data-margin-source]',
       'form head': '[data-form-head]',
       'page number': '[data-page-number]',
-      'fore-edge tab': '[data-fore-tab]',
-      'ribbon': '[data-ribbon-mark]',
       'property strip': '[data-property-strip]',
       'contents rail': '.tiptap-toc',
       'dictionary entry': '[data-dictionary-entry]',
