@@ -272,6 +272,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // going out of sight is not it emptying (that once played the Inbox-cleared chord).
   // Every open one, older ones too: one growing older than the Inbox's days has not been dealt with.
   const cleared = useJustCleared(title === 'Inbox' && !everything ? all.filter(keep) : [], all, !unloaded(all) && !everything)
+  // With it on, only the rows shown, and only a Bin that took them all is said (no chord: nothing was dealt with).
+  const binnedAll = useJustCleared(title === 'Inbox' && everything ? whole : [], all, !unloaded(all) && everything, false)
   // Spread out, a click looks at a note beside the list; Enter opens it.
   const [peek, setPeek] = useState<string | null>(null)
   // However it was opened, the open one's row shows: its island unfolded, past "Show more".
@@ -792,6 +794,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           // Each filter's own empty page: what it would hold, and how to get some.
           const other = Object.entries(view.filter).some(([key, list]) => key !== 'kind' && list?.length)
           const said = emptyFor(kinds, taskState, other, madeHidden)
+          // Emptied into the Bin, it says so with its Undo as it does with "Show dealt with too" off: the same emptied
+          // Inbox said a bare "Nothing else here" with it on and "Nothing waiting" with it off (13 Dec, read in a test's frames).
+          if (title === 'Inbox' && binnedAll?.how === 'binned') return <Rest seed="inbox"><InboxBinned left={binnedAll.left} /></Rest>
           return <Rest seed="inbox"><Empty title={said.title}>{said.body}</Empty></Rest>
         })()) : kept.length ? (
           <Empty found title="Nothing matches">

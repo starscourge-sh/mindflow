@@ -101,8 +101,10 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   // "Nothing here yet" under Writing's folders (the owner, 6 Dec: "why do you keep doing half jobs").
   const stay = showing?.id === id ? showing.on : null
   const islands = counted.filter((one) => (one.n || one.id === stay) && !(everyOne && one.id === 'pages'))
-  const recentTab = { id: 'recent' as const, label: 'Recent', types: [] as FolderKind[], n: undefined }
-  const pagesAsRecent = { ...counted.find((one) => one.id === 'pages')!, label: 'Recent' }
+  // "Edited": newest edited first. "Recent" is the Recent page's word for what was opened lately and "Newest" quick
+  // capture's for what was made lately, one meaning a word (13 Dec).
+  const recentTab = { id: 'recent' as const, label: 'Edited', types: [] as FolderKind[], n: undefined }
+  const pagesAsRecent = { ...counted.find((one) => one.id === 'pages')!, label: 'Edited' }
   const tabs = everyOne ? [pagesAsRecent, ...islands] : [...(islands.length ? islands : counted.filter((one) => one.id === 'pages')), ...(top ? [recentTab] : [])]
   // The note open beside it says which kind is on show, when no tab was asked for: a gem opened here is among the gems.
   const noteKind = tabOfKind(shown.find((one) => one.id === note)?.type ?? '')

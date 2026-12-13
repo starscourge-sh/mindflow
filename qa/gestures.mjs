@@ -179,7 +179,7 @@ try {
   ]
   // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
-  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
+  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
 
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()
