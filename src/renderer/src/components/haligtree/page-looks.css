@@ -310,15 +310,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 [data-dictionary-entry] [data-entry-meaning] { margin: 0.5rem 0 0; font-family: 'Fraunces Variable', Georgia, serif; font-size: 0.9375rem; line-height: 1.5; }
 [data-dictionary-entry] [data-entry-none] { color: var(--mf-muted, var(--muted-foreground)); font-style: italic; }
 
-/* “subject :” stands over the note's title, its first line: scrolled out of sight, the label goes with it, never left
-   over nothing (13 Dec sheets: an empty “subject :” over the middle of the note). Driven by the words' own scroll, so
-   no script watches it; words too short to scroll have no timeline, and the label simply stays. A page with a title of
-   its own (its field over the words, which does not scroll) keeps the label over it. */
-[data-look-form]:not(:has([data-page-title])) { timeline-scope: --mf-words; }
-[data-look-form]:not(:has([data-page-title])) .haligtree-editor-content:has(> .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)) { scroll-timeline: --mf-words block; }
-[data-look-form]:not(:has([data-page-title])) [data-form-head] > [data-form-label] {
-  animation: mf-form-subject linear both;
-  animation-timeline: --mf-words;
-  animation-range: 0 2.5rem;
-}
-@keyframes mf-form-subject { to { opacity: 0; } }
+/* “subject :” stands over the note's title, its first line: scrolled out of sight, the label fades with it, never left
+   over nothing (13 Dec sheets). FormHead marks it gone from the title's own place. */
+[data-form-head] > [data-form-label] { transition: opacity 200ms var(--mf-ease, ease); }
+[data-form-head][data-gone] > [data-form-label] { opacity: 0; }

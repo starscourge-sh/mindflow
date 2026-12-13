@@ -596,7 +596,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     said("Copied with its citation")
   }
   // Words looked up: the card under them, until Esc or a click away.
-  const [looking, setLooking] = useState<{ words: string; x: number; y: number; from: LookedUpIn } | null>(null)
+  const [looking, setLooking] = useState<{ words: string; x: number; y: number; inside?: { left: number; right: number }; from: LookedUpIn } | null>(null)
   /** The sentence round picked words, from the page's own text. */
   const sentenceOf = (at: { page: number; start: number; end: number }): string => {
     const layer = document.querySelector(`.pdf-page[data-page="${at.page}"] .textLayer`)
@@ -798,7 +798,10 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     lookUp: () => {
       if (!picked) return
       // The sentence round the words, kept with what is saved so it says why at a glance.
-      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, from: { where: `${title}, p. ${label(picked.page)}`, source: title, page: picked.page, link: pdfLink(src, name, picked.page, ""), sentence: sentenceOf(picked) } })
+      const sheet = scroller.current?.querySelector(`.pdf-page[data-page="${picked.page}"]`)?.getBoundingClientRect()
+      const frame = scroller.current?.getBoundingClientRect()
+      const inside = sheet && frame ? { left: sheet.left - frame.left, right: sheet.right - frame.left } : undefined
+      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, inside, from: { where: `${title}, p. ${label(picked.page)}`, source: title, page: picked.page, link: pdfLink(src, name, picked.page, ""), sentence: sentenceOf(picked) } })
       chime("open")
     },
     card: (gem) => {
@@ -1618,7 +1621,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
               />
             )}
             {whyFor && <WhyAfter at={whyFor} onSave={(why) => void call("gloss", whyFor.id, why).then(() => said("Why kept with the gem"))} onDone={() => setWhyFor(null)} />}
-            {looking && <LookUpCard words={looking.words} at={looking} from={looking.from} onClose={() => setLooking(null)} />}
+            {looking && <LookUpCard words={looking.words} at={looking} inside={looking.inside} from={looking.from} onClose={() => setLooking(null)} />}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>

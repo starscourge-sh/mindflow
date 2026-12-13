@@ -563,6 +563,14 @@ try {
   const lookCard = await h.evaluate(() => { const one = document.querySelector('.look-up'); return one ? { words: one.querySelector('.look-up-headword')?.textContent, font: getComputedStyle(one.querySelector('.look-up-headword')).fontFamily, meaning: one.querySelector('[data-look="dictionary"] .look-up-meaning')?.textContent, wiki: one.querySelector('[data-look="wikipedia"] .look-up-extract')?.textContent, licence: one.querySelector('.look-up-link')?.getAttribute('title'), field: !!one.querySelector('input') } : null })
   check('L looks the words up: the word as a serif headword, the dictionary and Wikipedia, the licence in the link, no field up front', lookCard?.words === 'quiet' && /Fraunces/.test(lookCard.font) && /little or no noise/.test(lookCard.meaning) && /lack of noise/.test(lookCard.wiki) && /CC BY-SA/.test(lookCard.licence ?? '') && !lookCard.field, JSON.stringify(lookCard))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-look-up.png` })
+  // A card opened from the page stays over the page: "quiet" sits near its left edge, and the card opened straddling the
+  // sidebar, over its Questions and Gems rows (13 Dec sheets).
+  const cardOver = await h.evaluate(() => {
+    const card = document.querySelector('.look-up')?.getBoundingClientRect()
+    const page = document.querySelector('.pdf-reader .pdf-page[data-page="3"]')?.getBoundingClientRect()
+    return card && page ? { card: [Math.round(card.left), Math.round(card.right)], page: [Math.round(page.left), Math.round(page.right)] } : null
+  })
+  check('the Look Up card opens over the page it came from, never past its edge onto the sidebar', !!cardOver && cardOver.card[0] >= cardOver.page[0] - 1 && cardOver.card[1] <= cardOver.page[1] + 1, JSON.stringify(cardOver))
   check('the article\'s lead picture (a Commons one) shows as its thumbnail', await h.evaluate(() => document.querySelector('.look-up .look-up-picture')?.getAttribute('src')?.startsWith('https://upload.wikimedia.org/wikipedia/commons/') ?? false), '')
   // A picture that has not come (here: the outside is shut) takes no room: an empty framed square sat beside "Quiet" (13 Dec frames).
   const emptyPicture = await h.evaluate(() => { const one = document.querySelector('.look-up .look-up-picture'); return one && one.getBoundingClientRect().width > 0 && !one.naturalWidth ? Math.round(one.getBoundingClientRect().width) : 0 })
