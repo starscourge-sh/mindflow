@@ -19,7 +19,9 @@ export function audit() {
   // An open menu, popover, dialog, tip or sheet is meant to lie over the page: what it covers is not a fault, and nothing
   // is judged while one is open over the rows. A drag or a hover light is the same.
   const over = '[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"], [data-radix-popper-content-wrapper], [data-state="open"][data-side], [data-tip], [data-dragging], .mf-hover-light'
-  if ([...document.querySelectorAll(over)].some(shown)) return out
+  // Only a layer that floats (fixed or lifted out of the flow) counts: the sidebar's own list is a listbox too.
+  const floats = (one) => { for (let at = one; at && at !== document.body; at = at.parentElement) if (/fixed|absolute/.test(getComputedStyle(at).position)) return true; return false }
+  if ([...document.querySelectorAll(over)].some((one) => shown(one) && floats(one))) return out
 
   // Covered: a control whose middle is under something else (a switch over the capture bar, a ↓ over a row's words).
   const controls = [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="menuitem"], input, textarea')].filter(shown)
@@ -37,6 +39,9 @@ export function audit() {
   for (let i = 0; i < boxes.length && i < 200; i++) for (let j = i + 1; j < boxes.length && j < 200; j++) {
     const [a, ra] = boxes[i], [b, rb] = boxes[j]
     if (a.contains(b) || b.contains(a)) continue
+    // One drawn wholly inside the other (a tab's ✕ inside the tab) is a part of it, not an overlap.
+    const inside = (x, y) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1
+    if (inside(ra, rb) || inside(rb, ra)) continue
     const overlapX = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), overlapY = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
     if (overlapX > 4 && overlapY > 4) seen('overlap', `“${name(a)}” and “${name(b)}” overlap`)
   }

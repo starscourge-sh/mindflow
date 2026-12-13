@@ -43,8 +43,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 start=$(date +%s)
-# A free slot one may use: the lowest free one within its own SOLO_SLOTS.
-freeFor() { local i; for i in $(seq 1 "$1"); do held "$D/slot.$i" || { echo "$i"; return; }; done; }
+# A free slot one may use, the highest first: a job allowed two lanes takes lane 2 and leaves lane 1 to the jobs
+# allowed only lane 1 (the gate's probes), which waited behind two helpers' jobs when lane 1 was taken first (13 Dec).
+freeFor() { local i; for i in $(seq "$1" -1 1); do held "$D/slot.$i" || { echo "$i"; return; }; done; }
 # Whose turn it is: the oldest living ticket that can use a free slot. A waiter allowed only lane 1 while lane 1 is
 # busy no longer holds back one allowed lane 2 behind it: the second lane stood empty while a gate's probe waited for
 # the first (13 Dec). A ticket is "<second>.<its SOLO_SLOTS>.<pid>" (older ones, "<second>.<pid>", count as 1).
