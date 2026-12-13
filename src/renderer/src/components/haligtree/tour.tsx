@@ -15,10 +15,11 @@ import { APP_NAME } from '../../../../main/name'
  * themselves are the welcome's (welcome.tsx); this only says where things
  * are. Esc ends it; seen to the end, Getting started ticks it.
  */
-type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offer the sandbox too, for a power shown in your own notes. */ sandbox?: boolean }
+type Stop = { title: string; text: string; keys?: string[]; at: string; /** Offer the sandbox too, for a power shown in your own notes. */ sandbox?: boolean
+  /** The page this stop says what it is for: its own first-visit line is put away, so the page never says it again (13 Dec). */ page?: string }
 const STOPS: Stop[] = [
-  { title: 'Your Inbox', at: '[data-tour="inbox"]', keys: ['G I'], text: 'Everything you catch waits here. Nothing to tidy as you write: that comes later, a few minutes at a time.' },
-  { title: 'Review', at: '[data-tour="review"]', keys: ['G R'], text: 'What you keep comes back here, a few cards a day. Each one you know waits longer before it comes again.' },
+  { title: 'Your Inbox', at: '[data-tour="inbox"]', page: 'inbox', keys: ['G I'], text: 'Everything you catch waits here. Nothing to tidy as you write: that comes later, a few minutes at a time.' },
+  { title: 'Review', at: '[data-tour="review"]', page: 'review', keys: ['G R'], text: 'What you keep comes back here, a few cards a day. Each one you know waits longer before it comes again.' },
   { title: 'Quick capture', at: '', keys: ['⌘.'], text: 'Opens over any app. Write the thought, press ⌘↵, and you are back where you were.' },
   { title: 'Find anything', at: '[data-tour="search"]', keys: ['⌘K'], text: `Every note, and every action ${APP_NAME} has. Press ? for every key.` },
   { title: 'Getting started', at: '[data-tour="started"]', text: 'A short list of firsts. It ticks itself as you do them, and goes a few days after you are done.' }
@@ -43,6 +44,11 @@ export function Tour(): React.JSX.Element | null {
   // Page hints keep quiet under it.
   useEffect(() => void document.documentElement.toggleAttribute('data-touring', at >= 0), [at])
   const stop = stops[at] as Stop | undefined
+  // Said here, a page's own line would say it again on the first visit: put away as the stop is shown.
+  useEffect(() => {
+    const page = stop?.page
+    if (page) void onboarding.state().then((now) => { if (!now.hintsSeen.includes(page)) void onboarding.set({ hintsSeen: [...now.hintsSeen, page] }) })
+  }, [stop?.page])
   // Where the lit part is, measured after layout and again when the window changes size.
   const [rect, setRect] = useState<DOMRect | null>(null)
   const card = useRef<HTMLDivElement>(null)

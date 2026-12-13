@@ -25,7 +25,6 @@ export const HINTS: Record<string, string> = {
   routines: '**What you do again and again.** Write ‘every week’ as you type a task, and it comes round.',
   later: '**For what has no day yet.** Say ‘this month’ or ‘someday’ as you type it, and it waits here.',
   upcoming: '**Every task after today, day by day.** T, M or W moves one to today, tomorrow or next week.',
-  stats: `**How you have been using ${APP_NAME}, in plain figures.**`,
   map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
   feed: '**Your own notes, coming back as a feed.** A new mix each day from what you kept.',
   calendar: '**Double-click a day to add a task to it.** Or drag one from “Unscheduled”, at the left edge.',
@@ -36,8 +35,10 @@ export const HINTS: Record<string, string> = {
   articles: '**Pages are longer pieces in your own words, one idea each.** Start one with “New page”.'
 }
 
-/** The pages with no line of their own above, said as briefly. */
+/** The pages with no line of their own above, said as briefly: for ⌘K's "Go to" rows only. Stats has no line: a tip
+ *  saying what its figures are told nothing its tabs do not (13 Dec). */
 export const ALSO: Record<string, string> = {
+  stats: `How you have been using ${APP_NAME}, in plain figures`,
   questions: 'What you keep wondering about, each one collecting clues',
   weekpage: 'This week on one page: what you wrote, did and kept',
   monthpage: 'This month on one page: what you wrote, did and kept',

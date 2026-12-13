@@ -4,7 +4,7 @@
 // on three pages; two card tips said "comes back as you start to forget" on one Review page).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HINTS, ONCE } from '../src/renderer/src/lib/page-tips.ts'
+import { HINTS, ONCE, pageSaid } from '../src/renderer/src/lib/page-tips.ts'
 
 const words = (text: string): number => text.replace(/\*\*/g, '').split(/\s+/).filter(Boolean).length
 const sentences = (text: string): string[] => text.replace(/\*\*/g, '').split(/(?<=[.!?])\s+/).map((one) => one.trim().toLowerCase()).filter(Boolean)
@@ -28,4 +28,13 @@ test('no tip says what another says', () => {
     }
   }
   assert.deepEqual(twice, [])
+})
+
+test('a tip says a fact or a next step after its lead, never the lead alone; ⌘K still says what each page is for', () => {
+  // Stats' tip was its bold lead alone ("How you have been using Haligtree, in plain figures"): a line explaining the
+  // page, kept only because ⌘K's "Go to" rows read it. Those words live apart now, and the page has no tip.
+  const bare = Object.entries(HINTS).filter(([, text]) => !text.replace(/\*\*.+?\*\*/, '').trim()).map(([page]) => page)
+  assert.deepEqual(bare, [])
+  const unsaid = ['stats', ...Object.keys(HINTS)].filter((page) => !pageSaid(page))
+  assert.deepEqual(unsaid, [])
 })

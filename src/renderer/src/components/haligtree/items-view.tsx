@@ -1198,6 +1198,13 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
     showTopTitle(name)
     return () => showTopTitle(null)
   }, [boardShown, name, item.private])
+  // What the bar names the page by once its first line is out of sight: nothing while a title of its own stands over
+  // the words (always in sight, above the scrolling page), else its title, else that line. Given a title while the line
+  // is out, the bar is told at once: the editor tells only when its line changes, and the bar kept the old first line
+  // beside the tabs under the new title (13 Dec frames, "Give it a title").
+  const lineOut = useRef<string | null>(null)
+  const barName = (line: string | null): string | null => (!line || (titled && item.tier === 'article') ? null : titled ? item.title : line)
+  useEffect(() => void (lineOut.current && !onBoard.current && showTopTitle(barName(lineOut.current))), [titled, item.title]) // eslint-disable-line react-hooks/exhaustive-deps
   const onShown = place?.onShown
   useEffect(() => {
     onShown?.(boardShown)
@@ -1354,7 +1361,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           {...(item.tier === 'nugget' ? { bodyHint: 'What you make of it, in your own words' } : {})}
           // Its first line gone under the bar, the bar names the page as its tab does: by its own title when it has one
           // (an imported page's file name), never by a first heading that says something else.
-          onTitleOut={(line) => !onBoard.current && showTopTitle(line && (titled ? item.title : line))}
+          onTitleOut={(line) => ((lineOut.current = line), !onBoard.current && showTopTitle(barName(line)))}
           defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
           onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
           after={<ReadsIn apart reading={!later} data-apart="foot">
