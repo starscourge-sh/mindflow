@@ -1261,7 +1261,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // The quote's own caption, right under it in the page and apart from your words (25 Nov: the owner read four places
   // to write on a gem's page): who said it, signed in a pen's hand (a click changes it), then the page it is on.
   const signed = item.kind === 'quote' && !!item.attribution
-  const facts = <SourceFoot part="caption" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} />
+  const facts = <SourceFoot part="caption" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} body={item.body} />
   const caption = (signed || item.tier === 'nugget' || item.kind === 'quote') ? (
     <>
       {signed && (

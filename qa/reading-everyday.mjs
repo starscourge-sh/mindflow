@@ -58,10 +58,10 @@ try {
   // At the page the button said, or the book's last page when its file holds fewer (the sandbox keeps the opening
   // pages): never p. 1 under "Continue at p. 388" (gate 13 Dec, reading-everyday frames 4 to 7).
   const landed = await waitFor(() => h.evaluate((want) => {
-    const [, on, of] = /p\. (\d+) of (\d+)/.exec(document.querySelector('.pdf-reader-bar')?.textContent ?? '') ?? []
+    const [, on, of] = /p\. (\d+) of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '') ?? []
     return !!on && Number(on) === Math.min(want, Number(of))
   }, wanted), 8000)
-  check('"Continue at p." opens at that page, or the last the file has', landed, await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar')?.textContent ?? '')?.[0] ?? 'no page'))
+  check('"Continue at p." opens at that page, or the last the file has', landed, await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
   await wait(800)
 
   // 5. Comes back with ⌘[: the Books page, on All, as it was left.
@@ -69,7 +69,7 @@ try {
   check('Back returns to the Books page', await waitFor(onPage))
   check('on the tab it was left on', await waitFor(() => tab('All').getAttribute('aria-selected').then((v) => v === 'true')))
   // Just read: its details say today, not the day before it was opened.
-  const today = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
   check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
   // The search is let go of, as a person would: Esc in the field, else the field emptied.
   const field = h.getByLabel('Find by title or author')
