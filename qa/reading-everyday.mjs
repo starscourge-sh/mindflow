@@ -85,6 +85,21 @@ try {
   check('the new collection stands in the row, chosen', await waitFor(() => chip.getAttribute('aria-pressed').then((v) => v === 'true').catch(() => false)))
   check('an empty collection says so, and how to fill it', await waitFor(() => count('[data-reading-empty-collection]').then((n) => n === 1)))
   await wait(500)
+  // The new chip brought into sight scrolls the row: the fade at its left edge lies only over a chip partly scrolled out,
+  // never over the words of the first whole one (13 Dec: "Books 7" read "ooks 7" under a fade of a set 24px).
+  const edge = await chip.evaluate((el) => {
+    let row = el.parentElement
+    while (row && getComputedStyle(row).overflowX !== 'auto') row = row.parentElement
+    if (!row) return { row: false }
+    const box = row.getBoundingClientRect()
+    const mask = getComputedStyle(row).webkitMaskImage || getComputedStyle(row).maskImage || ''
+    // Where the left fade turns solid: the first stop after "transparent", or none.
+    const fade = /^linear-gradient\(to right, (?:transparent|rgba\(0, 0, 0, 0\))[^,]*, (?:black|rgb\(0, 0, 0\)) ([\d.]+)(px|rem)/.exec(mask)
+    const whole = [...row.querySelectorAll('button')].filter((one) => one.offsetWidth && !one.parentElement.closest('button')).map((one) => one.getBoundingClientRect()).find((one) => one.left >= box.left - 0.5)
+    const words = whole && [...row.querySelectorAll('button')].find((one) => Math.abs(one.getBoundingClientRect().left - whole.left) < 0.5)?.textContent.trim()
+    return { mask: mask.slice(0, 60), scrolled: Math.round(row.scrollLeft), fade: fade ? Math.round(Number(fade[1]) * (fade[2] === 'rem' ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1)) : 0, first: words, at: whole ? Math.round(whole.left - box.left) : null }
+  })
+  check('the chips row\'s left fade covers no word of its first whole chip, and shows only with a chip scrolled out', edge.row !== false && (edge.scrolled > 2 ? edge.fade > 0 && edge.at !== null && edge.at >= edge.fade - 0.5 : edge.fade === 0), JSON.stringify(edge))
   await shot('empty-collection')
 
   // 7. Fills it the way the empty page says: back to all books, right-click Moby-Dick, "Add to collection", its name.

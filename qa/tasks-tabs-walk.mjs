@@ -273,11 +273,46 @@ try {
     }).map((one) => one.textContent.trim() || one.getAttribute('aria-label'))
   })
   check('…its details beside it: "New" stands on none of their choices', underNew.length === 0, underNew.join(', '))
+  // A task with no subtasks and no description: "Subtasks" stands a section's gap under the hint "Add a description…",
+  // as far as "Subtasks" stands under "For this" (24px), never pressed against it: the hint wraps to two lines here, and
+  // its second line ran down to 9px over the heading (13 Dec). The hint's lines measured as drawn in the hint's own type.
+  const gap = await h.evaluate(() => {
+    const para = document.querySelector('[data-open] [data-editor-kind="description"] .ProseMirror > p.is-editor-empty')
+    const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))
+    if (!para || !head) return { para: !!para, head: !!head }
+    const css = getComputedStyle(para, '::before')
+    const twin = Object.assign(document.createElement('div'), { textContent: para.dataset.placeholder })
+    Object.assign(twin.style, { position: 'fixed', left: '-9999px', top: '0', width: `${para.clientWidth}px`, font: css.font, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing, whiteSpace: 'normal' })
+    document.body.append(twin)
+    const tall = twin.getBoundingClientRect().height
+    twin.remove()
+    return { lines: Math.round(tall / parseFloat(css.lineHeight)) || null, gap: Math.round(head.getBoundingClientRect().top - (para.getBoundingClientRect().top + tall)) }
+  })
+  check('a task with nothing under it: "Subtasks" stands a section\'s gap (20 to 32px) under "Add a description…"', gap.gap >= 20 && gap.gap <= 32, JSON.stringify(gap))
   await h.keyboard.press('Enter'); await h.waitForTimeout(800)
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   // Its page put away again, as a person would with its ×, so the list has its width back.
   const shut = h.locator('[data-close-beside]').first()
   if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  // In a window 900 wide, a task opened from the list takes the whole page and the list is put away: Tasks' tabs go
+  // with the list, never floating over the page's Log ("Add a thought…") and Focus bars (13 Dec).
+  await s.size(900, 900); await h.waitForTimeout(900)
+  await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
+  const over = await h.evaluate(() => {
+    const open = !!document.querySelector('[data-open]')?.getBoundingClientRect().width
+    const pill = document.querySelector('[data-float-switch]')
+    if (!pill || !pill.getBoundingClientRect().width) return { open, over: [] }
+    const at = pill.getBoundingClientRect()
+    const hits = new Set()
+    for (let y = at.top + 2; y < at.bottom - 1; y += 5) for (let x = at.left + 2; x < at.right - 1; x += 10) {
+      const under = document.elementsFromPoint(x, y).find((one) => !pill.contains(one) && one.closest('[data-open]') && (one.textContent.trim() || one.matches('button, input, [contenteditable]')) && one.children.length < 4)
+      if (under) hits.add(under.textContent.trim().slice(0, 30) || under.tagName)
+    }
+    return { open, over: [...hits] }
+  })
+  check('at 900 wide, the open task\'s page has nothing drawn over it: the Tasks tabs float over none of it', over.open && !over.over.length, JSON.stringify(over))
+  if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  await s.size(1300, 900); await h.waitForTimeout(900)
   // Back on All, where the walk above left off: its tasks on hold, opened: dates in quiet ink, never a red "Late". At
   // the foot of the list, scrolled to.
   // What was done today is one number on every tab that says it: Today said "1 done today" beside All's "8 done today".

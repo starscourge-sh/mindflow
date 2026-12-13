@@ -194,11 +194,13 @@
 /* An empty note's hint that wraps to a second line: held inside the note,
    never hanging below it where a small editor clipped it and could be
    scrolled for nothing. A float that takes no width, so the caret still
-   starts the first line, and a paragraph that wraps around its height. */
+   starts the first line, and a paragraph that wraps around its height. Asked for as the hint rule above asks (with
+   words), so it outranks it: one step less specific, it lost, the hint stayed laid over nothing, and a task's two-line
+   "Add a description…" ran down onto "Subtasks" (13 Dec). */
 .tiptap.ProseMirror .is-editor-empty[data-placeholder]:has(> .ProseMirror-trailingBreak:only-child) {
   display: flow-root;
 }
-.tiptap.ProseMirror .is-editor-empty[data-placeholder]:has(> .ProseMirror-trailingBreak:only-child)::before {
+.tiptap.ProseMirror .is-editor-empty[data-placeholder]:not([data-placeholder=""]):has(> .ProseMirror-trailingBreak:only-child)::before {
   position: static;
   float: left;
   height: auto;
