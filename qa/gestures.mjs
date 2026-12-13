@@ -310,7 +310,8 @@ try {
       await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
-        keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Keep"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim())
+        keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Keep"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()),
+        open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]'))
       }))
       await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
       return seen
@@ -323,7 +324,9 @@ try {
     const want = alone.keep.filter((one) => !/^Change kind/.test(one)).map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
     const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim())
     check('Inbox: two notes picked and right-clicked, the same islands and Keep lines as one note\'s, in the same order, with the count',
-      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(both.islands.filter((one) => one !== 'Open')) === JSON.stringify(alone.islands.filter((one) => one !== 'Open')) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(both.islands.filter((one) => one !== 'Elsewhere')) === JSON.stringify(alone.islands.filter((one) => one !== 'Elsewhere')) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+    // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
+    check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open && !alone.islands.includes('Open'), JSON.stringify(alone.islands))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.
