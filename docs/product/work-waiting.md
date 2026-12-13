@@ -142,7 +142,9 @@ work) · **needs your OK** · **on ice**.
 4. Quick capture's stop notice for collecting what you copy reads "1 copy kept in “Copied · 12 Dec, 14:10”, in / the
    Inbox", broken onto two lines (another helper's frame, 12 Dec; collect-pill.tsx on that helper's branch). **Queued
    for that branch:** say it in fewer words, so it fits one line in the box: "1 copy kept in a new note in the Inbox"
-   when a note was made for it (Open goes to it), and "1 copy kept in “<name>”" when it went into a note you chose.
+   when a note was made for it (Open goes to it), and "1 copy kept in “<name>”" when it went into a note you chose. **Built 13 Dec, not yet seen
+   on a build** (collect-pill.tsx); probe: box-shot-copy, which now turns collecting on from the box's ⌘K, step "Stop says
+   “1 copy kept in a new note in the Inbox” with Open".
 5. Found by the sweep, 12 Dec, not fixed: Goals › "Needs you now" at 900px, the hint beside “Log progress” is cut
    with "…" ("61% of the time g…", "41% of the time g…"). Needs the same rule: shorter words ("61% of the time gone"
    fits if the card's row wraps whole, or say "61% gone"), dropping under the button whole where there is no room.

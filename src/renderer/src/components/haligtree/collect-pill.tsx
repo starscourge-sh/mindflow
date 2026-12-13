@@ -165,8 +165,10 @@ window.addEventListener('haligtree:collect-stopped', (event) => {
   const undo = (): void => void collectApi()?.undo(done.id).then((undone) => undone || toast(`“${done.title}” was written in after the copies came, so it was left as it is`, undefined, 'warning'))
   toast(
     // A note made for it is in the Inbox, which the sidebar's tree of folders does not list: said, so it can be found
-    // there later too (the owner, 12 Dec, of this notice: "where is it?").
-    `${copies(done.count)} kept in “${done.title}”${done.made ? ', in the Inbox' : ''}`,
+    // there later too (the owner, 12 Dec, of this notice: "where is it?"). In few words, so it fits one line of the box
+    // (the work list: "1 copy kept in a new note in the Inbox" when a note was made, "1 copy kept in “<name>”" when it
+    // went into a note you chose); Open goes to it either way.
+    done.made ? `${copies(done.count)} kept in a new note in the Inbox` : `${copies(done.count)} kept in “${done.title}”`,
     undo,
     'success',
     { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', done.id) },

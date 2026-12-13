@@ -5,8 +5,8 @@
 // They open the box, empty, and take an area, then the whole screen, from its camera: both pictures land in the box,
 // in order, and nothing says "Open a note first". They put it away and open it again, and the camera still works.
 // They turn on Collect what I copy and, with the box still holding the keys, copy a picture in another app: the chip
-// says "1 copy". A line copied inside the box itself is not collected. Stop says "1 copy kept in “Copied · …”" with
-// Open; Open brings the main window up on that note, the picture in it, and the note keeps its picture.
+// says "1 copy". A line copied inside the box itself is not collected. Stop says "1 copy kept in a new note in the Inbox"
+// with Open; Open brings the main window up on that note, the picture in it, and the note keeps its picture.
 // The screen capture is main's stand-in under a test run (index.ts shots:screen); copies come through main's test hook
 // (collect.ts qaCollect) onto the stand-in clipboard, never the Mac's.
 //   qa/run-one.sh out-x box-shot-copy            (or +book with BOOK_MASTER=<a copy of a real data folder>)
@@ -67,8 +67,15 @@ try {
   await camera('area')
   check('opened again, the camera still adds to the box', await waitFor(async () => (await pictures()) === 3), `${await pictures()} pictures; notices: ${await notices(page)}`)
 
-  // 2. Collect what I copy, on from the box, the box holding the keys while a picture is copied elsewhere.
-  const on = await page.evaluate(() => window.api.collect.start())
+  // 2. Collect what I copy, on from the box's ⌘K as a person turns it on, the box holding the keys while a picture is
+  // copied elsewhere.
+  await page.click(EDITOR)
+  await page.keyboard.press('Meta+k'); await page.waitForTimeout(600)
+  await page.keyboard.type('Collect what I copy', { delay: 20 }); await page.waitForTimeout(900)
+  await page.locator('[role=dialog][aria-label=Search] [data-action-label]', { hasText: /^Collect what I copy/ }).first().click()
+  await waitFor(async () => !!(await page.evaluate(() => window.api.collect.now())))
+  const on = await page.evaluate(() => window.api.collect.now()) ?? { title: '' }
+  check('Collect what I copy turns on from the box’s ⌘K, into a new note', !!on.made, JSON.stringify(on))
   await page.click(EDITOR)
   const focused = await electron.evaluate(({ BrowserWindow }) => !!BrowserWindow.getFocusedWindow())
   await electron.evaluate((_, png) => globalThis.qaCollect.copy({ 'image/png': png }, 'Screenshot'), PNG)
@@ -111,7 +118,9 @@ try {
   // 3. Stop, then Open on its notice: the main window on that note, with the picture.
   await page.click('[data-collect-stop]')
   const said = () => Promise.all([notices(page), notices(h)]).then((all) => all.join(' | '))
-  check('Stop says “1 copy kept in “Copied · …”” with Open', await waitFor(async () => (await said()).includes(`1 copy kept in “${on.title}”`) && /Open/.test(await said())), await said())
+  // Few words, one fact (the work list: "say it in fewer words, so it fits one line in the box"): a made note is named
+  // by where it is, not by its long dated name.
+  check('Stop says “1 copy kept in a new note in the Inbox” with Open', await waitFor(async () => (await said()).includes('1 copy kept in a new note in the Inbox') && !(await said()).includes(`kept in “${on.title}”`) && /Open/.test(await said())), await said())
   const where = (await notices(page)).includes('kept in') ? page : h
   await shot('stopped', where)
   await where.locator('[data-toast] button', { hasText: /^Open/ }).first().click()
