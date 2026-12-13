@@ -421,13 +421,16 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
     return () => watch.disconnect()
   })
   const shown = thread ? feed.posts.find((post) => `${post.type}:${post.id}` === thread) : undefined
-  const counts = day.reduce<Record<string, number>>((all, post) => ({ ...all, [kindWord(post)]: (all[kindWord(post)] ?? 0) + 1 }), {})
+  // Counted are the day's own posts, picked once a day: the cards made from your notes while the Feed is open (insights)
+  // land one at a time, so counted too, the line climbed 26, 27, 28 while nothing in sight changed (13 Dec).
+  const own = day.filter((post) => !post.insight)
+  const counts = own.reduce<Record<string, number>>((all, post) => ({ ...all, [kindWord(post)]: (all[kindWord(post)] ?? 0) + 1 }), {})
   // The line says what the day holds, the three kinds it has most of: "8 gems, 5 quotes, 4 notes and 7 more".
   const most = Object.entries(counts).sort((a, b) => b[1] - a[1])
   const top = most.slice(0, 3).map(([word, n]) => `${num(n)} ${word === 'Journal' ? (n === 1 ? 'Journal day' : 'Journal days') : n === 1 ? word.toLowerCase() : `${word.toLowerCase()}s`}`)
   const rest = most.slice(3).reduce((sum, [, n]) => sum + n, 0)
   const listed = rest ? `${top.join(', ')} and ${num(rest)} more` : top.length > 1 ? `${top.slice(0, -1).join(', ')} and ${top.at(-1)}` : (top[0] ?? '')
-  const holds = day.length && !feed.safe && !preview ? listed : null
+  const holds = own.length && !feed.safe && !preview ? listed : null
   // Search, as Writing's and the Inbox's lists have it (ListSearch): the posts that hold every word typed, in their
   // words, who said them, their tags and your thoughts on them; the rest step out, and the line says how many are left.
   const [query, setQuery] = useState('')
@@ -530,8 +533,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
         <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
           onStep={(by) => { byKeys.current = true; const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
         {/* A count at a glance, as every list's: "25 posts". The split by kind is the tip's, where a sentence of it is wanted. */}
-        {searching ? <FeedSaid data-feed-holds>{`${num(posts.length)} of ${plural(day.length, 'post')}`}</FeedSaid>
-          : <Tip label={holds}><FeedSaid data-feed-holds>{plural(day.length, 'post')}</FeedSaid></Tip>}
+        {searching ? <FeedSaid data-feed-holds>{`${num(posts.filter((post) => !post.insight).length)} of ${plural(own.length, 'post')}`}</FeedSaid>
+          : <Tip label={holds}><FeedSaid data-feed-holds>{plural(own.length, 'post')}</FeedSaid></Tip>}
       </span>
     ) : undefined}>
       {/* A narrow column of posts with the side column beside it, as a social feed. */}
