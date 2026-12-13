@@ -736,7 +736,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <SectionSearch query={query} setQuery={setQuery} className="col-start-2 row-start-1 mx-5 mt-4 mb-2 @[44rem]/page:col-start-1 @[44rem]/page:mx-2" />
       <div className={`relative col-start-2 row-start-2 flex min-h-0 min-w-0 flex-col @[44rem]/page:row-span-2 @[44rem]/page:row-start-1`}>
       <PageContents page={column} scroller={scroller} label="Settings on this page" />
-      <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
+      {/* It ends above the floating "New" (main.css, data-settings-scroll), so no row stands under it, scrolled or not:
+          at 110% text the column reaches the window's right side and "New" sat on "+ New book" (13 Dec, the long run). */}
+      <div ref={setScroller} data-settings-scroll data-new-room="no" className="mf-more min-h-0 flex-1 overflow-y-auto">
       <Query.Provider value={{ query: found, all: false }}>
       <Shown.Provider value={section}><DarkFrame.Provider value={settings.darkFrame !== false}>
       <div ref={holdColumn} data-settings-column data-listing={listing || undefined} className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">

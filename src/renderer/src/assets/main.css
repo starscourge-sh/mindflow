@@ -5034,6 +5034,9 @@ textarea[data-talking]::selection {
    bar keeps at least it (above, [data-docked]), New standing over the bar. */
 :root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
 :root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-new-room); pointer-events: none; }
+/* Settings' column runs to the window's right side once the text is larger, under "New": its scroller ends above New's
+   room instead, so no row ever stands under the button (settings-view.tsx; "New" on "+ New book" at 110%, 13 Dec). */
+:root[data-new-float] [data-settings-scroll] { margin-bottom: var(--mf-new-room); }
 /* Collecting what you copy (collect-pill.tsx): its pill sits on New's line, in New's room. A window with no New (a
    note's own, or New turned off) keeps the same room while the pill shows, so a note's last line scrolls clear of it. */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }

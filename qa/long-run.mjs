@@ -696,6 +696,21 @@ chapters['off-again'] = async () => {
   })
   await step('Theme back to Paper', async () => {
     await openSettings('theme')
+    // The floating "New" stands on no row of Settings: at 110% text the column ran under it, and it sat on "+ New book"
+    // and the line beside it (13 Dec, the long run). What is on top at points across New's box, past New itself.
+    const underNew = await h.evaluate(() => {
+      const fab = document.querySelector('div[data-new-float]:not(:root)')
+      const at = fab?.getBoundingClientRect()
+      if (!at?.width) return []
+      const found = new Set()
+      for (let y = at.top + 2; y <= at.bottom - 2; y += 6) for (let n = 0; n <= 8; n++) {
+        const x = at.left + ((at.right - at.left) * n) / 8
+        const top = document.elementsFromPoint(x, y).find((one) => !fab.contains(one) && one.closest('[data-settings-column]'))
+        if (top && (top.closest('button, a, input, [role="switch"]') || [...top.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim()))) found.add(top.textContent.trim().slice(0, 30))
+      }
+      return [...found]
+    })
+    see('Settings: the floating “New” stands on none of its rows', underNew.length === 0, JSON.stringify(underNew))
     await h.locator('[data-theme-tile="paper"]').first().click(); await settle(1200)
     see('the book wears Paper', (await looks()).theme === 'paper', JSON.stringify(await looks()))
     await between('Back on paper.')
