@@ -75,7 +75,9 @@ try {
   // Dropped on the window outside a note: the window would open the file, and imports it instead.
   await h.evaluate((url) => { location.href = url }, `file://${file}`)
   // A deck with past reviews asks first, in the app's own sheet: "Start these fresh" is picked; this is the person's own export, so the reviews are kept.
-  await waitFor(() => h.evaluate(() => !!document.querySelector('[data-apkg-ask]')))
+  // Read as a person reads it: once it has come in. Its picture and its answer were taken inside its 0.3 s fade, the
+  // Journal's date showing through it (13 Dec, read in a test's frames: the probe's doing, not the sheet's).
+  await waitFor(() => h.evaluate(() => getComputedStyle(document.querySelector('[data-apkg-ask] [role="dialog"]') ?? document.body).opacity === '1' && !!document.querySelector('[data-apkg-ask]')))
   const sheet = await h.evaluate(() => ({ text: document.querySelector('[data-apkg-ask]')?.textContent ?? '', picked: document.querySelector('[data-apkg-option][aria-checked="true"]')?.textContent }))
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-ask.png') })
   await h.evaluate(() => document.querySelector('[data-apkg-option="keep"]')?.click())
@@ -139,6 +141,8 @@ try {
   // Your own decks and the shared one in one picture: the last of yours over the shared shelf, light and dark.
   for (const [theme, said] of [['paper', 'light'], ['dark', 'dark']]) {
     await c.theme(theme)
+    // Each look on a fresh Review: away to Home and back, as a person would.
+    await c.go('home')
     await c.go('review')
     await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
     await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck]:not([data-own-deck])')))
@@ -147,13 +151,17 @@ try {
     await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, `decks-own-and-shared-${said}.png`) })
   }
   await c.theme('paper')
+  await c.go('home')
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
   // "Show in Gems" and back, from the deck's ⋯ menu: a pocket's actions live there.
   const fromMenu = async (words) => {
     await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck]:not([data-own-deck]) [data-deck-dots]')))
-    await h.click('[data-deck]:not([data-own-deck]) [data-deck-dots]')
-    await h.locator('[role="menuitem"]', { hasText: words }).first().click()
+    // Pressed in the page as the rest of this walk presses: the .apkg dropped on the window above left Playwright
+    // waiting on a navigation the app turned away, which only the old look switch's reload ever ended (13 Dec).
+    await h.evaluate(() => document.querySelector('[data-deck]:not([data-own-deck]) [data-deck-dots]')?.click())
+    await waitFor(() => h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent?.includes(w)), words))
+    await h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent?.includes(w))?.click(), words)
   }
   await fromMenu('Show in Gems')
   check('"Show in Gems" brings them into Gems', await waitFor(async () => (await inGems()) === 2))
@@ -224,6 +232,7 @@ try {
   await h.evaluate(() => [...document.querySelectorAll('button')].find((one) => /^Undo/.test(one.textContent?.trim() ?? ''))?.click())
   check('Undo brings it back', await waitFor(left, 10000))
 } catch (error) {
+  console.log(String(error.stack ?? error).split('\n').filter((line) => /anki-apkg.mjs|waiting for|intercepts|not visible|not stable/.test(line)).slice(0, 8).join('\n'))
   check('the run finished', false, error.message.split('\n')[0])
 } finally {
   await c.close()
