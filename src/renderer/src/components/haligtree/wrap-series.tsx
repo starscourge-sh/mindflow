@@ -550,8 +550,9 @@ export function SeriesCassette({ from, at, className = '' }: { from: string; at?
 export function MonthSheet({ from, days }: { from: string; /** Days written on, by month index. */ days: number[] }): React.JSX.Element {
   const cloth = clothInk('year')
   const now = dayjs()
+  // Three across on a narrow page, so a ticket's month and "days" stay readable (4 to 6 px at 820 wide, the 13 Dec walk).
   return (
-    <div data-series-sheet className="grid grid-cols-4 gap-[0.5em]">
+    <div data-series-sheet className="grid grid-cols-3 gap-[0.5em] @2xl:grid-cols-4">
       {days.map((n, i) => {
         const m = dayjs(from).add(i, 'month')
         const ahead = m.isAfter(now, 'month')
@@ -560,8 +561,8 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
             style={{ background: PRINT.paper, color: PRINT.ink, opacity: ahead ? 0.3 : n ? 1 : 0.6, boxShadow: '0 1px 2px rgb(30 20 10 / 0.18)' }}>
             <span className="w-[16%] shrink-0" style={{ background: cloth }} />
             <span className="flex min-w-0 flex-1 flex-col justify-between p-[6cqw_7cqw]">
-              <span style={caps('11cqw', { fontWeight: 800 })}>{m.format('MMM')}</span>
-              {n > 0 && <span className="flex items-baseline gap-[4cqw]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '30cqw', lineHeight: 0.8, color: cloth }}>{num(n)}</span><span style={caps('8cqw', { color: PRINT.quiet, letterSpacing: '0.06em' })}>{n === 1 ? 'day' : 'days'}</span></span>}
+              <span style={caps('max(11cqw, var(--wp-floor, 0px))', { fontWeight: 800 })}>{m.format('MMM')}</span>
+              {n > 0 && <span className="flex items-baseline gap-[4cqw]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '30cqw', lineHeight: 0.8, color: cloth }}>{num(n)}</span><span style={caps('max(8cqw, var(--wp-floor, 0px))', { color: PRINT.quiet, letterSpacing: '0.06em' })}>{n === 1 ? 'day' : 'days'}</span></span>}
             </span>
           </div>
         )
@@ -1073,10 +1074,11 @@ export function StampSheet({ figures, period, at, from }: { figures: { label: st
             </svg>
             <span aria-hidden className="absolute inset-0 opacity-50 mix-blend-multiply" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '110px', clipPath: 'inset(4%)' }} />
             <div className="absolute inset-[7%_5%_9%_6%] flex">
-              <div className="flex min-w-0 flex-[1.2] flex-col pr-[4cqw]" style={{ color: ink }}>
+              {/* The words take most of the stamp and wrap whole, never cut ("in your ow…" at 820 wide, the 13 Dec walk). */}
+              <div className="flex min-w-0 flex-[1.7] flex-col pr-[3cqw]" style={{ color: ink }}>
                 <span className="tabular-nums whitespace-nowrap" style={{ fontFamily: TYPE.display, fontSize: `${Math.min(17, 84 / Math.max(2.5, one.long))}cqw`, lineHeight: 0.9, color: solid ? PRINT.paper : cloth }}>{one.value}</span>
                 <span className="mt-auto" style={caps('max(4.2cqw, var(--wp-floor, 0px))', { letterSpacing: '0.08em' })}>{one.label}</span>
-                {one.note && <span className="mt-[1cqw] truncate" style={caps('max(3.2cqw, var(--wp-floor, 0px))', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
+                {one.note && <span className="mt-[1cqw] leading-[1.1]" style={caps('max(3.2cqw, var(--wp-floor, 0px))', { fontWeight: 600, letterSpacing: '0.04em', opacity: 0.72 })}>{one.note}</span>}
               </div>
               {/* The engraved panel: hairlines across, a crest in a ring over them, the series code in its corner. */}
               <div className="relative flex-1 overflow-hidden" style={{ backgroundImage: `repeating-linear-gradient(180deg, ${line} 0 0.7px, transparent 0.7px 2.6px)` }}>

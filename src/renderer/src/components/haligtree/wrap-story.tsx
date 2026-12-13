@@ -1883,7 +1883,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             const top = b.sources[0]
             const line = b.lines.find((one) => one.from && one.from.toLowerCase().startsWith(top.title.toLowerCase()))
             return (
-              <div data-wrap-shelf-said className="my-auto">
+              <div data-wrap-shelf-said className="mt-[1.6em]">
                 <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
                 {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
                 {/* Where they came from right under it, one block in the middle of the column: set at the column's foot it
@@ -1894,7 +1894,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           })()}
         </>,
         drawing: shelf ? undefined : ink(`sources:${f.from}`, 'w-[60%]'),
-        b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
+        b: shelf ? <div data-wrap-sources className="mt-[1.6em]"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
       })
     }
     case 'themes': {
@@ -1949,7 +1949,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '0.9fr 1.1fr',
         a: <>
           <Heading lead title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photographs and paintings of your own, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
-          {named.length > 0 && <ol data-wrap-print-names className="m-0 my-auto list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
+          {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
             {named.map((one) => (
               <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
                 <span className="w-[4.8em] shrink-0 tabular-nums whitespace-nowrap" style={{ ...ROLE.label, color: 'var(--wp-red)' }}>{one.at ? dayjs(one.at).format('D MMM') : ''}</span>
@@ -1987,12 +1987,12 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               own is the days its words leaned light or heavy (moods over time, the owner's 20 Nov ask), never a second
               torn calendar one page from the first. */}
           {f.period === 'year' ? <JournalDays f={f} wash={WASH.ochre} /> : <MoodDays f={f} wash={WASH.ochre} at={accent} />}
+          {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
+              neither is the sun glowing"). It sits under the day grid, so the left half is not bare under it (the 13 Dec walk). */}
+          {insights && <div data-wrap-journal-horizon className="mt-auto w-[82%] pt-[1.4em]">{ink(`journal:${f.from}`, 'w-full')}</div>}
         </>,
         drawing: f.period === 'year' ? ink(`journal:${f.from}`, 'w-[80%]') : undefined,
         b: insights && read ? <div data-wrap-journal-insight className="my-auto space-y-[1.3em]">
-          {/* The horizon over the insights: its water flows and its sun glows (the owner, 26 Nov: "the water is not flowing
-              neither is the sun glowing"), a living drawing on the journal page as it is on the year's. */}
-          <div data-wrap-journal-horizon className="w-[62%]">{ink(`journal:${f.from}`, 'w-full')}</div>
           {read.feelings.slice(0, yearAgo ? 2 : 3).map((one) => (
             <div key={one.word}>
               <Label>“{one.word}”, {times(one.n)}</Label>
