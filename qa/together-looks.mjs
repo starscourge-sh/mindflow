@@ -261,6 +261,17 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       return { room: !!room, live: live.length, first: live.slice(0, 3).map((one) => (one.getAttribute('aria-label') || one.textContent || one.tagName).trim().slice(0, 30)) }
     })
     check('quiet room: nothing under it stays a live control', roomShut.room && roomShut.live === 0, JSON.stringify(roomShut))
+    // Its foot names the note whole and says the note's own writing time, the one Details says: it cut the title to
+    // "Ever…" with room to spare, and said "writing for under a minute" beside Details' "About 3 min" (13 Dec long run).
+    const foot = await h.evaluate(() => {
+      const title = document.querySelector('[data-room] [data-room-title]')
+      const said = document.querySelector('[data-room] [data-room-foot]')?.textContent ?? ''
+      const details = document.querySelector('[data-writing-spent]')?.textContent ?? null
+      const footMin = /under a minute/.test(said) ? 0 : Number(said.match(/writing for (\d+) minute/)?.[1] ?? NaN)
+      const detailsMin = details ? Number(details.match(/About (?:(\d+) h ?)?(\d+)? ?min/)?.slice(1).reduce((all, one, i) => all + (Number(one) || 0) * (i ? 1 : 60), 0) ?? NaN) : 0
+      return { title: title?.textContent, cut: !title || title.scrollWidth > title.clientWidth + 1, footMin, detailsMin, details }
+    })
+    check('quiet room: its foot names the note whole and says the writing time Details says', !foot.cut && foot.footMin === foot.detailsMin, JSON.stringify(foot))
     await h.keyboard.press('Shift+Meta+Enter'); await wait(1200); await look('quiet room left')
     const back = await h.evaluate(() => ({ inert: document.querySelectorAll('[inert]').length, shut: document.querySelectorAll('[data-room-shut]').length, tabs: !!document.querySelector('[data-tabs]')?.checkVisibility({ visibilityProperty: true }) }))
     check('quiet room left: the page under it is whole and live again', back.shut === 0 && back.inert <= inertBefore && back.tabs, JSON.stringify({ ...back, inertBefore }))

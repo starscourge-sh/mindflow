@@ -11,6 +11,7 @@ import { domOf } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
 import { talkLevel, talkStop, useTalkReady, useTalkingInRoom } from './talk'
 import { still } from '@/lib/motion'
+import { useLive } from '@/lib/haligtree'
 
 /** How the room was come into: to write, or to speak (the words said are written in it as they come). */
 export type RoomWay = 'write' | 'speak'
@@ -192,7 +193,7 @@ export function SpeakFoot(): React.JSX.Element {
   return (
     <div data-room-foot data-speaking className="text-sm text-muted-foreground tabular-nums">
       <BlurEdge bar />
-      <div className="relative mx-auto flex max-w-[46rem] items-center gap-3">
+      <div className="relative mx-auto flex max-w-[64rem] items-center gap-3">
         <LevelLine />
         {ready ? <span data-room-listening>Listening</span> : <span role="status" className="mf-shimmer" data-text="Getting ready…">Getting ready…</span>}
         <span className="flex-1" />
@@ -207,7 +208,7 @@ export function SpeakFoot(): React.JSX.Element {
 }
 
 /** The room's foot: the writer's tools, then what it is, its words, and the time spent writing, in a quiet line. */
-export function RoomFoot({ editor, title, spent, proof, live = proof, reads = true }: { editor: Editor | null; title: string; spent?: number; /** "How it reads": not on the Journal's pages. */ reads?: boolean; /** Proofread and the grammar line: Writing and the Journal. */ proof?: boolean; /** "Check as I write": Writing only. */ live?: boolean }): React.JSX.Element {
+export function RoomFoot({ editor, title, id, spent, proof, live = proof, reads = true }: { editor: Editor | null; title: string; /** A note's own id: its time is the note's writing time (`words:note`), the one Details says. */ id?: string; spent?: number; /** "How it reads": not on the Journal's pages. */ reads?: boolean; /** Proofread and the grammar line: Writing and the Journal. */ proof?: boolean; /** "Check as I write": Writing only. */ live?: boolean }): React.JSX.Element {
   const counts = useCounts(editor)
   const [since] = useState(Date.now)
   const [, tick] = useState(0)
@@ -216,7 +217,10 @@ export function RoomFoot({ editor, title, spent, proof, live = proof, reads = tr
     const timer = window.setInterval(() => tick((n) => n + 1), 60_000)
     return () => clearInterval(timer)
   }, [])
-  const minutes = Math.round((spent ?? Date.now() - since) / 60_000)
+  // A note's time is the one its Details say, from the same count of its writing (`words:note`): counted from the room's
+  // opening, the foot said "writing for under a minute" beside Details' "About 3 min" (13 Dec long run).
+  const logged = useLive(() => (id ? (window.api.haligtree('words:note', id) as Promise<{ seconds: number }>) : Promise.resolve(null)), null as { seconds: number } | null, [id])
+  const minutes = id ? ((logged?.seconds ?? 0) < 60 ? 0 : Math.round(logged!.seconds / 60)) : Math.round((spent ?? Date.now() - since) / 60_000)
   const words = counts?.words ?? 0
   // Out of the way while you write: it fades as you type and comes back as soon as the pointer moves.
   const [typing, setTyping] = useState(false)
@@ -246,8 +250,8 @@ export function RoomFoot({ editor, title, spent, proof, live = proof, reads = tr
   return (
     <div data-room-foot data-typing={typing || undefined} className="text-sm text-muted-foreground tabular-nums">
       <BlurEdge bar />
-      {/* One quiet bar: what it is, how far, how long on the left; "How it reads", the tools and the way out on the right. */}
-      <div className="relative mx-auto flex max-w-[46rem] items-center gap-3">
+      {/* One quiet bar: what it is, how far, how long on the left; "How it reads", the tools and the way out on the right. As wide as the window allows up to 64rem: held to 46rem, in monospace or a bigger text the title was cut to "Ever…" with the window's room to spare (13 Dec long run). */}
+      <div className="relative mx-auto flex max-w-[64rem] items-center gap-3">
         <span className="flex min-w-0 items-center gap-2">
           <span data-room-title className="min-w-0 truncate">{title}</span>
           <span aria-hidden>·</span>

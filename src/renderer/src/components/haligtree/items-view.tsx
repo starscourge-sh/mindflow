@@ -1307,7 +1307,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             // Housekeeping last, as on every card's menu.
             'separator', binItem([{ type: item.tier, id: item.id }])
           ]} />
-        {room.on && <RoomFoot editor={ready} title={name} proof={item.tier === 'article'} />}
+        {room.on && <RoomFoot editor={ready} title={name} id={item.id} proof={item.tier === 'article'} />}
         {/* Any page can be proofread when asked; only Writing offers checking as you write. */}
         <Proofread editor={ready} ask={item.tier !== 'article'} />
         {item.tier === 'article' && (titled || titling) && (
