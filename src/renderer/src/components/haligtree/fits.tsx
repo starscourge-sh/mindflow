@@ -247,7 +247,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                     {/* The way on, said where the person is stuck, with the keys that take it: the lit task below
                         is the first with no length, so 1 to 5 sizes it at once (13 Dec frames: "34 tasks have no
                         length yet" read as a dead end). */}
-                    {unsized.length ? <>{unsized.length === 1 ? 'One task has' : `${num(unsized.length)} tasks have`} no length yet. Give the lit one a length with <Kbd>1</Kbd> to <Kbd>5</Kbd> ({FIT_CHOICES.map((one) => hoursSaid(one)).join(', ')}), or click one beside it: if it fits, it moves up here. <Kbd>↵</Kbd> starts it for the {hoursSaid(minutes)} anyway.</> : null}
+                    {unsized.length ? <>{unsized.length === 1 ? 'One task has' : `${num(unsized.length)} tasks have`} no length yet. Give the lit one a length with <Kbd>1</Kbd> to <Kbd>5</Kbd>, or click one beside it: if it fits, it moves up here.</> : null}
                     {unsized.length && shortest ? ' ' : null}
                     {shortest ? <>The shortest takes {hoursSaid(shortest)}.{' '}
                       {choices.find((one) => one >= shortest) && (

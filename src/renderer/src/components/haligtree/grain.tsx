@@ -303,9 +303,11 @@ function GrainFillNow({ cover, tint, large = false, shade = 'foot', className = 
       )}
       <span className="absolute inset-0 opacity-[0.22] mix-blend-overlay" style={{ backgroundImage: NOISE, backgroundSize: '160px' }} />
       {shade !== 'none' && (
-        // A bright one (a cream glow) a shade darker again, so white words keep 4.5 to 1 on any of them.
+        // A bright one (a cream glow) a shade darker again, so white words keep 4.5 to 1 on any of them. All over (a
+        // grid's card, its words on the painting), 0.4: at 0.32 the lightest tenth of the paint behind a card's words
+        // read 4.1 to 1 with white in the light look and 4.0 in the dark (keep-walk measures it, 13 Dec).
         <span className="absolute inset-0" style={{
-          background: `linear-gradient(rgb(0 0 0 / ${Math.min(0.2, Math.max(0, (cover.light - 0.22) * 1.5)).toFixed(2)}) 0 0), ${shade === 'all' ? 'rgb(0 0 0 / 0.32)' : 'linear-gradient(to top, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.12) 60%, transparent)'}`
+          background: `linear-gradient(rgb(0 0 0 / ${Math.min(0.2, Math.max(0, (cover.light - 0.22) * 1.5)).toFixed(2)}) 0 0), ${shade === 'all' ? 'rgb(0 0 0 / 0.4)' : 'linear-gradient(to top, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.12) 60%, transparent)'}`
         }} />
       )}
     </span>
