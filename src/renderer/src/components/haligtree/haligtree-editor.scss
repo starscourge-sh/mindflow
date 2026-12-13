@@ -135,7 +135,9 @@
 .tiptap.ProseMirror.haligtree-editor > * {
   transition: opacity 220ms var(--mf-ease, ease-in-out);
 }
-.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused[data-dimming] > :not(.is-dim-current, [data-count-holder]) {
+// Lines only: a picture or a drawing is never faded. At a third of its strength a pale drawing on a dark page read
+// as a plain brown box with nothing in it (13 Dec long run), and it is not a line you write in.
+.tiptap.ProseMirror.haligtree-editor.ProseMirror-focused[data-dimming] > :not(.is-dim-current, [data-count-holder], img, .node-excalidraw) {
   opacity: 0.32;
 }
 

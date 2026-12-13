@@ -200,6 +200,15 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Jump by line numbers', flipSwitch(true)); await look('jump by line numbers')
     await command('Turn typewriter scrolling on'); await look('typewriter scrolling')
     await setting('Dim all but the current line', flipSwitch(true)); await look('dim all but the current line')
+    // Writing in the last line, the other words fade back and the picture stays whole: faded to a third, the pale
+    // drawing read as a plain brown box with nothing in it on a dark page (13 Dec long run).
+    await h.locator(ED).getByText('The last line of the note.').click(); await wait(500)
+    const faded = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED), pic = ed.querySelector(':scope > img')
+      const other = [...ed.querySelectorAll(':scope > p')].find((one) => !one.classList.contains('is-dim-current') && one.textContent.length > 60)
+      return { dimming: ed.hasAttribute('data-dimming'), picture: pic && getComputedStyle(pic).opacity, words: other && getComputedStyle(other).opacity }
+    }, ED)
+    check('dim all but the current line: the other words fade back, the picture stays whole', faded.dimming && faded.picture === '1' && Number(faded.words) < 1, JSON.stringify(faded))
     await lookMenu('Contents when pointed at'); await look('contents when pointed at')
     await lookMenu('Reading time left'); await look('reading time left off')
     await lookMenu('Links and mentions on full paper'); await look('links on full paper')
