@@ -405,7 +405,9 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
           {laid.tabs.map((tab) => (
             <button key={tab.at} type="button" data-fore-tab aria-label={`Go to ${tab.label}`} style={{ top: `${tab.top}px`, left: `${laid.edge}px` }} onClick={() => open(tab.at)}>{tab.label}</button>
           ))}
-          {ribbon !== null && <span data-ribbon-mark title="Where you stopped" style={{ top: `${ribbon}px` }} />}
+          {/* Hung just past the words' own edge, beside the tabs, never at a set distance from the pane's right: a narrow
+              column (the quiet room's) ran its lines under it (13 Dec, the long run). */}
+          {ribbon !== null && <span data-ribbon-mark title="Where you stopped" style={{ top: `${ribbon}px`, ...(laid.edge ? { left: `${laid.edge - 12}px`, right: 'auto' } : {}) }} />}
         </div>,
         box
       )}

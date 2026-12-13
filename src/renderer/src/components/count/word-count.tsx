@@ -123,7 +123,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
   // words (the Related footer). Stuck to the foot of what shows of the note, never lower than its words' end (the
   // owner, 12 Dec: "the 'nornal chip' should float at the end of the note not at the end of the footer"). Placed after
   // the note's box, a short note's pill stood under that room, 240px below its words. Sticky, so it rides with the
-  // scroll itself, never a frame behind it. Holds no room of its own: the room under the words is as it was.
+  // scroll itself, never a frame behind it. Holds only the room it stands off the foot by (below says why).
   const holder = useMemo(() => (BOX ? null : document.createElement("div")), [])
   useLayoutEffect(() => {
     // Kept while the pill could show, not only while it does (as the room is), so it is placed once, not at each
@@ -139,8 +139,14 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // relative (paragraph-node.scss), which outranks a class.
       stick.className = "pointer-events-none z-[6] h-0 font-sans select-none"
       stick.style.position = "sticky"
+      // Its room below (next) stays its own, never folded into the last block's margin.
+      stick.style.display = "flow-root"
       // The pill hangs 6px under it, and stands 8px off the foot (and over a docked bar, blur-edge.tsx).
       stick.style.bottom = "calc(2.125rem + var(--mf-dock-h, 0px))"
+      // As much room under it as it stands off the foot. The browser holds a stuck thing inside the scroller's padding
+      // (the bar's and New's room), so with less, scrolled to the note's end the pill was lifted back onto the last
+      // line: “Normal” over the foot of “the water” as it was written (12 Dec, the long run).
+      stick.style.marginBottom = stick.style.bottom
       stick.append(holder)
       return stick
     }

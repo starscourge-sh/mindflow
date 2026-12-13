@@ -15,9 +15,11 @@
 //   - The iPhone, the microphone, the network (web pages, Anki's shared decks): not walked; no stand-in without them.
 //   - Quitting: the app's own quit (app.quit in main), as ⌘Q does; the window's menu bar is the Mac's, out of reach.
 //
-// After EVERY step one shared look checks the same basics (`basics` below): no page or console errors; nothing drawn
-// over the note's words (line numbers, the grip, margin notes, the contents rail); the editor still types and ⌘Z takes
-// it back; no menu left open; one scroll bar at the right. A failed step is recorded and the run carries on.
+// After EVERY step the one look every long walk shares (qa/basics.mjs): no page or console errors; nothing drawn over the
+// note's words; the floating controls (Vim's chip, the count, “Top”, “New”) never over the line being written on or the
+// word just typed; the form's head over its title; Vim saying Insert while typing; one sign of where you are at the
+// right; no menu left open; the editor still types and ⌘Z takes it back. A failed step is recorded and the run goes on.
+// The two walks of qa/together-looks.mjs and qa/together-actions.mjs are chapters here, on this same book.
 //
 // At the end of each chapter a copy of the data folder is kept in qa/local.noindex/long-run/<chapter>, and a picture
 // goes to QA_SHOTS. QA_FROM=<chapter> starts from the copy the chapter before it left. QA_UNTIL=<chapter> stops after
@@ -35,11 +37,14 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
+import { basics } from './basics.mjs'
+import { togetherLooks } from './together-looks.mjs'
+import { togetherActions } from './together-actions.mjs'
 
 process.env.QA_ARGS = ''
 const HERE = dirname(fileURLToPath(import.meta.url))
 const KEPT = join(HERE, 'local.noindex', 'long-run')
-const CHAPTERS = ['first', 'writing', 'customising', 'together-looks', 'together-actions', 'organising', 'bringing', 'tasks', 'remembering', 'off-again', 'restart']
+const CHAPTERS = ['first', 'writing', 'customising', 'together-looks', 'together-actions', 'every-grip', 'every-slash', 'organising', 'bringing', 'tasks', 'remembering', 'off-again', 'restart']
 const FROM = process.env.QA_FROM ?? CHAPTERS[0]
 const UNTIL = process.env.QA_UNTIL ?? null
 const BUDGET = Number(process.env.LONG_RUN_BUDGET ?? 240) * 1000
@@ -71,125 +76,12 @@ const fails = []
 
 /** The open note's own editor (never the box's, a list row's preview or a one-line field). */
 const NOTE = '[data-open] .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
-let errorsSeen = 0
-
-/** Everything drawn beside the open note's words, measured against the words' own left edge. */
-const overlaps = () => h.evaluate((NOTE) => {
-  const page = [...document.querySelectorAll(NOTE)].find((one) => one.getBoundingClientRect().width > 0)
-  if (!page) return null
-  const blocks = [...page.children].filter((one) => !one.classList.contains('ProseMirror-widget') && one.getBoundingClientRect().height > 0)
-  if (!blocks.length) return null
-  // Where the words start: the leftmost block's text (a list's marker stands left of it, as it should).
-  const range = document.createRange()
-  let words = Infinity
-  for (const block of blocks.slice(0, 60)) {
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(), n = 0; node && n < 3; node = walker.nextNode()) {
-      if (!node.textContent.trim()) continue
-      if (node.parentElement?.closest('[contenteditable="false"], .mf-margin-note, [data-margin-note]')) continue
-      range.selectNodeContents(node)
-      const r = range.getClientRects()[0]
-      if (r && r.width > 0) { words = Math.min(words, r.left); n++ }
-    }
-  }
-  if (!Number.isFinite(words)) return null
-  const top = page.getBoundingClientRect().top
-  const shown = (el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 && r.width > 0 && r.height > 0 }
-  const over = []
-  const pane = page.closest('[data-open]') ?? document
-  for (const one of pane.querySelectorAll('.mf-lines > *')) if (shown(one) && one.textContent.trim() && one.getBoundingClientRect().right > words + 1) over.push(`line number ${one.textContent.trim()} right ${Math.round(one.getBoundingClientRect().right)} > words ${Math.round(words)}`)
-  for (const one of pane.querySelectorAll('.mf-margin-text')) if (shown(one) && one.getBoundingClientRect().right > words + 1) over.push(`margin note right ${Math.round(one.getBoundingClientRect().right)} > words ${Math.round(words)}`)
-  const grip = document.querySelector('.tiptap-drag-handle')
-  if (grip && shown(grip) && grip.getBoundingClientRect().right > words + 1 && grip.getBoundingClientRect().top >= top) over.push(`grip right ${Math.round(grip.getBoundingClientRect().right)} > words ${Math.round(words)}`)
-  // The contents rail stands beside the words, never on them.
-  const right = Math.max(...blocks.map((one) => one.getBoundingClientRect().right))
-  for (const rail of document.querySelectorAll('.tiptap-toc-item, .mf-rail-track')) {
-    if (!shown(rail) || page.contains(rail)) continue
-    const r = rail.getBoundingClientRect()
-    if (r.left < right - 1 && r.right > words + 1 && r.bottom > top) over.push(`contents ${Math.round(r.left)}-${Math.round(r.right)} over the words ${Math.round(words)}-${Math.round(right)}`)
-  }
-  return over
-}, NOTE)
-
-/** Menus, popovers and the "/" menu still open. */
+/** Menus and slash lists still up (noteMenu puts them away). */
 const openMenus = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"], .tiptap-slash-menu, [data-radix-popper-content-wrapper]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('role') ?? one.className.toString().slice(0, 30)))
-
-/** Scroll bars standing at the right of the open note: every box that scrolls and draws a bar, there. */
-const scrollBars = () => h.evaluate((NOTE) => {
-  const page = [...document.querySelectorAll(NOTE)].find((one) => one.getBoundingClientRect().width > 0)
-  const pane = page?.closest('[data-open]')
-  if (!pane) return null
-  const bars = []
-  for (const one of [pane, ...pane.querySelectorAll('*')]) {
-    const s = getComputedStyle(one)
-    if (!/(auto|scroll)/.test(s.overflowY) || one.scrollHeight <= one.clientHeight + 2) continue
-    if (s.scrollbarWidth === 'none') continue
-    const r = one.getBoundingClientRect()
-    if (r.height < 120 || r.width < 200) continue
-    // A block that scrolls inside the note (a PDF's pages, a wide table) keeps its own bar where it stands: only bars
-    // at the pane's right edge are the page's.
-    if (Math.abs(r.right - pane.getBoundingClientRect().right) > 40) continue
-    bars.push(`${one.className.toString().split(' ')[0] || one.tagName} ${Math.round(r.right)}`)
-  }
-  return bars
-}, NOTE)
-
-/** The open note still takes words, and ⌘Z takes them back, the note as it was. */
-const stillTypes = async () => {
-  const page = h.locator(NOTE).first()
-  if (!(await page.count()) || !(await page.isVisible().catch(() => false))) return null
-  const before = await page.evaluate((one) => JSON.stringify(one.editor?.getJSON()))
-  const mode = await page.getAttribute('data-vim-mode').catch(() => null)
-  // Past the editor's moment for grouping keys into one undo (500 ms), so ⌘Z takes back these words alone, never the
-  // step's own typing with them.
-  await wait(700)
-  // The caret put where a person puts it: a click at the end of a plain line in sight.
-  const spot = await page.evaluate((one) => {
-    const lines = [...one.querySelectorAll(':scope > p')].filter((p) => p.textContent.trim() && !p.querySelector('a, [data-type], img') && p.getBoundingClientRect().top > 80 && p.getBoundingClientRect().bottom < innerHeight - 140)
-    const p = lines.at(-1)
-    if (!p) return null
-    const range = document.createRange(); range.selectNodeContents(p)
-    const r = [...range.getClientRects()].at(-1)
-    return r && { x: r.right - 2, y: r.top + r.height / 2 }
-  })
-  if (spot) await h.mouse.click(spot.x, spot.y)
-  else await page.evaluate((one) => one.editor?.commands.focus('end'))
-  await wait(150)
-  const nowMode = await page.getAttribute('data-vim-mode').catch(() => null)
-  if (nowMode === 'normal') { await h.keyboard.press('A'); await wait(80) } else await h.keyboard.press('End')
-  await h.keyboard.type('zq', { delay: 30 })
-  await wait(150)
-  const typed = await page.evaluate((one) => one.textContent.includes('zq'))
-  if (nowMode === 'normal') { await h.keyboard.press('Escape'); await wait(80) }
-  for (let i = 0; i < 3; i++) {
-    if (nowMode === 'normal') await h.keyboard.press('u')
-    else await h.keyboard.press('Meta+z')
-    await wait(150)
-    if ((await page.evaluate((one) => JSON.stringify(one.editor?.getJSON()))) === before) return { typed, undone: true }
-  }
-  return { typed, undone: false, now: (await page.evaluate((one) => one.textContent)).slice(-80) }
-}
-
-/** The basics, after a step: said as one line each, only when one breaks. */
-const basics = async (step, { types = true } = {}) => {
-  const said = []
-  const errors = c.errors.slice(errorsSeen)
-  errorsSeen = c.errors.length
-  if (errors.length) said.push(`errors: ${errors.slice(0, 3).join(' / ')}`)
-  const menus = await openMenus().catch(() => [])
-  if (menus.length) said.push(`menu left open: ${menus.join(', ')}`)
-  const over = await overlaps().catch((e) => [`could not measure: ${e.message.split('\n')[0]}`])
-  if (over?.length) said.push(`drawn over the words: ${over.join('; ')}`)
-  const bars = await scrollBars().catch(() => null)
-  if (bars && bars.length > 1) said.push(`${bars.length} scroll bars: ${bars.join(', ')}`)
-  if (types) {
-    const typing = await stillTypes().catch((e) => ({ typed: false, undone: false, now: e.message.split('\n')[0] }))
-    if (typing && !typing.typed) said.push(`the note took no words (${typing.now ?? ''})`)
-    else if (typing && !typing.undone) said.push(`⌘Z did not take the words back (${typing.now ?? ''})`)
-  }
-  check(`${chapterName} › ${step}: the basics hold`, !said.length, said.join(' | '))
-  if (said.length) fails.push(`${chapterName} › ${step}`)
-}
+/** The one look after every step, shared with together-looks and together-actions (qa/basics.mjs). A red line names
+ * the chapter; a step with no note open checks only its menus and errors. */
+const chapterCheck = (name, ok, detail = '') => { check(`${chapterName} › ${name}`, ok, detail); if (!ok) fails.push(`${chapterName} › ${name}`) }
+let look = basics(c, { check: chapterCheck, shots: SHOTS, prefix: 'long', optional: true })
 
 /** One step a person takes: run, then the basics. A step that throws is a red line, and the run goes on. */
 const step = async (name, run, opts = {}) => {
@@ -201,7 +93,7 @@ const step = async (name, run, opts = {}) => {
     await h.screenshot({ path: join(SHOTS, `err-${chapterName}-${name.replace(/\W+/g, '-').slice(0, 40)}.png`) }).catch(() => {})
     await h.keyboard.press('Escape').catch(() => {})
   }
-  if (!opts.skip) await basics(name, opts)
+  if (!opts.skip) await look.look(name, opts)
 }
 
 /** A thing to check inside a step: a red line names the chapter. */
@@ -476,7 +368,8 @@ const openNote = async (name) => {
 }
 /** What the note's pane wears now, from its own marks. */
 const looks = () => h.evaluate(() => {
-  const pane = document.querySelector('[data-open]:has(.tiptap)')
+  // The note on the screen: other notes stay laid out, out of sight, in the tabs behind it.
+  const pane = [...document.querySelectorAll('[data-open]:has(.tiptap)')].find((one) => one.checkVisibility() && one.querySelector('.tiptap')?.checkVisibility())
   return { margin: !!pane?.hasAttribute('data-look-margin'), furniture: !!pane?.hasAttribute('data-look-furniture'), theme: localStorage.getItem('theme'), numbers: [...document.querySelectorAll('[data-open] .mf-lines > *')].filter((one) => one.getBoundingClientRect().width > 0 && getComputedStyle(one).visibility !== 'hidden' && one.textContent.trim()).length, vim: document.querySelector('[data-open] .tiptap[data-vim-mode]')?.getAttribute('data-vim-mode') ?? null }
 })
 /** A few lines written at the end of the open note, Vim or not, and seen there. */
@@ -531,17 +424,26 @@ chapters.customising = async () => {
 }
 
 // CHAPTER: looks together (from qa/together-looks.mjs)
-chapters['together-looks'] = null
+// A power user writes a long note and turns on, one after another, every look and setting that changes it, then off
+// again in another order: on this book as the person left it (their Field notes keep their own looks).
+chapters['together-looks'] = () => togetherLooks(c, { check: chapterCheck, shots: SHOTS, size: [1280, 860], book: 'own' })
 
 // CHAPTER: every action (from qa/together-actions.mjs)
-chapters['together-actions'] = null
+// With everything on, every row of the note's menu, every grip row, every "/" command and every way of deleting a
+// subtask, on a page of their own made here. In three chapters, so each part of the run stays inside solo's limit: the
+// pages made and the note's menu; every grip row; every "/" command, the subtask and leaving.
+chapters['together-actions'] = () => togetherActions(c, { check: chapterCheck, shots: SHOTS, only: ['menu'] })
+chapters['every-grip'] = () => togetherActions(c, { check: chapterCheck, shots: SHOTS, only: ['grip'], made: true })
+chapters['every-slash'] = () => togetherActions(c, { check: chapterCheck, shots: SHOTS, only: ['slash', 'subtask', 'leave'], made: true })
 
 // 4. Organising: a folder, a tag, a move, a link and an embedded note.
 // Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Embed a note".
 chapters.organising = async () => {
   await step('a folder in Writing', async () => {
-    await sideRow('Writing').click(); await settle(1200)
-    await h.locator('[data-folder-head] [data-folders-new-page], [data-folders-new-page]').first().click(); await settle(900)
+    // Writing's own menu in the sidebar (its "···", shown when pointed at): Writing itself opens on the page last read.
+    await sideRow('Writing').hover(); await settle(300)
+    await h.locator('[data-side-more="article"]').first().click(); await settle(500)
+    await h.getByRole('menuitem', { name: /^New folder/ }).first().click(); await settle(900)
     await keys('Meta+a'); await write('Birding'); await keys('Enter'); await settle(900)
     const folders = await v('folders')
     see('“New folder”, named, is a folder', folders.some((one) => one.name === 'Birding'), JSON.stringify(folders.map((one) => one.name)))
@@ -779,7 +681,7 @@ chapters.restart = async () => {
   c = await sandbox({ width: 1280, height: 860, seeded: false })
   h = c.h
   h.setDefaultTimeout(8000)
-  errorsSeen = 0
+  look = basics(c, { check: chapterCheck, shots: SHOTS, prefix: 'long', optional: true })
   await settle(2500)
   await step('started again: the notes', async () => {
     see('“Field notes” is there with every line written', (await openNote('Field notes')) && /kingfisher at noon/.test(await noteText()) && /Back on paper/.test(await noteText()), (await noteText()).slice(-160))
