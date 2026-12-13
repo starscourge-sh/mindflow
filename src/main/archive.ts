@@ -7,6 +7,7 @@ import { LABEL, atomically, changed, database, setting } from './captures'
 import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
+import { personKey } from './names'
 
 /**
  * The one Archive (24 Nov 2026). Anything archived (a page, gem, card, note, or a folder with all it holds) is out of
@@ -28,8 +29,10 @@ export type Thing = { table: 'nuggets' | 'captures'; id: string; type: 'page' | 
   /** Put away on its own by an Inbox run: the folder of Archive it rests in ("Older captures"). */
   rest: string | null }
 export type ArchiveFolder = { id: string; name: string; parent: string | null; archived: boolean; icon: string | null; color: string | null; at: string | null }
-export type ArchiveList = { folders: ArchiveFolder[]; things: Thing[] }
-export type Item = { kind: 'thing'; table: 'nuggets' | 'captures'; id: string } | { kind: 'folder'; id: string } | { kind: 'deck'; name: string }
+/** A person or work every one of whose notes is archived: off Sources, here with them (the owner, 13 Dec). */
+export type ArchivePerson = { field: 'attribution' | 'medium'; name: string; things: { table: 'nuggets' | 'captures'; id: string }[] }
+export type ArchiveList = { folders: ArchiveFolder[]; things: Thing[]; people: ArchivePerson[] }
+export type Item = { kind: 'thing'; table: 'nuggets' | 'captures'; id: string } | { kind: 'folder'; id: string } | { kind: 'deck'; name: string } | { kind: 'person'; field: 'attribution' | 'medium'; name: string }
 
 const has = (db: DatabaseSync, table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
 
@@ -113,6 +116,9 @@ export function bringBack(items: Item[]): Was[] {
     }
     for (const item of items) {
       if (item.kind === 'thing') thing(item.table, item.id)
+      else if (item.kind === 'person') {
+        for (const one of archivedPeople(db).find((who) => who.field === item.field && personKey(who.name) === personKey(item.name))?.things ?? []) thing(one.table, one.id)
+      }
       else if (item.kind === 'deck') {
         for (const one of db.prepare("select id from nuggets where (deck = ? or deck like ? || '::%') and archived_at is not null and binned_at is null").all(item.name, item.name) as { id: string }[]) thing('nuggets', one.id)
       } else {
@@ -149,6 +155,38 @@ export function foldersBackFor(table: 'nuggets' | 'captures', id: string): void 
   ancestorsBack(db, folder, now(), [])
 }
 
+/**
+ * The people and works whose notes are all archived, read as Sources reads a person's notes (sources.ts `everything`:
+ * no tasks, no cards, a kept-from note counted as its gem), so one leaves Sources exactly when it shows here. Each with
+ * its archived notes, the name spelt as most of them spell it.
+ */
+export function archivedPeople(db: DatabaseSync = database()): ArchivePerson[] {
+  const out: ArchivePerson[] = []
+  for (const field of ['attribution', 'medium'] as const) {
+    const named = `coalesce(trim(${field}), '') != ''`
+    const notes = (away: boolean): { table: 'nuggets' | 'captures'; id: string; name: string }[] => [
+      ...(db.prepare(`select 'captures' as "table", id, ${field} as name from captures where status != 'discarded' and archived_at is ${away ? 'not null' : 'null'}
+          and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and ${named}`).all() as { table: 'captures'; id: string; name: string }[]),
+      ...(db.prepare(`select 'nuggets' as "table", id, ${field} as name from nuggets where tier != 'card' and binned_at is null and archived_at is ${away ? 'not null' : 'null'}
+          ${away ? "and superseded_by is null and tier != 'goal'" : ''} and ${named}`).all() as { table: 'nuggets'; id: string; name: string }[])
+    ]
+    const live = new Set(notes(false).map((one) => personKey(one.name)))
+    const byKey = new Map<string, { table: 'nuggets' | 'captures'; id: string; name: string }[]>()
+    for (const one of notes(true)) {
+      const key = personKey(one.name)
+      // "Unattributed" is a state, not a person (lib/sources.ts UNATTRIBUTED): Sources keeps it as one quiet line.
+      if (key && key !== 'unattributed' && !live.has(key)) byKey.set(key, [...(byKey.get(key) ?? []), one])
+    }
+    for (const list of byKey.values()) {
+      const counts = new Map<string, number>()
+      for (const one of list) counts.set(one.name.trim(), (counts.get(one.name.trim()) ?? 0) + 1)
+      const name = [...counts].sort((a, b) => b[1] - a[1])[0][0]
+      out.push({ field, name, things: list.map(({ table, id }) => ({ table, id })) })
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** Everything archived, with the folders it came from (archived or not) and the folders round those, for the Archive page. */
 export function archiveList(): ArchiveList {
   const db = database()
@@ -173,7 +211,8 @@ export function archiveList(): ArchiveList {
   for (const one of things) if (one.folder && !(one.type === 'card' && one.deck)) climb(one.folder)
   return {
     folders: all.filter((one) => wanted.has(one.id)).map((one) => ({ ...one, archived: !!one.archived })),
-    things: things.map((one) => ({ ...one, title: one.title || 'Untitled', folder: one.folder && byId.has(one.folder) ? one.folder : null }))
+    things: things.map((one) => ({ ...one, title: one.title || 'Untitled', folder: one.folder && byId.has(one.folder) ? one.folder : null })),
+    people: archivedPeople(db)
   }
 }
 

@@ -7,7 +7,7 @@
 //   the Terms and Check backs pages (from "What Haligtree can do" › "Try it": the other four kind pages, Notes, Tasks,
 //   Quotes and Links, have no way in at all, and the Inbox has no kind chips) · Inbox as tiles (Display › Small grid) · Tidy and Decide passes · Sort out the Inbox ·
 //   Read through (a row's "Read") · a note over the page · the Queue and its reader · Feed › Reading, Liked ·
-//   Questions › Answered, Looked up, Words · Gems as a grid · Sources as a grid · Tags list · Map · What's new ·
+//   Questions › Answered, Looked up, Words · Gems as a grid · Sources as a grid · Archive › People and works · Tags list · Map · What's new ·
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
 //   "Open anything here".
 //   qa/run-one.sh out-x keep-walk
@@ -403,6 +403,66 @@ try {
     await display('List')
     await footClear('Sources › Grid')
     reached.add('sources:grid')
+  })
+
+  // ---------- 11b. A person whose notes are all archived, in the Archive and back on Sources ----------
+  // The owner, 6 Dec ("i want to know why i see these sources?") and 13 Dec ("yes show them in the archive"): an everyday
+  // user archives the one quote they kept from someone, from Gems' own right-click. The person leaves Sources and is
+  // found in the Archive, in its "People and works" group, saying how many notes; their “Bring back” brings every note
+  // back at once, with Undo, and them onto Sources again. The book's own lists are only read to choose who.
+  await chapter('A person archived with their notes', async () => {
+    let person = null
+    for (const one of (await v('sources')).filter((s) => s.field === 'attribution' && s.count === 1 && !s.work && s.name !== 'Unattributed').slice(0, 12)) {
+      const item = (await v('source', 'attribution', one.name))?.items?.[0]
+      if (item?.type === 'nugget') { person = { name: one.name, id: item.id, words: String(item.label ?? '').replace(/#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' ') }; break }
+    }
+    check('the sandbox has a person with one gem', !!person)
+    if (!person) return
+    const findIn = async (where, words) => {
+      await h.locator(`[data-page="${where}"] label[data-list-search]`).first().click(); await wait(300)
+      await h.keyboard.press('Meta+a'); await h.keyboard.type(words, { delay: 20 }); await wait(900)
+    }
+    const onSources = async () => {
+      await keys('g', 'j')
+      await findIn('sources', person.name)
+      const there = await h.evaluate((name) => [...document.querySelectorAll('[data-page="sources"] [data-id], [data-page="sources"] [data-face]')]
+        .some((el) => el.getClientRects().length && (el.getAttribute('data-id') === `attribution:${name}` || el.getAttribute('data-face') === name)), person.name)
+      await h.keyboard.press('Escape'); await wait(300)
+      return there
+    }
+    // Archived from Gems: found by its words, right-clicked, “Archive”.
+    await side('Gems')
+    await findIn('nuggets', person.words)
+    const row = h.locator(`[data-page="nuggets"] [data-id="${person.id}"]`).first()
+    check('Gems finds the gem by its words', (await row.count()) === 1, `${person.words}: ${await said()}`)
+    if (!(await row.count())) return
+    await row.click({ button: 'right' }); await wait(500)
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first().click(); await wait(1200)
+    await h.keyboard.press('Escape'); await wait(300)
+    check(`${person.name}, their one gem archived, is off Sources`, !(await onSources()), person.name)
+    // Found in the Archive: the "People and works" group, shut as every group starts, pressed open.
+    await keys('g', 'v')
+    check('G V opens the Archive', (await page()) === 'archived', await said())
+    const group = h.locator('[data-page="archived"] [data-archive-group="people"]').first()
+    check('the Archive has a "People and works" group', (await group.count()) === 1, await said())
+    if (!(await group.count())) return
+    await group.click(); await wait(700)
+    const them = h.locator(`[data-page="archived"] [data-archive-person="${person.name.replace(/"/g, '\\"')}"]`).first()
+    const words = (await them.innerText().catch(() => '')).replace(/\s+/g, ' ')
+    check(`the Archive lists ${person.name}, saying how many notes`, (await them.count()) === 1 && /1 note archived/.test(words), words || await said())
+    if (!(await them.count())) return
+    // Right-click offers the same “Bring back”, as every list does; then the row's own button, pointed at.
+    await them.click({ button: 'right' }); await wait(500)
+    const menu = (await h.locator('[role="menu"]').last().innerText().catch(() => '')).split('\n').map((one) => one.trim())
+    await h.keyboard.press('Escape'); await wait(300)
+    check('their right-click offers “Bring back”', menu.includes('Bring back'), menu.slice(0, 10).join(' | '))
+    await them.hover(); await wait(300)
+    await them.locator('[data-archive-back]').first().click(); await wait(1200)
+    const toastWords = await h.locator('[data-toast]').last().innerText().catch(() => '')
+    check('“Bring back” says so, with Undo', /Brought back/.test(toastWords) && /Undo/.test(toastWords), toastWords)
+    check('they have left the Archive', (await them.count()) === 0)
+    check(`${person.name} is on Sources again`, await onSources(), person.name)
+    reached.add('archive:people')
   })
 
   // ---------- 12. Tags, the Map, What's new ----------

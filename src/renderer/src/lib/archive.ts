@@ -4,7 +4,7 @@ import { toast } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
 import type { ArchiveList, Item, Was } from '../../../main/archive'
 
-export type { ArchiveFolder, ArchiveList, Item, Thing, Was } from '../../../main/archive'
+export type { ArchiveFolder, ArchiveList, ArchivePerson, Item, Thing, Was } from '../../../main/archive'
 
 /** The one Archive (main/archive.ts): what is archived, and the folders it came from. */
 export const archived = (): Promise<ArchiveList> => call<ArchiveList>('archive:list')

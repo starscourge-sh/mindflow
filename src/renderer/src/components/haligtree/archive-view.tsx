@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
-import { ArchiveRestore, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, Trash2, X } from 'lucide-react'
+import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, Trash2, User, Users, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
-import { archived, bringBack, type ArchiveFolder, type ArchiveList, type Item, type Thing } from '@/lib/archive'
+import { archived, bringBack, type ArchiveFolder, type ArchiveList, type ArchivePerson, type Item, type Thing } from '@/lib/archive'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
@@ -12,6 +12,7 @@ import { menuOpen } from '@/lib/menu-keys'
 import { Button } from '@/components/ui/button'
 import { Gem, Layers } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
+import { Avatar } from './avatar'
 import { Branches } from './branches'
 import { GroupTile } from './kept-groups'
 import { type MenuItem } from './row-menu'
@@ -48,9 +49,14 @@ const EXAMPLES = (): Entry[] => [
 /** Past this many, a folder's rows are drawn only near the screen (VirtualList), as Writing's big groups are. */
 const DRAWN = 40
 const LOOSE = 'loose'
+/** The group of people and works whose notes are all archived (main/archive.ts archivedPeople). */
+const PEOPLE = 'people'
 
 const thingKey = (one: Thing): string => `t:${one.table}:${one.id}`
-type Group = { key: string; kind: 'folder' | 'rest' | 'loose' | 'deck'; name: string; folder?: ArchiveFolder; things: Thing[]; subs: Group[]; count: number }
+const personKey = (one: ArchivePerson): string => `p:${one.field}:${one.name}`
+type Group = { key: string; kind: 'folder' | 'rest' | 'loose' | 'deck' | 'people'; name: string; folder?: ArchiveFolder; things: Thing[]; subs: Group[]; count: number
+  /** The people group's rows: each person or work with every note archived. */
+  people?: ArchivePerson[] }
 
 /** The tree: each folder with its things and its folders under it, counted at every depth; loose things; decks. */
 function groupsOf(list: ArchiveList, words: string[]): Group[] {
@@ -75,12 +81,16 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
     const things = byFolder.get(folder.id) ?? []
     return { key: `f:${folder.id}`, kind: 'folder', name: folder.name, folder, things, subs, count: things.length + subs.reduce((n, one) => n + one.count, 0) }
   }
+  // A person or work with every note archived went into the Archive with them, off Sources (the owner, 6 Dec, "i want
+  // to know why i see these sources?"), and is shown here, to bring back whole (13 Dec, "yes show them in the archive").
+  const people = (list.people ?? []).filter((one) => words.every((word) => one.name.toLowerCase().includes(word)))
   const tops = list.folders.filter((one) => !one.parent || !ids.has(one.parent)).sort((a, b) => a.name.localeCompare(b.name)).map(build)
     .filter((one) => one.count > 0 || (!words.length && one.folder?.archived))
   return [
     ...tops,
     ...[...rests].sort(([a], [b]) => a.localeCompare(b)).map(([name, things]) => ({ key: `r:${name}`, kind: 'rest' as const, name, things, subs: [], count: things.length })),
     ...(loose.length ? [{ key: LOOSE, kind: 'loose' as const, name: 'Not in a folder', things: loose, subs: [], count: loose.length }] : []),
+    ...(people.length ? [{ key: PEOPLE, kind: 'people' as const, name: 'People and works', things: [], people, subs: [], count: people.length }] : []),
     ...[...decks].sort(([a], [b]) => a.localeCompare(b)).map(([name, things]) => ({ key: `d:${name}`, kind: 'deck' as const, name, things, subs: [], count: things.length }))
   ]
 }
@@ -89,6 +99,7 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
 const itemOf = (key: string): Item | null => {
   if (key.startsWith('f:')) return { kind: 'folder', id: key.slice(2) }
   if (key.startsWith('d:')) return { kind: 'deck', name: key.slice(2) }
+  if (key.startsWith('p:')) { const field = key.slice(2, key.indexOf(':', 2)); return { kind: 'person', field: field as 'attribution' | 'medium', name: key.slice(key.indexOf(':', 2) + 1) } }
   const [, table, ...id] = key.split(':')
   return key.startsWith('t:') ? { kind: 'thing', table: table as 'nuggets' | 'captures', id: id.join(':') } : null
 }
@@ -103,7 +114,7 @@ const asFolder = (group: Group): Folder => ({
 const allKeys = (groups: Group[]): string[] => groups.flatMap((group) => [group.key, ...allKeys(group.subs)])
 
 export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; /** The thing open beside the list (the step's focus, as Writing keeps it). */ focus?: string }): React.JSX.Element {
-  const list = useLive(archived, { folders: [], things: [] } as ArchiveList)
+  const list = useLive(archived, { folders: [], things: [], people: [] } as ArchiveList)
   const [typed, setTyped] = useState('')
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups = useMemo(() => groupsOf(list, words), [list, typed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,18 +130,22 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       if (isFolded(group.key)) return
       group.subs.forEach(walk)
       for (const one of group.things) out.push(thingKey(one))
+      for (const one of group.people ?? []) out.push(personKey(one))
     }
     groups.forEach(walk)
     return out
   }, [groups, unfolded, typed]) // eslint-disable-line react-hooks/exhaustive-deps
   const titles = useMemo(() => {
     const out = new Map<string, string>()
-    const walk = (group: Group): void => (out.set(group.key, group.name), group.subs.forEach(walk), group.things.forEach((one) => out.set(thingKey(one), one.title)))
+    const walk = (group: Group): void => (out.set(group.key, group.name), group.subs.forEach(walk), group.things.forEach((one) => out.set(thingKey(one), one.title)), group.people?.forEach((one) => out.set(personKey(one), one.name)))
     groups.forEach(walk)
     return out
   }, [groups])
   const byId = useMemo(() => new Map(list.things.map((one) => [one.id, one])), [list])
   const byKey = useMemo(() => new Map(list.things.map((one) => [thingKey(one), one])), [list])
+  const byPerson = useMemo(() => new Map((list.people ?? []).map((one) => [personKey(one), one])), [list])
+  /** A person's archived notes, as the Archive lists them, the latest archived first. */
+  const theirs = (one: ArchivePerson | undefined): Thing[] => (one?.things ?? []).map((at) => byKey.get(`t:${at.table}:${at.id}`)).filter((it): it is Thing => !!it).sort((a, b) => b.at.localeCompare(a.at))
   // Only the things, in the order drawn: what the open one's ↓ ↑ step through.
   const things = useMemo(() => order.filter((key) => key.startsWith('t:')).map((key) => key.slice(key.indexOf(':', 2) + 1)), [order])
   const [picked, setPicked] = useState<string[]>([])
@@ -157,32 +172,37 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     setUnfolded(open ? unfolded.filter((one) => one !== key) : [...unfolded, key])
   }
   // Every folder at once, shut if any is open: the button by the count, or ⌥ on any fold, as in the sidebar.
-  const holders = allKeys(groups).filter((key) => { const group = groupOf(key); return !!group && group.things.length + group.subs.length > 0 })
+  const holders = allKeys(groups).filter((key) => { const group = groupOf(key); return !!group && group.things.length + group.subs.length + (group.people?.length ?? 0) > 0 })
   const anyOpen = holders.some((key) => !isFolded(key))
   const foldAll = (): void => (chime(anyOpen ? 'fold' : 'slide'), setUnfolded(anyOpen ? [] : holders))
   // ↵ or a press: a thing opens beside the list, a folder folds open or shut (it has no page of its own here).
   const openRow = (key: string): void => {
     if (key.startsWith('t:')) return show(key.slice(key.indexOf(':', 2) + 1))
+    // A person: their latest archived note, beside the list, still archived.
+    if (key.startsWith('p:')) { const first = theirs(byPerson.get(key))[0]; return void (first && show(first.id)) }
     const group = groupOf(key)
-    if (group && (group.things.length || group.subs.length)) toggle(key)
+    if (group && (group.things.length || group.subs.length || group.people?.length)) toggle(key)
   }
   const back = (picked: string[]): void => {
     // A folder of Archive's own (Older captures) brings back each thing in it.
-    const keys = picked.flatMap((key) => (key.startsWith('r:') ? (groupOf(key)?.things ?? []).map(thingKey) : [key]))
+    // The people group brings back each person in it, every note of theirs.
+    const keys = picked.flatMap((key) => (key.startsWith('r:') ? (groupOf(key)?.things ?? []).map(thingKey) : key === PEOPLE ? (groupOf(key)?.people ?? []).map(personKey) : [key]))
     const items = keys.map(itemOf).filter((one): one is Item => !!one)
     if (!items.length) return
     setPicked([])
-    const said = picked.length === 1 ? quoted(titles.get(picked[0]) ?? 'it', 48) : `${num(keys.length)} things, each where it came from`
+    const person = keys.length === 1 && keys[0].startsWith('p:') ? byPerson.get(keys[0]) : undefined
+    const said = person ? `${plural(person.things.length, 'note')} from ${quoted(person.name, 48)}, on Sources again`
+      : picked.length === 1 ? quoted(titles.get(picked[0]) ?? 'it', 48) : `${num(keys.length)} things, each where it came from`
     void bringBack(items, said)
   }
   // ⌫, as on every list: to the Bin, said in the same moment the rows leave, with Undo that puts them back in
   // Archive. A folder, deck or Older captures picked sends the archived things in it, and the folder itself goes
   // (folders.remove), an empty one too.
-  const under = (group: Group): Thing[] => [...group.things, ...group.subs.flatMap(under)]
+  const under = (group: Group): Thing[] => [...group.things, ...(group.people ?? []).flatMap(theirs), ...group.subs.flatMap(under)]
   // The things the picked rows are: a row's own, and every one in a picked folder, each once.
   // Each row found by its key, never by walking every archived thing per picked row: with 846 picked, that walk ran once
   // per row drawn for its menu's count, and "846 selected" came up seconds after ⌘A (13 Dec, the owner's book).
-  const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? [byKey.get(key)].filter((one): one is Thing => !!one) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
+  const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? [byKey.get(key)].filter((one): one is Thing => !!one) : key.startsWith('p:') ? theirs(byPerson.get(key)) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
   // Said as the things they are, as the page's count and the Bin's notice say them: ⌘A with two folders shut read
   // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). Only empty folders: the folders.
   const countOf = (picked: string[]): number => thingsOf(picked).length || picked.length
@@ -293,22 +313,52 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       </div>
     )
   }
+  // A person or work with every note archived: the row Sources lists them with (their face, their name), and under it
+  // how many notes of theirs are here. A press opens their latest archived note beside the list; "Bring back" brings every one
+  // back at once, and them onto Sources with it.
+  const personRow = (one: ArchivePerson): React.JSX.Element => {
+    const key = personKey(one)
+    const index = order.indexOf(key)
+    const n = one.things.length
+    const entry: Entry = {
+      id: key, type: 'source', title: one.name, tags: [], icon: one.field === 'attribution' ? User : BookOpen,
+      face: one.field === 'attribution' ? <Avatar name={one.name} size={36} /> : undefined,
+      sub: `${plural(n, 'note')} archived`,
+      get menu() {
+        return menuFor(key, [
+          { label: 'Open', hint: n === 1 ? 'Their note, beside the list, still archived' : 'The latest archived, beside the list, still archived', keys: '↵', run: () => press(key, { metaKey: false, shiftKey: false, altKey: false }) },
+          { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
+        ])
+      }
+    }
+    return (
+      <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-cursor={index === cursor || undefined}
+        onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
+        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
+        <EntryRow entry={entry} open={false} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
+        {!opened && backButton([key])}
+      </div>
+    )
+  }
   // A folder (or Older captures, a deck, what was in no folder): Writing's own folder row (FolderRow), its drawn tile,
   // its name, and under it the quiet line of what it holds here; its fold's chevron in the margin at the top, with its
   // "…" inside another. What it holds hangs under it on the tree's lines, a long folder drawn only near the screen.
   const groupBlock = (group: Group, depth: number): React.JSX.Element => {
     const open = !isFolded(group.key)
     const index = order.indexOf(group.key)
-    const holds = group.things.length + group.subs.length > 0
+    const people = group.people ?? []
+    const holds = group.things.length + group.subs.length + people.length > 0
     const own: MenuItem[] = [
-      group.kind !== 'loose' && { label: group.kind === 'deck' ? 'Bring back the deck' : group.kind === 'rest' ? `Bring back all ${num(group.count)}` : 'Bring back the folder', hint: group.kind === 'deck' ? 'Every card in it, back in Review' : group.kind === 'rest' ? 'Each back in the Inbox' : 'With all it holds, back where it was', run: () => back([group.key]) },
+      group.kind !== 'loose' && { label: group.kind === 'deck' ? 'Bring back the deck' : group.kind === 'rest' || group.kind === 'people' ? `Bring back all ${num(group.count)}` : 'Bring back the folder',
+        hint: group.kind === 'deck' ? 'Every card in it, back in Review' : group.kind === 'rest' ? 'Each back in the Inbox' : group.kind === 'people' ? 'Every note of theirs, and them on Sources again' : 'With all it holds, back where it was', run: () => back([group.key]) },
       holds && { label: open ? 'Fold' : 'Unfold', run: () => toggle(group.key) }
     ]
     // An archived folder with nothing in it says so, never "0 things archived".
-    const held = `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
+    const held = group.kind === 'people' ? `${group.count === 1 ? '1 person or work' : `${num(group.count)} people and works`}, every note of theirs archived`
+      : `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
     const tile = group.kind === 'folder' || group.kind === 'rest'
       ? <GroupTile group={{ icon: group.folder?.icon ?? null, color: group.folder?.color ?? null }} empty={!group.count} />
-      : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
+      : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : group.kind === 'people' ? <Users className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
     // The cursor inside this folder's own rows, for its long list to bring into view.
     const at = cursor >= 0 && order[cursor]?.startsWith('t:') ? group.things.findIndex((one) => thingKey(one) === order[cursor]) : -1
     return (
@@ -330,6 +380,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
               {group.things.length > DRAWN ? (
                 <VirtualList items={group.things} keyOf={thingKey} cursor={at >= 0 ? at : undefined} estimate={53} rowClass="pb-px">{thingRow}</VirtualList>
               ) : group.things.map(thingRow)}
+              {people.length > DRAWN ? (
+                <VirtualList items={people} keyOf={personKey} cursor={(() => { const i = people.findIndex((one) => personKey(one) === order[cursor]); return i >= 0 ? i : undefined })()} estimate={53} rowClass="pb-px">{personRow}</VirtualList>
+              ) : people.map(personRow)}
             </Branches>
           </div>
         )}
