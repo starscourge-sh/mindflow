@@ -260,7 +260,14 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     // Given a title, the bar beside the tabs never names the page by its old first line: the title stands over the words
     // already (13 Dec sheets: "Everything on, every action" right of the tabs, under the tab "A title").
     if (one === 'Give it a title') {
-      const bar = await h.evaluate(() => document.querySelector('[data-top-title]')?.textContent?.trim() ?? '')
+      // Read on down the page, its first line out of sight, as the next step finds it.
+      const bar = await h.evaluate(async () => {
+        const page = [...document.querySelectorAll('[data-open]')].find((el) => el.checkVisibility())
+        const box = page?.querySelector('.haligtree-editor-content:has(> .tiptap:not(.is-line):not(.is-plain))')
+        if (box) box.scrollTop = box.scrollHeight
+        await new Promise((done) => setTimeout(done, 500))
+        return document.querySelector('[data-top-title]')?.textContent?.trim() ?? ''
+      })
       if (bar && bar !== 'A title') throw new Error(`the bar beside the tabs says “${bar}”`)
     }
     // With the looks on (the margin among them), the title given stands on the page, its first letter in sight, and the

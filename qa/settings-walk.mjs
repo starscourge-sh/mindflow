@@ -342,12 +342,13 @@ try {
   check('Help: "Show me around" starts the tour at "1 of N", and → steps to the next place', /1 of \d/.test(stop1) && /2 of \d/.test(stop2) && stop1 !== stop2, JSON.stringify([stop1.slice(0, 80), stop2.slice(0, 80)]))
   await h.keyboard.press('Escape'); await wait(600)
   check('…Esc ends it', !(await tour()))
-  // The Inbox, after the tour's Inbox stop said what it is for: its own line does not say it again (13 Dec).
+  // Review, after the tour's Review stop said what it is for: its own line does not say it again (13 Dec). (The Inbox's
+  // stop does the same, but the Inbox opens on a note here, where its line keeps quiet anyway.)
   await h.keyboard.press('Escape'); await wait(600)
-  await goKeys(['g', 'i'])
-  await wait(1200)
-  const inboxTip = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line="inbox"]')].some((one) => one.checkVisibility()))
-  check('after the tour named the Inbox, the Inbox does not say it again in a tip', (await pageId()) === 'inbox' && !inboxTip, JSON.stringify({ page: await pageId(), inboxTip }))
+  await goKeys(['g', 'r'])
+  await wait(1500)
+  const reviewTip = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line="review"]')].some((one) => one.checkVisibility()))
+  check('after the tour named Review, Review does not say it again in a tip', (await pageId()) === 'review' && !reviewTip, JSON.stringify({ page: await pageId(), reviewTip }))
   await openSettings()
   await section('Import and backups')
   await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
