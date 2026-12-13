@@ -2987,6 +2987,26 @@ export const VimMode = Extension.create<VimModeOptions>({
                   return applyToVisual("y")
                 case "c":
                   return applyToVisual("c")
+                case "p":
+                case "P": {
+                  // viwp: the picked words give way to what was yanked, as vim's do. The clipboard is read first (the
+                  // put's source, as p's), then the pick is taken and the yank put where it stood. p leaves the taken
+                  // words in the register, as vim's p does; P keeps the yank, to put over the next word too.
+                  const yank = vim.register
+                  void (async () => {
+                    let text = ""
+                    try {
+                      text = await navigator.clipboard.readText()
+                    } catch {
+                      // No clipboard to read: the register is all there is.
+                    }
+                    const source = text && text !== yank?.text ? asRegister(text) : yank
+                    applyToVisual("d")
+                    putRegister(view, source, count, singleLine, true)
+                    if (key === "P" && source) patch(view, { register: remember(source) })
+                  })()
+                  return true
+                }
                 case ">":
                 case "<":
                 case "=":

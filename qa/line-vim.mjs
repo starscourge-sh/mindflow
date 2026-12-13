@@ -152,6 +152,16 @@ try {
   const afterU = await line40.textContent()
   check('Vim on: a word typed with a pause in it, one u takes the whole of it back', typedIn === `${was} zebra` && afterU === was, JSON.stringify({ typedIn: typedIn.slice(-20), afterU: afterU.slice(-20) }))
 
+  // The owner, 13 Dec: "yiw then putting cursor over another word then viw -> p does not work". On the same line:
+  // A " otter puffin", yiw on puffin, b to otter, viwp, and otter gives way to puffin; one u puts otter back.
+  await h.keyboard.press('Shift+A'); await h.keyboard.type(' otter puffin', { delay: 20 }); await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+  for (const key of ['y', 'i', 'w', 'b', 'v', 'i', 'w', 'p']) { await h.keyboard.press(key); await h.waitForTimeout(60) }
+  await h.waitForTimeout(400)
+  const swapped = await line40.textContent()
+  await h.keyboard.press('u'); await h.waitForTimeout(400)
+  const undone = await line40.textContent()
+  check('Vim on: yiw, then viwp over another word puts the yank in its place, and u takes it back', swapped === `${was} puffin puffin` && undone === `${was} otter puffin`, JSON.stringify({ swapped: swapped.slice(-24), undone: undone.slice(-24) }))
+
   // A power user on keys keeps Go in a code block (the owner, 12 Dec: "vim style indentation feature e.g '=='"):
   // `gg=G` sets the mis-indented function as gofmt lays it out, comments and all, and one `u` puts it back. Then
   // `2dd` takes two of its lines and `cc` empties one, never the block or the words after it.
