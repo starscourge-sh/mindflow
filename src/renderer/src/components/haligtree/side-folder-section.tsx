@@ -755,7 +755,7 @@ export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { typ
         onClick={() => (chime('page'), onOpen(one.type, one.id))}
         className={`flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
         <span className="flex w-4 shrink-0 items-center justify-center"><Icon className="size-3.5 text-muted-foreground" /></span>
-        <span className="private-text min-w-0 flex-1 truncate text-left">{one.title.trim() || (one.type === 'article' ? 'Untitled' : 'New note')}</span>
+        <span className="private-text min-w-0 flex-1 truncate text-left">{one.title.trim() || 'New note'}</span>
       </button>
     </RowMenu>
   )

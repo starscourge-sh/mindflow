@@ -11,6 +11,7 @@
 // (collect.ts qaCollect) onto the stand-in clipboard, never the Mac's.
 //   qa/run-one.sh out-x box-shot-copy            (or +book with BOOK_MASTER=<a copy of a real data folder>)
 import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 
@@ -25,8 +26,9 @@ const notices = (win) => win.evaluate(() => [...document.querySelectorAll('[data
 const pictures = () => page.evaluate(() => document.querySelectorAll('.tiptap.ProseMirror img').length)
 const chip = () => page.evaluate(() => document.querySelector('[data-collecting] [data-collect-count]')?.textContent ?? '')
 const body = (id) => electron.evaluate((_, id) => globalThis.qaBook.database().prepare('select body from captures where id = ?').get(id)?.body ?? '', id)
-// A 2 x 2 PNG, as a screenshot copied in another app would put on the clipboard.
-const PNG = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDqzG1hQAAAABJRU5ErkJggg==', 'base64')]
+// A picture the size of a real one, as a screenshot copied in another app would put on the clipboard: the app's own
+// 1024px icon. The 2 x 2 PNG it was drew a pasted "screenshot" as a dot two pixels across (13 Dec sheets).
+const PNG = [...readFileSync(new URL('../build/icon.png', import.meta.url))]
 
 async function openBox() {
   await boxUp()

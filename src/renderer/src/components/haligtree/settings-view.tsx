@@ -1737,7 +1737,10 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
   // Until its card has come, a space holds the line, so the row never grows under the pointer.
   const factOf = (book: Book): string => {
     const card = book.current ? facts && { facts } : bookCardNow(book.id)
-    return [book.current && 'Open now', card !== undefined && sinceSaid(card?.facts.since)].filter(Boolean).join(' · ') || '\u00a0'
+    // What waits to come in, said beside it: copied in, it is not in the book until the book opens (main/books.ts arrivingIn).
+    const coming = card && 'arriving' in card.facts ? card.facts.arriving ?? 0 : 0
+    const waiting = coming ? `${num(coming)} waiting to come in as it opens` : ''
+    return [book.current && 'Open now', card !== undefined && (card?.facts.since || !waiting) && sinceSaid(card?.facts.since), waiting].filter(Boolean).join(' · ') || '\u00a0'
   }
   const fact = 'block truncate text-meta text-(--mf-muted-strong)'
   const books = shelf.books.filter((book) => matches(query, book.name, factOf(book), BOOK_KEYS))

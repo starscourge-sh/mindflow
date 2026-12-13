@@ -190,7 +190,10 @@ try {
   // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
   for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
-  check('Moving to another page, the notice from the page before goes with it', moves > 0 && !stale.length, `${moves} moves with a notice up; ${stale.join('; ')}`)
+  // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
+  await main('today')
+  const wallSpent = await h.evaluate(() => [...document.querySelectorAll('[data-page="today"] [data-task-spent]')].map((one) => one.textContent.trim()).filter((text) => / of 10 min$/.test(text)))
+  check('Tasks: a repeating task\'s time is said in all, not against one day\'s length', !wallSpent.length, wallSpent.join(' / '))
 
   // An everyday user opens an archived note beside the Archive and points at another row: its name stays readable, never
   // squeezed to a few letters by a "Bring back" the open one's head already has (13 Dec: "Floren… [Bring back]").
@@ -283,9 +286,18 @@ try {
   check('Queue: Read\'s rows never leave Read\'s box as Up next empties and fills above them', readWatch.frames > 10 && !readWatch.out, `${readWatch.frames} frames; ${readWatch.out}`)
   table.push(['Queue', `picked ${queued}, menu ${qLines.slice(0, 3).join(' / ')}`])
 
+  // A person takes the first one out of the queue and moves straight on to the Inbox: the Queue's notice goes with the
+  // Queue (13 Dec: "Paragraph deleted Undo" sat over Settings' rows, a lookup's error over the next page's).
+  await h.locator(`${Q} [data-queue-row] button`).first().click({ modifiers: ['Meta'] })
+  await h.waitForTimeout(250)
+  await h.keyboard.press('Backspace')
+  await h.waitForTimeout(500)
+  const queueSaid = await toastNow()
+  stale.length = 0
   // Inbox zero is for real exits only. Emptied into the Bin: the quiet page, and its ⌘Z still
   // works once the notice has gone. Emptied by resolving every one: Inbox zero.
   await main('inbox')
+  check('Moving to another page, the notice from the page before goes with it', !!queueSaid && !stale.length, `before: “${queueSaid}”; ${stale.join('; ') || 'gone'}`)
   const I = page('inbox')
   // An everyday user picks two notes and right-clicks them: the same menu as one note's (the owner, 12 Dec: "the same
   // job written twice, and the copies disagree"), its islands the same, its Keep lines the same in the same order, said

@@ -264,7 +264,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const { text, tags } = splitTags(one.title)
     const when = age(one.at)
     const entry: Entry = {
-      id: one.id, type: OPENS[one.type], title: text || 'Untitled', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
+      id: one.id, type: OPENS[one.type], title: text || 'New note', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
       menu: menuFor(key, [

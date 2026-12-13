@@ -191,6 +191,10 @@ try {
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-review.png') })
   await importOnce()
   await h.waitForTimeout(2500)
+  // The same deck again says nothing came in, and nothing more: no "0 cards, 1 picture, 1 sound" under it, and the card it
+  // shows has its picture said in words, never a raw "[picture]" (13 Dec sheets).
+  const again = await h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? '')
+  check('the same deck again: "Nothing new came in", with no count of 0 cards and no raw [picture]', /Nothing new came in/.test(again) && !/0 cards/.test(again) && !/\[picture\]/.test(again), again)
   // Anki 2.1.50's packed export comes in too, its picture unpacked.
   await importOnce(packedFile)
   const packedCard = await waitFor(async () => (await h.evaluate(async () => (await window.api.haligtree('items', 'deck')).some((one) => (one.prompt ?? '').startsWith('Packed question'))))) &&
