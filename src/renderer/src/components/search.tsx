@@ -89,7 +89,8 @@ export type Choice = { label: string; note?: string; mark?: ReactNode; run: () =
 /** What main says back for a site's search (free-sites.ts): its answers, or why there are none. */
 type FreeAnswer = { hits?: FreeHit[]; suggest?: string; offline?: true; failed?: true; resting?: number; gaveWay?: true }
 /** A site that asked Haligtree to stop for a while (Wikimedia's "too many requests"), said as that, with when to try again. */
-const resting = (site: FreeSite, seconds: number): string => `${site.word} asked for a pause after many searches: try again in ${seconds <= 90 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}`
+// When first: in a row of the list the end is cut, and "try again in ..." lost the time it was there to say.
+const resting = (site: FreeSite, seconds: number): string => `${site.word} again in ${seconds <= 90 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute')}: it asked for a pause after many searches`
 type Look = { site: FreeSite; hit?: FreeHit; said?: string; asking?: boolean; count?: number; under?: boolean; suggest?: string; waiting?: boolean }
 /** A look row's own name among its section's, the same from one keystroke to the next, so a row that stays is never drawn afresh. */
 const lookKey = (one: Look): string => one.waiting ? 'look:waiting' : `${one.site.id}:${one.hit?.href ?? (one.count !== undefined ? 'count' : one.suggest !== undefined ? 'suggest' : one.said ? 'said' : one.asking || one.waiting ? 'asking' : 'line')}`
@@ -193,13 +194,14 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Questions', 'Goals', 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
-    : ({ task: 'Tasks', nugget: 'Gems', article: 'Gems', question: 'Gems', goal: 'Gems', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    // Each under the name its own place has in the sidebar: a page and a goal under "Gems" read as gems they are not.
+    : ({ task: 'Tasks', nugget: 'Gems', article: 'Writing', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -961,7 +963,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                 from += list.length
                 const rows = list.map((capture, step) => resultRow(capture, start + step, name))
                 const isle = islands?.[name]
-                return isle ? <IslandBox key={name} plain name={name} island={isle} shown={list.length} icon={ISLAND_ICON[name]}>{rows}</IslandBox> : <Fragment key={name}>{rows}</Fragment>
+                const Sign = ISLAND_ICON[name] ? null : list[0] && islandOf(list[0]) === name ? lookOf(list[0]) : null
+                return isle ? <IslandBox key={name} plain name={name} island={isle} shown={list.length} icon={ISLAND_ICON[name] ?? (Sign && <Sign.icon aria-hidden className="size-4 shrink-0" style={{ color: Sign.tint }} />)}>{rows}</IslandBox> : <Fragment key={name}>{rows}</Fragment>
               })
             })()}
             {/* Under your own results: Wikipedia and the other free sites, each asked when its line is picked, or as you type where Settings says so. */}
@@ -1265,6 +1268,9 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
     return () => void (old = true)
   }, [type, id, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!shown) return null
+  // The lit row's own head at once: a slow book left the last row's whole preview up under a newly lit row, another
+  // item's name and words beside it. Its words follow as they arrive.
+  if (shown.id !== id) return <div key={id}><PreviewHead capture={capture} named /></div>
   const name = taskName(shown.capture.label ?? '').text.trim()
   const opens = firstWords(shown.body)
   return (
