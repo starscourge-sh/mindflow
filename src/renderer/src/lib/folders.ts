@@ -26,6 +26,8 @@ export type Folder = {
   front: string | null
 }
 export type FolderItem = { type: FolderKind; id: string; title: string; at: string; archived: number
+  /** Private (1): its name blurred until pointed at, in the sidebar's fold as in every list. */
+  private?: number
   /** When it was made, and what it is and whose (a page or gem): for its row on a folder's page, drawn as a list's own. */
   made?: string; kind?: string; attribution?: string | null; medium?: string | null }
 

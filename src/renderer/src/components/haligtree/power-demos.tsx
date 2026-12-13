@@ -26,14 +26,15 @@ dayjs.extend(isoWeek)
  * The small moving pictures on the What Haligtree can do page, one per power, by
  * its id (lib/powers.ts). Each is the real thing in miniature, fed example
  * words: the box's own tag colours, the focus pill's clock, Review's card
- * that turns over, the bars and pen marks the app draws. Each plays as a few
- * steps on a loop while it is on screen (`live`); off screen, or with Motion
- * off or Reduce motion, it holds still on its last step, which shows what the
- * power gives you.
+ * that turns over, the bars and pen marks the app draws. Each plays its few
+ * steps once when it comes on screen (`live`) and then rests on its last step,
+ * which shows what the power gives you; off screen, or with Motion off or Reduce
+ * motion, it holds still there from the start. Looped, the cards typed and moved
+ * for as long as the page lay open with nobody touching it (13 Dec): alive, not noisy.
  */
 type Demo = (props: { live: boolean }) => React.JSX.Element
 
-/** Which step of a loop of `ms` long steps is showing; `rest` while not live. */
+/** Which of `ms` long steps is showing, played through once; `rest` while not live. */
 /** Whether the demo around it is the one playing: set by powers-view around each card. */
 export const DemoLive = createContext(false)
 
@@ -53,14 +54,15 @@ function useSteps(ms: number[], live: boolean, rest = ms.length - 1): number {
     let step = 0
     let timer: ReturnType<typeof setTimeout>
     setAt(0)
+    // Through once, then at rest on the last step.
     const next = (): void => {
       timer = setTimeout(() => {
-        step = (step + 1) % ms.length
+        step += 1
         setAt(step)
-        next()
+        if (step < ms.length - 1) next()
       }, ms[step])
     }
-    next()
+    if (ms.length > 1) next()
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live])
@@ -123,7 +125,7 @@ const Col = ({ children, className = '' }: { children: ReactNode; className?: st
 /** A pointer, drawn: where the demo's hand is. */
 function Pointer({ x, y, press = false }: { x: number | string; y: number | string; press?: boolean }): React.JSX.Element {
   return (
-    // Moved on a transform from the corner: the demos loop for as long as a card shows.
+    // Moved on a transform from the corner, as the demo plays.
     <motion.svg aria-hidden width="14" height="18" viewBox="0 0 14 18" className="pointer-events-none absolute top-0 left-0 z-10 drop-shadow-[0_1px_1px_rgb(0_0_0/0.3)]"
       initial={false} animate={{ transform: `translate(${typeof x === 'number' ? `${x}px` : x}, ${typeof y === 'number' ? `${y}px` : y}) scale(${press ? 0.88 : 1})` }} transition={{ duration: 0.6, ease: EASE }}>
       <path d="M1 1v14l3.6-3.4 2.6 5.6 2.2-1-2.6-5.4H12z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.2" strokeLinejoin="round" />
@@ -194,7 +196,9 @@ const TimerDemo: Demo = ({ live }) => {
   useEffect(() => {
     setGone(live ? 0 : 3000)
     if (at !== 1 || !live) return
-    const timer = setInterval(() => setGone((ms) => ms + 1000), 1000)
+    // A few seconds of the clock running, then it rests where it got to.
+    let ticks = 0
+    const timer = setInterval(() => (setGone((ms) => ms + 1000), ++ticks >= 4 && clearInterval(timer)), 1000)
     return () => clearInterval(timer)
   }, [at, live])
   const share = gone / set.ms
@@ -851,7 +855,9 @@ const FocusDemo: Demo = ({ live }) => {
   const [gone, setGone] = useState(0)
   useEffect(() => {
     if (!live || at !== 1) return setGone(live ? 0 : 6 * 60000)
-    const timer = setInterval(() => setGone((ms) => ms + 1000), 1000)
+    // A few seconds of the clock running, then it rests where it got to.
+    let ticks = 0
+    const timer = setInterval(() => (setGone((ms) => ms + 1000), ++ticks >= 4 && clearInterval(timer)), 1000)
     return () => clearInterval(timer)
   }, [at, live])
   return (
@@ -1892,8 +1898,9 @@ const ReadAloudDemo: Demo = ({ live }) => {
   const [at, setAt] = useState(-1)
   useEffect(() => {
     if (!live) return setAt(-1)
+    // The line read through once, a word at a time, then at rest.
     let i = 0
-    const timer = setInterval(() => setAt(i++ % (READ_WORDS.length + 4)), 330)
+    const timer = setInterval(() => (i < READ_WORDS.length ? setAt(i++) : (setAt(-1), clearInterval(timer))), 330)
     return () => clearInterval(timer)
   }, [live])
   return (

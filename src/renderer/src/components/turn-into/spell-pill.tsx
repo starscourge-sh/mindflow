@@ -93,13 +93,35 @@ export function SpellPill({ editor }: { editor: Editor | null }): React.JSX.Elem
         const view = dom.parentElement?.getBoundingClientRect()
         if (at.bottom <= Math.max(view?.height ? view.top : 0, 0) || at.top >= Math.min(view?.height ? view.bottom : innerHeight, innerHeight)) return void ((away = true), setHint(null))
         // Placed on the window itself, over everything: inside the editor's box it was cut off on the last line.
-        const from = { left: 0, top: 0 }
-        // Just under the caret's line, never over the word.
-        // On a line with no room under it (quick capture as one line, the window's last line), beside the
-        // word instead, on its line: under it, it was cut off at the window's foot.
-        const room = at.bottom + 2 + PILL_HEIGHT <= innerHeight
-        const y = room ? at.bottom - from.top + 2 : Math.round((at.top + at.bottom - PILL_HEIGHT) / 2) - from.top
-        const left = (word: { from: number; to: number }): number => (room ? editor.view.coordsAtPos(word.from).left : editor.view.coordsAtPos(word.to).right + 8) - from.left
+        // Where it covers no words: just under the word, as the Mac's own bubble sits, while the line under it has
+        // nothing there; else over the word's line, beside the line's end, or under or over the whole paragraph. Under
+        // the word on a wrapped line it lay on the next line's words ("GAW ⇥" over a gem's title, 13 Dec).
+        const spot = (word: { from: number; to: number }, said: string, tab: boolean): { x: number; y: number } => {
+          const start = editor.view.coordsAtPos(word.from).left
+          const wide = said.length * 7.5 + (tab ? 46 : 22)
+          const block = (() => { try { return editor.view.nodeDOM(selection.$head.before()) as HTMLElement | null } catch { return null } })()
+          const words: DOMRect[] = []
+          for (const one of block ? [block.previousElementSibling, block, block.nextElementSibling] : []) {
+            if (!one) continue
+            const range = document.createRange()
+            range.selectNodeContents(one)
+            for (const rect of range.getClientRects()) if (rect.width > 1 && rect.height > 1) words.push(rect)
+          }
+          const own = block ? [...(() => { const range = document.createRange(); range.selectNodeContents(block); return range.getClientRects() })()].filter((rect) => rect.width > 1) : []
+          const lineEnd = Math.max(at.right, ...own.filter((rect) => rect.top < at.bottom && rect.bottom > at.top).map((rect) => rect.right))
+          const mid = Math.round((at.top + at.bottom - PILL_HEIGHT) / 2)
+          const ways = [
+            { x: start, y: at.bottom + 2 },
+            { x: start, y: at.top - 2 - PILL_HEIGHT },
+            { x: lineEnd + 8, y: mid },
+            ...(own.length ? [{ x: start, y: Math.max(...own.map((rect) => rect.bottom)) + 4 }, { x: start, y: Math.min(...own.map((rect) => rect.top)) - 4 - PILL_HEIGHT }] : [])
+          ]
+          const clear = (way: { x: number; y: number }): boolean =>
+            way.x >= 0 && way.y >= 0 && way.x + wide <= innerWidth && way.y + PILL_HEIGHT <= innerHeight &&
+            !words.some((rect) => way.x < rect.right - 1 && way.x + wide > rect.left + 1 && way.y < rect.bottom - 1 && way.y + PILL_HEIGHT > rect.top + 1)
+          // Nowhere clear (a crowded quick capture): under the word where there is room under it, else beside it.
+          return ways.find(clear) ?? (at.bottom + 2 + PILL_HEIGHT <= innerHeight ? ways[0] : { x: editor.view.coordsAtPos(word.to).right + 8, y: mid })
+        }
         const tab = !tabTaken(editor)
         const flagged = misspeltAt(editor, at.left - 1, (at.top + at.bottom) / 2)
         // A word not asked about yet: asked now, without holding the window, and the pill placed again once the
@@ -124,7 +146,7 @@ export function SpellPill({ editor }: { editor: Editor | null }): React.JSX.Elem
             // The whole word there now, not only its start: an answer for "feelin" never lands on "feeling".
             const coords = editor.view.coordsAtPos(now.head)
             if (wordAt(editor, coords.left - 1, (coords.top + coords.bottom) / 2)?.word !== here.word) return
-            setHint({ ...here, suggestions: fixes, x: left(here), y, tab })
+            setHint({ ...here, suggestions: fixes, ...spot(here, fixes[0], tab), tab })
           })
           return setHint(null)
         }
@@ -134,7 +156,7 @@ export function SpellPill({ editor }: { editor: Editor | null }): React.JSX.Elem
         const best = flagged.suggestions[0]
         if (named(editor, flagged)) return setHint(null)
         if (flagged.word === flagged.word.toLowerCase() && best !== best.toLowerCase() && apart(best.toLowerCase(), flagged.word) > 1) return setHint(null)
-        setHint({ ...flagged, x: left(flagged), y, tab })
+        setHint({ ...flagged, ...spot(flagged, best, tab), tab })
       })
     }
     const take = (one: Hint): void => {

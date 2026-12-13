@@ -25,14 +25,14 @@ import type { Media, MediaUse } from '../../../../main/media'
 /** Each file's facts the table sorts and shows by, worked out once per list. */
 export type FileFacts = { /** When last opened as itself; '' when never. */ opened: (one: Media) => string }
 
-/** The last time it was opened or added, whichever is later: what Recent goes by. */
+/** The last time it was opened or added, whichever is later: what "Recently opened" goes by. */
 export const touchedAt = (one: Media, facts: FileFacts): string => ((opened) => (opened > one.at ? opened : one.at))(facts.opened(one))
 
 /** The orders Files' Display offers in Table, the first its own. */
 export const FILE_SORTS: Choice[] = [
   // Each pair is one row in Sort by, turned round by its arrow (display.tsx SortList).
   { id: 'newest', label: 'Newest', reverse: { id: 'oldest', label: 'Oldest' } },
-  { id: 'opened', label: 'Recent', hint: 'Last opened or added first' },
+  { id: 'opened', label: 'Recently opened', hint: 'The last opened first; one never opened goes by when it was added' },
   { id: 'az', label: 'A to Z', reverse: { id: 'za', label: 'Z to A' } },
   { id: 'kind', label: 'Kind' },
   { id: 'largest', label: 'Largest', reverse: { id: 'smallest', label: 'Smallest' } },
