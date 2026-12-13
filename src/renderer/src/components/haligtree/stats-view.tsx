@@ -27,6 +27,7 @@ import { useStepped } from '@/lib/nav'
 import { UsageSections } from './usage-stats'
 import { dayjs, monthName, num, plural, wrapNow } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
+import { keptSaid } from '../../../../main/counts'
 
 const percent = (part: number, whole: number): string => (whole ? `${Math.round((part / whole) * 100)}%` : 'none')
 /** Time spent: "40 minutes" under an hour, "1.5 hours" from one. */
@@ -140,7 +141,11 @@ const sentence = (parts: ReactNode[]): ReactNode => parts.map((part, index) => (
  */
 function MetSection({ counts, span }: { counts: Counts; span: string }): React.JSX.Element | null {
   const { people, sources } = counts
-  if (!people.all && !sources.all) return null
+  // Where the span's kept quotes came from, in the digest's own words (main/counts.ts keptSaid, item 55: "You kept 4
+  // quotes from Sol Hyde this month"); "Quoted most" is left out when it would name the same person again.
+  const kept = keptSaid(counts.keptFrom, span)
+  const sameWho = !!counts.keptFrom.who && kept.length > 0 && kept[0].startsWith('You kept') && people.most[0]?.name.toLowerCase() === counts.keptFrom.who.name.toLowerCase()
+  if (!people.all && !sources.all && !kept.length) return null
   // Every name, up to six, then "and 2 more": the count beside a list always equals what it lists.
   const names = (list: { name: string; n: number }[]): ReactNode => sentence([...list.slice(0, 6).map((one) => <N key={one.name}>{one.name}</N>), ...(list.length > 6 ? [`${num(list.length - 6)} more`] : [])])
   const lead = strongest([
@@ -151,7 +156,8 @@ function MetSection({ counts, span }: { counts: Counts; span: string }): React.J
   ])
   return (
     <Section title="People and sources" big={lead ? { value: lead.n, label: `${lead.n === 1 ? lead.one : lead.many} ${span}` } : undefined}>
-      {people.most[0] && <p>Quoted most: <N>{people.most[0].name}</N>, {people.most[0].n === 1 ? 'once' : people.most[0].n === 2 ? 'twice' : `${num(people.most[0].n)} times`}.</p>}
+      {kept.map((line) => <p key={line} data-kept-from>{line}</p>)}
+      {people.most[0] && !sameWho && <p>Quoted most: <N>{people.most[0].name}</N>, {people.most[0].n === 1 ? 'once' : people.most[0].n === 2 ? 'twice' : `${num(people.most[0].n)} times`}.</p>}
       {people.fresh.length > 0 && <Fact label="New to your book" value={num(people.fresh.length)} note={names(people.fresh)} />}
       {people.returning.length > 0 && <Fact label="Came back" value={num(people.returning.length)} note={<>{names(people.returning)}, quoted before and again {span}</>} />}
       {sources.fresh.length > 0 && <Fact label={sources.fresh.length === 1 ? 'New source' : 'New sources'} value={num(sources.fresh.length)} note={names(sources.fresh)} />}

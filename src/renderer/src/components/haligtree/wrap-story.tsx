@@ -30,6 +30,7 @@ import { Copy, Download, X } from 'lucide-react'
 import { plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
+import { keptSaid as keptLines } from '../../../../main/counts'
 import { nonZero, quietLine, said as figureSaid } from '@/lib/nonzero'
 import { issueOf, shareAsCard } from '@/lib/share-card'
 import { ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons'
@@ -1376,13 +1377,10 @@ const opening = (f: Facts): WrapPage | null => {
 const spanWord = (f: Facts): string => (f.period === 'week' ? 'this week' : `in ${f.name}`)
 const dayFull = (day: string): string => dayjs(day).format('D MMMM')
 /**
- * What the span's kept quotes say about where they came from, from what was really kept (main/wrap-book.ts `keptFrom`): the
- * person most quoted (two or more), and a site whose pages gave more lines than the works you read did (three or more).
+ * What the span's kept quotes say about where they came from, from what was really kept (main/counts.ts `keptFrom`), in
+ * the same words Stats uses (`keptSaid`): the person most quoted (two or more), and a site over the works you read.
  */
-const keptSaid = (f: Facts, b: WrapBook): string[] => [
-  b.keptFrom.who && b.keptFrom.who.n >= 2 ? `You kept ${plural(b.keptFrom.who.n, 'quote')} from ${b.keptFrom.who.name} ${spanWord(f)}.` : '',
-  b.keptFrom.site && b.keptFrom.site.n >= 3 && b.keptFrom.site.n > b.keptFrom.books ? `${b.keptFrom.site.name} gave you more lines than books did.` : ''
-].filter(Boolean)
+const keptSaid = (f: Facts, b: WrapBook): string[] => keptLines(b.keptFrom, spanWord(f))
 const hourSaid = hourWords
 /**
  * Whole sentences only, never words cut mid-sentence (work list 303: "…but it is bu…"): the sentences from the start

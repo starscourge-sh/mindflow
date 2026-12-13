@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { dayjs } from './dates'
+import { dayjs, plural } from './dates.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
@@ -34,7 +34,49 @@ export type Counts = {
   focusMinutes: number; sessions: number
   people: { all: number; fresh: Named[]; returning: Named[]; most: Named[] }
   sources: { all: number; fresh: Named[]; returning: Named[]; most: Named[] }
+  /** Where the quotes kept in the span came from (`keptFrom`): the digest and Stats say it in the same words (`keptSaid`). */
+  keptFrom: KeptFrom
 }
+
+/** A web address standing for a work or a voice (youtube.com, docs.aws.amazon.com, claude.ai). */
+export const SITE = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
+/** "Meditations, Book 4, tr. George Long (1862)" read as the work "Meditations". */
+export const bookOf = (medium: string | null): string | null => medium?.split(/,|\(| tr\. /)[0].trim() || null
+
+/** Where the quotes kept in a span came from: the person most quoted, the site whose pages gave most, and the lines from works. */
+export type KeptFrom = { who: { name: string; n: number } | null; site: { name: string; n: number } | null; books: number }
+type KeptGem = { private: number; tier: string; kind: string; attribution: string | null; medium: string | null; url: string | null }
+/**
+ * Where a span's kept gems came from, only from what was really kept (item 55, the owner 8 Dec: "You kept 4 quotes from
+ * Sol Hyde this month", "YouTube gave you more lines than books did"): a quote counts for its person only when it names
+ * one, for its site only when it keeps its page's address; nothing is guessed from a site's name. Private ones never.
+ */
+export function keptFrom(gems: KeptGem[]): KeptFrom {
+  const open = gems.filter((one) => !one.private)
+  const quotes = open.filter((one) => one.tier === 'nugget' && one.kind === 'quote')
+  const tally = (names: (string | null)[]): { name: string; n: number } | null => {
+    const counts = new Map<string, number>()
+    for (const name of names) if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
+    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+    return top ? { name: top[0], n: top[1] } : null
+  }
+  const siteOf = (url: string | null): string | null => {
+    let host = ''
+    try { host = url && /^https?:\/\//.test(url) ? new URL(url).hostname.replace(/^(www|m)\./, '') : '' } catch { host = '' }
+    return !host ? null : /^(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : host === 'vimeo.com' ? 'Vimeo' : host
+  }
+  return {
+    who: tally(quotes.map((one) => (one.attribution?.trim() && !/^unattributed$/i.test(one.attribution.trim()) ? one.attribution.trim() : null))),
+    site: tally(quotes.map((one) => siteOf(one.url))),
+    // Lines from a work you read: a website is never one.
+    books: open.filter((one) => one.medium && !SITE.test(bookOf(one.medium)!)).length
+  }
+}
+/** The lines `keptFrom` gives, the same on the digest and on Stats: a person quoted twice or more, a site over three and over the books. */
+export const keptSaid = (kept: KeptFrom, span: string): string[] => [
+  kept.who && kept.who.n >= 2 ? `You kept ${plural(kept.who.n, 'quote')} from ${kept.who.name} ${span}.` : '',
+  kept.site && kept.site.n >= 3 && kept.site.n > kept.books ? `${kept.site.name} gave you more lines than books did.` : ''
+].filter(Boolean)
 
 /** A span's bounds, as ISO times: today, this week (from Monday), this calendar month, this calendar year. */
 export const spanBounds = (name: SpanName, now = dayjs()): { from: string; to: string } => {
@@ -139,6 +181,9 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     tasksDone: one("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')", from, to),
     focusMinutes: Math.round(focus.minutes), sessions: focus.n,
     people: met('attribution'),
-    sources: met('medium')
+    sources: met('medium'),
+    keptFrom: keptFrom(all<KeptGem>(`select tier, kind, private, attribution, medium,
+      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
+      where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`, from, to))
   }
 }

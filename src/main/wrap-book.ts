@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
+import { bookOf as workOf, keptFrom as keptFromGems, SITE, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
@@ -10,8 +11,6 @@ import { ownLines } from './gem-worth'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
-/** A web address standing for a work or a voice (youtube.com, docs.aws.amazon.com, claude.ai). */
-const SITE = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
 
 /**
  * Wrapped, read as a book: what a month or a year of your own book held, from the book itself. Lines you kept and
@@ -58,7 +57,7 @@ export type WrapBook = {
   /** Where the lines came from, as a reading list: the work, its author, how many lines kept from it. */
   sources: { title: string; by: string | null; n: number }[]
   /** Where the quotes kept in the span came from, only from what was really kept: the person most quoted, the site whose pages gave most, and the lines from works (item 55). */
-  keptFrom: { who: { name: string; n: number } | null; site: { name: string; n: number } | null; books: number }
+  keptFrom: KeptFrom
   /** Themes you came back to: tags, with how many notes and gems carried each, most first. */
   themes: { name: string; n: number; /** The notes and gems it is on. */ ids: string[] }[]
   /** The journal: days written, the longest run, the word that came most, its first and last lines. */
@@ -164,8 +163,6 @@ const counted = (words: string[]): { word: string; n: number }[] => {
   const said = (stem: string): string => [...(forms.get(stem) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? stem
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stem, n]) => ({ word: said(stem), n }))
 }
-/** "Meditations, Book 4, tr. George Long (1862)" read as the work "Meditations". */
-const workOf = (medium: string | null): string | null => medium?.split(/,|\(| tr\. /)[0].trim() || null
 
 /**
  * The words people use for how they feel, as plain words to look for (no model, nothing inferred): the ones that lift
@@ -448,24 +445,8 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
     works.set(title.toLowerCase(), known)
   }
   const sources = [...works.values()].sort((a, b) => b.n - a.n || a.title.localeCompare(b.title)).slice(0, 8)
-  // Who the span's quotes were by, and which site's pages gave most: counted only from a quote that names its person, or that
-  // keeps its page's address; a quote with neither is counted nowhere (nothing guessed from a site's name).
-  const quotedGems = gems.filter((one) => !one.private && one.tier === 'nugget' && one.kind === 'quote')
-  const tally = (names: (string | null)[]): { name: string; n: number } | null => {
-    const counts = new Map<string, number>()
-    for (const name of names) if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
-    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
-    return top ? { name: top[0], n: top[1] } : null
-  }
-  const siteOf = (url: string | null): string | null => {
-    const host = url && /^https?:\/\//.test(url) ? new URL(url).hostname.replace(/^(www|m)\./, '') : ''
-    return !host ? null : /^(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : host === 'vimeo.com' ? 'Vimeo' : host
-  }
-  const keptFrom = {
-    who: tally(quotedGems.map((one) => (one.attribution?.trim() && !/^unattributed$/i.test(one.attribution.trim()) ? one.attribution.trim() : null))),
-    site: tally(quotedGems.map((one) => siteOf(one.url))),
-    books: [...works.values()].reduce((sum, one) => sum + one.n, 0)
-  }
+  // Who the span's quotes were by, and which site's pages gave most: the one reading Stats shares (counts.ts keptFrom).
+  const keptFrom = keptFromGems(gems)
 
   const tagCounts = new Map<string, number>()
   // The notes each tag is on, for a picture of its own (the digest's tag stamp prints one of them).
