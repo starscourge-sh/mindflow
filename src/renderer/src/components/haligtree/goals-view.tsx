@@ -1025,9 +1025,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             </div>
           )}
           {dateless && !item.closedAt && (
-            // No road and no days: what the life list is for, in one line, by the steps.
+            // No road and no days: the one step its label and its log do not already say (13 Dec: "someday" and "log each
+            // step" were said again here, over a log saying "No steps yet").
             <p data-someday-said className="text-control leading-snug text-foreground">
-              <strong className="font-semibold">On your someday list.</strong> No countdown: log each step you take toward it. When it draws near, “Give it a day” and it counts down under “Goals”.
+              When it draws near, “Give it a day” and it counts down under “Goals”.
             </p>
           )}
           {!dateless && <RoadCard item={lit} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} />}
