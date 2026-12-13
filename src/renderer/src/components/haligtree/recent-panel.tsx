@@ -102,7 +102,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
     void haligtree.setSettings({ recentDays: next })
   }
   return (
-    <aside ref={panel} data-chrome aria-label="Recent" className={`flex min-h-0 min-w-0 flex-col ${className}`}>
+    <aside ref={panel} data-chrome aria-label="Newest" className={`flex min-h-0 min-w-0 flex-col ${className}`}>
       <header className="flex h-10 shrink-0 items-center gap-1.5 border-b px-3 text-control text-muted-foreground">
         <History className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">
@@ -121,7 +121,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
         )}
         {onClose && (
           <Tip label="Close  ⇧⌘Y">
-            <button type="button" aria-label="Close Recent" onClick={() => (chime('fold'), onClose())} className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>
+            <button type="button" aria-label="Close Newest" onClick={() => (chime('fold'), onClose())} className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>
           </Tip>
         )}
       </header>

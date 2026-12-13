@@ -101,7 +101,10 @@ try {
   // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
   await boxUp(); await box.waitForTimeout(900)
   const recentTab = await tab('Control+5', 'recent')
-  check('…⌃5 Recent: the capture just made, at the top', !!recentTab && recentTab.slice(0, 160).includes('Bronze leaves'), recentTab?.slice(0, 160))
+  // Named for what it lists: what was made lately is "Newest"; "Recent" is what was opened lately, as the main window's
+  // Recent page lists (13 Dec: one word for two lists).
+  const lit = await box.evaluate(() => document.querySelector('[role="tab"][aria-selected="true"], [role="tab"][data-state="active"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+  check('…⌃5 Newest: the capture just made, at the top, its tab called "Newest", never "Recent"', !!recentTab && recentTab.slice(0, 160).includes('Bronze leaves') && /^Newest/.test(lit), JSON.stringify({ lit, list: recentTab?.slice(0, 120) }))
   await shot(box, 'box-recent')
   await tab('Control+1', 'inbox')
   await boxAway()
@@ -116,6 +119,18 @@ try {
   const pictured = noteSticky ? await noteSticky.evaluate(() => [...document.querySelectorAll('img')].some((one) => one.naturalWidth > 0 && one.getBoundingClientRect().width > 20)) : false
   check('its row\'s "Stick on the desktop": a sticky holding the note and its picture', !!noteSticky && pictured && /Bronze leaves/.test(await noteSticky.evaluate(() => document.body.innerText)))
   await shot(noteSticky ?? h, 'note-sticky')
+  // Its tape (with "Sandbox" on it, in the sandbox) holds the card at its head, never over the title's words: it lay
+  // across "Bronze leaves for the cover" (13 Dec).
+  const taped = noteSticky ? await noteSticky.evaluate(() => {
+    const tape = document.querySelector('.mf-tape')?.getBoundingClientRect()
+    const title = document.querySelector('.group\\/head p')
+    if (!tape || !title) return { tape: !!tape, title: !!title }
+    const words = document.createRange()
+    words.selectNodeContents(title)
+    const r = words.getBoundingClientRect()
+    return { over: r.right > tape.left && r.left < tape.right && r.bottom > tape.top && r.top < tape.bottom, tape: [Math.round(tape.top), Math.round(tape.bottom)], words: [Math.round(r.top), Math.round(r.bottom)] }
+  }) : null
+  check('…its tape lies clear of the title\'s words', !!taped && taped.over === false, JSON.stringify(taped))
   if (noteSticky) {
     await noteSticky.locator('img').first().click(); await wait(1200)
     const look = await windowOf((url) => url.searchParams.get('view') === 'look')
@@ -194,6 +209,12 @@ try {
   const missing = goals.filter((one) => !listed.includes((one.title ?? '').slice(0, 18)))
   check('⌘K "Stick all goals": the goals sticky lists every goal still going', !!goalsSticky && goals.length > 0 && missing.length === 0, JSON.stringify({ goals: goals.length, missing: missing.map((one) => one.title).slice(0, 4) }))
   await shot(goalsSticky ?? h, 'goals-sticky')
+  // The line under the lanes names the nearest goal whole: its days and time gone beside it cut it to "Finish …".
+  const told = goalsSticky ? await goalsSticky.evaluate(() => {
+    const name = document.querySelector('[data-goals-focus] > span')
+    return name ? { text: name.textContent, cut: name.scrollWidth > name.clientWidth + 1 } : null
+  }) : null
+  check('…its line about the nearest goal names it whole', !!told && told.cut === false && told.text.length > 12, JSON.stringify(told))
   if (goalsSticky) {
     await goalsSticky.locator('[data-sticky-close]').first().click({ force: true }).catch(() => {}); await wait(1500)
     check('…its X takes it down', (await visible({ view: 'sticky', type: 'goals' })) === 0)

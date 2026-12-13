@@ -266,7 +266,9 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
   if (!all && !matches(query, title, plain(note), `${keywords} ${aka ?? ''} ${more ?? ''}`)) return null
   const shown = all ? '' : query
   return (
-    <div data-setting data-setting-title={title} data-setting-anchor={anchor} className={`py-3 pr-4 ${under ? 'pl-9' : 'pl-4'}`}>
+    // Found by its own name, not only by a word in its lines: such a setting's group is listed first (main.css
+    // [data-listing]), so "line num" gives Line numbers before Handwriting, whose words say "lines" (13 Dec frames).
+    <div data-setting data-setting-title={title} data-setting-anchor={anchor} data-title-hit={(!all && !!query.trim() && title.toLowerCase().includes(query.trim().toLowerCase())) || undefined} className={`py-3 pr-4 ${under ? 'pl-9' : 'pl-4'}`}>
       <div className={`flex flex-wrap justify-between gap-x-6 ${beside ? 'items-start gap-y-4' : 'items-center gap-y-2'}`}>
         <div className="min-w-0 flex-[1_1_13rem]">
           <div className="text-body font-medium text-foreground"><Marked text={title} query={shown} />{aka && <span className="ml-1.5 font-normal text-muted-foreground">(<Term>{aka}</Term>)</span>}
@@ -724,7 +726,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       <div ref={setScroller} className="mf-more min-h-0 flex-1 overflow-y-auto">
       <Query.Provider value={{ query: found, all: false }}>
       <Shown.Provider value={section}><DarkFrame.Provider value={settings.darkFrame !== false}>
-      <div ref={holdColumn} data-settings-column className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
+      <div ref={holdColumn} data-settings-column data-listing={listing || undefined} className="w-full max-w-2xl px-6 pt-4 pb-16 [&:has([data-setting])>[data-none]]:hidden">
         {!listing && <h2 className="px-1 text-lg font-semibold text-foreground"><Term>{section}</Term></h2>}
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">
@@ -1221,7 +1223,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Questions in view" note="Questions you keep in view show small while you capture, ready for a clue." more="Up to twelve, from Questions; also while you tidy.">
             <Switch checked={settings.pinnedQuestions !== false} onCheckedChange={(pinnedQuestions) => set({ pinnedQuestions })} />
           </Setting>
-          <Setting title="Recent reaches back" note="How many days the Recent panel lists." more="Newest first, every kind of thing; ⇧⌘Y opens it beside any page.">
+          <Setting title="Newest reaches back" note="How many days the Newest panel lists." more="Newest first, every kind of thing; ⇧⌘Y opens it beside any page.">
             <SettingSlider min={1} max={30} step={1} rest={7} value={settings.recentDays ?? 7} onSave={(recentDays) => set({ recentDays })} />
             <span className={SLIDER_VALUE}><Rolling text={(settings.recentDays ?? 7) === 1 ? '1 day' : `${settings.recentDays ?? 7} days`} /></span>
           </Setting>

@@ -81,8 +81,10 @@ try {
   const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
   await search.click()
   await h.keyboard.type('line num', { delay: 40 }); await wait(900)
-  const found = await h.evaluate(() => [...document.querySelectorAll('[data-setting-title]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-setting-title')))
-  check('Settings search "line num": the Line numbers row out of Writing, and not Appearance\'s Theme', found.includes('Line numbers') && !found.includes('Theme'), found.join(', '))
+  // In the order they stand on the page, top first: the one named by the words comes first ("Handwriting", found by
+  // "lines" in its words, stood above it, 13 Dec).
+  const found = await h.evaluate(() => [...document.querySelectorAll('[data-setting-title]')].filter((one) => one.getBoundingClientRect().height > 0).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((one) => one.getAttribute('data-setting-title')))
+  check('Settings search "line num": Line numbers first, out of Writing, and not Appearance\'s Theme', found[0] === 'Line numbers' && !found.includes('Theme'), found.join(', '))
   await h.keyboard.type('zzq', { delay: 40 }); await wait(700)
   const none = await h.evaluate(() => { const one = document.querySelector('[data-none]'); return one && one.getBoundingClientRect().height > 0 ? one.textContent.trim() : '' })
   check('…letters nothing has: "Nothing here matches", saying what to try', /Nothing here matches/.test(none) && /Try/.test(none), none)
@@ -168,6 +170,16 @@ try {
     return { minutes: sheet.querySelector('[data-fits-minutes]')?.textContent?.trim() ?? '', rows: sheet.querySelectorAll('[data-fit-row]').length, empty: sheet.querySelector('[data-fits-empty]')?.textContent?.trim() ?? '' }
   })
   check('…the sheet of what fits in 15 minutes: rows, or words saying what to do', !!fits && (fits.rows > 0 || fits.empty.length > 10), JSON.stringify(fits))
+  // Nothing fits yet, only tasks with no length: the words say the way on where the person is stuck, and taking it on
+  // keys works. 1 gives the lit task 5 minutes, and it moves up as fitting ("34 tasks have no length yet" was all it
+  // said, 13 Dec).
+  if (fits && /Nothing fits/.test(fits.empty)) {
+    const said = fits.empty
+    await h.keyboard.press('1'); await wait(1200)
+    const fitting = await h.evaluate(() => document.querySelectorAll('[data-fits] [data-fits-list] [data-fit-row]').length)
+    check('…nothing fits yet: it says to press 1 to 5 on the lit task, and 1 moves that task up as fitting', /1 to 5/.test(said) && fitting === 1, JSON.stringify({ said: said.slice(0, 160), fitting }))
+    await h.keyboard.press('Meta+z'); await wait(800)
+  }
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts the sheet away', !(await shown('[data-fits]')))
   await openSettings()

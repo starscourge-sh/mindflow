@@ -68,8 +68,17 @@ try {
   const leftOver = await h.evaluate(() => window.__leftOver)
   check('opened, no frame shows the Journal’s floating switch over the note', leftOver.length === 0, leftOver.slice(0, 3).join(' · '))
   // The sidebar's round ↓ (more places below) stands on faded paper, never on a row's words ("Emmy ↓ether").
-  const foot = await h.evaluate((list) => ({ pill: !!document.querySelector('[data-more-below] button'), fade: getComputedStyle(document.querySelector(list)).getPropertyValue('--mf-fade-end') }), sideList)
-  check('the sidebar’s ↓ shows over a faded foot, not over a row’s words', foot.pill && parseFloat(foot.fade) > 0, JSON.stringify(foot))
+  // Read as the page draws it: the list empties a strip at its foot while the ↓ shows (main.css [data-more-room]), and
+  // the ↓ stands wholly inside it, so no row's words are under it, half inked ("Kepler ↓ awn", 13 Dec). The same holds
+  // for every box with a ↓ (a Calendar event's panel: "03:2↓"), which share the one MoreBelow.
+  const foot = await h.evaluate((list) => {
+    const box = document.querySelector(list)
+    const pill = document.querySelector('[data-more-below] button')?.getBoundingClientRect()
+    const strip = parseFloat(getComputedStyle(box).getPropertyValue('--mf-pill-clear')) || 0
+    const bottom = box.getBoundingClientRect().bottom
+    return { pill: pill ? [Math.round(pill.top), Math.round(pill.bottom)] : null, strip: [Math.round(bottom - strip), Math.round(bottom)] }
+  }, sideList)
+  check('the sidebar’s ↓ stands in the empty strip at the list’s foot, never on a row’s words', !!foot.pill && foot.pill[0] >= foot.strip[0] && foot.pill[1] <= foot.strip[1], JSON.stringify(foot))
 
   // Student.
   await fresh('Lecture 4, Tuesday.')

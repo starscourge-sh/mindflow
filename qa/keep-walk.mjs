@@ -14,6 +14,7 @@
 import { writeFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { contrast, luminance, readPng } from './pixels.mjs'
 
 const { check, done } = checks()
 const c = await sandbox({ width: 1300, height: 860 })
@@ -364,6 +365,28 @@ try {
     })
     check('Gems › Grid lays gems out as cards, several to a row', grid, await said())
     check('the grid\'s count is the list\'s', (await count()) === listed, `${await count()} vs ${listed}`)
+    // A card's own words in white on its painting read at the app's bar for small words, 4.5 to 1, in both looks:
+    // measured from the paint itself, behind the words (hidden for the picture), against its lightest tenth, on every
+    // card in sight clear of the floating New (13 Dec: weight and shadow alone left the lightest at 4.0 to 1).
+    const cardWords = '[data-page="nuggets"] span.text-white.whitespace-pre-line'
+    const reads = {}
+    for (const look of ['light', 'dark']) {
+      await c.look(look); await wait(700)
+      const boxes = await h.evaluate((sel) => [...document.querySelectorAll(sel)].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 10 && r.height > 4 && r.top > 0 && r.bottom < innerHeight - 120).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })), cardWords)
+      await h.evaluate((sel) => document.querySelectorAll(sel).forEach((one) => (one.style.visibility = 'hidden')), cardWords); await wait(150)
+      reads[look] = []
+      for (const clip of boxes) {
+        const png = readPng(await h.screenshot({ clip, scale: 'css' }))
+        const lums = []
+        for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) lums.push(luminance(png.at(x, y)))
+        lums.sort((a, b) => a - b)
+        reads[look].push(Math.round(contrast(1, lums[Math.floor(lums.length * 0.9)]) * 100) / 100)
+      }
+      await h.evaluate((sel) => document.querySelectorAll(sel).forEach((one) => (one.style.visibility = '')), cardWords)
+    }
+    await c.look('light'); await wait(500)
+    const lowest = Math.min(...reads.light, ...reads.dark)
+    check('a painted card\'s white words read at 4.5 to 1 or more on their painting, in the light and the dark look', reads.light.length > 0 && reads.dark.length > 0 && lowest >= 4.5, JSON.stringify(reads))
     await display('List')
     reached.add('gems:grid')
     await keys('g', 'j')

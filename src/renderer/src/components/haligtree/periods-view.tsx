@@ -394,11 +394,11 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             <Tip label="Everything made this week, beside the page  ⇧⌘Y">
               <Button variant={recentOpen ? 'secondary' : 'ghost'} size="sm" aria-pressed={!!recentOpen}
                 onClick={() => (chime(recentOpen ? 'fold' : 'slide'), onRecent(recentOpen ? 'close' : current ? null : new Date(end).toISOString()))}>
-                <AliveIcon icon={HistoryCircleIcon} size={14} /> Recent
+                <AliveIcon icon={HistoryCircleIcon} size={14} /> Newest
               </Button>
             </Tip>
           )}
-          {onRecent && <MenuRows><FoldItem icon={History} label="Recent" keys="⇧⌘Y" on={!!recentOpen} onSelect={() => (chime(recentOpen ? 'fold' : 'slide'), onRecent(recentOpen ? 'close' : current ? null : new Date(end).toISOString()))} /></MenuRows>}
+          {onRecent && <MenuRows><FoldItem icon={History} label="Newest" keys="⇧⌘Y" on={!!recentOpen} onSelect={() => (chime(recentOpen ? 'fold' : 'slide'), onRecent(recentOpen ? 'close' : current ? null : new Date(end).toISOString()))} /></MenuRows>}
           {settings && <WeekShow monday={monday} settings={settings} atlas={show.subject ? atlas : null} onMono={(mono) => keepAtlas({ ...atlas, mono })} />}
         </span>
       }

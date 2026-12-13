@@ -176,7 +176,9 @@ export const BOX_TABS: Place[] = [
   { id: 'today', emoji: '✅', label: 'Tasks', icon: ListChecks, tint: 'green' },
   { id: 'review', emoji: '🧠', label: 'Review', icon: Brain, tint: 'purple' },
   { id: 'kept', label: 'Saved', icon: Gem, tint: 'pink' },
-  { id: 'recent', emoji: '🕰️', label: 'Recent', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
+  // What was made lately: "Newest", as Files' sort says it. "Recent" is what you opened lately (the Recent page, the
+  // sidebar's Recent): one word, one meaning (13 Dec frames).
+  { id: 'recent', emoji: '🕰️', label: 'Newest', icon: History, alive: HistoryCircleIcon, tint: 'gray' }
 ]
 
 /** Every page in the sidebar from the start, to hide the ones you never use; the box keeps its few tabs. */

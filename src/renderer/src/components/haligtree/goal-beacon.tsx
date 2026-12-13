@@ -202,7 +202,7 @@ function Card({ id, today, preview }: { id: string; today: string; /** A goal no
           {left === 0
             ? <span className="font-heading text-4xl leading-none font-bold tracking-tight">Today</span>
             : <DotMatrix text={String(farOff(goal.goalAt, today) ? Math.ceil(left / 7) : left)} className="h-12 self-start" />}
-          <span data-goal-left-said title={`Until ${dayMonth(`${goal.goalAt}T12:00`)}`} className="truncate text-control font-medium text-foreground">
+          <span data-goal-left-said title={`Until ${dayMonth(`${goal.goalAt}T12:00`)}`} className="text-control font-medium text-pretty text-foreground">
             {/* In the dots' own unit: a road of weeks counts weeks. */}
             {left === 0 ? 'is the day' : `${farOff(goal.goalAt, today) ? (Math.ceil(left / 7) === 1 ? 'week' : 'weeks') : left === 1 ? 'day' : 'days'} left · ${percent(wayThrough(from, goal.goalAt))} of the time gone`}
           </span>
@@ -377,9 +377,11 @@ export function GoalsSticky(): React.JSX.Element {
             {/* The goal rested on (the nearest one otherwise), said in one line that always holds its room: resting
                 on a goal changes its words, never the size of the card or where anything below sits. */}
             {told && (
-              <p data-goals-focus={told.id} data-rested={focused ? '' : undefined} className="flex min-w-0 items-baseline text-meta">
-                <span className="private-text min-w-0 truncate font-semibold">{told.title}</span>
-                <span className="shrink-0 whitespace-pre text-foreground"> · {leftSaid(daysLeft(told.goalAt!, today))}, {percent(wayThrough(told.goalFrom ?? dayKey(told.createdAt), told.goalAt!))} of the time gone</span>
+              // Its name on a line of its own, the whole width, and how it stands on the next: on one line the days
+              // and the time gone took the room and left the name "Finish …" (13 Dec frames). Always two lines.
+              <p data-goals-focus={told.id} data-rested={focused ? '' : undefined} className="flex min-w-0 flex-col text-meta">
+                <span data-goals-focus-name className="private-text min-w-0 truncate font-semibold">{told.title}</span>
+                <span className="truncate text-foreground">{leftSaid(daysLeft(told.goalAt!, today))}, {percent(wayThrough(told.goalFrom ?? dayKey(told.createdAt), told.goalAt!))} of the time gone</span>
               </p>
             )}
             {/* The days marked ahead, in the lanes' own small type, each with the ring it wears on its lane. */}

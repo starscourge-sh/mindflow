@@ -244,7 +244,10 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                 <div data-fits-empty className="px-2 pb-2">
                   <p className="text-base font-semibold text-foreground">Nothing fits in {hoursSaid(minutes)}.</p>
                   <p className="mt-0.5 text-body text-(--mf-muted-strong)">
-                    {unsized.length ? <>{unsized.length === 1 ? 'One task has' : `${num(unsized.length)} tasks have`} no length yet: give {unsized.length === 1 ? 'it' : 'them'} one below.</> : null}
+                    {/* The way on, said where the person is stuck, with the keys that take it: the lit task below
+                        is the first with no length, so 1 to 5 sizes it at once (13 Dec frames: "34 tasks have no
+                        length yet" read as a dead end). */}
+                    {unsized.length ? <>{unsized.length === 1 ? 'One task has' : `${num(unsized.length)} tasks have`} no length yet. Give the lit one a length with <Kbd>1</Kbd> to <Kbd>5</Kbd>, or click one beside it: if it fits, it moves up here.</> : null}
                     {unsized.length && shortest ? ' ' : null}
                     {shortest ? <>The shortest takes {hoursSaid(shortest)}.{' '}
                       {choices.find((one) => one >= shortest) && (
@@ -262,7 +265,8 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
                 <>
                   <div className="mt-3 flex items-baseline gap-2 px-2 pb-1">
                     <h3 className="text-control font-semibold text-foreground">No length yet</h3>
-                    <span className="text-control text-muted-foreground">Press 1 to 5, or click a length, and it moves up if it fits.</span>
+                    {/* Said once: with nothing fitting, the words above already say it. */}
+                    {fit.length > 0 && <span className="text-control text-muted-foreground">Press 1 to 5, or click a length, and it moves up if it fits.</span>}
                   </div>
                   <ul data-fits-unsized className="flex flex-col">
                     {unsized.map((task, index) => row(task, fit.length + index))}

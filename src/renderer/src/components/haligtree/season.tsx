@@ -143,8 +143,9 @@ export function SeasonPart(): React.JSX.Element | null {
                   <span className="flex min-w-0 items-center gap-2">
                     <Flag className="size-3.5 shrink-0" style={{ color: warmth(Math.max(left, 0)) }} />
                     <span className="private-text min-w-0 flex-1 truncate font-medium text-foreground">{goal.title}</span>
-                    <span className="shrink-0 tabular-nums text-(--mf-muted-strong)">{percent(way)} of the time gone · {left < 0 ? 'past its day' : left === 0 ? 'today' : leftSaid(left)} · {goal.clues ? `${plural(goal.clues, 'log')}` : 'no logs yet'}</span>
                   </span>
+                  {/* How it stands, on a line of its own: beside the name it took the room and cut the name short. */}
+                  <span className="ml-5.5 truncate tabular-nums text-(--mf-muted-strong)">{percent(way)} of the time gone · {left < 0 ? 'past its day' : left === 0 ? 'today' : leftSaid(left)} · {goal.clues ? `${plural(goal.clues, 'log')}` : 'no logs yet'}</span>
                   <GoalBar left={left} way={way} className="ml-5.5" />
                 </li>
               )
