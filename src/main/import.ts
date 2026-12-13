@@ -198,6 +198,15 @@ export const isProse = (line: string): boolean => {
   return (text.match(/(?<!\b\p{L})[.!?]["”’)]*\s+(?=\S)/gu)?.length ?? 0) >= 2
 }
 
+/**
+ * The kinds the Mac's model may give a quick capture line where kindOf read nothing: something to do, or a note.
+ * Never a quote: someone else's words come marked (quotation marks round them, "said", "- name") and kindOf reads
+ * those signs; an unmarked line is the person's own thought ("i want to be the context machine ...", the owner,
+ * 7 Dec: "why 'quote'?"). The model only suggests; it never names their words as someone else's.
+ */
+export const MODEL_KINDS = ['task', 'note'] as const
+export const modelKind = (answer: unknown): 'todo' | null => (answer === 'task' ? 'todo' : null)
+
 /** "What is entropy?", "What's a gerund?": a few words asked after, a Word to look up (Lookups), not a question to carry for weeks.
  * Not "What is the meaning of life?" or "What is the point?": words that ask for a view, not a definition. */
 const SHORT_WHAT = /^what(?:'s|’s| is| are) (?!(?:an? |the )?(?:meaning|point|purpose|reason|difference|best|right|answer|truth|future|plan|catch)\b)(?:an? |the )?[\p{L}\p{N}'’-]+(?: [\p{L}\p{N}'’-]+){0,2}\s*\?$/iu

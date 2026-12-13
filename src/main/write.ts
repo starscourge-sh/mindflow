@@ -3,7 +3,7 @@ import { ipcMain } from 'electron'
 import { database } from './captures'
 import { caps, shaped, understand } from './understand'
 import { num, plural } from './dates'
-import { isProse } from './import'
+import { isProse, MODEL_KINDS, modelKind } from './import'
 
 /**
  * Words written for you by Apple Intelligence's on-device model (FoundationModels,
@@ -158,8 +158,8 @@ export function registerWrite(): void {
     if ('error' in said) return said
     return { tags: [...new Set(said.tags.map((one) => String(one).toLowerCase()).filter((one) => own.includes(one)))].slice(0, 3) }
   })
-  // Quick capture's line, where the wording's own rules read no kind: something to do, someone's words, or a note.
-  // One of three choices filled by the Mac's model; no answer is no reading (null), and the box stays a note.
+  // Quick capture's line, where the wording's own rules read no kind: something to do, or a note. Never someone's words:
+  // a quote is read only from its own signs (import.ts kindOf, MODEL_KINDS); no answer is no reading (null), a note.
   ipcMain.handle('haligtree:ai:kind', async (_event, text: unknown) => {
     const line = String(text ?? '').trim()
     // A paragraph is a note by its shape: the model is never asked to make it a task (import.ts isProse).
@@ -167,9 +167,9 @@ export function registerWrite(): void {
     // A test run that stands no model in asks this Mac's none: every quick capture probe would read its lines through it.
     if (process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_CAPS) return null
     const said = await shaped<{ kind: string }>('You sort a line someone typed into a quick capture box.', line.slice(0, 400),
-      { type: 'object', properties: [{ name: 'kind', type: 'string', choices: ['task', 'quote', 'note'], description: 'task: something they mean to do (an errand, a job, a thing to send, buy, call, fix, find or finish). quote: words someone else said or wrote. note: anything else (an idea, a thought, a fact)' }] },
+      { type: 'object', properties: [{ name: 'kind', type: 'string', choices: [...MODEL_KINDS], description: 'task: something they mean to do (an errand, a job, a thing to send, buy, call, fix, find or finish). note: anything else (their own idea, thought, plan or fact)' }] },
       () => ({ kind: process.env.HALIGTREE_QA_KIND ?? 'note' }))
-    return 'error' in said ? null : said.kind === 'task' ? 'todo' : said.kind === 'quote' ? 'quote' : null
+    return 'error' in said ? null : modelKind(said.kind)
   })
   // Writing help on picked words: the words alone (and, for "Ask me about this", the note they sit in), or the
   // person's own writing beside them for "In my words". Every refusal says what it found, never a catch-all.

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { guessKind, isBit, isProse, kindOf } from '../src/main/import.ts'
+import { guessKind, isBit, isProse, kindOf, MODEL_KINDS, modelKind } from '../src/main/import.ts'
 import { retireKinds, tagged, withTag } from '../src/main/kinds.ts'
 
 test('something to do reads as a todo', () => {
@@ -14,6 +14,18 @@ test('a question, a label or a quote is not a todo', () => {
   assert.notEqual(kindOf('build what, exactly?'), 'todo')
   assert.notEqual(kindOf('Book: Thinking, Fast and Slow'), 'todo')
   assert.equal(kindOf('"The obstacle is the way"'), 'quote')
+})
+
+// The owner, 7 Dec, of their own plans shown as "Keep as a quote · Hal AI's guess": "why 'quote'?". Their own unmarked
+// thought stays a note even when the Mac's model answers "quote"; someone else's words are still read from their signs.
+test('the owner\'s own thought is never made a quote by Hal AI, and marked words still are', () => {
+  const mine = 'i want to be the context machine when it comes to comapi+comadmin+comstore'
+  assert.equal(kindOf(mine), null)
+  assert.ok(!(MODEL_KINDS as readonly string[]).includes('quote'), 'the model is never offered "quote"')
+  assert.equal(modelKind('quote'), null, 'a model answering "quote" anyway leaves it a note')
+  assert.equal(modelKind('task'), 'todo')
+  assert.equal(kindOf('"We suffer more often in imagination than in reality" - Seneca'), 'quote')
+  assert.equal(kindOf('Seneca: we suffer more often in imagination than in reality'), 'quote')
 })
 
 test('a joke is a note that gets #bit, a long block stays a note, and #bit stays a tag', () => {
