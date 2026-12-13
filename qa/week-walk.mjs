@@ -324,7 +324,22 @@ try {
     check('Digest: out on Home on Sunday, and said once in a notification that it is ready', cover > 0 && ours.length === 1 && /digest is out/.test(ours[0]?.title ?? ''), JSON.stringify({ cover, told }))
     await h.locator('[data-wrap-open]').first().click()
     await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
-    const pages = await turnTo('drafts')
+    // On the way, each page's gap from its heading to its first block, and its side label: Hal AI's page measured beside them.
+    const gaps = {}
+    const pages = []
+    for (let i = 0; i < 24; i++) {
+      await wait(900)
+      const now = await wrapKind()
+      if (pages.at(-1) === now) break
+      pages.push(now)
+      gaps[now] = await h.evaluate(() => {
+        const head = document.querySelector('[data-wrap-story] [data-wrap-sheet] h2')?.parentElement
+        const next = head?.nextElementSibling
+        return { gap: head && next ? Math.round(next.getBoundingClientRect().top - head.getBoundingClientRect().bottom) : null, tab: document.querySelector('[data-wrap-story] [data-wrap-tab]')?.textContent ?? '' }
+      })
+      if (now === 'drafts') break
+      await h.keyboard.press('ArrowRight')
+    }
     const page = await h.evaluate(() => {
       const one = document.querySelector('[data-wrap-draft]')
       const words = one?.querySelector('p:nth-of-type(2)')
@@ -332,7 +347,10 @@ try {
     })
     drafted = page?.text ?? ''
     check('Digest: a page "The week, as Hal AI read it", its words labelled Hal AI, in italic, with "Keep it as the summary"', !!page && page.head === 'The week, as Hal AI read it' && page.label === 'Hal AI' && page.italic === 'italic' && page.keep && /stand-in for Hal AI/.test(page.text), JSON.stringify({ pages, page }))
-    if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/digest-drafts-${look}.png` }))
+    // Its panel right under the heading, as the pages that open on a block have theirs; its side label names the week, not Hal AI again.
+    const top = Object.entries(gaps).filter(([kind, one]) => kind !== 'drafts' && one.gap !== null && one.gap < 40).map(([, one]) => one.gap)
+    check('Digest: Hal AI’s panel sits right under the heading, as on the other pages, and its side label says “Week”', gaps.drafts?.tab === 'Week' && top.length > 0 && gaps.drafts.gap !== null && gaps.drafts.gap <= Math.max(...top) + 2, JSON.stringify(gaps))
+    if (shots) for (const look of ['light', 'dark']) (await s.look(look), await wait(2500), await h.screenshot({ path: `${shots}/digest-drafts-${look}.png` }))
     await s.look('light')
     await h.keyboard.press('Escape'); await wait(900)
     // Off in Settings: the digest has only the person's own words.
@@ -397,12 +415,14 @@ try {
   await chapter('Calendar weeks', async () => {
     await side('Calendar')
     await tab('Month'); await wait(1500)
-    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-said'), kept: one.hasAttribute('data-kept'), text: one.innerText.replace(/\s+/g, ' ').trim(), color: getComputedStyle(one.lastElementChild).color, style: getComputedStyle(one.lastElementChild).fontStyle })))
+    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-said'), kept: one.hasAttribute('data-kept'), text: one.innerText.replace(/\s+/g, ' ').trim(), color: getComputedStyle(one.querySelector('[data-week-said-text]')).color, style: getComputedStyle(one.querySelector('[data-week-said-text]')).fontStyle, ...(() => { const a = one.getBoundingClientRect(), week = one.closest('[data-month-week]')?.getBoundingClientRect(); return { width: Math.round(a.width), weekWidth: week ? Math.round(week.width) : 0, rule: !!one.querySelector('[data-week-said-rule]') } })() })))
     for (let i = 0; i < 20 && !(await lines()).some((one) => !one.kept); i++) await wait(300)
     const all = await lines()
     const mine = all.find((one) => one.monday === monday)
     const read = all.find((one) => !one.kept)
     check('Calendar › Month: this week carries its summary, "Started the move", in the person’s own ink', !!mine && mine.kept && mine.text === 'Started the move' && mine.style !== 'italic', JSON.stringify(mine))
+    // Kept or not, the line runs across its whole week with a rule after its words, so it never reads as an event on the Monday.
+    check('Calendar › Month: each week’s line, kept or Hal AI’s, spans its week with a rule after its words', all.length > 1 && all.every((one) => one.rule && one.width > 0.8 * one.weekWidth), JSON.stringify(all.map(({ monday, kept, width, weekWidth, rule }) => ({ monday, kept, width, weekWidth, rule }))))
     check('Calendar › Month: a week with no summary kept carries Hal AI’s read, labelled and in italic', !!read && /^Hal AI /.test(read.text) && read.style === 'italic' && read.color !== mine?.color, JSON.stringify(read))
     // Each week's line in a lane of its own: no event or task of that week sits over it.
     const over = await h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].flatMap((line) => {

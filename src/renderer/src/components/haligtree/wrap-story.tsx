@@ -403,7 +403,7 @@ type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' 
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Hal AI', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Week', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
@@ -1579,7 +1579,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
   const head = kind === 'intro' ? '' : f.period === 'week' ? `Week of ${dayjs(f.from).format('D MMMM')}` : f.period === 'year' ? f.name : dayjs(f.from).format('MMMM YYYY')
   // The postmark's day: the span's last, or today while it still runs.
   const date = dayKey() < f.to ? dayKey() : f.to
-  const tab = kind === 'intro' ? 'Digest' : TAB[kind]
+  const tab = kind === 'intro' ? 'Digest' : kind === 'drafts' && f.period !== 'week' ? 'Weeks' : TAB[kind]
   const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} {...props} />
   switch (kind) {
     case 'quiet': {
@@ -2593,7 +2593,7 @@ function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
     }, () => refuse('The summary could not be kept. Try again from the Week page.'))
   }
   return (
-    <ol data-wrap-drafts className={`m-0 my-auto list-none p-0 ${week ? '' : 'grid gap-[0.9em] @2xl:grid-cols-2'}`}>
+    <ol data-wrap-drafts className={`m-0 list-none p-0 ${week ? '' : 'grid gap-[0.9em] @2xl:grid-cols-2'}`}>
       {f.drafts.slice(0, 6).map((one) => {
         const mine = kept.includes(one.monday)
         return (

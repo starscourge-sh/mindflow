@@ -998,7 +998,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                         // The week's summary, its own, or Hal AI's read of it, one line across the week under its dates:
                         // a lane of its own, so it never covers a day's events.
                         ...[...weekLines].map(([monday, said]) => ({ key: `week-said:${monday}`, from: monday, to: dayKey(dayjs(monday).add(6, 'day')),
-                          render: () => <WeekLine monday={monday} said={said} onOpen={openWeek} className="mt-0.5 h-[calc(1.25rem-2px)] text-control" /> })),
+                          render: () => <WeekLine monday={monday} said={said} onOpen={openWeek} across className="mt-0.5 h-[calc(1.25rem-2px)] w-full text-control" /> })),
                         ...shownEvents.filter(manyDays).map((one) => {
                           const [from, to] = firstLast(one)
                           return { key: one.key, from, to, render: (day: string) => <EventChip one={one} day={day} month calendars={layers.calendars} onOpen={openEvent} onNote={onOpen} onCarry={carryEvent} ends={{ start: day === from, end: sameWeek(day, to) }} /> }

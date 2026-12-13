@@ -51,8 +51,12 @@ export function useWeekLines(mondays: string[]): Map<string, WeekSaid> {
   return lines
 }
 
-/** The line itself: cut with "…" where it runs out of room, whole in its tip. */
-export function WeekLine({ monday, said, onOpen, className = '' }: { monday: string; said: WeekSaid; onOpen: (monday: string) => void; className?: string }): React.JSX.Element {
+/**
+ * The line itself: cut with "…" where it runs out of room, whole in its tip. Across a week (`across`, the Month's row) a
+ * hairline runs on to the Sunday after the words, kept or Hal AI's alike, so the line reads as the week's and never as
+ * an event on its Monday.
+ */
+export function WeekLine({ monday, said, onOpen, across = false, className = '' }: { monday: string; said: WeekSaid; onOpen: (monday: string) => void; across?: boolean; className?: string }): React.JSX.Element {
   const text = said.text.replace(/\s+/g, ' ')
   return (
     <Tip label={said.kept ? text : `As Hal AI read it, not kept as your summary: ${text}`}>
@@ -60,7 +64,8 @@ export function WeekLine({ monday, said, onOpen, className = '' }: { monday: str
         aria-label={said.kept ? `The week's summary: ${text}` : `Hal AI's read of the week: ${text}`}
         className={`flex min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[5px] px-1.5 text-left whitespace-nowrap transition-colors duration-150 animate-in fade-in-0 hover:bg-accent ${className}`}>
         {!said.kept && <span className="shrink-0 font-medium text-muted-foreground">Hal AI</span>}
-        <span className={`min-w-0 truncate ${said.kept ? 'text-foreground' : 'text-(--mf-muted-strong) italic'}`}>{text}</span>
+        <span data-week-said-text className={`min-w-0 truncate ${said.kept ? 'text-foreground' : 'text-(--mf-muted-strong) italic'}`}>{text}</span>
+        {across && <span aria-hidden data-week-said-rule className="h-px min-w-6 flex-1 bg-foreground/25" />}
       </button>
     </Tip>
   )
