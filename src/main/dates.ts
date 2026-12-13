@@ -148,12 +148,16 @@ export function ago(at: ConfigType): string {
   if (said.unit === 'day') return 'yesterday'
   return `${said.n} ${said.unit} ago`
 }
-/** How long a question has been open: "open since today", "open since yesterday", "open since Monday", "open for 2 weeks". */
+/**
+ * How long a question has been open: "open since today", "open since yesterday", then always "open for 3 days", "open
+ * for 2 weeks": a list of questions read "Open since Tuesday" beside "Open for 9 days", two ways that cannot be
+ * compared at a glance (13 Dec, read in a test's frames).
+ */
 export function heldFor(at: ConfigType): string {
   const days = daysAgo(at)
   if (days < 1) return 'open since today'
   if (days === 1) return 'open since yesterday'
-  if (days < 7) return `open since ${dayjs(at).format('dddd')}`
+  if (days < 7) return `open for ${days} days`
   const said = spoken(at)!
   return `open for ${said.n} ${said.unit}`
 }

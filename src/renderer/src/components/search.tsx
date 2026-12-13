@@ -200,7 +200,8 @@ const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', ...CAPTURE_TYPES.slice(1).map(
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
-    // Each under the name its own place has in the sidebar: a page and a goal under "Gems" read as gems they are not.
+    // A page of Writing, a question and a goal each under its own name: under "Gems" a page and a question read as
+    // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words).
     : ({ task: 'Tasks', nugget: 'Gems', article: 'Writing', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
@@ -1248,7 +1249,9 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
   const lit = (one: Editor): void => {
     if (one.isDestroyed) return
     // At once, in one step, not after the find bar's pause for typing (250 ms): the first match is gone to right after.
-    one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), useRegex: true }))
+    // A word of one or two letters is lit only where a word starts, as search matches it: "s" lit every s in the note,
+    // mid-word ("note[s], task[s]") included (13 Dec, read in a test's frames).
+    one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).map((word) => (word.length < 3 ? `\\b${word}` : word)).join('|'), useRegex: true }))
     if (!words.length) return
     one.commands.goToNextResult()
     // Brought into view as the note's own find brings it (search-bar.tsx `centre`): at once, or once a long note has drawn it.

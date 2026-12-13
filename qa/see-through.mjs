@@ -35,6 +35,18 @@ await go('inbox')
 add('stale examples', await scan(h))
 if (shots) await h.screenshot({ path: `${shots}/stale-pill-${theme}${process.env.STYLE ? '-' + process.env.STYLE : ''}.png` })
 await h.getByRole('button', { name: 'Not now' }).click().catch(() => {})
+// 700px tall, a page's tip is cut to two lines with "…": pointed at, it gives the whole sentence (13 Dec: the foot's tips
+// were cut mid-sentence and never finished).
+{
+  const cutTip = h.locator('[data-hint-line] p[data-hint-cut]').first()
+  const whole = (await cutTip.count()) ? (await cutTip.textContent()).replace(/\s+/g, ' ').trim() : ''
+  if (whole) {
+    await cutTip.hover().catch(() => {}); await h.waitForTimeout(1200)
+    const tip = await h.evaluate(() => (document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? '').replace(/\s+/g, ' ').trim())
+    console.log(`${tip.includes(whole.slice(-24)) ? 'PASS' : 'FAIL'}  a tip cut to two lines gives its whole sentence when pointed at  (${JSON.stringify(tip.slice(-60))})`)
+    await h.mouse.move(5, 5)
+  } else console.log(`${(await h.locator('[data-hint-line]').count()) ? 'FAIL' : 'PASS'}  a tip cut to two lines gives its whole sentence when pointed at  (no tip marked as cut)`)
+}
 
 /** Floating things whose own background (or a see-through parent's, up to the floating one) lets the page show through. */
 function scan(page) { return page.evaluate(() => {

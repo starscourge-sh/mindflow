@@ -82,7 +82,7 @@ export function ApkgAskSheet(): React.JSX.Element {
             <div className="grid gap-2">
               <p className="text-body text-foreground">
                 <b className="font-semibold">It comes with past reviews for {num(ask.reviewed)} {ask.reviewed === 1 ? 'card' : 'cards'}.</b>{' '}
-                {ask.own ? 'This is a whole Anki collection, so they are yours.' : 'A downloaded deck carries whoever made it’s reviews; keep them only if this is your own export.'}
+                {ask.own ? 'This is a whole Anki collection, so they are yours.' : 'A downloaded deck carries the reviews of whoever made it; keep them only if this is your own export.'}
               </p>
               <Pick name="reviews" value={reviews} onPick={setReviews} options={[{ id: 'fresh', label: 'Start these fresh' }, { id: 'keep', label: 'Keep the reviews' }]} />
             </div>

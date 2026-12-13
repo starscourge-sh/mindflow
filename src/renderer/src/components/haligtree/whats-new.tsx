@@ -89,9 +89,12 @@ export function WhatsNewCard({ onView }: { onView: (id: string, focus?: string) 
   const state = useOnboarding()
   useReading(!state)
   const [seen, setSeen] = useState(seenId)
-  // First run: nothing was updated, so the newest counts as seen.
+  // First run: nothing was updated, so the newest counts as seen. The first day too: Home is first drawn once the
+  // welcome is done, so "not welcomed yet" alone let a first-timer meet "What's new" on day one (13 Dec, read in a
+  // test's frames).
   useEffect(() => {
-    if (state && !state.welcomed && !seen && !SANDBOX) {
+    const firstDay = !!state?.welcomed && Date.now() - Date.parse(String(state.welcomed)) < 86_400_000
+    if (state && (!state.welcomed || firstDay) && !seen && !SANDBOX) {
       markSeen()
       setSeen(NEWS[0].id)
     }

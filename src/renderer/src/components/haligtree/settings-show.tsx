@@ -560,7 +560,7 @@ export const citeStyleChoices = STYLES.map((one) => ({
   id: one.id,
   label: one.label,
   show: (
-    <span data-cite-sample={one.id} className="absolute inset-1.5 flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border bg-popover px-2 text-left text-[0.5294rem] leading-snug">
+    <span data-cite-sample={one.id} className="absolute inset-1.5 flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border bg-popover px-2 text-left text-[0.6471rem] leading-tight">
       <span className="text-foreground">…a new life {inText(SAMPLE_WORK, one.id)}.</span>
       <span className="truncate text-muted-foreground">{entry({ ...SAMPLE_WORK, page: '' }, one.id).map((run, at) => (run.italic ? <em key={at}>{run.text}</em> : run.text))}</span>
     </span>
@@ -570,7 +570,7 @@ export const citeModeChoices = MODES.map((one) => ({
   id: one.id,
   label: one.label,
   show: (
-    <span data-cite-mode-sample={one.id} className="absolute inset-1.5 flex flex-col justify-between overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-left text-[0.5294rem] leading-snug">
+    <span data-cite-mode-sample={one.id} className="absolute inset-1.5 flex flex-col justify-between overflow-hidden rounded-md border bg-popover px-2 py-1.5 text-left text-[0.6471rem] leading-tight">
       <span className="text-foreground">…a new life{one.id === 'in-text' ? ' (Shelley, 1831).' : <><sup>1</sup>.</>}</span>
       {/* A footnote at the page's foot, an endnote after a line that says the piece has ended. */}
       {one.id === 'in-text' ? <span className="h-[3px] w-[60%] rounded-full bg-foreground/20" />
@@ -654,7 +654,7 @@ export const TempusSample = ({ dots }: { dots: boolean }): React.JSX.Element => 
 
 /** Today's lines over its list, small: "2 of 5 done" with its bar, and the day's hours. Faded while they are off. */
 export const DayHintsSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[0.1765rem] rounded-md border bg-background px-2.5 text-[0.5882rem] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
+  <span data-preview="day-hints" className={`flex h-9 flex-col justify-center gap-[0.1765rem] rounded-md border bg-background px-2.5 text-[0.6471rem] leading-none font-medium tabular-nums text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-40'}`}>
     <span className="flex items-center gap-1.5">2 of 5 done<span className="w-[28px]"><ProgressBar edge silent value={0.4} label="2 of 5 done" thick={3} duration={0} /></span></span>
     <span style={{ color: 'var(--tt-color-text-orange)' }}>2 h planned, 4 h left</span>
   </span>

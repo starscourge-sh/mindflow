@@ -18,7 +18,7 @@ import { lastBinned, seeTheBin } from '@/lib/to-bin'
  * after the last row has flown to its new home, and never for the Bin.
  */
 export type Cleared = { how: 'done' | 'binned'; left: string[] } | null
-export function useJustCleared(open: readonly { id: string }[], all: readonly { id: string; status: string }[], loaded: boolean): Cleared {
+export function useJustCleared(open: readonly { id: string }[], all: readonly { id: string; status: string }[], loaded: boolean, ring = true): Cleared {
   const before = useRef<string[] | null>(null)
   const [cleared, setCleared] = useState<Cleared>(null)
   const ids = open.map((one) => one.id).join(' ')
@@ -32,8 +32,9 @@ export function useJustCleared(open: readonly { id: string }[], all: readonly { 
     const status = new Map(all.map((one) => [one.id, one.status]))
     if (was.every((id) => status.get(id) === 'discarded')) return setCleared({ how: 'binned', left: was })
     setCleared({ how: 'done', left: was })
-    const ring = setTimeout(() => chime('clear'), 420)
-    return () => clearTimeout(ring)
+    if (!ring) return
+    const rang = setTimeout(() => chime('clear'), 420)
+    return () => clearTimeout(rang)
     // `all` is read when the open ones change, never on its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, loaded])

@@ -578,7 +578,7 @@ export function BlockMenu({
       <DropdownMenuSub>
         <DropdownMenuSubTrigger data-block-sub>
           <MenuGlyph label="Block" />
-          <span className="tiptap-slash-menu-title">{title}</span>
+          <span className="tiptap-slash-menu-title">{lineTitle ?? title}</span>
           <span className="tiptap-slash-menu-hint">&rsaquo;</span>
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="tiptap-block-menu tiptap-block-menu-sub">
@@ -589,6 +589,14 @@ export function BlockMenu({
 
   /** What it is titled for: the block it is on in Notion's words ("Link card", "Picture", "Paragraph"), or "3 blocks". */
   const title = many ? `${many} blocks` : kindName ?? (thing ? kindTitle(thing.type.name, Number(thing.attrs.level) || undefined) : "")
+  // Under a clicked thing that sits inside a line (a citation, a footnote), the folded row names the line it is in: it
+  // said "Citation ›" inside the "Citation" island, the thing's own name a second time (13 Dec, read in a test's frames).
+  const lineTitle = (() => {
+    const found = apart && thing?.isInline ? resolve() : null
+    if (!found) return null
+    const line = editor.state.doc.resolve(found.pos).parent
+    return kindTitle(line.type.name, Number(line.attrs.level) || undefined)
+  })()
   // Measured only while open: worked out on every draw of every note, it read the page's layout each time.
   const grip = open && !point ? gripSide() : "left"
   // Quick capture's card, which its picker is drawn on and no further.

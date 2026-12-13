@@ -5242,8 +5242,11 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     return made
   }
   // Said in the main window, on a card of its own, while the notes become documents behind it.
+  // The app's name with the vault's own ("Obsidian vault “Garden”"): the folder name alone ("From Garden") read as
+  // another app beside the “Obsidian” button and folder that brought it in (13 Dec, read in a test's frames).
+  const vaultKind = kindOfVault(root, made)
   inHome('haligtree:import-done', {
-    from: basename(root),
+    from: vaultKind === 'Markdown' ? basename(root) : `${vaultKind} ${vaultKind === 'Obsidian' ? 'vault' : 'export'} “${basename(root)}”`,
     // Its own folder in Imports, which the card opens (Folders: "the import's last notice opens its folder").
     folder: filed.length ? importFolder(kindOfVault(root, made)) : null,
     made: made.length,
@@ -5443,7 +5446,7 @@ async function importFiles(dropped?: string[]): Promise<void> {
           for (const card of newCards) byDeck.set(card.deck ?? '', [...(byDeck.get(card.deck ?? '') ?? []), card.id])
           const filedDecks = fileIntoGroups([...byDeck].map(([deck, ids]) => ({ path: deck.split('::').map((part) => part.trim()).filter(Boolean), ids })), undefined, 'Anki')
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
-          if (filedDecks.length && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders under “Anki” too, a folder a deck, so it sits with your other imports.')
+          if (filedDecks.length && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
           const parts = [`${plural(got.cards, 'card')}`,
             got.pictures && `${plural(got.pictures, 'picture')}`, got.sounds && `${plural(got.sounds, 'sound')}`].filter(Boolean)
           // Named as the deck calls itself, not by its file: "Great Works of Art: Artists, Titles".
@@ -5471,7 +5474,8 @@ async function importFiles(dropped?: string[]): Promise<void> {
           if (got.sample) lines.push(`A card as Review asks it: ${asWords(got.sample.question)}. Answer: ${asWords(got.sample.answer)}`)
           // Coming from Anki: what each thing is called here, once under the counts however many decks came in.
           if (!lines.some((line) => line.startsWith('Coming from Anki?'))) {
-            lines.push('Coming from Anki? A deck sits on Review › Decks, out of Gems, and is a #tag too (Biology::Cells is #biology-cells); the Browser is Review › All cards.')
+            // Where the deck sits is said once, first (`went`): this line said “Review › Decks, out of Gems” again (13 Dec frames).
+            lines.push('Coming from Anki? A deck is a #tag here too (Biology::Cells is #biology-cells), and Anki’s Browser is Review › All cards.')
             lines.push('More shared decks are at ankiweb.net/shared/decks: download a .apkg and drop it on this window.')
           }
           continue

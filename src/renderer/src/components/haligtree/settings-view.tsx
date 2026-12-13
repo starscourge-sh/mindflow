@@ -2778,7 +2778,7 @@ function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }):
           {on && status ? ` · ${status.refused ? `Not written: ${status.refused}` : status.failing ? `Not kept up to date: ${status.failing}` : status.at ? `${plural(status.count, 'file')} · updated ${ago(new Date(status.at).toISOString())}` : 'Writing it now'}` : ''}
         </p>
       }>
-      <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree<FolderStatus>('book-folder:choose').then((now) => (setStatus(now), now.folder && !now.failing && !now.refused && (turn(true), chime('settled'))))}>Change…</Button>
+      <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree<FolderStatus>('book-folder:choose').then((now) => (setStatus(now), now.folder && !now.failing && !now.refused && (turn(true), chime('settled'))))}>{on ? 'Change…' : 'Choose and turn on…'}</Button>
       {on && status?.at ? <Button variant="ghost" size="sm" onClick={() => void window.api.haligtree('book-folder:show').then((why) => (why ? refuse(String(why)) : chime('open')))}>Show in Finder</Button> : null}
       <Switch aria-label="Keep this book as a folder" checked={on} onCheckedChange={(next) => (turn(next), chime(next ? 'settled' : 'off'), next ? undefined : toast('No longer kept up to date. The files already there stay', undefined, 'info'))} />
     </Setting>

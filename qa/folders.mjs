@@ -78,8 +78,8 @@ try {
   await h.keyboard.press('Meta+b')
   check('the sidebar back, the page lets go of them again', await until(async () => (await thesisRow.count()) === 0))
   // A page in no folder yet: Pages lists every page now, newest first, and the newest may already be kept somewhere (its row names the folder).
-  // Beside the tree Writing's page is Recent alone (no Pages tab: the tree is every page and its folder).
-  check('beside the tree, Writing has no Pages tab, only Recent', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
+  // Beside the tree Writing's page is Edited alone (no Pages tab: the tree is every page and its folder).
+  check('beside the tree, Writing has no Pages tab, only Edited', await until(async () => (await h.locator('[data-folder-kinds] [role="tab"]').allTextContents()).every((one) => !/^Pages/.test(one))))
   const filedNow = await c.v('folders:of', 'nuggets')
   const page = (await c.v('items', 'article')).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
@@ -105,7 +105,7 @@ try {
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'nuggets'))[page] ?? null))
   // Beside the sidebar's tree, Writing's Pages is every page, newest-edited first, each naming its folder quietly (the tree
   // already is the file system, so the page lists notes, not a second copy of the folders): it stays, now saying Thesis.
-  check('beside the tree, it stays in Writing\'s Recent, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
+  check('beside the tree, it stays in Writing\'s Edited, naming Thesis on its row', await until(async () => ((await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"] [data-row-folder]`).first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis')))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
@@ -116,10 +116,13 @@ try {
   await h.keyboard.press('Enter')
   await wait(700)
   check('kept in Thesis again', await until(async () => (await c.v('folders:of', 'nuggets'))[page] === thesis.id))
-  // Recent lists it, wherever it is kept, naming its folder on its meta line.
-  await h.locator('[data-folder-kinds] [aria-label^="Recent"]').click({ timeout: 1500 }).catch(() => {}) // the only tab when no gem exists
+  // Edited lists it, wherever it is kept, naming its folder on its meta line. Called "Edited", never "Recent", which is the
+  // Recent page's word for what was opened lately (13 Dec: one meaning a word).
+  const kindWords = await h.$$eval('[data-folder-kinds] [data-chip]', (all) => all.map((one) => one.textContent.trim())).catch(() => [])
+  check('Writing\'s newest-edited tab is called "Edited", not "Recent"', kindWords.some((one) => /^Edited/.test(one)) && !kindWords.some((one) => /^Recent/.test(one)), kindWords.join(' | '))
+  await h.locator('[data-folder-kinds] [data-chip]', { hasText: /^Edited/ }).first().click({ timeout: 1500 }).catch(() => {}) // the only tab when no gem exists
   await wait(700)
-  check('Recent lists it, naming Thesis', ((await (await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
+  check('Edited lists it, naming Thesis', ((await (await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)).locator('[data-row-folder]').textContent({ timeout: 2000 }).catch(() => '')) ?? '').includes('Thesis'))
   await shot('writing-recent')
 
   // A gem, into a new folder made from the picker's last row.
