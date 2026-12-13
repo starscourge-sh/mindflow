@@ -286,7 +286,12 @@ function PickedCount({ dom, words, characters }: { dom: HTMLElement; words: numb
       while (scroller && scroller !== document.body && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
       const box = (scroller && scroller !== document.body ? scroller : dom).getBoundingClientRect()
       const page = dom.getBoundingClientRect()
-      const bottom = Math.min(box.bottom, window.innerHeight)
+      // Above the note's "A thought for later…" bar where it has one: at the scroller's foot it sat over the bar's own
+      // foot (13 Dec, read in a test's frames). The bar is in the scroller or beside it, in the same pane.
+      let dock: Element | null = null
+      for (let up: HTMLElement | null = scroller ?? null, steps = 0; up && up !== document.body && !dock && steps < 4; up = up.parentElement, steps++) dock = up.querySelector('[data-thought-dock]')
+      const dockTop = dock?.getBoundingClientRect().height ? dock.getBoundingClientRect().top : Infinity
+      const bottom = Math.min(box.bottom, window.innerHeight, dockTop)
       const x = page.left + page.width / 2
       const y = bottom - 12
       // Its own scroller scrolling leaves the foot where it was: then nothing is drawn again, frame after frame.

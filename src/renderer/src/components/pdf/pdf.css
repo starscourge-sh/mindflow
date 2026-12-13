@@ -2009,6 +2009,9 @@
   object-fit: cover;
   box-shadow: 0 0 0 1px var(--tt-border-color);
 }
+.look-up-picture[data-coming] {
+  display: none;
+}
 
 .look-up-title {
   font-family: var(--font-heading, Fraunces, Georgia, serif);

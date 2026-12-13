@@ -14,8 +14,8 @@ test('a moment late last night is yesterday, even under 24 hours ago', () => {
     assert.equal(heldFor(lastNight), 'open since yesterday')
     assert.equal(ago('2026-10-07T00:30:00+01:00'), 'today')
     assert.equal(heldFor('2026-10-07T00:30:00+01:00'), 'open since today')
-    // Two to six days back: the weekday, as the rest of the app says it.
-    assert.equal(heldFor('2026-10-05T23:00:00+01:00'), 'open since Monday')
+    // Two to six days back: counted, as a longer wait is, so two questions in a list compare at a glance.
+    assert.equal(heldFor('2026-10-05T23:00:00+01:00'), 'open for 2 days')
     assert.equal(ago('2026-10-04T12:00:00+01:00'), '3 days ago')
     assert.equal(heldFor('2026-09-20T12:00:00+01:00'), 'open for 2 weeks')
   } finally {

@@ -484,10 +484,11 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     if (!sorted.length) return
     const body = {
       type: 'doc',
-      content: sorted.flatMap((one) => [
+      // A note is named by its first line: with no heading it was called after its first quote (pdf-reader.tsx, 13 Dec).
+      content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: `Highlights from ${article?.title ?? whereFrom()}` }] }, ...sorted.flatMap((one) => [
         { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: one.quote.replace(/\s+/g, ' ').trim() }] }] },
         { type: 'paragraph', content: [{ type: 'text', text: whereFrom() || href, marks: [{ type: 'link', attrs: { href: articleLink(href, one.id) } }] }] }
-      ])
+      ])]
     }
     const id = await window.api.captures.create({ kind: 'note', title: `Highlights from ${article?.title ?? whereFrom()}`, body })
     said(`${plural(sorted.length, 'highlight')} gathered into a note`, true, undefined, { cue: 'saved' })

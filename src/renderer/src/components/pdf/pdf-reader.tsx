@@ -493,10 +493,11 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     if (!sorted.length) return
     const body = {
       type: "doc",
-      content: sorted.flatMap((one) => [
+      // A note is named by its first line: with no heading the note was called after its first quote ("Page 3", 13 Dec).
+      content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: `Highlights from ${title}` }] }, ...sorted.flatMap((one) => [
         { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: one.quote }] }] },
         { type: "paragraph", content: [{ type: "text", text: `${title}, p. ${label(one.page)}`, marks: [{ type: "link", attrs: { href: pdfLink(src, name, one.page, one.id) } }] }] },
-      ]),
+      ])],
     }
     const id = await window.api.captures.create({ kind: "note", title: `Highlights from ${title}`, body })
     said(`${plural(sorted.length, 'highlight')} gathered into a note`, true, undefined, { cue: "saved" })

@@ -189,7 +189,7 @@ try {
   ]
   // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
-  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
+  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
   // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
   await main('today')
   const wallSpent = await h.evaluate(() => [...document.querySelectorAll('[data-page="today"] [data-task-spent]')].map((one) => one.textContent.trim()).filter((text) => / of 10 min$/.test(text)))
