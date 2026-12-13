@@ -446,6 +446,25 @@ try {
     await h.locator('[data-add-work]').first().click(); await wait(500)
     await h.locator('[data-new-source="attribution"]').first().click(); await wait(600)
     await h.keyboard.type('Andrew Ng'); await h.keyboard.press('Enter'); await wait(1500)
+    // From the day's page to Week, as the owner switched (13 Dec: the orb stood over the week a long moment): the banner
+    // and the week's tasks are on show at once, never behind the orb; "Caught this week" fills in its own place after.
+    await side('Journal')
+    const watch = h.evaluate(() => new Promise((done) => {
+      const start = performance.now()
+      let orb = false
+      const look = () => {
+        orb ||= !!document.querySelector('[data-page-waiting]')
+        const page = document.querySelector('[data-page]')
+        const banner = page?.querySelector('[data-week-carried]')
+        const up = !!banner && getComputedStyle(banner).visibility === 'visible' && !!page.querySelector('[data-week-write]')
+        if (up || performance.now() - start > 4000) done({ ms: Math.round(performance.now() - start), up, orb })
+        else requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }))
+    await h.getByRole('tab', { name: 'Week', exact: true }).first().click()
+    const switched = await watch
+    check("Week's page: switched to from the day, its banner and writing are on show within 350 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 350, JSON.stringify(switched))
     await cmdk("Week's page", "Week's page")
     // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
     const feet = await h.evaluate(() => [...document.querySelectorAll('[data-week-caught] button[data-nav]')].map((one) => one.innerText.trim().split('\n').at(-1)))

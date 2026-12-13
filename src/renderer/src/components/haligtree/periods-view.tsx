@@ -40,6 +40,7 @@ import { PlannedVsDid } from './planned-did'
 import { WeekTasks } from './week-tasks'
 import { WeekCaught } from './home-view'
 import { useCaptures } from '../capture-list'
+import { ReadsIn } from '@/lib/reads-in'
 import { selfLines } from '@/lib/self-insights'
 import type { Task } from '@/lib/haligtree'
 
@@ -472,7 +473,11 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* A week given to one subject, a column a day (week-atlas.tsx), only while it is on in the ⋯. */}
         <Shown on={!!page && show.subject} name="subject"><WeekAtlas key={`atlas-${key}`} monday={monday} atlas={atlas} save={keepAtlas} /></Shown>
         <Shown on={show.tasks} name="tasks"><WeekTasks monday={monday} onOpen={onOpen} /></Shown>
-        {current && <WeekCaught onOpen={onOpen} />}
+        {/* Caught this week waits on Home's read of every note and on the pictures list, both on the reading thread
+            behind whatever else it is doing, then on each card's picture: it held the whole page, banner and tasks
+            too, behind the orb (the owner, 13 Dec: "what on the week page would take that long to load"). It comes
+            in whole on its own, in its own place, its height gliding open, and never holds the page. */}
+        {current && <Grows><ReadsIn apart data-week-caught-box=""><WeekCaught onOpen={onOpen} /></ReadsIn></Grows>}
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
