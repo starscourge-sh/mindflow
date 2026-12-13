@@ -106,6 +106,9 @@ try {
   check('…⌃3 Review: says what is due, or that nothing is', !!reviewTab && reviewTab.length > 8, reviewTab?.slice(0, 120))
   await shot(box, 'box-review')
   await tab('Control+1', 'inbox')
+  // The renames' first click opened a task here, as one click does: back to the note being written, by its own button.
+  const back = box.getByRole('button', { name: /Back to your note/ }).first()
+  if (await back.isVisible().catch(() => false)) { await back.click(); await box.waitForTimeout(500) }
 
   // ── A picture caught, stuck on the desk, looked at in Quick Look ──
   const editor = box.locator('.tiptap.ProseMirror.haligtree-editor').first()
