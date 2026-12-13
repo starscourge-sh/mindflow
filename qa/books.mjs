@@ -210,8 +210,15 @@ let throwaway
 {
   const c = await launch('')
   check('My book, for the pickers', (await shelf(c)).current === 'default')
-  // Welcomed already, as a real My book is: the welcome is not over the list.
-  await c.v('onboarding:set', { welcomed: new Date().toISOString() })
+  // The welcome left as a person leaves it (“Skip the welcome”, then “Open my book”), so it is not over the list: marked
+  // welcomed behind the app's back it stayed up until a reload, which only the old look switch gave (13 Dec: no reload).
+  const skipIntro = c.h.locator('[data-skip-intro]')
+  if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
+  await c.h.getByRole('button', { name: /^Skip the welcome/ }).click(); await c.h.waitForTimeout(1200)
+  await c.h.getByRole('button', { name: /^Open my book/ }).click()
+  await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
+  const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
+  if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
   // A row's own menu moves a note (“Move to book ▸”, no box); copying asks the box, from the selection bar's “More…”.
   // The bar keeps its most used buttons in the line and puts “Copy to book…” under its own “More…”;
   // in a narrow window the whole bar may fold into ⋯ first (the count stays out).
@@ -229,6 +236,9 @@ let throwaway
   // The picker in both looks, opened from the bar each time, with one note picked.
   for (const look of ['light', 'dark']) {
     await c.theme(look)
+    // Each look on a fresh Inbox, nothing picked: away to Home and back, as a person would.
+    await c.h.keyboard.press('Escape')
+    await c.go('home')
     await c.go('inbox')
     await copyFromBar(['Wall map of Rome'])
     await picker(c).waitFor({ timeout: 4000 })

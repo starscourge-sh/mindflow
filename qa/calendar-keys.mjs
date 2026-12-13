@@ -30,6 +30,14 @@ try {
   await wait(900)
   let now = await hours()
   check('Week, G: the hours glide to the day’s end', !!now && now.top >= now.end - 2, JSON.stringify({ was: at, now }))
+  // At the day's end, Sunday's last hours are clear: no floating "New" stands on them, the page's own "New event" is the
+  // one way to add (13 Dec, read in a test's frames: "New" over Sunday's events).
+  const over = await h.evaluate(() => {
+    const fab = document.querySelector('div[data-new-float]:not(:root)')?.getBoundingClientRect()
+    const grid = document.querySelector('[data-cal-level] [data-cal-scroll]')?.getBoundingClientRect()
+    return { fab: !!fab, covers: !!fab && !!grid && fab.top < grid.bottom && fab.left < grid.right, own: [...document.querySelectorAll('button')].some((one) => one.textContent.trim() === 'New event') }
+  })
+  check('Calendar: nothing floats over the days, "New event" is there', !over.covers && over.own, JSON.stringify(over))
   await h.keyboard.press('g')
   await h.keyboard.press('g')
   await wait(900)

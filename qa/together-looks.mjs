@@ -211,6 +211,12 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       }, ED)
       if (shots) await h.screenshot({ path: `${shots}/together-dictionary-entry.png` })
       check('a word as a dictionary entry, with every other look on: the entry stands above its words, not over them', entry.cardBottom !== undefined && entry.cardBottom <= entry.wordsTop + 2, JSON.stringify(entry))
+      // Its Details in these wide monospace letters: every heading said whole ("Where it g...", "This no..." named nothing).
+      const cut = await h.evaluate(() => {
+        const heads = [...document.querySelectorAll('[data-details-group] h2, [data-family-label="me"]')].filter((one) => one.getClientRects().length)
+        return { heads: heads.length, cut: heads.filter((one) => one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent.trim()) }
+      })
+      check('its Details headings and its family\'s "This note" are whole, none cut off', cut.heads > 0 && !cut.cut.length, JSON.stringify(cut))
       await lookMenu('Dictionary entry')
     } else if (book === 'sandbox') check('the sandbox has a word to set as a dictionary entry', false)
     else console.log('NOTE  no word in this book yet: the dictionary entry is left to the walk on the sandbox')
