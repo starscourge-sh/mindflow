@@ -10,8 +10,10 @@ import { spineOf } from './spine-of'
  * (assets/sandbox/books, named in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and
  * two collections, so the Books page shows a lived-in library. One book has no cover on purpose, to show a plain spine.
  *
- * `pages` is the book's real length, so progress reads like a real shelf; the file holds only its opening pages, and the
- * reader, opening it, reads the file's own count.
+ * The file holds only the book's opening pages, and its details say what the file has: a PDF its own page count from
+ * the start, at the same share of the way through; an EPUB, whose pages the reader counts as it lays the book out, "Not
+ * counted yet" and no place until it is first opened. "Pages 635" before opening and "Pages 2" after said two counts
+ * for one book (13 Dec). `pages` and `page` below only give that share and whether it is begun or finished.
  */
 type Book = {
   slug: string
@@ -109,7 +111,7 @@ const pdfText = (text: string): string =>
   }).join('')
 
 /** A PDF of the opening pages, Times at 11 points, a title and author on the first page: valid, small, and read by the reader as any PDF. */
-export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]): Uint8Array {
+export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]): { bytes: Uint8Array; pages: number } {
   const LINE = 88
   const wrap = (text: string): string[] => {
     const out: string[] = []
@@ -160,7 +162,7 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]
   out += `xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${at.map((one) => `${String(one).padStart(10, '0')} 00000 n \n`).join('')}`
   out += `trailer\n<< /Size ${parts.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   // Every character is one byte (pdfText), so a string's length is its bytes' and the offsets above are true.
-  return Uint8Array.from(out, (one) => one.charCodeAt(0))
+  return { bytes: Uint8Array.from(out, (one) => one.charCodeAt(0)), pages: pages.length }
 }
 
 /** The spine's colour from the cover's own bytes, as the Books page reads it from a cover on screen; null with no cover. */
@@ -179,16 +181,21 @@ export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
     const cover = book.hasCover === false ? null : await coverOf(book.slug)
     const text = EXCERPTS[book.slug] ?? []
-    return { book, cover, bytes: book.format === 'epub' ? epubOf(book, text, cover) : pdfOf(book, text) }
+    return { book, cover, ...(book.format === 'epub' ? { bytes: epubOf(book, text, cover), pages: null } : pdfOf(book, text)) }
   }))
   const made = await call<{ added: { src: string; name: string }[]; met: { src: string; name: string }[] }>('media:add', files.map(({ book, bytes }) => ({ name: `${book.title}.${book.format}`, bytes })))
   const lay: SandboxLay[] = []
-  for (const { book, cover } of files) {
+  for (const { book, cover, pages } of files) {
     const name = `${book.title}.${book.format}`
     const src = [...made.added, ...made.met].find((one) => one.name === name)?.src
     if (!src) continue
     lay.push({
-      src, title: book.title, author: book.author, pages: book.pages, page: book.page ?? null, ago: book.ago ?? null, want: book.status === 'want',
+      // A PDF: its own count, the same share through it (short of its last page while still in hand). An EPUB: no count
+      // and no place until opened, its word kept (begun, finished). A book in hand whose file is one page long has no
+      // page part way through, so it is begun with no place yet, as an EPUB is.
+      src, title: book.title, author: book.author, pages,
+      page: !pages || !book.page ? null : book.page >= book.pages ? pages : pages < 2 ? null : Math.max(1, Math.min(pages - 1, Math.round((book.page / book.pages) * pages))),
+      said: !book.page ? null : book.page >= book.pages ? (pages ? null : 'finished') : pages && pages >= 2 ? null : 'reading', ago: book.ago ?? null, want: book.status === 'want',
       genre: book.genre, year: book.year, originalTitle: book.original ?? null, cover, spine: await spineFrom(cover), collections: COLLECTIONS.filter(([, slugs]) => slugs.includes(book.slug)).map(([collection]) => collection)
     })
   }

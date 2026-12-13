@@ -622,6 +622,17 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     bookPlaces.set(src, { cfi: here.cfi, page: at })
     void call("pdf:read", src, at, Math.max(at, pages || here.location?.total || at), here.cfi)
   }, [here?.cfi, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The book's pages once counted, kept with its place, so the count the reader lays out is the one said everywhere
+  // (its details, the shelf, "Continue at p."): a book opened on its first page and closed unturned kept no count, and
+  // its details went on saying "Not counted yet" (13 Dec). Its place is left as it stands; only the count is new.
+  useEffect(() => {
+    if (!ready || !pages) return
+    const kept = bookPlaces.get(src)
+    const cfi = kept?.cfi ?? here?.cfi
+    if (!cfi) return
+    const at = Math.min(pages, Math.max(1, kept?.page ?? (page || 1)))
+    void call("pdf:read", src, at, pages, cfi)
+  }, [pages, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The marginals: the book's title and the chapter at the top, the page under each page, as a printed book has them;
   // nothing over or under a half left empty.

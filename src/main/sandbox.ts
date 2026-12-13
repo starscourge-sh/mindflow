@@ -670,13 +670,14 @@ async function layReading(lay: SandboxLay[]): Promise<number> {
     const file = one.cover ? `${hash}.cover.jpg` : ''
     if (one.cover) await writeFile(join(assetsDir(), file), one.cover)
     db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(one.src, file, one.author, one.pages)
-    if (one.page) {
+    if (one.page && one.pages) {
       db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, one.page, one.pages, new Date(Date.now() - (one.ago ?? 0) * 86_400_000).toISOString())
       // Read a little most days for a fortnight before, so a pace is there for the books still in hand.
       for (const back of [12, 8, 5, 2, 0])
         db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(new Date(Date.now() - ((one.ago ?? 0) + back) * 86_400_000)), Math.max(1, Math.round(one.page * (1 - back / 16))))
     }
     if (one.want) keeping.setStatus(one.src, 'want')
+    else if (one.said) keeping.setStatus(one.src, one.said)
     keeping.setGenre(one.src, one.genre)
     keeping.setDetails(one.src, { year: one.year, originalTitle: one.originalTitle })
     if (one.spine !== undefined) keeping.setSpine(one.src, one.spine ?? '')
