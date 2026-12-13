@@ -746,12 +746,12 @@ const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefin
  * pages (side-writing.tsx). Lit while it is the one open; its right click opens it, keeps it in a folder, or (`from`,
  * the folder it is in) takes it out.
  */
-export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string; kind?: string }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
+export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string; kind?: string; private?: number | boolean }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
   const Icon = signFor(one)
   return (
     <RowMenu items={() => thingMenu(one, from, onOpen)}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
-      <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} aria-current={here ? 'page' : undefined} title={one.title}
+      <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} data-private={one.private ? '' : undefined} aria-current={here ? 'page' : undefined} title={one.private ? undefined : one.title}
         onClick={() => (chime('page'), onOpen(one.type, one.id))}
         className={`flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
         <span className="flex w-4 shrink-0 items-center justify-center"><Icon className="size-3.5 text-muted-foreground" /></span>

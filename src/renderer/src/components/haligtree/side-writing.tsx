@@ -9,5 +9,5 @@ import { ThingRow } from './side-folder-section'
  */
 export function WritingPages({ pages, lit, onOpen }: { pages: Item[]; lit?: string; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   const { groups } = useItemDisplay('article', pages, true)
-  return <>{groups.flatMap(([, list]) => list).map((one) => <ThingRow key={one.id} thing={{ type: 'article', id: one.id, title: one.title }} lit={lit === one.id} onOpen={onOpen} />)}</>
+  return <>{groups.flatMap(([, list]) => list).map((one) => <ThingRow key={one.id} thing={{ type: 'article', id: one.id, title: one.title, private: one.private }} lit={lit === one.id} onOpen={onOpen} />)}</>
 }
