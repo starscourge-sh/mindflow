@@ -473,8 +473,11 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
     className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+  // Beside an open item the list is a page of its own for what is in it (@container/page): sized by the whole pane, the
+  // Matrix laid its four boxes out two by two in a list a third as wide, and words broke mid-word ("oxygenato r", 13 Dec).
+  // Its own classes still ask the pane, the container above it.
   return provide(
-    <section ref={column} data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex')}
+    <section ref={column} data-chrome={aside || undefined} data-apart={apart ? 'list' : undefined} className={cn('relative flex min-w-0 flex-1 flex-col', aside && 'hidden flex-none @[56rem]/page:flex @container/page')}
       style={{ ...(aside ? { width: listWidth, maxWidth: `${LIST_MOST * 100}%`, minWidth: Math.max(LIST_LEAST, leadNeed ? leadNeed + 48 : 0) } : {}), ...style }}>
       {aside && grip}
       {/* The window's toolbar already names the section, so this line only
@@ -1667,7 +1670,9 @@ function SureAsker(): React.JSX.Element | null {
 // So are a note's word counts while they show (count/word-count.tsx): the picked words' at the foot of the note, the
 // whole note's past its last line. A notice sat over them (18 Nov 2026).
 // And a list's floating switch (tab-chips.tsx FloatingSwitch): risen above "New", it sat over a notice's Undo (2 Dec).
-const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch]'
+// And what floats in the window's corner (the floating "New", "Top" over it, the Collecting pill): in a narrow window the lane reaches it, and a notice stood pressed
+// against it over the thought bar ("The margin is put away · Undo" beside "New", 13 Dec frames).
+const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch],div[data-new-float]:not(:root),[data-back-to-top] button,[data-collecting]'
 
 /**
  * Where the toast goes, clear of open panels: its usual place at the bottom
@@ -1736,12 +1741,12 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
       const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
       const tall = 48
-      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - 4 || height - bottom - tall > at.bottom + 4)
+      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - 8 || height - bottom - tall > at.bottom + 8)
       // Stepped only as far as it must: the free place nearest its usual one, just under or just over one of the boxes
       // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
       // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
       // 6 Dec).
-      const spots = hit.flatMap((at) => [height - at.bottom - tall - 8, height - at.top + 8]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
+      const spots = hit.flatMap((at) => [height - at.bottom - tall - 10, height - at.top + 10]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
       const clear: React.CSSProperties | undefined = free(usual) ? undefined
         : spots.length ? { bottom: spots[0] }
         : { top: 12, bottom: 'auto' }

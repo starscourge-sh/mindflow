@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core"
-import { wordsIn } from "./note-size"
+import { keptLineAtEnd, wordsIn } from "./note-size"
 
 /**
  * A note's size read from the note as it is stored, with no editor made: what a long note's first screen, its margin
@@ -25,5 +25,9 @@ export function storedWords(node: JSONContent): number {
 export function storedSize(body: unknown): { lines: number; words: number } | null {
   const doc = body as JSONContent | null
   if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.type !== "doc" || !Array.isArray(doc.content)) return null
-  return { lines: doc.content.reduce((sum, one) => sum + linesOf(one), 0), words: doc.content.reduce((sum, one) => sum + storedWords(one), 0) }
+  const last = doc.content.at(-1)
+  const before = doc.content.length > 1 ? doc.content.at(-2) : null
+  // Without the editor's own empty line at its end, as the open note's count leaves it out (lib/note-size.ts sizeShown).
+  const kept = keptLineAtEnd(last ? { type: last.type ?? "", empty: !last.content?.length } : null, before ? { type: before.type ?? "" } : null) ? 1 : 0
+  return { lines: doc.content.reduce((sum, one) => sum + linesOf(one), 0) - kept, words: doc.content.reduce((sum, one) => sum + storedWords(one), 0) }
 }

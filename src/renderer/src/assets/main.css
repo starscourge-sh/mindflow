@@ -1623,11 +1623,19 @@ html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
   mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
 }
+/* Inside the band the parts keep none of the room they keep standing alone (Related's 4rem under it and 1.5rem over
+   it): the band was some 190px tall round one "1 unlinked mention" line (13 Dec frames). The band's own padding is
+   the room under; over the first part, a little more than that. */
 [data-note-foot] > [data-chrome] {
   border-top-width: 0;
+  margin-bottom: 0;
+  padding-top: 0;
 }
 [data-note-foot] > [data-chrome]:first-child,
 [data-note-foot] > [data-chrome]:empty + [data-chrome] {
+  margin-top: 1.25rem;
+}
+[data-note-foot] > [data-chrome]:not(:empty) + [data-chrome] {
   margin-top: 1.5rem;
 }
 [data-works-cited-foot] {
