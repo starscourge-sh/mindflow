@@ -2010,6 +2010,12 @@ html[data-growing] :is([role='dialog'], [role='alertdialog'], [role='menu'], [ro
 [data-focus='on'] [data-chrome] {
   display: none !important;
 }
+/* Focus over its painting (Settings › Scenery › Focus): the page's card is clear, so the painting behind it shows,
+   dimmed by its own veil until the words read as on a plain page (scenery.tsx sets data-focus-scene).
+   As strong as the frame's own rule for the card (:root[data-light] [data-frame='dark'] [data-pane-card]), and later. */
+:root[data-focus='on'][data-focus-scene] [data-pane-card] {
+  background-color: transparent;
+}
 
 /* A window that has lost focus dims slightly, and comes back as you return:
    a 200ms fade both ways, opacity only. */

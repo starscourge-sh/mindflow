@@ -221,12 +221,22 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   // still fights them at an average contrast that passes: aim higher there,
   // and soften the picture so no sharp bright edge sits behind a letter.
   const covered = text === 'all' || text === 'middle' || text === 'left'
-  const { floor, light: lightPage } = useReadable(covered ? 7 : 4.8)
+  // Under words everywhere (Focus) the higher aim is never met by the theme's muted ink, so the veil went solid and
+  // Focus showed a plain page whatever the painting: there the softened picture is held to the usual aim instead.
+  const { floor, light: lightPage } = useReadable(covered && text !== 'all' ? 7 : 4.8)
   const on = !!settings?.scenery && settings[SWITCH[place]] !== false
   const moods = mood ?? (settings?.sceneryTime ? moodsNow() : null)
   // A page's own cover (Change cover…), where its page has one; else the one picked for it.
   const own = place === 'today' ? ownScene(settings, scenes, seed) : null
   const scene = on ? (own ?? choose(scenes, `${seed}:${settings?.sceneryShuffle ?? 0}`, moods, wide)) : null
+  // Behind Focus the page steps aside for the painting: while one is there the root says so, and the page's own card
+  // turns clear (main.css). Without it the card covered the painting whole, and Focus looked like a plain page.
+  const behindFocus = place === 'focus' && !!scene
+  useEffect(() => {
+    if (!behindFocus) return
+    document.documentElement.setAttribute('data-focus-scene', '')
+    return () => document.documentElement.removeAttribute('data-focus-scene')
+  }, [behindFocus])
   // How far down the picture shows, as Notion's Reposition: being dragged now, or kept for the page.
   const y = useMovingY(place === 'today' ? seed : null) ?? (place === 'today' ? settings?.pageCovers?.[seed]?.y : undefined)
   // A picture decoded once this session shows at once after that: coming back

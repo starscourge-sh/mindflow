@@ -6837,11 +6837,12 @@ app.whenReady().then(() => {
   })
   // A task's right-click menu is taller and wider than a sticky's small window, so it opens in the menu
   // window over it (popup-menu.ts), at the point right-clicked; the place of the line chosen goes back to the page.
-  type Line = { label?: string; keys?: string; danger?: boolean; separator?: boolean; submenu?: Line[] }
+  // A heading (a task's When, Do, Elsewhere) goes through as one: made a line, it was a blank row you could pick.
+  type Line = { label?: string; keys?: string; danger?: boolean; separator?: boolean; heading?: string; submenu?: Line[] }
   ipcMain.handle('sticky:menu', (event, items: unknown, at: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win || !Array.isArray(items)) return null
-    const lines = (list: Line[]): PopupLine[] => list.map((one) => (one.separator ? { separator: true } : { label: String(one.label ?? ''), keys: typeof one.keys === 'string' ? one.keys : undefined, danger: one.danger === true, submenu: Array.isArray(one.submenu) ? lines(one.submenu) : undefined }))
+    const lines = (list: Line[]): PopupLine[] => list.map((one) => (one.separator ? { separator: true } : typeof one.heading === 'string' ? { heading: one.heading } : { label: String(one.label ?? ''), keys: typeof one.keys === 'string' ? one.keys : undefined, danger: one.danger === true, submenu: Array.isArray(one.submenu) ? lines(one.submenu) : undefined }))
     const point = at && typeof at === 'object' && 'x' in at && 'y' in at ? { x: win.getBounds().x + Number(at.x), y: win.getBounds().y + Number(at.y) } : screen.getCursorScreenPoint()
     return popupMenu(win, point, lines(items as Line[]), load)
   })

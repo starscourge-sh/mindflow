@@ -7,6 +7,7 @@ sandbox-works
 start-fresh
 first-week
 editor-abuse
+windows-walk
 # Everyday user
 save-keeps
 editor-walk
@@ -55,5 +56,6 @@ write-day-keys
 slash-every
 calendar-keys
 together-looks SOLO_MAX=600
+settings-walk
 # A check a unit test names
 see-through

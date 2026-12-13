@@ -1,0 +1,259 @@
+// A first-timer exploring the windows beyond the main one, one after another on one book:
+//   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; ⌃3 Review says what is due.
+//   A picture pasted into quick capture and saved, and ⌃5 Recent has it at its top; in the Inbox, its row's "Stick on the desktop" puts it on a sticky
+//   with its picture; a click on the picture opens Quick Look, Esc puts it away and the sticky shows it again; the
+//   sticky's X takes it down.
+//   Today's sticky (the sandbox sets it out): a tick there marks the task done in the book, another undoes it. A
+//   right-click on a task opens the stickies' menu window; its "Mark it done" does so. A right-click on the card itself:
+//   "Fold every card into its pill" leaves the desk pill, saying Today's count; its menu opens the cards again.
+//   ⌘K "Stick all goals": the goals sticky lists every goal; its X takes it down.
+//   "/drawing" in quick capture, "Open in full screen": the drawing window, its canvas drawn on; closed, the block in
+//   the note holds what was drawn.
+//   ⌘K "Gallery wall": the book's pictures in frames; Esc. ⌘K "define serendipity": the WordNet sheet's senses; Esc.
+// Everything set up through the screen (tests-set-up-like-a-person); each seam is named where it is used. Each window
+// that is not the main one is pictured into QA_SHOTS (the 2-second frames show only the main window).
+//   qa/run-one.sh out-x windows-walk
+import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { checks } from './harness.mjs'
+import { paste } from './pasteboard.mjs'
+import { CALM_HOUR, sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const { check, done } = checks()
+const c = await sandbox({ width: 1300, height: 860, at: CALM_HOUR })
+const { h, page: box, electron, v, close, boxUp, boxAway, mainUp } = c
+h.setDefaultTimeout(8000)
+box.setDefaultTimeout(8000)
+const shots = process.env.QA_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const wait = (ms) => h.waitForTimeout(ms)
+const until = async (test, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test().catch(() => false)) return true; return false }
+const shot = async (win, name) => { if (shots) await win.screenshot({ path: `${shots}/${name}.png` }).catch(() => {}) }
+const shown = (win, selector) => win.evaluate((s) => [...document.querySelectorAll(s)].some((one) => one.getBoundingClientRect().height > 0), selector)
+/** A window by what its address says, once it is up. */
+const windowOf = async (test, ms = 8000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(150)) {
+    const found = electron.windows().find((one) => { try { return test(new URL(one.url())) } catch { return false } })
+    if (found) return found
+  }
+  return null
+}
+/** How many windows are on show whose address has every one of these settings (view: 'sticky', id: …). */
+const visible = (asked) => electron.evaluate(({ BrowserWindow }, asked) => BrowserWindow.getAllWindows().filter((one) => {
+  if (one.isDestroyed() || !one.isVisible()) return false
+  const url = new URL(one.webContents.getURL())
+  return Object.entries(asked).every(([key, value]) => url.searchParams.get(key) === value)
+}).length, asked)
+const command = async (words) => {
+  await mainUp()
+  await h.keyboard.press('Escape')
+  await h.keyboard.press('Meta+k')
+  await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
+  await h.keyboard.type(words, { delay: 25 })
+  await wait(800)
+}
+const today = () => v('tasks').then((all) => all)
+
+try {
+  // ── Quick capture's side panel ──
+  const sticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('type') === 'today', 15000)
+  check("the sandbox's Today sticky is out on the desk", !!sticky)
+  await sticky?.waitForSelector('[data-sticky-row]', { timeout: 8000 }).catch(() => {})
+  const stickyRows = sticky ? await sticky.evaluate(() => [...document.querySelectorAll('[data-sticky-row]')].map((one) => one.getAttribute('data-sticky-row'))) : []
+  await shot(sticky ?? h, 'today-sticky')
+
+  await boxUp(); await box.waitForTimeout(900)
+  const tab = async (keys, id) => { await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press(keys); await box.waitForTimeout(900); return box.evaluate((id) => document.querySelector(`[data-box-tab="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, id) }
+  const tasksTab = await tab('Control+2', 'today')
+  const boxTasks = await box.evaluate(() => [...document.querySelectorAll('[data-box-tab="today"] [data-task-row][data-id], [data-box-tab="today"] [data-id]')].map((one) => one.getAttribute('data-id')))
+  // The sticky strikes through what was done today and counts the late ones on a line of their own; the panel's Tasks
+  // lists what is still to do, late ones too. So: every open task on the sticky is in the panel, and the panel's others
+  // are the late ones.
+  const allTasks = await today()
+  const of = (id) => allTasks.find((one) => one.id === id)
+  const day = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+  const late = (task) => !!task?.dueAt && task.dueAt.slice(0, 10) < day
+  const openOnSticky = stickyRows.filter((id) => of(id)?.status === 'open')
+  const notInBox = openOnSticky.filter((id) => !boxTasks.includes(id))
+  const extra = boxTasks.filter((id) => !stickyRows.includes(id) && !late(of(id)))
+  const lateLine = await sticky?.evaluate(() => document.querySelector('[data-sticky-late]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+  check("quick capture ⌃2 Tasks: every open task on Today's sticky, and besides them only the late ones the sticky counts apart", tasksTab !== null && openOnSticky.length > 0 && !notInBox.length && !extra.length,
+    JSON.stringify({ sticky: stickyRows.length, open: openOnSticky.length, box: boxTasks.length, lateLine, notInBox: notInBox.map((id) => of(id)?.title), extra: extra.map((id) => `${of(id)?.title} ${of(id)?.dueAt}`) }))
+  await shot(box, 'box-tasks')
+  const reviewTab = await tab('Control+3', 'review')
+  check('…⌃3 Review: says what is due, or that nothing is', !!reviewTab && reviewTab.length > 8, reviewTab?.slice(0, 120))
+  await shot(box, 'box-review')
+  await tab('Control+1', 'inbox')
+
+  // ── A picture caught, stuck on the desk, looked at in Quick Look ──
+  const editor = box.locator('.tiptap.ProseMirror.haligtree-editor').first()
+  await editor.click(); await box.waitForTimeout(300)
+  await box.keyboard.type('Bronze leaves for the cover', { delay: 20 })
+  await box.keyboard.press('Enter')
+  // A picture copied in another app, pasted as ⌘V pastes it (qa/pasteboard.mjs: never the Mac's clipboard).
+  await paste(box, { paths: [fileURLToPath(new URL('../resources/icon-bronze.png', import.meta.url))] })
+  await box.waitForTimeout(1500)
+  await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1500)
+  const caught = await until(async () => (await h.evaluate(() => window.api.captures.list())).some((one) => (one.label ?? '').startsWith('Bronze leaves')), 6000)
+  const made = (await h.evaluate(() => window.api.captures.list())).find((one) => (one.label ?? '').startsWith('Bronze leaves'))
+  check('a picture pasted into quick capture under a line, ⌘↵: caught', caught && !!made)
+  // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
+  await boxUp(); await box.waitForTimeout(900)
+  const recentTab = await tab('Control+5', 'recent')
+  check('…⌃5 Recent: the capture just made, at the top', !!recentTab && recentTab.slice(0, 160).includes('Bronze leaves'), recentTab?.slice(0, 160))
+  await shot(box, 'box-recent')
+  await tab('Control+1', 'inbox')
+  await boxAway()
+  await mainUp()
+  await h.evaluate(() => document.activeElement?.blur?.())
+  for (const key of ['g', 'i']) (await h.keyboard.press(key), await wait(80))
+  await wait(1200)
+  await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)
+  await h.getByRole('menuitem', { name: /Stick on the desktop/ }).first().click(); await wait(500)
+  const noteSticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('id') === made?.id)
+  await noteSticky?.waitForSelector('img', { timeout: 8000 }).catch(() => {})
+  const pictured = noteSticky ? await noteSticky.evaluate(() => [...document.querySelectorAll('img')].some((one) => one.naturalWidth > 0 && one.getBoundingClientRect().width > 20)) : false
+  check('its row\'s "Stick on the desktop": a sticky holding the note and its picture', !!noteSticky && pictured && /Bronze leaves/.test(await noteSticky.evaluate(() => document.body.innerText)))
+  await shot(noteSticky ?? h, 'note-sticky')
+  if (noteSticky) {
+    await noteSticky.locator('img').first().click(); await wait(1200)
+    const look = await windowOf((url) => url.searchParams.get('view') === 'look')
+    await look?.waitForSelector('img', { timeout: 6000 }).catch(() => {})
+    const lookShown = (await visible({ view: 'look' })) > 0
+    const big = look ? await look.evaluate(() => { const img = document.querySelector('img'); return img ? Math.round(img.getBoundingClientRect().width) : 0 }) : 0
+    check('…a click on the picture opens Quick Look, the picture larger than on the sticky', lookShown && big > 100, `width ${big}`)
+    await shot(look ?? h, 'quick-look')
+    await look?.keyboard.press('Escape'); await wait(1200)
+    const away = (await visible({ view: 'look' })) === 0
+    const back = await noteSticky.evaluate(() => getComputedStyle(document.querySelector('img')).visibility !== 'hidden')
+    check('…Esc puts Quick Look away, and the sticky shows its picture again', away && back, JSON.stringify({ away, back }))
+    await noteSticky.locator('[data-sticky-close]').first().click({ force: true }); await wait(1500)
+    check('…the sticky\'s X takes it off the desk', (await visible({ view: 'sticky', id: made?.id })) === 0)
+  }
+
+  // ── Today's sticky: a tick, the menu window, the desk pill ──
+  if (sticky && stickyRows.length) {
+    const id = stickyRows[0]
+    const status = async () => (await today()).find((one) => one.id === id)?.status
+    await sticky.locator(`[data-sticky-row="${id}"] [data-task-tick]`).first().click(); await wait(1500)
+    const ticked = await until(async () => (await status()) === 'done', 4000)
+    check("Today's sticky: a tick marks the task done in the book", ticked, await status())
+    await sticky.locator(`[data-sticky-row="${id}"] [data-task-tick]`).first().click({ force: true }).catch(() => {})
+    const reopened = await until(async () => (await status()) === 'open', 4000)
+    check('…another tick on it undoes it', reopened, await status())
+    // Put back for what follows if the tick did not (never before the check above: that would hide the fault).
+    if (!reopened) await h.evaluate((one) => window.api.haligtree('task:undone', one), id).catch(() => {})
+
+    await sticky.waitForSelector(`[data-sticky-row="${id}"] [data-task-title]`, { timeout: 6000 }).catch(() => {})
+    await sticky.locator(`[data-sticky-row="${id}"] [data-task-title]`).first().click({ button: 'right' }); await wait(1200)
+    const menu = await windowOf((url) => url.searchParams.get('view') === 'menu')
+    const items = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
+    const heads = menu ? await menu.evaluate(() => [...document.querySelectorAll('[data-slot="context-menu-label"]')].map((one) => one.textContent.trim())) : []
+    // Its groups named as in the main window's task menu (When, Do, Elsewhere), and no blank line among them.
+    check("…a right-click on a task opens the stickies' menu window, with the task's lines in named groups", (await visible({ view: 'menu' })) > 0 && items.some((one) => /Mark it done/.test(one)) && !items.some((one) => !one) && heads.includes('When') && heads.includes('Do'), `${heads.join(', ')} :: ${items.slice(0, 6).join(' | ')}`)
+    await shot(menu ?? h, 'sticky-menu')
+    if (menu) await menu.getByRole('menuitem', { name: /Mark it done/ }).first().click()
+    const viaMenu = await until(async () => (await status()) === 'done', 4000)
+    check('…its "Mark it done" does so', viaMenu, await status())
+    // Put back as it was, after the check (a put-back, never setup): its tick again, else the book's own door.
+    if (viaMenu) await sticky.locator(`[data-sticky-row="${id}"] [data-task-tick]`).first().click({ force: true, timeout: 3000 }).catch(() => {})
+    if (!(await until(async () => (await status()) === 'open', 2500))) await h.evaluate((one) => window.api.haligtree('task:undone', one), id).catch(() => {})
+    await until(async () => (await status()) === 'open', 3000)
+
+    // The card's own menu: a right-click on its head (the window's context menu, drawn in the menu window).
+    await sticky.bringToFront().catch(() => {})
+    // Off the tick first, as a hand leaves it: its tip ("Not done after all") sits over the card's head.
+    await sticky.mouse.move(200, 560); await wait(700)
+    const head = sticky.locator('[class*="group/head"] p').first()
+    await head.click({ button: 'right' }).catch(() => {}); await wait(1200)
+    const cardItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
+    check('…a right-click on the card offers "Fold every card into its pill"', cardItems.some((one) => /Fold every card/.test(one)), cardItems.slice(0, 8).join(' | '))
+    if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
+    await wait(1800)
+    // The tab is too narrow for a number: its count is in its ring and its name (desk-pill.tsx), as a screen reader says it.
+    const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
+    const open = (await today()).filter((one) => one.status === 'open' && stickyRows.includes(one.id)).length
+    check("…folded: the desk pill, saying Today's count", !!pill && pill.includes(String(open)), JSON.stringify({ pill, open }))
+    await shot(sticky, 'desk-pill')
+    await sticky.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
+    const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
+    if (menu && pillItems.some((one) => /Open the cards it folded/.test(one))) await menu.getByRole('menuitem', { name: /Open the cards it folded/ }).first().click()
+    await wait(1800)
+    check('…the pill\'s menu "Open the cards it folded": the card again, its rows in it', pillItems.some((one) => /Open the cards it folded/.test(one)) && (await shown(sticky, '[data-sticky-row]')), pillItems.slice(0, 8).join(' | '))
+  }
+
+  // ── The goals together on one sticky ──
+  await command('Stick all goals')
+  await h.keyboard.press('Enter'); await wait(2000)
+  const goalsSticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('type') === 'goals')
+  await goalsSticky?.waitForSelector('[data-goals-sticky]', { timeout: 6000 }).catch(() => {})
+  // Every goal still going: one made or put on ice is closed, and a closed goal is no longer stuck up.
+  const goals = (await v('items', 'goal')).filter((one) => !one.closedAt && !one.archivedAt && !one.discardedAt && !one.private)
+  const listed = goalsSticky ? await goalsSticky.evaluate(() => document.body.innerText) : ''
+  const missing = goals.filter((one) => !listed.includes((one.title ?? '').slice(0, 18)))
+  check('⌘K "Stick all goals": the goals sticky lists every goal still going', !!goalsSticky && goals.length > 0 && missing.length === 0, JSON.stringify({ goals: goals.length, missing: missing.map((one) => one.title).slice(0, 4) }))
+  await shot(goalsSticky ?? h, 'goals-sticky')
+  if (goalsSticky) {
+    await goalsSticky.locator('[data-sticky-close]').first().click({ force: true }).catch(() => {}); await wait(1500)
+    check('…its X takes it down', (await visible({ view: 'sticky', type: 'goals' })) === 0)
+  }
+
+  // ── A drawing, in a window of its own ──
+  await boxUp(); await box.waitForTimeout(900)
+  await editor.click(); await box.waitForTimeout(300)
+  await box.keyboard.type('Leaf study', { delay: 20 }); await box.keyboard.press('Enter')
+  await box.keyboard.type('/drawing', { delay: 40 }); await box.waitForTimeout(500)
+  await box.keyboard.press('Enter'); await box.waitForTimeout(1500)
+  const frame = box.locator('.tiptap-excalidraw-frame').first()
+  check('"/drawing" in quick capture: a drawing block', (await frame.count()) > 0)
+  await frame.hover().catch(() => {}); await box.waitForTimeout(300)
+  await box.locator('[aria-label="Open in full screen"], [aria-label="Open in its own window"]').first().click({ force: true }).catch(() => {})
+  const drawing = await windowOf((url) => url.searchParams.has('drawing'))
+  await drawing?.waitForSelector('.excalidraw canvas', { timeout: 15000 }).catch(() => {})
+  check('…"Open in full screen": the drawing window, its canvas ready', !!drawing && (await drawing.locator('.excalidraw canvas').count()) > 0)
+  if (drawing) {
+    // The toolbar's "Box", as a first-timer picks it (R does the same for someone who knows).
+    await drawing.locator('[role="toolbar"][aria-label="Tools"] [aria-label="Box"]').first().click(); await wait(300)
+    const area = await drawing.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    await drawing.mouse.move(area.w * 0.35, area.h * 0.4); await drawing.mouse.down()
+    await drawing.mouse.move(area.w * 0.55, area.h * 0.6, { steps: 8 }); await drawing.mouse.up()
+    await wait(1500)
+    await shot(drawing, 'drawing-window')
+    // The window's red button, as a person closes it (the window's frame is the Mac's, not the page's).
+    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('drawing='))?.close())
+    await wait(1500)
+    const kept = await box.evaluate(() => {
+      const ed = document.querySelector('.tiptap.ProseMirror.haligtree-editor')?.editor
+      let elements = 0
+      ed?.state.doc.descendants((node) => { if (node.type.name === 'excalidraw') elements += (node.attrs.scene?.elements ?? []).filter((one) => !one.isDeleted).length })
+      return elements
+    })
+    check('…a rectangle drawn there, the window closed: the note\'s block holds it', kept > 0, `${kept} shapes`)
+  }
+  // Kept, as a person keeps a capture: ⌘↵.
+  await box.keyboard.press('Meta+Enter').catch(() => {}); await box.waitForTimeout(900)
+  await boxAway()
+
+  // ── The gallery wall, and a word looked up ──
+  await command('Gallery wall')
+  await h.keyboard.press('Enter'); await wait(2500)
+  const wall = await h.evaluate(() => ({ open: !!document.querySelector('[data-gallery-wall]'), frames: document.querySelectorAll('[data-gallery-frame]').length, empty: document.querySelector('[data-gallery-empty]')?.textContent?.trim() ?? '' }))
+  check('⌘K "Gallery wall": the book\'s pictures hung in frames', wall.open && wall.frames > 0, JSON.stringify(wall))
+  await h.keyboard.press('Escape'); await wait(900)
+  check('…Esc takes the wall down', !(await shown(h, '[data-gallery-wall]')))
+  await command('define serendipity')
+  await h.keyboard.press('Enter')
+  await until(() => shown(h, '[data-wordnet] [data-sense]'), 6000)
+  const senses = await h.evaluate(() => ({ senses: document.querySelectorAll('[data-wordnet] [data-sense]').length, said: document.querySelector('[data-wordnet]')?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 140) ?? '' }))
+  check('⌘K "define serendipity": the WordNet sheet with its senses', senses.senses > 0 && /serendipity/i.test(senses.said), JSON.stringify(senses))
+  await h.keyboard.press('Escape'); await wait(700)
+  check('…Esc puts it away', !(await shown(h, '[data-wordnet]')))
+
+  check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
+} catch (error) {
+  check('the walk ran to the end', false, String(error?.stack ?? error).slice(0, 500))
+} finally {
+  await close()
+}
+done()
