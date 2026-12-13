@@ -5252,7 +5252,10 @@ export function registerHaligtree(): void {
     const reviews = reviewsADay(deck, rate, Number(newPerDay) || 0)
     const usual = rate === 0.9 ? reviews : reviewsADay(deck, 0.9, Number(newPerDay) || 0)
     const ms = (db.prepare('select avg(min(ms, 60000)) as ms from (select ms from review_log where ms is not null order by reviewed_at desc limit 200)').get() as { ms: number | null }).ms
-    return { reviews: Math.round(reviews), minutes: minutesFor(Math.round(reviews), ms), usual: Math.round(usual) }
+    // The month's reviews whole, and the minutes a day unrounded up: a few cards due over a month read "About 1 minute a
+    // day, 0 reviews" (a day's share rounded down, its minutes up to one) while cards were due that day.
+    const each = ms && ms > 3000 && ms < 300000 ? ms : 30000
+    return { reviews: Math.round(reviews), month: Math.round(reviews * 30), minutes: Math.round((reviews * each) / 60000), usual: Math.round(usual) }
   })
   // How many reviews fall on each of the days ahead, today with what is
   // late, so a week of tasks can be planned around the reviewing.

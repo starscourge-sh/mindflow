@@ -47,6 +47,7 @@ import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sourc
 import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
 import { openPdf } from '@/components/pdf/pdf-reader'
+import { GHOST } from './ghost'
 import { quoted } from '../../../../main/clip'
 import { clock, momentIn, pageKey, readable } from '../../../../main/page-address'
 
@@ -337,7 +338,7 @@ function Fact({ value, placeholder, label, onSave }: { value: string; placeholde
         if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = value, event.currentTarget.blur())
       }}
       onBlur={(event) => event.target.value.trim() !== value && onSave(event.target.value.trim())}
-      className="min-w-[2ch] rounded-md bg-transparent px-1 py-0.5 text-body text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent" />
+      className={`min-w-[2ch] rounded-md bg-transparent px-1 py-0.5 text-body text-foreground outline-none [field-sizing:content] hover:bg-accent focus:bg-accent ${GHOST}`} />
   )
 }
 

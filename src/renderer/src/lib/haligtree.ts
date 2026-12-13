@@ -548,7 +548,7 @@ export const haligtree = {
   /** Each tag whose answers are read aloud, and its language. */
   tagSpeak: () => call<Record<string, string>>('tag:speak'),
   /** What a review setting costs over the next 30 days of your own cards: reviews and minutes a day, and the reviews a day at 90%. */
-  reviewCost: (newPerDay: number, retention: number) => call<{ reviews: number; minutes: number; usual: number }>('review:cost', newPerDay, retention),
+  reviewCost: (newPerDay: number, retention: number) => call<{ reviews: number; month: number; minutes: number; usual: number }>('review:cost', newPerDay, retention),
   tagStudy: () => call<{ sides: Record<string, [string, string]>; timer: Record<string, number>; place: Record<string, number>; typed: Record<string, 'exact' | 'meaning'>; newPerDay: Record<string, number>; retention: Record<string, number> }>('tag:study'),
   exams: () => call<Exam[]>('exams'),
   history: (id: string) => call<{ reviews: { at: string; grade: number; ms?: number | null }[]; dueAt: string | null }>('review:history', id),

@@ -1419,8 +1419,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       ]
     : []
   // The list shrinking, seen: what was done today beside what is still to go (the owner, 30 Nov: "I'm losing the
-  // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither.
-  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || project ? found(task) : homeOf(task) === home)).length
+  // satisfaction of seeing the list of tasks shorten"). Maybe is counted in neither. Today counts the day's whole, as All
+  // does: Today said "1 done today" beside All's "8 done today", one day told two ways (the reader of 13 Dec's sheets).
+  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || mode === 'today' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
   const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
   const groups: [string, Task[], string?][] = [...(

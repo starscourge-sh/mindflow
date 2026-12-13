@@ -2180,7 +2180,8 @@ export function Home(): React.JSX.Element {
     }
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
-      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
+      // An empty Writing page is "Untitled" here as in the sidebar's Writing: its tab said "New note" beside it (13 Dec sheets).
+      return { type: item.tier, id: item.id, name: { title: item.title || (item.tier === 'article' ? 'Untitled' : 'New note'), icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: item.tier === 'article' ? 'Writing' : kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }

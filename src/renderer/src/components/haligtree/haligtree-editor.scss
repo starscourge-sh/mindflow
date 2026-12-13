@@ -1149,8 +1149,10 @@
   text-overflow: ellipsis;
   & > b { margin-left: 0.25em; font-weight: 500; color: var(--foreground); }
 }
+// `inherit`, never `visible`: a note still reading in is hidden whole (page-swap.tsx), and `visible` broke through it,
+// so the next note's "On this page · 176 min left" stood over the Journal's banner while the note was opening.
 .tiptap-toc.mf-rail:is(:hover, [data-open], [data-wide]) {
-  & .mf-rail-head, & .mf-rail-foot { visibility: visible; max-width: none; }
+  & .mf-rail-head, & .mf-rail-foot { visibility: inherit; max-width: none; }
 }
 // With room beside the note, it stands open there as the original does: no card, the words in that space. It covers
 // nothing there, so it takes the note's whole height less 1rem at each end, not the floating card's 60vh: at 60vh a

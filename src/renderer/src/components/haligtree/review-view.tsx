@@ -1021,7 +1021,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         )}
       </motion.div>
       </AnimatePresence>
-      {at === 0 && !round && !shown && <StrugglingShelf />}
+      {/* Struggling is shown where the cards end (Finished, above), never under a card being studied: it stood under the
+          first card of every session, a second thing to do while the first was in hand. */}
       </div>
     </Page>
   )
@@ -1100,7 +1101,8 @@ function Through({ at, total, minutes, fresh }: { at: number; total: number; /**
       <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <span className="font-semibold text-foreground"><Rolling text={`${num(at + 1)} of ${num(total)}`} by="word" /></span>
         {/* What today brings that you have not met: its new cards, out of the daily limit (Settings and each deck's own). */}
-        {fresh !== undefined && <><span aria-hidden>·</span><span data-new-today={fresh} className="text-(--mf-muted-strong)">{fresh ? `${num(fresh)} new today` : 'no new cards today'}</span></>}
+        {/* None new says nothing: "no new cards today" stood beside "Learn 1 not studied yet" (the reader of 13 Dec's sheets). */}
+        {!!fresh && <><span aria-hidden>·</span><span data-new-today={fresh} className="text-(--mf-muted-strong)">{num(fresh)} new today</span></>}
         {minutes !== undefined && <><span aria-hidden>·</span><span data-minutes-left className="text-(--mf-muted-strong)">about {num(minutes)} {minutes === 1 ? 'minute' : 'minutes'} left</span></>}
       </span>
     </div>

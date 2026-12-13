@@ -795,9 +795,10 @@ export function PropInput({ icon: Icon, value, placeholder, onSave, suffix, type
         aria-label={ghost ? placeholder : undefined}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
         onBlur={(event) => onSave(event.target.value.trim())}
-        className={cn('min-w-0 flex-1 bg-transparent text-control text-foreground tabular-nums outline-none placeholder:text-muted-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none', ghost && GHOST)}
+        className={cn('peer min-w-0 flex-1 bg-transparent text-control text-foreground tabular-nums outline-none placeholder:text-muted-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none', ghost && GHOST)}
       />
-      {suffix && <span className="shrink-0 text-meta">{suffix}</span>}
+      {/* Faint and slanted with the example while the field is empty: "Estimate: 45 minutes" read as a set estimate. */}
+      {suffix && <span className="shrink-0 text-meta peer-placeholder-shown:text-muted-foreground peer-placeholder-shown:italic">{suffix}</span>}
     </label>
   )
   return does && !value ? <Tip label={does}>{field}</Tip> : field

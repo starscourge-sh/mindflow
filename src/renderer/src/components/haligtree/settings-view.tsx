@@ -364,7 +364,7 @@ function PermissionsGroup(): React.JSX.Element {
  * The newest answer wins, so a fast drag never shows an older one last.
  */
 export function ReviewCost({ newPerDay, retention, compare = false }: { newPerDay: number; retention: number; compare?: boolean }): React.JSX.Element | null {
-  const [cost, setCost] = useState<{ reviews: number; minutes: number; usual: number } | null>(null)
+  const [cost, setCost] = useState<{ reviews: number; month: number; minutes: number; usual: number } | null>(null)
   const asked = useRef(0)
   useEffect(() => {
     const ask = ++asked.current
@@ -375,7 +375,7 @@ export function ReviewCost({ newPerDay, retention, compare = false }: { newPerDa
   const times = cost.usual ? cost.reviews / cost.usual : 1
   return (
     <p data-review-cost data-reviews={cost.reviews} data-minutes={cost.minutes} data-times={compare && percent !== 90 ? times.toFixed(1) : undefined} className="mt-2 text-body text-foreground/90 tabular-nums">
-      About <Rolling text={`${plural(cost.minutes, 'minute')}`} /> a day, <Rolling text={`${plural(cost.reviews, 'review')}`} />, over the next month
+      About <Rolling text={`${plural(cost.month, 'review')}`} /> over the next month, <Rolling text={cost.minutes ? `about ${plural(cost.minutes, 'minute')}` : 'under a minute'} /> a day
       {compare && percent !== 90 && cost.usual > 0 && <>. {percent}%: about <Rolling text={`${times.toFixed(1)}×`} /> the reviews of 90%</>}
     </p>
   )

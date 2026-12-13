@@ -144,7 +144,13 @@ try {
   if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
   // Back on All, where the walk above left off: its tasks on hold, opened: dates in quiet ink, never a red "Late". At
   // the foot of the list, scrolled to.
+  // What was done today is one number on every tab that says it: Today said "1 done today" beside All's "8 done today".
+  const doneSaid = () => h.evaluate(() => document.querySelector('[data-page] header')?.textContent?.match(/(\d+) done today/)?.[1] ?? null)
+  await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+  const doneOnToday = await doneSaid()
   await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
+  const doneOnAll = await doneSaid()
+  check('"done today" is the same number on Today and on All', doneOnAll !== null && doneOnToday === doneOnAll, JSON.stringify({ doneOnToday, doneOnAll }))
   await h.mouse.move(700, 500); for (let n = 0; n < 12; n++) await h.mouse.wheel(0, 800); await h.waitForTimeout(600)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)
   const ink = await h.evaluate(() => { const meta = document.querySelector('[data-set-aside] [data-task-meta] span'); const quiet = document.createElement('span'); quiet.className = 'text-muted-foreground'; document.body.append(quiet); const want = getComputedStyle(quiet).color; quiet.remove(); return { got: meta && getComputedStyle(meta).color, want } })

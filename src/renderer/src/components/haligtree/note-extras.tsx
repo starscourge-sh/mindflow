@@ -964,7 +964,7 @@ export function WritingSpent({ id, took = 0, fallback = null }: { id: string; /*
   if (!spent || spent.seconds < 60) return <>{fallback}</>
   return (
     <Prop icon={PenLine}>
-      <span data-writing-spent className="min-w-0"><span className="mr-1.5 text-muted-foreground">Writing</span>About {howLong(seconds / 60)}, {plural(spent.words, 'word', 'words')}{spent.days > 1 ? ` over ${num(spent.days)} days` : ''}</span>
+      <span data-writing-spent className="min-w-0"><span className="mr-1.5 text-muted-foreground">Writing</span>About {howLong(seconds / 60)}, {plural(spent.words, 'word', 'words')} typed{spent.days > 1 ? ` over ${num(spent.days)} days` : ''}</span>
     </Prop>
   )
 }
