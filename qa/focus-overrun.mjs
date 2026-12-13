@@ -68,9 +68,13 @@ const dayLine = () => h.evaluate(() => {
   const rows = [...line.querySelectorAll(':scope > ul > li')]
   const now = rows.findIndex((one) => one.hasAttribute('data-now-line'))
   const blocks = rows.map((one, at) => ({ at, id: one.getAttribute('data-line-session') })).filter((one) => one.id)
+  // The Now line says its own time ("Now, 14:35"): the clock's minute, not the one the page last heard.
+  const said = rows[now]?.getAttribute('aria-label') ?? ''
   return {
     blocks: blocks.length,
     nowBelow: blocks.length > 0 && blocks.every((one) => one.at < now),
+    nowSaid: said,
+    nowTrue: Number(said.match(/:(\d\d)/)?.[1]) === new Date().getMinutes(),
     when: [...line.querySelectorAll('[data-session-when]')].map((one) => one.textContent.trim()),
     drafts: [...line.querySelectorAll('[data-over-draft]')].map((one) => one.textContent.trim())
   }
@@ -127,8 +131,8 @@ try {
   // open all along, keeps up: Now is under the session within seconds of the clock moving, and the block says it ran
   // past its time, never “14:10 to 14:11 · Now” at 14:35.
   await forward(25 * MIN)
-  const fresh = await until(async () => (await dayLine())?.nowBelow, 24)
-  check('the Journal’s Now line is below the session within 6 s of the clock moving', fresh, JSON.stringify(await dayLine()))
+  const fresh = await until(async () => { const seen = await dayLine(); return seen?.nowBelow && seen.nowTrue }, 24)
+  check('the Journal’s Now line moves to the clock’s minute, below the session, within 6 s of the clock moving', fresh, JSON.stringify(await dayLine()))
   const running = (await dayLine())?.when.at(-1) ?? ''
   check('the running session says it ran past its time, not “Now”', /Still going, 2\d min past its time$/.test(running), running)
   await until(() => pill.evaluate(() => !!document.querySelector('[data-timeup]')))
