@@ -166,8 +166,18 @@ const read = () => h.evaluate(() => {
   const seenN = Number(/(\d+) of the pictures/.exec(text)?.[1] ?? 0)
   const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more on the film/.exec(text)?.[1] ?? 0)
   const seenShort = seenN && document.querySelector('[data-wrap-print-names]') && seenListed !== seenN ? `${seenN} said, ${seenListed} listed` : null
+  // A film label never splits a word over two lines ("ANNUNCIATIO / N", 13 Dec): each word sits on one line box.
+  const split = []
+  for (const label of document.querySelectorAll('[data-series-label] > span:last-child')) {
+    const node = label.firstChild; if (!node || node.nodeType !== 3) continue
+    for (const m of node.data.matchAll(/\S+/g)) {
+      const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length)
+      const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)))
+      if (tops.size > 1) split.push(m[0])
+    }
+  }
   const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
-  return { paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 const openFrom = async (period) => {
@@ -229,7 +239,7 @@ try {
     if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
     await h.keyboard.press('p'); await wait(300)
     const seen = []
-    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = []
+    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
     // Each page read as it stands, then a picture of it.
@@ -268,6 +278,7 @@ try {
       tiny.push(...page.tiny.slice(0, 3).map((one) => `${kind}: ${one}`))
       counted.push(...page.aiCounts.map((n) => `${kind}: Hal AI says ${n}`))
       if (page.seenShort) seenShort.push(page.seenShort)
+      split.push(...page.split.map((w) => `${kind}: ${w}`))
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (kind === 'letter') letter = page.text
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
@@ -297,6 +308,7 @@ try {
     check(`${period}: no words smaller than the page's labels (reading-sheets kind 19)`, !tiny.length, JSON.stringify(tiny.slice(0, 8)))
     check(`${period}: Hal AI's read gives no count the page does not`, !counted.length, JSON.stringify(counted))
     check(`${period}: the Seen page lists as many pictures as it says`, !seenShort.length, JSON.stringify(seenShort))
+    check(`${period}: no film label splits a word over two lines`, !split.length, JSON.stringify(split.slice(0, 6)))
     check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
     check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
     check(`${period}: the contents name every page whole, none cut with "…"`, !cut.length, JSON.stringify(cut))

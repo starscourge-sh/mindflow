@@ -773,11 +773,12 @@ export function PaperLabel({ n, name, up = true, at, corner = 'bottom-right', cl
   const rest = { x: '0%', rotate: right ? -5 : 4, opacity: 1 }
   const place = corner === 'bottom-right' ? 'right-[5%] bottom-[7%]' : corner === 'top-right' ? 'right-[5%] top-[8%]' : 'left-[5%] top-[8%]'
   return (
-    <motion.span aria-hidden data-series-label={n} className={`pointer-events-none absolute block max-w-[64%] px-[0.5em] pt-[0.36em] pb-[0.32em] ${place} ${className}`}
+    <motion.span aria-hidden data-series-label={n} className={`pointer-events-none absolute block max-w-[86%] px-[0.5em] pt-[0.36em] pb-[0.32em] ${place} ${className}`}
       style={{ background: '#fbfaf6', color: '#141210', boxShadow: '0 0.12em 0.2em rgb(0 0 0 / 0.25), 0 0.5em 1em -0.3em rgb(0 0 0 / 0.45)', transformOrigin: right ? '100% 100%' : '0% 0%' }}
       initial={calm ? false : away} animate={up || calm ? rest : away} transition={{ duration: 0.6, ease: EASE, delay: up ? at ?? 0 : 0 }}>
       <span className="block tabular-nums" style={{ fontFamily: HEAVY, fontSize: '0.86em', lineHeight: 1 }}>{n}.</span>
-      <span className="mt-[0.15em] line-clamp-2 block uppercase" style={{ fontFamily: HEAVY, fontSize: '0.62em', lineHeight: 1.08, letterSpacing: '0.03em' }}>{name}</span>
+      {/* A word is never split ("ANNUNCIATIO / N", 13 Dec): the label widens to its longest word, up to the frame. */}
+      <span className="mt-[0.15em] line-clamp-2 block uppercase [overflow-wrap:normal] [word-break:normal]" style={{ fontFamily: HEAVY, fontSize: '0.62em', lineHeight: 1.08, letterSpacing: '0.03em' }}>{name}</span>
     </motion.span>
   )
 }
