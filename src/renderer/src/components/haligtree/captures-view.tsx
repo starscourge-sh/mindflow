@@ -41,7 +41,7 @@ import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './late-tasks'
 import { actsOn } from '@/lib/one-or-many'
-import { moveToBin, useCameBack } from '@/lib/to-bin'
+import { lastBinned, moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
@@ -796,7 +796,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           const said = emptyFor(kinds, taskState, other, madeHidden)
           // Emptied into the Bin, it says so with its Undo as it does with "Show dealt with too" off: the same emptied
           // Inbox said a bare "Nothing else here" with it on and "Nothing waiting" with it off (13 Dec, read in a test's frames).
-          if (title === 'Inbox' && binnedAll?.how === 'binned') return <Rest seed="inbox"><InboxBinned left={binnedAll.left} /></Rest>
+          // A row can leave without its own status saying "discarded" here (a task's row is the task, not a capture of
+          // `all`): the move to the Bin that took every one of them says it as well.
+          const took = lastBinned()
+          if (title === 'Inbox' && binnedAll && (binnedAll.how === 'binned' || (!!took && binnedAll.left.every((id) => took.ids.includes(id))))) return <Rest seed="inbox"><InboxBinned left={binnedAll.left} /></Rest>
           return <Rest seed="inbox"><Empty title={said.title}>{said.body}</Empty></Rest>
         })()) : kept.length ? (
           <Empty found title="Nothing matches">
