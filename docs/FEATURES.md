@@ -191,10 +191,10 @@ Days add up to weeks, months and seasons.
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
 | Your year in seasons `year` | Name each month’s season of life on its page, and see the year as the story it was. | Name a month’s season on its page, and it shows here. |  |  | wired |
-| Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page, and it goes in the summary only when you say. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
+| Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | Your Mac’s calendar `maccalendar` | Your calendar’s events in Today and the week, read only, once macOS has asked you. | In Settings, turn on “Your Mac's calendar”. |  |  | wired |
 | Evening at sunset `sun` | Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location. | In Settings, turn on “Evening at sunset”. |  |  | wired |
-| A weekly digest `digest` | On Sundays, your week’s digest arrives on Home: what you caught, kept, reviewed and finished, and a few pages on the week. | On by default; turn it off here. |  |  | wired |
+| A weekly digest `digest` | On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you caught, kept, reviewed and finished, and a few pages on the week. | On by default; turn it off here. |  |  | wired |
 
 ### Windows and your Mac (11)
 

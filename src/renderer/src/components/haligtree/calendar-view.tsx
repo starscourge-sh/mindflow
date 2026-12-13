@@ -50,6 +50,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { splitTags } from '@/lib/haligtree'
 import { quoted } from '../../../../main/clip'
 import { goalChips, goalDays, studyChips, useStudy, type StudyDay } from './study-days'
+import { WeekLine, useWeekLines } from './week-line'
 import '@/lib/carry-cursor'
 
 type Mode = 'day' | 'week' | 'month'
@@ -480,6 +481,11 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const shownTaskBars = putAt ? taskBars.map((one) => (one.key !== putAt.key ? one : { ...one, start: putAt.start, end: putAt.end })) : taskBars
   useEffect(() => void (placed && ![...allEvents, ...taskBars].some((one) => one.key === placed.key && (one.start !== placed.start || one.end !== placed.end)) && setPlaced(null)))
   const barsSaid = shownTaskBars.map((one) => `${one.key}|${one.title}|${one.start}|${one.end}|${one.task.priority}|${running(one.task)}`).join('\n')
+  // Each week's line of its summary (week-line.tsx): the month's weeks, and the one before it the run shows above them; the week's own.
+  const lineFrom = mode === 'month' ? anchor.startOf('month').startOf('week').subtract(1, 'week') : anchor.startOf('week')
+  const weekLines = useWeekLines(Array.from({ length: mode === 'month' ? 8 : 1 }, (_, at) => dayKey(lineFrom.add(at, 'week'))))
+  const linesSaid = [...weekLines].map(([monday, one]) => `${monday}|${one.kept}|${one.text}`).join('\n')
+  const openWeek = (monday: string): void => onOpen?.('week', monday)
   // Its days drawn as a bar, a running task is not drawn again as a line on its first day.
   const dayTasks = taskBars.length ? shownTasks.filter((task) => !taskBars.some((one) => one.task.id === task.id)) : shownTasks
   const dayPictures = useDayPictures()
@@ -916,6 +922,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             {tight && lateMenu}
             <span data-unfaded className="min-w-0 truncate"><span className="@[48rem]/head:hidden">{passing((month) => weeksSaid(month, true), said(true))}</span><span className="hidden @[48rem]/head:inline">{passing((month) => weeksSaid(month, false), subtitle)}</span></span>
             {!narrow && mode !== 'month' && <span className="hidden min-w-0 items-center gap-1 @[66rem]/head:inline-flex"><PlannedTotal lead tasks={tasks} from={dayKey(first)} to={dayKey(last)} span={mode === 'day' ? (first.isSame(dayjs(), 'day') ? 'today' : 'this day') : current(first) ? 'this week' : 'that week'} /></span>}
+            {/* The week's summary, or Hal AI's read of it, last on the line: it gives way first, cut with "…", whole in its tip. */}
+            {mode === 'week' && !few && weekLines.has(dayKey(first)) && <WeekLine monday={dayKey(first)} said={weekLines.get(dayKey(first))!} onOpen={openWeek} className="h-6 shrink-[9] text-control" />}
           </p>
         </div>
         {/* This view's own: what it shows (⌘K searches it), and a new event. */}
@@ -975,7 +983,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                 <Kept still={!top} of={`${one.mode} ${dayKey(one.anchor)}`}>
                 {one.mode === 'month' ? (
                   <div className="flex min-h-0 flex-1 flex-col p-3">
-                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
+                    <MonthPlan bare month={one.anchor} tasks={dayTasks} onOpen={onOpen} pictures={dayPictures} fresh={freshHere} onPut={isFreshNow} extraSaid={[eventsSaid, barsSaid, linesSaid, freshHere?.join(), study, goalsOn, layers.calendars, top && draftAt ? `${draftAt.day}|${draftAt.until ?? ''}|${draftAt.kind}|${draftColor}` : '']}
                       // A double-click on a day: an event there, all day, written in the popover beside its draft. A task in the month opens in that popover by a click.
                       onSide={setPanel} onTask={openTask} onAddDay={(day) => openAdd({ day, minute: null, length: 0, kind: 'event' })}
                       onPickDay={setPickedDay} dayMenu={(day) => addLines(day, null)}
@@ -987,6 +995,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                       ]}
                       // Events over several days, one bar across them; each piece knows the ends it holds. Then the draft's.
                       bars={[
+                        // The week's summary, its own, or Hal AI's read of it, one line across the week under its dates:
+                        // a lane of its own, so it never covers a day's events.
+                        ...[...weekLines].map(([monday, said]) => ({ key: `week-said:${monday}`, from: monday, to: dayKey(dayjs(monday).add(6, 'day')),
+                          render: () => <WeekLine monday={monday} said={said} onOpen={openWeek} across className="mt-0.5 h-[calc(1.25rem-2px)] w-full text-control" /> })),
                         ...shownEvents.filter(manyDays).map((one) => {
                           const [from, to] = firstLast(one)
                           return { key: one.key, from, to, render: (day: string) => <EventChip one={one} day={day} month calendars={layers.calendars} onOpen={openEvent} onNote={onOpen} onCarry={carryEvent} ends={{ start: day === from, end: sameWeek(day, to) }} /> }
