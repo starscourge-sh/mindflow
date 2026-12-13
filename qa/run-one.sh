@@ -127,5 +127,6 @@ grep '^FAIL' "$log" | cut -c1-300
 if [ "$frames" != given ] && [ -d "$frames/$name" ]; then
   "$root/qa/frame-sheets.sh" "$frames"
   echo "frames: $(ls "$frames/$name" | wc -l | tr -d ' ') pictures, read the sheets: $frames/sheets (how: qa/reading-sheets.md)"
+  [ -s "$frames/$name.seen.txt" ] && echo "seen: $(wc -l < "$frames/$name.seen.txt" | tr -d ' ') things the page plainly shows wrong, for the eye to judge: $frames/$name.seen.txt"
 fi
 exit $code

@@ -23,5 +23,29 @@ duplication"):
    that floats in white space) and too little (no breathing room: things pressed against each other or an edge);
    uneven gaps between siblings that should match; a column whose edge differs from its neighbours'.
 
+Beyond the six, every frame is also held to the app's standing rules (AGENTS.md, DESIGN.md, the playbook):
+
+7. Hierarchy: what matters most is unmissable (never small grey text far from what it is about); the open or current
+   thing stands apart by place and size, not by a small label in a row like the others.
+8. Edges: every part lines up with the page's one column (left edge, width) and with its neighbours.
+9. Words: plain English, no jargon, no em dashes, button names in curly quotes inside a sentence, no other app named in
+   the app's own words, no bland line under a header explaining the page.
+10. Controls: built from the app's own look, never a stock browser control; no rectangular outline or focus ring round a
+    shaped thing; every clickable thing shows the hand.
+11. Lists and menus: nested things drawn as a tree with lines and a fold chevron; writing first, notes before tasks; no
+    menu or submenu of one row; popovers group their rows in labelled islands.
+12. What the app wrote: anything in a note that is not the person's words is set apart (a quiet panel or muted ink,
+    labelled).
+13. Waiting: always the orb with shimmering words, never grey bars; nothing that keeps moving or typing while the person
+    is trying to read or write.
+14. Both looks: a fault in the light look is looked for in the dark one too, and the other way round.
+15. Dead ends and stale things: a page with no way back or on, a count or date that no longer matches what is shown, a
+    notice about something already done.
+
+The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
+frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
+on screen, grey loading bars, the same row twice in a list, a clickable thing without the hand). Each line names its
+first frame. They are leads: look at that frame, judge it, and report or dismiss each with a reason.
+
 Each finding: the kind, what a person sees in plain words, the sheet and frame, and whether it is new. Nothing is
 "by design" without the owner's own words saying so (docs/product/work-waiting.md, git log).
