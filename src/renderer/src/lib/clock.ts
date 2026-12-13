@@ -25,7 +25,13 @@ export function useMinute(): Date {
       timer = window.setTimeout(() => (setNow(new Date()), next()), 60_000 - (Date.now() % 60_000) + 50)
     }
     next()
-    return () => clearTimeout(timer)
+    // Looked at again every few seconds and whenever the window comes forward, said only when the minute moved: the
+    // timer above counts the Mac's awake time, so after it slept (or its clock changed) the new minute came up to a
+    // minute late, and the Journal's "Now" line sat above what had already happened (13 Dec, read in a test's frames).
+    const look = (): void => setNow((was) => (Math.floor(Date.now() / 60_000) === Math.floor(was.getTime() / 60_000) ? was : new Date()))
+    const often = window.setInterval(look, 5_000)
+    window.addEventListener('focus', look)
+    return () => (clearTimeout(timer), clearInterval(often), window.removeEventListener('focus', look))
   }, [])
   return now
 }

@@ -214,10 +214,17 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
       const frame = String(++n).padStart(4, '0')
       return h.screenshot({ path: `${dir}/${frame}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 })
         // And what the page plainly shows wrong in that frame (qa/page-audit.mjs), each told once with its first frame.
-        .then(() => h.evaluate(audit)).then((found) => { for (const [kind, what] of found) { const key = `${kind}: ${what}`; if (!leads.has(key)) leads.set(key, frame) } })
+        .then(() => h.evaluate(audit)).then((found) => {
+          // Told only when it stays: seen in two frames in a row (2 s apart), so a page caught mid-move, a window still
+          // sizing or a light that follows the pointer is not a lead (1,394 leads on one walk before, 13 Dec).
+          const now = new Set(found.map(([kind, what]) => `${kind}: ${what}`))
+          for (const key of now) if (last.has(key) && !leads.has(key)) leads.set(key, frame)
+          last = now
+        })
         .catch(() => {}).finally(() => (busy = false))
     }
     const leads = new Map()
+    let last = new Set()
     const tell = () => writeFileSync(`${dir}.seen.txt`, [...leads].map(([key, frame]) => `${frame}  ${key}`).sort().join('\n') + (leads.size ? '\n' : ''))
     // One as it opens, one every beat, and the last as it closes: a short run still leaves its first and last.
     void shoot()
