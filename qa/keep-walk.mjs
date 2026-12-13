@@ -11,6 +11,7 @@
 //   Writing › a folder's Notes and Questions tabs · Files › Documents, Audio, Table · an EPUB in the reader ·
 //   "Open anything here".
 //   qa/run-one.sh out-x keep-walk
+import { writeFileSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
@@ -91,52 +92,38 @@ const footClear = async (name) => {
   for (let i = 0; i < 10; i++) { await h.mouse.wheel(0, -2500); await wait(60) }
   await wait(500)
 }
-// A floating switch pressed, read in pictures taken as fast as they come (about every 50 ms) through its glide. Each
-// tab's words are seen when the middle of its box holds both dark and light ink; the dark pill, read along a line near
-// its top (above the words), is never wider than the widest tab (13 Dec: "Answered" and "Looked up" blank under a pill
-// caught between them; then a pill ballooned over two tabs mid-glide).
+// A floating switch pressed, read on every frame the page draws through its glide (measured in the page, so a busy Mac
+// still gives a frame each step; pictures came 1 or 2 per glide under load, 13 Dec). Each tab's words are seen when the
+// pill's light words stay held over their tabs (the light row stands where it stood at rest while the pill moves over
+// it) and the pill is never wider than the widest tab (13 Dec: "Answered" and "Looked up" blank under a pill caught
+// between them; then a pill ballooned over two tabs mid-glide).
 const glideSeen = async (chips, value) => {
-  const tabs = await h.$$eval(`[data-chips="${chips}"] [role="tab"]`, (all) => all.map((one) => { const r = one.getBoundingClientRect(); return { label: one.textContent.trim(), x: r.x, y: r.y, w: r.width, h: r.height } }))
-  const left = Math.min(...tabs.map((t) => t.x)), top = Math.min(...tabs.map((t) => t.y))
-  const clip = { x: left, y: top, width: Math.max(...tabs.map((t) => t.x + t.w)) - left, height: Math.max(...tabs.map((t) => t.h)) }
-  await h.locator(`[data-chips="${chips}"] [data-chip="${value}"]`).first().click()
-  const shots = []
-  for (const end = Date.now() + 700; Date.now() < end;) shots.push((await h.screenshot({ clip })).toString('base64'))
-  if (process.env.QA_SHOTS) {
-    const fs = await import('node:fs')
-    fs.mkdirSync(process.env.QA_SHOTS, { recursive: true })
-    for (const [at, one] of shots.entries()) fs.writeFileSync(`${process.env.QA_SHOTS}/${chips}-${value}-${String(at).padStart(2, '0')}.png`, Buffer.from(one, 'base64'))
-  }
-  const lost = new Set()
-  let widest = 0
-  for (const shot of shots) {
-    const seen = await h.evaluate(async ({ shot, tabs, left, width }) => {
-      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode()
-      const canvas = new OffscreenCanvas(img.width, img.height); const g = canvas.getContext('2d'); g.drawImage(img, 0, 0)
-      const scale = img.width / width
-      const lum = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-      const flat = tabs.filter((t) => {
-        const x = Math.round((t.x - left + t.w * 0.2) * scale), w = Math.max(1, Math.round(t.w * 0.6 * scale)), y = Math.round(t.h * 0.3 * scale), hh = Math.max(1, Math.round(t.h * 0.4 * scale))
-        const d = g.getImageData(x, y, w, hh).data
-        let lo = 255, hi = 0
-        for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, lum(d, i)); hi = Math.max(hi, lum(d, i)) }
-        return hi - lo < 60
-      }).map((t) => t.label)
-      const line = g.getImageData(0, Math.round(img.height * 0.2), img.width, 1).data
-      let first = -1, last = -1
-      for (let i = 0; i < line.length; i += 4) if (lum(line, i) < 90) { if (first < 0) first = i / 4; last = i / 4 }
-      return { flat, pill: first < 0 ? 0 : (last - first + 1) / scale }
-    }, { shot, tabs, left, width: clip.width })
-    for (const one of seen.flat) lost.add(one)
-    widest = Math.max(widest, seen.pill)
-  }
+  const out = await h.evaluate(async ({ chips, value }) => {
+    const bar = document.querySelector(`[data-chips="${chips}"]`)
+    const tabs = [...bar.querySelectorAll('[role="tab"]')]
+    const most = Math.max(...tabs.map((one) => one.getBoundingClientRect().width))
+    const ink = bar.querySelector('[data-chip-ink]'), row = ink?.firstElementChild
+    if (!row) return { frames: 0, slips: 0, widest: 0, most, none: true }
+    const place = () => row.getBoundingClientRect().left - tabs[0].getBoundingClientRect().left
+    const rest = place()
+    bar.querySelector(`[data-chip="${value}"]`).click()
+    let frames = 0, slips = 0, widest = 0
+    const end = performance.now() + 700
+    while (performance.now() < end) {
+      await new Promise((go) => requestAnimationFrame(go))
+      frames++
+      if (Math.abs(place() - rest) > 1.5) slips++
+      widest = Math.max(widest, ink.getBoundingClientRect().width)
+    }
+    return { frames, slips, widest: Math.round(widest), most: Math.round(most) }
+  }, { chips, value })
   await wait(500)
-  return { lost: [...lost], shots: shots.length, widest: Math.round(widest), most: Math.round(Math.max(...tabs.map((t) => t.w))) }
+  return out
 }
 const glideCheck = async (chips, value, label) => {
   const glide = await glideSeen(chips, value)
-  check(`${label}: every tab's words stay seen through the glide, and the pill never grows past one tab`, glide.shots >= 3 && glide.lost.length === 0 && glide.widest <= glide.most + 6,
-    `${glide.shots} pictures; words lost on: ${glide.lost.join(', ') || 'none'}; pill at most ${glide.widest}px, widest tab ${glide.most}px`)
+  check(`${label}: every tab's words stay seen through the glide, and the pill never grows past one tab`, glide.frames >= 10 && glide.slips === 0 && glide.widest <= glide.most + 6,
+    glide.none ? 'no pill carrying light words: the lit tab draws its words only after the pill arrives' : `${glide.frames} frames; light words off their tabs in ${glide.slips}; pill at most ${glide.widest}px, widest tab ${glide.most}px`)
 }
 // A row's right-click, then "Open in…" › the way asked for (row-menu.tsx folds every other way to open in there).
 const openIn = async (row, label) => {
@@ -166,7 +153,10 @@ try {
         const look = async () => (await h.locator('[data-page="powers"]').first().screenshot().catch(() => Buffer.alloc(0))).toString('base64')
         const first = await look()
         await wait(2000)
-        check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', first.length > 0 && first === (await look()))
+        const second = await look()
+        // Not the same: both pictures kept, so the eye can see what still moves.
+        if (first !== second && process.env.QA_SHOTS) for (const [n, one] of [['a', first], ['b', second]]) writeFileSync(`${process.env.QA_SHOTS}/powers-rest-${n}.png`, Buffer.from(one, 'base64'))
+        check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', first.length > 0 && first === second)
       }
       const card = h.locator(`[data-power="${power}"]`).first()
       await card.scrollIntoViewIfNeeded().catch(() => {})
