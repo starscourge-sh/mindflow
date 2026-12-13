@@ -81,6 +81,12 @@ try {
     const row = h.locator(`div[aria-label="Search"] button[data-drag-open="${key}"]`)
     const there = await row.count() > 0
     check(`⌘K "${words}" lists the ${what}`, there)
+    // Under a group named for what it is: a Page, a question and a goal were lumped under "Gems" with the gems.
+    const island = { Page: 'Writing', question: 'Questions', goal: 'Goals' }[what]
+    if (there && island) {
+      const under = await row.first().evaluate((one) => one.closest('[data-island]')?.getAttribute('data-island') ?? null)
+      check(`⌘K lists the ${what} under "${island}"`, under === island, String(under))
+    }
     if (!there) {
       await h.keyboard.press('Escape')
       await h.waitForTimeout(300)
