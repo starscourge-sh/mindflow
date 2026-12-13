@@ -173,27 +173,66 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // With room round it: it shows only over bare page, and the page's settle as it opens moves it a few px.
       clearOfFoot(el, now, 8)
     }
+    // Nothing of the page's under a box: no words, no picture, no control, no line number or contents rail.
+    const WORDS = 'p, h1, h2, h3, h4, li, img, figure, button, a, input, textarea, [role="button"], [data-row], .mf-line, .mf-rail, nav'
+    // Drawn things a pointer passes through (the line numbers, the contents rail): asked by their boxes, not the point.
+    const QUIET = '.mf-line, .mf-rail, nav'
+    const bareAt = (left: number, top: number, width: number, height: number): boolean =>
+      [left + 2, left + width / 2, left + width - 2].every((x) => {
+        const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
+        return !under?.closest(WORDS)
+      }) && ![...(scroller()?.querySelectorAll(QUIET) ?? [])].some((one) => {
+        const r = one.getBoundingClientRect()
+        return r.width > 0 && r.left < left + width + 4 && r.right > left - 4 && r.top < top + height + 2 && r.bottom > top - 2
+      })
+    // The box the note scrolls in: the room either side of the column is its.
+    const scroller = (): HTMLElement | null => {
+      for (let at = dom.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
+      return null
+    }
+    // Where the pill stands: in the middle under the column (null), or in the free margin beside it. It changes place
+    // unseen and fades in where it lands: never a slide across the words, never a jump from one side to the other.
+    const side = (to: "right" | "left" | null): void => {
+      const el = pill.current
+      if (!el || (el.dataset.aside ?? null) === to) return
+      el.style.visibility = "hidden"
+      el.style.opacity = "0"
+      if (to) el.dataset.aside = to
+      else delete el.dataset.aside
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.visibility = ""
+        requestAnimationFrame(() => (el.style.opacity = ""))
+      }))
+    }
     const look = (): void => {
       frame = 0
-      const at = pill.current?.getBoundingClientRect()
-      if (!at) return tell(false)
-      // The cheap test first, from where the words end: still below the pill (all through a long note), words are
-      // under it and nothing more is asked. Whatever the page puts after the words (its mentions) counts as words too.
-      // Vim's word on its own pill stays in sight as you write, over the words if they run on under it: the mode is
-      // what the keys will do. With no pill drawn round it (Paper, Brutal: plain words), it steps aside as the count does.
-      if (modeNow.current && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(pill.current!).backgroundColor)) return tell(true)
+      const el = pill.current
+      const at = el?.getBoundingClientRect()
+      if (!el || !at) return tell(false)
       // The words end where the pill's own place begins (an offer drawn under them counts as words): never the note's
       // box, which keeps room for writing under a short note's last line.
       const place = holder?.parentElement
       let end = place?.isConnected ? (place.previousElementSibling ?? place).getBoundingClientRect().bottom : dom.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dom).paddingBottom || "0")
       for (let next = dom.nextElementSibling; next; next = next.nextElementSibling) if (next.childElementCount) end = Math.max(end, next.getBoundingClientRect().bottom)
-      if (end > at.top - 4) return tell(false)
-      // Past the last line, nothing else drawn there either (Related cards under a note): whatever sits under its
-      // two ends and middle must be bare page. Only here is the page asked what is under a point.
-      tell([at.left + 2, at.left + at.width / 2, at.right - 2].every((x) => {
-        const under = document.elementsFromPoint(x, at.top + at.height / 2).find((el) => el !== pill.current)
-        return !under?.closest('p, h1, h2, h3, h4, li, img, figure, button, a, input, textarea, [role="button"], [data-row]')
-      }))
+      // Its place in the middle under the column, wherever it stands now.
+      const column = (place ?? dom).getBoundingClientRect()
+      const middle = column.left + column.width / 2 - at.width / 2
+      // The cheap test first, from where the words end: still below the pill (all through a long note), words are
+      // under it. Past the last line, whatever sits under its two ends and middle must be bare page (Related cards
+      // under a note). Only then is the page asked what is under a point.
+      if (end <= at.top - 4 && bareAt(middle, at.top, at.width, at.height)) return (side(null), tell(true))
+      // Vim's word on its own pill stays in sight as you write: the mode is what the keys will do. Never on a letter
+      // (the owner, 12 Dec: "should float at the end of the note"; 13 Dec gate: "Normal" over the words in 8 walks): with
+      // words under its place it stands in the free margin beside the column, the right first (line numbers live on the
+      // left), and with no free margin either it steps aside, the caret's own shape saying the mode. With no pill drawn
+      // round it (Paper, Brutal: plain words), it steps aside as the count does.
+      if (!modeNow.current || /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)) return (side(null), tell(false))
+      const view = (scroller() ?? dom).getBoundingClientRect()
+      const right = column.right + 16
+      const left = column.left - 16 - at.width
+      if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
+      if (left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
+      return (side(null), tell(false))
     }
     // Once a frame at most, however many things asked in it.
     const check = (): void => void (frame ||= requestAnimationFrame(look))
@@ -244,7 +283,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
