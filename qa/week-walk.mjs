@@ -13,14 +13,23 @@
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
 // Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed).
+// The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
+// notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
+// wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
+// the digest" off, the digest has none; on again, "Keep it as the summary" from the digest makes it the week's summary,
+// which Close the week then shows. The Calendar's Month carries a line of each week's summary, the kept one in the
+// person's ink and Hal AI's labelled; pressed, that week's page opens; its Week has the line under the title.
+// HALIGTREE_QA_CAPS=ai: a stand-in writes Hal AI's words, marked as one, so no test waits on a model.
 //
 //   qa/run-one.sh out-x week-walk
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pastArrival, sandbox } from './sandbox-lib.mjs'
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
 const { check, done } = checks()
 // Sunday evening: the day and the week are both offered for closing (close-day.tsx, close-week.tsx weekDue).
 const s = await sandbox({ width: 1300, height: 900, at: '19:30', weekday: 0 })
 const { h, close, electron } = s
+const shots = process.env.QA_SHOTS
 h.setDefaultTimeout(8000)
 const wait = (ms) => h.waitForTimeout(ms)
 const pageText = () => h.evaluate(() => document.querySelector('[data-page]')?.innerText ?? '')
@@ -45,6 +54,35 @@ const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' 
 const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
 const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
 // Each chapter on its own: one that breaks is a FAIL, and the week goes on.
+// Settings, as its menu line opens it (⌘, never reaches the Mac's menu bar from a probe: the one seam, settings-walk's too).
+const openSettings = async () => {
+  await h.keyboard.press('Escape')
+  await electron.evaluate(({ Menu }) => {
+    const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
+    find(Menu.getApplicationMenu()?.items ?? [])?.click()
+  })
+  for (let i = 0; i < 30 && (await pageId()) !== 'settings'; i++) await wait(200)
+  await wait(500)
+}
+const draftsSwitch = () => h.locator('[data-setting-title="Hal AI’s read, in the digest"] [role="switch"]').first()
+// The digest's pages, turned with → to the end (or until `kind`), each page's kind read.
+const wrapKind = () => h.evaluate(() => document.querySelector('[data-wrap-story]')?.getAttribute('data-wrap-card') ?? '')
+const turnTo = async (kind) => {
+  const seen = []
+  for (let i = 0; i < 24; i++) {
+    const now = await wrapKind()
+    if (seen.at(-1) !== now) seen.push(now)
+    if (now === kind) break
+    await h.keyboard.press('ArrowRight'); await wait(450)
+    if ((await wrapKind()) === now) break
+  }
+  return seen
+}
+const openDigest = async () => {
+  await cmdk('Your week’s digest', 'Your week’s digest')
+  await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
+}
+const mondayOf = (weeks = 0) => h.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, weeks)
 const chapter = async (name, run) => {
   try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
   await h.keyboard.press('Escape').catch(() => {}); await wait(300)
@@ -260,6 +298,67 @@ try {
     check("Close the day: the day's line is on today's Journal page", (await pageText()).includes('Packed half the books'), (await pageText()).slice(0, 300))
   })
 
+  // ---- The week's digest: out on Home and said in a notification; Hal AI's read of the week in it, set apart; its
+  // Settings switch; kept as the week's summary from the digest itself.
+  let drafted = ''
+  const monday = await mondayOf(0)
+  await chapter('Digest', async () => {
+    // A person who never summed up this week or the one before: each Summary on its Week page emptied, as they would.
+    const clearSummary = async () => {
+      const field = h.locator('[data-page] [data-plain-field="Summary"] [contenteditable="true"]').first()
+      await field.scrollIntoViewIfNeeded(); await field.click(); await wait(200)
+      await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await wait(200)
+      await h.locator('[data-page] [data-plain-field="People"] [contenteditable="true"]').first().click(); await wait(1200)
+    }
+    await cmdk("Week's page", "Week's page")
+    await clearSummary()
+    await h.locator('[data-period-step="before"]').first().click(); await wait(1500)
+    await clearSummary()
+    const left = [(await s.v('period', `week:${monday}`)).fields.summary ?? '', (await s.v('period', `week:${await mondayOf(-1)}`)).fields.summary ?? '']
+    check('Week pages: this week\'s and last week\'s Summary emptied from the page', left.every((one) => !one), JSON.stringify(left))
+    await side('Home')
+    await h.locator('[data-wrap-open]').first().waitFor({ timeout: 10000 }).catch(() => {})
+    const cover = await h.locator('[data-wrap-open]').count()
+    const told = await s.v('wrap:told')
+    const ours = told.filter((one) => one.id === `week:${monday}`)
+    check('Digest: out on Home on Sunday, and said once in a notification that it is ready', cover > 0 && ours.length === 1 && /digest is out/.test(ours[0]?.title ?? ''), JSON.stringify({ cover, told }))
+    await h.locator('[data-wrap-open]').first().click()
+    await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await pastArrival(h); await wait(600)
+    const pages = await turnTo('drafts')
+    const page = await h.evaluate(() => {
+      const one = document.querySelector('[data-wrap-draft]')
+      const words = one?.querySelector('p:nth-of-type(2)')
+      return one && { text: words?.textContent ?? '', label: one.querySelector('p')?.textContent ?? '', italic: words ? getComputedStyle(words).fontStyle : '', head: one.closest('[data-wrap-sheet]')?.querySelector('h2')?.textContent ?? '', keep: !!one.querySelector('[data-wrap-draft-keep]') }
+    })
+    drafted = page?.text ?? ''
+    check('Digest: a page "The week, as Hal AI read it", its words labelled Hal AI, in italic, with "Keep it as the summary"', !!page && page.head === 'The week, as Hal AI read it' && page.label === 'Hal AI' && page.italic === 'italic' && page.keep && /stand-in for Hal AI/.test(page.text), JSON.stringify({ pages, page }))
+    if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/digest-drafts-${look}.png` }))
+    await s.look('light')
+    await h.keyboard.press('Escape'); await wait(900)
+    // Off in Settings: the digest has only the person's own words.
+    await openSettings()
+    const search = h.locator('input[placeholder="Search…"]').first()
+    await search.click(); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
+    const was = await draftsSwitch().getAttribute('aria-checked')
+    await draftsSwitch().click(); await wait(600)
+    const sample = await h.evaluate(() => document.querySelector('[data-preview="digest-drafts"]')?.hasAttribute('data-on'))
+    check('Settings: "Hal AI’s read, in the digest" is on to start; switched off, its sample shows the digest without it', was === 'true' && (await draftsSwitch().getAttribute('aria-checked')) === 'false' && sample === false, JSON.stringify({ was, sample }))
+    await openDigest()
+    const without = await turnTo('drafts')
+    check('Digest: with it off, no page of Hal AI’s', !without.includes('drafts') && without.length > 3, JSON.stringify(without))
+    await h.keyboard.press('Escape'); await wait(900)
+    await openSettings()
+    await search.click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('in the digest', { delay: 25 }); await wait(900)
+    await draftsSwitch().click(); await wait(600)
+    // On again: kept from the digest itself, with Undo on its notice.
+    await openDigest()
+    await turnTo('drafts')
+    await h.locator('[data-wrap-draft-keep]').first().click(); await wait(1200)
+    const kept = { said: await toastText(), page: (await s.v('period', `week:${monday}`)).fields.summary ?? '', mine: await h.locator('[data-wrap-draft][data-kept]').count() }
+    check('Digest: "Keep it as the summary" makes Hal AI’s read the week’s summary, said with Undo, and it is then set as theirs', !!drafted && kept.page === drafted && /Kept as the summary of the week of/.test(kept.said) && kept.mine === 1, JSON.stringify(kept))
+    await h.keyboard.press('Escape'); await wait(900)
+  })
+
   // ---- Close the week: the summary, one task moved on, next week's one thing.
   let weekFigures = {}
   await chapter('Close the week', async () => {
@@ -269,7 +368,9 @@ try {
     check('Close the week: opens with "What went well" and its numbers', (await sheet.count()) === 1 && /What went well/.test(well), well.slice(0, 200))
     const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] p span.flex')].map((one) => [one.children[1]?.textContent, Number(one.children[0]?.textContent.replace(/\D/g, ''))])))
     weekFigures = figures
-    // The week's summary, whatever it held, replaced with a line of their own.
+    // The summary kept from the digest is what the field holds, until replaced with a line of their own.
+    const held = await h.getByLabel('What went well').inputValue().catch(() => '')
+    check('Close the week: "What went well" holds the summary kept from the digest', !!drafted && held === drafted, JSON.stringify({ held, drafted }))
     await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
     const open = h.locator('[data-close-week] [data-close-task]')
     const n = await open.count()
@@ -290,6 +391,44 @@ try {
     check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(), JSON.stringify({ due: t?.dueAt }))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
+  })
+
+  // ---- The Calendar's line for each week: the kept summary in the person's ink, Hal AI's labelled; pressed, the week's page.
+  await chapter('Calendar weeks', async () => {
+    await side('Calendar')
+    await tab('Month'); await wait(1500)
+    const lines = () => h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].map((one) => ({ monday: one.getAttribute('data-week-said'), kept: one.hasAttribute('data-kept'), text: one.innerText.replace(/\s+/g, ' ').trim(), color: getComputedStyle(one.lastElementChild).color, style: getComputedStyle(one.lastElementChild).fontStyle })))
+    for (let i = 0; i < 20 && !(await lines()).some((one) => !one.kept); i++) await wait(300)
+    const all = await lines()
+    const mine = all.find((one) => one.monday === monday)
+    const read = all.find((one) => !one.kept)
+    check('Calendar › Month: this week carries its summary, "Started the move", in the person’s own ink', !!mine && mine.kept && mine.text === 'Started the move' && mine.style !== 'italic', JSON.stringify(mine))
+    check('Calendar › Month: a week with no summary kept carries Hal AI’s read, labelled and in italic', !!read && /^Hal AI /.test(read.text) && read.style === 'italic' && read.color !== mine?.color, JSON.stringify(read))
+    // Each week's line in a lane of its own: no event or task of that week sits over it.
+    const over = await h.evaluate(() => [...document.querySelectorAll('[data-cal-level] [data-week-said]')].flatMap((line) => {
+      const a = line.getBoundingClientRect()
+      const week = line.closest('[data-month-week]')
+      return [...(week?.querySelectorAll('[data-cal-event-chip], [data-plan-task], [data-cal-task-bar]') ?? [])].filter((one) => { const b = one.getBoundingClientRect(); return b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top }).map((one) => one.textContent.slice(0, 30))
+    }))
+    check('Calendar › Month: no event or task covers a week’s line', over.length === 0, JSON.stringify(over))
+    if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-month-lines-${look}.png` }))
+    await s.look('light')
+    if (read) {
+      await h.locator(`[data-cal-level] [data-week-said="${read.monday}"]`).first().click(); await wait(1500)
+      const week = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), ai: document.querySelector('[data-ai-week-text]')?.textContent ?? '' }))
+      check('Calendar › Month: Hal AI’s line pressed opens that week’s page, its read the same words', week.page === 'weekpage' && week.ai.includes(read.text.replace(/^Hal AI /, '').slice(0, 40)), JSON.stringify({ week, read: read.text }))
+      await side('Calendar')
+    }
+    await tab('Week'); await wait(1200)
+    const head = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.innerText ?? '')
+    check('Calendar › Week: the week’s summary on the line under its title', head === 'Started the move', head)
+    // Narrow, the Week shows three days, which can cross into the next week: no one week's line, the days said whole.
+    await s.size(820, 900); await wait(900)
+    const narrow = await h.evaluate(() => { const first = document.querySelector('[data-cal-subtitle] [data-unfaded]'); return { first: first ? first.scrollWidth <= first.clientWidth + 1 : false, line: !!document.querySelector('[data-cal-subtitle] [data-week-said]'), said: first?.textContent ?? '' } })
+    check('Calendar › Week, narrow: three days, no one week’s line over them, the days said whole', narrow.first && !narrow.line && /3 days/.test(narrow.said), JSON.stringify(narrow))
+    if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
+    await s.look('light')
+    await s.size(1300, 900); await wait(700)
   })
 
   // ---- Looking back: the month's page named, read back on the year's.

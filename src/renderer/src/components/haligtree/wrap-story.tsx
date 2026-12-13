@@ -6,7 +6,7 @@ import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
 import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
-import { useHas } from '@/lib/needs'
+import { meets, readCaps, useHas } from '@/lib/needs'
 import { useShelf, type Hue } from '@/lib/books'
 import { CRUMPLE_STEP, crumpleFrames, crumpleKept } from '@/lib/crumple'
 import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
@@ -221,6 +221,11 @@ type Facts = {
   /** What went well and what it taught you, from the week pages in the span (their summary and wins; their "What I learned"). */
   well: string[]
   learned: string[]
+  /**
+   * Hal AI's read of each week in the span whose summary was never kept (draftsOf), oldest first: empty where Hal AI is
+   * not on this Mac, with Settings' "Hal AI's read, in the digest" off, or for the reads Home makes before it is opened.
+   */
+  drafts: Draft[]
   sites: { site: string; count: number }[]
   reads: Reads
   /** Your own photos and art from the span, none of words (heroesOf). */
@@ -243,12 +248,44 @@ type Facts = {
   goals: GoalAttention[]
 }
 type MoodPatterns = { days: number; lines: string[]; words: { word: string; n: number }[] }
+type Draft = { monday: string; text: string }
 
-async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'pictures' | 'thin'>> {
-  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
-  const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
+/**
+ * Hal AI's read of the weeks with no summary kept, as the Week page shows it (main/write.ts ai:week: written once a
+ * week and kept apart from the page, never one of its fields; written again only when the week's notes changed). A
+ * week never opened is written now, one at a time, so a first digest has it even if "Keep it" was never pressed (the
+ * owner, 13 Dec: "for someone who tries the app out for 7 days, would be a nice touch"). Weeks still ahead are left out.
+ */
+async function draftsOf(mondays: string[], summaries: (string | undefined)[]): Promise<Draft[]> {
+  const [settings, caps] = await Promise.all([haligtree.settings(), readCaps()])
+  if (settings.digestDrafts === false || !meets(caps, 'ai')) return []
+  const drafts: Draft[] = []
+  for (const [at, monday] of mondays.entries()) {
+    if (summaries[at]?.trim() || monday > dayKey()) continue
+    const said = await call<{ text: string } | { error: string }>('ai:week', monday).catch(() => null)
+    if (said && 'text' in said && said.text.trim()) drafts.push({ monday, text: said.text.trim() })
+  }
+  return drafts
+}
+
+/** The first day of each week in a week's or a month's span, as the week pages are keyed; none for a year. */
+const mondaysOf = ({ period, from, to }: Span): string[] => {
   const mondays: string[] = []
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
+  return mondays
+}
+/** A digest out and not yet opened has Hal AI's reads written in the background, so it opens on them with no wait. */
+const warmDrafts = (id: string): void => {
+  const mondays = mondaysOf(spanOf(id))
+  void Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`)))
+    .then((pages) => draftsOf(mondays, pages.map((page) => page.fields.summary)), () => undefined)
+}
+
+/** `drafts`: Hal AI's reads written for the weeks that lack them (draftsOf); only as the digest opens, never for Home's question. */
+async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false } = {}): Promise<Omit<Facts, 'pictures' | 'thin'>> {
+  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
+  const prior = dayjs(from).subtract(1, period).startOf(period).toISOString()
+  const mondays = mondaysOf({ period, from, to })
   const [recap, counts, before, book, sessions, tasks, pages, sent, read, moodDays, moodPatterns, skies, goals] = await Promise.all([
     haligtree.recap(period, since) as Promise<Recap>,
     // Every figure that Stats shows too comes from the one count (work list 303), so the two never disagree.
@@ -280,6 +317,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
   const linesOf = (texts: (string | undefined)[]): string[] => texts.flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
   const well = linesOf(pages.flatMap((page) => [page.fields.summary, page.fields.wins]))
   const learned = linesOf(pages.map((page) => page.fields.learned))
+  const drafts = withDrafts ? await draftsOf(mondays, pages.map((page) => page.fields.summary)) : []
   const inSpan = read.rows.filter((one) => one.lastAt <= until)
   const end = dayKey() < to ? dayKey() : to
   return {
@@ -295,6 +333,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
     tag: book.themes[0] ?? recap.tags[0] ?? null,
     well: [...new Set(well)],
     learned: [...new Set(learned)],
+    drafts,
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
@@ -359,17 +398,17 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
+type Kind = 'quiet' | 'intro' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
+  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Hal AI', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
-  hours: 'When ideas came', well: 'What went well', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
+  hours: 'When ideas came', well: 'What went well', drafts: 'The week, as Hal AI read it', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
 /**
  * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
@@ -379,9 +418,9 @@ const LABEL: Record<Kind, string> = {
  */
 const MOST = 17
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next', 'letter']
+const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next', 'letter']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   if (f.thin) return ['quiet']
@@ -410,6 +449,8 @@ const kindsOf = (f: Facts): Kind[] => {
     about: !!f.book.about && (f.book.about.returning.length > 0 || f.book.about.doing.length > 0),
     hours: f.hour !== null,
     well: f.well.length + b.nights.well.length > 0,
+    // Hal AI's read of a week whose summary was never kept: a page of its own, set apart as Hal AI's (DraftWeeks).
+    drafts: f.drafts.length > 0,
     focus: f.minutes >= 1,
     sites: f.sites.length > 0,
     plan: f.planRows.length > 0,
@@ -778,7 +819,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   // Read fresh each time it opens: what was kept since Home read its hero is in it.
-  useEffect(() => void factsOf(span).then(setRead), [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (keptFromDigest.clear(), void factsOf(span, { drafts: true }).then(setRead)), [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const all = usePicturesFrom(dayjs(span.from).startOf('day').toISOString(), dayjs(span.to).endOf('day').toISOString())
   const [pictures, setPictures] = useState<Picture[] | null>(null)
   useEffect(() => {
@@ -1557,6 +1598,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <div><h2 data-wrap-quiet-head className="m-0 text-balance" style={ROLE.headLead}>{said}</h2></div>
           <div className="mt-[0.6em]"><Note>{now ? `${f.period === 'week' ? 'This week' : f.name} is still running.` : 'Kept as it was.'}</Note></div>
           <div className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
+          {/* A first week with little in it still has Hal AI's read of what there was, set apart as Hal AI's. */}
+          {f.drafts.length > 0 && <div data-wrap-quiet-drafts className="mt-[1.6em]"><DraftWeeks f={f} /></div>}
         </>,
         // One small stamp with no numeral: the issue still came, there was little in it. No ceremony.
         b: <div className="my-auto grid place-items-center"><SeriesStamp period={f.period} from={f.from} words={spanSaid(f)} blank mark={false} className="w-[38%]" /></div>
@@ -2071,6 +2114,19 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         </>
       })
     }
+    case 'drafts': {
+      // Hal AI's read of a week with no summary kept: never your hand, never the page's ink; its own label first.
+      const week = f.period === 'week'
+      return sheet({
+        ratio: week ? '1.35fr 0.65fr' : '1fr',
+        drawing: week ? ink(`drafts:${f.from}`, 'w-full') : undefined,
+        a: <>
+          <Heading title={week ? 'The week, as Hal AI read it' : 'Your weeks, as Hal AI read them'}
+            note={`Written on this Mac by Hal AI, from your notes. ${week ? 'It is not your summary until you keep it.' : 'None is a week’s summary until you keep it.'}`} />
+          <DraftWeeks f={f} />
+        </>
+      })
+    }
     case 'focus': {
       // The total is said once, at the receipt's foot (the 3 Dec critique: "1 h 35 min" printed twice); the left half
       // says what most of it went on, in your task's own words, and how much of the whole that was.
@@ -2511,6 +2567,55 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
 }
 
 /**
+ * Hal AI's read of each week in the span whose summary was never kept (the owner, 13 Dec: "i do want the ai drafts in
+ * digest ... for someone who tries the app out for 7 days, would be a nice touch"), set apart as app-made words are: a
+ * quiet panel, its label, and the muted ink in italic, never the hand your own lines are copied out in (as the Week
+ * page's own panel, ai-offers.tsx WeekParagraph). "Keep it as the summary" keeps it on that week's page, with Undo on
+ * its notice; kept, it is yours, and is set here in your hand. A month's are cut at a word to fit the page, kept whole.
+ */
+/** The weeks kept from a digest while it is open, so a page turned away from and back still shows them kept. */
+const keptFromDigest = new Set<string>()
+function DraftWeeks({ f }: { f: Facts }): React.JSX.Element {
+  const [kept, setKept] = useState<string[]>(() => [...keptFromDigest])
+  const week = f.period === 'week'
+  const mark = (monday: string, on: boolean): void => {
+    if (on) keptFromDigest.add(monday)
+    else keptFromDigest.delete(monday)
+    setKept([...keptFromDigest])
+  }
+  const keep = (one: Draft): void => {
+    chime('noted')
+    const page = `week:${one.monday}`
+    void haligtree.savePeriod(page, { fields: { summary: one.text } }).then(() => {
+      mark(one.monday, true)
+      toast(`Kept as the summary of the week of ${dayjs(one.monday).format('D MMMM')}`, () =>
+        void haligtree.savePeriod(page, { fields: { summary: null } }).then(() => mark(one.monday, false)))
+    }, () => refuse('The summary could not be kept. Try again from the Week page.'))
+  }
+  return (
+    <ol data-wrap-drafts className={`m-0 my-auto list-none p-0 ${week ? '' : 'grid gap-[0.9em] @2xl:grid-cols-2'}`}>
+      {f.drafts.slice(0, 6).map((one) => {
+        const mine = kept.includes(one.monday)
+        return (
+          <li key={one.monday} data-wrap-draft={one.monday} data-kept={mine || undefined} className="rounded-[0.5em] px-[1em] py-[0.8em]"
+            style={{ background: mine ? 'transparent' : 'color-mix(in srgb, var(--wp-ink) 5%, transparent)', transition: 'background-color 0.3s' }}>
+            <Label>{mine ? `Your summary, week of ${dayjs(one.monday).format('D MMMM')}` : week ? 'Hal AI' : `Hal AI, week of ${dayjs(one.monday).format('D MMMM')}`}</Label>
+            {mine
+              ? <Hand text={cut(one.text, week ? 520 : 200)} className={`mt-[0.4em] ${week ? 'text-[1.35em]' : 'text-[1.1em]'} leading-[1.3] text-pretty`} />
+              : <p className="m-0 mt-[0.4em] text-pretty italic" style={{ ...(week ? ROLE.lead : ROLE.body), color: 'var(--wp-quiet)' }}>{cut(one.text, week ? 520 : 200)}</p>}
+            {!mine && (
+              <button type="button" data-wrap-draft-keep onClick={() => keep(one)}
+                className="mt-[0.7em] h-[2em] cursor-pointer rounded-full border-[1.5px] px-[0.95em] text-[0.8em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
+                style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Keep it as the summary</button>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/**
  * The journal's weather, day by day (moods over time): each day of the span one small dot, every dot the same size
  * (8 px, 3 px apart: compact dot charts; the owner, 3 Dec: "large circles are tacky"), its meaning in fill and colour
  * only: filled in the wash on a day whose words lifted ("glad", "calm"), in the quiet ink on one whose words weighed
@@ -2660,6 +2765,7 @@ const tellOut = (due: string[]): Promise<Ready[]> => {
       const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
       told.push({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period, seen: false })
     }
+    for (const one of told) if (!(lastWrapSettings?.seen ?? []).includes(one.id)) warmDrafts(one.id)
     toldNow.set(key, told)
     return told
   })())
@@ -2736,6 +2842,16 @@ export function useDigestCall(): DigestCall | null {
  */
 export function WrapCorner({ hidden = false }: { hidden?: boolean }): React.JSX.Element | null {
   const ready = useWrapReady()
+  // Said once in a notification too (main's wrap:ready; the owner, 13 Dec: "so i know its ready even if i was not on
+  // the app"). Asked again each quarter hour: quiet hours may have ended, and a day turning brings the next one out.
+  const [quarter, setQuarter] = useState(0)
+  useEffect(() => {
+    const each = setInterval(() => setQuarter((n) => n + 1), 15 * 60_000)
+    return () => clearInterval(each)
+  }, [])
+  useEffect(() => {
+    if (ready) void call('wrap:ready', ready.id, `${ready.title} is out`, `${spanWords(ready.id)}: ${ready.headline}.`).catch(() => undefined)
+  }, [ready?.id, quarter]) // eslint-disable-line react-hooks/exhaustive-deps
   const away = useAway()
   const dock = useCornerDock()
   const quick = still() ? 0 : 1
@@ -2812,5 +2928,5 @@ const boxOf = (one: Element | null): WrapFrom | undefined => {
 export const WRAP_SETTING: { title: string; note: string; more: string } = {
   title: 'Your digest, on Home',
   note: 'A week’s digest arrives on Home on its Sunday, a month’s on its last two days, the year’s from 20 December, and stays until you open it. A week’s carries its figures.',
-  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. On Sunday evenings a Mac notification says the week’s figures, never in quiet hours. Nothing leaves this Mac.`
+  more: `The lines you kept, copied out with who said them; a thought of yours beside the passage that sparked it; what you read from; an index of your themes and the words you used most; your pictures; the journal’s first and last lines; the days you wrote and the hour ideas came; what went well, focus, and planned against did; then the month in figures. ${num(MOST)} pages at most. Stats opens the year’s the same way. When one is out, a notification says so, even with ${APP_NAME} in the background; never in quiet hours. Nothing leaves this Mac.`
 }

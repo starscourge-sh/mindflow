@@ -1299,6 +1299,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Button size="sm" variant="ghost" className="h-7 px-2 text-control" onClick={() => openWrap(wrapNow('month'))}>Show it now</Button>}>
             <Switch checked={settings.wrapOffer !== false} onCheckedChange={(wrapOffer) => set({ wrapOffer })} />
           </Setting>
+          <DigestDraftsSetting on={settings.digestDrafts !== false} set={(digestDrafts) => set({ digestDrafts })} />
           <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
             <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
           </Setting>
@@ -1483,7 +1484,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="What your journal shows about you" note="The digest notices what you keep returning to, what you wrote about against what you did, and this time last year." more="Counted on this Mac from your own journal and tasks, and shown with the lines it came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
             <Switch data-about-you checked={settings.aboutYou !== false} onCheckedChange={(aboutYou) => set({ aboutYou })} aria-label="What your journal shows about you" />
           </Setting>
-          <Setting title="What the Week page shows" note="The same switches as the Week page's ⋯ menu." more="“The week's subject” gives the week to one thing, a column a day with a picture and a name. Turning a part off only hides it: what you wrote there stays." keywords="week page subject board atlas goals due tasks hal ai read hide show">
+          <Setting title="What the Week page shows" note="The same switches as the Week page's ⋯ menu." more="“The week's subject” gives the week to one thing, a column a day with a picture and a name. Turning a part off only hides it: what you wrote there stays. “Hal AI’s read of the week” is the line a week with no summary carries on the Calendar too." keywords="week page subject board atlas goals due tasks hal ai read hide show calendar">
             <span className="flex flex-col items-end gap-1.5">
               {([['weekSubject', 'The week’s subject', settings.weekSubject === true], ['weekGoals', 'Goals due', settings.weekGoals !== false], ['weekTasks', 'This week’s tasks', settings.weekTasks !== false], ['weekRead', 'Hal AI’s read of the week', settings.weekRead !== false]] as const).map(([id, label, on]) => (
                 <label key={id} data-week-setting={id} className="flex cursor-pointer items-center gap-2 text-control text-muted-foreground">{label}<Switch checked={on} onCheckedChange={(next) => set({ [id]: next })} aria-label={label} /></label>
@@ -3150,6 +3151,31 @@ function MoodSetting({ on, set }: { on: boolean; set: (patch: { dayMood: boolean
           {MOOD_INK.map((ink, at) => <span key={ink} className="block rounded-full" style={{ width: at === 3 ? 12 : 7, height: at === 3 ? 12 : 7, background: at === 3 ? ink : `color-mix(in oklab, ${ink} 35%, transparent)` }} />)}
         </span>
         <Switch checked={on} onCheckedChange={(dayMood) => set({ dayMood })} aria-label="Each day's mood" />
+      </Setting>
+    </div>
+  )
+}
+
+/**
+ * Hal AI's read of each week whose summary was never kept, in the digest (wrap-story.tsx DraftWeeks; the owner, 13 Dec:
+ * "i do want the ai drafts in digest. we can have a switch to turn it off in the settings"). Only where Hal AI is on this
+ * Mac: elsewhere the digest never has them, so there is nothing to turn off and nothing is drawn. Its sample is a digest
+ * page: your line, and under it, on, Hal AI's labelled in its quiet panel.
+ */
+function DigestDraftsSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
+  if (!meets(useCaps(), 'ai')) return null
+  return (
+    <div data-mac-needs="ai">
+      <Setting title="Hal AI’s read, in the digest" note="A week whose summary you never kept shows Hal AI’s read of it in the digest, labelled as Hal AI’s, with “Keep it as the summary” beside it."
+        more="The same paragraph the Week page shows, written on this Mac from your notes. Off, the digest has only your own words. The Calendar still shows each week’s line, as the Week page does."
+        keywords="hal ai digest week summary draft read paragraph wrapped keep calendar">
+        <span aria-hidden data-preview="digest-drafts" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-center gap-1 rounded-md border bg-background px-2">
+          <span className="block h-[2px] w-[70%] rounded-full bg-foreground/30" />
+          <span className={`flex items-center gap-1 rounded-[4px] bg-foreground/[0.05] px-1 text-[0.5294rem] leading-[0.7647rem] text-muted-foreground italic transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>
+            <b className="font-medium not-italic">Hal AI</b> A week of reading…
+          </span>
+        </span>
+        <Switch aria-label="Hal AI’s read, in the digest" checked={on} onCheckedChange={set} />
       </Setting>
     </div>
   )

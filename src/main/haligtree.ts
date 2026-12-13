@@ -7,7 +7,7 @@ import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './mee
 import { awayDays } from './away'
 import { countSpan, sessionMs, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
-import { Notification, app, dialog, ipcMain, session } from 'electron'
+import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { copyFile, cp, mkdir, readdir, rename, rm, writeFile } from 'fs/promises'
 import { begin, end as endJob } from './jobs'
@@ -651,6 +651,9 @@ const DEFAULTS = {
   // fortnight) until it is seen; `wrapsSeen` holds the ones opened or put aside, newest last ("week:2026-11-23").
   wrapOffer: true,
   wrapsSeen: [] as string[],
+  // A week's digest (and a month's) carries Hal AI's read of a week whose summary was never kept, set apart as Hal AI's,
+  // with "Keep it" beside it (wrap-story.tsx DraftWeeks); only where Hal AI is on this Mac.
+  digestDrafts: true,
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
@@ -2695,21 +2698,29 @@ export function registerHaligtree(): void {
   })))
   // The same four for today alone, since midnight: Close the day's look back.
   handle('digest:day', () => digest(dayjs().startOf('day').toISOString()))
-  // Sunday from six in the evening: the week, said once in a notification, unless quiet or off.
-  setInterval(() => {
-    const at = new Date()
-    if (at.getDay() !== 0 || at.getHours() < 18 || settings().wrapOffer === false || !Notification.isSupported()) return
+  // A digest out (wrap-story.tsx WrapCorner: its span has ended and there is enough in it to tell), said once in a
+  // notification so it is known with the app in the background (the owner, 13 Dec: "digests should trigger a macos
+  // notification so i know its ready even if i was not on the app"); clicked, the digest opens. Never in quiet hours or
+  // a meeting (asked again later, so it comes once they end), never with "Your digest, on Home" off, and not shown over
+  // a Haligtree window in front, where the digest's ticket lands in the sidebar's corner instead. Under test nothing is
+  // shown: what would have been is kept in `wrapTold`, for a probe to read (wrap:told).
+  const wrapTold: { id: string; title: string; body: string; shown: boolean }[] = []
+  handle('wrap:ready', (id: string, title: string, body: string) => {
+    if (!/^(week|month|year):[\d-]+$/.test(String(id)) || settings().wrapOffer === false) return false
     const { blackout, held } = gate()
-    if (blackout || held) return
-    const day = dayKey()
-    if ((db.prepare("select day from nudges where key = 'weekly-digest'").get() as { day: string } | undefined)?.day === day) return
-    db.prepare("insert or replace into nudges (key, day) values ('weekly-digest', ?)").run(day)
-    const week = digest()
-    const note = new Notification({ title: `Your week in ${APP_NAME}`, body: `${num(week.caught)} caught, ${num(week.kept - week.lifted.passages)} kept, ${num(week.reviewed)} reviewed, ${num(week.finished)} finished.`, silent: !settings().sounds })
-    // Clicked, the week's mini wrap: a few cards of what it held.
-    note.on('click', () => void ipcMain.emit('home:open', {}, 'wrap', `week:${dayKey(dayjs().startOf('week'))}`))
+    if (blackout || held) return false
+    const key = `wrap-told:${id}`
+    if (db.prepare('select 1 from nudges where key = ?').get(key)) return false
+    db.prepare('insert or replace into nudges (key, day) values (?, ?)').run(key, dayKey())
+    const shown = !process.env.HALIGTREE_QA_AWAY && Notification.isSupported() && !BrowserWindow.getFocusedWindow()
+    if (wrapTold.push({ id, title: String(title), body: String(body), shown }) > 20) wrapTold.shift()
+    if (!shown) return true
+    const note = new Notification({ title: String(title), body: String(body), silent: !settings().sounds })
+    note.on('click', () => void ipcMain.emit('home:open', {}, 'wrap', id))
     note.show()
-  }, 15 * 60_000)
+    return true
+  })
+  handle('wrap:told', () => wrapTold)
 
   // --- the Bin: everything let go, of every kind, until it is restored or the Bin is emptied.
   // A capture discarded, a task closed without doing, and a gem, a piece of
