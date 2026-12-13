@@ -247,13 +247,15 @@ export function withinTagLimits<T>(cards: T[], tagsOf: (card: T) => string[], li
 
 /**
  * "term - meaning" lines, as pasted from a glossary or a vocabulary list:
- * a dash, en dash, colon or equals sign between the two, each side short.
- * Empty unless at least three lines read that way and most of the list does.
+ * a dash, en dash, colon or equals sign between the two, each side short: a term of a few words, a meaning of a
+ * short phrase. Empty unless at least three lines read that way and most of the list does. Notes that explain in
+ * sentences after a label ("What it holds: A 3-word header containing a pointer to an underlying array...") are not
+ * a word list, and offering "Make 3 cards" over them was a nag (the owner, 13 Dec).
  */
 export function termLines(text: string): { term: string; meaning: string }[] {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
   const found = lines.flatMap((line) => {
-    const match = /^(?:[-*•]\s+|\d+[.)]\s+)?(.{1,60}?)(?:\s+[-–—=]|\s*:)\s+(.{1,300})$/.exec(line)
+    const match = /^(?:[-*•]\s+|\d+[.)]\s+)?(.{1,40}?)(?:\s+[-–—=]|\s*:)\s+(.{1,90})$/.exec(line)
     return match && !/::/.test(line) && !isEquation(line) ? [{ term: match[1].trim(), meaning: match[2].trim() }] : []
   })
   return found.length >= 3 && found.length >= lines.length * 0.7 ? found : []

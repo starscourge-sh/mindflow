@@ -100,6 +100,12 @@ test('a pasted list of term - meaning lines', () => {
   // Two lines, or prose with a dash in it, is not a list.
   assert.deepEqual(termLines('a - b\nc - d'), [])
   assert.deepEqual(termLines('I went out - it rained.\nThen I came home and read for an hour.\nAnd slept.\nThe end - of it all.'), [])
+  // Explanations after a bold label, pasted from an answer about Go slices (the owner, 13 Dec: "nags"): not terms.
+  assert.deepEqual(termLines([
+    'What it holds: A 3-word header containing a pointer to an underlying array, a length (len), and a capacity (cap).',
+    'What happens on copy: Only the tiny 3-word header is copied. Both the original and the copied slice header point to the exact same underlying array in memory.',
+    'Modifying a copy: Changing an element (s[0] = 99) will mutate the underlying array, so the change is visible through both slices.',
+  ].join('\n')), [])
 })
 
 test('days in a row: a week banks a rest day, a missed day spends it', () => {
