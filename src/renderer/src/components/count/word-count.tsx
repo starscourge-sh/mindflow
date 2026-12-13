@@ -211,6 +211,13 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
         const boxes = one.textContent?.trim() ? [...range.getClientRects()] : [one.getBoundingClientRect()]
         return boxes.some((r) => r.width > 0 && r.left < left + width + 4 && r.right > left - 4 && r.top < top + height + 2 && r.bottom > top - 2)
       })
+    // A picture under a box (its two ends and middle): "Normal" stood on a painting at the foot of a note (13 Dec, the
+    // long run). Bare of words, but not bare page.
+    const onPicture = (left: number, top: number, width: number, height: number): boolean =>
+      [left + 2, left + width / 2, left + width - 2].some((x) => {
+        const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
+        return !!under?.closest("img, video, canvas, figure")
+      })
     // The box the note scrolls in: the room either side of the column is its.
     const scroller = (): HTMLElement | null => {
       for (let at = dom.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
@@ -246,30 +253,37 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // The cheap test first, from where the words end: still below the pill (all through a long note), words are
       // under it. Past the last line, whatever sits under its two ends and middle must be bare page (Related cards
       // under a note). Only then is the page asked what is under a point.
-      if (end <= at.top - 4 && bareAt(middle, at.top, at.width, at.height)) return (side(null), tell(true))
+      if (end <= at.top - 4 && bareAt(middle, at.top, at.width, at.height) && !onPicture(middle, at.top, at.width, at.height)) return (side(null), tell(true))
       // Vim's word on its own pill stays in sight as you write: the mode is what the keys will do. Never on a letter
       // (the owner, 12 Dec: "should float at the end of the note"; 13 Dec gate: "Normal" over the words in 8 walks): with
       // words under its place it stands in the free margin beside the column, the right first (line numbers live on the
       // left), and with no free margin either it steps aside, the caret's own shape saying the mode. With no pill drawn
       // round it (Paper, Brutal: plain words), it steps aside as the count does.
       if (!modeNow.current || /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)) return (side(null), tell(false))
-      // Its own place first, when no letter lies under it there (a picture may: "Top" floats over one too).
-      if (bareAt(middle, at.top, at.width, at.height)) return (side(null), tell(true))
-      // Else a free margin: the right first, then the left only with no line numbers (their column: "Normal" lay on
-      // them in the owner's narrow window). Never the free end of a line ("capa Insert f the slice", the owner's 13 Dec
-      // screenshot: the line grew under it as they wrote). With none, it steps aside and the caret's shape says the mode.
+      // Its own place first, when nothing of the note lies under it there: no letter and no picture.
+      const own = bareAt(middle, at.top, at.width, at.height)
+      if (own && !onPicture(middle, at.top, at.width, at.height)) return (side(null), tell(true))
+      // Else a free margin: the right first, then the left, past the line numbers' figures when they are on (on them,
+      // "Normal" lay over the figures in the owner's narrow window). Never the free end of a line ("capa Insert f the
+      // slice", the owner's 13 Dec screenshot: the line grew under it as they wrote).
       const view = (scroller() ?? dom).getBoundingClientRect()
       const right = column.right + 16
-      const left = column.left - 16 - at.width
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
-      const numbered = !!scroller()?.querySelector(".mf-line")
-      if (!numbered && left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
+      const figures = [...(scroller()?.querySelectorAll(".mf-line") ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
+      const edge = Math.min(column.left, ...figures.map((r) => r.left))
+      const left = edge - 16 - at.width
+      if (left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) {
+        el.style.setProperty("--mf-aside-past", `${Math.round(column.left - edge)}px`)
+        return (side("left"), tell(true))
+      }
       // Else inside the column at its right edge, only where no line in sight reaches, top to bottom: short lines (a
       // list, code, numbered lines in a wide window) leave that band bare, and a line typed out into it hides it again.
       const inner = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") - at.width
       const band = letters(view.top, view.bottom).some((r) => r.right > inner - 24)
-      if (!band && bareAt(inner, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(inner - column.left)}px`), side("inner"), tell(true))
-      return (side(null), tell(false))
+      if (!band && bareAt(inner, at.top, at.width, at.height) && !onPicture(inner, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(inner - column.left)}px`), side("inner"), tell(true))
+      // Only a picture under its own place and no margin free (a narrow window): it stays there, in sight, as the mode is
+      // what the keys will do. With words there too, it steps aside and the caret's shape says the mode.
+      return (side(null), tell(own))
     }
     // Once a frame at most, however many things asked in it.
     const check = (): void => void (frame ||= requestAnimationFrame(look))
@@ -320,7 +334,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 data-[aside=inner]:left-(--mf-aside-x) data-[aside=inner]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem+var(--mf-aside-past,0px))] data-[aside=left]:translate-x-0 data-[aside=inner]:left-(--mf-aside-x) data-[aside=inner]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}

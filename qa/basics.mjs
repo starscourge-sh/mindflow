@@ -149,7 +149,26 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       if (room) return null
       const at = pane.querySelector('.tiptap-word-count [data-vim-status]')
       const chip = at?.closest('.tiptap-word-count')
-      return at ? { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9 } : null
+      if (!at) return null
+      // Off any picture while the page beside the column has room for it ("Normal" stood on a painting at the foot of a
+      // note while the margin beside it was bare, 13 Dec, the long run): room is the chip's width and 16px either side,
+      // past the line numbers' figures.
+      const c = chip.getBoundingClientRect()
+      const pictures = [...pane.querySelectorAll('.tiptap img, .tiptap video, .tiptap canvas, .tiptap figure')].map((one) => one.getBoundingClientRect())
+        .filter((r) => Math.min(r.right, c.right) - Math.max(r.left, c.left) > 2 && Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 2)
+      let picture = null
+      if (pictures.length && shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9) {
+        const box = chip.closest('.haligtree-editor-content')?.getBoundingClientRect() ?? sb
+        const column = pane.querySelector('.tiptap')?.getBoundingClientRect()
+        const figures = [...pane.querySelectorAll('.mf-line')].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
+        const edge = Math.min(column?.left ?? c.left, ...figures.map((r) => r.left))
+        // The contents rail on the right takes its own room there.
+        const rails = [...pane.querySelectorAll('.mf-rail')].filter((one) => shown(one)).map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
+        const end = Math.min(box.right, ...rails.map((r) => r.left))
+        const room = Math.max(edge - box.left, end - (column?.right ?? c.right))
+        if (room >= c.width + 40) picture = `on a picture with ${Math.round(room)}px free beside the column`
+      }
+      return { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9, picture }
     })()
     return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
   }, ED)
@@ -360,7 +379,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
           const at = [...before].findIndex((ch, i) => ch !== after[i])
           console.log(`NOTE  ${name}: not back after undo; zebra ${after.includes('zebra') ? 'still there' : 'gone'}; first difference: was …${before.slice(Math.max(0, at - 60), at + 80)}… now …${after.slice(Math.max(0, at - 60), at + 80)}…`)
         }
-        if (vim) check(`${name}: Vim's word says Insert, in sight on its chip, as the words go in`, vimSaid === null ? !!(await h.locator('[data-room]').count()) : vimSaid?.text === 'Insert' && vimSaid.shown, JSON.stringify(vimSaid))
+        if (vim) check(`${name}: Vim's word says Insert, in sight on its chip, off any picture while the margin has room, as the words go in`, vimSaid === null ? !!(await h.locator('[data-room]').count()) : vimSaid?.text === 'Insert' && vimSaid.shown && !vimSaid.picture, JSON.stringify(vimSaid))
       }
     }
     const bottom = await geometry()
