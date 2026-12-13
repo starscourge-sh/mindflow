@@ -193,6 +193,17 @@ try {
   const tint = await h.evaluate(() => { const r = document.querySelector('[data-open] [data-subtask-row] mark[data-name-tint]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })
   if (tint) (await h.mouse.move(tint.x - 30, tint.y), await h.mouse.move(tint.x, tint.y, { steps: 4 }), await h.waitForTimeout(500))
   const tipSaid = await h.locator('[data-name-tip]').first().textContent().catch(() => null)
+  // The tip stands beside the name, on its own row: it covered the subtask under it (13 Dec frames).
+  const tipOver = await h.evaluate(() => {
+    const tip = document.querySelector('[data-name-tip]')?.getBoundingClientRect()
+    const mine = document.querySelector('[data-open] [data-subtask-row] mark[data-name-tint]')?.closest('[data-subtask-row]')
+    if (!tip || !mine) return ['no tip']
+    return [...document.querySelectorAll('[data-open] [data-subtask-row], [data-open] input, [data-open] textarea')].filter((one) => !mine.contains(one) && !one.contains(mine)).filter((one) => {
+      const r = one.getBoundingClientRect()
+      return r.width && r.right > tip.left && r.left < tip.right && r.bottom > tip.top + 1 && r.top < tip.bottom - 1
+    }).map((one) => (one.textContent || one.getAttribute('placeholder') || one.tagName).trim().slice(0, 30))
+  })
+  check('…its tip stands on the name\'s own row, over no other subtask or field', tipOver.length === 0, JSON.stringify(tipOver))
   if (tipSaid) (await h.locator('[data-name-not]').first().click(), await h.waitForTimeout(700))
   const stillLit = await h.locator('[data-open] [data-subtask-row] mark[data-name-tint]').count()
   check('a known name lit in a subtask says what it is when pointed at, and "Not a name" turns the tint off', !!tint && /Jane Austen, a person in your book/.test(tipSaid ?? '') && stillLit === 0, JSON.stringify({ tint, tipSaid, stillLit }))
@@ -313,6 +324,29 @@ try {
   check('at 900 wide, the open task\'s page has nothing drawn over it: the Tasks tabs float over none of it', over.open && !over.over.length, JSON.stringify(over))
   if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
   await s.size(1300, 900); await h.waitForTimeout(900)
+  // How long a task takes, set from its row's chip: the lengths' track fades only over a length partly out of view, never
+  // over the words of a whole one (13 Dec: a set fade lay over the chips' words at the track's edge).
+  {
+    const pickRow = h.locator('[data-task-row]').filter({ has: h.locator('[data-length-pick]') }).first()
+    await pickRow.hover().catch(() => {}); await h.waitForTimeout(300)
+    await pickRow.locator('[data-length-pick]').first().click().catch(() => {}); await h.waitForTimeout(900)
+    const fade = await h.evaluate(() => {
+      const track = document.querySelector('[data-length-tiles] [class*="overflow-x-auto"]')
+      if (!track) return { track: false }
+      const mask = track.style.maskImage || track.style.webkitMaskImage || getComputedStyle(track).maskImage || ''
+      const box = track.getBoundingClientRect()
+      const px = (one) => (one.endsWith('rem') ? parseFloat(one) * parseFloat(getComputedStyle(document.documentElement).fontSize) : parseFloat(one))
+      const left = /^linear-gradient\(to right, (?:transparent|rgba\(0, 0, 0, 0\)), (?:black|rgb\(0, 0, 0\)) ([\d.]+(?:px|rem))/.exec(mask)
+      const right = /(?:black|rgb\(0, 0, 0\)) calc\(100% - ([\d.]+(?:px|rem))\), (?:transparent|rgba\(0, 0, 0, 0\))\)$/.exec(mask)
+      const from = left ? box.left + px(left[1]) : box.left, to = right ? box.right - px(right[1]) : box.right
+      // A whole length lying in a fade: its words show faded though nothing of it is out of view.
+      const under = [...track.children].map((one) => ({ words: one.textContent.trim() || one.querySelector('input')?.placeholder, r: one.getBoundingClientRect() }))
+        .filter(({ r }) => r.width && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && (r.left < from - 0.5 || r.right > to + 0.5)).map(({ words }) => words)
+      return { faded: !!(left || right), under, mask: mask.slice(0, 90) }
+    })
+    check('a task\'s lengths: the track fades over no whole length\'s words', fade.track !== false && fade.faded && !fade.under.length, JSON.stringify(fade))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  }
   // Back on All, where the walk above left off: its tasks on hold, opened: dates in quiet ink, never a red "Late". At
   // the foot of the list, scrolled to.
   // What was done today is one number on every tab that says it: Today said "1 done today" beside All's "8 done today".

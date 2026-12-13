@@ -382,12 +382,13 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
           ? <textarea {...(field as unknown as React.TextareaHTMLAttributes<HTMLTextAreaElement>)} rows={1} className={`${NAME_FIELD} relative text-transparent caret-foreground`} />
           : <input {...field} className={`relative ${fits ? 'field-sizing-content max-w-full min-w-8' : 'w-full'} bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground placeholder-shown:text-ellipsis`} />}
         {pointed && (
-          // The tip stands over the lit name itself: an empty mark there for it to point from, never taking the field's clicks.
+          // The tip points from the lit name itself (an empty mark there, never taking the field's clicks), beside it on its
+          // own row: under it, it covered the next subtask (13 Dec frames).
           <Tooltip open disableHoverableContent={false} onOpenChange={(open) => void (!open && setPointed(null))}>
             <TooltipTrigger asChild>
               <span aria-hidden className="pointer-events-none absolute top-0 bottom-0" style={{ left: pointed.left, width: pointed.width }} />
             </TooltipTrigger>
-            <TooltipContent side="bottom" className="max-w-none whitespace-nowrap [overflow-wrap:normal]" data-name-tip={pointed.name} onPointerEnter={hold} onPointerLeave={release} onMouseDown={(event) => event.preventDefault()}>
+            <TooltipContent side="right" sideOffset={6} className="max-w-none whitespace-nowrap [overflow-wrap:normal]" data-name-tip={pointed.name} onPointerEnter={hold} onPointerLeave={release} onMouseDown={(event) => event.preventDefault()}>
               <span>{pointed.name}, {pointed.field === 'attribution' ? 'a person in your book' : 'a source in your book'}</span>
               <button type="button" data-name-open className="cursor-pointer rounded px-1.5 py-0.5 font-medium hover:bg-foreground/10"
                 onClick={() => (chime('page'), setPointed(null), openSource(pointed.field, pointed.name))}>Open</button>
