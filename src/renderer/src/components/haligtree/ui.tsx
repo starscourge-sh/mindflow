@@ -1750,7 +1750,15 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // Gone: it leaves from where it stood (put back at once, a leaving one glided down over the hint line as it faded),
     // and the next is placed afresh.
     if (!on) return void (setPlaced(0), bar(false))
+    // Held still while the page scrolls under it, and placed once the page comes to rest: read every 150ms as the rows
+    // slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
+    // 13 Dec: "the pill remained but started gittering in its position").
+    let scrolled = 0
+    const onScroll = (): void => void (scrolled = performance.now())
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    document.addEventListener('wheel', onScroll, { capture: true, passive: true })
     const check = (): void => {
+      if (performance.now() - scrolled < 300) return
       const { innerWidth: width, innerHeight: height } = window
       const boxes: DOMRect[] = []
       // A menu or a popover is stepped round by holding still and fading, never by moving: a toast that flew up over a
@@ -1891,7 +1899,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // before that menu has begun to close.
     let off = afterPaint(() => (off = afterPaint(check)))
     const timer = setInterval(() => (off(), (off = afterPaint(check))), 150)
-    return () => (off(), clearInterval(timer), bar(false))
+    return () => (off(), clearInterval(timer), bar(false), document.removeEventListener('scroll', onScroll, { capture: true }), document.removeEventListener('wheel', onScroll, { capture: true }))
   }, [on])
   const style: React.CSSProperties | undefined = !on ? spot : !placed ? { ...spot, visibility: 'hidden', transition: 'none' } : placed === 1 ? { ...spot, transition: 'none' } : spot
   return { spot, style }

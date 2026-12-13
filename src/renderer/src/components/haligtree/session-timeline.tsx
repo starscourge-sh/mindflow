@@ -120,7 +120,9 @@ export function DaySessions({ sessions, onOpen, menuFor }: { /** The day's sessi
   // An abandoned one is shown, faint and said so, but not counted.
   const kept = sessions.filter((one) => !one.abandonedAt).length
   return (
-    <Island className="mt-6" title={
+    // Out to the page's box edge as the Weather box and "On this day" are, and its own gap kept even as the record's first
+    // child (Island's first:mt-0 had it pressed under the Weather box, its box an edge further in: the owner, 13 Dec).
+    <Island className="list-out mt-6 first:mt-6" title={
       <span className="flex items-center gap-2">
         <Timer className="size-4 text-muted-foreground" /> Sessions <span className="font-normal text-muted-foreground tabular-nums"><Rolling text={kept} /></span>
       </span>

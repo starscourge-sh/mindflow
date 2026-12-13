@@ -168,6 +168,13 @@ try {
   const line = `[data-day-session="${now.id}"]`
   check('25: the day’s page has the bare session’s line', !!(await h.$(`${line}[data-bare]`)))
   for (const look of ['dark', 'paper']) (await theme(look), await h.screenshot({ path: `${SHOT}/25-day-page-${look}.png` }))
+  // The day's boxes under the writing share one left edge, with a real gap between each: the Sessions box stood an
+  // edge further in than Weather and "On this day", its heading pressed under the Weather box (the owner, 13 Dec).
+  const boxes = await h.evaluate(() => ['[data-day-sky]', '[data-day-session]', '[data-dated-this-day] section > div:last-child']
+    .map((sel) => { const one = document.querySelector(sel); const box = sel === '[data-day-session]' ? one?.parentElement : one; return box ? box.getBoundingClientRect() : null })
+    .filter(Boolean).map((at) => ({ left: Math.round(at.left), top: Math.round(at.top), bottom: Math.round(at.bottom) })))
+  const gapUnder = boxes.length > 1 ? Math.min(...boxes.slice(1).map((at, i) => at.top - boxes[i].bottom)) : 0
+  check('25: Weather, Sessions and On this day stand on one left edge, at least 32px apart (each box’s heading between)', boxes.length >= 2 && new Set(boxes.map((at) => at.left)).size === 1 && gapUnder >= 32, JSON.stringify(boxes))
   await h.click(`${line} button`)
   await h.waitForTimeout(300)
   await h.fill('[data-day-session-name]', 'Draft the conference talk')
