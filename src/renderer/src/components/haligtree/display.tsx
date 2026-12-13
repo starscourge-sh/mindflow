@@ -204,16 +204,26 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
   const [edges, setEdges] = useState({ left: false, right: false })
   useEffect(() => {
     if (!row) return
+    // The fade lies over a tab partly scrolled out, and ends where the first whole tab starts: a set 1.5rem lay over
+    // "Books 7" once the tabs before it had scrolled out, and it read "ooks 7" (reading-everyday, 13 Dec). Written on the
+    // row itself as it scrolls, never as state, so a glide redraws no chip.
     const measure = (): void => {
-      const left = row.scrollLeft > 2
-      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2
-      setEdges((was) => (was.left === left && was.right === right ? was : { left, right }))
+      const box = row.getBoundingClientRect()
+      const tabs = [...row.querySelectorAll<HTMLElement>('[role=tab], button')].filter((one) => one.offsetWidth && !one.parentElement?.closest('[role=tab], button')).map((one) => one.getBoundingClientRect())
+      const firstWhole = tabs.find((one) => one.left >= box.left - 0.5)
+      const lastWhole = [...tabs].reverse().find((one) => one.right <= box.right + 0.5)
+      const left = row.scrollLeft > 2 ? Math.round(firstWhole ? firstWhole.left - box.left : FADE) : 0
+      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2 ? Math.round(lastWhole ? box.right - lastWhole.right : FADE) : 0
+      const fade = `linear-gradient(to right, ${left ? `transparent, black ${left}px` : 'black, black'}, ${right ? `black calc(100% - ${right}px), transparent` : 'black, black'})`
+      row.style.maskImage = fade
+      row.style.setProperty('-webkit-mask-image', fade)
+      setEdges((was) => (was.left === left > 0 && was.right === right > 0 ? was : { left: left > 0, right: right > 0 }))
     }
     // Clear of the fade, so the chosen one reads whole.
     const reveal = (): void => {
       const on = row.querySelector<HTMLElement>('[aria-pressed="true"], [role=tab][aria-selected="true"]')
       if (!on) return
-      const room = 24
+      const room = FADE
       const to = on.offsetLeft < row.scrollLeft + room ? on.offsetLeft - room : on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth - room ? on.offsetLeft + on.offsetWidth - row.clientWidth + room : null
       if (to !== null) row.scrollTo({ left: to, behavior: glideWay() })
     }
@@ -233,14 +243,17 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
       row.removeEventListener('scroll', measure)
     }
   }, [row])
-  const fade = `linear-gradient(to right, ${edges.left ? 'transparent, black 1.5rem' : 'black, black'}, ${edges.right ? 'black calc(100% - 1.5rem), transparent' : 'black, black'})`
   return {
     ref: setRow,
-    style: { maskImage: fade, WebkitMaskImage: fade },
+    style: NO_STYLE,
     edges,
     className: 'relative flex-nowrap overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0'
   }
 }
+/** The room a sideways row keeps clear of its fade for the chosen tab, in px. */
+const FADE = 24
+/** Its fade is written on the row as it scrolls (useSideways): no style of React's to put back over it. */
+const NO_STYLE: React.CSSProperties = {}
 
 export function Chips({ options, on, pick, className = '', sideways = false, drops, menuOf, after }: {
   options: readonly Choice[]
