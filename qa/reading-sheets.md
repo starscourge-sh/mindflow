@@ -2,7 +2,7 @@
 
 Every qa/run-one.sh run and every gate leaves contact sheets (qa/frame-sheets.sh). A check only asks what someone
 thought to ask; the sheets are read the way the owner reads the app. Read every frame of every sheet, the whole window,
-not only the part the change touched, and write down everything in these eighteen kinds (the owner, 13 Dec: "look for
+not only the part the change touched, and write down everything in these nineteen kinds (the owner, 13 Dec: "look for
 everything that would fall in the category of visual bugs and general inconsistencies or lack of synergy and
 duplication"):
 
@@ -56,6 +56,10 @@ Beyond the six, every frame is also held to the app's standing rules (AGENTS.md,
     drop; a drop place that reads as a bare label, not a place; room kept blank for buttons that only show on hover,
     cutting the words beside it. Two-second frames miss motion: drags are checked by sampling every frame in the page,
     and a walk that drags or points takes its own picture mid-drag and mid-hover.
+19. Type sizes (the owner, 13 Dec, on the quick capture box and the card under it: "the text sizes are weirdly different
+    here arent they"): more sizes than a screen needs, or the wrong one bigger. Signs: a heading smaller than the words
+    under it; three sizes for one row of controls; two things side by side (a box and its card) that do not read as one
+    family. Every size comes from DESIGN-LANGUAGE.md's steps: one for labels and controls, one for writing.
 
 The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
 frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
