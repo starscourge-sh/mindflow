@@ -246,7 +246,24 @@ try {
   const widthAt = () => h.evaluate(() => document.querySelector('.pdf-reader .pdf-page')?.getBoundingClientRect().width ?? 0)
   const before = await widthAt()
   await tool('Larger'); await wait(200)
-  await tool('Larger'); await wait(800)
+  await tool('Larger'); await wait(250)
+  // While it zooms, one number says how much, and nothing lies on the words: the chip said 80% over the page's words
+  // while the open "More" menu said 67% (13 Dec gate).
+  const zoomSaid = await h.evaluate(() => {
+    const seen = (one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 0
+    const chip = document.querySelector('.pdf-zoom-chip')
+    const chipOn = !!chip && chip.hasAttribute('data-shown') && seen(chip)
+    const numbers = [...document.querySelectorAll('[data-zoom-readout]')].filter(seen).map((one) => one.textContent.trim())
+    if (chipOn) numbers.push(chip.textContent.trim())
+    const c = chip?.getBoundingClientRect()
+    const onWords = chipOn && [...document.querySelectorAll('.pdf-reader .textLayer span')].some((one) => {
+      const r = one.getBoundingClientRect()
+      return r.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top
+    })
+    return { numbers, onWords }
+  })
+  check('zooming, one number says how much, and it lies on no words', zoomSaid.numbers.length === 1 && !zoomSaid.onWords, JSON.stringify(zoomSaid))
+  await wait(550)
   const after = await widthAt()
   check('Larger zooms the pages in', after > before * 1.15, `${before} -> ${after}`)
   const zoomed = await h.evaluate(() => {

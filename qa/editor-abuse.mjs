@@ -101,9 +101,11 @@ const menu = async (word) => {
     const whole = await h.evaluate(() => {
       const list = document.querySelector('.tiptap-block-menu:not(.tiptap-block-menu-sub) .tiptap-block-menu-list')
       const box = list?.closest('.tiptap-block-menu')?.getBoundingClientRect()
-      return list && box ? { hidden: list.scrollHeight - list.clientHeight, room: Math.round(innerHeight - box.bottom) } : null
+      // And its foot drawn whole: the fade at a list's end is only for a list that truly scrolls.
+      const fade = parseFloat(getComputedStyle(list ?? document.body).getPropertyValue('--mf-more')) || 0
+      return list && box ? { hidden: list.scrollHeight - list.clientHeight, room: Math.round(innerHeight - box.bottom), fade } : null
     })
-    check('the block menu shows every row when the window has room for it', !!whole && (whole.hidden <= 1 || whole.room < 24), JSON.stringify(whole))
+    check('the block menu shows every row when the window has room for it, its last row unfaded', !!whole && ((whole.hidden <= 1 && whole.fade < 1) || whole.room < 24), JSON.stringify(whole))
   }
 }
 let menuLooked = false

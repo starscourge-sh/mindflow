@@ -2514,12 +2514,17 @@
   position: relative;
 }
 
+/* In the bar, just after the page number: chrome, never the words it zooms (it lay over them, 13 Dec gate). Out of the
+   flow, so its coming and going moves nothing beside it. */
+.pdf-reader-page {
+  position: relative;
+}
 .pdf-zoom-chip {
   position: absolute;
   z-index: 6;
-  top: 3.25rem;
-  left: 50%;
-  padding: 0.25rem 0.625rem;
+  top: 50%;
+  left: calc(100% + 0.5rem);
+  padding: 0.125rem 0.5rem;
   border-radius: 999px;
   background: var(--popover);
   color: var(--popover-foreground);
@@ -2528,13 +2533,13 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, -4px) scale(0.96);
+  transform: translate(-4px, -50%) scale(0.96);
   transition: opacity 200ms cubic-bezier(0.42, 0, 0.58, 1), transform 200ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
 .pdf-zoom-chip[data-shown] {
   opacity: 1;
-  transform: translate(-50%, 0) scale(1);
+  transform: translate(0, -50%) scale(1);
   transition-duration: 120ms;
 }
 

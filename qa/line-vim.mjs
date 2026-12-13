@@ -104,6 +104,41 @@ try {
   const sideways = jumpsIn(seen).filter((one) => Math.abs(one.dx) >= 1.5)
   check('Relative numbers: a long note opens with no word or number stepping sideways between painted frames', seen.some((one) => Object.keys(one.rows).length > 20) && sideways.length === 0, `${seen.length} frames; ${sideways.length} sideways steps: ${JSON.stringify(sideways.slice(0, 3))}`)
 
+  // Writing in the middle of that long note, in Normal: Vim's word stays in sight, never on a letter (it sat on the
+  // words in 8 walks, 13 Dec gate). Its end out of sight, it stands in the free margin beside the column; in a window
+  // with no free margin it steps aside. Light and dark, wide and narrow.
+  const LONG = `[data-document="capture-${long}"] .ProseMirror.haligtree-editor`
+  await h.locator(`${LONG} > p`).nth(40).click(); await h.waitForTimeout(300)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  const chipAt = () => h.evaluate((sel) => {
+    const ed = document.querySelector(sel)
+    const chip = ed?.closest('[data-document]')?.querySelector('.tiptap-word-count')
+    if (!chip) return null
+    const r = chip.getBoundingClientRect()
+    const shown = Number(getComputedStyle(chip).opacity) > 0.5
+    // Every line of the note's words in sight, as drawn: does any touch the chip?
+    const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT)
+    let on = ''
+    for (let node = walker.nextNode(); node && !on; node = walker.nextNode()) {
+      if (!node.textContent.trim() || chip.contains(node)) continue
+      const range = document.createRange(); range.selectNodeContents(node)
+      for (const line of range.getClientRects()) if (line.left < r.right && line.right > r.left && line.top < r.bottom && line.bottom > r.top) { on = node.textContent.slice(0, 30); break }
+    }
+    const gutter = [...document.querySelectorAll('.mf-line')].some((one) => { const b = one.getBoundingClientRect(); return b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top })
+    return { text: chip.textContent, shown, on, gutter, at: [Math.round(r.left), Math.round(r.top)], side: chip.getAttribute('data-aside') }
+  }, LONG)
+  for (const [w, hgt, name] of [[1300, 860, 'wide'], [760, 700, 'narrow']]) {
+    await c.size(w, hgt)
+    for (const tone of ['light', 'dark']) {
+      await c.look(tone); await h.waitForTimeout(500)
+      const chip = await chipAt()
+      const roomy = name === 'wide'
+      check(`Vim on, ${name} and ${tone}: in a long note's middle, "Normal" stays ${roomy ? 'in sight beside the words' : 'off the words'}, never on a letter`,
+        !!chip && /Normal/.test(chip.text) && (!chip.shown || (!chip.on && !chip.gutter)) && (!roomy || chip.shown), JSON.stringify(chip))
+    }
+  }
+  await c.look('light'); await c.size(1300, 860)
+
   // A power user on keys keeps Go in a code block (the owner, 12 Dec: "vim style indentation feature e.g '=='"):
   // `gg=G` sets the mis-indented function as gofmt lays it out, comments and all, and one `u` puts it back. Then
   // `2dd` takes two of its lines and `cc` empties one, never the block or the words after it.

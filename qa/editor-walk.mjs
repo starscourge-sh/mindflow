@@ -198,6 +198,16 @@ try {
   check('everyday: "Duplicate" puts a second copy of the line right under it', made.filter((one) => one === 'paragraph:Alpha line.').length === 2 && made.indexOf('paragraph:Alpha line.') + 1 === made.lastIndexOf('paragraph:Alpha line.'), JSON.stringify(made))
   await openGrip('Beta line.')
   await h.locator('.tiptap-block-menu[data-state="open"] [data-turn-into-sub]').hover(); await wait(250)
+  // The submenu lies over its menu's rows and the note's words: its fill is whole, nothing read through it (the
+  // table's "Year 1776" showed through "Turn into" ›, 13 Dec gate).
+  const subFill = await h.evaluate(() => {
+    const sub = document.querySelector('.tiptap-block-menu-sub[data-state="open"]')
+    if (!sub) return null
+    const fill = getComputedStyle(sub).backgroundColor
+    const alpha = Number(/\/\s*([\d.]+)\)$/.exec(fill)?.[1] ?? /^rgba\(.*,\s*([\d.]+)\)$/.exec(fill)?.[1] ?? 1)
+    return { fill, alpha, blur: getComputedStyle(sub).backdropFilter }
+  })
+  check('everyday: "Turn into" ›, its submenu filled whole, the note never read through it', !!subFill && subFill.alpha >= 0.999, JSON.stringify(subFill))
   await h.locator('.tiptap-block-menu-sub .tiptap-slash-menu-title', { hasText: /^Heading 1$/ }).first().click(); await wait(300)
   made = await outline()
   check('everyday: "Turn into" › "Heading 1" makes the line a heading, its words kept', made.includes('heading1:Beta line.'), JSON.stringify(made))
