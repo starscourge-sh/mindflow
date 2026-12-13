@@ -12,6 +12,7 @@ import { splitLead } from './lead'
 import { Tip, Typed, toast } from './ui'
 import { Button } from '@/components/ui/button'
 import { useCornerDock } from '@/lib/layer-watch'
+import { useBeforePaint } from '@/lib/before-paint'
 import { APP_NAME } from '../../../../main/name'
 
 /**
@@ -314,14 +315,10 @@ function Line({ name, children, onDone, done, learned = false, plain = false, on
   // (13 Dec, read in a test's frames at 700px tall).
   const words = useRef<HTMLParagraphElement>(null)
   const [cut, setCut] = useState(false)
-  useEffect(() => {
+  // Read before the frame is painted, so the line never shows uncut for a frame and then gains its tip.
+  useBeforePaint(() => [words.current], () => {
     const el = words.current
-    if (!el) return
-    const look = (): void => setCut(el.scrollHeight > el.clientHeight + 1)
-    look()
-    const watch = new ResizeObserver(look)
-    watch.observe(el)
-    return () => watch.disconnect()
+    if (el) setCut(el.scrollHeight > el.clientHeight + 1)
   }, [])
   return (
     // Going, it fades first (opacity, on the compositor), then folds by one

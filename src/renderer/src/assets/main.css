@@ -2202,7 +2202,7 @@ html[data-card-focus] [data-cursor] {
    kept", celebrate.tsx) first, as it leaves on its own; then the sandbox's welcome line until "Got it"; then the week's
    digest. Stacked, two or three of them left the list above some 5 to 7 rows at 900px (13 Dec frames). The one
    waiting fades in where it stands when its turn comes. */
-[data-corner-dock]:has(> [data-celebration]) > :not([data-celebration]),
+[data-corner-dock]:has(> [data-celebration]) > :is([data-sandbox-arrival], [data-corner-card]),
 [data-corner-dock]:has(> [data-sandbox-arrival]) > [data-corner-card='digest'] { display: none; }
 [data-corner-dock] > * { animation: mf-corner-turn 240ms var(--mf-ease) both; }
 @keyframes mf-corner-turn { from { opacity: 0; } to { opacity: 1; } }

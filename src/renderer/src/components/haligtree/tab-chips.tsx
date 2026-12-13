@@ -9,6 +9,7 @@ import { DROP_LIT } from './sortable'
 import { Rolling, Tip } from './ui'
 import { useSideways } from './display'
 import { useOnShow } from './page-swap'
+import { useBeforePaint } from '@/lib/before-paint'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 
 /** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
@@ -108,20 +109,15 @@ function useInkPlace(name: string, float: boolean, value: string | null, tabs: r
   const ref = useRef<HTMLSpanElement>(null)
   const [at, setAt] = useState<InkAt | null>(() => (float ? lastInk.get(name) ?? null : null))
   const words = tabs.map((one) => `${one.value}:${one.label}:${one.count ?? ''}`).join('|')
-  useLayoutEffect(() => {
+  // Measured before the frame is painted (the first time too), so the pill is never drawn at its old place and then moved.
+  useBeforePaint(() => (float ? [ref.current] : []), () => {
     const row = ref.current
-    if (!float || !row) return
-    const measure = (): void => {
-      const on = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-      if (!on || !row.clientWidth) return setAt(null)
-      const next = { left: on.offsetLeft, width: on.offsetWidth, row: row.clientWidth }
-      lastInk.set(name, next)
-      setAt((was) => (was && was.left === next.left && was.width === next.width && was.row === next.row ? was : next))
-    }
-    measure()
-    const seen = new ResizeObserver(measure)
-    seen.observe(row)
-    return () => seen.disconnect()
+    if (!row) return
+    const on = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!on || !row.clientWidth) return setAt(null)
+    const next = { left: on.offsetLeft, width: on.offsetWidth, row: row.clientWidth }
+    lastInk.set(name, next)
+    setAt((was) => (was && was.left === next.left && was.width === next.width && was.row === next.row ? was : next))
   }, [name, float, value, words])
   return { ref, at }
 }

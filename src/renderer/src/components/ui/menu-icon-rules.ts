@@ -111,6 +111,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Lines found falling back to the dot (test/menu-icons.test.ts lists any new ones).
   // ⌘K's Actions and the lines menus build from a name (the owner, 27 Nov: "Go again: Chip at the wall…" on a bare dot).
   [/^go again\b/i, RotateCcw],
+  // The sandbox's notice when its examples' dates have drifted: "Freshen" lays them down again, dated from today.
+  [/^freshen\b/i, RotateCcw],
   [/^define\b|^what .+ means by\b/i, BookA],
   [/^what can .+ do\?$/i, Lightbulb],
   // A length on its own ("15 min", "1 h 30 min", "2 h"): how long a task takes, picked from its menu (the owner, 3 Dec).
