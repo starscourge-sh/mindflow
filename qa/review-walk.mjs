@@ -81,6 +81,21 @@ const danglingDots = () => h.evaluate(() => {
 })
 
 try {
+  // The book as it opens on Home: the Journal's floating Day, Week, Month, Year is the Journal's alone, never left over
+  // Home's cards (13 Dec sheets: it stood on "A year ago today"). Looked at for three seconds, as the window settles.
+  if (!LINES && !SWAP) {
+    const strays = []
+    for (let n = 0; n < 15; n++) {
+      const stray = await h.evaluate(() => {
+        const pill = document.querySelector('[data-float-switch] [data-chips="journal-scale"]')
+        const journal = [...document.querySelectorAll('[data-period-steps]')].some((one) => one.getClientRects().length && getComputedStyle(one).visibility !== 'hidden')
+        return pill && !journal ? (document.querySelector('[role="tab"][aria-selected="true"], [data-tab][data-active]')?.textContent ?? 'a page that is not the Journal') : null
+      })
+      if (stray) strays.push(stray)
+      await wait(200)
+    }
+    check('as the book opens, the Journal\'s Day, Week, Month, Year floats only over the Journal', !strays.length, JSON.stringify(strays.slice(0, 3)))
+  }
   // No celebration over the walk: a fresh book's first note brings "Your first capture", whose card takes the first Esc
   // for itself on purpose (celebrate.tsx), and on a screen that draws no frame it never leaves of its own accord.
   await v('settings:set', { sounds: false, hintRate: 0, celebrate: false })
