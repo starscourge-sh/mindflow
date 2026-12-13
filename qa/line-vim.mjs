@@ -155,7 +155,7 @@ try {
   // The owner, 13 Dec: "yiw then putting cursor over another word then viw -> p does not work". On the same line:
   // A " otter puffin", yiw on puffin, b to otter, viwp, and otter gives way to puffin; one u puts otter back.
   await h.keyboard.press('Shift+A'); await h.keyboard.type(' otter puffin', { delay: 20 }); await h.keyboard.press('Escape'); await h.waitForTimeout(200)
-  for (const key of ['y', 'i', 'w', 'b', 'v', 'i', 'w', 'p']) { await h.keyboard.press(key); await h.waitForTimeout(60) }
+  for (const key of ['y', 'i', 'w', 'b', 'b', 'v', 'i', 'w', 'p']) { await h.keyboard.press(key); await h.waitForTimeout(60) }
   await h.waitForTimeout(400)
   const swapped = await line40.textContent()
   await h.keyboard.press('u'); await h.waitForTimeout(400)

@@ -2667,6 +2667,13 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   pre > code {
     display: block;
     padding: 0;
+    // As wide as its longest line, so the box's own padding comes after that line's end: left the box's width, a long
+    // line overflowed it and the padding stood before the overflow, so the line's end sat flush against the edge as
+    // the caret scrolled to it (the owner, 13 Dec: "when a line overflows horizontally, the code snippet loses padding").
+    min-width: max-content;
+  }
+  &[data-wrap-lines] pre > code {
+    min-width: 0;
   }
 
   // The header row above the code, always kept: the file's name sits at its left and the language and copy at its

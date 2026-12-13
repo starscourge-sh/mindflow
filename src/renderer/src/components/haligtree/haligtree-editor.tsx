@@ -198,9 +198,7 @@ const third = Math.round((typeof window === "undefined" ? 600 : Math.max(600, wi
  */
 /** Set on the transaction that paints code again once the grammars have arrived. */
 const GRAMMARS = "mf:grammars"
-// Sideways, the code block's own padding and a little more: at 0 a long line scrolled the code flush to the block's
-// edge, its padding gone, as the caret came back along it (the owner, 13 Dec).
-const CARET_MARGIN = { top: Math.max(64, third), right: 28, bottom: Math.max(112, third), left: 28 }
+const CARET_MARGIN = { top: Math.max(64, third), right: 0, bottom: Math.max(112, third), left: 0 }
 
 /**
  * Held still on purpose. `DragHandle` re-registers its ProseMirror plugin when
