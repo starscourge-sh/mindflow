@@ -3847,8 +3847,10 @@ export function Home(): React.JSX.Element {
           page's "Top" stands just over it in the same corner (ui.tsx BackToTop), lists keep room under their last row for
           it ([data-new-room], main.css), and the "Got it" hint under the page is never under it. Settings › Appearance hides it. */}
       <AnimatePresence>
-        {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read. */}
-        {settings && settings.newButton !== false && view.id !== 'pdf' && (
+        {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read.
+            Not over the Calendar either: its days run to the window's foot, and "New" stood on Sunday's events and the
+            last week's days, a second "New" beside the page's own "New event" (13 Dec, read in a test's frames). */}
+        {settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar' && (
           <motion.div key="new" ref={liftOnto} data-new-float data-floating="" className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}
