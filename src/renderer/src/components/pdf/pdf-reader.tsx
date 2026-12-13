@@ -43,7 +43,7 @@ import { LAYOUTS, LOOKS, useDarkPages, useOneInColour, usePageLayout, usePageLoo
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
-import { cleanTitle } from "@/lib/clean-title"
+import { cleanTitle, sameName } from "@/lib/clean-title"
 import { drawing } from "./pdf-draw"
 import { byKeys, glides, motionNow, still } from "@/lib/motion"
 import { plural, num } from '../../../../main/dates'
@@ -764,7 +764,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     if (!next) {
       setWalking(0)
       setCarding(null)
-      return void said(made ? `Marked cards made: ${plural(made, 'card')}` : "Stopped making marked cards")
+      // Said as a card made one at a time is ("Card made: 2 from this source"), not in words of its own.
+      return void said(made ? `${made === 1 ? "Card" : "Cards"} made: ${num(made)} from your marks` : "Stopped making marked cards")
     }
     go(next.page)
     madeOne.current = false
@@ -1225,7 +1226,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   // The chapter you are in: the outline's latest entry that starts on or
   // before this page, so every page of a chapter lights it, not only its first.
   const hereAt = chapterAt(outline, page)
-  const chapter = hereAt >= 0 ? outline[hereAt].title : ""
+  // A chapter named as the book is not said twice ("Moby-Dick Moby-Dick").
+  const chapter = hereAt >= 0 && !sameName(outline[hereAt].title, title) ? outline[hereAt].title : ""
 
   // How the pages lie and how they look: one set of rows, in the bar's View menu and under "View" in its "…" menu.
   const viewItems = (

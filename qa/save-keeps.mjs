@@ -47,13 +47,18 @@ async function openAtEnd(id, words, first = false, type = 'capture') {
   const spot = await h.evaluate(([sel, words, first]) => {
     const ed = [...document.querySelectorAll(sel)].find((one) => one.isConnected && one.editor && one.textContent.includes(words))
     const lines = [...ed.querySelectorAll('p')]
-    const box = (first ? lines.find((one) => one.textContent.includes(words)) : lines.at(-1)).getBoundingClientRect()
-    return { x: box.left + 12, y: box.top + box.height / 2 }
+    // A person clicks just after the line's last word: a long title wraps, and ⌘→ goes only to the end of the row
+    // the caret is on, so typed words would land before the words wrapped onto the next row.
+    const line = first ? lines.find((one) => one.textContent.includes(words)) : lines.at(-1)
+    const range = document.createRange()
+    range.selectNodeContents(line)
+    const box = [...range.getClientRects()].at(-1) ?? line.getBoundingClientRect()
+    return { x: box.right - 1, y: box.top + box.height / 2 }
   }, [ED, words, first])
   await h.mouse.click(spot.x, spot.y)
   await wait(250)
-  if (await h.evaluate((sel) => document.querySelector(sel + '[data-vim-mode="normal"]') !== null, ED)) await h.keyboard.press('i')
-  await h.keyboard.press(first ? 'Meta+ArrowRight' : 'Meta+ArrowDown')
+  if (await h.evaluate((sel) => document.querySelector(sel + '[data-vim-mode="normal"]') !== null, ED)) await h.keyboard.press('a')
+  else if (!first) await h.keyboard.press('Meta+ArrowDown')
 }
 const shown = (words) => h.evaluate(([sel, words]) => [...document.querySelectorAll(sel)].some((one) => one.isConnected && one.editor && one.textContent.includes(words)), [ED, words])
 

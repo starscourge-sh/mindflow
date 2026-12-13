@@ -364,10 +364,15 @@ try {
       await look(theme, brutal)
       await v('blurt:sooner', [peru])
       await reviewTo('Capital of Peru?')
+      // Left and come back to: the words typed before are still in the box, so a person types over them, not after.
+      check(`back on the card (${name}): what was typed is still in its box, once`, (await h.inputValue('textarea')) === 'Lima on the coast', await h.inputValue('textarea'))
       await h.focus('textarea')
+      await h.keyboard.press('Meta+a')
       await h.keyboard.type('Lima on the coast')
       await h.keyboard.press('Meta+Enter')
       await wait(700)
+      // Its picture once this Mac has judged it, as a person reads it, not mid-check with the orb still turning.
+      for (let end = Date.now() + 20000; Date.now() < end && /Checking what it means/.test(await text('[data-typed]'));) await wait(250)
       await h.evaluate(() => document.querySelector('[data-how] summary')?.click())
       await wait(900)
     }
@@ -377,6 +382,7 @@ try {
   await v('blurt:sooner', [peru])
   await reviewTo('Capital of Peru?')
   await h.focus('textarea')
+  await h.keyboard.press('Meta+a')
   await h.keyboard.type('Lima')
   await h.keyboard.press('Meta+Enter')
   await wait(500)
@@ -384,7 +390,8 @@ try {
   await blur()
   await h.keyboard.press('3')
   await wait(900)
-  check('what you typed is kept as a thought on the card', (await v('glosses', peru)).length === glossesBefore + 1)
+  const thoughts = await v('glosses', peru)
+  check('what you typed is kept as a thought on the card, as typed', thoughts.length === glossesBefore + 1 && thoughts.some((one) => one.body.trim() === 'Lima'), JSON.stringify(thoughts.map((one) => one.body)).slice(0, 200))
 
   // --- learn mode ----------------------------------------------------------------------------
   const newOnes = await v('review:round', 'new')

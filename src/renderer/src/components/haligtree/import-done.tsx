@@ -222,7 +222,9 @@ export function ImportDoneCard(): React.JSX.Element {
               )}
             </div>
             <div className="flex justify-end gap-2 px-5 pt-1 pb-4">
-              {done.writing ? (
+              {/* Filed into a folder, from any source (a vault, Apple Notes, a Markdown file): the card opens it. A
+                  folder of Markdown notes, none of them pages, was offered "Done" alone while Obsidian's offered its folder. */}
+              {done.folder || done.writing ? (
                 <>
                   <Button variant="ghost" size="lg" onClick={() => (chime('tap'), close())}>Done</Button>
                   {done.folder

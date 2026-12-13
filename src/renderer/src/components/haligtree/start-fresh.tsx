@@ -33,7 +33,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     chime('anew')
     setOpen(false)
     setPlan(null)
-    news(`Started fresh: ${plural(done.away, 'thing')} archived, ${plural(done.gone, 'record')} of test material deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
+    news(`Started fresh: ${plural(done.away, 'thing')} archived, ${plural(done.gone, 'record')} from PDFs and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
   }
   const list = (lines: Plan['away']): React.JSX.Element => (
     <ul className="mt-2 grid gap-1.5">
@@ -63,7 +63,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
                 {plan.gone.length ? list(plan.gone) : <p className="mt-2 text-body text-foreground">Nothing to delete.</p>}
                 {plan.stay > 0 && <p className="mt-2 text-body text-foreground">{plural(plan.stay, 'PDF')} {plan.stay === 1 ? 'stays' : 'stay'}: {plan.stay === 1 ? 'a note of yours holds it' : 'notes of yours hold them'}, and every note stays. Their highlights and reading progress go.</p>}
               </section>
-              <p data-fresh-backup className="text-body text-foreground"><strong className="font-semibold">A whole copy first,</strong> to <span className="break-all">{plan.backup}</span>. If it can’t be made, nothing changes.</p>
+              <p data-fresh-backup className="text-body text-foreground"><strong className="font-semibold">A whole copy first,</strong> as “{plan.backup.split('/').pop()}” in your backup folder. If it can’t be made, nothing changes.</p>
               <div className="flex items-center gap-2">
                 <HoldButton variant="destructive" hint="Copy the book, then archive it all" done="Starting fresh…" cue={null} disabled={running} onHold={() => void run()}>Hold to start fresh</HoldButton>
                 <Button variant="ghost" size="sm" onClick={() => (chime('off'), setOpen(false))}>Not now</Button>

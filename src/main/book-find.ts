@@ -188,7 +188,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       const stop = lower.indexOf('\n', at)
       const said = raw.slice(start, stop < 0 || stop > end ? end : stop)
       // Read as words, as every line that shows a note's text is: no "- [ ]", no link's address, no "**".
-      const line = mdWords(said.replace(IN_PICTURE, '')).trim()
+      // A link's address is kept with its words so search can find it, but the app's own (a PDF's page, a picture kept
+      // in the book: "haligtree://assets/ce73…") is nobody's words and never shown.
+      const line = mdWords(said.replace(IN_PICTURE, '')).replace(/\s*haligtree:\/\/\S+/g, '').trim()
       if (!line || line === name) return undefined
       // The word found again in the words shown, so the cut keeps it in sight; one only in a link's address shows the line's start.
       const lowLine = line.toLowerCase()

@@ -108,6 +108,8 @@ try {
   const card = await h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? '')
   check('it says how many came in', card.includes('241 notes are in.'), card.slice(0, 120))
   check('it names the pictures it could not find', card.includes("2 pictures couldn't be found"))
+  // Filed into its own folder, as a vault from Obsidian is: the card opens that folder, not only "Done".
+  check('it offers to open the folder they were kept in', /Open “Markdown”/.test(await h.evaluate(() => document.querySelector('[data-import-done] [data-open-import-folder]')?.textContent ?? '')), card.slice(-160))
   check('no system "Imported" dialog', (await electron.evaluate(() => globalThis.__boxes)) === 0)
   await shot('import-done')
   await h.click('[data-missing-toggle]')

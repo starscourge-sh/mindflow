@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { emojiReady } from './lazy/emoji'
-import { firstLine } from './import'
+import { fileNamed, firstLine } from './import'
 import { cut } from './clip'
 import { startOf } from './kept-words'
 import { tagLine } from './tags-off-name'
@@ -74,7 +74,7 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
         // A bare address with a name of its own (an imported bookmark) goes by the name.
         const bare = !!title && /^https?:\/\/\S+$/.test(line)
         // With no words at all, named for what it holds rather than "Untitled".
-        name = (bare ? '' : line) || String(title ?? '') ||
+        name = (bare ? '' : line) || String(title ?? '') || fileNamed(raw) ||
           (/"type":"image"/.test(raw) ? 'Picture' : /"type":"excalidraw"/.test(raw) ? 'Drawing' : /"type":"graph"/.test(raw) ? 'Graph' : /"type":"attachment"/.test(raw) ? 'File' : /"type":"codeBlock"/.test(raw) ? 'Code' : '')
       } catch {
         name = String(title ?? '')

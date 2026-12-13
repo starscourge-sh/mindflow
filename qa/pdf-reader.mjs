@@ -715,6 +715,9 @@ try {
   await h.keyboard.type('The Probe Book', { delay: 30 }); await wait(1200)
   const row = await h.evaluate(() => [...document.querySelectorAll('[data-drag-open^="pdf:"]')].map((one) => one.textContent.trim()))
   check('⌘K lists the PDF under its title', row.some((one) => one.includes('The Probe Book')), JSON.stringify(row))
+  // A note citing a page of it says why it came up in words, never the app's own address for the file.
+  const foundLines = await h.evaluate(() => [...document.querySelectorAll('[data-found-line]')].map((one) => one.textContent.trim()))
+  check('no ⌘K row shows the app\'s own address for a file', foundLines.length > 0 && !foundLines.some((one) => one.includes('haligtree://')), JSON.stringify(foundLines))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-search.png` })
   // Its row previews the pages on hover, as everywhere a PDF is named: the cover, then across the card to the last page.
   const rowName = h.locator('[data-drag-open^="pdf:"] [data-pdf-peek]').first()
@@ -723,6 +726,9 @@ try {
     await rowName.hover(); await wait(1000)
     const rowPeek = await h.evaluate(() => document.querySelector('[data-pdf-peek-card] [data-pdf-peek-page]')?.textContent?.trim())
     const face = await h.evaluate(() => { const r = document.querySelector('[data-pdf-peek-card] [role="button"]')?.getBoundingClientRect(); return r && { left: r.left, top: r.top, width: r.width, height: r.height } })
+    // Its preview stays over the rows, never up on the search's own field and kind chips ("3 / 3" sat on the chips).
+    const field = await h.evaluate(() => document.querySelector('[data-cmdk-panel]')?.previousElementSibling?.getBoundingClientRect().top ?? null)
+    check('the ⌘K row\'s preview stands clear of the search field and its chips', !!face && field !== null && face.top >= field - 1, JSON.stringify({ faceTop: face?.top, rowsTop: field }))
     if (face) {
       const below = face.top > (await rowName.boundingBox()).y
       await h.mouse.move(face.left + face.width * 0.1, below ? face.top - 4 : face.top + face.height + 4, { steps: 2 })
@@ -762,6 +768,12 @@ try {
   }, [PASTED, bytes])
   await wait(1500)
   check('a PDF file on the clipboard pastes as its block too', await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .tiptap-attachment.is-pdf .tiptap-attachment-name`)].some((one) => one.textContent === 'clip-book.pdf'), PASTED), '')
+  // The same book now in three blocks on screen (this note's two and "Slash PDF" in the pane beside): each keeps its
+  // own page picture. One picture kept for a page was handed from block to block, and the one it left went blank.
+  const inView = () => h.evaluate(() => [...document.querySelectorAll('.is-pdf .pdf-page')].filter((one) => { const box = one.getBoundingClientRect(); return box.height > 40 && box.bottom > 120 && box.top < innerHeight - 120 && one.closest('[data-pane]')?.getClientRects().length }).map((one) => (one.querySelector('canvas') ? 'drawn' : 'blank')))
+  let sheetsSeen = await inView()
+  for (let end = Date.now() + 6000; Date.now() < end && sheetsSeen.includes('blank');) (await wait(300), (sheetsSeen = await inView()))
+  check('the same PDF in blocks side by side: every page in view stays drawn', sheetsSeen.length >= 2 && !sheetsSeen.includes('blank'), JSON.stringify(sheetsSeen))
 
   // A link card for a PDF on the web: "Open in the reader" fetches it once into the book and opens it.
   const SITE = 'http://93.184.216.34'
@@ -912,7 +924,7 @@ try {
   await h.keyboard.type('Where is the quiet sentence on the last page?'); await h.keyboard.press('Enter'); await wait(1000)
   const laterCard = (await cardsFromBook()).find((one) => one.prompt === 'Where is the quiet sentence on the last page?')
   const laterMarks = (await v('pdf:highlights', pdfSrc)).filter((one) => one.color === 'later')
-  check('Return makes its card, the passage becomes a plain highlight, and the walk ends with what it made', !!laterCard && laterMarks.length === 0 && /Marked cards made: 1 card/.test(await h.evaluate(() => document.body.textContent)) && !(await h.evaluate(() => !!document.querySelector('.pdf-reader button[aria-label="Mark for a card"]'))), JSON.stringify({ card: !!laterCard, left: laterMarks.length }))
+  check('Return makes its card, the passage becomes a plain highlight, and the walk ends with what it made', !!laterCard && laterMarks.length === 0 && /Card made: 1 from your marks/.test(await h.evaluate(() => document.body.textContent)) && !(await h.evaluate(() => !!document.querySelector('.pdf-reader button[aria-label="Mark for a card"]'))), JSON.stringify({ card: !!laterCard, left: laterMarks.length }))
   // In the dark: the card's question field beside its sibling, the bar over picked words.
   const titled = await h.evaluate(() => { const t = document.querySelector('.pdf-reader .pdf-reader-title'); return { whole: t.scrollWidth <= t.clientWidth + 1, text: t.textContent, more: !!document.querySelector('.pdf-reader .pdf-reader-bar button[aria-label="More"]'), pane: Math.round(document.querySelector('.pdf-reader').getBoundingClientRect().width) } })
   check('in a half-width pane the title is whole; the tools wait behind "More"', titled.whole && titled.more, JSON.stringify(titled))

@@ -1,4 +1,4 @@
-import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon, Sticker as StickerIcon } from 'lucide-react'
+import { ChartSpline, Columns2, Columns3, GalleryHorizontal, Newspaper, Workflow as DiagramIcon, FileStack as EmbedIcon, Link2 as LinkIcon, TableOfContents as ContentsIcon, Minus as DividerIcon, Sigma as SigmaIcon, Superscript as FootnoteIcon, Table as TableIcon, Paperclip, Speech, SquarePlay as VideoIcon, Users, BookMarked as CiteIcon, Sticker as StickerIcon } from 'lucide-react'
 
 import type { Editor } from '@tiptap/core'
 import { isInTable } from '@tiptap/pm/tables'
@@ -301,8 +301,10 @@ const everyItem: SlashItem[] = [
   ...([['Text in two columns', 2], ['Text in three columns', 3]] as const).map(([title, count]): SlashItem => ({
     title,
     group: 'Layout',
+    // Told apart from "Two columns" (blocks side by side) at a glance: its own sign and what it does, where both read as twins.
+    hint: 'flowing on, as a newsletter',
     keywords: ['columns', 'newsletter', 'flow', 'multi column', `${count} columns`, 'magazine'],
-    icon: count === 2 ? <Columns2 /> : <Columns3 />,
+    icon: <Newspaper />,
     when: (editor) => editor.can().setTextColumns(count),
     run: (editor) => void editor.chain().focus().setTextColumns(count).run()
   })),
@@ -327,7 +329,7 @@ const everyItem: SlashItem[] = [
   ...([2, 3, 'cards'] as const).map((count) => ({
     title: count === 'cards' ? 'Cards in a row' : `${count === 2 ? 'Two' : 'Three'} columns`,
     group: 'Layout',
-    hint: count === 'cards' ? 'three columns, each in a soft card' : 'side by side, plain',
+    hint: count === 'cards' ? 'each in a soft card' : 'blocks side by side',
     keywords: ['columns', 'layout', 'side by side', ...(count === 'cards' ? ['cards', 'panels', 'board'] : [])],
     icon: count === 2 ? <Columns2 /> : count === 3 ? <Columns3 /> : <GalleryHorizontal />,
     // Not in another row, nor in a table's cell.

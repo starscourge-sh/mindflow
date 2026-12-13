@@ -162,7 +162,7 @@ export const scrubbedPage = (src: string): number | null => (scrubbedNow?.src ==
 /** A cover turned into one of its pages in place, as a video's frame shows under the pointer. */
 type Scrub = { box: HTMLElement; src: string; name: string; count: number; page: number; image: string | null; from: number; moved: boolean }
 
-type Peek = { src: string; name: string; x: number; top: number; bottom: number; count: number; first: number; page: number; image: string | null; ratio: number }
+type Peek = { src: string; name: string; x: number; top: number; bottom: number; count: number; first: number; page: number; image: string | null; ratio: number; /** The highest its card may reach (⌘K's list: never up over the search's own field). */ ceiling?: number }
 
 /**
  * A PDF's pages, previewed where it is pointed at: any element carrying
@@ -189,6 +189,13 @@ export function PdfPeek(): React.JSX.Element | null {
 
     const show = (target: HTMLElement, { src, name, first }: Named): void => {
       // A PDF's card in a note: above or below the whole card, never over its title; elsewhere the link itself.
+      // A ⌘K row: above it only inside the list of rows, never up over the search's own field and kind chips (where
+      // it sat, "3 / 3" on the chips); else under the row, still beside it, so the pointer crosses onto it.
+      let rows: Element | undefined
+      for (let up = target.parentElement; up && !rows; up = up.parentElement) {
+        if (up.querySelector(":scope > [data-cmdk-panel]")) rows = [...up.children].find((one) => one.contains(target))
+      }
+      const ceiling = rows?.getBoundingClientRect().top
       const anchor = target.closest<HTMLElement>(".tiptap-pdf-card") ?? target
       const r = anchor.getBoundingClientRect()
       const t = target.getBoundingClientRect()
@@ -206,7 +213,7 @@ export function PdfPeek(): React.JSX.Element | null {
           probe.src = cover.image
         })
         if (on.current !== target) return
-        setPeek({ src, name, x: t.left + t.width / 2, top: r.top, bottom: r.bottom, count: doc.numPages, first, page: first, image: first === 1 ? (cover?.image ?? null) : null, ratio })
+        setPeek({ src, name, x: t.left + t.width / 2, top: r.top, bottom: r.bottom, ceiling, count: doc.numPages, first, page: first, image: first === 1 ? (cover?.image ?? null) : null, ratio })
         climb(src, doc.numPages, first)
         if (first !== 1) void turn(src, first)
       })
@@ -356,7 +363,7 @@ export function PdfPeek(): React.JSX.Element | null {
     : null
   if (!peek) return inPlace
   const height = Math.round(CARD * peek.ratio)
-  const above = peek.top - height - 16 > 8
+  const above = peek.top - height - 16 > (peek.ceiling ?? 8)
   // A clear strip of GAP between card and link belongs to the card, so the
   // pointer crosses from one to the other without leaving either.
   const GAP = 8

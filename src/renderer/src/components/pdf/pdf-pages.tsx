@@ -941,6 +941,16 @@ const PdfPage = memo(function PdfPage({ doc, page, scale, guess, rank, marks, fl
 })
 
 /** A sheet's picture and words, drawn in its turn while it is near the view; gone with them when it leaves. Renders nothing itself. */
+/** A drawn page's picture, copied onto a canvas of its own. */
+function copyOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = document.createElement("canvas")
+  copy.width = canvas.width
+  copy.height = canvas.height
+  copy.className = canvas.className
+  copy.getContext("2d")?.drawImage(canvas, 0, 0)
+  return copy
+}
+
 function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dark, onOwn }: { sheet: React.RefObject<HTMLDivElement | null>; doc: PDFDocumentProxy; page: number; scale: number; rank: number; marks: PdfMark[]; flash?: string | null; onWords?: (mark: PdfMark, quote: string) => void; dark: boolean; onOwn: React.Dispatch<React.SetStateAction<{ w: number; h: number } | null>> }): null {
   // The words on this page are laid out: marks can be measured against them.
   const [worded, setWorded] = useState(0)
@@ -1010,7 +1020,10 @@ function PageDrawing({ sheet, doc, page, scale, rank, marks, flash, onWords, dar
       void doc.getPage(page).then((proxy) => {
         if (!live) return
         sized(proxy)
-        el.replaceChildren(cached)
+        // A picture is one element and can stand in one sheet only: one still shown elsewhere (the same page in a
+        // note beside its reader, or two notes holding the same file) is copied, never taken from that sheet, which
+        // went blank.
+        el.replaceChildren(cached.isConnected && !el.contains(cached) ? copyOf(cached) : cached)
         return words(proxy)
       }).catch(() => {})
       return () => {

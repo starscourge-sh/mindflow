@@ -253,7 +253,8 @@ try {
     await wait(600)
     console.log('  files done:', said)
     await shot('11-files-done')
-    check('a Markdown file comes in and its card says where', /Reading list/.test(said ?? '') && /in Folders, under “Markdown”/.test(said ?? ''), said)
+    // Where, as the sidebar shows it (the folder under Writing), and the card opens it, as every import filed into a folder does.
+    check('a Markdown file comes in and its card says where, and opens it', /Reading list/.test(said ?? '') && /kept in “Markdown”, in Writing/.test(said ?? '') && /Open “Markdown”/.test(said ?? ''), said)
   })
 
   console.log('errors:', c.errors.join(' | ') || 'none')
