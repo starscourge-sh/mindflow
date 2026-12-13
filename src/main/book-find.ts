@@ -65,7 +65,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   // as names after the place ("Cafe Riva with Sam, Ada"), never the list as it is stored, which showed in ⌘K's line.
   const EVENT_PEOPLE = "(select group_concat(value, ', ') from json_each(case when json_valid(people) then people else '[]' end))"
   const EVENT_WORDS = `(title || ' ' || coalesce(place, '') || coalesce(' with ' || ${EVENT_PEOPLE}, '') || ' ' || coalesce(notes, ''))`
-  // A gem's, Page's or question's words are its body; a goal's page shows no
+  // A gem's, Page's or question's words are its body, after its name as shown (gem_name), never a stored “Untitled”: a
+  // page made from “New” keeps that title, and ⌘K's line under “Everything together” read “Untitled Everything
+  // together” (13 Dec long run). A goal's page shows no
   // body, so a goal is found by the "Why it matters" its page does show.
   const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
@@ -83,7 +85,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
          select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, gem_name(title, body), created_at,
-           (coalesce(title, '') || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
+           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
          select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')) from tasks where status != 'dropped'
          union all

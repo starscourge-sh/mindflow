@@ -109,6 +109,14 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     check('the code block: its first line sits right under the header row, no empty band above it', !!code && code.above - code.header <= 10, JSON.stringify(code))
   }
 
+  /** ⌘K, a note's name typed: the rows say the name once, never a stored “Untitled” under it. */
+  const findByName = async () => {
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Everything together', { delay: 15 }); await wait(900)
+    const said = await h.evaluate(() => (document.querySelector('[role="dialog"]')?.innerText ?? '').replace(/\s+/g, ' '))
+    check('⌘K finds the note by its name, and its line under it says no “Untitled”', /Everything together/.test(said) && !/Untitled/.test(said), said.slice(0, 240))
+    await h.keyboard.press('Escape'); await wait(300)
+  }
   const open = async () => {
     await c.send('article', id)
     await h.waitForFunction((ED) => document.querySelector(ED)?.editor?.state.doc.childCount > 10, ED, { timeout: 20000 })
@@ -173,6 +181,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
 
   try {
     await write()
+    await findByName()
     await open()
     await look('as it starts')
 
