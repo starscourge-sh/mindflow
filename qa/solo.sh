@@ -58,8 +58,12 @@ turn() {
     [ -n "$(freeFor "$limit")" ] && { echo "$t"; return; }
   done
 }
+# A Mac already swamped (1-minute load over SOLO_LOAD, default 30) gives no job its turn: results taken there are void
+# anyway (AGENTS.md reruns them), and each new Electron pushed it further into swap (load 505, 5.5 GB swapped, 13 Dec).
+# After 20 minutes of waiting on the load alone, the job goes ahead and says so.
+calm() { local l; l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$l" -lt "${SOLO_LOAD:-30}" ] || [ $(( $(date +%s) - start )) -gt 1200 ]; }
 while [ -z "$mine" ]; do
-  if [ "$(turn)" = "$ticket" ]; then
+  if [ "$(turn)" = "$ticket" ] && calm; then
     i=$(freeFor "$slots")
     s="$D/slot.$i"
     if [ -n "$i" ] && mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; fi
