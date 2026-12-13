@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Lightbulb, X } from 'lucide-react'
 import { chime, onCue, type Cue } from '@/lib/sound'
@@ -9,6 +10,8 @@ import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { useAnyNoteOpen } from '@/lib/notes'
 import { splitLead } from './lead'
 import { Typed, toast } from './ui'
+import { Button } from '@/components/ui/button'
+import { useCornerDock } from '@/lib/layer-watch'
 import { APP_NAME } from '../../../../main/name'
 
 /**
@@ -109,6 +112,8 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
   useEffect(() => void (arrivedOn && ((arrived = true), shown !== arrivedOn && setArrival(null))), [arrivedOn, shown])
   const settings = useLive(haligtree.settings, null as Settings | null)
   const noteOpen = useAnyNoteOpen()
+  // The sidebar's corner, over the Sandbox menu that holds the way back: where the arrival is said when the sidebar shows.
+  const dock = useCornerDock()
   // Put away here at once, before the main process has said so.
   const [gone, setGone] = useState<string[]>([])
   // The page's thing just done, with its line up: "You've got it", then away.
@@ -169,6 +174,17 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     void onboarding.set({ hintsSeen: [...now.hintsSeen, was.page] })
   }, [page, waiting])
   const allOff = (): void => (chime('fold'), void onboarding.set({ pageHints: false }).then(() => toast('No more tips. “What pages are for” in Settings brings them back', () => void onboarding.set({ pageHints: true }))))
+  if (arrival && !welcomeUp && dock) {
+    // In the sidebar's corner, over "Sandbox" at its foot, where "Back to my notes" is: said under the page, it stood
+    // where a note's thought bar stands, a second bar at the foot of a Journal that has none (13 Dec frames).
+    return createPortal(
+      <div role="note" data-sandbox-arrival className="mb-3 flex flex-col gap-2 rounded-lg bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] px-3 py-2.5 text-control leading-snug animate-in fade-in-0 duration-300">
+        <p className="text-(--mf-muted-strong)"><b className="font-medium text-foreground">You’re in the sandbox:</b> a peek into someone else’s book. Try anything; your own notes are safe. “Back to my notes” is in the Sandbox menu below.</p>
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => (chime('tap'), setArrival(null))}>Got it</Button>
+      </div>,
+      dock
+    )
+  }
   if (arrival && !welcomeUp) {
     return (
       <Line name="sandbox-arrival" onDone={() => (chime('tap'), setArrival(null))} done="Got it">

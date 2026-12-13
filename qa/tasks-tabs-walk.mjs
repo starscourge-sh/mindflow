@@ -228,5 +228,24 @@ try {
     check('"Do it today" keeps its day and lets the card go', after?.dueAt === before?.dueAt && !(await h.locator(`[data-task-row][data-id="${other}"] [data-task-ask="carried"]`).count()), JSON.stringify({ before: before?.dueAt, after: after?.dueAt, rolled: after?.rollovers }))
   }
   if (process.env.QA_SHOTS) { await s.look?.('dark'); await h.waitForTimeout(400); await h.screenshot({ path: `${process.env.QA_SHOTS}/today-dark.png` }) }
+  await s.look?.('light')
+
+  // A project opened from the Projects tab says how many are to go once: its line said "4 to go" and the head under
+  // its name "4 open" (13 Dec frames). Then its Board: the same words for the same count.
+  await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-projects-page]').getByText('The Hab', { exact: true }).first().click(); await h.waitForTimeout(1200)
+  const counted = async () => h.evaluate(() => ({ line: document.querySelector('[data-list-count]')?.textContent?.trim() ?? '', head: document.querySelector('[data-project-said]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }))
+  const listSaid = await counted()
+  await h.getByRole('tab', { name: 'Board', exact: true }).first().click().catch(() => {}); await h.waitForTimeout(1000)
+  const boardSaid = await counted()
+  check('a project says its tasks to go once, in the same words on its List and its Board', /\d+ to go/.test(listSaid.line) && listSaid.line === boardSaid.line && ![listSaid.head, boardSaid.head].some((one) => /\d+ (open|to go)/.test(one)), JSON.stringify({ listSaid, boardSaid }))
+  await h.getByRole('tab', { name: 'List', exact: true }).first().click().catch(() => {}); await h.waitForTimeout(600)
+
+  // The Eisenhower matrix with a task opened beside it: its boxes stack in the narrow list rather than squeeze two
+  // by two until words break mid-word ("oxygenato r repair", 13 Dec frames).
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Eisenhower'); await h.waitForTimeout(700); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  await h.locator('[data-matrix-list] [data-card]').first().click(); await h.waitForTimeout(1500)
+  const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].map((one) => Math.round(one.getBoundingClientRect().width)))
+  check('the matrix beside an open task: every box at least 200px wide, none squeezed to a sliver', boxes.length === 4 && boxes.every((w) => w >= 200), JSON.stringify(boxes))
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()
