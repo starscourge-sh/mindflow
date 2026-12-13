@@ -1747,13 +1747,13 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
       const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
       const tall = 48
-      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - 8 || height - bottom - tall > at.bottom + 8)
+      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - AIR || height - bottom - tall > at.bottom + AIR)
       // Stepped only as far as it must: the free place nearest its usual one, just under or just over one of the boxes
       // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
       // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
       // 6 Dec).
-      // With air between, 16px either side: at 10 a notice over Review's Decks / All cards / Stats switch read as pressed
-      // onto it once the switch's own shadow took its share (13 Dec frames).
+      // With air between, 16px either side, its usual place too: at 8 to 10 a notice over Review's Decks / All cards / Stats
+      // switch read as pressed onto it once the switch's own shadow took its share (13 Dec frames).
       const spots = hit.flatMap((at) => [height - at.bottom - tall - AIR, height - at.top + AIR]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
       const clear: React.CSSProperties | undefined = free(usual) ? undefined
         : spots.length ? { bottom: spots[0] }

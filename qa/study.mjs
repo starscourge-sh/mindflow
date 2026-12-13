@@ -180,11 +180,11 @@ try {
   // Its notice stands clear of the Decks / All cards / Stats switch under it, with air between, never pressed onto it.
   await wait(500)
   const gap = await h.evaluate(() => {
-    const note = [...document.querySelectorAll('[data-sonner-toast]')].find((one) => /Paused/.test(one.textContent ?? ''))?.getBoundingClientRect()
+    const note = [...document.querySelectorAll('[data-toast]')].find((one) => /Paused/.test(one.textContent ?? ''))?.getBoundingClientRect()
     const under = document.querySelector('[data-float-switch]')?.getBoundingClientRect()
-    return note && under ? Math.round(under.top - note.bottom) : null
+    return note && under ? Math.round(under.top - note.bottom) : `notice ${!!note}, switch ${!!under}: ${[...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' / ')}`
   })
-  check('the "Paused" notice keeps 12px or more above the switch under it', gap !== null && gap >= 12, String(gap))
+  check('the "Paused" notice keeps 12px or more above the switch under it', typeof gap === 'number' && gap >= 12, String(gap))
   await go('home')
   await go('review', ':today')
   await wait(1200)
