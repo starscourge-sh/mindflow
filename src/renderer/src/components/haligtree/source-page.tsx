@@ -176,7 +176,8 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   // The page it is on only where its source has pages: a book, a paper, a PDF. A website has none (the owner, 6 Dec, on a
   // quote from docs.aws.amazon.com: "whats that?" of its "Add page"). One already given always shows, to be changed.
   const web = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(where?.trim() ?? '')
-  const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web))
+  // Kept from a web page (the reader's gems: where "Roman Empire, Wikipedia", the page beside it): no pages either.
+  const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web && !page))
   if (part === 'caption' && sourced) return (paged && cite) || page ? <>{paged && cite && <PageNumber {...cite} inline />}{page && <PageChip page={page} />}</> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} page={page} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
@@ -189,7 +190,8 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   const item = cite && { type: cite.table === 'captures' ? 'capture' : 'nugget', id: cite.id }
   const ask = (quote || gem) ? (
     <p data-chrome data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground'}>
-      {quote ? 'No source yet. Say who said it in the details, so this quote stays with them.' : 'No source yet, so this counts as a note of yours. Say who or where it is from in the details to keep it as their idea.'}
+      {/* One nudge said one way, for a quote and a gem alike: the gem's ran its reason first, the quote's its ask. */}
+      {quote ? 'No source yet: say who said it in the details, so this quote stays with them.' : 'No source yet: say who or where it is from in the details, or it counts as a note of yours.'}
       {/* A quote whose source nobody knows, or that was never a quote, has its way out right here. */}
       {quote && item && <>
         {' '}<button type="button" data-source-unknown onClick={() => void sourceUnknown(item)} className="cursor-pointer text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">Source unknown</button>
@@ -323,7 +325,9 @@ function SourceName({ field, name }: { field: SourceField; name: string }): Reac
         if (putBack.current || !typed) return void (putBack.current = false, el.textContent = name)
         if (typed !== name) void renameSource(field, name, typed).then((done) => done || (el.textContent = name))
       }}
-      className="-mx-1 w-fit max-w-full truncate rounded-md px-1 text-title font-semibold outline-none hover:bg-accent focus:overflow-visible focus:whitespace-normal focus:bg-accent">{name}</h2>
+      // Whole, on as many lines as it takes, as a note's title is: cut at one line, "Lives of the Painters, Life of …" hid the
+      // name of whose life it is.
+      className="-mx-1 w-fit max-w-full rounded-md px-1 text-title font-semibold text-balance outline-none [overflow-wrap:anywhere] hover:bg-accent focus:bg-accent">{name}</h2>
   )
 }
 

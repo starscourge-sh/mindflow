@@ -173,6 +173,8 @@ try {
   if (gem) {
     await c.send('nugget', gem.id); await wait(1200)
     await c.both(`${shots}/w4-gem-citation`)
+    // A web page has no pages: its gem asks for none (the owner, 6 Dec, of "Add page" on a web quote: "whats that?").
+    check('the gem kept from a web page offers no page number', await h.evaluate((id) => !document.querySelector(`[data-open="${id}"] [data-page-number]`), gem.id), '')
   }
 
   // Nothing in the reader's bar moves as a page comes: each tool stands where it stood while the page was read.

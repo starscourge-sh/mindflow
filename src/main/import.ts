@@ -242,7 +242,20 @@ export const wordsOf = (node: Node): string =>
 const textBlocks = (node: Node): Node[] =>
   // A code block is not a line of words: a note of code alone is named "Code", never "// block 1".
   node.type === 'codeBlock' ? [] :
-  node.content?.some((child) => child.text !== undefined || child.type === 'hardBreak' || child.type === 'emoji' || child.type === 'noteLink' || child.attrs?.latex !== undefined) ? [node] : (node.content ?? []).flatMap(textBlocks)
+  // A formula on a line of its own is a line of its own: taken as words of the note around it, a note holding one
+  // was named its title and its formula run together ("Slash passE = mc^2").
+  node.type === 'blockMath' ? [node] :
+  node.content?.some((child) => child.text !== undefined || child.type === 'hardBreak' || child.type === 'emoji' || child.type === 'noteLink' || child.type === 'inlineMath') ? [node] : (node.content ?? []).flatMap(textBlocks)
+
+/** A note holding a file alone goes by the file's own name ("box-book.pdf"), read from its stored body: it was "File". */
+export function fileNamed(raw: string): string {
+  const name = /"type":"attachment","attrs":\{[^}]*?"name":"((?:[^"\\]|\\.)+)"/.exec(raw)?.[1]
+  try {
+    return name ? (JSON.parse(`"${name}"`) as string) : ''
+  } catch {
+    return ''
+  }
+}
 
 /**
  * The first line with words in it: what a capture is called. From the

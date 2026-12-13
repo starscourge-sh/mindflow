@@ -20,3 +20,12 @@ test('words with a tag in them, or tags with nothing else, stay as they are', ()
   assert.equal(firstLine(doc('Book Star Wars tickets #todo', 'second')), 'Book Star Wars tickets #todo')
   assert.equal(firstLine(doc('#bit')), '#bit')
 })
+
+test('a formula on its own line under the title leaves the name as the title, and is a name of its own when first', () => {
+  const formula = { type: 'blockMath', attrs: { latex: 'E = mc^2' } }
+  const titled = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Slash pass' }] }, formula] }
+  assert.equal(firstLine(titled), 'Slash pass')
+  assert.equal(firstLine({ type: 'doc', content: [formula] }), 'E = mc^2')
+  const inline = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Energy is ' }, { type: 'inlineMath', attrs: { latex: 'E = mc^2' } }] }] }
+  assert.equal(firstLine(inline), 'Energy is E = mc^2')
+})
