@@ -270,7 +270,20 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       // Every kind of block, typed with markdown keys and "/", as a person writes a page.
       const type = (words) => h.keyboard.type(words, { delay: 8 })
       const enter = async (times = 1) => { for (let i = 0; i < times; i++) { await h.keyboard.press('Enter'); await wait(60) } }
-      const slashed = async (name) => { await type(`/${name}`); await wait(350); await enter(); await wait(350) }
+      const slashed = async (name) => {
+        await type(`/${name}`); await wait(350)
+        // Low on the page, the "/" menu's card beside it stops over the "A thought for later…" bar as the menu does,
+        // never laid over the bar (13 Dec gate, slash f10: the Callout card on the bar).
+        if (name === 'callout') {
+          const peek = await h.evaluate(() => {
+            const card = document.querySelector('[data-slash-peek]')?.getBoundingClientRect()
+            const bar = [...document.querySelectorAll('[data-composer]')].map((one) => one.getBoundingClientRect()).find((one) => one.height && one.top > innerHeight / 2)
+            return card && bar ? { card: Math.round(card.bottom), bar: Math.round(bar.top), across: card.left < bar.right && card.right > bar.left } : null
+          })
+          check('the "/" menu\'s card beside it never lies over the thought bar', !!peek && (!peek.across || peek.card <= peek.bar), JSON.stringify(peek))
+        }
+        await enter(); await wait(350)
+      }
       await type('# Reading week'); await enter()
       await type('A first line about the week, with **bold** words.'); await enter()
       await type('## Lists'); await enter()
@@ -431,6 +444,16 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
           await h.keyboard.press('Enter'); await wait(450)
           if (title === 'Math') { await h.keyboard.type('E = mc^2'); await h.keyboard.press('Enter'); await wait(300) }
           if (title === 'Margin note') { await h.keyboard.type('a word', { delay: 15 }); await h.keyboard.press('Enter') }
+          // A graph just made is picked, and that shows on its own frame: never a ring laid round it (13 Dec gate, slash f44).
+          if (title === 'Graph') {
+            const ring = await h.evaluate(() => {
+              const frame = document.querySelector('.mf-graph.is-selected .mf-canvas-frame')
+              const css = frame && getComputedStyle(frame)
+              return css ? { outline: `${css.outlineStyle} ${css.outlineWidth} ${css.outlineColor}`, edge: css.borderTopColor } : null
+            })
+            if (ring) check('a picked graph shows it on its own frame, no ring round it', /^none|rgba\(0, 0, 0, 0\)|\s0px\s/.test(ring.outline), JSON.stringify(ring))
+            else console.log('  (the new graph was not picked: its ring not asked)')
+          }
           await h.keyboard.press('Escape')
         }, { times: 2, changes: true })
       }

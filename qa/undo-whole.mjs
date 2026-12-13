@@ -232,6 +232,15 @@ try {
   if (ONLY.includes('big')) {
     const schema = await openNote('Undo whole', bigDoc(), 3000)
     if (TRACE) console.log('schema', JSON.stringify(schema))
+    // A long note's contents standing open beside it stop over the floating "New" in the corner, never running on under
+    // it (13 Dec gate: "Section 2914" under "Top" and "New").
+    await h.waitForTimeout(800)
+    const railFoot = await h.evaluate(() => {
+      const rail = document.querySelector('.tiptap-toc.mf-rail[data-wide]')?.getBoundingClientRect()
+      const fresh = document.querySelector('div[data-new-float]:not(:root)')?.getBoundingClientRect()
+      return rail && fresh ? { rail: Math.round(rail.bottom), new: Math.round(fresh.top), across: rail.left < fresh.right && rail.right > fresh.left } : null
+    })
+    check('the contents beside a long note stop over the floating "New"', !!railFoot && (!railFoot.across || railFoot.rail <= railFoot.new), JSON.stringify(railFoot))
     await whole('the 3,100-block note', 'deleted straight after typing')
     if (standIn) await whole('the 3,100-block note', 'copied, then deleted', copy)
     await whole('the 3,100-block note', 'deleted after a pause', () => h.waitForTimeout(800))
