@@ -6,7 +6,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { countSpan, sessionMs, spanBounds, type SpanName } from './counts'
+import { NOTES_IN_BOOK, countSpan, sessionMs, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -4746,7 +4746,7 @@ export function registerHaligtree(): void {
 
   // --- the reader card (Settings): the counts behind its stamps, and the day the book began
   handle('reader:card', () => {
-    const notes = db.prepare("select count(*) n, min(captured_at) first from captures where status != 'discarded'").get() as { n: number; first: string | null }
+    const notes = { n: (db.prepare(NOTES_IN_BOOK).get() as { n: number }).n, first: (db.prepare("select min(captured_at) first from captures where status != 'discarded'").get() as { first: string | null }).first }
     // A note that links to another, by @ in the editor or [[@…]] from an import.
     const linked = !!db.prepare(`select 1 from captures where status != 'discarded' and (body like '%"noteLink"%' or body like '%[[@%') limit 1`).get()
     // A day counts once written in, in its day page or its questions: the questions alone said "0 of 30" over a Journal of pages (13 Dec).

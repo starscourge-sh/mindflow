@@ -74,6 +74,15 @@ export const sessionMs = (s = ''): string =>
 /** The part of `sessionMs` past a session's end: its overrun once counted, else 0. */
 export const overCounted = (s = ''): string => `(case when ${s}over_state = 'counted' then coalesce(${s}over_ms, 0) else 0 end)`
 
+/**
+ * How many notes a book holds, the one count its reader card's stamps read (Settings, and the shelf's card of another
+ * book): what waits in the Inbox and the rest of the captures, plus every page in Writing, gem and question. A capture
+ * kept as one of those is counted once, as what it became. Captures alone said "A hundred notes, 1 of 100" in a book of
+ * a thought and three Writing pages (13 Dec long run).
+ */
+export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted'))
+  + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question')) as n`
+
 export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
   const one = (sql: string, ...args: (string | number)[]): number => Number((db.prepare(sql).get(...args) as { n: number | null } | undefined)?.n ?? 0)
   const all = <T>(sql: string, ...args: (string | number)[]): T[] => db.prepare(sql).all(...args) as T[]
