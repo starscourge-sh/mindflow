@@ -70,7 +70,7 @@ export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, ha
     label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
   // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
-  const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: write in it from a line’s “⋮⋮” menu') : 'The margin is on: it shows when the page is wider')
+  const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: click beside a line to write in it') : 'The margin is on: it shows when the page is wider')
   return [
     line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
     line('margin', 'Margin', 'A column beside the words for your own notes and where it came from', marginSaid, 'The margin is put away'),

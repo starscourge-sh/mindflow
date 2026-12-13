@@ -422,6 +422,25 @@ chapters.customising = async () => {
     await noteMenu('Look', 'Margin')
     see('the margin is drawn', (await looks()).margin, JSON.stringify(await looks()))
   })
+  // The owner, 13 Dec: "it says the 'margin' is for my own notes but ive never been able to type in it". A click in the
+  // empty margin beside a line writes a note there.
+  await step('a click in the margin beside a line, and a note typed there', async () => {
+    const at = await h.evaluate(() => {
+      const ed = document.querySelector('.note-pane [data-look-margin] .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain)') ?? document.querySelector('[data-look-margin] .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain)')
+      const line = [...(ed?.children ?? [])].filter((one) => one.tagName === 'P' && one.textContent.trim().length > 20 && one.getBoundingClientRect().top > 120)[0]
+      if (!ed || !line) return null
+      const box = ed.getBoundingClientRect(); const r = line.getBoundingClientRect()
+      const words = box.left + parseFloat(getComputedStyle(ed).paddingLeft)
+      return { x: Math.round(words - 40), y: Math.round(r.top + 8), text: line.textContent.slice(0, 30) }
+    })
+    see('a line stands beside the margin', !!at, JSON.stringify(at))
+    if (!at) return
+    await h.mouse.click(at.x, at.y); await settle(600)
+    await h.keyboard.type('check this against chapter two', { delay: 15 }); await settle(300)
+    await keys('Escape'); await settle(800)
+    const kept = await h.evaluate((start) => [...document.querySelectorAll('[data-margin-note] .mf-margin-text')].map((one) => ({ text: one.textContent, line: one.closest('p, h1, h2, h3, blockquote, ul, ol')?.textContent.replace(one.textContent, '').slice(0, 30) })).find((one) => /chapter two/.test(one.text)) ?? null, at.text)
+    see('the note stands in the margin beside the line clicked', !!kept && kept.line?.startsWith(at.text.slice(0, 12)), JSON.stringify({ kept, clicked: at.text }))
+  })
   await step('Look › Book furniture', async () => {
     await noteMenu('Look', 'Book furniture')
     see('the book furniture is on', (await looks()).furniture, JSON.stringify(await looks()))

@@ -173,7 +173,28 @@ export const MarginNotes = Extension.create({
             return { editing, ...decorate(state, editing) }
           },
         },
-        props: { decorations: (state) => key.getState(state)?.set },
+        props: {
+          decorations: (state) => key.getState(state)?.set,
+          // A click in the empty margin beside a block writes there, as a pencil would (the owner, 13 Dec: "it says the
+          // 'margin' is for my own notes but ive never been able to type in it"; it opened only from the “⋮⋮” menu).
+          handleDOMEvents: {
+            mousedown: (view, event) => {
+              if (event.button !== 0 || event.target !== view.dom || !view.dom.closest("[data-look-margin]")) return false
+              const box = view.dom.getBoundingClientRect()
+              const style = getComputedStyle(view.dom)
+              const em = parseFloat(style.fontSize) || 16
+              const start = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 3.5) * em
+              const words = box.left + parseFloat(style.paddingLeft)
+              if (event.clientX < start || event.clientX >= words) return false
+              const at = view.posAtCoords({ left: words + 2, top: event.clientY })
+              const found = at && marginTarget(view.state, at.pos)
+              if (!found) return false
+              event.preventDefault()
+              view.dispatch(view.state.tr.setMeta(key, found.pos))
+              return true
+            },
+          },
+        },
         view: (view) => {
           // The notes are placed when the page changed size, as well as when the notes did.
           const size = new ResizeObserver(() => stack(view))
