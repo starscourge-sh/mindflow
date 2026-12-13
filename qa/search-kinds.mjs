@@ -115,6 +115,12 @@ try {
         .map((one) => `switch at ${Math.round(one.top)}`)
     })
     check(`the ${what} opened: no list switch on its bar`, !onBar.length, onBar.join(', '))
+    // A new question's one line on what to do with it is a line, not a paragraph (13 Dec, f24: 52 words under its name).
+    if (what === 'question') {
+      const how = (await h.locator('[data-question-how]').first().innerText().catch(() => '')).trim()
+      const count = how.split(/\s+/).filter(Boolean).length
+      check('a new question says what to do with it in a line: at most 25 words', !!how && count <= 25, `${count} words: ${how}`)
+    }
     if (shots) await h.screenshot({ path: `${shots}/opened-${what.replace(/\W+/g, '-')}.png` })
     await h.keyboard.press('Escape')
     await h.waitForTimeout(300)

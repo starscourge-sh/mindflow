@@ -160,6 +160,12 @@ try {
     await tab(/^Someday/)
     const row = () => h.locator('[data-page] button[data-row]', { hasText: 'Visit Hobbiton' }).first()
     check('Goals › Someday: the goal set with "Someday" on is listed there', (await row().count()) > 0, (await pageText()).slice(0, 300))
+    // Opened, with no step logged yet: said once, by its log ("No steps yet: write the first above"), not again in the
+    // line under its name and in its row (13 Dec: "no steps logged yet" twice on one goal page).
+    await row().click(); await wait(1200)
+    const said = ((await pageText()).match(/no steps/gi) ?? []).length
+    check('Goals › Someday, the goal opened: “no steps” is said once on the page', (await h.locator('[data-open]').count()) > 0 && said === 1, `${said} times: ${(await pageText()).slice(0, 400)}`)
+    await h.keyboard.press('Escape'); await wait(600)
     await row().click({ button: 'right' }); await wait(400)
     await h.getByRole('menuitem', { name: /^Put on ice/ }).first().click(); await wait(1000)
     const gone = !(await row().count())

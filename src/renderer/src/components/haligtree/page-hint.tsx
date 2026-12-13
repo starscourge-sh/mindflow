@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { useCornerDock } from '@/lib/layer-watch'
 import { useBeforePaint } from '@/lib/before-paint'
 import { APP_NAME } from '../../../../main/name'
+import { HINTS, ONCE } from '@/lib/page-tips'
 
 /**
  * One quiet line the first time you reach a page, set in under the window's
@@ -24,47 +25,7 @@ import { APP_NAME } from '../../../../main/name'
  * Someone who used Haligtree before the welcome existed sees, once, in the same
  * place, that there is a welcome and a sandbox to try.
  */
-/** The one way a note goes, said alike on the Inbox, Gems and Writing, in their lines and their empty pages. */
-export const LIFECYCLE = 'Catch it in the Inbox, keep the best as gems, write it out as a page.'
-
-const HINTS: Record<string, string> = {
-  inbox: `**Everything you catch waits here.** ${LIFECYCLE} In “Go through…”, “Tidy” tags them once a day; once a week, “Decide” what to keep.`,
-  review: '**Cards come back as you start to forget them.** Space turns one over; 1 if it did not come, 3 or Space again if it did.',
-  day: '**A page a day, a week, a month and a year.** Write a line, and what you caught, finished and reviewed gathers underneath; Day, Week, Month and Year switch between them.',
-  today: `**Type a task the way you would say it.** ${APP_NAME} reads the when in ‘call Mum friday 6pm’. The same tasks are in your Journal and the Calendar.`,
-  goals: '**A day you are aiming for, and the road of days to it.** Log what you did, and a small card on your screen keeps it in sight.',
-  nuggets: `**Gems are the notes you chose to keep.** ${LIFECYCLE} They come back as hints, and as Review cards once you give one a question. Right-click “Gems” in the sidebar and “Start a list” for ready ones: Overheard, Scents, Interesting names.`,
-  queue: '**What you mean to read next, in order.** Add a note from its menu or drag it onto “Queue” in the sidebar; “Start reading” goes through them one after another.',
-  reading: '**The books and papers you read: in hand, next, and finished.** Right-click a spine or a cover to pin it, put it on your Want to Read list or mark it finished; on “Shelf”, press a spine and your books slide past you.',
-  tags: '**Every #tag has a page.** Give it a colour, or a date to be ready by.',
-  home: '**What is coming back to you today.** Under it, shelves of what you kept.',
-  matrix: '**Your tasks by urgent and important.** Drag one to another square to change it.',
-  routines: '**What you do again and again.** Write ‘every week’ as you type a task, and it comes round.',
-  later: '**For what has no day yet.** Say ‘this month’, ‘this year’ or ‘someday’ as you type it, and it waits here.',
-  upcoming: '**Every task after today, day by day, then the ones with no date.** T, M or W on a row moves it to today, tomorrow or next week.',
-  stats: `**How you have been using ${APP_NAME}, in plain figures.** Each tab is one span: “At a glance” today and this week, “Your month” and “Your year” the calendar month and year.`,
-  map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
-  feed: '**Your own notes, coming back as a feed.** Each day a new mix from what you kept: gems, quotes, pictures, pages and Journal days a week old, with a card to answer now and then. Nothing in it comes from outside your book.',
-  calendar: '**Your days, with your tasks on them.** Double-click a day to add to it. Drag a task from “Unscheduled”, in the left panel (point at the left edge), onto a day or an hour; the same tasks are in Tasks and your Journal.',
-  sources: '**The people and books your notes cite.** Each has a page with their words and what cites them; type @ and a name in a note to add one.',
-  discarded: '**What you moved to the Bin.** “Restore” puts a note back where it was; “Hold to empty” deletes them for good.',
-  archived: '**Notes kept out of sight, never deleted.** Right-click any note and choose “Archive” to send it here.',
-  lookups: '**Looked up: questions answered at once.** Each word or term you looked up, with its meaning from the dictionary or Wikipedia. One that does not satisfy, “Keep asking” makes an open question, with what you found as its first clue.',
-  articles: `**Pages are longer pieces in your own words, one idea each.** ${LIFECYCLE} Start one with “New page”, or in Gems select a few with X, then “Start a page”.`
-}
-
-/** The pages with no line of their own above, said as briefly. */
-const ALSO: Record<string, string> = {
-  questions: 'What you keep wondering about, each one collecting clues',
-  weekpage: 'This week on one page: what you wrote, did and kept',
-  monthpage: 'This month on one page: what you wrote, did and kept',
-  yearpage: 'Your seasons of life, month by month',
-  media: 'Every picture, PDF and recording your notes keep',
-  alltasks: 'Every task, with a day or not, in one list',
-  powers: `Every power ${APP_NAME} keeps out of sight, with a way to try it`
-}
-/** What a page is for, in one short sentence: its line's bold lead, for ⌘K's “Go to” rows. */
-export const pageSaid = (page: string): string => HINTS[page]?.match(/\*\*(.+?)\.?\*\*/)?.[1] ?? ALSO[page] ?? ''
+export { LIFECYCLE, pageSaid } from '@/lib/page-tips'
 
 /**
  * What doing a page's thing sounds like: the first time you do it with its
@@ -248,21 +209,6 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
       )}
     </AnimatePresence>
   )
-}
-
-/**
- * Lines said once in place, near what they explain rather than under a page's
- * title: shown the first time their thing is on screen, put away for good by
- * Got it, back with the rest from Settings › Help. `after`: another line that
- * must have been put away first, so the page never speaks twice at once.
- */
-const ONCE: Record<string, { text: string; after?: string }> = {
-  // The first deck with a card due: what "due" means, in the Review line's voice.
-  'deck-due': { text: '**A card comes back as you start to forget it.** When it’s back, it’s due.', after: 'review' },
-  // The first project: how it differs from a folder, said where projects are made (the owner, 25 Nov).
-  'projects-folders': { text: '**Folders keep your notes.** Projects get things done, with tasks and a date when they’re finished.' },
-  // The first board: what its lists and cards are, and its keys, which nothing else on it shows.
-  board: { text: '**Each heading is a list, each bullet under it a card.** Arrows or H J K L pick a card, X ticks it, ↵ edits it, N adds one, ⌥ and an arrow carries it, ⌫ deletes it; R renames a list, F folds it, ⌥⇧ and an arrow moves it. Right-click a card or a list for the rest.' }
 }
 
 export function OnceHint({ name, when, plain = false, said, after, seenOnShow = false }: { name: string; /** Its thing is on screen. */ when: boolean; /** Over a list, among its rows: the list's own words (body size), its box on the list's box edge, never the page's serif. */ plain?: boolean; /** Its words, where the line is not one of ONCE's (a list's drag line, by list). */ said?: string

@@ -1,6 +1,6 @@
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { WorkerLinter } from 'harper.js'
-import { plural, num } from '../../../main/dates'
+import { plural } from '../../../main/dates'
 
 /**
  * Grammar and style, checked on this computer by Harper (harper.js, Apache-2.0):
@@ -105,11 +105,9 @@ export async function findings(doc: PMNode, spelling = false): Promise<Finding[]
 /** For the Prose report: what Harper found, in a sentence. */
 export async function grammarSentence(doc: PMNode): Promise<string> {
   const found = await findings(doc, true)
-  if (!found.length) return 'Grammar and style: nothing to look at.'
-  const by = new Map<string, number>()
-  for (const one of found) by.set(one.reason, (by.get(one.reason) ?? 0) + 1)
-  const parts = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([reason, n]) => `${num(n)} ${reason}`)
-  return `Grammar and style: ${plural(found.length, 'thing')} to look at (${parts.join(', ')}); Proofread goes through them.`
+  // Nothing found says nothing, and the kinds are Proofread's to show: one count and the way to them (13 Dec).
+  if (!found.length) return ''
+  return `${plural(found.length, 'spelling or grammar mistake')} to look at; “Proofread” goes through them.`
 }
 
 const LIVE = 'grammar-live'

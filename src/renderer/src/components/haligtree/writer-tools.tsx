@@ -119,7 +119,10 @@ const NOT_ADVERBS = new Set('only early likely family reply apply supply july it
 const quote = (word: string): string => `${quoted(word, 80)}`
 const list = (words: string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
 
-/** A short report on the prose, in plain sentences: reading time, long sentences, words used a lot, adverbs. */
+/**
+ * A short report on the prose, in plain sentences: its length and reading time, then only what was found (long sentences,
+ * words used a lot, adverbs). Each "none found" was said too, four sentences over the top bar for one finding (13 Dec).
+ */
 function proseReport(editor: Editor): string {
   const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ')
   const words = text.match(/[\p{L}\p{M}'’]+/gu) ?? []
@@ -129,13 +132,13 @@ function proseReport(editor: Editor): string {
   const out = [`${num(size.words)} words, about ${plural(minutesToRead(size.words), 'minute')} to read.`]
   const sentences = text.split(/(?<=[.!?…])\s+|\n+/).map((one) => (one.match(/[\p{L}\p{M}'’]+/gu) ?? []).length).filter(Boolean)
   const long = sentences.filter((n) => n > 30)
-  out.push(long.length ? `${long.length === 1 ? 'One sentence runs' : `${num(long.length)} sentences run`} past 30 words; the longest has ${Math.max(...long)}.` : 'No sentence runs past 30 words.')
+  if (long.length) out.push(`${long.length === 1 ? 'One sentence runs' : `${num(long.length)} sentences run`} past 30 words.`)
   const counts = new Map<string, number>()
   for (const word of words) { const one = word.toLowerCase(); if (one.length > 3 && !STOP.has(one)) counts.set(one, (counts.get(one) ?? 0) + 1) }
   const often = [...counts].filter(([, n]) => n >= Math.max(3, words.length / 150)).sort((a, b) => b[1] - a[1]).slice(0, 3)
-  out.push(often.length ? `You come back to ${list(often.map(([word, n]) => `${quote(word)} ${n} times`))}.` : 'No word comes up too often.')
+  if (often.length) out.push(`You come back to ${list(often.map(([word, n]) => `${quote(word)} ${n} times`))}.`)
   const adverbs = [...new Set(words.map((word) => word.toLowerCase()).filter((word) => word.length > 4 && word.endsWith('ly') && !NOT_ADVERBS.has(word)))]
-  out.push(adverbs.length ? `${plural(adverbs.length, 'adverb')}: ${list(adverbs.slice(0, 5).map(quote))}${adverbs.length > 5 ? ' and more' : ''}.` : 'No adverbs ending in -ly.')
+  if (adverbs.length) out.push(`${plural(adverbs.length, 'adverb')}: ${list(adverbs.slice(0, 3).map(quote))}${adverbs.length > 3 ? ' and more' : ''}.`)
   return out.join(' ')
 }
 
@@ -166,7 +169,7 @@ const markLive = (on: boolean): void => {
 }
 
 /** The Prose report with what the grammar checker found folded in (it loads on first use). */
-const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`, () => proseReport(editor))
+const fullReport = (editor: Editor): Promise<string> => grammarSentence(editor.state.doc).then((line) => `${proseReport(editor)} ${line}`.trim(), () => proseReport(editor))
 
 /** The tools in the quiet room's foot: Focus (off, sentence, paragraph), Aim, and the report over the foot. */
 export function WriterTools({ editor, proof = false, live = proof, reads = true }: { editor: Editor | null; /** "How it reads": Writing's, never the Journal's (the owner, 6 Dec: "remoive 'how it reads' from journal"); a day's pages are not marked for style. */ reads?: boolean; /** Proofread and the grammar line in the report: Writing and the Journal. */ proof?: boolean; /** "Check as I write" too: Writing only, so a day's pages are never marked up as they are written. */ live?: boolean }): React.JSX.Element {

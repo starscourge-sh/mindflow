@@ -90,6 +90,11 @@ try {
   console.log(`(the main window's "Make it a task": ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
   check('the main window’s own way says the same words', main.said)
   check('with one sound of its own', one(main, 'nope'), JSON.stringify(main.home))
+  // The task's page now stands where the note was, on the Inbox: the Inbox's own tip is about the list, so it is not
+  // laid under a task's page (13 Dec frames: "Everything you catch waits here…" under "test 3").
+  await h.waitForTimeout(800)
+  const tips = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-hint-line')))
+  check('the task’s page opened over the Inbox has no Inbox tip under it', !tips.length, JSON.stringify(tips))
   await h.keyboard.press('Escape')
 
   // 3. A new task: said as one, one sound, and the main window says it with Open.

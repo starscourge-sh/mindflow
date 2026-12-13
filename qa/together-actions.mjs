@@ -415,9 +415,18 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
             // Look's choices keep the menu up on purpose, so the page shows each one as it is picked: Esc puts it away.
             const stays = name === 'Look' || name === 'Pictures’ palette'
             // A switch turned from the menu says what changed, as the menu goes.
-            const says = { 'Mark mistakes as I write': /^Mistakes are marked as you write/ }[one]
+            const says = { 'Mark mistakes as I write': /^Mistakes are marked as you write/, 'How it reads': /^[\d,]+ words?, about/ }[one]
             await step(`"…" › ${name} › “${one}”${ASKS[one] ? ASKS[one].said : stays ? ', seen, then Esc' : says ? ', and its notice' : ''}`, ASKS[one] ? asked(name, one) : stays ? async () => { await viaMore([name, one])(); await wait(300); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(400) }
-              : says ? async () => { await viaMore([name, one])(); await h.getByText(says).first().waitFor({ timeout: 2500 }).catch(() => { throw new Error('no notice said what changed') }) } : viaMore([name, one]))
+              : says ? async () => {
+                await viaMore([name, one])()
+                // “How it reads” waits on the grammar checker, which loads on first use.
+                const notice = h.getByText(says).first()
+                await notice.waitFor({ timeout: one === 'How it reads' ? 10000 : 2500 }).catch(() => { throw new Error('no notice said what changed') })
+                // Its notice stands over the top bar, so it says only what was found, in a line or two: it read four
+                // sentences of "No adverbs…", "No word comes up too often…" over the tabs (13 Dec, menu f56).
+                const words = (await notice.innerText()).split(/\s+/).filter(Boolean).length
+                if (one === 'How it reads' && words > 30) throw new Error(`its notice is ${words} words`)
+              } : viaMore([name, one]))
           }
           continue
         }

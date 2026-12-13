@@ -514,11 +514,10 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           <Suggested item={item} />
           {!item.closedAt && <QuestionClues id={item.id} title={item.title} onOpen={(type, id) => onOpen?.(type, id)} />}
           {/* What a question is for, said once, while there is nothing on it yet. */}
-          {!clues.length && (
+          {/* Settled with none, its line over the title already says "no clues": nothing more. */}
+          {!clues.length && !item.closedAt && (
             <p data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
-              {item.closedAt
-                ? 'This question is settled, and its clues are kept here as they came. “Open it again” takes it back up if it comes up again.'
-                : 'Write down each clue as it comes, in the field at the foot of the page, in quick capture by starting a line with + and the question’s name, or from any capture with H, and each one keeps its date. When you know, press “Answered” and its clues, oldest first, become a page of writing.'}
+              Add each clue as it comes, below or in quick capture with + and its name. “Answered” turns them into a page.
             </p>
           )}
         </div>

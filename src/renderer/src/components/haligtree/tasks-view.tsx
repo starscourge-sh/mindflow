@@ -89,7 +89,7 @@ import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
-import { notes, type Day } from '@/lib/notes'
+import { notes, useOpenOver, type Day } from '@/lib/notes'
 import { ProgressBar } from './progress-bar'
 import { SessionFooter } from './session-footer'
 import { Example } from './example'
@@ -3129,6 +3129,7 @@ export function TaskRows({ task }: { task: Task }): React.JSX.Element {
 export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFull; onClose: () => void; onOpen?: (type: string, id: string) => void; top?: React.ReactNode }): React.JSX.Element {
   // Read again on every change, so a toggle shows what it now is.
   const task = useLive(async () => (await haligtree.task(first.id)) ?? first, first, [first.id])
+  useOpenOver()
   const title = useRef<PlainHandle>(null)
   const tagField = useRef<HTMLInputElement>(null)
   // The title's words as they are typed, for the names in them (TaskPeople under it).
