@@ -130,10 +130,16 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await closeMenus()
     await wait(300)
   }
+  let settingsBarSeen = false
   /** One row of Settings, found as a person finds it (its search), and back to the note. */
   const setting = async (title, act) => {
     await c.go('settings')
     await h.locator('input[placeholder="Search…"]').fill(title); await wait(400)
+    // The bar over Settings names no note: left scrolled down a note, its name stayed beside the Settings tab (13 Dec,
+    // the long run: "Everything together" over Settings).
+    const barName = await h.evaluate(() => document.querySelector('[data-top-title]')?.textContent?.trim() ?? null)
+    if (barName) check(`Settings in front (“${title}”): the bar over it names no note`, false, barName)
+    else if (!settingsBarSeen) { settingsBarSeen = true; check('Settings in front: the bar over it names no note', true) }
     const row = h.locator(`[data-setting-title="${title}"]`).first()
     await row.scrollIntoViewIfNeeded()
     await act(row)
