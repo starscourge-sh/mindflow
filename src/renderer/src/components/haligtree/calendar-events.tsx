@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chime } from '@/lib/sound'
-import { clock, useMinute } from '@/lib/clock'
+import { clock as macClock, useMinute } from '@/lib/clock'
 import { moveToBin } from '@/lib/to-bin'
 import { unloaded, useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { calendarInk, changeEvent, events, useEvents, inZone, inkOf, useCalendars, type Calendar, whenSaid, zoneGap, zoneShort, ZONES, cityOf, type Occurrence, type Repeat, type Scope, type useLayers } from '@/lib/events'
@@ -59,7 +59,10 @@ export const tint = (color: string, struck = false): React.CSSProperties => stru
 /** An event's colour: its own, picked from a right-click's swatches, or its calendar's. */
 export const colorFor = (one: Pick<Occurrence, 'ink'>, calendar: string): string => (one.ink ? inkOf(one.ink) : calendar)
 /** A time as the calendar writes it: "09:30" on a 24-hour clock, the Mac's own way on a 12-hour one. */
-export const hm = (date: string | Date): string => clock(date instanceof Date ? date.toISOString() : date).replace(/^(\d)(?=:\d\d$)/, '0$1')
+export const hm = (date: string | Date): string => macClock(date instanceof Date ? date.toISOString() : date).replace(/^(\d)(?=:\d\d$)/, '0$1')
+/** Every time the calendar's panels and notices say, the grid's way: "04:00 – 05:00" under a block read "4:00 – 5:00" in
+ *  the panel beside it (13 Dec, read in a test's frames). */
+const clock = (iso: string): string => hm(iso)
 /** "09:30 – 10:30", the way a block, the popover and Upcoming say a time. */
 export const span = (from: string, to: string): string => `${hm(from)} – ${hm(to)}`
 

@@ -9,7 +9,7 @@ import { SANDBOX, enterSandbox } from '@/lib/sandbox'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { useAnyNoteOpen } from '@/lib/notes'
 import { splitLead } from './lead'
-import { Typed, toast } from './ui'
+import { Tip, Typed, toast } from './ui'
 import { Button } from '@/components/ui/button'
 import { useCornerDock } from '@/lib/layer-watch'
 import { APP_NAME } from '../../../../main/name'
@@ -34,7 +34,7 @@ const HINTS: Record<string, string> = {
   goals: '**A day you are aiming for, and the road of days to it.** Log what you did, and a small card on your screen keeps it in sight.',
   nuggets: `**Gems are the notes you chose to keep.** ${LIFECYCLE} They come back as hints, and as Review cards once you give one a question. Right-click “Gems” in the sidebar and “Start a list” for ready ones: Overheard, Scents, Interesting names.`,
   queue: '**What you mean to read next, in order.** Add a note from its menu or drag it onto “Queue” in the sidebar; “Start reading” goes through them one after another.',
-  reading: '**The books and papers you read: in hand, next, and finished.** Right-click a spine or a cover to pin it, put it on your Want to Read list or mark it finished; Browse slides the shelf past you.',
+  reading: '**The books and papers you read: in hand, next, and finished.** Right-click a spine or a cover to pin it, put it on your Want to Read list or mark it finished; on “Shelf”, press a spine and your books slide past you.',
   tags: '**Every #tag has a page.** Give it a colour, or a date to be ready by.',
   home: '**What is coming back to you today.** Under it, shelves of what you kept.',
   matrix: '**Your tasks by urgent and important.** Drag one to another square to change it.',
@@ -44,7 +44,7 @@ const HINTS: Record<string, string> = {
   stats: `**How you have been using ${APP_NAME}, in plain figures.** Each tab is one span: “At a glance” today and this week, “Your month” and “Your year” the calendar month and year.`,
   map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
   feed: '**Your own notes, coming back as a feed.** Each day a new mix from what you kept: gems, quotes, pictures, pages and Journal days a week old, with a card to answer now and then. Nothing in it comes from outside your book.',
-  calendar: '**Your days, with your tasks on them.** Double-click a day to add to it. Drag a task from “Unscheduled” onto a day or an hour; the same tasks are in Tasks and your Journal.',
+  calendar: '**Your days, with your tasks on them.** Double-click a day to add to it. Drag a task from “Unscheduled”, in the left panel (point at the left edge), onto a day or an hour; the same tasks are in Tasks and your Journal.',
   sources: '**The people and books your notes cite.** Each has a page with their words and what cites them; type @ and a name in a note to add one.',
   discarded: '**What you moved to the Bin.** “Restore” puts a note back where it was; “Hold to empty” deletes them for good.',
   archived: '**Notes kept out of sight, never deleted.** Right-click any note and choose “Archive” to send it here.',
@@ -310,6 +310,19 @@ function Line({ name, children, onDone, done, learned = false, plain = false, on
   // nothing moves when it comes; with Motion off it is simply there.
   const first = useFirstVisit(`hint:${name}`)
   const [enter] = useState(() => document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // Cut to two lines in a short window, the whole sentence is a point away, in its tip: cut with "…" it never finished
+  // (13 Dec, read in a test's frames at 700px tall).
+  const words = useRef<HTMLParagraphElement>(null)
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const el = words.current
+    if (!el) return
+    const look = (): void => setCut(el.scrollHeight > el.clientHeight + 1)
+    look()
+    const watch = new ResizeObserver(look)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
   return (
     // Going, it fades first (opacity, on the compositor), then folds by one
     // height, its padding and edge clipped inside it rather than each sprung
@@ -324,7 +337,9 @@ function Line({ name, children, onDone, done, learned = false, plain = false, on
       transition={{ duration: 0.2, ease: EASE }}
       className={`flex shrink-0 items-start gap-3 overflow-hidden border border-foreground/[0.07] bg-[color-mix(in_oklab,var(--foreground)_3%,transparent)] py-1.5 pr-1.5 text-control text-muted-foreground ${plain ? 'rounded-md pl-[calc(var(--list-ink)-var(--list-edge)-1px)]' : 'rounded-xl pl-3'}`}>
       <Lightbulb aria-hidden className={`${plain ? 'mt-[0.3rem]' : 'mt-[0.4rem]'} size-3.5 shrink-0 text-primary`} strokeWidth={2} />
-      <p className={`min-w-0 flex-1 py-px [@media(max-height:720px)]:line-clamp-2 ${plain ? 'text-control leading-6 [&_strong]:font-medium [&_strong]:text-foreground' : 'mf-prose text-[0.875rem]'}`}>{children}</p>
+      <Tip label={cut ? <span className="block max-w-[28rem] text-pretty">{children}</span> : ''}>
+        <p ref={words} data-hint-cut={cut || undefined} className={`min-w-0 flex-1 py-px [@media(max-height:720px)]:line-clamp-2 ${plain ? 'text-control leading-6 [&_strong]:font-medium [&_strong]:text-foreground' : 'mf-prose text-[0.875rem]'}`}>{children}</p>
+      </Tip>
       {!learned && onOff && (
         <button type="button" data-hints-off onClick={onOff} className="flex h-7 shrink-0 cursor-pointer items-center rounded-lg px-2 text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">No more tips</button>
       )}

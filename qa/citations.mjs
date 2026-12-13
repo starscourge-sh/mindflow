@@ -174,7 +174,7 @@ try {
     // On its words, as a person clicks: a chip that wraps has only space at the middle of its whole box.
     const box = await el.evaluate((one) => { const r = one.getClientRects()[0]; return { x: r.x, y: r.y, width: r.width, height: r.height } })
     await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' }); await wait(400)
-    const menu = await h.evaluate(() => ({ group: document.querySelector('[data-clicked-group="citation"] [role="group"]')?.getAttribute('aria-label') ?? '', lines: [...document.querySelectorAll('[data-clicked]')].map((one) => one.textContent.trim()) }))
+    const menu = await h.evaluate(() => ({ group: document.querySelector('[data-clicked-group="citation"] [role="group"]')?.getAttribute('aria-label') ?? '', lines: [...document.querySelectorAll('[data-clicked]')].map((one) => one.textContent.trim()), line: document.querySelector('[data-block-sub] .tiptap-slash-menu-title')?.textContent?.trim() ?? '' }))
     // No line to press: say what the right-click opened and what is under the pointer, with a picture, not only a timeout.
     if (!(await h.locator('[data-clicked="edit-page"]').count())) {
       const under = await h.evaluate(([x, y]) => { const one = document.elementFromPoint(x, y); return `${one?.tagName.toLowerCase()}.${String(one?.className).split(' ')[0]} "${one?.textContent?.slice(0, 40)}"` }, [box.x + box.width / 2, box.y + box.height / 2])
@@ -188,6 +188,8 @@ try {
   }
   const menu = await editVia('Shelley, 1831, p. 82', 'page-edit')
   check('right-click on a citation: its own lines, "Open the work" and "Edit the page"', menu.group === 'Citation, p. 82' && menu.lines.some((one) => /Open the work/.test(one)) && menu.lines.some((one) => /Edit the page/.test(one)), JSON.stringify(menu))
+  // The line's own rows fold under the line's name, never "Citation ›" inside the "Citation" island (13 Dec frames).
+  check('the folded row under the citation names the line it is in, not "Citation" again', !!menu.line && !/^Citation/.test(menu.line), JSON.stringify(menu.line))
   const field = await h.evaluate(() => { const input = document.querySelector('[data-cite-page]'); return { value: input?.value, focused: document.activeElement === input, picked: input && input.selectionStart === 0 && input.selectionEnd === input.value.length, chip: input?.closest('.mf-citation')?.textContent } })
   check('"Edit the page" puts a field in the chip where the page stands, focused, its number picked', field.value === '82' && field.focused && field.picked && field.chip.startsWith('(Shelley, 1831, p.'), JSON.stringify(field))
   await type('90'); if (shots) await film('page-typed', 3)
