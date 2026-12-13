@@ -5537,6 +5537,14 @@ export function registerHaligtree(): void {
   })
   // One at a time: starting another ends the one running, recap and all kept.
   const startOne = (taskId: string, goal?: string | null, plannedMs?: number | null): string => {
+    // Started again on the task it is already running on (a double click on “Try it for 5 minutes”, a menu read
+    // before the first start reached it, a second window), the one running is the answer: ending it and starting
+    // another made two sessions from one start, both in the day's line (13 Dec, read in a test's frames). A bare one
+    // started again with the same name and length (“Go again” or ⌘K's row double-clicked) is the same start.
+    const same = (taskId
+      ? db.prepare('select id from sessions where task_id = ? and ended_at is null order by started_at desc limit 1').get(taskId)
+      : db.prepare("select id from sessions where task_id = '' and kind = 'focus' and practice_id is null and ended_at is null and coalesce(goal, '') = ? and planned_ms is ? limit 1").get(goal?.trim() || '', plannedMs ?? null)) as { id: string } | undefined
+    if (same) return same.id
     // A timer from the box keeps running underneath: only a focus session ends.
     // Run past its time, it closes as Done does: at its end, the active minutes after it kept as a draft.
     for (const one of db.prepare(`select id from sessions where ended_at is null and ${FOCUSED}`).all() as { id: string }[])
