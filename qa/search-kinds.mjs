@@ -115,6 +115,12 @@ try {
         .map((one) => `switch at ${Math.round(one.top)}`)
     })
     check(`the ${what} opened: no list switch on its bar`, !onBar.length, onBar.join(', '))
+    // A task opened from ⌘K stands on its list's page: that list's tip is about the list, so it is not laid under the
+    // task (13 Dec: Upcoming's "Every task after today…" under the task's page).
+    if (what === 'task') {
+      const tips = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-hint-line')))
+      check('the task opened: no list tip under its page', !tips.length, JSON.stringify(tips))
+    }
     // A new question's one line on what to do with it is a line, not a paragraph (13 Dec, f24: 52 words under its name).
     if (what === 'question') {
       const how = (await h.locator('[data-question-how]').first().innerText().catch(() => '')).trim()
