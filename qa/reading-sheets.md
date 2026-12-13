@@ -60,6 +60,14 @@ Beyond the six, every frame is also held to the app's standing rules (AGENTS.md,
     here arent they"): more sizes than a screen needs, or the wrong one bigger. Signs: a heading smaller than the words
     under it; three sizes for one row of controls; two things side by side (a box and its card) that do not read as one
     family. Every size comes from DESIGN-LANGUAGE.md's steps: one for labels and controls, one for writing.
+20. Alike things spaced alike (the owner, 13 Dec: "padding and margin of the line seems to change if its a raw line
+    versus a bullet. why? they are both just lines?"): two things a person sees as one kind (a plain line and a bullet
+    line, a note typed and the same note reopened) sit at the same height and gap. Signs: rows of one kind whose gaps
+    differ; a list standing apart from the lines round it.
+21. Moved, not only at rest (the owner, 13 Dec: "when a line overflows horizontally, the code snippet loses padding";
+    "what if i want line breaking ?"): once a box has scrolled, or the caret sits at the end of a long line, its padding,
+    edges and controls still hold, and a way to see all of it is offered where it runs out of room. Signs: words flush
+    against a box's edge; a line cut at the box's side with nothing offered to wrap it.
 
 The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
 frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
