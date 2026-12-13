@@ -371,6 +371,13 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
             console.log(`NOTE  ${name}: a pause while typing split the word at "${left}"; a second ⌘Z took the rest${undone ? '' : ' (and still not back)'}`)
           }
         }
+        // Not back: say how. The word still there is a broken undo; the word gone but the note not as it was means
+        // something else in the note changed meanwhile (a block that rewrites its own settings as it draws).
+        if (!undone) {
+          const after = await editorJSON()
+          const at = [...before].findIndex((ch, i) => ch !== after[i])
+          console.log(`NOTE  ${name}: not back after undo; zebra ${after.includes('zebra') ? 'still there' : 'gone'}; first difference: was …${before.slice(Math.max(0, at - 60), at + 80)}… now …${after.slice(Math.max(0, at - 60), at + 80)}…`)
+        }
         if (vim) check(`${name}: Vim's word says Insert, in sight on its chip, as the words go in`, vimSaid === null ? !!(await h.locator('[data-room]').count()) : vimSaid?.text === 'Insert' && vimSaid.shown, JSON.stringify(vimSaid))
       }
     }
