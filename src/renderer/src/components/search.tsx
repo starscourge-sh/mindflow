@@ -788,9 +788,11 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           <p className="mt-1 leading-relaxed text-muted-foreground">{inPane.lead}</p>
         </div>
       )}
+      {/* An action's short list (“Start focus…”: 25 min, 45 min, 1 h) fits its rows, gliding to that height, never a tall
+          box with an empty half under three rows (13 Dec sheets); a long one stops at the usual height and scrolls. */}
       <motion.div
         {...(inPane ? {} : sheet.panel)}
-        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm @[52rem]:mt-[9%] @[52rem]:h-[min(34rem,78%)] @[52rem]:max-w-[45rem] @[52rem]:self-start @[52rem]:rounded-xl @[52rem]:shadow-(--mf-panel-shadow) @[52rem]:ring-1 @[52rem]:ring-foreground/10' : `flex h-[max(49vh,24rem)] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
+        className={inPane ? 'mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border text-sm' : inCard ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] bg-background text-sm @[52rem]:mt-[9%] @[52rem]:h-[min(34rem,78%)] @[52rem]:max-w-[45rem] @[52rem]:self-start @[52rem]:rounded-xl @[52rem]:shadow-(--mf-panel-shadow) @[52rem]:ring-1 @[52rem]:ring-foreground/10' : `flex ${choosing ? 'h-auto max-h-[max(49vh,24rem)]' : 'h-[max(49vh,24rem)]'} transition-[height] duration-200 ease-(--mf-ease) [interpolate-size:allow-keywords] w-[min(56rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl text-sm ${FLOAT}`} onMouseDown={(event) => event.stopPropagation()}>
         {/* In quick capture made big (the owner, 7 Dec: "full screen looks tacky", a 1,080px slab of rows), the card's
             own page covers what is behind and the search keeps a reading width, as the main window's ⌘K does. */}
         {/* The box's row sits under the window's drag strip along the top of quick capture's card: here a press is the
