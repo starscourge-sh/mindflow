@@ -3264,26 +3264,6 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   padding: 0.75rem;
 }
 
-.tiptap-image-panel-tabs {
-  display: flex;
-  gap: 0.25rem;
-  margin: -0.25rem -0.25rem 0;
-  border-bottom: 1px solid var(--tt-border-color);
-
-  button {
-    padding: 0.375rem 0.5rem;
-    border-bottom: 2px solid transparent;
-    color: var(--mf-muted);
-    font-size: 0.875rem;
-    cursor: pointer;
-
-    &[data-active] {
-      border-bottom-color: currentcolor;
-      color: inherit;
-    }
-  }
-}
-
 .tiptap-image-dropzone {
   display: flex;
   // A button now (the Mac's sheet, lib/pick-files.ts): as wide as the panel, as the label it was.
@@ -3292,7 +3272,8 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  min-height: 9rem;
+  // Room to drop on, not a box far taller than its two lines (13 Dec frames: "a big empty box").
+  min-height: 6rem;
   border: 1px dashed var(--tt-border-color);
   border-radius: 0.5rem;
   color: var(--mf-muted);
@@ -4166,8 +4147,10 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   transition: opacity 150ms var(--mf-ease);
 }
 
+// Reached for by the pointer or by Tab onto its own buttons: a formula being typed under the plot kept the whole frame
+// focused, and the bar stood over the curves the whole time (13 Dec frames).
 .mf-canvas-frame:hover .mf-canvas-tools,
-.mf-canvas-frame:focus-within .mf-canvas-tools,
+.mf-canvas-tools:focus-within,
 .mf-canvas-frame.is-full .mf-canvas-tools {
   opacity: 1;
 }
