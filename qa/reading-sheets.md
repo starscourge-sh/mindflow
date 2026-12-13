@@ -2,7 +2,7 @@
 
 Every qa/run-one.sh run and every gate leaves contact sheets (qa/frame-sheets.sh). A check only asks what someone
 thought to ask; the sheets are read the way the owner reads the app. Read every frame of every sheet, the whole window,
-not only the part the change touched, and write down everything in these sixteen kinds (the owner, 13 Dec: "look for
+not only the part the change touched, and write down everything in these eighteen kinds (the owner, 13 Dec: "look for
 everything that would fall in the category of visual bugs and general inconsistencies or lack of synergy and
 duplication"):
 
@@ -47,6 +47,15 @@ Beyond the six, every frame is also held to the app's standing rules (AGENTS.md,
     session shows here as a bar"); words that contradict the number beside them ("ran its full length" on a session
     34 min over); a symbol in place of a plain word ("~30"). Say it once, show it as a mark if it can be one, and
     cut the rest.
+17. One object, one look (the owner, 13 Dec, on a task's subtasks: "inconsistencies buddy"): the same thing drawn in
+    two places must carry the same parts in the same order (the list's subtask had its priority ring, time spent,
+    struck when done; the task page's had none of it), and its right-click menu must be the same menu with the same
+    words in both (one gave four bare rows and "Delete", the other the full menu and "Move to the Bin"). Lay the two
+    places' frames side by side; a walk that shows an object in one place opens it in the other too.
+18. Hands on it (the owner, 13 Dec, on drags and hover): a drag card born away from the pointer or saying the wrong
+    drop; a drop place that reads as a bare label, not a place; room kept blank for buttons that only show on hover,
+    cutting the words beside it. Two-second frames miss motion: drags are checked by sampling every frame in the page,
+    and a walk that drags or points takes its own picture mid-drag and mid-hover.
 
 The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
 frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
