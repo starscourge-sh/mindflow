@@ -182,8 +182,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
         const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
         return !under?.closest(WORDS)
       }) && ![...(scroller()?.querySelectorAll(QUIET) ?? [])].some((one) => {
-        const r = one.getBoundingClientRect()
-        return r.width > 0 && r.left < left + width + 4 && r.right > left - 4 && r.top < top + height + 2 && r.bottom > top - 2
+        // A line number's row may run the column's width: its figures are what must stay clear.
+        const range = document.createRange()
+        range.selectNodeContents(one)
+        const boxes = one.textContent?.trim() ? [...range.getClientRects()] : [one.getBoundingClientRect()]
+        return boxes.some((r) => r.width > 0 && r.left < left + width + 4 && r.right > left - 4 && r.top < top + height + 2 && r.bottom > top - 2)
       })
     // The box the note scrolls in: the room either side of the column is its.
     const scroller = (): HTMLElement | null => {
@@ -192,7 +195,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     }
     // Where the pill stands: in the middle under the column (null), or in the free margin beside it. It changes place
     // unseen and fades in where it lands: never a slide across the words, never a jump from one side to the other.
-    const side = (to: "right" | "left" | null): void => {
+    const side = (to: "right" | "left" | "line" | null): void => {
       const el = pill.current
       if (!el || (el.dataset.aside ?? null) === to) return
       el.style.visibility = "hidden"
@@ -232,6 +235,17 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       const left = column.left - 16 - at.width
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
       if (left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
+      // No free margin (line numbers on the left, the contents on the right): the free end of the line it would lie on.
+      let reach = column.left
+      for (const block of dom.children) {
+        const box = block.getBoundingClientRect()
+        if (box.bottom < at.top - 2 || box.top > at.bottom + 2) continue
+        const range = document.createRange()
+        range.selectNodeContents(block)
+        for (const line of range.getClientRects()) if (line.width && line.bottom > at.top - 2 && line.top < at.bottom + 2) reach = Math.max(reach, line.right)
+      }
+      const after = reach + 16
+      if (after + at.width <= column.right && bareAt(after, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(after - column.left)}px`), side("line"), tell(true))
       return (side(null), tell(false))
     }
     // Once a frame at most, however many things asked in it.
@@ -283,7 +297,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 data-[aside=line]:left-(--mf-aside-x) data-[aside=line]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
