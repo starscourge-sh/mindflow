@@ -129,6 +129,12 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
                               : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
         </motion.div>
       </AnimatePresence>
+      {/* Which background this is, by React Bits' own name, so the owner can name the ones to cut (13 Dec: "show a label
+          from now on, so i can tell you"). For the audit: take out with it. */}
+      <span data-wrap-backdrop-name className="absolute top-3 left-4 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[11px] text-white/80">Background: {BACKDROP_NAME[look]}</span>
     </div>
   )
 }
+
+/** React Bits' own names for the digest's backgrounds, for the label above. */
+const BACKDROP_NAME: Record<Look, string> = { grain: 'Grainient', silk: 'Silk', glyphs: 'Neon Glyphs', beams: 'Beams', ferro: 'Ferrofluid', waves: 'Line Waves' }

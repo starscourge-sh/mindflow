@@ -30,8 +30,10 @@ import { SongButton } from './wrap-song'
 const LEVEL = 10 ** (-10 / 20)
 /** Fades, in seconds: in on open, out on close or “Finish”, the crossfade from one piece into the next, and how long
  * before that crossfade the next piece is fetched. */
-const IN = 2
-const OUT = 1.5
+// Long, and shaped to the ear (glide below): at 2 s in and 1.5 s out, on a straight ramp of the gain, the start and the
+// end were heard as a step (the owner, 13 Dec: "the music should tapper in and out longer, somethign still feels abrupt").
+const IN = 6
+const OUT = 4
 const CROSS = 4
 const AHEAD = 20
 /** The thinking page's level: 8 dB under the digest's own, reached over 3 s so it is felt, never heard as a step. */
@@ -80,9 +82,18 @@ function rigged(): Rig {
 
 /** Glide a gain to `to` over `over` seconds from now, from wherever it is. */
 function glide(param: AudioParam, now: number, to: number, over: number): void {
+  const from = param.value
   param.cancelScheduledValues(now)
-  param.setValueAtTime(param.value, now)
-  param.linearRampToValueAtTime(to, now + over)
+  // Even steps in loudness, not in the gain: a straight ramp of the gain jumps up out of silence and drops off at the end.
+  // The way is drawn in decibels from a floor of -60 dB, eased at both ends, and lands on the exact level.
+  const db = (gain: number): number => 20 * Math.log10(Math.max(gain, 0.001))
+  const [a, b] = [db(from), db(to)]
+  const curve = Float32Array.from({ length: 96 }, (_, i) => {
+    const t = i / 95
+    const eased = t * t * (3 - 2 * t)
+    return i === 95 ? to : i === 0 ? from : 10 ** ((a + (b - a) * eased) / 20)
+  })
+  param.setValueCurveAtTime(curve, now, Math.max(0.05, over))
 }
 
 /** Run `fn` at `time` on the context's clock (now if that has passed); stopped with the run. */
