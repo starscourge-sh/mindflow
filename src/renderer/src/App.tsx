@@ -2671,7 +2671,7 @@ export default function App(): React.JSX.Element {
                 setTab('inbox')
                 if (!panel) setPanel(true, false, true)
               }}
-              className={`group/waiting flex items-center gap-1 ${HEADER_SHAPE} pr-1.5 pl-2.5 text-key leading-none text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground`}>
+              className={`group/waiting flex items-center gap-1 ${HEADER_SHAPE} pr-1.5 pl-2.5 text-control leading-none text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground`}>
               <span><Rolling text={Math.min(BOX_PINS, pinned.length)} /> {Math.min(BOX_PINS, pinned.length) === 1 ? 'favorite' : 'favorites'}</span>
               {/* Says it opens something: a chevron that leans on hover. */}
               <ChevronRight aria-hidden className="size-3 transition-transform group-hover/waiting:translate-x-0.5" />
@@ -2788,7 +2788,7 @@ export default function App(): React.JSX.Element {
                 flow and kept while writing, so the first word typed never moves the line it is typed on. */}
             {/* The full box only: grown from the one-line pill, a head arriving would push the words down as they grow. */}
             {!oneLine && !SMALL && !editing && !lesson && (
-              <p data-box-dateline aria-hidden className="pointer-events-none m-0 flex items-baseline gap-2 px-[4.75rem] pt-1 text-meta whitespace-nowrap text-(--mf-muted-strong)">
+              <p data-box-dateline aria-hidden className="pointer-events-none m-0 flex items-baseline gap-2 px-[4.75rem] pt-1 text-control whitespace-nowrap text-(--mf-muted-strong)">
                 <span className="font-medium text-(--mf-muted-strong)">{dayjs().format('dddd')}</span>
                 <span>{dayjs().format('D MMMM')}</span>
               </p>
@@ -3458,7 +3458,7 @@ const CapturePrompt = ({
     // the way Raycast Notes reads, instead of being cut by a hard line. No
     // card edge or shadow of its own: the box is one frosted sheet throughout.
     // data-caret-room: the Journal's caret, two pixels and the accent's colour, where the system's one pixel was hard to see.
-    <div data-caret-room className="mf-faded relative flex min-h-0 w-full flex-1 cursor-text flex-col overflow-hidden"
+    <div data-caret-room data-box-words className="mf-faded relative flex min-h-0 w-full flex-1 cursor-text flex-col overflow-hidden"
       style={{ transform: 'translate(0,0)' }}
       // A press on the empty room under the words puts the caret at their end, as in Notes: people click there to start
       // writing (the user, 24 Nov). A press on the words themselves, or a control, is left to them.

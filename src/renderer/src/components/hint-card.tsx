@@ -246,7 +246,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
           transition={{ duration: 0.24, ease: EASE }}
           // Grey, not the brand tint: held, never owed.
           data-hint-surface
-          className="mt-2 mb-3 overflow-hidden rounded-lg border bg-[color-mix(in_srgb,var(--accent)_40%,var(--background))] px-3 py-2.5 text-sm"
+          className="mt-2 mb-3 overflow-hidden rounded-lg border bg-[color-mix(in_srgb,var(--accent)_40%,var(--background))] px-3 py-2.5 text-body"
         >
           <QuestionBack back={back} onOpen={onOpen} onDone={() => setBack(null)} again={backWords}
             onUndone={(words) => (setBackWords(words), setBack(back))} />
@@ -260,10 +260,10 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
           exit={{ opacity: 0, transform: shift('translateY(-4px)'), transition: { duration: 0.16, ease: EASE } }}
           transition={{ duration: 0.24, ease: EASE }}
           data-hint-surface
-          className="mt-2 mb-3 overflow-hidden rounded-lg border bg-[color-mix(in_srgb,var(--accent)_40%,var(--background))] px-3 py-2.5 text-sm"
+          className="mt-2 mb-3 overflow-hidden rounded-lg border bg-[color-mix(in_srgb,var(--accent)_40%,var(--background))] px-3 py-2.5 text-body"
         >
-          <p className="text-xs text-muted-foreground">{backLine(due)}</p>
-          <button type="button" onClick={() => (chime('open'), onOpen(due.type, due.id), setDue(null))} className="mb-1.5 block text-left text-sm text-foreground hover:underline">
+          <p className="text-control text-muted-foreground">{backLine(due)}</p>
+          <button type="button" onClick={() => (chime('open'), onOpen(due.type, due.id), setDue(null))} className="mb-1.5 block text-left text-body text-foreground hover:underline">
             {/* A title, so written, not typed (lib/motion.ts). */}
             {due.title}
           </button>
@@ -279,26 +279,29 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
           animate={{ opacity: 1, transform: shift('translateY(0px) scale(1)') }}
           exit={{ opacity: 0, transform: shift('translateY(-4px)'), transition: { duration: 0.16, ease: EASE } }}
           transition={{ duration: 0.24, ease: EASE }}
-          className={postcard ? 'group/hint mt-2 mb-3 text-sm' : 'group/hint mt-2 mb-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--foreground)_10%,transparent)] bg-background px-3 py-2.5 text-sm'}
+          className={postcard ? 'group/hint mt-2 mb-3 text-body' : 'group/hint mt-2 mb-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--foreground)_10%,transparent)] bg-background px-3 py-2.5 text-body'}
         >
           {/* A memory, with Postcards on, comes as a postcard: the same card inside. */}
           <Postcarded on={postcard} at={(hint as { at?: string }).at} seed={hint.id}>
           {/* Why it is here, read first: on its own line above the words, in the text's own colour. The two votes
               sit at its right on hover, so no empty row is kept for them under the words. */}
           {!asking && (
-            <div className="mb-1 flex min-h-6 items-center gap-1 text-[0.7647rem]">
+            <div className="relative mb-1 flex min-h-6 items-center gap-1 text-control">
               <span data-hint-mark className={`mr-auto inline-flex min-w-0 items-center gap-1.5 font-medium ${hint.memory ? 'text-[var(--tt-brand-color-400)]' : 'text-foreground'}`}>
                 {!hint.memory && <RotateCcw aria-hidden className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
                 <span className="truncate">{hint.memory ?? (hint.id === hint.captureId ? 'Still in your Inbox' : 'Came back')}</span>
               </span>
-              {/* More of these, or fewer. Open, fix, not now and the Bin are in its right-click menu. */}
+              {/* More of these, or fewer. Open, fix, not now and the Bin are in its right-click menu. Shown on pointing, over
+                  the line's end on the card's own paper: kept in the row while hidden, they cut its words to "Came …"
+                  for buttons nobody could see (13 Dec, the box's text on one step). */}
+              <span data-hint-votes className="absolute inset-y-0 right-0 flex items-center gap-1 bg-background pl-2 opacity-0 transition-opacity duration-150 group-hover/hint:opacity-100 focus-within:opacity-100">
               {offered.filter(({ icon }) => icon === ThumbsUp || icon === ThumbsDown).map(({ icon, tip, keys, run }) => {
                 const word = icon === ThumbsUp ? (hint.id === hint.captureId ? 'Keep it' : 'Keep it coming') : 'Less like this'
                 return (
                   <Tooltip key={tip}>
                     <TooltipTrigger asChild>
                       <button type="button" data-hint-vote={icon === ThumbsUp ? 'up' : 'down'} onClick={run}
-                        className="shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 group-hover/hint:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground active:scale-[0.97]">
+                        className="shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 text-control text-muted-foreground transition-[background-color,color] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]">
                         {word}
                       </button>
                     </TooltipTrigger>
@@ -308,6 +311,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                   </Tooltip>
                 )
               })}
+              </span>
             </div>
           )}
           {/* Being fixed, a right click in the words keeps their Cut, Copy and Paste too. */}
@@ -340,7 +344,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                 data-hint-words
                 role="button"
                 tabIndex={0}
-                className="line-clamp-3 cursor-pointer whitespace-pre-line rounded-sm font-sans text-sm leading-snug text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="line-clamp-3 cursor-pointer whitespace-pre-line rounded-sm font-sans text-body leading-snug text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={open}
                 onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), open())}
               >
@@ -351,7 +355,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
             )}
           </RowMenu>
           {/* A thought on it, the moment it stops you: no trip to its page. */}
-          {fixing === null && !asking && <GlossLine id={hint.id} className="mt-1 text-xs text-muted-foreground" keys="⌘;" quiet />}
+          {fixing === null && !asking && <GlossLine id={hint.id} className="mt-1 text-control text-muted-foreground" keys="⌘;" quiet />}
           {asking ? (
             <Input
               autoFocus

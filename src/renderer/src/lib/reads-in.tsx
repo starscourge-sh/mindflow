@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Orb } from '@/components/haligtree/orb'
 
 /**
  * A page drawn once, when every read on it is in. A page made of parts that
@@ -15,9 +16,13 @@ const Holding = createContext<Hold | null>(null)
 /** Whether the page a part is on is on show yet: true outside any page. */
 const Seen = createContext(true)
 export const useSeen = (): boolean => useContext(Seen)
+/** True where the page you were on stays on show while this one reads in (page-swap.tsx): no orb over it. */
+export const Covered = createContext(false)
 
 /** A safety net: a read that never answers (an error) never keeps a page unseen. */
 const AT_MOST = 1500
+/** Unseen this long, a page shows the orb where it will be: shorter is a blink, and a blink gets nothing. */
+const BLINK = 350
 
 // A test run names each page and part by the place in the code that made it (the frame that called the hook, which
 // qa/start-time.mjs reads back through the build's source maps), and keeps, for every page whose limit ran out, what it
@@ -84,7 +89,22 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
   // On show only once the page it is on is too: a page inside another (Decks inside Review, inside the window's page
   // swap) said it was on show while the one round it was still unseen, so a field focused then took no focus.
   const outer = useContext(Seen)
-  const provide = (children: ReactNode): ReactNode => <Holding.Provider value={hold}><Seen.Provider value={seen && outer}>{children}</Seen.Provider></Holding.Provider>
+  const covered = useContext(Covered)
+  // Still unseen past a blink, it says it is on its way: the orb with its shimmering words where the page will be, never
+  // a blank page (13 Dec sheets: the Feed, Decide, the Map and a PDF stood empty for a second or more). Only the
+  // outermost page still waiting says so, so pages inside pages never stack orbs; a wait of a blink shows nothing.
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (seen) return void setLate(false)
+    const timer = setTimeout(() => setLate(true), BLINK)
+    return () => clearTimeout(timer)
+  }, [seen])
+  const provide = (children: ReactNode): ReactNode => (
+    <Holding.Provider value={hold}><Seen.Provider value={seen && outer}>
+      {!seen && outer && !covered && late && <span data-page-waiting className="pointer-events-none absolute inset-x-0 top-[30%] z-10 flex justify-center" style={{ visibility: 'visible' }}><Orb label="Opening…" /></span>}
+      {children}
+    </Seen.Provider></Holding.Provider>
+  )
   // `counted`: its parts have had their first say, so a page still unseen now is one that is truly reading.
   return { provide, style: seen ? undefined : { visibility: 'hidden' }, counted }
 }

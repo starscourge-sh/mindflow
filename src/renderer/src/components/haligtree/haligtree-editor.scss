@@ -65,6 +65,13 @@
     "WONK" 1;
 }
 
+// Quick capture's box, and the main window's, writes on the writing step (`text-body`), one step over its labels
+// and controls (`text-control`: the day, the buttons, the card under it). At a page's 1rem the hint "Write a
+// thought…" stood a third size apart from both (the owner, 13 Dec: "the text sizes are weirdly different here").
+[data-box-words] .tiptap.ProseMirror.haligtree-editor {
+  font-size: calc(var(--text-body) * var(--mf-text-scale, 1));
+}
+
 .haligtree-editor-content {
   width: 100%;
   margin: 0 auto;

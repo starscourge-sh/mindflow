@@ -457,9 +457,13 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                         </p>
                         <p className="text-control text-muted-foreground">{whyOpen(task, today)}</p>
                       </div>
-                      {/* Its three choices show on pointing (or the row the keys are on); decided, it says where it went. */}
+                      {/* Its three choices show on pointing (or the row the keys are on); decided, it says where it went. One
+                          after the other, never both: the words stand where the choices were, and crossing at once they
+                          read "Tomorrow T Next weekTo tomorrow" (13 Dec sheets, week-walk). The one coming waits out the
+                          one going (150ms). The words are always there, empty until decided: drawn only once decided, they came in whole at
+                          once, with no fade to wait. */}
                       <span className="relative flex shrink-0 items-center gap-1">
-                        <span data-close-choices className={`flex items-center gap-1 transition-opacity duration-150 ${at === cursor ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+                        <span data-close-choices className={`flex items-center gap-1 transition-opacity duration-150 ${at === cursor ? `opacity-100 ${sent ? 'delay-150' : ''}` : 'pointer-events-none opacity-0'}`}>
                           {CHOICES.map((one) => (
                             <button key={one.id} type="button" aria-pressed={sent === one.id} onClick={() => void choose(task, one.id)}
                               className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors ${sent === one.id ? 'bg-foreground text-background' : 'text-foreground hover:bg-accent'}`}>
@@ -467,7 +471,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                             </button>
                           ))}
                         </span>
-                        {sent && <span data-close-sent className={`pointer-events-none absolute inset-y-0 right-0 flex items-center text-control text-muted-foreground transition-opacity duration-150 ${at === cursor ? 'opacity-0' : 'opacity-100'}`}>{SENT[sent]}</span>}
+                        <span data-close-sent className={`pointer-events-none absolute inset-y-0 right-0 flex items-center text-control text-muted-foreground transition-opacity duration-150 ${!sent || at === cursor ? 'opacity-0' : 'opacity-100 delay-150'}`}>{sent ? SENT[sent] : null}</span>
                       </span>
                     </li>
                   )

@@ -4,7 +4,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { call, haligtree, useLive, type Settings } from './haligtree'
 import type { CiteMode, CiteStyle } from '../../../main/cite-style'
 import { chime } from './sound'
-import { ask, refuse, toast } from '@/components/haligtree/ui'
+import { ask, toast } from '@/components/haligtree/ui'
 import { doiIn, isbnIn, names, surname } from '../../../main/cite-ids'
 import { personKey } from '../../../main/names'
 import { openSource } from './sources'
@@ -162,12 +162,16 @@ export async function fromZotero(waiting: (on: boolean) => void = () => undefine
 
 /** "Add from DOI or ISBN" on the Sources page: the work kept as a source, and its page opened. */
 export async function addWork(waiting: (on: boolean) => void = () => undefined): Promise<Work | null> {
-  const typed = (await ask('Add a work from its DOI or ISBN', '10.1000/xyz123 or 978-0-14-143947-1', { action: 'Look it up' }))?.trim()
-  if (!typed) return null
-  const id = doiIn(typed) ?? isbnIn(typed)
-  if (!id) {
-    refuse('That is not a DOI or an ISBN. A DOI starts with 10. and has a /; an ISBN has 10 or 13 digits')
-    return null
+  // Words that are neither are said in the question itself, asked again with them in the field to mend: a notice for
+  // them stayed on the next page after the person had gone on (13 Dec sheets, citations).
+  let question = 'Add a work from its DOI or ISBN'
+  let typed: string | undefined
+  let id: string | null = null
+  while (!id) {
+    typed = (await ask(question, '10.1000/xyz123 or 978-0-14-143947-1', { action: 'Look it up', initial: typed }))?.trim()
+    if (!typed) return null
+    id = doiIn(typed) ?? isbnIn(typed)
+    if (!id) (chime('nope'), (question = 'That is not a DOI or an ISBN. A DOI starts with 10. and has a /; an ISBN has 10 or 13 digits'))
   }
   waiting(true)
   const found = await cite.lookup(id).finally(() => waiting(false))

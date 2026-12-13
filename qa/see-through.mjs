@@ -98,6 +98,17 @@ for (const p of pages) {
   add(p, await scan(h))
   await scrollAll(h, 'mid'); await h.waitForTimeout(500)
   add(`${p} scrolled`, await scan(h))
+  // A list scrolled down fades at its top, so the card cut there reads as "more above" (13 Dec sheets: the Eisenhower's
+  // "Hand off or batch" scrolled, its first card cut under the square's head with no fade).
+  // A day's count of what was caught, past seven dots, never reads as a second date beside the day's own ("8 •9").
+  if (p === 'weekpage') {
+    const counts = await h.evaluate(() => [...document.querySelectorAll('[data-caught-dots]')].map((el) => el.textContent.trim()).filter(Boolean))
+    console.log(`${counts.length && counts.every((one) => /^×\d/.test(one)) ? 'PASS' : 'FAIL'}  the week's days: a count past seven reads as a count (×9), not a date  (${JSON.stringify(counts)})`)
+  }
+  if (p === 'matrix') {
+    const lists = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].filter((el) => el.scrollTop > 4).map((el) => getComputedStyle(el).getPropertyValue('--mf-less').trim()))
+    console.log(`${lists.length && lists.every((one) => parseFloat(one) > 0) ? 'PASS' : 'FAIL'}  an Eisenhower square scrolled down fades at its top  (${JSON.stringify(lists)})`)
+  }
   // Pointing at a few rows brings out what shows on hover: peeks, buttons, tips.
   for (const box of await h.evaluate(() => [...document.querySelectorAll('[data-id], [data-row], a, [role="row"]')].slice(0, 4).map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }).filter((b) => b.y > 0 && b.y < innerHeight))) {
     await h.mouse.move(box.x, box.y); await h.waitForTimeout(700)

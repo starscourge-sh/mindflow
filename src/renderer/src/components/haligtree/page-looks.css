@@ -88,7 +88,9 @@
 @container note (min-width: 46rem) {
   [data-look-margin] .mf-lines { display: none; }
   [data-look-margin] .haligtree-editor-content { position: relative; }
-  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor {
+  /* The note's words only: a field (a page's own title, `PlainField`) wears the editor's classes too, and
+     took the margin's room and the title's pull, so “Give it a title” drew its words off the page's left edge (“tle”). */
+  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) {
     --mf-margin-col: 8rem;
     /* Where the column starts: past the + and the grip, which stand at the margin's outer edge (3rem, 0.25rem in). */
     --mf-margin-start: 3.5rem;
@@ -103,7 +105,9 @@
   /* The title spans the page above the margin, as a form's head does. In Writing the Properties stand before the first
      line (property-lines.ts, `top`): the line after them is still the title (12 Dec, together-looks: it stayed in the
      words' column, out from under “subject :”). */
-  [data-look-margin] .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor > :is(:first-child, .mf-property-holder:first-child + *):is(p, h1, h2, h3) {
+  /* Only while the first line is the title: a page given a title of its own (“Give it a title”, its field over the
+     words) keeps its first line in the words' column, not 9.5rem out in the margin. */
+  [data-look-margin]:not(:has([data-page-title])) .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) > :is(:first-child, .mf-property-holder:first-child + *):is(p, h1, h2, h3) {
     margin-left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
   }
   /* What stands over the words in the note's column (Subject and date's head, a title of its own) starts where the
@@ -305,3 +309,16 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 [data-dictionary-entry] [data-entry-said] { font-size: 1.35rem; line-height: 1.2; color: color-mix(in oklab, var(--foreground) 85%, transparent); }
 [data-dictionary-entry] [data-entry-meaning] { margin: 0.5rem 0 0; font-family: 'Fraunces Variable', Georgia, serif; font-size: 0.9375rem; line-height: 1.5; }
 [data-dictionary-entry] [data-entry-none] { color: var(--mf-muted, var(--muted-foreground)); font-style: italic; }
+
+/* “subject :” stands over the note's title, its first line: scrolled out of sight, the label goes with it, never left
+   over nothing (13 Dec sheets: an empty “subject :” over the middle of the note). Driven by the words' own scroll, so
+   no script watches it; words too short to scroll have no timeline, and the label simply stays. A page with a title of
+   its own (its field over the words, which does not scroll) keeps the label over it. */
+[data-look-form]:not(:has([data-page-title])) { timeline-scope: --mf-words; }
+[data-look-form]:not(:has([data-page-title])) .haligtree-editor-content:has(> .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)) { scroll-timeline: --mf-words block; }
+[data-look-form]:not(:has([data-page-title])) [data-form-head] > [data-form-label] {
+  animation: mf-form-subject linear both;
+  animation-timeline: --mf-words;
+  animation-range: 0 2.5rem;
+}
+@keyframes mf-form-subject { to { opacity: 0; } }

@@ -395,11 +395,12 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                     </Tip>
                   )}
                   {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
-                      row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label. */}
+                      row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label.
+                      Past seven, one dot "×9": a bare "9" beside the date read as a second date ("8 •9  9 •9", 13 Dec). */}
                   {!calendar && !!kept.get(day) && (
                     <span data-caught-dots aria-hidden className="ml-auto flex shrink-0 items-center gap-[0.1765rem] self-center">
                       {kept.get(day)! > 7
-                        ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">{num(kept.get(day)!)}</span></>
+                        ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">×{num(kept.get(day)!)}</span></>
                         : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" />)}
                     </span>
                   )}

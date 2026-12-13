@@ -228,6 +228,24 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   }
   const asked = (name, one) => async () => {
     const { shown, leave, type } = ASKS[one]
+    // “Subject and date” on, the words scrolled down past the title: “subject :” goes with the title it names, never
+    // left standing over the middle of the note (13 Dec sheets).
+    if (one === 'Give it a title') {
+      const label = await h.evaluate(async () => {
+        const page = [...document.querySelectorAll('[data-open]')].find((el) => el.checkVisibility())
+        const head = page?.closest('[data-look-form]')?.querySelector('[data-form-head] > [data-form-label]')
+        const box = page?.querySelector('.haligtree-editor-content:has(> .tiptap:not(.is-line):not(.is-plain))')
+        if (!head || !box || box.scrollHeight <= box.clientHeight + 80) return null
+        box.scrollTop = box.scrollHeight
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const faded = parseFloat(getComputedStyle(head).opacity)
+        box.scrollTop = 0
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return { faded, top: parseFloat(getComputedStyle(head).opacity) }
+      })
+      if (label) check('“Subject and date”: scrolled past the title, “subject :” goes with it, and comes back at the top', label.faded < 0.1 && label.top > 0.9, JSON.stringify(label))
+      else console.log('NOTE  “subject :” not checked here: Subject and date off, or the words too short to scroll')
+    }
     await viaMore(name ? [name, one] : [one])(); await wait(700)
     // Board view: the note's words give way to its cards.
     const there = shown ? await h.locator(shown).first().isVisible().catch(() => false)
@@ -239,6 +257,21 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     await wait(600)
     if (one === 'Board view') await h.locator('[data-open] [data-board]').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => { throw new Error('the note did not come back from the board') })
     if (!there) throw new Error(`nothing of its own showed (${shown ?? 'the board'})`)
+    // With the looks on (the margin among them), the title given stands on the page, its first letter in sight, and the
+    // note's first line stays in the words' column: the margin's room and its pull for a title were taken by the title's
+    // own field too, and "A title" stood off the page's left edge as "tle" (13 Dec sheets).
+    if (one === 'Give it a title') {
+      const at = await h.evaluate(() => {
+        const page = [...document.querySelectorAll('[data-open]')].find((el) => el.checkVisibility())
+        const title = page?.querySelector('[data-page-title] p')
+        const words = [...(page?.querySelectorAll('.tiptap.ProseMirror:not(.is-line):not(.is-plain) > :is(p, h1, h2, h3, ul, ol, blockquote)') ?? [])].filter((el) => el.getBoundingClientRect().height > 0)
+        if (!page || !title || words.length < 2) return null
+        const edge = (el) => Math.round(el.getBoundingClientRect().left)
+        const range = document.createRange(); range.selectNodeContents(title)
+        return { pane: edge(page), title: Math.round(range.getBoundingClientRect().left), first: edge(words[0]), next: edge(words[1]) }
+      })
+      check('“Give it a title” with the looks on: the title starts on the page, and the first line keeps the words\' column', !!at && at.title >= at.pane && at.first === at.next, JSON.stringify(at))
+    }
   }
 
   try {
