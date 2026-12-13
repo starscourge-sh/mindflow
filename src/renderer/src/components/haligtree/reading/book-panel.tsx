@@ -23,7 +23,8 @@ const standing = (one: Shelved): string =>
 const openWords = (one: Shelved): string => {
   if (one.status === 'finished') return 'Read it again'
   const at = placeOf(one)
-  return at && at > 1 ? `Continue at p. ${labelFor(one.book.src, at)}` : 'Start reading'
+  // Any saved place, p. 1 too: "Start reading" under "Reading · 50%" said two things of one book (13 Dec).
+  return at ? `Continue at p. ${labelFor(one.book.src, at)}` : 'Start reading'
 }
 
 /**
