@@ -13,7 +13,8 @@ export const nonZero = <T extends { n: number }>(figures: T[]): T[] => figures.f
 export const strongest = <T extends { n: number }>(figures: T[]): T | null => nonZero(figures)[0] ?? null
 
 /** A figure said: "3 notes", "1 note". */
-export const said = ({ n, one, many }: Figure): string => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
+// A no-break space keeps the figure on its word's line: "4 things caught, 1" ended a line with "page begun" under it.
+export const said = ({ n, one, many }: Figure): string => `${n.toLocaleString('en-GB')}\u00a0${n === 1 ? one : many}`
 
 /**
  * A span with too little for a ceremony, said plainly: "A quiet week: 3 notes, nothing reviewed". `nothing` names what

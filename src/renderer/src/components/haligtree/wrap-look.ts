@@ -44,5 +44,6 @@ export const TYPE = {
  */
 export const CARD = {
   light: { paper: '#fcf9f1', back: '#ebe4d4', edge: '#d9cfb9', ink: PAPER.ink, quiet: PAPER.quiet, stamp: '#3b63c4' },
-  dark: { paper: '#383229', back: '#2b2620', edge: '#51493d', ink: '#efe7d8', quiet: '#b0a595', stamp: '#6b8fe6' }
+  // Lifted clear of the dark page (#2b2925 or so), as a light card lies on the cream one: the 13 Dec walk read it as dim.
+  dark: { paper: '#463e33', back: '#2b2620', edge: '#6b604f', ink: '#f4ecdd', quiet: '#c4b9a8', stamp: '#7b9cf0' }
 } as const

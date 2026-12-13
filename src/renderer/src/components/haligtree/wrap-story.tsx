@@ -45,7 +45,7 @@ import { MOOD_INK, MOOD_WORD, type Mood } from './mood'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
-import { FilmStrip, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
+import { FilmStrip, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, MonthSheet, SeriesCassette, SeriesStamp, Shelf, StampSheet, ThemeCountdown, Timeline, TornCalendar } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -621,9 +621,9 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         ) : (
           <form data-wrap-next onSubmit={(event) => (event.preventDefault(), void keep())} className="flex items-end gap-[0.8em]">
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`}
-              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-35 focus:border-current/70"
+              className="min-w-0 flex-1 border-0 border-b-[1.5px] border-current/30 bg-transparent pb-[0.2em] outline-none placeholder:opacity-55 focus:border-current/70"
               style={{ ...ROLE.lead, fontSize: '1.5em', transition: 'border-color 200ms var(--mf-ease)' }} />
-            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35"
+            <button type="submit" disabled={!title.trim()} className="h-[2.2em] shrink-0 cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55"
               style={{ background: 'var(--wp-red)' }}>Keep it</button>
           </form>
         )}
@@ -719,7 +719,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
                 <textarea data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
-                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-40" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
+                  className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:opacity-60" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
               )}
             </div>
           )}
@@ -742,7 +742,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
               <Heading title={`Write to ${whose}`} note={<>It comes to the top of Home on {lands}, with the day you wrote it. Only you will ever read it.</>} />
               <Tip label="Send it (⌘ Return)">
                 <button type="button" data-letter-send disabled={!text.trim()} onClick={() => void send()}
-                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-35" style={{ background: 'var(--wp-red)' }}>Send it</button>
+                  className="mt-[0.4em] h-[2.2em] cursor-pointer rounded-full px-[1.1em] text-[0.85em] font-medium whitespace-nowrap text-white transition-opacity hover:opacity-85 active:scale-[0.97] disabled:cursor-default disabled:opacity-55" style={{ background: 'var(--wp-red)' }}>Send it</button>
               </Tip>
             </>
           )}
@@ -817,6 +817,8 @@ export function WrapSheet(): React.JSX.Element | null {
 }
 
 function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Facts>; /** Where it was asked for: the postcard's box. */ origin?: WrapFrom; onClose: () => void }): React.JSX.Element {
+  // Each opening gives out its paintings afresh, none printed twice in it (wrap-series.tsx paintingFor).
+  useMemo(() => freshPaintings(), [id])
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   // Read fresh each time it opens: what was kept since Home read its hero is in it.
@@ -1547,6 +1549,9 @@ function useFitted(paper: React.RefObject<HTMLDivElement | null>, stage: React.R
         k = Math.max(0.68, k * by * 0.985)
         p.style.setProperty('--wrap-fit', String(k))
       }
+      // The smallest print allowed on the page, in pixels, for fine print set in a piece's own units (a stamp's cqw):
+      // just under the labels' 0.66em, so no word drops below what the labels allow (reading-sheets kind 19).
+      p.style.setProperty('--wp-floor', `${(parseFloat(getComputedStyle(p).fontSize) * 0.62).toFixed(2)}px`)
     }
     fit(true)
     let size = `${room.clientWidth}x${room.clientHeight}`
@@ -1584,13 +1589,13 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
             {head ? <Label className="pt-[0.3em]">{head}</Label> : <span />}
             <DateStamp label={dayjs(date).format('MMM D').toUpperCase()} color="var(--wp-red)" className="shrink-0" thump={thump} />
           </div>
-          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @2xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
+          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
             <div className="flex min-h-0 min-w-0 flex-col">
               {a}
-              {drawing && b && <div className="mt-auto hidden pt-[1em] @2xl:block">{drawing}</div>}
+              {drawing && b && <div className="mt-auto hidden pt-[1em] @xl:block">{drawing}</div>}
             </div>
             {/* With nothing for the second column, the page's drawing has it, larger, so no half of the page stands empty. */}
-            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @2xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
+            {b ? <div className="flex min-h-0 min-w-0 flex-col pt-[1em]">{b}</div> : drawing && <div data-wrap-drawing-alone className="hidden min-h-0 min-w-0 place-items-center @xl:grid [&>[data-wrap-drawing]]:!w-[86%]">{drawing}</div>}
           </div>
         </div>
       </div>
@@ -1722,7 +1727,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               <div className="mt-[0.7em] flex items-start gap-[1.2em]">
                 <div className="min-w-0 flex-1 pt-[0.2em]">
                   <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
-                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
+                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'max(0.62em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
                 </div>
               </div>
             </div>
@@ -1849,7 +1854,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // The works you kept lines from as spines on a shelf, the most lines tallest ("Favorite books", the re-reads page).
       const shelf = b.sources.length > 0
       const surprise = keptSaid(f, b)
-      const more = (b.finished.length > 0 || total > 0 || surprise.length > 0) && <div className={`space-y-[1.4em] ${shelf ? 'mt-[0.4em]' : 'my-auto'}`}>
+      const more = (b.finished.length > 0 || total > 0 || surprise.length > 0) && <div className={`space-y-[1.4em] ${shelf ? '' : 'my-auto'}`}>
         {/* Where the lines came from, from what was really kept: the person most quoted, and a site that gave more than books did. */}
         {surprise.length > 0 && <div data-wrap-kept-from>
           <Label>Where they came from</Label>
@@ -1881,10 +1886,12 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               <div data-wrap-shelf-said className="my-auto">
                 <p className="m-0 text-pretty" style={ROLE.lead}>You kept lines from {plural(b.sources.length, 'work')} {spanWord(f)}; most from <i>{cut(top.title, 48)}</i>{top.by && !sameName(top.by, top.title) ? `, ${cut(top.by, 30)}` : ''}.</p>
                 {line && <Hand text={cut(line.text, 160)} className="mt-[0.8em] text-[1.45em] leading-[1.25] text-pretty" />}
+                {/* Where they came from right under it, one block in the middle of the column: set at the column's foot it
+                    left a band of bare paper between (the 13 Dec walk). */}
+                {more && <div className="mt-[1.8em]">{more}</div>}
               </div>
             )
           })()}
-          {shelf ? more : null}
         </>,
         drawing: shelf ? undefined : ink(`sources:${f.from}`, 'w-[60%]'),
         b: shelf ? <div data-wrap-sources className="my-auto"><Shelf books={b.sources.slice(0, 7)} period={f.period} at={accent} /></div> : more || undefined
@@ -1949,6 +1956,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
                 <span className="min-w-0 flex-1 truncate italic" style={ROLE.body}>{one.name}</span>
               </li>
             ))}
+            {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
+            {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more on the film</li>}
           </ol>}
         </>,
         b: <div data-wrap-prints className="my-auto text-[1.15em]"><FilmStrip pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} mark={dayjs(f.from).format('MMM YYYY').toUpperCase()} at={accent} /></div>
@@ -2262,6 +2271,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       })
     }
     case 'goals':
+      // Every goal got something: that is said under the list, and a painting has the other column. Said alone there,
+      // the line floated mid-right in empty paper (the 13 Dec walk).
+      if (f.goals.every(touchedIn)) return sheet({ a: <><GoalsTouched f={f} /><Note className="mt-[1em]">Every goal under way got something {spanWord(f)}.</Note></>, drawing: ink(`goals:${f.from}`, 'w-full') })
       return sheet({ a: <GoalsTouched f={f} />, b: <GoalsUntouched f={f} /> })
     case 'next':
       return sheet({ a: <NextGoal f={f} />, drawing: ink(`next:${f.from}`, 'w-full') })
@@ -2471,6 +2483,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const line = first && whole ? { ...first, text: whole } : null
       return sheet({
         grid: 'quad',
+        // The stamps take the wider half: at 820 wide their small print ("in your own notes") was cut to "in your ow…".
+        ratio: '1.3fr 1fr',
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
           {/* A sheet of stamps, one a figure (GK.DSN's nine), each fading up into its place after the one before: no
@@ -2527,11 +2541,13 @@ function SpanBook({ period, seed }: { period: Period; seed: number | undefined }
     return () => clearTimeout(up)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} className="relative min-h-[8em] w-full flex-1">
+    // A picture of your book, as the stamps are pictures: its fine print (milestone badges, "Kept since") is the cover's
+    // print, read whole in Settings, so here the book is one image named for what it shows (the 13 Dec walk).
+    <div ref={slot} data-wrap-book={period} data-cloth={CLOTH_OF[period]} role="img" aria-label="Your book" className="relative min-h-[8em] w-full flex-1">
       {/* Unseen while it waits, lying back (it read as stuck for a second, then swinging in: the owner, 27 Nov); it fades in
           as it rises, so its coming up is the first thing seen of it. */}
       <div className="absolute top-1/2 left-1/2 transition-opacity duration-300 ease-in-out motion-reduce:transition-none" style={{ transform: `translate(-50%, -50%) scale(${fit})`, opacity: arrive === 'go' || still() ? 1 : 0 }}>
-        <ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} />
+        <div aria-hidden><ReaderCard seed={seed} bare cloth={CLOTH_OF[period]} arrive={arrive} /></div>
       </div>
     </div>
   )
@@ -2580,9 +2596,9 @@ function Almanac({ f, wash }: { f: Facts; wash: string }): React.JSX.Element {
     for (let d = first; d.isSame(first, 'month'); d = d.add(1, 'day')) cells.push(dayKey(d))
     return (
       <div key={month.format('YYYY-MM')} className="min-w-0">
-        {year && <Label className="mb-[0.3em] !text-[0.58em]">{month.format('MMM')}</Label>}
+        {year && <Label className="mb-[0.3em]">{month.format('MMM')}</Label>}
         <div className={`grid grid-cols-7 ${year ? 'gap-[0.2em]' : 'gap-x-[0.35em] gap-y-[0.3em]'}`}>
-          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}>{one}</span>)}
+          {!year && ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="text-center" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
           {cells.map((day, i) => {
             if (!day) return <span key={i} />
             const on = wrote.has(day) && inSpan(day)
@@ -2727,7 +2743,7 @@ function MoodDays({ f, wash, at }: { f: Facts; wash: string; at?: number }): Rea
       {/* The month as a calendar across the column, each day its own square with its date (the owner, 3 Dec, of a grid of
           small dots in an empty column: "waste of space"); what the day held shows in its fill, never in its size. */}
       <div className="grid w-full max-w-[15em] grid-cols-7 gap-[0.25em]">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center text-[0.62em] leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600 }}>{one}</span>)}
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((one, i) => <span key={i} className="pb-[0.2em] text-center leading-none" style={{ color: 'var(--wp-quiet)', fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{one}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
         {days.map((day, i) => (
           <motion.span key={day} title={dayFull(day)} data-mood-day={day} className="grid aspect-square place-items-center rounded-[3px] text-[0.66em] tabular-nums" style={{ ...markOf(day), position: 'relative', fontFamily: TYPE.label, color: moods.has(day) ? 'var(--wp-ink)' : 'var(--wp-quiet)' }}
@@ -2763,7 +2779,7 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
           const days = Array.from({ length: f.period === 'week' ? 7 : month.daysInMonth() }, (_, d) => dayKey(f.period === 'week' ? dayjs(f.from).add(d, 'day') : month.date(d + 1)))
           return (
             <div key={month.format('YYYY-MM')} className="contents">
-              {year && <span className="pr-[0.4em] text-[0.6em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)' }}>{month.format('MMM')}</span>}
+              {year && <span className="pr-[0.4em] leading-[0.8em]" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}>{month.format('MMM')}</span>}
               <span className="flex flex-wrap gap-[0.16em]">
                 {days.map((day) => <span key={day} title={dayFull(day)} className="size-[0.62em] shrink-0 rounded-[1.5px]" style={wrote.has(day) ? { background: wash } : { boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--wp-rule) 80%, transparent)' }} />)}
               </span>
@@ -2771,7 +2787,7 @@ function JournalDays({ f, wash }: { f: Facts; wash: string }): React.JSX.Element
           )
         })}
       </div>
-      {!year && <p className="m-0 mt-[0.4em] flex justify-between text-[0.62em]" style={{ color: 'var(--wp-quiet)' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
+      {!year && <p className="m-0 mt-[0.4em] flex justify-between" style={{ color: 'var(--wp-quiet)', fontSize: 'max(0.66em, var(--wp-floor, 0px))' }}><span>{dayjs(f.from).format('D MMM')}</span><span>{dayjs(f.to).format('D MMM')}</span></p>}
     </div>
   )
 }

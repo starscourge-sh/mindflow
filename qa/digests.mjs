@@ -75,7 +75,12 @@ const faults = () => h.evaluate(() => {
       const fs = parseFloat(style.fontSize), band = Math.min(r.height, fs * 0.8)
       let turned = false
       for (let up = el; up && up !== area && !turned; up = up.parentElement) turned = getComputedStyle(up).transform.startsWith('matrix3d')
-      if (!turned) texts.push({ text: text.slice(0, 30), r: { left: r.left, right: r.right, top: r.top + (r.height - band) / 2, bottom: r.bottom - (r.height - band) / 2, height: band }, el })
+      // A line a clamp hides (a receipt row's third line under its "line-clamp-2") is not on the page: never over anything.
+      let clip = null
+      for (let up = el; up && up !== area && !clip; up = up.parentElement) if (getComputedStyle(up).overflow !== 'visible') clip = up.getBoundingClientRect()
+      // Hidden when less than half of the line shows inside its clip (a clamped line can start a pixel above the clip's foot).
+      const hidden = clip && (Math.min(r.bottom, clip.bottom) - Math.max(r.top, clip.top) < r.height / 2 || Math.min(r.right, clip.right) - Math.max(r.left, clip.left) < r.width / 2)
+      if (!turned && !hidden) texts.push({ text: text.slice(0, 30), r: { left: r.left, right: r.right, top: r.top + (r.height - band) / 2, bottom: r.bottom - (r.height - band) / 2, height: band }, el })
     }
     // Cut by a box that clips it, with no "…" said.
     for (let up = el; up && up !== area; up = up.parentElement) {
@@ -127,7 +132,7 @@ const read = () => h.evaluate(() => {
   const twice = [...text.matchAll(/\b([A-Z][a-z']+(?: [A-Z][a-z']+)+), \1\b/gi)].map((m) => m[0])
   const cut = [...document.querySelectorAll('[data-wrap-contents] li span')].filter((one) => getComputedStyle(one).textOverflow === 'ellipsis' && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent)
   const minutes = (said) => { const m = /(?:(\d+) h)?\s*(?:(\d+) min)?/.exec(said ?? ''); return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : NaN }
-  const receipt = document.querySelector('[data-series-receipt]')
+  const receipt = [...document.querySelectorAll('[data-series-receipt]')].find((one) => /· focus/i.test(one.innerText)) ?? null
   const rows = [...(receipt?.querySelectorAll('[data-series-receipt-row]') ?? [])].map((one) => minutes(one.lastElementChild?.textContent))
   const totalSaid = receipt?.querySelector('.tabular-nums[style*="2.4em"]')?.textContent ?? null
   const sums = receipt && !/ more$/.test(receipt.innerText.split('\n').find((line) => /^and \d+ more/.test(line)) ?? '') ? { rows: rows.reduce((a, b) => a + b, 0), total: minutes(totalSaid), n: rows.length } : null
@@ -136,8 +141,33 @@ const read = () => h.evaluate(() => {
   for (const [n, ink] of bars) (inks[n] ??= new Set()).add(ink)
   const unevenInk = Object.entries(inks).filter(([, set]) => set.size > 1).map(([n]) => n)
   const nothing = [...text.matchAll(/(?<![\d.,])0 (?:days?|words?|things?|notes?) (?:a|an|in|written)\b/g)].map((m) => m[0])
+  // Paintings on the page (the app's own, not the person's pictures), to find one printed twice in a digest.
+  const paintings = [...(stage?.querySelectorAll('img') ?? [])].map((one) => one.getAttribute('src') ?? '').filter((src) => /scenery|\.webp/.test(src) && !/^(haligtree|file|blob|data):/.test(src))
+  // Words set smaller than the page's labels allow: under 0.6 of the paper's size (labels are 0.66), as the Days
+  // calendar's "10 kept" at 6 px was (reading-sheets kind 19).
+  const paper = parseFloat(getComputedStyle(document.querySelector('[data-wrap-room] [data-wrap-paper]') ?? document.body).fontSize)
+  const tiny = []
+  if (stage) for (const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); walker.nextNode();) {
+    const el = walker.currentNode.parentElement
+    const said = walker.currentNode.textContent.trim()
+    // Print on a drawn object (the year's cassette, the book) is part of one picture named by its label, not words to read.
+    if (!said || !el || el.closest('[aria-hidden="true"], [role="img"]')) continue
+    // As seen: a thing drawn scaled (the book on the figures page) shows its print at its scale, not its set size.
+    const box = el.getBoundingClientRect()
+    const scale = el.offsetHeight > 0 && box.height > 0 ? box.height / el.offsetHeight : 1
+    const px = parseFloat(getComputedStyle(el).fontSize) * scale
+    if (px < paper * 0.6) tiny.push(`"${said.slice(0, 24)}" ${px.toFixed(1)}px`)
+  }
+  // Hal AI's read never counts other than the page: a number of notes or things in it must be one the page says.
+  const ai = /Hal AI\s*([\s\S]{0,400})/i.exec(text)?.[1] ?? ''
+  const before = text.slice(0, text.search(/Hal AI/i))
+  const aiCounts = [...ai.matchAll(/\b(\d+) (?:notes?|things?)\b/gi)].map((m) => m[1]).filter((n) => !new RegExp(`\\b${n}\\b`).test(before))
+  // The Seen page's list adds up to its count: "6 of the pictures" over 5 names and "and 1 more".
+  const seenN = Number(/(\d+) of the pictures/.exec(text)?.[1] ?? 0)
+  const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more on the film/.exec(text)?.[1] ?? 0)
+  const seenShort = seenN && document.querySelector('[data-wrap-print-names]') && seenListed !== seenN ? `${seenN} said, ${seenListed} listed` : null
   const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
-  return { fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  return { paintings, tiny, aiCounts, seenShort, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 const openFrom = async (period) => {
@@ -168,9 +198,12 @@ try {
     for (const text of ['Buy coffee filters', 'The unexamined life is not worth living', 'Read chapter two of Middlemarch', 'Call the dentist']) await h.evaluate((t) => window.api.captures.create({ body: t }), text)
     await v('article:new').catch(() => {})
     await h.reload(); await wait(3000)
+    // A new book's window opens at the size it last had; set it to the size asked for, so QA_WIDTH holds here too.
+    await s.size(WIDTH, 860)
   }
   await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {})
   await wait(2500)
+  console.log('window:', JSON.stringify(await h.evaluate(() => [innerWidth, innerHeight])))
   await shot('home')
   const corner = await h.evaluate(() => ({ ticket: document.querySelectorAll('[data-wrap-open]').length, corner: document.querySelectorAll('[data-wrap-corner]').length }))
   console.log('home digest:', JSON.stringify(corner), 'told:', JSON.stringify(await v('wrap:told').catch(() => null)))
@@ -196,10 +229,28 @@ try {
     if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)
     await h.keyboard.press('p'); await wait(300)
     const seen = []
-    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = []
+    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = []
+    const painted = {}
     let letter = ''
     // Each page read as it stands, then a picture of it.
+    // A page is read once it has set down: its words still for 400 ms (a receipt still printing, or a count still
+    // rolling, read as rows over each other and sums that did not add up on the owner's book). At most 8 s.
+    const settle = async () => {
+      let last = ''
+      for (let n = 0; n < 20; n++) {
+        const now = await h.evaluate(() => {
+          const area = document.querySelector('[data-wrap-page-area]')
+          if (!area) return ''
+          const box = area.getBoundingClientRect()
+          return area.innerText + [...area.querySelectorAll('li, p, span')].slice(0, 300).map((one) => { const r = one.getBoundingClientRect(); return `${Math.round((r.left - box.left) / 3)},${Math.round((r.top - box.top) / 3)}` }).join(' ')
+        })
+        if (now === last) return
+        last = now
+        await wait(400)
+      }
+    }
     const readPage = async () => {
+      await settle()
       const kind = await kindNow()
       const at = await atNow()
       seen.push(kind)
@@ -213,6 +264,10 @@ try {
       uneven.push(...page.unevenInk.map((n) => `${kind}: ${n}`))
       nothing.push(...page.nothing.map((one) => `${kind}: ${one}`))
       if (page.lastYear) lastYear.push(kind)
+      for (const src of page.paintings) (painted[src] ??= new Set()).add(kind)
+      tiny.push(...page.tiny.slice(0, 3).map((one) => `${kind}: ${one}`))
+      counted.push(...page.aiCounts.map((n) => `${kind}: Hal AI says ${n}`))
+      if (page.seenShort) seenShort.push(page.seenShort)
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (kind === 'letter') letter = page.text
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
@@ -237,6 +292,11 @@ try {
     // Read page by page as a person reads them (the 13 Dec walk of every digest found each of these).
     check(`${period}: every page's words stand inside the card, none cut off or over another`, (seen.length > 3 || seen.every((kind) => kind === 'quiet')) && !issues.length, JSON.stringify(issues.slice(0, 6)))
     check(`${period}: no page stops in its top half, an empty band under it`, !empty.filter((one) => !one.startsWith('quiet')).length, JSON.stringify(empty))
+    const twicePainted = Object.entries(painted).filter(([, kinds]) => kinds.size > 1).map(([src, kinds]) => `${src.replace(/^.*\//, '')} on ${[...kinds].join(' and ')}`)
+    check(`${period}: no painting printed twice in one digest`, !twicePainted.length, JSON.stringify(twicePainted))
+    check(`${period}: no words smaller than the page's labels (reading-sheets kind 19)`, !tiny.length, JSON.stringify(tiny.slice(0, 8)))
+    check(`${period}: Hal AI's read gives no count the page does not`, !counted.length, JSON.stringify(counted))
+    check(`${period}: the Seen page lists as many pictures as it says`, !seenShort.length, JSON.stringify(seenShort))
     check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
     check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
     check(`${period}: the contents name every page whole, none cut with "…"`, !cut.length, JSON.stringify(cut))
