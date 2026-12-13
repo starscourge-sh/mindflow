@@ -51,12 +51,14 @@ const CUES: Record<EditorCue, Cue | 'step'> = {
 }
 
 /** The fonts a note can be written in, besides any the Mac has. */
-export const NOTE_FONTS: { id: string; label: string; family: string }[] = [
+export const NOTE_FONTS: { id: string; label: string; family: string; /** A face whose small letters are short for its size, as a ratio of x-height to size to set it at as a heading (CSS
+  font-size-adjust): Instrument Serif's are short, so a third-rank heading in it read smaller than the words under it
+  in a font with tall ones ("The end" under monospace text, 13 Dec). */ adjust?: number }[] = [
   { id: 'default', label: 'Fraunces', family: '"Fraunces Variable", Georgia, serif' },
   { id: 'system', label: 'System', family: '-apple-system, BlinkMacSystemFont, system-ui, sans-serif' },
   { id: 'serif', label: 'New York', family: '"New York", ui-serif, Georgia, serif' },
   // Dia's display serif is Exposure, sold under licence only; Instrument Serif (OFL) is its open look-alike.
-  { id: 'instrument', label: 'Instrument Serif', family: '"Instrument Serif", "New York", Georgia, serif' },
+  { id: 'instrument', label: 'Instrument Serif', family: '"Instrument Serif", "New York", Georgia, serif', adjust: 0.52 },
   { id: 'mono', label: 'Monospace', family: 'ui-monospace, "SF Mono", Menlo, monospace' },
   { id: 'comic', label: 'Comic Sans', family: '"Comic Sans MS", "Comic Sans", cursive' },
   { id: 'dyslexic', label: 'OpenDyslexic', family: '"OpenDyslexic", sans-serif' }
@@ -81,7 +83,7 @@ export async function systemFonts(): Promise<string[]> {
 }
 
 const FONTS = 'haligtree:fonts'
-type Fonts = Record<'--mf-font' | '--mf-app-font' | '--mf-heading-font' | '--mf-text-scale', string | null>
+type Fonts = Record<'--mf-font' | '--mf-app-font' | '--mf-heading-font' | '--mf-heading-adjust' | '--mf-text-scale', string | null>
 
 /**
  * The fonts and text size on the page, and kept for the next window: each window wears the last ones before its
@@ -150,6 +152,7 @@ export function useEditorSetup(settings: Settings | null): void {
       '--mf-app-font': settings.fontNotesOnly ? null : familyOf(settings.noteFont === 'default' ? 'system' : settings.noteFont),
       // Headings, in notes and on the app's own pages, in theirs when one is chosen.
       '--mf-heading-font': !settings.headingFont || settings.headingFont === 'same' ? null : familyOf(settings.headingFont),
+      '--mf-heading-adjust': String(NOTE_FONTS.find((one) => one.id === settings.headingFont)?.adjust ?? '') || null,
       '--mf-text-scale': String(settings.textSize)
     }, true)
   }, [settings?.calc, settings?.typePause, settings?.foldHeadings, settings?.lineNumbers, settings?.relativeLineNumbers, vim, settings?.datesLit, settings?.slashFiles, settings?.noteFont, settings?.fontNotesOnly, settings?.headingFont, settings?.textSize]) // eslint-disable-line react-hooks/exhaustive-deps

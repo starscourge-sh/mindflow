@@ -249,6 +249,8 @@
 // quirkier shapes only show this large, which is where they are wanted.
 .tiptap.ProseMirror.haligtree-editor :is(h1, h2, h3, h4) {
   font-family: var(--mf-heading-font, inherit);
+  // A heading face with short small letters is set by their height, so every rank stays bigger than the words (editor-setup.ts, NOTE_FONTS `adjust`).
+  font-size-adjust: var(--mf-heading-adjust, none);
   font-optical-sizing: auto;
   font-variation-settings: "SOFT" 50, "WONK" 1;
   font-weight: 600;
@@ -2670,10 +2672,10 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   // The header row above the code, always kept: the file's name sits at its left and the language and copy at its
   // right, so hovering shows them in their own room and never over the code's first line ("File name" lay on top of
   // "[ Spark ]", the controls over its end, 28 Nov). Nothing moves on hover; only they fade in.
-  pre {
-    padding-top: 2.75rem;
   // The header's room (its pills 0.5rem down, 2rem tall with their padding) and a quarter rem under it: at 3.25rem the code sat at the
   // box's foot under an empty band (13 Dec long run).
+  pre {
+    padding-top: 2.75rem;
   }
 
   // Numbered: the numbers in their own column at the code's left, a clear gap before the code.

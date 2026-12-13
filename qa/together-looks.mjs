@@ -202,6 +202,21 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Contents style', choose('lines')); await look('contents as lines')
     await setting('Text font', font('Monospace')); await look('monospace text')
     await setting('Heading font', font('Instrument Serif')); await look('instrument serif headings')
+    // Every heading reads bigger than the words under it in the monospace text: a heading face with short small letters
+    // (Instrument Serif) set “The end” smaller than the paragraph after it (13 Dec long run). The small letters' height
+    // as the page draws them: the font's own, or what font-size-adjust sets it to.
+    const xs = await h.evaluate((ED) => {
+      const ed = document.querySelector(ED), pen = document.createElement('canvas').getContext('2d')
+      const x = (el) => {
+        const cs = getComputedStyle(el), adjust = parseFloat(cs.fontSizeAdjust)
+        if (adjust) return adjust * parseFloat(cs.fontSize)
+        pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+        return pen.measureText('x').actualBoundingBoxAscent
+      }
+      const body = [...ed.querySelectorAll(':scope > p')].find((one) => one.textContent.length > 60)
+      return { body: Math.round(x(body) * 10) / 10, heads: [...ed.querySelectorAll(':scope > :is(h1, h2, h3, h4)')].map((one) => [one.textContent.trim().slice(0, 20), Math.round(x(one) * 10) / 10]) }
+    }, ED)
+    check('instrument serif headings: every heading\'s small letters stand taller than the monospace words under it', xs.heads.length > 0 && xs.heads.every(([, size]) => size > xs.body), JSON.stringify(xs))
     await setting('Text size', slide('ArrowRight', 3)); await look('text bigger')
     await setting('Text and controls size', slide('ArrowRight', 2)); await look('everything bigger')
     await setting('Theme', (row) => row.locator('[data-theme-tile="dark"]').click()); await look('dark')
