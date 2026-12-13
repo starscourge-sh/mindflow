@@ -218,7 +218,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     }
     // Where the pill stands: in the middle under the column (null), or in the free margin beside it. It changes place
     // unseen and fades in where it lands: never a slide across the words, never a jump from one side to the other.
-    const side = (to: "right" | "left" | "line" | null): void => {
+    const side = (to: "right" | null): void => {
       const el = pill.current
       if (!el || (el.dataset.aside ?? null) === to) return
       el.style.visibility = "hidden"
@@ -255,15 +255,12 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       if (!modeNow.current || /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)) return (side(null), tell(false))
       // Its own place first, when no letter lies under it there (a picture may: "Top" floats over one too).
       if (bareAt(middle, at.top, at.width, at.height)) return (side(null), tell(true))
+      // Else the right margin, if it is free. Never the left (the line numbers' column: "Normal" lay on their figures in
+      // the owner's narrow window) nor the free end of a line ("capa Insert f the slice", the owner's 13 Dec screenshot:
+      // the line grew under it as they wrote). With neither, it steps aside and the caret's shape says the mode.
       const view = (scroller() ?? dom).getBoundingClientRect()
       const right = column.right + 16
-      const left = column.left - 16 - at.width
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
-      if (left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
-      // No free margin (line numbers on the left, the contents on the right): the free end of the line it would lie on.
-      const reach = Math.max(column.left, ...letters(at.top - 2, at.bottom + 2).map((line) => line.right))
-      const after = reach + 16
-      if (after + at.width <= column.right && bareAt(after, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(after - column.left)}px`), side("line"), tell(true))
       return (side(null), tell(false))
     }
     // Once a frame at most, however many things asked in it.
@@ -315,7 +312,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 data-[aside=line]:left-(--mf-aside-x) data-[aside=line]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
