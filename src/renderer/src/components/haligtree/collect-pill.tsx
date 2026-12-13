@@ -5,7 +5,7 @@ import { cue } from '@/lib/cues'
 import { FLOAT } from '@/lib/float'
 import { collectApi, stopCollect, useCollecting, type Collecting } from '@/lib/collect'
 import { newLiftNow } from './blur-edge'
-import { Tip, toast, Typed } from './ui'
+import { controlsIn, Tip, toast, Typed } from './ui'
 
 /** Said once ever, the first time it is on: what to do now. */
 const TOLD = 'mf-collect-told'
@@ -53,6 +53,7 @@ export function CollectPill(): React.JSX.Element | null {
   // every page keeps under its last row for New (--mf-new-room) keeps the words clear of it too. A window with no
   // New (a note's own, or New turned off) has it in the same corner, and the same room kept while it shows (main.css).
   const [beside, setBeside] = useState<React.CSSProperties | null>(null)
+  const pill = useRef<HTMLDivElement>(null)
   const drawn = !!shown
   useLayoutEffect(() => {
     if (!drawn) return
@@ -68,7 +69,13 @@ export function CollectPill(): React.JSX.Element | null {
         // line under the page put New above it, and the pill, 20px off the window's foot, sat on the hint's words (13 Dec frames).
         const holder = (fab?.offsetParent as HTMLElement | null)?.getBoundingClientRect()
         const bottom = holder ? Math.round(window.innerHeight - holder.bottom + (parseFloat(getComputedStyle(fab!).bottom) || 0)) : undefined
-        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), bottom, translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms' })
+        const glide = 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), bottom 200ms cubic-bezier(0.42, 0, 0.58, 1), right 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms'
+        // Never over a control (ui.tsx controlsIn): beside New it reached left over the Journal's Day / Week / Month /
+        // Year switch (13 Dec frames). Then it stands just over New instead, its right edge on New's.
+        const size = pill.current?.getBoundingClientRect()
+        const covers = !!size?.width && controlsIn({ left: button.left - 10 - size.width, right: button.left - 10, top: button.bottom - size.height, bottom: button.bottom }, [pill.current, fab]).length > 0
+        if (covers) return setBeside({ right: Math.round(window.innerWidth - button.right), bottom: Math.round(window.innerHeight - button.top + 8), transition: glide })
+        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), bottom, translate: `0 calc(-1 * ${lift})`, transition: glide })
       }
       // No New (a note's own window): in the corner, lifted over the note's thought bar as New would be (blur-edge.tsx).
       const lift = newLiftNow()
@@ -77,6 +84,7 @@ export function CollectPill(): React.JSX.Element | null {
     place()
     const sizes = new ResizeObserver(place)
     const lifts = new MutationObserver(place)
+    if (pill.current) sizes.observe(pill.current)
     if (fab) {
       sizes.observe(fab)
       lifts.observe(fab, { attributes: true, attributeFilter: ['style'] })
@@ -96,6 +104,7 @@ export function CollectPill(): React.JSX.Element | null {
   const open = (): void => window.api.openInHome('capture', shown.id)
   return createPortal(
     <div
+      ref={pill}
       data-collecting=""
       role="status"
       aria-live="polite"

@@ -149,6 +149,21 @@ try {
   const follows = (await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().textContent())?.trim()
   const typedNow = (await h.locator('[data-task-name] [contenteditable="true"]').first().textContent())?.trim()
   const savedNow = (await s.v('tasks')).find((t) => t.id === second)?.title
+  // A notice still up as the page opened beside the list stands over none of its controls: "One of today's three ·
+  // Open · Undo" sat on the page's "Add a subtask" line at its foot (13 Dec frames).
+  const noticeOver = await h.evaluate(() => {
+    const toast = document.querySelector('[data-toast]')
+    if (!toast) return { toast: null }
+    const at = toast.getBoundingClientRect()
+    const hits = new Set()
+    for (let y = at.top + 3; y < at.bottom - 2; y += 6) for (let x = at.left + 3; x < at.right - 2; x += 12) {
+      const under = document.elementsFromPoint(x, y).find((one) => !toast.contains(one) && !one.closest('[data-toast]'))
+      const control = under?.closest('button, a[href], input, textarea, [role="button"], [role="tab"], [contenteditable="true"]')
+      if (control && control.getBoundingClientRect().height <= 96) hits.add((control.getAttribute('aria-label') || control.getAttribute('placeholder') || control.textContent || control.tagName).trim().slice(0, 40))
+    }
+    return { toast: toast.textContent.slice(0, 60), over: [...hits] }
+  })
+  check('a notice up as the task\'s page opens covers none of its controls', !noticeOver.over?.length, JSON.stringify(noticeOver))
   check('…and typed on its page, the row under the card follows the words before they are saved', follows === 'Write the release notes twice' && follows === typedNow && savedNow === 'Write the release notes', JSON.stringify({ follows, typedNow, savedNow }))
   // Its details beside it, at rest, as the person left them: the floating "New" stands on none of its choices (it stood
   // on the Reminder's "Pull" and "Alert", 13 Dec frames).

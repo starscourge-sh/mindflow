@@ -1678,6 +1678,34 @@ function SureAsker(): React.JSX.Element | null {
 // against it over the thought bar ("The margin is put away · Undo" beside "New", 13 Dec frames).
 const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch],div[data-new-float]:not(:root),[data-back-to-top] button,[data-collecting]'
 
+/** What a person presses, picks or types in. */
+const CONTROLS = 'button,a[href],input:not([type="hidden"]),textarea,select,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[contenteditable="true"]'
+
+/**
+ * The controls a person sees in a box of the window, by what is on top at points across it, never counting what is in
+ * `skip` (the floating thing itself). A writing area or a card taller than a row is not one control aimed at but the
+ * page itself, so it is left out: a note's text is not stepped round.
+ * The one rule for what floats at the page's foot (the notice lane, the Collecting pill): it never covers a control a
+ * person is about to use. "One of today's three" sat on a task's "Add a subtask" line, and the Collecting pill on the
+ * Journal's Day / Week / Month / Year switch (13 Dec frames).
+ */
+export function controlsIn(box: { left: number; right: number; top: number; bottom: number }, skip: (Element | null | undefined)[]): DOMRect[] {
+  const found = new Set<Element>()
+  const across = 8
+  const inSkip = (one: Element): boolean => skip.some((part) => part?.contains(one))
+  for (let y = box.top + 4; y <= box.bottom - 4; y += 12) {
+    for (let n = 0; n <= across; n++) {
+      const x = box.left + 4 + ((box.right - box.left - 8) * n) / across
+      // The topmost thing seen there; under the floating thing itself, what it covers.
+      let top = document.elementFromPoint(x, y)
+      if (top && inSkip(top)) top = document.elementsFromPoint(x, y).find((one) => !inSkip(one)) ?? null
+      const control = top?.closest(CONTROLS)
+      if (control && !inSkip(control)) found.add(control)
+    }
+  }
+  return [...found].map((one) => one.getBoundingClientRect()).filter((at) => at.width && at.height && at.height <= 96)
+}
+
 /**
  * Where the toast goes, clear of open panels: its usual place at the bottom
  * when that is free, else just under them, else just above them, else at the top.
@@ -1737,8 +1765,12 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           for (const part of one.querySelectorAll<HTMLElement>('footer, [aria-label="Keys"]')) boxes.push(part.getBoundingClientRect())
         } else boxes.push(at)
       }
+      // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
+      // gap between them ("Card made" across the PDF and the note beside it, 13 Dec frames).
+      const pane = document.querySelector<HTMLElement>('[data-pane-front]')?.getBoundingClientRect()
+      const sides: React.CSSProperties | undefined = pane?.width ? { left: Math.round(pane.left), right: Math.round(width - pane.right) } : undefined
       // The toast's lane: the middle of the window, as wide as a toast gets.
-      const strip = lane.current?.getBoundingClientRect()
+      const strip = pane?.width ? pane : lane.current?.getBoundingClientRect()
       const middle = strip ? (strip.left + strip.right) / 2 : width / 2
       const half = Math.min(576, (strip?.width ?? width) - 32) / 2
       const hit = boxes.filter((at) => at.height && at.right > middle - half && at.left < middle + half)
@@ -1755,8 +1787,18 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // With air between, 16px either side, its usual place too: at 8 to 10 a notice over Review's Decks / All cards / Stats
       // switch read as pressed onto it once the switch's own shadow took its share (13 Dec frames).
       const spots = hit.flatMap((at) => [height - at.bottom - tall - AIR, height - at.top + AIR]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
-      const clear: React.CSSProperties | undefined = free(usual) ? undefined
-        : spots.length ? { bottom: spots[0] }
+      const near = (from: number) => (a: number, b: number): number => Math.abs(a - from) - Math.abs(b - from) || a - b
+      const first = free(usual) ? usual : spots.length ? spots[0] : null
+      // Clear of the panels, and of the controls where it would stand too: stepped just over or under the one it would
+      // cover, if there is room nearby. A list's rows packed with controls leave none, and it stays where it was.
+      const toast = lane.current?.querySelector<HTMLElement>('[data-toast]')
+      const wide = Math.min(half, (toast?.offsetWidth || 2 * half) / 2) + 8
+      const soft = first === null ? [] : controlsIn({ left: middle - wide, right: middle + wide, top: Math.max(0, height - first - tall - 200), bottom: Math.min(height, height - first + 60) }, [lane.current])
+      const clearOf = (bottom: number): boolean => free(bottom) && soft.every((at) => height - bottom < at.top - 8 || height - bottom - tall > at.bottom + 8)
+      const best = first === null || clearOf(first) ? first
+        : [...spots, ...soft.flatMap((at) => [height - at.bottom - tall - 8, height - at.top + 8])].filter((bottom) => bottom >= first - 60 && bottom <= first + 200 && clearOf(bottom)).sort(near(first))[0] ?? first
+      const clear: React.CSSProperties | undefined = best === usual ? undefined
+        : best !== null ? { bottom: best }
         : { top: 12, bottom: 'auto' }
       // A celebration showing where the toast would land: the toast steps aside,
       // centred in the room left of the card, or, with too little room there
@@ -1765,14 +1807,15 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const low = clear?.top === undefined ? height - (typeof clear?.bottom === 'number' ? clear.bottom : usual) : 12 + tall
       // Against the lane where it would be, not where it has stepped to, so it does not swing back and forth.
       const left = strip?.left ?? 0
-      const right = width - (parseFloat(lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-right') : '') || 0)
+      const right = pane?.width ? pane.right : width - (parseFloat(lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-right') : '') || 0)
       const reach = Math.min(576, right - left - 32) / 2
       const meets = party.filter((at) => at.top < low && at.bottom > low - tall && at.right > (left + right) / 2 - reach && at.left < (left + right) / 2 + reach)
-      const placed: React.CSSProperties | undefined = !meets.length ? clear
+      const lifted: React.CSSProperties | undefined = !meets.length ? clear
         // Moved from where it would be by a transform: the lane's right edge in to the card
         // (its centred toast goes half as far), or the toast lifted to just above the card.
         : Math.min(...meets.map((at) => at.left)) - left >= 360 ? { ...clear, transform: `translateX(${(Math.min(...meets.map((at) => at.left)) - 12 - right) / 2}px)`, transition: STEP_ASIDE }
         : { ...clear, transform: `translateY(${Math.min(...meets.map((at) => at.top)) - 8 - low}px)`, transition: STEP_ASIDE }
+      const placed: React.CSSProperties | undefined = sides ? { ...lifted, ...sides } : lifted
       // Under an open menu where it stands: it fades there and comes back there, never moved. Hidden once faded: the
       // notices sit over menus (z 60 to their 50), and a faded one still took the clicks meant for the menu's lines.
       // Back out as quickly as it went, for a beat after the menu goes: the day's page fades the lane slowly, a beat

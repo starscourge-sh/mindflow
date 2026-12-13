@@ -28,7 +28,9 @@ try {
   made.push({ what: 'task', type: 'task', id: task.id, name: 'Zephyrtaskname', body: 'Quillontaskbody' })
   const gem = await v('gem:from', 'Quillongembody', {})
   const gemId = typeof gem === 'string' ? gem : gem.id
-  await v('item:save', gemId, { title: 'Zephyrgemname', body: doc('Quillongembody') })
+  // A gem is named by its first line, as its page names it when the line is written (items-view.tsx): a title set apart
+  // from its words made a tab saying "Zephyrgemname" over a page starting "Quillongembody", a gem no person can make.
+  await v('item:save', gemId, { title: 'Zephyrgemname', body: doc('Zephyrgemname', 'Quillongembody') })
   made.push({ what: 'gem', type: 'nugget', id: gemId, name: 'Zephyrgemname', body: 'Quillongembody' })
   const page = await v('article:new')
   const pageId = typeof page === 'string' ? page : page.id

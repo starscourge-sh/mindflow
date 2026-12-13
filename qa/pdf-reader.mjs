@@ -902,6 +902,14 @@ try {
   const blank = (await cardsFromBook()).find((one) => one.prompt?.includes('_____'))
   check('⇧C makes a fill-in-the-blank card from the sentence alone, not the heading above it', blank?.prompt === 'A _____ sentence worth keeping on page 2.', JSON.stringify(blank?.prompt))
   check('the count of cards from this source is said', /Card made: 2 from this source/.test(await h.evaluate(() => document.body.textContent)), '')
+  // The book open beside a note, two panes: the notice stands inside the book's pane, where the card was made, never
+  // across the gap between the two ("Card made" straddled them, 13 Dec frames).
+  const said = await h.evaluate(() => {
+    const toast = document.querySelector('[data-toast]')?.getBoundingClientRect()
+    const pane = document.querySelector('.pdf-reader')?.closest('[data-pane]')?.getBoundingClientRect()
+    return { panes: document.querySelectorAll('[data-pane]').length, toast: toast && [Math.round(toast.left), Math.round(toast.right)], pane: pane && [Math.round(pane.left), Math.round(pane.right)] }
+  })
+  check('two panes: "Card made" stands inside the book\'s pane, not across the gap to the note beside it', said.panes === 2 && !!said.toast && !!said.pane && said.toast[0] >= said.pane[0] && said.toast[1] <= said.pane[1], JSON.stringify(said))
   // Snip: drag a rectangle over the page's figure (the orange square), make it a card's answer, or keep it as a gem.
   // "Snip" is called "Keep a figure" now (cdc1e815): plain words a student would use.
   await tool('Keep a figure'); await wait(300)

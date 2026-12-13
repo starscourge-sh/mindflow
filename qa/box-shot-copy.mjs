@@ -81,13 +81,24 @@ try {
   await electron.evaluate(() => globalThis.qaCollect.look())
   check('a line copied in the box is not collected', (await chip()) === '1 copy', `chip “${await chip()}”`)
   // The main window's own "Collecting" pill stands on New's line beside it, its foot on New's foot (collect-pill.tsx),
-  // never 20px off the window's foot, where a hint line under the page put it on the hint's words (13 Dec frames).
-  const line = await h.evaluate(() => {
-    const pill = document.querySelector('[data-collecting]')?.getBoundingClientRect()
-    const fresh = document.querySelector('div[data-new-float]:not(:root) button')?.getBoundingClientRect()
-    return pill?.height && fresh?.height ? Math.round(pill.bottom - fresh.bottom) : null
+  // never 20px off the window's foot, where a hint line under the page put it on the hint's words (13 Dec frames). Where
+  // beside New it would cover a control (the Journal's Day / Week / Month / Year switch, 13 Dec frames), it stands just
+  // over New instead: either way it covers no control.
+  const placed = await h.evaluate(() => {
+    const el = document.querySelector('[data-collecting]')
+    const pill = el?.getBoundingClientRect()
+    const fab = document.querySelector('div[data-new-float]:not(:root)')
+    const fresh = fab?.querySelector('button')?.getBoundingClientRect()
+    if (!pill?.height || !fresh?.height) return null
+    const over = new Set()
+    for (let y = pill.top + 3; y < pill.bottom - 2; y += 6) for (let x = pill.left + 3; x < pill.right - 2; x += 10) {
+      const under = document.elementsFromPoint(x, y).find((one) => !el.contains(one) && !fab.contains(one))
+      const control = under?.closest('button, a[href], input, textarea, [role="button"], [role="tab"], [role="radio"], [contenteditable="true"]')
+      if (control && control.getBoundingClientRect().height <= 96) over.add((control.getAttribute('aria-label') || control.textContent || control.tagName).trim().slice(0, 30))
+    }
+    return { beside: Math.abs(pill.bottom - fresh.bottom) <= 2 && pill.right <= fresh.left, above: pill.bottom <= fresh.top && Math.abs(pill.right - fresh.right) <= 2, over: [...over] }
   })
-  check('main window: the "Collecting" pill stands on New\'s line, its foot on New\'s foot', line !== null && Math.abs(line) <= 2, `${line}px from New's foot`)
+  check('main window: the "Collecting" pill stands on New\'s line (or just over New), covering no control', !!placed && (placed.beside || placed.above) && placed.over.length === 0, JSON.stringify(placed))
   await shot('one-copy')
 
   // 3. Stop, then Open on its notice: the main window on that note, with the picture.
