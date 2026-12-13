@@ -33,6 +33,7 @@ focus-wave
 meeting-record
 line-tasks
 tasks-tabs-walk
+week-walk
 labels-whole
 export-trust
 db-quit

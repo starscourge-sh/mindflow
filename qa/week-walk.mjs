@@ -1,0 +1,351 @@
+// An everyday user's week on one book, through the screen (the owner, 13 Dec: "there are a lot of pages on haligtree, so
+// id hate to find out you are barely testing much of them"). Sunday evening, as the week's planning, doing and closing
+// all meet: they start a project and plan it as a list and a board, set a someday goal and move it to On ice and
+// Ended, put an appointment on the Calendar's Day, sort a task in the Eisenhower matrix, tick tasks off, rate a note
+// and find it in "Everything rated", run a practice, close the day and close the week, then look back: the Month's
+// and Year's pages, Stats' three tabs, Recent and the history panel. Every step is a click, a key or ⌘K; nothing is
+// set up behind the app's back (reading the book to check is fine).
+//
+// Pages and tabs it reaches, and the one thing done on each: Projects (new project), one project (tasks added),
+// its List and Board (a section added), Goals › Someday, On ice, Ended (a goal moved through them), Calendar › Day (an
+// event made with N), the Eisenhower matrix (a card sent to Plan with 2), Everything rated (a note rated), Practices
+// (a practice started and ended), Close the day (a task sent to tomorrow, the frog picked, the day's line kept),
+// Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
+// Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
+// day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed).
+//
+//   qa/run-one.sh out-x week-walk
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+const { check, done } = checks()
+// Sunday evening: the day and the week are both offered for closing (close-day.tsx, close-week.tsx weekDue).
+const s = await sandbox({ width: 1300, height: 900, at: '19:30', weekday: 0 })
+const { h, close, electron } = s
+h.setDefaultTimeout(8000)
+const wait = (ms) => h.waitForTimeout(ms)
+const pageText = () => h.evaluate(() => document.querySelector('[data-page]')?.innerText ?? '')
+const pageId = () => h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page'))
+const countSaid = () => h.evaluate(() => Number(document.querySelector('[data-page] [data-list-count]')?.getAttribute('data-list-count') ?? NaN))
+const tasks = () => s.v('tasks')
+const toastText = () => h.evaluate(() => [...document.querySelectorAll('[data-sonner-toast], [data-toast]')].map((one) => one.innerText).join(' | '))
+// ⌘K, the words typed, and the row named `row` clicked (the first row when not named).
+const cmdk = async (words, row) => {
+  await h.keyboard.press('Meta+k'); await wait(600)
+  await h.keyboard.type(words); await wait(900)
+  const rows = h.locator('div[aria-label="Search"] button', row ? { hasText: row } : {})
+  if (!(await rows.count())) {
+    const shown = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] button')].slice(0, 6).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 60)))
+    await h.keyboard.press('Escape'); await wait(300)
+    throw new Error(`⌘K "${words}" had no row ${row ?? ''}: ${JSON.stringify(shown)}`)
+  }
+  await rows.first().click(); await wait(1400)
+}
+// A tab by its name; a tab with its count in it ("Someday 1") by a pattern.
+const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' ? { name, exact: true } : { name }).first().click(); await wait(900) }
+const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
+const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+// Each chapter on its own: one that breaks is a FAIL, and the week goes on.
+const chapter = async (name, run) => {
+  try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
+  await h.keyboard.press('Escape').catch(() => {}); await wait(300)
+}
+
+try {
+  // ---- Planning: a project, its tasks, as a list and as a board.
+  let project = null
+  await chapter('Projects', async () => {
+    await side('Tasks'); await tab('Projects')
+    const before = await h.evaluate(() => ({ rows: new Set([...document.querySelectorAll('[data-projects-tree]:not([data-archived]) [data-project-row]')].map((one) => one.getAttribute('data-project-row'))).size }))
+    const said = await countSaid()
+    check('Projects: its count is the projects listed', said === before.rows || (!before.rows && Number.isNaN(said)), JSON.stringify({ said, ...before }))
+    await h.locator('[data-projects-new], [data-projects-first]').first().click(); await wait(700)
+    await h.keyboard.type('Move flat'); await h.keyboard.press('Enter'); await wait(1000)
+    const row = h.locator('[data-projects-tree] [data-project-row]', { hasText: 'Move flat' }).first()
+    project = await row.getAttribute('data-project-row').catch(() => null)
+    const after = await countSaid()
+    check('Projects: "New project", a name typed, ↵: it is listed and counted', !!project && after === before.rows + 1, JSON.stringify({ project, after, before: before.rows }))
+    await row.click(); await wait(1300)
+    const head = await h.evaluate(() => ({ path: document.querySelector('[data-project-path]')?.innerText.replace(/\s+/g, ' '), look: document.querySelector('[data-project-look="list"]')?.getAttribute('aria-selected') }))
+    check('One project: opened from its row, its path says Projects and List is lit', /Projects/.test(head.path ?? '') && head.look === 'true' && (await pageText()).includes('Move flat'), JSON.stringify(head))
+    for (const words of ['Book the van', 'Pack the books']) {
+      await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type(words); await h.keyboard.press('Enter'); await wait(900)
+    }
+    await h.keyboard.press('Escape'); await wait(300)
+    const mine = (await tasks()).filter((t) => t.projectId === project && t.status === 'open').map((t) => t.title)
+    const listed = await h.evaluate(() => [...document.querySelectorAll('[data-task-row] [data-title]')].map((one) => one.textContent.trim()))
+    check('Project › List: two tasks typed in its line are its tasks, listed under it', mine.length === 2 && ['Book the van', 'Pack the books'].every((one) => listed.includes(one)), JSON.stringify({ mine, listed }))
+    await h.locator('[data-project-look="board"]').first().click(); await wait(1200)
+    const cards = await h.evaluate(() => [...document.querySelectorAll('[data-project-board] [data-task-card]')].map((one) => one.innerText.trim().split('\n')[0]))
+    check('Project › Board: the same two tasks are its cards', cards.length === 2 && cards.some((one) => one.includes('Book the van')), JSON.stringify(cards))
+    await h.locator('[data-add-section]').first().click(); await wait(700)
+    await h.keyboard.type('Doing'); await h.keyboard.press('Enter'); await wait(1000)
+    const lanes = await h.evaluate(() => [...document.querySelectorAll('[data-project-board] [data-lane-name]')].map((one) => one.textContent.trim()))
+    check('Project › Board: "Add section", "Doing" ↵: a column named Doing', lanes.includes('Doing'), JSON.stringify(lanes))
+    // A section just made and named is said as added, not "Renamed the section Doing"; ⌘Z takes it away again.
+    const madeSaid = await toastText()
+    check('Project › Board: the new section is said as added, not renamed', /Added the section Doing/.test(madeSaid) && !/Renamed/.test(madeSaid), madeSaid)
+    await h.keyboard.press('Meta+z'); await wait(1200)
+    const undone = await h.evaluate(() => [...document.querySelectorAll('[data-project-board] [data-lane-name]')].map((one) => one.textContent.trim()))
+    check('Project › Board: ⌘Z takes the new section away', !undone.includes('Doing') && !undone.includes('New section'), JSON.stringify(undone))
+    await h.locator('[data-project-look="list"]').first().click(); await wait(900)
+    await h.mouse.click(700, 120); await h.keyboard.press('Meta+ArrowUp'); await wait(1200)
+    check('One project: ⌘↑ goes back up to Projects', (await h.locator('[data-projects-page]').count()) > 0, await pageId())
+  })
+
+  // ---- A someday goal: set, put on ice, then crossed off.
+  await chapter('Goals', async () => {
+    await cmdk('New goal', 'New goal')
+    const dialog = h.locator('[role=dialog][aria-label="New goal"]')
+    // A first-timer presses ↵ before naming it: told what is missing, nothing made.
+    await h.keyboard.press('Enter'); await wait(500)
+    const told = await dialog.locator('[role=alert]').textContent().catch(() => null)
+    check('Goals: ↵ on an empty new goal says what is missing and keeps the sheet', !!told && /Name the goal/.test(told) && (await dialog.count()) === 1, told)
+    await h.keyboard.type('Visit Hobbiton')
+    await dialog.locator('[data-goal-someday]').click(); await wait(400)
+    await dialog.getByPlaceholder('e.g. Visit Hobbiton').click(); await h.keyboard.press('Enter'); await wait(1500)
+    // To Goals as a person types its name in ⌘K and takes the top row: “Goals on Home…”, whose name starts with the word,
+    // stood above "Go to Goals" (search.tsx `named`). From Home, so the goal just made is not what is already shown.
+    await side('Home')
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('goals'); await wait(900)
+    await h.keyboard.press('Enter'); await wait(1400)
+    const landed = { page: await pageId(), sheet: await h.locator('div[aria-label="Search"]').count() }
+    check('Goals: "goals" typed in ⌘K, ↵: the Goals page', landed.page === 'goals' && !landed.sheet, JSON.stringify(landed))
+    if (landed.page !== 'goals') {
+      for (let n = 0; n < 3 && (await h.locator('div[aria-label="Search"]').count()); n++) (await h.keyboard.press('Escape'), await wait(300))
+      await cmdk('Go to Goals', 'Go to Goals')
+    }
+    await tab(/^Someday/)
+    const row = () => h.locator('[data-page] button[data-row]', { hasText: 'Visit Hobbiton' }).first()
+    check('Goals › Someday: the goal set with "Someday" on is listed there', (await row().count()) > 0, (await pageText()).slice(0, 300))
+    await row().click({ button: 'right' }); await wait(400)
+    await h.getByRole('menuitem', { name: /^Put on ice/ }).first().click(); await wait(1000)
+    const gone = !(await row().count())
+    await tab(/^On ice/)
+    const iced = await row().innerText().catch(() => '')
+    check('Goals › On ice: "Put on ice" moves it from Someday to On ice, said "On ice since"', gone && /On ice since/.test(iced), JSON.stringify({ gone, iced }))
+    await row().click({ button: 'right' }); await wait(400)
+    await h.getByRole('menuitem', { name: /^Take off ice/ }).first().click(); await wait(1000)
+    await tab(/^Someday/)
+    await row().click({ button: 'right' }); await wait(400)
+    await h.getByRole('menuitem', { name: /^Cross it off/ }).first().click(); await wait(1800)
+    // A crossed-off someday goal stays at the foot of Someday, and the notice says so (it said it went to "Ended").
+    const crossedSaid = await toastText()
+    const crossed = await row().innerText().catch(() => '')
+    check('Goals › Someday: "Cross it off" keeps it on Someday, "Crossed off on", and says where it is', /Crossed off on/.test(crossed) && /Someday/.test(crossedSaid) && !/Ended/.test(crossedSaid), JSON.stringify({ crossed, crossedSaid }))
+    await tab(/^Ended/)
+    const endedTab = (await h.getByRole('tab', { name: /^Ended/ }).first().innerText()).match(/\d+/)?.[0]
+    const endedRows = await h.locator('[data-page] button[data-row]').count()
+    check('Goals › Ended: its count is the goals listed under it', Number(endedTab ?? 0) === endedRows && endedRows > 0, JSON.stringify({ endedTab, endedRows }))
+  })
+
+  // ---- An appointment on the Calendar's Day.
+  await chapter('Calendar Day', async () => {
+    await side('Calendar')
+    await h.getByRole('tab', { name: 'Day', exact: true }).first().click(); await wait(1000)
+    const head = await pageText()
+    const named = await h.evaluate(() => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', ''))
+    check('Calendar › Day: the Day switch shows today, named', head.includes(named.split(' ')[0]) && (await h.locator('[data-cal-col]').count()) >= 1, JSON.stringify({ named, head: head.slice(0, 160) }))
+    await h.mouse.click(700, 140); await h.keyboard.press('n'); await wait(800)
+    await h.keyboard.type('Dentist with Ada'); await h.keyboard.press('Enter'); await wait(1400)
+    await h.keyboard.press('Escape'); await wait(400)
+    const block = await h.evaluate(() => [...document.querySelectorAll('[data-cal-event]')].filter((one) => one.innerText.includes('Dentist with Ada')).length)
+    check('Calendar › Day: N, a name, ↵: the event stands in the day', block >= 1, String(block))
+  })
+
+  // ---- The doing: a task for today ticked off, and one sorted in the Eisenhower matrix.
+  let ticked = null
+  await chapter('Matrix', async () => {
+    await cmdk('Eisenhower', 'Eisenhower matrix')
+    const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-quadrant]')].map((one) => one.getAttribute('data-quadrant')))
+    check('Eisenhower matrix: its four boxes from ⌘K', JSON.stringify(boxes) === JSON.stringify(['do', 'plan', 'handoff', 'drop']), JSON.stringify(boxes))
+    const card = h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first()
+    const was = await card.evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
+    await card.click(); await wait(500)
+    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('2'); await wait(1200)
+    const now = await h.locator('[data-quadrant] [data-card]', { hasText: 'Book the van' }).first().evaluate((el) => el.closest('[data-quadrant]')?.getAttribute('data-quadrant')).catch(() => null)
+    check('Eisenhower matrix: a card picked, 2: it moves to Plan', !!was && now === 'plan', JSON.stringify({ was, now }))
+  })
+  await chapter('Ticking off', async () => {
+    await side('Tasks'); await tab('Today')
+    await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type('Return the library books'); await h.keyboard.press('Enter'); await wait(1000)
+    await h.keyboard.press('Escape'); await wait(300)
+    const row = h.locator('[data-task-row]', { hasText: 'Return the library books' }).first()
+    await row.locator('[data-task-tick]').first().click(); await wait(1500)
+    ticked = (await tasks()).find((t) => t.title === 'Return the library books')
+    check('Tasks › Today: a task written in and ticked is done', ticked?.status === 'done', JSON.stringify(ticked && { status: ticked.status }))
+  })
+
+  // ---- A gem rated, then found in "Everything rated".
+  await chapter('Everything rated', async () => {
+    await cmdk('Everything rated', 'Everything rated')
+    const before = await countSaid()
+    const empty = await h.locator('[data-rated-empty]').innerText().catch(() => null)
+    // Empty, it says where the gauge is: on gems and on notes from a book or a person, never "any note" (1198f0794).
+    check('Everything rated: from ⌘K; empty, it says the gauge is on gems, not on any note', Number.isFinite(before) || (!!empty && /gem/.test(empty) && !/any note/.test(empty)), JSON.stringify({ before, empty }))
+    await cmdk('gems', 'Go to Gems')
+    const first = h.locator('[data-page] button[data-row]').first()
+    const title = (await first.innerText()).split('\n')[0].trim()
+    await first.click(); await wait(1500)
+    await h.locator('[data-rate-it]').first().click(); await wait(500)
+    await h.locator('[data-score="6"]').first().click(); await wait(900)
+    await h.locator('[data-rate-it]').first().click(); await wait(500)
+    await h.locator('[data-everything-rated]').first().click(); await wait(1400)
+    const after = await countSaid()
+    const under = await h.evaluate(() => document.querySelector('[data-rated-score="6"]')?.innerText ?? '')
+    check('Everything rated: a gem given 6 from its gauge is listed under 6, the count one up', under.includes(title.slice(0, 20)) && after === (Number.isFinite(before) ? before : 0) + 1 && (await pageId()) === 'rated', JSON.stringify({ title, before, after, under: under.slice(0, 200) }))
+  })
+
+  // ---- A practice from ⌘K, ended from the focus pill.
+  await chapter('Practices', async () => {
+    await cmdk('Start practice', 'Start practice')
+    await wait(800)
+    const desk = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), lead: document.querySelector('[data-page] header')?.innerText, desk: !!document.querySelector('[data-practice-desk]') }))
+    check('Practices: "Start practice" opens its desk, saying what is being practised', desk.page === 'practices' && /Practising:/.test(desk.lead ?? '') && desk.desk, JSON.stringify(desk))
+    // Named once, in the header line: the desk below said "Now: <the same name>" under "Practising: <the same name>".
+    const named = (desk.lead ?? '').match(/Practising: (.+)/)?.[1]?.trim() ?? ''
+    const times = await h.evaluate((name) => (document.querySelector('[data-page]')?.innerText ?? '').split(name).length - 1, named)
+    check('Practices: the practice is named once on its desk, not twice', !!named && times === 1, JSON.stringify({ named, times }))
+    // Ended as a person ends it, with the focus pill's "Stop"; read back that it is over.
+    const pill = electron.windows().find((one) => one.url().includes('view=focus'))
+    if (pill) {
+      await pill.hover('[data-island]').catch(() => {}); await pill.waitForTimeout(500)
+      await pill.click('[data-island] button:has-text("Stop")', { timeout: 5000 }).catch(() => {}); await pill.waitForTimeout(900)
+      // Stop may ask how to end it: finished, the time counted.
+      await pill.click('[data-island] button:has-text("Finish")', { timeout: 1500 }).catch(() => {}); await pill.waitForTimeout(900)
+    }
+    const still = await s.v('focus:now')
+    check('Practices: the pill\'s "Stop" ends the practice', !!pill && !still, JSON.stringify({ pill: !!pill, still: still?.id ?? null }))
+    // Seam, only if the pill failed: the practice is ended behind the screen so the rest of the week can go on.
+    if (still) await s.v('session:end', still.id, '', false)
+    await wait(1200)
+    const after = await h.evaluate(() => document.querySelector('[data-page] header')?.innerText ?? '')
+    check('Practices: once it ends the desk no longer says "Practising"', !/Practising:/.test(after), after.slice(0, 120))
+  })
+
+  // ---- Close the day: what got done, the open ones sent on, tomorrow's first task, the day's line.
+  await chapter('Close the day', async () => {
+    // A first-timer opens it and leaves with Esc: the day stays open.
+    await cmdk('Close the day', 'Close the day')
+    const sheet = h.locator('[data-close-day]')
+    check('Close the day: opens over the window from ⌘K', (await sheet.count()) === 1)
+    await h.keyboard.press('Escape'); await wait(700)
+    const left = await h.evaluate(() => localStorage.getItem('close-day:done'))
+    check('Close the day: Esc leaves it with the day still open', !(await sheet.count()) && left !== new Date().toISOString().slice(0, 10), String(left))
+    await cmdk('Close the day', 'Close the day')
+    const got = await h.locator('[data-close-done]').innerText().catch(() => '')
+    check('Close the day: "What got done" names the task ticked today', got.includes('Return the library books'), got.slice(0, 200))
+    const open = h.locator('[data-close-task]')
+    const n = await open.count()
+    let sent = null
+    if (n) {
+      sent = await open.first().getAttribute('data-close-task')
+      await open.first().hover(); await wait(300)
+      await h.keyboard.press('t'); await wait(900)
+    }
+    const frog = h.locator('[data-close-frog] [role=radio]').first()
+    const frogName = await frog.innerText().catch(() => '')
+    if (await frog.count()) (await frog.click(), await wait(500))
+    check('Close the day: T sends the open task to tomorrow, and it can be tomorrow\'s one big thing', n > 0 && !!frogName && (await frog.getAttribute('aria-checked')) === 'true', JSON.stringify({ n, sent, frogName }))
+    await h.getByLabel("One line for today's page").click(); await h.keyboard.type('Packed half the books')
+    await h.keyboard.press('Meta+Enter'); await wait(3500)
+    const said = await toastText()
+    check('Close the day: ⌘↵ closes it, said with what goes to tomorrow', !(await sheet.count()) && /Day closed/.test(said), said.slice(0, 200))
+    const tomorrow = (await tasks()).find((t) => t.id === sent)
+    const due = tomorrow?.dueAt ? new Date(tomorrow.dueAt) : null
+    const next = new Date(); next.setDate(next.getDate() + 1)
+    check('Close the day: the task sent on is due tomorrow', !!due && due.toDateString() === next.toDateString(), JSON.stringify({ due: tomorrow?.dueAt }))
+    await side('Journal'); await wait(600)
+    check("Close the day: the day's line is on today's Journal page", (await pageText()).includes('Packed half the books'), (await pageText()).slice(0, 300))
+  })
+
+  // ---- Close the week: the summary, one task moved on, next week's one thing.
+  let weekFigures = {}
+  await chapter('Close the week', async () => {
+    await cmdk('Close the week', 'Close the week')
+    const sheet = h.locator('[data-close-week]')
+    const well = await h.locator('[data-close-well]').innerText().catch(() => '')
+    check('Close the week: opens with "What went well" and its numbers', (await sheet.count()) === 1 && /What went well/.test(well), well.slice(0, 200))
+    const figures = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-close-well] p span.flex')].map((one) => [one.children[1]?.textContent, Number(one.children[0]?.textContent.replace(/\D/g, ''))])))
+    weekFigures = figures
+    // The week's summary, whatever it held, replaced with a line of their own.
+    await h.getByLabel('What went well').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Started the move')
+    const open = h.locator('[data-close-week] [data-close-task]')
+    const n = await open.count()
+    const head = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
+    let moved = null
+    if (n) {
+      await open.first().hover(); await wait(300)
+      moved = await open.first().getAttribute('data-close-task')
+      await open.first().getByRole('button', { name: /^Next week/ }).click(); await wait(900)
+    }
+    const decided = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
+    check('Close the week: "Next week" on one task counts it decided', n > 0 && new RegExp(`1 of ${n} decided`).test(decided), JSON.stringify({ n, head, decided }))
+    await h.getByLabel('The one thing for next week').click(); await h.keyboard.type('Finish the move')
+    await h.keyboard.press('Meta+Enter'); await wait(2500)
+    const said = await toastText()
+    check('Close the week: ⌘↵ closes it, "Week closed. Next week: Finish the move"', !(await sheet.count()) && said.includes('Week closed. Next week: Finish the move'), said.slice(0, 200))
+    const t = (await tasks()).find((one) => one.id === moved)
+    check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(), JSON.stringify({ due: t?.dueAt }))
+    await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
+    check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
+  })
+
+  // ---- Looking back: the month's page named, read back on the year's.
+  await chapter('Month and Year', async () => {
+    await cmdk("Month's page", "Month's page")
+    check("Journal › Month: from ⌘K, this month's page", (await pageId()) === 'monthpage' && /This month/.test(await pageText()), await pageId())
+    // Its "Season of life", written in its own line, then left for another field (where it is kept).
+    const season = h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Season of life', { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    await season.scrollIntoViewIfNeeded(); await season.click(); await wait(300)
+    await h.keyboard.type('The month of the move'); await wait(300)
+    await h.locator('[data-page] div.cursor-text').filter({ has: h.getByText('Focus', { exact: true }) }).last().locator('[contenteditable="true"]').first().click(); await wait(1200)
+    await h.keyboard.press('Escape'); await wait(300)
+    await cmdk("year's page", "year's page")
+    const year = await pageText()
+    const month = await h.evaluate(() => new Date().toLocaleDateString('en-GB', { month: 'long' }))
+    check("Journal › Year: this month's row reads its new name", (await pageId()) === 'yearpage' && year.includes('The month of the move') && /1 of \d+ months? named/.test(year), year.slice(0, 400))
+    await h.locator('[data-page] button[aria-current="date"]').first().click(); await wait(1300)
+    check("Journal › Year: this month's row opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
+  })
+
+  // ---- Stats, three tabs: the day's ticks counted.
+  await chapter('Stats', async () => {
+    await cmdk('stats', 'Go to Stats')
+    await tab('At a glance')
+    const glance = await pageText()
+    // The same week, counted in two places: Close the week's "finished" and Stats' "Tasks closed" this week.
+    const closed = Number(glance.match(/Tasks closed\s*(\d+)/)?.[1] ?? NaN)
+    check('Stats › At a glance: "This week" counts the tasks closed as Close the week did', /This week/.test(glance) && closed === weekFigures.finished, JSON.stringify({ closed, weekFigures }))
+    await tab('Your month')
+    const month = await pageText()
+    await tab('Your year')
+    const year = await pageText()
+    check('Stats › Your month and Your year: each its own page, its digest named for it', month !== year && /month/i.test(month) && /year/i.test(year), JSON.stringify({ month: month.slice(0, 120), year: year.slice(0, 120) }))
+  })
+
+  // ---- Recent and the history panel: what was opened this week, opened again.
+  await chapter('Recent', async () => {
+    await cmdk('Recent', 'Recent')
+    const said = await countSaid()
+    const rows = await h.locator('[data-recent-page] button[data-row]').count()
+    const text = await pageText()
+    check('Recent: from ⌘K, today\'s heading and the count is the rows', (await pageId()) === 'recent' && /Today/.test(text) && rows > 0 && (said === rows || said >= rows), JSON.stringify({ said, rows }))
+    // A note named with a #tag ("The Picture of Dorian Gray #book") shows the tag as a tag, as the history panel does.
+    const named = await h.evaluate(() => [...document.querySelectorAll('[data-recent-page] button[data-row]')].map((one) => (one.querySelector('[data-app-named]') ?? one).innerText.split('\n')[0].trim()))
+    check('Recent: names are shown without their #tags', named.length > 0 && !named.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(named))
+    await h.locator('[data-recent-page] button[data-row]').first().click(); await wait(1400)
+    check('Recent: a row opens what it names', (await pageId()) !== 'recent' || (await h.locator('[data-open]').count()) > 0, await pageId())
+    await h.keyboard.press('Meta+Alt+y'); await wait(1000)
+    const panel = h.locator('[data-history-panel]')
+    const listed = await panel.locator('[data-history-row]').count()
+    check('History panel: ⌥⌘Y opens it with rows', (await panel.count()) === 1 && listed > 0, String(listed))
+    // Its names as the Recent page's: a #tag drawn as a tag beside the name, never inside it.
+    const panelNames = await panel.locator('[data-history-row] .private-text').allInnerTexts()
+    check('History panel: names are shown without their #tags', panelNames.length > 0 && !panelNames.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(panelNames))
+    await panel.getByRole('button', { name: 'Close All history' }).click(); await wait(800)
+    check('History panel: its × closes it', !(await panel.count()))
+  })
+} catch (error) { check('ran', false, error.stack) } finally { await close() }
+done()
