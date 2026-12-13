@@ -55,7 +55,8 @@ function Desk({ practice, running, runningId, onOpen }: { practice: PracticeRow;
     setExcerpt('')
   }
   return (
-    <Island title={running ? `Now: ${practice.name}` : `${practice.name}, ready for next time`} className="mt-6">
+    // The header line already names it ("Practising: …"): said again here it read twice, one above the other (week-walk, 13 Dec).
+    <Island title={running ? 'Now' : 'Ready for next time'} className="mt-6">
       <div data-practice-desk={practice.id} className="contents">
         {loaded?.lastNote && <p data-desk-last className="px-4 py-2.5 text-body text-foreground"><span className="font-semibold">Last time:</span> {loaded.lastNote}</p>}
         {loaded?.problem && (
