@@ -177,7 +177,11 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const wide = natural()
       const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
       const left = r.left + r.width / 2
-      const bottom = window.innerHeight - r.bottom + 20
+      // Over a docked bar at its column's foot, never on it: a question opened from Questions has its "Add a clue…" bar
+      // there, and Open / Answered / Looked up / Words stood on the bar's words (13 Dec gate).
+      const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer]')].map((one) => one.getBoundingClientRect())
+        .filter((one) => one.height && one.top > window.innerHeight / 2 && one.left < r.right && one.right > r.left)
+      const bottom = Math.max(window.innerHeight - r.bottom + 20, ...bars.map((one) => window.innerHeight - one.top + 12))
       // Room at the foot: the pill whole inside its column, and clear of "New" where New stands beside it.
       const inNew = !!fresh && !!fresh.width && fresh.left < r.right && fresh.right > r.left && left + wide / 2 > fresh.left - 12
       setAt({ left, bottom, inline: wide + 16 > r.width || inNew, seen: !!wide })

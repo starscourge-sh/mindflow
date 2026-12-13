@@ -93,7 +93,20 @@ const menu = async (word) => {
   const line = h.locator('[data-open] .ProseMirror p, [data-open] .ProseMirror pre, [data-open] .ProseMirror summary', { hasText: new RegExp(`^${word}$`) }).first()
   await line.click({ button: 'right' })
   await h.locator('.tiptap-block-menu').first().waitFor({ timeout: 4000 })
+  // The first time, with the window's room under it: the menu is whole, its last row never cut in half under a fading
+  // foot ("Move to…" half drawn with 500px free below, 13 Dec gate).
+  if (!menuLooked) {
+    menuLooked = true
+    await wait(350)
+    const whole = await h.evaluate(() => {
+      const list = document.querySelector('.tiptap-block-menu:not(.tiptap-block-menu-sub) .tiptap-block-menu-list')
+      const box = list?.closest('.tiptap-block-menu')?.getBoundingClientRect()
+      return list && box ? { hidden: list.scrollHeight - list.clientHeight, room: Math.round(innerHeight - box.bottom) } : null
+    })
+    check('the block menu shows every row when the window has room for it', !!whole && (whole.hidden <= 1 || whole.room < 24), JSON.stringify(whole))
+  }
 }
+let menuLooked = false
 
 const turn = async (word, into) => {
   await menu(word)

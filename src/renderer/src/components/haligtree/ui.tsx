@@ -1778,8 +1778,16 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
       const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
-      const tall = 48
-      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - AIR || height - bottom - tall > at.bottom + AIR)
+      // As tall as the notice really is: a long one wraps to two lines, and stepped round as one line it stood over the
+      // box it was meant to clear.
+      const toast = lane.current?.querySelector<HTMLElement>('[data-toast]')
+      const tall = Math.max(48, toast?.offsetHeight ?? 0)
+      // Whether a notice standing `bottom` off the window's foot keeps `air` from a box, above it or below it. Exactly
+      // `air` away counts: the places it steps to are worked out at exactly that distance, and read as "less than", every
+      // one of them failed, so with a page tip at the foot no place was free and the notice flew to the window's top, over
+      // the tab bar's names and ✕ (17 walks, 13 Dec gate). Half a pixel either way for boxes at fractions of a pixel.
+      const apart = (bottom: number, at: DOMRect, air: number): boolean => height - bottom <= at.top - air + 0.5 || height - bottom - tall >= at.bottom + air - 0.5
+      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => apart(bottom, at, AIR))
       // Stepped only as far as it must: the free place nearest its usual one, just under or just over one of the boxes
       // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
       // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
@@ -1791,15 +1799,14 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const first = free(usual) ? usual : spots.length ? spots[0] : null
       // Clear of the panels, and of the controls where it would stand too: stepped just over or under the one it would
       // cover, if there is room nearby. A list's rows packed with controls leave none, and it stays where it was.
-      const toast = lane.current?.querySelector<HTMLElement>('[data-toast]')
       const wide = Math.min(half, (toast?.offsetWidth || 2 * half) / 2) + 8
       const soft = first === null ? [] : controlsIn({ left: middle - wide, right: middle + wide, top: Math.max(0, height - first - tall - 200), bottom: Math.min(height, height - first + 60) }, [lane.current])
-      const clearOf = (bottom: number): boolean => free(bottom) && soft.every((at) => height - bottom < at.top - 8 || height - bottom - tall > at.bottom + 8)
+      const clearOf = (bottom: number): boolean => free(bottom) && soft.every((at) => apart(bottom, at, 8))
       const best = first === null || clearOf(first) ? first
         : [...spots, ...soft.flatMap((at) => [height - at.bottom - tall - 8, height - at.top + 8])].filter((bottom) => bottom >= first - 60 && bottom <= first + 200 && clearOf(bottom)).sort(near(first))[0] ?? first
-      const clear: React.CSSProperties | undefined = best === usual ? undefined
-        : best !== null ? { bottom: best }
-        : { top: 12, bottom: 'auto' }
+      // With no free place at all it stays in its one place at the foot: never at the window's top, where it lay over the
+      // tab bar's names and ✕ while the Feed and a focus session's overrun said theirs at the foot (13 Dec gate).
+      const clear: React.CSSProperties | undefined = best === null || best === usual ? undefined : { bottom: best }
       // A celebration showing where the toast would land: the toast steps aside,
       // centred in the room left of the card, or, with too little room there
       // (the box's card is centred), sits just above it. Never over it.
@@ -1845,6 +1852,20 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
 /** How many notice areas this window has up: with none, a failed save is said on the nudge card instead (main.tsx). */
 export let toasters = 0
 
+/**
+ * The Undo of the notice up now, for a page that offers the same Undo of its own once the notice goes: while it is up,
+ * the page waits, so the two are never said at once. The emptied Inbox's "Undo / Open the Bin" stood right above
+ * "Moved 163 to the Bin · Open the Bin · Undo" (13 Dec gate).
+ */
+let noticeUndo: (() => void) | null = null
+const noticeWatchers = new Set<() => void>()
+const tellNotice = (undo: (() => void) | null): void => {
+  if (noticeUndo === undo) return
+  noticeUndo = undo
+  for (const one of noticeWatchers) one()
+}
+export const useNoticeUndo = (): (() => void) | null => useSyncExternalStore((told) => (noticeWatchers.add(told), () => void noticeWatchers.delete(told)), () => noticeUndo)
+
 export function Toaster({ page }: {
   /**
    * The page in front (the main window's view). A notice already up when the person moves to another page goes there
@@ -1857,6 +1878,8 @@ export function Toaster({ page }: {
   const [shown, setShown] = useState<{ text: string; undo?: () => void; tone?: ToastTone; action?: ToastAction; made?: Made; key: number } | null>(null)
   const shownNow = useRef(shown)
   shownNow.current = shown
+  useEffect(() => tellNotice(shown?.undo ?? null), [shown])
+  useEffect(() => () => tellNotice(null), [])
   // The steps ⌘Z holds besides the notice's own, oldest first: changes made quietly, and the Undo of each notice a
   // newer one took the place of, so ⌫ twice then ⌘Z twice brings both back, newest first. No clock: like any Mac app,
   // ⌘Z still takes a step back long after its notice went (the user, 25 Nov: "why is there a time limit on undo?").

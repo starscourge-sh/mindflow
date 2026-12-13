@@ -105,6 +105,16 @@ try {
     await h.waitForTimeout(1500)
     const after = await h.evaluate((s) => ({ closed: !document.querySelector('div[aria-label="Search"]'), shows: document.body.innerText.includes(s) || [...document.querySelectorAll('input, textarea')].some((one) => one.offsetParent && one.value.includes(s)) }), shown)
     check(`clicking it opens the ${what}`, after.closed && after.shows, JSON.stringify(after))
+    // Opened, nothing floats on its "Add a clue…" bar: the Questions list's Open / Answered switch stood on its words
+    // (13 Dec gate, search-kinds f24).
+    await h.waitForTimeout(400)
+    const onBar = await h.evaluate(() => {
+      const bars = [...document.querySelectorAll('[data-composer]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height)
+      return [...document.querySelectorAll('[data-float-switch]')].map((one) => one.getBoundingClientRect())
+        .filter((one) => one.height && bars.some((bar) => one.left < bar.right && one.right > bar.left && one.top < bar.bottom && one.bottom > bar.top))
+        .map((one) => `switch at ${Math.round(one.top)}`)
+    })
+    check(`the ${what} opened: no list switch on its bar`, !onBar.length, onBar.join(', '))
     if (shots) await h.screenshot({ path: `${shots}/opened-${what.replace(/\W+/g, '-')}.png` })
     await h.keyboard.press('Escape')
     await h.waitForTimeout(300)

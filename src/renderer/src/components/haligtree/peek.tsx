@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { realMove } from '@/lib/real-move'
+import { dockRoom } from '@/lib/dock-room'
 import { splitLead } from './lead'
 import { Pressed, WithMarks } from './ui'
 
@@ -99,6 +100,9 @@ export function BesidePeek({ menu: find, row, fresh, slashed = false, children }
       const height = el.offsetHeight
       const gap = 6
       const edge = 8
+      // Its floor is the docked "A thought for later…" bar's top, as it is the menu's (lib/dock-room.ts): to the
+      // window's foot, the Callout card stood over the bar while its menu kept above it (13 Dec gate).
+      const floor = innerHeight - dockRoom()
       const right = box.right + gap
       const left = box.left - gap - width
       const beside = right + width <= innerWidth - edge ? 'right' : left >= edge ? 'left' : null
@@ -109,11 +113,11 @@ export function BesidePeek({ menu: find, row, fresh, slashed = false, children }
         x = beside === 'right' ? right : left
         // A row scrolled out of the menu's own list is held to the menu's edge, never left floating where it was.
         const at = Math.min(Math.max(row(menu)?.getBoundingClientRect().top ?? box.top, box.top), box.bottom - 24)
-        y = Math.min(Math.max(edge, at - 8), innerHeight - edge - height)
+        y = Math.min(Math.max(edge, at - 8), floor - height)
       } else {
         // A window too narrow for either side: under the menu, or over it.
         x = Math.min(Math.max(edge, box.left), innerWidth - edge - width)
-        y = box.bottom + gap + height <= innerHeight - edge ? box.bottom + gap : box.top - gap - height
+        y = box.bottom + gap + height <= floor ? box.bottom + gap : box.top - gap - height
       }
       el.style.left = `${Math.max(edge, x)}px`
       el.style.top = `${Math.max(edge, y)}px`

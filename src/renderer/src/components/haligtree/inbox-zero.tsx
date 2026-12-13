@@ -5,7 +5,7 @@ import { shift, spring } from '@/lib/motion'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { useQueue, type QueueRow } from '@/lib/reading-queue'
 import { Button } from '@/components/ui/button'
-import { Empty, Kbd, typing } from './ui'
+import { Empty, Kbd, typing, useNoticeUndo } from './ui'
 import { plural } from '../../../../main/dates'
 import { lastBinned, seeTheBin } from '@/lib/to-bin'
 
@@ -58,10 +58,14 @@ export function InboxBinned({ compact = false, left }: { compact?: boolean; left
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [last])
+  // Said once: while the notice of this very move is up, its Undo and "Open the Bin" are the ones in sight, and these
+  // wait, their room kept so nothing moves, then fade in as it goes (13 Dec gate: the two pairs one above the other).
+  const notice = useNoticeUndo()
+  const waits = !!last && notice === last.undo
   return (
-    <Empty compact={compact} title="Nothing waiting"
+    <Empty compact={compact} title="Nothing waiting" arrow={!waits}
       action={(
-        <span className="flex flex-wrap items-center gap-2">
+        <span data-binned-actions aria-hidden={waits || undefined} className={`flex flex-wrap items-center gap-2 transition-opacity duration-200 ${waits ? 'invisible opacity-0' : 'opacity-100'}`}>
           {last && (
             <Button variant="outline" size={compact ? 'sm' : 'default'} onClick={() => (chime('undo'), last.undo())}>
               Undo <Kbd>⌘Z</Kbd>

@@ -91,6 +91,13 @@ try {
   await shot('permissions')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc with nothing playing asks "Leave the welcome?"', await h.locator('[data-leave-ask]').isVisible().catch(() => false))
+  // Asked in the footer, never laid on the page's last row (13 Dec gate: over "Documents folder").
+  const askOn = await h.evaluate(() => {
+    const ask = document.querySelector('[data-leave-ask]')?.getBoundingClientRect()
+    const foot = document.querySelector('[data-leave-ask]')?.closest('footer')?.getBoundingClientRect()
+    return ask && foot ? { ask: [Math.round(ask.top), Math.round(ask.bottom)], foot: [Math.round(foot.top), Math.round(foot.bottom)] } : null
+  })
+  check('the question stands in the footer, off the page above it', !!askOn && askOn.ask[0] >= askOn.foot[0] - 2, JSON.stringify(askOn))
   await shot('leave-ask')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc again stays: the question goes, the welcome stays on Permissions', !(await h.locator('[data-leave-ask]').count()) && (await up()) && (await chapter()) === 'Permissions')

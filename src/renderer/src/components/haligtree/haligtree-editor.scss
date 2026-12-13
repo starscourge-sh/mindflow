@@ -1159,7 +1159,12 @@
 // long note's outline scrolled with a third of the room above and below it empty (the owner, 12 Dec: "toc is
 // unnecessary cutting its height short here isnt it?").
 .tiptap-toc.mf-rail[data-wide] {
-  max-height: calc(100% - 2rem);
+  // Its foot stops over the floating "Top" and "New" in the corner below it (two buttons, each New's room): run on to
+  // the note's foot, its last rows stood under both buttons (13 Dec gate, "Section 2914" under "Top"). Still centred,
+  // in the room left above them.
+  --mf-rail-foot: calc(2 * var(--mf-new-room, 1.75rem));
+  top: calc(50% - var(--mf-rail-foot) / 2);
+  max-height: calc(100% - 2rem - var(--mf-rail-foot));
   pointer-events: auto;
   &:hover, &[data-open] {
     background-color: transparent;
@@ -1691,12 +1696,13 @@
   pointer-events: none;
 }
 
-// Capped as Notion caps its menu: never more than about 60% of the window,
-// nor past its edge. Two classes, so the dropdown's own rule (its height left
-// to the window's edge, loaded later in some windows) cannot undo the cap.
+// Whole wherever the window has the room, never past its edge. Capped at 24rem with 500px free under it, the menu
+// cut "Move to…" in half under its fading foot, a row that read as broken, not as more below (13 Dec gate). A short
+// window still scrolls it, with the fade. Two classes, so the dropdown's own rule (its height left to the window's
+// edge, loaded later in some windows) cannot undo the cap.
 .tiptap-block-menu.tiptap-block-menu,
 .tiptap-dropdown-menu-content.tiptap-block-menu {
-  max-height: min(24rem, 60vh, var(--radix-dropdown-menu-content-available-height, 100vh));
+  max-height: min(85vh, var(--radix-dropdown-menu-content-available-height, 100vh));
 }
 
 // The shared menu's scroller (MenuScroll, ui/dropdown-menu.tsx) holds the
@@ -4063,9 +4069,7 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   // its size and never its shape.
   border-radius: 0;
   background-color: var(--tt-card-bg-color);
-  outline: 0.125rem solid transparent;
-  outline-offset: 0.125rem;
-  transition: outline-color 150ms var(--mf-ease);
+  transition: border-color 150ms var(--mf-ease);
 }
 
 // Over the window as the app's other floating things are (the capture box, the session and recording pills): one
@@ -4123,8 +4127,10 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   -webkit-app-region: no-drag;
 }
 
+// Picked, it shows on the frame itself: its own hairline takes the accent. A ring drawn 2px outside it read as a red
+// rectangle laid round the graph, not the graph picked (13 Dec gate).
 .tiptap.ProseMirror.haligtree-editor :is(.tiptap-excalidraw, .mf-graph).is-selected .mf-canvas-frame {
-  outline-color: var(--tt-brand-color-500);
+  border-color: var(--tt-brand-color-500);
 }
 
 // The block's own tools, one island top right. The accent rather than a card: it floats over the canvas, and the

@@ -922,11 +922,14 @@ function Progress({ at, sub, seen, onBack, onGo }: { at: number; /** How far alo
   )
 }
 
-/** Esc with nothing playing: whether to leave, asked over the footer's middle. ↵ leaves, Esc stays. */
+/**
+ * Esc with nothing playing: whether to leave, asked in the footer's middle, where the skip it answers stands. ↵ leaves,
+ * Esc stays. Over the footer instead, it lay on the page's last row ("Documents folder", 13 Dec gate).
+ */
 function LeaveAsk({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }): React.JSX.Element {
   return (
     <motion.div role="alertdialog" aria-label="Leave the welcome?" data-leave-ask
-      className="absolute bottom-[calc(100%+0.5rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-foreground/12 bg-popover py-2 pr-2 pl-4 text-popover-foreground shadow-(--mf-panel-shadow)"
+      className="absolute top-1/2 left-1/2 z-40 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-xl border border-foreground/12 bg-popover py-2 pr-2 pl-4 text-popover-foreground shadow-(--mf-panel-shadow)"
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: spring.fast.exit }} transition={spring.fast}>
       <span className="flex flex-col">
         <span className="text-[0.9375rem] font-medium whitespace-nowrap text-foreground">Leave the welcome?</span>
