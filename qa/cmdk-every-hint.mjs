@@ -55,6 +55,13 @@ try {
     })
   }
   check('"s" typed lights a note\'s words only where they start, never mid-word', midWord !== null && midWord.length === 0, JSON.stringify(midWord))
+  // The line under each row's name marks them the same way ("Giorgio Va[s]ari" was marked mid-word).
+  const rowMarks = await h.evaluate(() => [...document.querySelectorAll('[role=dialog][aria-label=Search] mark')].map((one) => {
+    const before = one.previousSibling?.textContent ?? ''
+    return { mark: one.textContent, before: before.slice(-12) }
+  }))
+  const inside = rowMarks.filter((one) => /[\p{L}\p{N}]$/u.test(one.before))
+  check('"s" typed marks the rows\' lines only where a word starts', rowMarks.length > 0 && inside.length === 0, JSON.stringify({ marks: rowMarks.length, inside: inside.slice(0, 4) }))
   const all = [...seen.values()]
   console.log(`  ${all.length} actions walked`)
   const bare = all.filter((one) => !one.said.trim())
