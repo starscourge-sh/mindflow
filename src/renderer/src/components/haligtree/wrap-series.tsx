@@ -904,29 +904,26 @@ export function MonoCard({ hero, unit, chips, at, children }: { hero: ReactNode;
 
 /** The day's 24 hours as an almanac's dot table, printed in the page's ink: a column each, filled by how much came in; the busiest hour in red. */
 export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; at?: number }): React.JSX.Element {
+  // A bar an hour, its count over it, read without the words above (the owner, 13 Dec: "unless i read the text above,
+  // ive never quite understand this graph"): the grey filler dots read as texture, and the lit ones were scaled, so 8
+  // things showed as 6 dots. Now each bar's height is its share of the busiest hour and its own figure says how many.
   const most = Math.max(1, ...hours)
-  const rows = 6
+  const label = (h: number): string => (h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? `${h} am` : `${h - 12} pm`)
   return (
     <div data-series-dots>
-      <div className="grid gap-x-[0.2em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
-        {hours.map((n, h) => {
-          const lit = n ? Math.max(1, Math.round((n / most) * rows)) : 0
-          return (
-            <span key={h} className="flex flex-col-reverse items-center gap-[0.2em]">
-              {/* The lit dots fill up their column from the foot as the hour figure counts: midnight first, the day across. */}
-              {Array.from({ length: rows }, (_, r) => (
-                <span key={r} className="relative size-[0.5em] rounded-full" style={{ background: MONO.dim }}>
-                  {r < lit && <motion.span className="absolute inset-0 rounded-full" style={{ background: h === hour ? MONO.lit : MONO.ink }}
-                    initial={at !== undefined && !still() ? { opacity: 0 } : false} animate={{ opacity: 1 }}
-                    transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + h * 0.025 + r * 0.04 }} />}
-                </span>
-              ))}
-            </span>
-          )
-        })}
+      <p className="m-0 mb-[0.5em]" style={caps('max(0.6em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.1em' })}>Things caught, each hour of the day</p>
+      <div className="grid h-[6em] items-end gap-x-[0.2em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
+        {hours.map((n, h) => (
+          <span key={h} data-hour={h} className="flex h-full flex-col items-center justify-end gap-[0.2em]">
+            {n > 0 && <span className="tabular-nums leading-none" style={{ fontSize: 'max(0.6em, var(--wp-floor, 0px))', color: h === hour ? MONO.lit : MONO.grey }}>{n}</span>}
+            <motion.span className="w-full max-w-[0.7em] origin-bottom rounded-[2px]" style={{ height: n ? `${Math.max(6, (n / most) * 78)}%` : '1px', background: n ? (h === hour ? MONO.lit : MONO.ink) : MONO.dim }}
+              initial={at !== undefined && !still() ? { scaleY: 0 } : false} animate={{ scaleY: 1 }}
+              transition={{ duration: 0.35, ease: EASE, delay: (at ?? 0) + h * 0.025 }} />
+          </span>
+        ))}
       </div>
-      <div className="mt-[0.6em] flex justify-between border-t pt-[0.4em]" style={{ ...caps('max(0.6em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.1em' }), borderColor: MONO.dim }}>
-        <span>Midnight</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>11 pm</span>
+      <div className="mt-[0.4em] grid border-t pt-[0.4em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', ...caps('max(0.55em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.06em' }), borderColor: MONO.dim }}>
+        {hours.map((_, h) => <span key={h} className="whitespace-nowrap text-center" style={{ gridColumn: `${h + 1}`, visibility: h % 6 === 0 || h === hour ? 'visible' : 'hidden', color: h === hour ? MONO.lit : undefined }}>{h % 6 === 0 || h === hour ? label(h) : '.'}</span>)}
       </div>
     </div>
   )
