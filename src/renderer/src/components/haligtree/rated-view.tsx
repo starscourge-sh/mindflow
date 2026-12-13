@@ -1,10 +1,11 @@
-import { HelpCircle } from 'lucide-react'
+import { Gauge, HelpCircle } from 'lucide-react'
+import { itemName } from '@/lib/tasks'
 
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { Gem } from '@/components/ui/icons'
 import { signOf } from '../capture-kinds/capture-kind-picker'
 import { EntryRow, type Entry } from './note-list'
-import { Page } from './ui'
+import { Empty, Page } from './ui'
 import { SCORES } from './rate-it'
 import { age, plural } from '../../../../main/dates'
 
@@ -20,8 +21,16 @@ export function RatedView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const list = useLive(ratings, [] as Rated[], [], ['capture', 'item'])
   const total = unloaded(list) ? 0 : list.length
   return (
-    <Page waiting={unloaded(list)} title="Everything rated" count={total || undefined} unit={['thing', 'things']}
-      lead={!unloaded(list) && !total ? <span data-rated-empty className="whitespace-nowrap">Nothing rated yet: the gauge at the top of any note rates it 1 to 7</span> : undefined}>
+    <Page waiting={unloaded(list)} title="Everything rated" count={total || undefined} unit={['thing', 'things']}>
+      {/* Nothing yet: the app's own empty page, as Recent and Projects have, saying where the gauge is. It said "any note",
+          but the gauge is on gems and on notes that say who or where they came from only (1198f0794, a1b90e7c8). */}
+      {!unloaded(list) && !total && (
+        <div data-rated-empty="" className="contents">
+          <Empty title="Nothing rated yet" art={<Gauge className="size-8 text-muted-foreground" />}>
+            The gauge at the top of a gem, or of a note that says who or where it came from, rates it 1 to 7.
+          </Empty>
+        </div>
+      )}
       <div data-rated className="w-full pt-6 pb-16">
         {SCORES.map(({ score, word }) => {
           const here = list.filter((one) => one.score === score)
@@ -35,7 +44,7 @@ export function RatedView({ onOpen }: { onOpen: (type: string, id: string) => vo
               </h2>
               <div className="list-edge flex flex-col gap-px">
                 {here.map((one) => (
-                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: one.title || 'Untitled', tags: [], icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
+                  <EntryRow key={`${one.type}:${one.id}`} entry={{ id: one.id, type: one.type, title: itemName(one.type, one.title ?? '').text || 'Untitled', tags: itemName(one.type, one.title ?? '').tags, icon: ICON[one.type] ?? signOf(one.type, one.kind), sub: `Rated ${age(one.at) === 'now' ? 'just now' : `${age(one.at)} ago`}` }}
                     onPick={() => onOpen(one.type, one.id)} />
                 ))}
               </div>
