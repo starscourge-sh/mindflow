@@ -342,6 +342,21 @@ try {
       return { text: words.innerText, fits: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 }
     })
     check("Week's page: a long summary leaves the banner the week's name, whole inside it", !banner.text.includes('fixing how the menu') && (banner.none || banner.fits), JSON.stringify(banner))
+    // The same in the light look, in a narrow window (720 wide), where the banner is at its shortest.
+    const sized = (w, hh) => electron.evaluate(({ BrowserWindow }, [w, hh]) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home')); win?.setBounds({ x: 40, y: 40, width: w, height: hh }) }, [w, hh])
+    const had = await h.evaluate(() => localStorage.getItem('theme'))
+    await s.look('light'); await sized(720, 700); await wait(1200)
+    await h.evaluate(() => document.querySelector('[data-banner-title]')?.scrollIntoView({ block: 'center' }))
+    await wait(600)
+    const narrow = await h.evaluate(() => {
+      const box = document.querySelector('[data-banner-title]'); const words = box?.querySelector('span')
+      if (!box || !words) return { none: true }
+      const outer = box.getBoundingClientRect(); const inner = words.getBoundingClientRect()
+      return { text: words.innerText, fits: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 }
+    })
+    check("Week's page: light look, narrow window: the banner's name still whole inside it", narrow.none || narrow.fits, JSON.stringify(narrow))
+    await sized(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
+    await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
     // "@ng" in "People": the person, by part of their name, first; a name nobody has offers a new person, not a quote.
     await h.keyboard.press('Meta+a'); await h.keyboard.type('@ng'); await wait(1500)
@@ -352,6 +367,25 @@ try {
     const made = await menu()
     check('Week › People: a name the book lacks offers "New person", never "New quote"', made.some((one) => one.includes('New person “Zebedee”')) && !made.some((one) => /New quote|New term/.test(one)), JSON.stringify(made.slice(-4)))
     await h.keyboard.press('Escape'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
+  })
+
+  // ---- Sources: a quote kept with no one to say it, its words using the whole row (the owner, 13 Dec: "why not show
+  // these options/buttons OVER the text on hover ... yet text does not take full width").
+  await chapter('Sources, a quote with no source', async () => {
+    // Made through the week's notes: @ and a name no page has, "New quote".
+    await cmdk("Week's page", "Week's page")
+    const write = h.locator('[data-week-write] [contenteditable="true"]').first()
+    await write.click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    await h.keyboard.type('@Never-give-in-never-never-never-in-nothing-great-or-small-large-or-petty'); await wait(1500)
+    await h.locator('.tiptap-slash-menu button', { hasText: 'New quote' }).first().click(); await wait(1500)
+    await cmdk('Sources', 'Sources'); await wait(800)
+    const row = h.locator('[data-missing-row]', { hasText: 'Never-give-in' }).first()
+    await row.scrollIntoViewIfNeeded(); await h.mouse.move(5, 5); await wait(500)
+    const off = await row.evaluate((li) => ({ row: li.getBoundingClientRect().right, words: li.querySelector('button').getBoundingClientRect().right, ways: getComputedStyle(li.querySelector('[data-missing-ways]')).opacity }))
+    check('Sources: off hover a quote with no source takes its whole row (within 16px of its end)', off.row - off.words <= 16 && off.ways === '0', JSON.stringify(off))
+    await row.hover(); await wait(500)
+    const on = await row.evaluate((li) => { const r = li.getBoundingClientRect(); const w = li.querySelector('[data-missing-ways]'); const b = w.getBoundingClientRect(); return { ways: getComputedStyle(w).opacity, inside: b.left >= r.left && b.right <= r.right + 1 && b.top >= r.top - 1 && b.bottom <= r.bottom + 1 } })
+    check('Sources: pointed at, "Add who", "Unknown" and "Not a quote" show over the row, inside it', on.ways === '1' && on.inside, JSON.stringify(on))
   })
 
   // ---- Looking back: the month's page named, read back on the year's.
