@@ -19,7 +19,7 @@ import { Avatar } from './avatar'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import { Example } from './example'
 import { Display, useView } from './display'
-import { Count, Empty, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { Count, Empty, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
 import { MenuIsland, RowMenu, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
@@ -1049,12 +1049,14 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const sorted = [...list].sort(ORDER[view.sort] ?? ORDER.recents).sort((a, b) => Number(b.count > 0) - Number(a.count > 0))
   // "Unattributed" is a state, not a person: never a face among the people, but one quiet line, "Source unknown", with its count.
   const unknown = sorted.find((one) => one.field === 'attribution' && one.name === UNATTRIBUTED)
-  // Characters (someone in a work) are kept apart from real People, in their own section.
-  const summaries = (field: SourceField, characters = false): SourceSummary[] => sorted.filter((one) => one.field === field && !(field === 'attribution' && one.name === UNATTRIBUTED) && !!one.work === characters)
   // Found by its words as you type, the lists' own search field (note-list.tsx `ListSearch`), as the Bin is: a name, or the work its row names.
   const [typed, setTyped] = useState('')
   const words = typed.trim().toLowerCase()
-  const entries = (field: SourceField, characters = false): Entry[] => summaries(field, characters).filter((one) => !words || one.name.toLowerCase().includes(words) || (one.work ?? '').toLowerCase().includes(words)).map((one) => ({
+  // Characters (someone in a work) are kept apart from real People, in their own section. The search narrows the faces as
+  // it does the rows: read only in the list, the faces of every person stayed under typed words in the grid, Sources' own
+  // first look, and a name that matched no one left a blank page (the owner, 9 Dec: "we need to hunt down all such and similar bugs").
+  const summaries = (field: SourceField, characters = false): SourceSummary[] => sorted.filter((one) => one.field === field && !(field === 'attribution' && one.name === UNATTRIBUTED) && !!one.work === characters && (!words || one.name.toLowerCase().includes(words) || (one.work ?? '').toLowerCase().includes(words)))
+  const entries = (field: SourceField, characters = false): Entry[] => summaries(field, characters).map((one) => ({
     id: `${field}:${one.name}`,
     type: 'source',
     title: one.name,
@@ -1225,6 +1227,8 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
                 density="list" table="nuggets" cursor={-1} onPick={() => undefined} twoUp className="mx-3 my-2" />
             </Example>
           )
+        ) : words && !people.length && !characters.length && !places.length ? (
+          <NoMatch typed={typed} what="No person or work here" />
         ) : asGrid ? (
           <>
             {summaries('attribution').some((one) => one.count > 0) && <FaceGrid people={summaries('attribution').filter((one) => one.count > 0)} />}

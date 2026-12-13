@@ -519,6 +519,70 @@ chapters.organising = async () => {
     const types = await allTypes()
     see('the first note is embedded, its words shown', types.includes('noteEmbed') && /starts here/.test(await noteText()), JSON.stringify(types.slice(-6)))
   })
+  // Every list's search, as a person tries it: words that are nowhere, then words found only under something folded (a
+  // folder, a folded kind). Each list says “Nothing matches” in the one way Tasks says it (ui.tsx NoMatch), and a match
+  // under a fold shows (the owner, 9 Dec: "we need to hunt down all such and similar bugs"; only Tasks had been swept).
+  // What each list holds is made here through the screen: a person and a question by their “New”, a gem from the Inbox.
+  await step('every list’s search: words that are nowhere, and words only under a fold', async () => {
+    /** The search of the list on the screen: its magnifier clicked, the words typed over whatever was there. */
+    const search = async (words) => {
+      await h.locator('label[data-list-search]:visible').first().click(); await settle(300)
+      await keys('Meta+a'); await write(words); await settle(1000)
+    }
+    const clear = async () => { await h.locator('label[data-list-search]:visible input').first().press('Escape').catch(() => {}); await settle(500) }
+    /** What the list's own pane shows: its rows (or faces) and whether it says nothing matched. Never the sidebar's rows. */
+    const listed = () => h.evaluate(() => {
+      const field = [...document.querySelectorAll('label[data-list-search]')].find((one) => one.checkVisibility())
+      const pane = field?.closest('[data-pane]') ?? document.querySelector('main') ?? document.body
+      const seen = (one) => one.checkVisibility() && one.getBoundingClientRect().height > 0
+      return {
+        rows: [...pane.querySelectorAll('[data-row], [data-face]')].filter(seen).map((one) => one.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)),
+        none: [...pane.querySelectorAll('[data-empty]')].some((one) => seen(one) && /Nothing matches/.test(one.textContent))
+      }
+    })
+    /** The one check every list gets: nonsense says “Nothing matches”; the real words show their row and not that. */
+    const both = async (list, words, row) => {
+      await search('zqxvw')
+      const miss = await listed()
+      see(`${list}: words that are nowhere say “Nothing matches”`, miss.none && !miss.rows.some((one) => one.includes(row)), JSON.stringify(miss))
+      await search(words)
+      const hit = await listed()
+      see(`${list}: “${words}” shows “${row}”`, !hit.none && hit.rows.some((one) => one.includes(row)), JSON.stringify(hit))
+      await clear()
+    }
+    // Inbox: the welcome's thought, its kind folded shut by its own head first.
+    await goKeys('i')
+    const head = h.locator('[data-island-head]:visible').first()
+    see('Inbox: the thought sits under a kind that folds', await head.count() > 0, JSON.stringify(await listed()))
+    if ((await head.getAttribute('aria-expanded').catch(() => null)) === 'true') { await head.click(); await settle(600) }
+    await both('Inbox, its kind folded', 'garden', 'Ask Mum about the garden')
+    see('Inbox: the search cleared, the kind stays as it was left, folded', (await head.getAttribute('aria-expanded').catch(() => null)) === 'false')
+    // Unfolded again, and the thought kept as a gem, from its own right-click menu.
+    if ((await head.getAttribute('aria-expanded').catch(() => null)) === 'false') { await head.click(); await settle(600) }
+    await h.locator('[data-row]:visible').filter({ hasText: 'Ask Mum about the garden' }).first().click({ button: 'right' }); await settle(500)
+    await h.getByRole('menuitem', { name: /^Turn it into/ }).first().hover(); await settle(500)
+    await h.getByRole('menuitem', { name: /^Save as a gem/ }).first().click(); await settle(1200)
+    await keys('Escape')
+    // Writing: “Field notes” lives in the folder Birding, folded at Writing's top.
+    await goKeys('a')
+    await both('Writing, the note inside a folder', 'Field', 'Field notes')
+    // Gems: the thought just kept.
+    await goKeys('n')
+    await both('Gems', 'garden', 'Ask Mum about the garden')
+    // Questions: one asked by “New question”.
+    await goKeys('h')
+    await h.locator('[data-new-writing="question"]:visible').first().click(); await settle(700)
+    await write('Why do herons stand so still?'); await keys('Enter'); await settle(1500)
+    await goKeys('h')
+    await both('Questions', 'herons', 'Why do herons stand so still?')
+    // Sources: a person named by “New” › “A person”; drawn as faces, Sources' first look.
+    await goKeys('j')
+    await h.locator('[data-add-work]:visible').first().click(); await settle(500)
+    await h.locator('[data-new-source="attribution"]').first().click(); await settle(600)
+    await write('Rachel Carson'); await keys('Enter'); await settle(1500)
+    await goKeys('j')
+    await both('Sources', 'Carson', 'Rachel Carson')
+  }, { types: false })
 }
 
 /** A short PDF of three pages, each saying which page it is: a book the person has on their Mac. */
