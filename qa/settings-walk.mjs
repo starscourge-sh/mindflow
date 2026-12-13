@@ -81,7 +81,7 @@ try {
   // The reader card's ledger counts the days written in the Journal's day pages too: it said "0 of 30" while the Journal
   // showed pages a week, a month and a year back (13 Dec, read in a test's frames).
   const journalStamp = ((await h.locator('[data-stamp="Thirty days of Journal"]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ')
-  check('"Thirty days of Journal" counts the example book\'s written days, not "0 of 30"', !!journalStamp && !/\b0 of 30/.test(journalStamp), journalStamp)
+  check('"Thirty days of Journal" counts the example book\'s written days, not "0 of 30"', !!journalStamp && !/(^|\D)0 of 30/.test(journalStamp), journalStamp)
   const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
   await search.click()
   await h.keyboard.type('line num', { delay: 40 }); await wait(900)
