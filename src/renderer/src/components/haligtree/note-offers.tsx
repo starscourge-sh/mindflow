@@ -290,6 +290,9 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       // A capture given a name of its own (a collect's "Copied · 26 Nov", main/collect.ts) is named too, whatever its first block.
       const row = key ? (await window.api.captures.list().catch(() => [])).find((one) => one.id === id) : null
       const titled = (!!item?.title?.trim() && item.title.trim() !== 'Untitled') || !!row?.title?.trim()
+      // Left while it asked (⌘K opening one note after another): its editor is gone, and asked for its words it threw
+      // "Cannot read properties of null (reading 'nodes')" (13 Dec, search-kinds).
+      if (!live || editor.isDestroyed) return
       const text = editor.getText({ blockSeparator: '\n' })
       if (text.trim().length < 12) return setOffer(null)
       const found = await call<Offers | null>('offers:note', own, text, linksIn(editor), asker).catch(() => null)
