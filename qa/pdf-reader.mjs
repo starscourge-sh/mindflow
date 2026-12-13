@@ -154,6 +154,16 @@ try {
   await v('item:save', id, { title: 'With a PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
   await c.send('article', id); await wait(1400)
   const bytes = await makePdf()
+  // A slow disk, stood in for: for the next few seconds a book's bytes come a second and a half late. While they are
+  // read, the block shows the one wait sign, never a blank page-sized box (13 Dec, read in a test's frames).
+  await h.evaluate(() => {
+    const real = window.fetch
+    const until = Date.now() + 4000
+    window.fetch = async (input, init) => {
+      if (/\.pdf/i.test(String(input?.url ?? input)) && Date.now() < until) (window.__slowOnce = true, await new Promise((done) => setTimeout(done, 1500)))
+      return real(input, init)
+    }
+  })
   // Dropped as Finder drops it: a File on the drop's DataTransfer.
   await h.evaluate(([sel, bytes]) => {
     const ed = document.querySelector(sel).editor
@@ -163,6 +173,10 @@ try {
     const box = ed.view.dom.getBoundingClientRect()
     ed.view.dom.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true, clientX: box.left + 20, clientY: box.top + 10 }))
   }, [EDITOR, bytes])
+  await h.waitForSelector('.tiptap-attachment.is-pdf', { timeout: 6000 }).catch(() => {})
+  await wait(600)
+  const slowBlock = await h.evaluate(() => { const block = document.querySelector('.tiptap-attachment.is-pdf'); return { slow: !!window.__slowOnce, orb: block?.querySelector('[data-pdf-waiting] .mf-shimmer')?.textContent ?? null, sheets: block?.querySelectorAll('.pdf-page').length ?? -1 } })
+  check('while a slow PDF is read, its block shows the orb with "Opening the PDF…", no blank page', slowBlock.slow && slowBlock.orb === 'Opening the PDF…' && slowBlock.sheets === 0, JSON.stringify(slowBlock))
   await h.waitForSelector('.tiptap-attachment.is-pdf .pdf-page[data-page="1"] .textLayer span', { timeout: 15000 }).catch(() => {})
   await wait(800)
   const seen = await h.evaluate(() => {
@@ -1003,9 +1017,27 @@ try {
   check('with the note\'s side closed, the PDF is on its own', await h.evaluate(() => [...document.querySelectorAll('[data-pane]')].filter((one) => one.getClientRects().length).length === 1 && !!document.querySelector('.pdf-reader')), '')
   await h.evaluate(() => localStorage.setItem('pdf-rail', ''))
   await c.size(1600, 900)
-  await h.reload(); await wait(2500)
+  // Opened again after a restart, on a slow disk (stood in for: the book's bytes come a second and a half late): while
+  // its pages are read it is already named by its kept title, as its card in a note names it, never by its file's name
+  // ("Slash-Book" in the reader beside "The Probe Book" on its card, 13 Dec), with the one wait sign where its pages go.
+  await h.addInitScript(() => {
+    const real = window.fetch
+    const until = Date.now() + 4000
+    window.fetch = async (input, init) => {
+      if (/\.pdf/i.test(String(input?.url ?? input)) && Date.now() < until) await new Promise((done) => setTimeout(done, 1500))
+      return real(input, init)
+    }
+  })
+  await h.reload(); await wait(900)
+  const early = await h.evaluate(() => ({ title: document.querySelector('.pdf-reader .pdf-reader-title')?.textContent ?? null, sheets: document.querySelectorAll('.pdf-reader .pdf-page').length, orb: document.querySelector('.pdf-reader [data-pdf-waiting] .mf-shimmer')?.textContent ?? null }))
+  check('reopened after a restart, before its pages are read: named by its kept title, the orb where its pages go', early.title === 'The Probe Book' && early.sheets === 0 && early.orb === 'Opening the PDF…', JSON.stringify(early))
+  await wait(2500)
   const sides = await h.evaluate(() => ({ body: Math.round(document.querySelector('.pdf-reader-body')?.getBoundingClientRect().width ?? 0), panes: document.querySelectorAll('.pdf-reader').length, reader: !!document.querySelector('.pdf-reader'), rail: !!document.querySelector('.pdf-reader .pdf-rail'), details: !!document.querySelector('.pdf-reader .read-details') }))
   check('a PDF on its own opens with both sides', sides.rail && sides.details, JSON.stringify(sides))
+  // Details' "In your notes": a note that holds the whole PDF says so in words, beside the rows that name a page, never
+  // a bare "Whole" (13 Dec, read in a test's frames: "Whole box-book.pdf · Note").
+  const wholeRows = await h.evaluate(() => [...document.querySelectorAll('.pdf-reader [data-book-cited] [data-cited-page="0"] .book-cited-page')].map((one) => { const words = one.getBoundingClientRect(); const title = one.parentElement?.querySelector(".book-cited-title")?.getBoundingClientRect(); return one.textContent + (title && (one.scrollWidth > one.clientWidth + 1 || (words.right > title.left && words.top < title.bottom && words.bottom > title.top)) ? " (over the title)" : "") }))
+  check('a note holding the whole PDF reads "Whole book" in Details, clear of the note’s name', wholeRows.length > 0 && wholeRows.every((one) => one === 'Whole book'), JSON.stringify(wholeRows))
 } catch (error) {
   check('ran without throwing', false, String(error?.stack ?? error))
 } finally {

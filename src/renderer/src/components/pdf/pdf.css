@@ -1836,6 +1836,12 @@
   white-space: nowrap;
 }
 
+/* "Whole book" is wider than a page number's column: on its two lines, beside the note's name and its kind, never
+   running into the name. */
+.book-cited-page[data-whole] {
+  white-space: normal;
+}
+
 /* About three lines; the one picked shows whole. */
 .read-details-mark-words {
   display: -webkit-box;

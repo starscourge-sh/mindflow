@@ -8,6 +8,7 @@ import "./pdf.css"
 // Picking words on the pages, forgiving as in Apple's apps.
 import "./reader-select"
 import { markCss } from "./read-bar"
+import { Orb } from "@/components/haligtree/orb"
 import { AHEAD as NEXT_TO, IN_VIEW, drawInTurn, keepPage, keptPage, calm, outranked, pagesAt, pagesScrolled, type Turn } from "./pdf-draw"
 
 // The worker ships beside the page as a file of the app's own, so the page's
@@ -885,6 +886,9 @@ export function PdfPages({
   if (failed) return <div className="pdf-pages is-failed">This PDF could not be read.</div>
   return (
     <div ref={box} className={`pdf-pages${spread ? " is-spread" : ""}`} data-fit={fit}>
+      {/* Still being read a beat later (a long book, a busy moment): the one wait sign where its pages will be, never
+          an empty page in the reader, or a page-sized box in a note, with nothing on it (13 Dec, read in a test's frames). */}
+      {!doc && <div data-pdf-waiting className="mf-after-a-beat p-3"><Orb label="Opening the PDF…" /></div>}
       {doc && scale > 0 && spread && <div aria-hidden className="pdf-page-gap" style={{ width: size!.w * scale, height: size!.h * scale }} />}
       {doc && scale > 0 &&
         Array.from({ length: doc.numPages }, (_, index) => (

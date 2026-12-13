@@ -155,7 +155,7 @@ export function InYourNotes({ cited, empty, parts = [], here, src = "" }: { /** 
     return (
       <RowMenu items={items}>
         <button type="button" data-cited={one.id} data-cited-page={one.pages[0] ?? 0} data-first={first ? "" : undefined} data-part={part} className="book-cited-row" {...hoverNote(one.type, one.id)} onClick={(event) => open(one, event.altKey)}>
-          <span className="book-cited-page">{one.pages.length ? pagesOf(one.pages, (n) => labelFor(src, n)) : "Whole"}</span>
+          <span className="book-cited-page" data-whole={one.pages.length ? undefined : ""}>{one.pages.length ? pagesOf(one.pages, (n) => labelFor(src, n)) : "Whole book"}</span>
           <span className="book-cited-title">{one.title || "New note"}</span>
           <span className="book-cited-line">
             <span className="book-cited-kind">{kindOf(one.type)}</span>

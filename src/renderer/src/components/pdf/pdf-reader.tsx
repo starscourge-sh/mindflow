@@ -223,6 +223,19 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     void loadPdf(src).catch(() => null).then(() => setOpened((n) => n + 1))
   }, [src])
   const [title, setTitle] = useState(() => pdfName(src, name))
+  // Its kept title, not yet known in this window (opened after a reload): read at once, so the reader, its tab and
+  // Details name it as its card in a note does while its pages are still being read.
+  useEffect(() => {
+    if (titles.has(src)) return
+    let live = true
+    void call<string | null>("pdf:title-of", src).then((kept) => {
+      if (!live || !kept || titles.has(src)) return
+      titles.set(src, kept)
+      setTitle(kept)
+      window.dispatchEvent(new CustomEvent("haligtree:pdf-title"))
+    }).catch(() => {})
+    return () => void (live = false)
+  }, [src])
   const [zoom, setZoom] = useState(1)
   const [page, setPage] = useState(start ?? 1)
   const [paper] = usePaperPages()

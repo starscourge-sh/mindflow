@@ -235,6 +235,10 @@ export function registerPdfHighlights(): void {
     try { fields = JSON.parse(note.fields ?? '{}') ?? {} } catch { /* kept as it was, the page added */ }
     db.prepare('update captures set medium = ?, fields = ? where id = ?').run(book.trim(), JSON.stringify({ ...fields, location: fields.location ?? page }), note.id)
   }
+  // The title kept for a PDF, read as the reader opens: it is named by it from its first frame, never by its file's
+  // name until its pages are read ("Slash-Book" in the reader, "The Probe Book" on its card in a note, 13 Dec).
+  ipcMain.handle('haligtree:pdf:title-of', (_event, src: unknown) =>
+    typeof src === 'string' ? ((db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title ?? null) : null)
   ipcMain.handle('haligtree:pdf:title', (_event, src: unknown, title: unknown) => {
     if (typeof src !== 'string' || typeof title !== 'string' || !title.trim()) return false
     if ((db.prepare('select title from pdf_titles where src = ?').get(src) as { title: string } | undefined)?.title === title.trim()) return false
