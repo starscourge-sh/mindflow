@@ -90,6 +90,9 @@ let flashNext: string | null = null
 export const pdfLink = (src: string, name: string, page: number, mark: string): string =>
   `${src}#page=${page}&mark=${mark}&name=${encodeURIComponent(name)}`
 
+/** The zoom as words, the one way the bar, its "More" menu and the chip say it. */
+const sayZoom = (value: number): string => (Math.abs(value - 1) < 0.005 ? "Fit" : `${Math.round(value * 100)}%`)
+
 /**
  * A link followed anywhere in the app: a PDF's opens in the reader, at its
  * page with its mark flashed. Says whether it was one.
@@ -1035,12 +1038,17 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
 
   // Zoom kept where you look: the point under the pointer (or the middle of
   // the pages, from the keys and buttons) stays put as the pages grow.
-  const chip = useRef<HTMLDivElement>(null)
+  const chip = useRef<HTMLSpanElement>(null)
   const chipOff = useRef(0)
   const showChip = (value: number): void => {
     const el = chip.current
     if (!el) return
-    el.textContent = Math.abs(value - 1) < 0.005 ? "Fit" : `${Math.round(value * 100)}%`
+    // One number in sight: where the bar or its "More" menu shows the zoom (and rolls to it), the chip stays away. Both
+    // at once said 80% and 67% side by side, the menu's still rolling (13 Dec gate). It speaks only where no readout does:
+    // a narrow pane with "More" shut. A pinch's stretch waits for the readout, a moment later, as the pages come to rest.
+    const readout = [...document.querySelectorAll<HTMLElement>("[data-zoom-readout]")].some((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 0)
+    if (readout) return void (window.clearTimeout(chipOff.current), delete el.dataset.shown)
+    el.textContent = sayZoom(value)
     el.dataset.shown = ""
     window.clearTimeout(chipOff.current)
     // A chip has no end of its own: it says the zoom while it changes, and goes once it rests.
@@ -1282,7 +1290,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       {ribbon && <DropdownMenuItem data-ribbon-out onSelect={() => layRibbon(null)}>Take the ribbon out</DropdownMenuItem>}
     </>
   )
-  const zoomWords = zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`
+  const zoomWords = sayZoom(zoom)
   // The bar's tools as a menu's rows (icon, words, keys), grouped as the bar is, for a pane too narrow for the bar:
   // the note's "…" menu is the reference (note-extras.tsx). Zoom is one row, − its size + inline, as the bar has it.
   // Read to me: the book aloud from the page you are on, on and on (read-player.tsx); pressed again, it stops.
@@ -1316,7 +1324,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
         <ZoomIn aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="flex-1">Zoom</span>
         <button type="button" aria-label="Smaller" title="Smaller  ⌘−" className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => step(-1)}><Minus className="size-3.5" /></button>
-        <button type="button" aria-label="Fit width" title="Fit width  ⌘0" className="min-w-11 cursor-pointer rounded-sm px-1 text-center tabular-nums hover:bg-accent" onClick={() => zoomTo(1)}><Roll text={zoomWords} /></button>
+        <button type="button" aria-label="Fit width" title="Fit width  ⌘0" className="min-w-11 cursor-pointer rounded-sm px-1 text-center tabular-nums hover:bg-accent" data-zoom-readout onClick={() => zoomTo(1)}><Roll text={zoomWords} /></button>
         <button type="button" aria-label="Larger" title="Larger  ⌘+" className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => step(1)}><Plus className="size-3.5" /></button>
       </div>
       <DropdownMenuSub>
@@ -1342,6 +1350,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
           ) : (
             <span className="pdf-reader-of"> / {doc?.numPages ?? "…"}</span>
           )}
+          {/* Beside the page number, in the bar: over the pages it lay on the words it was zooming. */}
+          <span ref={chip} className="pdf-zoom-chip" aria-hidden />
         </span>
         {/* The title wins the room: in a narrow pane the tools wait behind "More", in the same order. */}
         {/* “Read to me” is the least used tool on the bar: in a narrow pane it gives way first, so chapter cards, Find and zoom stay out. */}
@@ -1382,7 +1392,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
           <Button data-style="ghost" aria-label="Smaller" title="Smaller  ⌘−" onClick={() => step(-1)}>
             <Minus className="tiptap-button-icon" />
           </Button>
-          <Button data-style="ghost" aria-label="Fit width" title="Fit width  ⌘0" onClick={() => zoomTo(1)}>
+          <Button data-style="ghost" aria-label="Fit width" title="Fit width  ⌘0" data-zoom-readout onClick={() => zoomTo(1)}>
             <span className="tiptap-button-text"><Roll text={zoomWords} /></span>
           </Button>
           <Button data-style="ghost" aria-label="Larger" title="Larger  ⌘+" onClick={() => step(1)}>
@@ -1403,7 +1413,6 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       </div>
       <ScanLine src={src} doc={doc} onRead={readAgain} />
       <ReadPlayer />
-      <div ref={chip} className="pdf-zoom-chip" aria-hidden />
       <PageLabel.Provider value={label}>
       <div ref={body} className="pdf-reader-body" data-rail-squeeze={squeeze}>
       {/* In from the first frame, its thumbnails coming with the book: the pages are fitted once, to the room left them,
