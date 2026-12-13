@@ -204,6 +204,9 @@ try {
     await sticky.bringToFront().catch(() => {})
     // Off the tick first, as a hand leaves it: its tip ("Not done after all") sits over the card's head.
     await sticky.mouse.move(200, 560); await wait(700)
+    // The card's own count as it says it, before it folds: subtasks drawn under their task from another day show as rows
+    // but are not today's, so the rows are not the count (subtasks open by default since 13 Dec).
+    const cardSays = await sticky.evaluate(() => document.querySelector('[class*="group/head"] [role="img"]')?.getAttribute('aria-label') ?? '')
     const head = sticky.locator('[class*="group/head"] p').first()
     await head.click({ button: 'right' }).catch(() => {}); await wait(1200)
     const cardItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
@@ -212,8 +215,8 @@ try {
     await wait(1800)
     // The tab is too narrow for a number: its count is in its ring and its name (desk-pill.tsx), as a screen reader says it.
     const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
-    const open = (await today()).filter((one) => one.status === 'open' && stickyRows.includes(one.id)).length
-    check("…folded: the desk pill, saying Today's count", !!pill && pill.includes(String(open)), JSON.stringify({ pill, open }))
+    const open = cardSays.match(/\d+/)?.[0] ?? ''
+    check("…folded: the desk pill, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
     await shot(sticky, 'desk-pill')
     await sticky.locator('[data-desk-pill]').first().click({ button: 'right' }).catch(() => {}); await wait(1200)
     const pillItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
