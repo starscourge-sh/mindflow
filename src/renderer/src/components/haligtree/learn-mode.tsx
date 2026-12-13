@@ -68,8 +68,13 @@ export function LearnMode({ onDone }: { onDone: () => void }): React.JSX.Element
     // cloze note's blanks, a reversed pair) gave two buttons of the same words under one key, and
     // the round stuck on them.
     const right = answerLine(step.card)
-    const others = [...new Set(cards.filter((one) => one.id !== step.card.id).map((one) => answerLine(one)))].filter((one) => one && one !== right)
-    const pool = [right, ...others.sort(() => Math.random() - 0.5).slice(0, 3)]
+    // Others from its own deck first, then cards of its own kind, and only then the rest: drawn from any of the round's
+    // cards, a Matrix question was offered David, a Leonardo quote and "Sfumato" (R1, 13 Dec), which no one could pick.
+    const deckOf = (one: Due): string | null => (one as Due & { deck?: string | null }).deck ?? null
+    const near = (one: Due): number => (deckOf(one) && deckOf(one) === deckOf(step.card) ? 0 : one.tier === step.card.tier && one.kind === step.card.kind ? 1 : 2)
+    const others = [...new Set(cards.filter((one) => one.id !== step.card.id).sort(() => Math.random() - 0.5).sort((a, b) => near(a) - near(b)).map((one) => answerLine(one)))]
+      .filter((one) => one && one !== right)
+    const pool = [right, ...others.slice(0, 3)]
     return pool.sort(() => Math.random() - 0.5)
   }, [step, cards])
 

@@ -5449,8 +5449,10 @@ async function importFiles(dropped?: string[]): Promise<void> {
           // Named as the deck calls itself, not by its file: "Great Works of Art: Artists, Titles".
           const deckName = got.names.join('; ') || name.replace(/\.(apkg|colpkg)$/i, '').replace(/_/g, ' ')
           // One deck: its name heads the notice ("From Great Works of Art: Artists, Titles"), said once.
-          if (filePaths.length === 1) (deckFrom = deckName, lines.push(parts.join(', ')))
-          else lines.push(`${deckName}: ${parts.join(', ')}`)
+          // Nothing new from it: no count of "0 cards" beside its pictures and sounds, which were there already too
+          // ("Nothing new came in" over "0 cards, 1 picture, 1 sound", R1, 13 Dec).
+          if (filePaths.length === 1) (deckFrom = deckName, got.cards && lines.push(parts.join(', ')))
+          else lines.push(got.cards ? `${deckName}: ${parts.join(', ')}` : `${deckName}: nothing new`)
           if (got.held) lines.push(`${num(got.held)} new ${got.held === 1 ? 'card waits' : 'cards wait'}, held: start each topic from Review › Decks when you study it`)
           // Which of the deck's fields became links, said so a wrong guess is caught: changed from the deck on Review › Decks.
           const linkedBy = [got.links.who.size && `“${[...got.links.who].join('”, “')}” became each card’s who, a Sources page each`, got.links.kinds.size && `“${[...got.links.kinds].join('”, “')}” became #tags`].filter(Boolean)
@@ -5460,7 +5462,13 @@ async function importFiles(dropped?: string[]): Promise<void> {
           if (got.already) lines.push(`${plural(got.already, 'card was', 'cards were')} already here, from an earlier import`)
           if (got.skipped) lines.push(`${plural(got.skipped, 'card')} left out: picture-hiding cards, or a side with nothing on it`)
           // One card as Review will ask it, so what came in is seen before it is studied.
-          if (got.sample) lines.push(`A card as Review asks it: “${got.sample.question.replace(/!\[\]\([^)]*\)/g, '[picture]').replace(/\s+/g, ' ').trim().slice(0, 90)}” Answer: “${got.sample.answer.replace(/!\[\]\([^)]*\)/g, '[picture]').replace(/\s+/g, ' ').trim().slice(0, 90)}”`)
+          // Its pictures said in words after it ("with a picture"), never a raw "[picture]" inside the card's own words.
+          const asWords = (side: string): string => {
+            const pictures = side.match(/!\[\]\([^)]*\)/g)?.length ?? 0
+            const words = side.replace(/!\[\]\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)
+            return `“${words || 'a picture'}”${pictures && words ? ` with ${pictures === 1 ? 'a picture' : `${num(pictures)} pictures`}` : ''}`
+          }
+          if (got.sample) lines.push(`A card as Review asks it: ${asWords(got.sample.question)}. Answer: ${asWords(got.sample.answer)}`)
           // Coming from Anki: what each thing is called here, once under the counts however many decks came in.
           if (!lines.some((line) => line.startsWith('Coming from Anki?'))) {
             lines.push('Coming from Anki? A deck sits on Review › Decks, out of Gems, and is a #tag too (Biology::Cells is #biology-cells); the Browser is Review › All cards.')

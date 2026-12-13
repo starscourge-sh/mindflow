@@ -22,7 +22,7 @@ export type BookRef = { table: 'captures' | 'nuggets'; id: string }
 export const shelf = (): Promise<Shelf> => window.api.haligtree<Shelf>('books:list')
 
 /** Another book's reader card on the shelf (main/books.ts cardOf): the seed kept in its settings and the facts behind its stamps. */
-export type BookCard = { seed: number | null; facts: { notes: number; since: string | null; linked: boolean; journal: number; reviewed: boolean } }
+export type BookCard = { seed: number | null; facts: { notes: number; since: string | null; linked: boolean; journal: number; reviewed: boolean; arriving?: number } }
 const cards = new Map<string, Promise<BookCard | null>>()
 /** Each card once it has come: a book pulled out after it came wears it in its first frame, never a blank cover first. */
 const cardsCome = new Map<string, BookCard | null>()
@@ -269,7 +269,8 @@ export const deleteBook = (id: string): Promise<string | 'leaving' | null> => wi
 /** "… is deleted", once, in the run that deleted a book it had just left. */
 export const deletedNote = (): Promise<string | { text: string; folder: string } | null> => window.api.haligtree<string | { text: string; folder: string } | null>('books:deleted-note')
 /** How many were copied into that book. */
-export const copyToBook = (refs: BookRef[], id: string): Promise<number> => window.api.haligtree<number>('books:copy', refs, id)
+// The book's card asked again once the copy is down: it counts what waits to come in.
+export const copyToBook = (refs: BookRef[], id: string): Promise<number> => window.api.haligtree<number>('books:copy', refs, id).then((n) => (cards.delete(id), void bookCardOf(id), n))
 
 /**
  * The box over the page, for the two asks where a new book's name can be typed: which book to copy into, or to

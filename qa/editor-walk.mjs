@@ -263,7 +263,11 @@ try {
 
   // Columns with pictures.
   // A picture the sandbox already keeps (a list row's cover), wide enough to overflow a column.
-  const pic = await h.evaluate(() => [...document.querySelectorAll('img')].map((one) => one.src).find((src) => src && !src.startsWith('data:')) ?? '')
+  // The widest one there is: the first picture on the page was a sidebar icon a few pixels across, and the columns were
+  // drawn as two dots under their captions (13 Dec sheets), proving nothing about a picture that overflows.
+  // With none that wide on the page, one drawn here, 900 by 600, as a pasted photo would be.
+  const pic = await h.evaluate(() => [...document.querySelectorAll('img')].filter((one) => one.src && !one.src.startsWith('data:') && one.naturalWidth >= 300).sort((a, b) => b.naturalWidth - a.naturalWidth)[0]?.src
+    ?? (() => { const c = Object.assign(document.createElement('canvas'), { width: 900, height: 600 }); const g = c.getContext('2d'); const fill = g.createLinearGradient(0, 0, 900, 600); fill.addColorStop(0, '#c96'); fill.addColorStop(1, '#369'); g.fillStyle = fill; g.fillRect(0, 0, 900, 600); return c.toDataURL('image/png') })())
   console.log('PICTURE', pic.slice(0, 80))
   await h.evaluate(([sel, pic]) => document.querySelector(sel).editor.commands.setContent(`<p>Two pictures side by side.</p><div data-columns><div class="mf-columns-row"><div data-column><img src="${pic}"><p>Left caption words.</p></div><div data-column><img src="${pic}"><p>Right caption words.</p></div></div></div><p>After.</p>`), [sel, pic]); await wait(800)
   const cols = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column`)].map((col) => { const img = col.querySelector('img')?.getBoundingClientRect(); const box = col.getBoundingClientRect(); return { img: img && Math.round(img.width), col: Math.round(box.width), inside: img ? img.right <= box.right + 1 : null } }), sel)

@@ -222,7 +222,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
       const section = lanes[lane].key === NONE ? null : lanes[lane].key
       setNoteHeld({ id: note.id, section })
       const put = projects.putNote(id, note.id, note.type, section)
-      return void sayNow(put, `Put “${note.title || 'Untitled'}” in ${lanes[lane].title}`, () => void put.then((was) => projects.noteBack(id, note.id, was)))
+      return void sayNow(put, `Put “${note.title || 'New note'}” in ${lanes[lane].title}`, () => void put.then((was) => projects.noteBack(id, note.id, was)))
     }
     const next = order.map((ids) => [...ids])
     const lane = laneOf(from)
@@ -378,7 +378,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                               { label: 'Take off the board', hint: 'It stays in its folder', run: () => {
                                 chime('off')
                                 const gone = projects.putNote(id, note.id, note.type, null).then((was) => (void projects.noteBack(id, note.id, null), was))
-                                sayNow(gone, `Took “${note.title || 'Untitled'}” off the board`, () => void gone.then((was) => projects.noteBack(id, note.id, was)))
+                                sayNow(gone, `Took “${note.title || 'New note'}” off the board`, () => void gone.then((was) => projects.noteBack(id, note.id, was)))
                               } }
                             ]} />
                         )
@@ -498,7 +498,7 @@ function NoteCard({ note, lane, home, here, onOpen, menu }: { note: FolderItem; 
           isDragging ? '[&>*:not([data-own-room],[data-drop-room],[data-drop-line])]:invisible' : CARD_REST} ${here ? 'ring-2! ring-ring/70!' : ''}`}>
         <Sign type={note.type} kind={note.kind} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span data-title className="line-clamp-2 text-foreground">{note.title || 'Untitled'}</span>
+          <span data-title className="line-clamp-2 text-foreground">{note.title || 'New note'}</span>
           <span className="text-xs text-muted-foreground">{note.type === 'article' ? 'Page' : 'Note'} · {whenInLine(note.at)}</span>
         </span>
         {isDragging && <RoomIn moves={moves} how={id} />}
@@ -514,7 +514,7 @@ function LooseNote({ note, onOpen }: { note: FolderItem; onOpen: () => void }): 
     <button ref={setNodeRef} type="button" data-loose-note={note.id} data-sortable-id={LOOSE + note.id} {...attributes} {...listeners} onClick={onOpen}
       className={`flex max-w-56 cursor-pointer touch-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-control transition-[background-color,scale] duration-150 active:scale-[0.97] ${isDragging ? 'opacity-40' : CARD_REST}`}>
       <Sign type={note.type} kind={note.kind} className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="truncate">{note.title || 'Untitled'}</span>
+      <span className="truncate">{note.title || 'New note'}</span>
     </button>
   )
 }

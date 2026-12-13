@@ -23,6 +23,21 @@ const BINNABLE = ['capture', 'task', 'nugget', 'article', 'question', 'goal']
 const taskable = (one: Pickable): boolean => one.type === 'capture' || one.type === 'nugget' || one.type === 'article'
 /** What a folder keeps; a task among them stays in Tasks, and the move's notice says so (lib/folders.ts keepIn). */
 const FILED = ['capture', 'nugget', 'article', 'question']
+/** A kind's word, one and many, for saying which of the picked an offer leaves out. */
+const KIND_WORDS: Record<string, [string, string]> = {
+  capture: ['note', 'notes'], nugget: ['gem', 'gems'], article: ['page', 'pages'], task: ['task', 'tasks'], question: ['question', 'questions'], goal: ['goal', 'goals']
+}
+/**
+ * What an offer among the picked does not reach, said under it: "Make 47 tasks" for 56 picked read as a sum that did not
+ * add up (R1, 13 Dec: Home's ⌘A said 56 selected, then offered 47 tasks and 51 to a folder). '' when it reaches them all.
+ */
+export const leftOut = (list: Pickable[], reached: (one: Pickable) => boolean): string => {
+  const out = new Map<string, number>()
+  for (const one of list) if (!reached(one)) out.set(one.type, (out.get(one.type) ?? 0) + 1)
+  if (!out.size) return ''
+  const parts = [...out].map(([type, n]) => `${num(n)} ${(KIND_WORDS[type] ?? ['other', 'others'])[n === 1 ? 0 : 1]}`)
+  return `Not the ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`
+}
 const noteOf = (one: Pickable): TaskNote =>
   one.type === 'capture' ? { id: one.id, title: one.title, private: !!one.private, capture: true, open: (one.status ?? 'open') === 'open' } : { id: one.id, title: one.title, private: !!one.private }
 
@@ -92,6 +107,9 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   }, [keys]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tasks = list.filter(taskable)
+  // An offer that reaches only some of them says which it leaves out, under its line, so its count adds up to the picked.
+  const notTasks = leftOut(list, taskable)
+  const notFiled = leftOut(list, (each) => FILED.includes(each.type))
   const reads = list.filter((one) => one.type !== 'task')
   const makeEach = (): void => void makeTasks(tasks.map(noteOf)).then((made) => made && setChosen([]))
   const queue = (next: boolean): void => void enqueue(reads.map((one) => one.id), next).then(() => setChosen([]))
@@ -103,7 +121,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
       <span className="mr-1 text-sm font-medium whitespace-nowrap text-foreground tabular-nums">{num(live.length)} selected</span>
       {own}
       {tasks.length > 0 && (
-        <Tip label="A task for each, linked to its note">
+        <Tip label={notTasks ? `A task for each, linked to its note. ${notTasks}` : 'A task for each, linked to its note'}>
           <Button variant="secondary" size="sm" onClick={makeEach}>{tasks.length === 1 ? 'Make it a task' : `Make ${num(tasks.length)} tasks`}</Button>
         </Tip>
       )}
@@ -113,8 +131,8 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
         </Tip>
       )}
       {filed.length > 0 && (
-        <Tip label={`Out of the Inbox, into a folder you pick or make${keys ? '  ⇧⌘M' : ''}`}>
-          <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>Keep in folder…</Button>
+        <Tip label={`Out of the Inbox, into a folder you pick or make${notFiled ? `. ${notFiled}: they stay where they are` : ''}${keys ? '  ⇧⌘M' : ''}`}>
+          <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>{filed.length === live.length ? 'Keep in folder…' : `Keep ${num(filed.length)} in folder…`}</Button>
         </Tip>
       )}
       {refsOf(live).length > 0 && (
@@ -131,9 +149,9 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   // says them, with the count (lib/one-or-many.ts): what they can become, where they go, the tasks' own day and
   // priority, picking, the Bin last.
   const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => live.includes(keyOf(one)) && live.length > 1 ? [
-    ...(tasks.length > 0 ? taskLines(tasks.length, makeEach) : []),
+    ...(tasks.length > 0 ? taskLines(tasks.length, makeEach).map((line) => (line.id === 'task' && notTasks ? { ...line, hint: notTasks } : line)) : []),
     reads.length > 0 && queueMenu(reads.map((each) => each.id)),
-    filed.length > 0 && { ...folderLine(filed.length, () => keepAll()), keys: keys ? '⇧⌘M' : undefined },
+    filed.length > 0 && { ...folderLine(filed.length, () => keepAll()), keys: keys ? '⇧⌘M' : undefined, ...(notFiled && { hint: `${notFiled}: they stay where they are` }) },
     'separator',
     // The tasks among them: their day, priority and tags, as one task's menu has them.
     ...manyTaskItems(list.filter((each) => each.type === 'task').map((each) => each.id), { mixed: list.some((each) => each.type !== 'task'), after: () => setChosen([]) }),

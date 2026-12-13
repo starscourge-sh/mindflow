@@ -264,7 +264,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const { text, tags } = splitTags(one.title)
     const when = age(one.at)
     const entry: Entry = {
-      id: one.id, type: OPENS[one.type], title: text || 'Untitled', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
+      id: one.id, type: OPENS[one.type], title: text || 'New note', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
       menu: menuFor(key, [
@@ -276,9 +276,11 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={chosen.includes(key) || undefined} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         // Pointed at, its words end short of "Bring back", never under it (a narrow list beside the open one).
-        className={cn('group/arch relative rounded-md [&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
+        // Beside the open one the list is narrow: its rows keep their names whole and leave "Bring back" to the open one's
+        // head and the row's menu, as the Bin leaves Restore (bin-view.tsx `narrow`); there "Floren… Bring back" (R1, 13 Dec).
+        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
         <EntryRow entry={entry} open={one.id === openId} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
-        {backButton([key])}
+        {!opened && backButton([key])}
       </div>
     )
   }
@@ -310,7 +312,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
             picked={chosen.includes(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
-          {group.kind !== 'loose' && backButton([group.key], depth > 0 ? 'right-14' : 'right-8')}
+          {group.kind !== 'loose' && !opened && backButton([group.key], depth > 0 ? 'right-14' : 'right-8')}
         </div>
         {open && holds && (
           <div data-no-twig="">
