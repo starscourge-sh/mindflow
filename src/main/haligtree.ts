@@ -1,4 +1,5 @@
 import { nameIfLong } from './long-names'
+import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
 import { chipLabel } from './cite-ids'
@@ -1057,6 +1058,21 @@ function weekSubjectUsed(): boolean {
   return used
 }
 
+/** Back after a long gap (`return:quiet`), set once the book is open. */
+let quietNow: () => boolean = () => false
+/**
+ * What the main window opens on, handed to it as it is made (index.ts makeHome): the page chosen in Settings and the
+ * sidebar it is picked from, and whether this start is a return after a long gap (then Today). Read only once the book
+ * is open; null before. The window drew the Day page under a tab already named "Home" until its settings came back.
+ */
+export const startLook = (): { startPage: string; sidebarShown: string[]; sidebarOrder: string[]; quiet: boolean } | null => {
+  try {
+    const { startPage, sidebarShown, sidebarOrder } = settings()
+    return { startPage, sidebarShown, sidebarOrder, quiet: quietNow() }
+  } catch {
+    return null
+  }
+}
 function settings(): Settings {
   const rows = database().prepare('select key, value from settings').all() as { key: string; value: string }[]
   // A row that no longer reads (a damaged file) falls back to its default,
@@ -1185,8 +1201,11 @@ const landed = (due: Date, load: DayLoad): Date => {
  * the grade sets another. `load` is shared by a whole queue's cards, so the days are read once.
  */
 const preview = (state: string | null, cap: (due: Date) => Date = (due) => due, retention?: number | null, load: DayLoad = dueLoad()): Record<number, string> => {
-  const record = scheduler(retention).repeat(cardOf(state), new Date())
-  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(landed(record[grade as Grade].card.due, load)).toISOString()]))
+  const at = new Date()
+  const record = scheduler(retention).repeat(cardOf(state), at)
+  // Each grade later than the one under it (grade-days.ts): Good and Easy never both "in 24 hours".
+  const days = gradesInOrder(Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, landed(record[grade as Grade].card.due, load)])), at)
+  return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(days[grade]).toISOString()]))
 }
 
 // --- tasks ----------------------------------------------------------------
@@ -2616,6 +2635,7 @@ export function registerHaligtree(): void {
     const days = lastSeen ? Math.floor((Date.now() - Date.parse(lastSeen)) / 86_400_000) : 0
     return { days, quiet: !showAll && days >= Math.max(1, Number(settings().gapDays ?? 7)) }
   })
+  quietNow = () => !showAll && (lastSeen ? Math.floor((Date.now() - Date.parse(lastSeen)) / 86_400_000) : 0) >= Math.max(1, Number(settings().gapDays ?? 7))
   handle('return:show-all', () => write((showAll = true)))
 
   // --- old captures put away on their own, once at the start of each day:
@@ -3976,6 +3996,8 @@ export function registerHaligtree(): void {
       const key = local(row.at < today ? today : row.at)
       if (row.at >= start || row.at < today) days[key] = (days[key] ?? 0) + 1
     }
+    // Today is the one count of what is due, as the sidebar, Home and Review say it.
+    if (start === today) { const n = reviewCount(); if (n) days[local(today)] = n; else delete days[local(today)] }
     return days
   })
   // --- study stats: reviews a day, how often you remembered, what falls due, and a year of review days
@@ -3999,6 +4021,8 @@ export function registerHaligtree(): void {
     const due = Array.from({ length: 14 }, () => 0)
     for (const row of db.prepare(`select due_at as at from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and suspended = 0 and archived_at is null and binned_at is null and superseded_by is null and due_at is not null and due_at < ?`).all(day(14)) as { at: string }[])
       due[Math.max(0, Math.floor((Date.parse(row.at) - startOfDay(0)) / 86400000))] += 1
+    // Today is the one count of what is due, the one the sidebar, Home and Review show: new cards and the day's limits in.
+    due[0] = reviewCount()
     // Known: remembered at least once across a gap of 15 days or more, the
     // only proof a card has moved past short-term memory. Of every card.
     const known = (db.prepare(`select count(distinct item_id) n from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)

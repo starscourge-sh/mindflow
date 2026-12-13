@@ -267,7 +267,9 @@ function markupShare(doc: Document, node: Node, offset: number): number {
  * reads page lists, finds text and draws highlights by CFI. epub.js (BSD) was the other choice; it has not had a
  * release since 2020 and counts its locations by laying out every chapter, which is slow on a long book.
  */
-export function EpubReader({ src, name, at, onPlace }: { src: string; name: string; at?: string; onPlace?: (cfi: string) => void }): React.JSX.Element {
+export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: string; name: string; at?: string; /** A page asked for ("Continue at p. 12", a ribbon), when it is not the place kept. */ page?: number; onPlace?: (cfi: string) => void }): React.JSX.Element {
+  // The page to put the book at once its pages are counted (below), or null when the place kept (its words) is the one.
+  const byPage = useRef<number | null>(null)
   const pane = usePane()
   const host = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
@@ -431,7 +433,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
           event.preventDefault()
           window.open((event as CustomEvent<{ href: string }>).detail.href, "_blank", "noopener")
         })
-        const kept = at && at.startsWith("epubcfi(") ? at : (await call<{ cfi: string | null } | null>("pdf:place", src))?.cfi
+        const placed = at && at.startsWith("epubcfi(") ? null : await call<{ cfi: string | null; page: number } | null>("pdf:place", src)
+        const kept = at && at.startsWith("epubcfi(") ? at : placed?.cfi
+        // By its page: one asked for that is not the place kept (a ribbon), or a place kept with no words to find it by.
+        // "Continue at p. 388" opened an EPUB on its first page: the page asked was never handed to this reader.
+        byPage.current = pageAsked && pageAsked > 1 && !(at && at.startsWith("epubcfi(")) && (!kept || pageAsked !== placed?.page) ? pageAsked : !kept && placed?.page && placed.page > 1 ? placed.page : null
         // Counted before at this size and type: packed from the first spread drawn, never re-laid under the reader.
         const counted = sheetNow.current ? keptCount(countKey(src, sheetNow.current, readingNow())) : null
         if (counted) (made.renderer.setLeads(leadsOf(counted)), setCount(counted))
@@ -672,6 +678,13 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (r.spread.flow === "scrolled") return void r.goTo({ index, anchor: () => Math.min(1, ((to - starts[index]) * r.pitch) / Math.max(1, r.viewSize)) })
     void r.goTo({ index, anchor: () => (r.pages - 2 > 1 ? (spread - 1) / (r.pages - 3) : 0) })
   }
+  // Put at the page asked for once the pages are counted, the book's last at most; once.
+  useEffect(() => {
+    if (!ready || !count || !starts || !pages || byPage.current === null) return
+    const to = Math.min(byPage.current, pages)
+    byPage.current = null
+    goToPage(to)
+  }, [ready, count, starts, pages]) // eslint-disable-line react-hooks/exhaustive-deps
   // After a turn still under way, as goToPage waits: foliate drops a jump asked for mid-turn (a contents row or a link
   // clicked as the page glided).
   const goTo = (target: string): void => void (turning.current ?? Promise.resolve()).catch(() => undefined).then(() => view.current?.goTo(target))

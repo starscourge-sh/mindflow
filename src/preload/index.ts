@@ -127,6 +127,8 @@ const api = {
   testRun: !!process.env.HALIGTREE_QA_AWAY,
   /** A test run may name the welcome's story (welcome-stories.ts): who the sandbox's characters are depends on which is told. */
   story: (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_STORY) || '',
+  /** The main window's start: the page chosen and the sidebar it is picked from, as main made the window (main haligtree.ts startLook). */
+  startLook: ((arg) => { try { return arg ? (JSON.parse(decodeURIComponent(arg.slice('--haligtree-start='.length))) as { startPage: string; sidebarShown: string[]; sidebarOrder: string[]; quiet: boolean } | null) : null } catch { return null } })(process.argv.find((one) => one.startsWith('--haligtree-start='))),
   /** The book open now (or the sandbox), known at once: what a page drew last time is kept per book. */
   book: (): string => process.env.HALIGTREE_BOOK_HERE ?? String(ipcRenderer.sendSync('book:here')),
   fetchLinkMetadata: (url: string): Promise<LinkMetadata> =>

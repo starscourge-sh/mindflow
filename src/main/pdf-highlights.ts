@@ -122,6 +122,9 @@ export function registerPdfHighlights(): void {
     db.prepare('insert or replace into pdf_reading (src, page, pages, read_at, cfi) values (?, ?, ?, ?, ?)').run(src, Math.min(page as number, pages as number), pages as number, new Date().toISOString(), typeof cfi === 'string' && cfi ? cfi : null)
     // The furthest page each day, for your pace (pace.ts).
     db.prepare('insert into pdf_days (src, day, furthest) values (?, ?, ?) on conflict (src, day) do update set furthest = max(furthest, excluded.furthest)').run(src, localDay(), Math.min(page as number, pages as number))
+    // The Books page reads its shelf again (once a second at most, reading-shelf.ts): its "Last read" and "Continue at
+    // p." said the day and page from before a book was read until something else in the book was written.
+    for (const tell of whenPlaceKept) tell()
     return true
   })
   // "Mark as finished" from a book's menu: its place put on its last page (or back on `page`, for Undo), so it leaves
@@ -279,6 +282,9 @@ export const libraryCount = async (): Promise<number> => (await ask('pdfs', [boo
 
 /** Told each time a PDF's first page is drawn and kept as its cover, with the picture's bytes: the Books page takes its spine's colour from it (reading-shelf.ts). */
 const whenCoverKept: ((src: string, bytes: Buffer) => void)[] = []
+const whenPlaceKept: (() => void)[] = []
+/** Told each time a book's place is kept as it is read. */
+export const onPlaceKept = (tell: () => void): void => void whenPlaceKept.push(tell)
 export const onCoverKept = (tell: (src: string, bytes: Buffer) => void): void => void whenCoverKept.push(tell)
 
 /**

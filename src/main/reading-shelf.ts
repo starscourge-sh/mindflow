@@ -2,7 +2,7 @@ import { BrowserWindow, ipcMain, nativeImage } from 'electron'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { changed, database } from './captures'
-import { epubCover, libraryCount, libraryRows, onCoverKept } from './pdf-highlights'
+import { epubCover, libraryCount, libraryRows, onCoverKept, onPlaceKept } from './pdf-highlights'
 import { assetsDir } from './pictures'
 import { readingStore, type CollectionGone, type ReadingStore } from './reading-store'
 import { spineColour, type ReadingStatus } from './reading-words'
@@ -90,6 +90,8 @@ export function registerReadingShelf(): void {
   ipcMain.handle('haligtree:reading:count', async () => ({ n: await libraryCount() }))
   // A first page drawn for its cover is a spine's colour too, while its picture is in hand.
   onCoverKept((src, bytes) => (reading().setSpine(src, spineOfBytes(bytes) ?? ''), tellSpines()))
+  // A book read: its place and day on the shelf, said again.
+  onPlaceKept(tellSpines)
   // Each answers what its undo needs, or whether it worked, as reading-store.ts says.
   const write = <A extends unknown[], R>(channel: string, run: (...args: A) => R): void =>
     void ipcMain.handle(`haligtree:reading:${channel}`, (_event, ...args) => {

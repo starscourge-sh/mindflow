@@ -76,6 +76,7 @@ import { askProject, newProjectHere, projects, useProjects } from '@/lib/project
 import { WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
 import { askFolder, folders, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
+import { writingHolds } from '@/lib/writing-count'
 import { Check, FolderOpen } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
@@ -421,9 +422,18 @@ function loadSplit(): SplitState {
   } catch {
     // Nothing kept, or nothing readable: one pane on the Day page.
   }
-  const one = fresh()
+  const one = fresh([{ id: firstPage }])
   return { panes: [one], front: one.key, sizes: [1] }
 }
+/**
+ * The page a window with nothing kept opens on, from its first frame: the start page main handed it (main haligtree.ts
+ * startLook), Today after a long gap. It drew the Day page under a tab already named "Home" until settings came back.
+ */
+const firstPage: string = ((look) => {
+  if (!look || look.quiet) return 'day'
+  const to = startPageOf(look as unknown as Settings)
+  return SECTIONS.some((one) => one.id === to) ? to : 'day'
+})(typeof window !== 'undefined' ? window.api?.startLook : null)
 function saveSplit(split: SplitState): void {
   try {
     localStorage.setItem(SPLIT, JSON.stringify(bareSplit(split)))
@@ -1611,11 +1621,12 @@ export function Home(): React.JSX.Element {
     if (!settings || started.current || quiet) return
     started.current = true
     // Chosen, then hidden from the sidebar: the first page it shows, never a page you put away.
-    const to = startPageOf(settings)
-    if (to === 'day'|| !SECTIONS.some((one) => one.id === to)) return
+    const to = SECTIONS.some((one) => one.id === startPageOf(settings)) ? startPageOf(settings) : 'day'
+    // Opened on it already (firstPage, above), or back after a long gap, when Today wins: nothing moves.
+    if (to === firstPage || window.api.startLook?.quiet) return
     setSplit((now) => {
       const tab = now.panes.length === 1 && now.panes[0].tabs.length === 1 ? now.panes[0].tabs[0] : null
-      return tab && tab.trail.views.length === 1 && tab.trail.views[0].id === 'day'
+      return tab && tab.trail.views.length === 1 && tab.trail.views[0].id === firstPage
         ? { ...now, panes: [{ ...now.panes[0], tabs: [{ ...tab, trail: { views: [{ id: to }], at: 0 } }] }] }
         : now
     })
@@ -1754,7 +1765,7 @@ export function Home(): React.JSX.Element {
 
   /** What a sidebar count counts, in words, for its tip. */
   const countSaid = (id: string, n: number): string => {
-    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page kept', 'pages kept'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
+    const said: Record<string, [string, string]> = { review: ['card to review now', 'cards to review now'], today: ['task due today or before', 'tasks due today or before'], nuggets: ['gem kept', 'gems kept'], articles: ['page or note in Writing', 'pages and notes in Writing'], questions: ['question still open', 'questions still open'], goals: ['goal under way', 'goals under way'], queue: ['thing to read next', 'things to read next'], lookups: ['word still asked', 'words still asked'], sources: ['person or work', 'people and works'], reading: ['book on your shelf', 'books on your shelf'] }
     const [one, many] = said[id] ?? ['', '']
     return one ? plural(n, one, many) : ''
   }
@@ -1769,7 +1780,8 @@ export function Home(): React.JSX.Element {
     // The one rule Tasks › Today's "to go", quick capture's Tasks tab and Today's brief count by (lib/tasks.ts onTodayIn).
     today: tasks.filter(onTodayIn(tasks)).length,
     nuggets: gems.filter((one) => !one.archivedAt).length,
-    articles: articles.filter((one) => !one.archivedAt).length,
+    // Its pages and what its folders hold, so Writing never says fewer than the folders under it (lib/writing-count.ts).
+    articles: writingHolds(articles.filter((one) => !one.archivedAt).length, everyFolder),
     // Held, not owed: counted in the same quiet grey, never as behind.
     questions: questions.filter((one) => !one.archivedAt && !one.closedAt).length,
     goals: goals.filter((one) => one.goalAt && !one.archivedAt && !one.closedAt).length,
@@ -1781,7 +1793,7 @@ export function Home(): React.JSX.Element {
     // Every PDF and EPUB the Books page lists.
     reading: bookCount
   // Counted again only when a list or the day changes, not on every step.
-  }), [due, tasks, gems, articles, questions, goals, queued.queue.length, captures, sourceList, bookCount, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [due, tasks, gems, articles, everyFolder, questions, goals, queued.queue.length, captures, sourceList, bookCount, today]) // eslint-disable-line react-hooks/exhaustive-deps
   // The counts come in together, once every one is read: never one number, then the next, down the sidebar.
   const countsIn = dueRead !== null && ![tasks, gems, articles, questions, goals, queued, captures, sourceList, shelfCount].some(unloaded)
   // The Dock icon's number, when it counts tasks, is this same Today count (Mac only; main's wearBadge keeps it): told

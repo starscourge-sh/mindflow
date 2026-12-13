@@ -183,10 +183,10 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   const web = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(where?.trim() ?? '')
   // Kept from a web page (the reader's gems: where "Roman Empire, Wikipedia", the page beside it): no pages either.
   const paged = !!cite && (quote || gem) && (!!pdf || !!pageOf(cite.fields) || (!!where?.trim() && !web && !page))
-  if (part === 'caption' && sourced) return (paged && cite) || page ? <>{paged && cite && <PageNumber {...cite} inline />}{page && <PageChip page={page} />}</> : null
+  if (part === 'caption' && sourced) return (paged && cite) || page ? <>{paged && cite && <PageNumber {...cite} from={pdf?.page} inline />}{page && <PageChip page={page} />}</> : null
   if (sourced) return part === 'links' ? <SourceLinks who={who} where={where} pdf={pdf} page={page} /> : (
     <div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]">
-      {paged && cite && <PageNumber {...cite} />}
+      {paged && cite && <PageNumber {...cite} from={pdf?.page} />}
       {part !== 'facts' && <SourceLinks who={who} where={where} pdf={pdf} page={page} />}
     </div>
   )
@@ -229,8 +229,9 @@ const pageOf = (fields: string | null | undefined): string => {
  * Under a quote or a gem from a source: the page it is on, "p. 49", typed
  * where it is shown. With none yet, a quiet place to give one.
  */
-function PageNumber({ table, id, fields, inline = false }: { table: NoteTable; id: string; fields?: string | null; /** In a quote's caption: its small quiet words, on the caption's line. */ inline?: boolean }): React.JSX.Element {
-  const page = pageOf(fields)
+function PageNumber({ table, id, fields, inline = false, from }: { table: NoteTable; id: string; fields?: string | null; /** In a quote's caption: its small quiet words, on the caption's line. */ inline?: boolean
+  /** The page of the kept PDF it links to: the page it is on until one is typed, never an empty "Page number" over "p. 3". */ from?: number }): React.JSX.Element {
+  const page = pageOf(fields) || (from ? String(from) : '')
   const save = (raw: string): void => {
     const bare = raw.replace(/^p(age|p?\.)?\s*/i, '').trim()
     const next = (isPage(bare) ? bare : raw.trim()).slice(0, 40)

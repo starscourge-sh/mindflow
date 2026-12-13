@@ -123,6 +123,13 @@ try {
   check('the others are split into two speakers by voice alone', voiceOf('marco').length === 1 && voiceOf('thandi').length === 1 && voiceOf('marco')[0] !== voiceOf('thandi')[0] && voiceOf('marco')[0] !== 'you', `marco ${voiceOf('marco')}, thandi ${voiceOf('thandi')}`)
   check('who was there: You and Speaker 1 and 2', page.voices.join('|') === 'You|Speaker 1|Speaker 2', page.voices.join('|'))
   check('the noted moment is kept with its line', page.lines.filter((one) => one.marked).length === 1)
+  // The summary's count of things to do is the count over the action items under it (gate 13 Dec: "4 of them" over 5).
+  if (AI) {
+    const said = await h.evaluate(() => ({ summary: document.querySelector('[data-meeting-summary]')?.textContent ?? '', head: document.querySelector('[data-meeting-actions]')?.firstElementChild?.textContent ?? '' }))
+    const toDo = Number(/(\d+) of them sound like something to do/.exec(said.summary)?.[1] ?? NaN)
+    const listed = Number(/Action items\s*(\d+)/.exec(said.head)?.[1] ?? NaN)
+    check('the summary counts as many things to do as the action items list', toDo === listed, `summary ${toDo}, list ${listed}`)
+  }
   check(AI ? 'with Apple Intelligence (a stand-in): the summary and its headings' : 'without Apple Intelligence: the lines found, said to be found', AI ? page.take === 'stand-in' && !!page.summary : page.take === 'found' && !page.summary, `${page.take} ${page.summary}`)
 
   // A moment is the line being said when it was noted: that line's own start and voice, in both places.

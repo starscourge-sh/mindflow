@@ -1,12 +1,13 @@
 import type { JSONContent } from "@tiptap/react"
+import { READING_PACE } from "../../../../main/word-count"
 
 /**
  * What the contents rail needs to be drawn from a stored note, before its editor is made (a long note's first
  * screen, first-screen.tsx), and what the editor's own rail takes over from it so the swap changes nothing seen.
  */
 
-/** A grown reader's pace, for "N min left". */
-export const WORDS_A_MINUTE = 230
+/** The app's one reading pace (word-count.ts), for "N min left": the rail's own 230 put a minute's gap between it and every "min read". */
+export const WORDS_A_MINUTE = READING_PACE
 
 /** Where the rail stands open beside the note, when there is room for it. */
 export type Wide = { left: number; width: number }

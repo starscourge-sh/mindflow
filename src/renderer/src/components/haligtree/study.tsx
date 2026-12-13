@@ -100,7 +100,8 @@ export function HowItDecides({ id, back }: { id: string; back: { again: string; 
             <p>
               You have seen this card {num(why.reviews)} {why.reviews === 1 ? 'time' : 'times'}. It holds about {span(why.stability)} now: that long after a review you would still know it 9 times in 10.
               {why.lastDays !== null && ` You last saw it ${span(why.lastDays)} ago, so you would know it now about ${Math.round(why.recall * 100)}% of the time.`}
-              {' '}Good brings it back {back.good}, when it would have faded to about {target}%. Hard brings it back {back.hard}, Easy {back.easy}, and Again {back.again}.
+              {/* The days held are before this grade; a Good makes it hold longer, so it comes back later than they say. */}
+              {' '}A Good now makes it hold longer, so Good brings it back {back.good}, when it would have faded to about {target}%. Hard brings it back {back.hard}, Easy {back.easy}, and Again {back.again}.
             </p>
           ) : (
             <p>A new card: its first grade sets how long it lasts. Good brings it back {back.good}, Hard {back.hard}, Easy {back.easy} and Again {back.again}.</p>

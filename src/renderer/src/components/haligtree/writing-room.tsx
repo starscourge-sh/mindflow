@@ -227,7 +227,7 @@ export function RoomFoot({ editor, title, spent, proof, live = proof, reads = tr
           <span className="shrink-0">{num(words)} {words === 1 ? 'word' : 'words'}</span>
           {/* How long, only where the bar has the room: in a narrow window it pushed the title down to "To…". */}
           <span aria-hidden className="hidden sm:inline">·</span>
-          <span className="hidden shrink-0 sm:inline">{minutes ? `${plural(minutes, 'minute')}` : 'under a minute'}</span>
+          <span className="hidden shrink-0 sm:inline">{/* Time spent writing here, said as such: a bare "under a minute" beside the words read as how long they take to read. */}{minutes ? `writing for ${plural(minutes, 'minute')}` : 'writing for under a minute'}</span>
         </span>
         <span className="flex-1" />
         <WriterTools editor={editor} proof={proof} live={live} reads={reads} />

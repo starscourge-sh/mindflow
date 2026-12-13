@@ -155,6 +155,11 @@ try {
     check('All cards: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
     await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).click(); await wait(1200)
     await shot('review-stats')
+    // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
+    // Stats said 15 while the sidebar said 23, the day's new cards left out of one of them).
+    const dueSaid = await h.evaluate(() => Number((/([\d,]+) cards? (?:is|are) due today/.exec(document.querySelector('[data-study-said]')?.textContent ?? '')?.[1] ?? 'NaN').replace(/,/g, '')))
+    const dueCounted = await h.evaluate(() => window.api.haligtree('review:counts'))
+    check('Stats says the same number due today as the sidebar', dueSaid === dueCounted, `Stats ${dueSaid}, sidebar ${dueCounted}`)
 
     // ── Study now ──
     await h.locator('[data-study-now]').click()

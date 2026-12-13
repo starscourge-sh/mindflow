@@ -207,7 +207,7 @@ export const fromPdfFocus = (focus: string): { src: string; name: string } => {
  */
 export function PdfReader({ at, onPlace, ...rest }: { src: string; name: string; page?: number; onPage?: (page: number) => void; /** An EPUB's place to open at (its CFI), as the pane keeps it. */ at?: string; onPlace?: (cfi: string) => void }): React.JSX.Element {
   // One reader for every book: an EPUB is set in type and paged, a PDF drawn page by page.
-  return isEpub(rest.src) ? <EpubReader src={rest.src} name={rest.name} at={at} onPlace={onPlace} /> : <PdfFileReader {...rest} />
+  return isEpub(rest.src) ? <EpubReader src={rest.src} name={rest.name} at={at} page={rest.page} onPlace={onPlace} /> : <PdfFileReader {...rest} />
 }
 
 function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: string; page?: number; onPage?: (page: number) => void }): React.JSX.Element {

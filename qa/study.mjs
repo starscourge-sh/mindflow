@@ -32,6 +32,8 @@ let { h, v, go, send } = c
 const wait = (ms = 700) => h.waitForTimeout(ms)
 const text = (selector) => h.evaluate((s) => document.querySelector(s)?.textContent?.replace(/\s+/g, ' ').trim() ?? '', selector)
 const has = (selector) => h.evaluate((s) => !!document.querySelector(s), selector)
+/** True once `ok` says so, asked every 150 ms for at most 4 seconds. */
+const waitFor = async (ok) => { for (let i = 0; i < 27; i++) { if (await ok()) return true; await wait(150) } return false }
 const blur = () => h.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur())
 const shot = (name) => h.screenshot({ path: join(dir, `${name}.png`) })
 /** A look: Paper (light), GitHub Dark, or Paper in Brutal. */
@@ -153,6 +155,10 @@ try {
   await reviewTo('What are the Lagrange points?')
   await h.keyboard.press(' ')
   await wait(500)
+  // Missed three times, it is being learnt again: each of its four buttons says a later day than the one before,
+  // never Good and Easy both "in 24 hours" (gate 13 Dec, study sheet 02).
+  const gradeDays = await h.$$eval('[data-grades] button', (all) => all.map((one) => (one.textContent ?? '').replace(/Again|Hard|Good|Easy|\d(?=in)/g, '').trim()))
+  check('a card being learnt again offers four different days, Easy after Good', gradeDays.length === 4 && new Set(gradeDays).size === 4, gradeDays.join(' | '))
   await h.keyboard.press('1')
   await wait(900)
   check('the fourth miss says This one keeps slipping', (await text('[data-slipping]')).includes('This one keeps slipping'), await text('[data-slipping] h2'))
@@ -203,8 +209,15 @@ try {
   check('“Back in Review” puts it in Review again', (await v('item', lagrange)).suspended === 0)
   await v('item:save', lagrange, { suspended: true })
 
+  // Review's ending, and a card comes due while it shows (a missed card back after its minutes, brought sooner here):
+  // the page takes it up, as the sidebar and Home count it, never "Done for today" over a card that is due.
+  await go('home')
+  await go('review', ':today')
+  const ending = await waitFor(() => has('[data-review-finished]'))
   // 2: split it.
   const tides = await gem('The Moon pulls the near side of the sea, and the far side is left behind, so two bulges. #astro', 'Why are there two tides a day, and which body causes them?', [3, 1, 1, 1])
+  if (ending) check('a card come due takes the place of Review\'s ending', await waitFor(() => h.evaluate(() => [...document.querySelectorAll('h2[contenteditable]')].some((one) => one.textContent?.includes('Why are there two tides a day')))), await text('[data-review-finished]'))
+  else check('Review ends when nothing is left', false, await text('main'))
   await reviewTo('Why are there two tides a day')
   await h.keyboard.press(' ')
   await wait(400)
