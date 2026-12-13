@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
@@ -1587,7 +1587,9 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
             {head ? <Label className="pt-[0.3em]">{head}</Label> : <span />}
             <DateStamp label={dayjs(date).format('MMM D').toUpperCase()} color="var(--wp-red)" className="shrink-0" thump={thump} />
           </div>
-          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @xl:grid-cols-[var(--wrap-cols)]" style={{ '--wrap-cols': ratio } as CSSProperties}>
+          <div className="-mt-[1em] grid min-h-0 flex-1 gap-[2.2em] @xl:grid-cols-[var(--wrap-cols)]" // Each column may shrink below its longest line (minmax(0, …)): a plain fr kept the stamp's column at its widest
+            // and pushed the contents off the page's right edge ("Your kind of curiou", the owner, 13 Dec).
+            style={{ '--wrap-cols': ratio.split(' ').map((one) => `minmax(0,${one})`).join(' ') } as CSSProperties}>
             <div className="flex min-h-0 min-w-0 flex-col">
               {a}
               {drawing && b && <div className="mt-auto hidden pt-[1em] @xl:block">{drawing}</div>}
@@ -1698,7 +1700,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const inObject = brief ? f.pictures[1] : picture
       // The span's own printed thing, large, laid on the page (Kokuro 1995, LUCK N-198, the Stone Temple Pilots tape).
       const object = f.period === 'week'
-        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} picture={inObject ? { src: inObject.stored ?? inObject.src, title: inObject.title } : undefined} className={brief ? "w-full" : "w-[min(64%,21em)]"} />
+        ? <SeriesStamp period="week" from={f.from} words={small} at={accent} picture={inObject ? { src: inObject.stored ?? inObject.src, title: inObject.title } : undefined} className="w-full" />
         : f.period === 'month'
           // No ticket: it added nothing (the owner, 3 Dec: "the ticket is adding nothing"); a painting instead.
           ? <Painting seed={f.from} className="w-full" />
@@ -1730,7 +1732,10 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               </div>
             </div>
           ) : (
-            <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]"><div className="w-full"><Float hold={false} clock={{ period: 7.4, phase: 2.2 }}><Held>{object}</Held></Float></div></div>
+            <div data-wrap-object className="flex min-h-0 flex-1 items-center py-[1em]"><div className="w-full"><Float hold={false} clock={{ period: 7.4, phase: 2.2 }}>
+              {/* The stamp's own width on the held box, so its light and shadow lie on the stamp alone: on the box's full
+                  width the light drew a grey slab beside it (the owner, 13 Dec: "wtf"). */}
+              <Held className={f.period === 'week' ? 'w-[min(64%,21em)]' : ''}>{object}</Held></Float></div></div>
           )}
           <h1 data-wrap-dateline className="m-0" style={{ ...ROLE.label, fontSize: '0.8em', color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
         </>,
@@ -2652,14 +2657,25 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
   const size = lines.length <= 2 ? 2.3 : lines.length <= 4 ? 1.8 : 1.45
   return (
     <ol data-wrap-ruled className="m-0 my-auto list-none p-0" style={{ fontFamily: TYPE.hand, fontSize: `${size}em`, lineHeight: '1.75em', backgroundImage: 'linear-gradient(to bottom, transparent calc(1.75em - 1px), color-mix(in srgb, var(--wp-ink) 22%, transparent) calc(1.75em - 1px))', backgroundSize: '100% 1.75em' }}>
-      {lines.map((line, i) => (
-        <motion.li key={`${line.text}${i}`} className="relative text-pretty" initial={at === undefined ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-          transition={{ duration: 0.7, ease: [0.42, 0, 0.58, 1] as const, delay: (at ?? 0) + 0.5 * Math.pow(i, 0.8) }}>
-          <span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}>{i + 1}</span>
-          {quoted(line.text, 140).replace(/^“|”$/g, '')}
+      {lines.map((line, i) => {
+        // Written in word by word, as a pen goes: a line that wraps is finished before the next begins (the owner, 13
+        // Dec: "why does the handwriting animate in on every line at the same time"; the whole item was wiped in at once).
+        const words = quoted(line.text, 140).replace(/^“|”$/g, '').split(/\s+/)
+        const start = (at ?? 0) + lines.slice(0, i).reduce((sum, one) => sum + 0.3 + 0.07 * one.text.split(/\s+/).length, 0)
+        return (
+        <li key={`${line.text}${i}`} className="relative text-pretty">
+          <motion.span aria-hidden className="absolute right-full mr-[0.5em] text-[0.6em]" style={{ fontFamily: TYPE.display, color: 'var(--wp-red)' }}
+            initial={at === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: start }}>{i + 1}</motion.span>
+          {words.map((word, w) => (
+            <Fragment key={w}>
+              <motion.span className="inline-block" initial={at === undefined || still() ? false : { opacity: 0, clipPath: 'inset(0% 100% 0% 0%)' }} animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
+                transition={{ duration: 0.16, ease: 'linear', delay: start + 0.07 * w }}>{word}</motion.span>{w < words.length - 1 ? ' ' : ''}
+            </Fragment>
+          ))}
           {line.said && <span className="ml-[0.6em] whitespace-nowrap align-[0.15em]" style={{ ...ROLE.label, fontSize: `${0.62 / size * 1.45}em`, color: 'var(--wp-quiet)' }}>{line.said}</span>}
-        </motion.li>
-      ))}
+        </li>
+        )
+      })}
     </ol>
   )
 }

@@ -4,7 +4,6 @@ import Silk from '@/components/ui/silk'
 import NeonGlyphs from '@/components/ui/neon-glyphs-rb'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
 import Beams from '@/components/ui/beams-rb'
-import Galaxy from '@/components/ui/galaxy-rb'
 import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
 import { SPAN_INK } from '@/lib/share-card'
@@ -22,7 +21,7 @@ import { SPAN_INK } from '@/lib/share-card'
  * backgrounds (work list 151, each copied as published with its licence notice), so the run stays interesting and the
  * light says what the page is about: the lines you kept as glyphs drifting in the dark, where they came from as beams
  * of a reading lamp, your themes and words as iron filings answering the pointer, your pictures as a mosaic of prints,
- * the days and hours as a slow galaxy, the journal as dust in the light, what went well as lines of light that swell
+ * the journal as dust in the light, what went well as lines of light that swell
  * and settle (Line Waves, the twelfth the owner linked), focus and plans as ferrofluid. Every one is tinted in the
  * book's own cloth (SPAN_INK: the series object's ink and the book on the last page; work list 131's eighth point) and
  * laid at three quarters, so the frosted window still shows through.
@@ -41,7 +40,7 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'galaxy' | 'ferro' | 'waves'
+type Look = 'grain' | 'silk' | 'glyphs' | 'beams' | 'ferro' | 'waves'
 /**
  * The one background each span is lit by. No blinds, hatching or tiles any more (the 3 Dec critique: the week's blinds
  * and the magnet lines' hatching "read as a building site or a window blind", the mosaic's tiles "as a bathroom
@@ -55,14 +54,15 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  * - Who and what you read: Beams, a reading lamp.
  * - The journal and the days (journal, learned, well, habits, days): Particles, dust turning in lamplight (Line Waves
  *   read as diagonal hatching at the card's edge on the 3 Dec run).
- * - Your time (hours, focus, sites kept off, plans, your goals): Galaxy, a slow night sky.
+ * - Your time (hours, focus, sites kept off, plans, your goals): the span's own grain (a starry Galaxy sky was cut, the
+ *   owner, 13 Dec: "remove the starry animated react bits background, does not fit in").
  * The title page and the last page wear the span's own.
  */
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'glyphs', thought: 'glyphs', idea: 'glyphs', back: 'glyphs', curious: 'glyphs', own: 'glyphs', themes: 'glyphs', tag: 'glyphs', words: 'glyphs', pictures: 'glyphs',
   reading: 'beams', met: 'beams',
   journal: 'silk', known: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
-  hours: 'galaxy', focus: 'galaxy', sites: 'galaxy', plan: 'galaxy', goals: 'galaxy'
+  hours: 'grain', focus: 'grain', sites: 'grain', plan: 'grain', goals: 'grain'
 }
 
 /** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
@@ -124,9 +124,7 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
                   ? <NeonGlyphs colors={[deep, hexOf(w), bright]} speed={0.08} density={0.07} glow={0.5} flicker={0.2} scramble={0.3} brightness={0.75} aberration={0.25} burstOnClick={false} intro={false} dpr={1} />
                   : look === 'beams'
                     ? <Beams color={bright} speed={0.6} brightness={1.1} glow={0.4} grain={0.3} mouseInteraction={false} intro={false} dpr={1} />
-                    : look === 'galaxy'
-                          ? <Galaxy starColors={[bright, hexOf(w), hexOf(CREAM)]} starSpeed={0.25} speed={0.6} density={0.9} glowIntensity={0.25} twinkleIntensity={0.25} rotationSpeed={0.04} mouseRepulsion={false} clickWarp={false} intro={false} dpr={1} />
-                            : look === 'waves'
+                    : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
                               : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
         </motion.div>
