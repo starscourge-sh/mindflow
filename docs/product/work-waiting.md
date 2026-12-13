@@ -18,7 +18,7 @@ work) · **needs your OK** · **on ice**.
 - "not a fan of how much the toc needs to scroll, surely we could compress the distances a little more": contents rail rows 26px to 20px. **done** 13 Dec (screenshot read)
 - "it says the 'margin' is for my own notes but ive never been able to type in it": a click in the margin beside a line starts a note there. **done** 13 Dec (long run step "a click in the margin beside a line")
 - "what the fuck is all this? 'book furniture'? its ugly, i dont want it": Book furniture removed (ribbon, sideways tabs, page numbers, its Look line). **done** 13 Dec (long run "Look offers no Book furniture")
-- Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. **ask first**: show them in the Archive with "Bring back"?
+- Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. the owner: "yes show them in the archive". **building** 13 Dec
 - Known reds left at the 13 Dec build, written down rather than fixed: the long run's every-grip and every-slash chapters cannot open their note by id after together-actions (the app looks right in the frames); organising's "subject :" stands 154px from the title it names. **to fix**
 - "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
 - Long run 13 Dec, faults read on its pictures (part 1, 29 sheets), **to fix**:
