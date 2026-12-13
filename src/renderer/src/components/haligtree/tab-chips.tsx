@@ -43,8 +43,9 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
   // Two looks, one switch (Settings › Appearance › Page tabs): plain pills, the Journal's compact row, to start; or a
   // boxed bar with a raised pill.
   const boxed = useLive(haligtree.settings, null as Settings | null)?.tabLook === 'boxed'
+  const glide = useInkGlide(name, float, value, tabs)
   return (
-    <span role="tablist" data-chips={name} onKeyDown={(event) => {
+    <span ref={glide.ref} role="tablist" data-chips={name} onKeyDown={(event) => {
       // ← and → move the choice along the row from a tab reached by Tab, as a Mac segmented control does; the new tab takes
       // the focus. A tab only clicked leaves them to the page (the Journal's ← and → step its days).
       if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || !event.currentTarget.querySelector(':focus-visible')) return
@@ -56,23 +57,66 @@ export function TabChips<T extends string>({ name, tabs, value, onChange, classN
       if (!quiet) chime('tap')
       onChange(to.value)
       event.currentTarget.querySelector<HTMLElement>(`[data-chip="${to.value}"]`)?.focus()
-    }} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
+    }} data-tab-look={float ? 'float' : boxed ? 'boxed' : 'plain'} className={cn('flex w-fit shrink-0 items-center text-control', float ? 'relative isolate h-7 gap-0.5' : boxed ? cn('h-8', SEG_TRACK) : 'h-8 gap-0.5', className)}>
       {tabs.map((one) => (
         <Tip key={one.value} label={one.tip ?? ''}>
           <button type="button" role="tab" data-chip={one.value} {...(data ? { [`data-${data}`]: one.value } : {})} aria-selected={value === one.value}
             aria-label={!one.count ? one.label : `${one.label} ${num(one.count)}`} data-row-drop={drops?.[one.value]}
             onClick={() => void (quiet ? onChange(one.value) : value !== one.value && (chime('tap'), onChange(one.value)))}
-            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? (float ? 'text-background' : 'text-foreground') : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
-            {value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', float ? 'rounded-full bg-foreground shadow-sm' : boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
+            className={cn('relative cursor-pointer whitespace-nowrap', 'h-7 px-3', !float && boxed ? 'rounded-md' : 'rounded-full', ' transition-[color,transform,scale] duration-[120ms] ease-in-out active:scale-[0.97]', drops?.[one.value] && DROP_LIT, value === one.value ? 'text-foreground' : cn('text-muted-foreground hover:text-foreground', float && 'transition-colors hover:bg-foreground/[0.07]'))}>
+            {!float && value === one.value && <motion.span layoutId={`${name}-tab`} className={cn('absolute inset-0 -z-10', boxed ? SEG_LIT : 'rounded-full bg-accent')} transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
             {one.label}
             {/* On the floating bar's dark chosen pill the count takes the pill's own ink (an alpha on it would fade the words): in the grey it had, "Goals 6"
                 read "Goals" with the 6 lost in the pill (UI pass, 3 Dec). */}
-            {!!one.count && <span data-chip-count className={cn('ml-1.5 tabular-nums', float && value === one.value ? 'text-background' : 'text-muted-foreground')}><Rolling text={num(one.count)} /></span>}
+            {!!one.count && <span data-chip-count className="ml-1.5 tabular-nums text-muted-foreground"><Rolling text={num(one.count)} /></span>}
           </button>
         </Tip>
       ))}
+      {/* Floating, the chosen pill is the theme's ink with the words in the paper's colour: drawn as one band of ink over
+          every tab, cut down to the chosen one, so the cut glides and the words change colour exactly at its edge. With
+          the pill gliding under and the words turning at once, a switch sat for its whole glide with its old tab dark and
+          words in it greyed out and its new tab's words paper on paper (13 Dec, Questions: "Answered" to "Looked up"). */}
+      {float && glide.cut && (
+        <motion.span aria-hidden data-chip-ink className="pointer-events-none absolute inset-0 flex items-center gap-0.5 rounded-full bg-foreground text-background"
+          initial={false} animate={{ clipPath: `inset(0px ${glide.cut.right}px 0px ${glide.cut.left}px round 999px)` }}
+          transition={{ duration: still() ? 0 : 0.35, ease: [0.42, 0, 0.58, 1] }}>
+          {tabs.map((one) => (
+            <span key={one.value} className="flex h-7 items-center px-3 whitespace-nowrap">
+              {one.label}{!!one.count && <span className="ml-1.5 tabular-nums"><Rolling text={num(one.count)} /></span>}
+            </span>
+          ))}
+        </motion.span>
+      )}
     </span>
   )
+}
+
+/**
+ * Where the floating switch's ink is cut to, from the row's edges: the chosen tab's own box, measured as drawn and again
+ * whenever the row changes size (a count rolling up). The last cut is kept for the switch drawn anew (Questions' Looked
+ * up is another page with its own switch), so the ink glides from the tab it left there too, never jumps.
+ */
+const lastCut = new Map<string, { left: number; right: number }>()
+function useInkGlide(name: string, float: boolean, value: string | null, tabs: readonly TabChip<string>[]): { ref: React.RefObject<HTMLSpanElement | null>; cut: { left: number; right: number } | null } {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [cut, setCut] = useState<{ left: number; right: number } | null>(() => (float ? lastCut.get(name) ?? null : null))
+  const words = tabs.map((one) => `${one.value}:${one.label}:${one.count ?? ''}`).join('|')
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (!float || !row) return
+    const measure = (): void => {
+      const on = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      if (!on || !row.clientWidth) return setCut(null)
+      const next = { left: on.offsetLeft, right: row.clientWidth - on.offsetLeft - on.offsetWidth }
+      lastCut.set(name, next)
+      setCut((was) => (was && was.left === next.left && was.right === next.right ? was : next))
+    }
+    measure()
+    const seen = new ResizeObserver(measure)
+    seen.observe(row)
+    return () => seen.disconnect()
+  }, [name, float, value, words])
+  return { ref, cut }
 }
 
 /**
@@ -112,7 +156,8 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       if (!own || !tabs) return own?.offsetWidth ?? 0
       const css = getComputedStyle(own)
       const gap = parseFloat(getComputedStyle(tabs).columnGap) || 0
-      const parts = [...tabs.children] as HTMLElement[]
+      // Its tabs, not the ink drawn over them (useInkGlide), which is as wide as the row.
+      const parts = [...tabs.children].filter((one) => !one.hasAttribute('data-chip-ink')) as HTMLElement[]
       const edges = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) + parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth)
       return parts.reduce((sum, one) => sum + one.offsetWidth, 0) + gap * Math.max(0, parts.length - 1) + edges
     }
