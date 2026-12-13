@@ -246,7 +246,8 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       // A later part of the long run: the pages, the tasks and the looks this walk made before, found by their names.
       const pages = await v('items', 'article')
       otherId = pages.find((one) => one.title === 'Why Rome fell')?.id ?? null
-      noteId = pages.find((one) => one.title === TITLE)?.id ?? null
+      // Its name, or the one “Give it a title” gave it.
+      noteId = pages.find((one) => one.title === TITLE || one.title === ASKS['Give it a title'].type)?.id ?? null
       const all = await v('tasks')
       ids = { parent: all.find((one) => one.title === 'Write the essay')?.id, sub: all.find((one) => one.title === 'Add whisper')?.id }
       check('the pages and tasks made in the part before are there', !!otherId && !!noteId && !!ids.parent && !!ids.sub, JSON.stringify({ otherId, noteId, ids }))

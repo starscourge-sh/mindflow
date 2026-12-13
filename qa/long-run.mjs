@@ -368,7 +368,8 @@ const openNote = async (name) => {
 }
 /** What the note's pane wears now, from its own marks. */
 const looks = () => h.evaluate(() => {
-  const pane = document.querySelector('[data-open]:has(.tiptap)')
+  // The note on the screen: other notes stay laid out, out of sight, in the tabs behind it.
+  const pane = [...document.querySelectorAll('[data-open]:has(.tiptap)')].find((one) => one.checkVisibility() && one.querySelector('.tiptap')?.checkVisibility())
   return { margin: !!pane?.hasAttribute('data-look-margin'), furniture: !!pane?.hasAttribute('data-look-furniture'), theme: localStorage.getItem('theme'), numbers: [...document.querySelectorAll('[data-open] .mf-lines > *')].filter((one) => one.getBoundingClientRect().width > 0 && getComputedStyle(one).visibility !== 'hidden' && one.textContent.trim()).length, vim: document.querySelector('[data-open] .tiptap[data-vim-mode]')?.getAttribute('data-vim-mode') ?? null }
 })
 /** A few lines written at the end of the open note, Vim or not, and seen there. */

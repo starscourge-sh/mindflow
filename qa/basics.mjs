@@ -304,10 +304,11 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
           still = scroller.scrollTop === at ? still + 1 : 0
           at = scroller.scrollTop
         }
-        // The end of its last words, never a mark the page draws after them (a card's icon opens the card beside).
+        // The end of its last plain words, never a mark the page draws after them (a card's icon opens the card beside)
+        // nor anything a click opens (a #tag opens its page, a link its note): ↵ End then reaches the line's end.
         let text = null
         const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-        for (let node; (node = walk.nextNode());) if (node.textContent.trim() && !node.parentElement?.closest('[contenteditable="false"]')) text = node
+        for (let node; (node = walk.nextNode());) if (node.textContent.trim() && !node.parentElement?.closest('[contenteditable="false"], a, [data-token], [data-note-hover], [data-date-word], .mf-page-link')) text = node
         if (!text) return null
         const range = document.createRange()
         range.selectNodeContents(text)
@@ -329,6 +330,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
         // The block it went into, wherever the page has put it (a long note draws its blocks as they come).
         typed = await h.evaluate((ED) => {
           const ed = [...document.querySelectorAll(ED)].find((one) => one.checkVisibility())
+          if (!ed) return { text: 'no note on the screen any more', shown: false }
           const block = [...ed.children].filter((one) => one.textContent.includes('zebra')).at(-1)
           const box = block?.getBoundingClientRect()
           const page = ed.closest('.haligtree-editor-content')?.getBoundingClientRect() ?? ed.getBoundingClientRect()
