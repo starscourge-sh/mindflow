@@ -1,7 +1,6 @@
 // A first-timer exploring the windows beyond the main one, one after another on one book:
-//   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; ⌃3 Review says what is due; ⌃5 Recent has
-//   the note just opened at its top.
-//   A picture pasted into quick capture and saved; in the Inbox, its row's "Stick on the desktop" puts it on a sticky
+//   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; ⌃3 Review says what is due.
+//   A picture pasted into quick capture and saved, and ⌃5 Recent has it at its top; in the Inbox, its row's "Stick on the desktop" puts it on a sticky
 //   with its picture; a click on the picture opens Quick Look, Esc puts it away and the sticky shows it again; the
 //   sticky's X takes it down.
 //   Today's sticky (the sandbox sets it out): a tick there marks the task done in the book, another undoes it. A
@@ -40,10 +39,12 @@ const windowOf = async (test, ms = 8000) => {
   }
   return null
 }
-const visible = (test) => electron.evaluate(({ BrowserWindow }, src) => {
-  const test = new Function('url', `return (${src})(url)`)
-  return BrowserWindow.getAllWindows().filter((one) => !one.isDestroyed() && one.isVisible() && test(new URL(one.webContents.getURL()))).length
-}, test.toString())
+/** How many windows are on show whose address has every one of these settings (view: 'sticky', id: …). */
+const visible = (asked) => electron.evaluate(({ BrowserWindow }, asked) => BrowserWindow.getAllWindows().filter((one) => {
+  if (one.isDestroyed() || !one.isVisible()) return false
+  const url = new URL(one.webContents.getURL())
+  return Object.entries(asked).every(([key, value]) => url.searchParams.get(key) === value)
+}).length, asked)
 const command = async (words) => {
   await mainUp()
   await h.keyboard.press('Escape')
@@ -62,30 +63,27 @@ try {
   const stickyRows = sticky ? await sticky.evaluate(() => [...document.querySelectorAll('[data-sticky-row]')].map((one) => one.getAttribute('data-sticky-row'))) : []
   await shot(sticky ?? h, 'today-sticky')
 
-  // A note opened in the main window first, so Recent has something to show at its top: by name, ⌘P.
-  const note = (await h.evaluate(() => window.api.captures.list()))
-    .filter((one) => one.kind === 'note' && !one.private && (one.label ?? '').trim().length > 14 && (one.label ?? '').trim().length < 50 && !/[#@[]/.test(one.label))
-    .map((one) => ({ id: one.id, label: one.label.trim() }))
-    .find((one, _, all) => all.filter((other) => other.label === one.label).length === 1)
-  await mainUp()
-  await h.keyboard.press('Meta+p')
-  await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
-  await h.keyboard.type(note.label, { delay: 15 }); await wait(700)
-  await h.keyboard.press('Enter'); await wait(1500)
-
   await boxUp(); await box.waitForTimeout(900)
   const tab = async (keys, id) => { await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press(keys); await box.waitForTimeout(900); return box.evaluate((id) => document.querySelector(`[data-box-tab="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, id) }
   const tasksTab = await tab('Control+2', 'today')
   const boxTasks = await box.evaluate(() => [...document.querySelectorAll('[data-box-tab="today"] [data-task-row][data-id], [data-box-tab="today"] [data-id]')].map((one) => one.getAttribute('data-id')))
-  const same = stickyRows.filter((id) => boxTasks.includes(id))
-  check("quick capture ⌃2 Tasks: today's tasks, the ones Today's sticky lists", tasksTab !== null && stickyRows.length > 0 && same.length === stickyRows.length, JSON.stringify({ sticky: stickyRows.length, box: boxTasks.length, same: same.length, said: tasksTab?.slice(0, 80) }))
+  // The sticky strikes through what was done today and counts the late ones on a line of their own; the panel's Tasks
+  // lists what is still to do, late ones too. So: every open task on the sticky is in the panel, and the panel's others
+  // are the late ones.
+  const allTasks = await today()
+  const of = (id) => allTasks.find((one) => one.id === id)
+  const day = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+  const late = (task) => !!task?.dueAt && task.dueAt.slice(0, 10) < day
+  const openOnSticky = stickyRows.filter((id) => of(id)?.status === 'open')
+  const notInBox = openOnSticky.filter((id) => !boxTasks.includes(id))
+  const extra = boxTasks.filter((id) => !stickyRows.includes(id) && !late(of(id)))
+  const lateLine = await sticky?.evaluate(() => document.querySelector('[data-sticky-late]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+  check("quick capture ⌃2 Tasks: every open task on Today's sticky, and besides them only the late ones the sticky counts apart", tasksTab !== null && openOnSticky.length > 0 && !notInBox.length && !extra.length,
+    JSON.stringify({ sticky: stickyRows.length, open: openOnSticky.length, box: boxTasks.length, lateLine, notInBox: notInBox.map((id) => of(id)?.title), extra: extra.map((id) => `${of(id)?.title} ${of(id)?.dueAt}`) }))
   await shot(box, 'box-tasks')
   const reviewTab = await tab('Control+3', 'review')
   check('…⌃3 Review: says what is due, or that nothing is', !!reviewTab && reviewTab.length > 8, reviewTab?.slice(0, 120))
   await shot(box, 'box-review')
-  const recentTab = await tab('Control+5', 'recent')
-  check('…⌃5 Recent: the note just opened, at the top', !!recentTab && recentTab.slice(0, 200).includes(note.label.slice(0, 20)), JSON.stringify({ note: note.label, said: recentTab?.slice(0, 140) }))
-  await shot(box, 'box-recent')
   await tab('Control+1', 'inbox')
 
   // ── A picture caught, stuck on the desk, looked at in Quick Look ──
@@ -100,6 +98,12 @@ try {
   const caught = await until(async () => (await h.evaluate(() => window.api.captures.list())).some((one) => (one.label ?? '').startsWith('Bronze leaves')), 6000)
   const made = (await h.evaluate(() => window.api.captures.list())).find((one) => (one.label ?? '').startsWith('Bronze leaves'))
   check('a picture pasted into quick capture under a line, ⌘↵: caught', caught && !!made)
+  // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
+  await boxUp(); await box.waitForTimeout(900)
+  const recentTab = await tab('Control+5', 'recent')
+  check('…⌃5 Recent: the capture just made, at the top', !!recentTab && recentTab.slice(0, 160).includes('Bronze leaves'), recentTab?.slice(0, 160))
+  await shot(box, 'box-recent')
+  await tab('Control+1', 'inbox')
   await boxAway()
   await mainUp()
   await h.evaluate(() => document.activeElement?.blur?.())
@@ -116,16 +120,16 @@ try {
     await noteSticky.locator('img').first().click(); await wait(1200)
     const look = await windowOf((url) => url.searchParams.get('view') === 'look')
     await look?.waitForSelector('img', { timeout: 6000 }).catch(() => {})
-    const lookShown = (await visible((url) => url.searchParams.get('view') === 'look')) > 0
+    const lookShown = (await visible({ view: 'look' })) > 0
     const big = look ? await look.evaluate(() => { const img = document.querySelector('img'); return img ? Math.round(img.getBoundingClientRect().width) : 0 }) : 0
     check('…a click on the picture opens Quick Look, the picture larger than on the sticky', lookShown && big > 100, `width ${big}`)
     await shot(look ?? h, 'quick-look')
     await look?.keyboard.press('Escape'); await wait(1200)
-    const away = (await visible((url) => url.searchParams.get('view') === 'look')) === 0
+    const away = (await visible({ view: 'look' })) === 0
     const back = await noteSticky.evaluate(() => getComputedStyle(document.querySelector('img')).visibility !== 'hidden')
     check('…Esc puts Quick Look away, and the sticky shows its picture again', away && back, JSON.stringify({ away, back }))
     await noteSticky.locator('[data-sticky-close]').first().click({ force: true }); await wait(1500)
-    check('…the sticky\'s X takes it off the desk', (await visible((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('id') === made?.id)) === 0)
+    check('…the sticky\'s X takes it off the desk', (await visible({ view: 'sticky', id: made?.id })) === 0)
   }
 
   // ── Today's sticky: a tick, the menu window, the desk pill ──
@@ -145,7 +149,9 @@ try {
     await sticky.locator(`[data-sticky-row="${id}"] [data-task-title]`).first().click({ button: 'right' }); await wait(1200)
     const menu = await windowOf((url) => url.searchParams.get('view') === 'menu')
     const items = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
-    check("…a right-click on a task opens the stickies' menu window, with the task's lines", (await visible((url) => url.searchParams.get('view') === 'menu')) > 0 && items.some((one) => /Mark it done/.test(one)), items.slice(0, 6).join(' | '))
+    const heads = menu ? await menu.evaluate(() => [...document.querySelectorAll('[data-slot="context-menu-label"]')].map((one) => one.textContent.trim())) : []
+    // Its groups named as in the main window's task menu (When, Do, Elsewhere), and no blank line among them.
+    check("…a right-click on a task opens the stickies' menu window, with the task's lines in named groups", (await visible({ view: 'menu' })) > 0 && items.some((one) => /Mark it done/.test(one)) && !items.some((one) => !one) && heads.includes('When') && heads.includes('Do'), `${heads.join(', ')} :: ${items.slice(0, 6).join(' | ')}`)
     await shot(menu ?? h, 'sticky-menu')
     if (menu) await menu.getByRole('menuitem', { name: /Mark it done/ }).first().click()
     const viaMenu = await until(async () => (await status()) === 'done', 4000)
@@ -157,13 +163,16 @@ try {
 
     // The card's own menu: a right-click on its head (the window's context menu, drawn in the menu window).
     await sticky.bringToFront().catch(() => {})
+    // Off the tick first, as a hand leaves it: its tip ("Not done after all") sits over the card's head.
+    await sticky.mouse.move(200, 560); await wait(700)
     const head = sticky.locator('[class*="group/head"] p').first()
     await head.click({ button: 'right' }).catch(() => {}); await wait(1200)
     const cardItems = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     check('…a right-click on the card offers "Fold every card into its pill"', cardItems.some((one) => /Fold every card/.test(one)), cardItems.slice(0, 8).join(' | '))
     if (menu && cardItems.some((one) => /Fold every card/.test(one))) await menu.getByRole('menuitem', { name: /Fold every card/ }).first().click()
     await wait(1800)
-    const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.textContent.replace(/\s+/g, ' ').trim() : '' })
+    // The tab is too narrow for a number: its count is in its ring and its name (desk-pill.tsx), as a screen reader says it.
+    const pill = await sticky.evaluate(() => { const one = document.querySelector('[data-desk-pill]'); return one && one.getBoundingClientRect().width > 0 ? one.getAttribute('aria-label') ?? '' : '' })
     const open = (await today()).filter((one) => one.status === 'open' && stickyRows.includes(one.id)).length
     check("…folded: the desk pill, saying Today's count", !!pill && pill.includes(String(open)), JSON.stringify({ pill, open }))
     await shot(sticky, 'desk-pill')
@@ -179,14 +188,15 @@ try {
   await h.keyboard.press('Enter'); await wait(2000)
   const goalsSticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('type') === 'goals')
   await goalsSticky?.waitForSelector('[data-goals-sticky]', { timeout: 6000 }).catch(() => {})
-  const goals = (await v('items', 'goal')).filter((one) => !one.archivedAt && !one.discardedAt && !one.private)
+  // Every goal still going: one made or put on ice is closed, and a closed goal is no longer stuck up.
+  const goals = (await v('items', 'goal')).filter((one) => !one.closedAt && !one.archivedAt && !one.discardedAt && !one.private)
   const listed = goalsSticky ? await goalsSticky.evaluate(() => document.body.innerText) : ''
   const missing = goals.filter((one) => !listed.includes((one.title ?? '').slice(0, 18)))
-  check('⌘K "Stick all goals": the goals sticky lists every goal', !!goalsSticky && goals.length > 0 && missing.length === 0, JSON.stringify({ goals: goals.length, missing: missing.map((one) => one.title).slice(0, 4) }))
+  check('⌘K "Stick all goals": the goals sticky lists every goal still going', !!goalsSticky && goals.length > 0 && missing.length === 0, JSON.stringify({ goals: goals.length, missing: missing.map((one) => one.title).slice(0, 4) }))
   await shot(goalsSticky ?? h, 'goals-sticky')
   if (goalsSticky) {
     await goalsSticky.locator('[data-sticky-close]').first().click({ force: true }).catch(() => {}); await wait(1500)
-    check('…its X takes it down', (await visible((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('type') === 'goals')) === 0)
+    check('…its X takes it down', (await visible({ view: 'sticky', type: 'goals' })) === 0)
   }
 
   // ── A drawing, in a window of its own ──
@@ -203,7 +213,8 @@ try {
   await drawing?.waitForSelector('.excalidraw canvas', { timeout: 15000 }).catch(() => {})
   check('…"Open in full screen": the drawing window, its canvas ready', !!drawing && (await drawing.locator('.excalidraw canvas').count()) > 0)
   if (drawing) {
-    await drawing.keyboard.press('r'); await wait(200)
+    // The toolbar's "Box", as a first-timer picks it (R does the same for someone who knows).
+    await drawing.locator('[role="toolbar"][aria-label="Tools"] [aria-label="Box"]').first().click(); await wait(300)
     const area = await drawing.evaluate(() => ({ w: innerWidth, h: innerHeight }))
     await drawing.mouse.move(area.w * 0.35, area.h * 0.4); await drawing.mouse.down()
     await drawing.mouse.move(area.w * 0.55, area.h * 0.6, { steps: 8 }); await drawing.mouse.up()

@@ -52,7 +52,7 @@ const command = async (words) => {
   await h.keyboard.type(words, { delay: 25 })
   await wait(700)
 }
-const commandRows = () => h.evaluate(() => [...document.querySelectorAll('[role="dialog"] [role="option"], [role="dialog"] [data-row]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean))
+const commandRows = () => h.evaluate(() => (document.querySelector('[role="dialog"]')?.innerText ?? '').split('\n').map((one) => one.trim()).filter(Boolean))
 const goKeys = async (keys) => { await h.evaluate(() => document.activeElement?.blur?.()); for (const key of keys) (await h.keyboard.press(key), await wait(80)); await wait(900) }
 
 // A note to look at, opened by name with ⌘P, as a power user does. Which one is read from the book (reading is fine).
@@ -128,13 +128,13 @@ try {
   // ── What comes back to you: goals on Home ──
   await openSettings()
   await section('What comes back to you')
-  await row('Goals on Home').locator('button', { hasText: /^Nearest$/ }).first().click(); await wait(700)
+  await row('Goals on Home').locator('button[aria-label="Nearest"]').first().click(); await wait(700)
   await goKeys(['g', 'y'])
   const strip = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), mode: document.querySelector('[data-goals-home]')?.getAttribute('data-goals-home'), goals: document.querySelectorAll('[data-strip-goal]').length }))
   check('What comes back: Goals on Home "Nearest", and G Y\'s Home shows the goals strip', strip.page === 'home' && strip.mode === 'nearest' && strip.goals > 0, JSON.stringify(strip))
   await openSettings()
   await section('What comes back to you')
-  await row('Goals on Home').locator('button', { hasText: /^Off$/ }).first().click(); await wait(700)
+  await row('Goals on Home').locator('button[aria-label="Off"]').first().click(); await wait(700)
   await goKeys(['g', 'y'])
   check('…"Off", and Home has no goals strip', !(await shown('[data-goals-home]')))
 
@@ -183,7 +183,18 @@ try {
   await openSettings()
   await section('Calendar')
   await h.locator('[data-zone-switch]').first().click(); await wait(700)
-  await h.locator('[data-zone-pick]').first().click(); await wait(500)
+  await h.locator('[data-zone-pick]').first().click(); await wait(800)
+  // The list of zones over the rows under it, settled: solid, never the rows' words showing through its own.
+  const solid = await h.evaluate(() => {
+    const list = document.querySelector('[data-zone-list]')
+    if (!list) return null
+    let alpha = 1
+    for (let el = list; el && el !== document.body; el = el.parentElement) alpha *= Number(getComputedStyle(el).opacity)
+    const bg = getComputedStyle(list).backgroundColor
+    const a = /rgba?\(([^)]+)\)/.exec(bg)?.[1].split(',').map(Number)[3]
+    return { alpha: Math.round(alpha * 100) / 100, bg, filter: getComputedStyle(list).backdropFilter }
+  })
+  check('Calendar: the zone list stands solid over the rows under it', !!solid && solid.alpha > 0.98 && !/rgba\(.*, 0(\.\d+)?\)$/.test(solid.bg), JSON.stringify(solid))
   await h.keyboard.type('Tokyo', { delay: 30 }); await wait(400)
   await h.keyboard.press('Enter'); await wait(700)
   const preview = await said('[data-zone-preview]')
@@ -201,10 +212,42 @@ try {
   // ── Scenery: the painting behind Focus ──
   const focusOn = () => h.evaluate(() => document.documentElement.dataset.focus === 'on')
   const focusKey = async () => { await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+Shift+f'); await wait(1500) }
+  // How much the empty part of the page beside the note varies, read from a picture of it: a plain page is one colour,
+  // a painting behind it is not (a painting drawn under a card that covers it is not seen).
+  const spread = async () => {
+    const size = await h.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    const png = await h.screenshot({ clip: { x: Math.round(size.w * 0.78), y: Math.round(size.h * 0.3), width: Math.round(size.w * 0.15), height: Math.round(size.h * 0.4) } })
+    return h.evaluate(async (data) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${data}`
+      await img.decode()
+      const canvas = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height })
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const px = ctx.getImageData(0, 0, img.width, img.height).data
+      const lum = []
+      for (let i = 0; i < px.length; i += 16) lum.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2])
+      const mean = lum.reduce((a, b) => a + b, 0) / lum.length
+      return Math.round(Math.sqrt(lum.reduce((a, b) => a + (b - mean) ** 2, 0) / lum.length) * 10) / 10
+    }, png.toString('base64'))
+  }
   await openNote()
   await focusKey()
-  const painted = await until(() => shown('[data-scene="focus"]'), 4000)
-  check('Scenery: ⇧⌘F Focus has its painting behind the note', (await focusOn()) && painted)
+  const painted = await until(() => shown('[data-scene="focus"][data-painted]'), 5000)
+  await wait(800)
+  const behind = await spread()
+  // Seen beside the note: the strip right of it varies as a painting does (a plain page measures 0 here, below; the
+  // veil keeps the words readable, so the painting is faint, about 2.4). What lies over it, when it does not show.
+  const over = behind > 3 ? [] : await h.evaluate(() => {
+    const x = innerWidth * 0.85, y = innerHeight * 0.5
+    return [...document.querySelectorAll('body *')].filter((one) => {
+      const box = one.getBoundingClientRect(); const css = getComputedStyle(one)
+      const solid = !/rgba\(0, 0, 0, 0\)|transparent/.test(css.backgroundColor) || css.backgroundImage !== 'none'
+      return box.left <= x && box.right >= x && box.top <= y && box.bottom >= y && (solid || one.dataset.scene || css.opacity !== '1' || css.visibility !== 'visible')
+    }).map((one) => { const css = getComputedStyle(one); return `${one.tagName.toLowerCase()}${one.dataset.scene ? `[scene=${one.dataset.scene}]` : ''}${one.hasAttribute('data-pane-card') ? '[pane-card]' : ''}.${String(one.className).slice(0, 40)} bg=${css.backgroundColor} img=${css.backgroundImage.slice(0, 20)} op=${css.opacity} vis=${css.visibility} z=${css.zIndex}` }).slice(0, 14)
+  })
+  if (over.length) console.log('focus layers, top of the page last:\n  ' + over.join('\n  '))
+  check('Scenery: ⇧⌘F Focus has its painting behind the note, seen beside it', (await focusOn()) && painted && behind > 1.5, JSON.stringify({ painted, behind, over }))
   await focusKey()
   check('…⇧⌘F again leaves Focus, and the painting goes', !(await focusOn()) && !(await shown('[data-scene="focus"]')))
   await openSettings()
@@ -212,7 +255,9 @@ try {
   await switchOf('Focus').click(); await wait(600)
   await openNote()
   await focusKey()
-  check('…"Focus" under Where they show off: Focus with no painting', (await focusOn()) && !(await shown('[data-scene="focus"]')))
+  await wait(800)
+  const bare = await spread()
+  check('…"Focus" under Where they show off: Focus with no painting, a plain page', (await focusOn()) && !(await shown('[data-scene="focus"]')) && bare < 1.5, `spread ${bare}`)
   await focusKey()
   await openSettings()
   await section('Scenery')
@@ -223,15 +268,19 @@ try {
   await section('Sound')
   await switchOf('Sounds').click(); await wait(600)
   const needs = await row('Volume').textContent()
-  await h.evaluate(() => (window.haligtreeHeard.length = 0))
-  await section('Keys'); await section('Sound')
-  const quiet = await heard()
-  check('Sound: Sounds off, Volume says it works with Sounds, now off, and changing section plays nothing', /Works with .Sounds., now off/.test(needs ?? '') && quiet.length === 0, JSON.stringify({ needs: needs?.slice(0, 120), quiet }))
+  // A search started plays its ping, and Esc its fold (a section's own note is a scale, not a named cue).
+  const searchSound = async () => {
+    await h.evaluate(() => (window.haligtreeHeard.length = 0))
+    await h.locator('input[placeholder="Search…"]').first().click()
+    await h.keyboard.type('vol', { delay: 40 }); await wait(300)
+    await h.keyboard.press('Escape'); await wait(500)
+    return heard()
+  }
+  const quiet = await searchSound()
+  check('Sound: Sounds off, Volume says it works with Sounds, now off, and a search plays nothing', /Works with .Sounds., now off/.test(needs ?? '') && quiet.length === 0, JSON.stringify({ needs: needs?.slice(0, 120), quiet }))
   await row('Volume').locator('[data-needs-on]').first().click(); await wait(600)
-  await h.evaluate(() => (window.haligtreeHeard.length = 0))
-  await section('Keys'); await section('Sound')
-  const loud = await heard()
-  check('…"Turn on" from the Volume row: Sounds on, and changing section plays again', (await on('Sounds')) && loud.length > 0, JSON.stringify(loud))
+  const loud = await searchSound()
+  check('…"Turn on Sounds" from the Volume row: Sounds on, and a search plays its sounds again', (await on('Sounds')) && loud.length > 0, JSON.stringify(loud))
 
   // ── Keys: Go to Inbox on G X ──
   await section('Keys')
