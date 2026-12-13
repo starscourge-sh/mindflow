@@ -37,7 +37,7 @@ export type LookedUpIn = { where: string; link: string; sentence?: string; /** F
  * names under a hairline. One "Keep" keeps both together as a Lookup, said
  * where it was looked up; then "Why keep this?" asks one line, in place.
  */
-export function LookUpCard({ words, at, from, range, put, onClose }: { words: string; at: { x: number; y: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; /** In a note: the meaning put under the line, set apart as the app's words; gives back its undo. */ put?: (text: string) => () => void; onClose: () => void }): React.JSX.Element {
+export function LookUpCard({ words, at, inside, from, range, put, onClose }: { words: string; at: { x: number; y: number }; /** The page the words are on, its two edges in the same terms as `at`: the card stays over it. */ inside?: { left: number; right: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; /** In a note: the meaning put under the line, set apart as the app's words; gives back its undo. */ put?: (text: string) => () => void; onClose: () => void }): React.JSX.Element {
   const one = /^\p{L}[\p{L}'-]{1,40}$/u.test(words)
   // A phrase WordNet holds ("dry run", "rule of thumb", "ad hoc"): its meaning from there, as a word's is from the dictionary.
   const phrase = !one && PHRASE.test(words)
@@ -171,7 +171,11 @@ export function LookUpCard({ words, at, from, range, put, onClose }: { words: st
     onClose()
   }
 
-  const left = Math.max(8, at.x - width / 2)
+  // Under the words, and over the page they are on: never past its edge onto the sidebar (13 Dec sheets: "quiet" opened
+  // over the Questions and Gems rows). A page narrower than the card has it centred on the page.
+  const low = inside ? inside.left : 8
+  const high = inside ? inside.right - width : Infinity
+  const left = high < low ? (low + inside!.right - width) / 2 : Math.min(high, Math.max(low, at.x - width / 2))
   return (
     <div
       ref={card}
