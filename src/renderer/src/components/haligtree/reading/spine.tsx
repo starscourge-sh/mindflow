@@ -1,38 +1,13 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { HUES, type Hue } from '@/lib/books'
-import { still } from '@/lib/motion'
 import { spineOf } from '@/lib/spine-of'
-import { clothOf, spineType } from '../book-box'
+import { clothOf } from '../book-box'
 
 /**
- * A book of the Books page, drawn as it stands on a shelf: a narrow window onto its cover, the title turned up the
- * side in the book's serif (the one the sidebar's hardbacks block their names in), the year at its foot, a small dot,
- * the author in tiny letterspaced capitals. Nothing here is a picture of a spine: it is a few boxes and one gradient,
- * so hundreds of them cost no more than hundreds of rows (references: r5 the spine shelf, r6 Stripe Press, r8 My Shelf;
- * the board's stamps, whose art sits in a narrow window with its small print turned round it).
- *
- * Colour is taken from the cover and every mark on the spine (title, rules, dot, year) is a darker or lighter step of
- * that one colour, never a second hue. A book with no cover wears a cloth of the theme's own (books.tsx clothOf, the
- * colour a hardback of the sidebar wears), chosen by its title so the same book is always the same colour.
- *
- * States: resting (still), hover (lifts a few pixels, its shadow shows on the shelf), chosen (lifts higher), leaning
- * (the book in hand: tilted against its neighbour, in the one place a tilt is allowed). A focus is a lift, never a frame.
+ * A book's colour on the Books page: the one kept for its cover (read in the background), else its cover's as soon as it
+ * is read, else a cloth of the theme's own chosen by its title, so the same book is always the same colour on its spine
+ * and its made cover. Also the words a spine carries: the short title and the surname.
  */
-
-export type SpineState = 'resting' | 'hover' | 'chosen' | 'leaning'
-
-/** The spine's own height in px at its usual size; everything else is drawn in proportion to it. */
-export const SPINE_HIGH = 190
-/** A spine's width by how thick the book is: three thicknesses, as a shelf has. */
-export const spineWide = (pages: number, height = SPINE_HIGH): number => Math.round((pages < 200 ? 40 : pages < 450 ? 46 : 52) * (height / SPINE_HIGH))
-/** A cover's width beside its height: a book's own proportion. */
-export const COVER_RATIO = 0.68
-/** How far the leaning book is turned, in degrees, and the room it takes beside its neighbour. */
-export const LEAN = 12
-export const leanRoom = (height = SPINE_HIGH): number => Math.round(height * Math.sin((LEAN * Math.PI) / 180))
-
-/** The serif a spine's name is set in: the sidebar's hardbacks use it too (book-box.tsx SPINE_SERIF). */
-const SERIF = "'Fraunces Variable', Georgia, serif"
 
 /** A spine's colours, all steps of one: `--spine` is the body, the rest are read from it in CSS (relative colours). */
 export type Tone = { body: string; pale: boolean }
@@ -114,121 +89,3 @@ export const inkOf = (pale: boolean): { ink: string; faint: string; edge: string
 export const shortTitle = (title: string): string => title.split(/\s*[:;]\s+/)[0] || title
 /** An author as a spine carries it: the surname. */
 export const surname = (author: string): string => author.replace(/,.*$/, '').trim().split(/\s+/).slice(-1)[0] ?? ''
-
-type Props = {
-  title: string
-  author?: string | null
-  year?: number | null
-  pages?: number | null
-  /** The cover's picture: its colour is the spine's. None, and the spine wears a plain cloth. */
-  cover?: string | null
-  /** The colour kept for it ("#rrggbb"): the spine's, in its first frame, before any picture is read. */
-  spine?: string | null
-  state?: SpineState
-  /** The spine's height in px; its width and type follow. */
-  height?: number
-}
-
-/** What the spine says to a screen reader, whatever state it is in. */
-export const spineLabel = (title: string, author?: string | null, year?: number | null): string => [title, author, year].filter(Boolean).join(', ')
-
-function Spine({ title, author, year, pages, cover, spine, state = 'resting', height = SPINE_HIGH }: Props): React.JSX.Element {
-  const tone = useSpineTone(title, cover, spine)
-  const k = height / SPINE_HIGH
-  const wide = spineWide(pages ?? 300, height)
-  const lean = state === 'leaning'
-  const lift = state === 'chosen' ? 14 * k : state === 'hover' ? 7 * k : 0
-  const { ink, faint, edge } = inkOf(tone.pale)
-  const name = shortTitle(title)
-  // The window onto the cover, the title's room under it and the foot's, in the same proportions at every height.
-  const pad = 5 * k
-  const win = wide - 2 * pad
-  const roomTop = pad + win + 8 * k
-  const roomFoot = 26 * k
-  const along = height - roomTop - roomFoot - 4 * k
-  const across = wide - 2 * pad - 2
-  const authorCol = 7 * k
-  const type = spineType(name, along, across - authorCol - 2, 13 * k)
-  const calm = still()
-  const glide = calm ? 'none' : 'transform 0.35s var(--mf-ease), box-shadow 0.35s var(--mf-ease)'
-  const room = lean ? leanRoom(height) : 0
-  return (
-    <div data-reading-spine={state} aria-hidden className="relative flex-none" style={{ width: wide + room, height }}>
-      {/* Its shadow on the shelf, there only while it stands off it. */}
-      <span aria-hidden className="pointer-events-none absolute bottom-0 rounded-[50%]"
-        style={{ left: 2 * k, width: wide - 4 * k, height: 5 * k, background: 'oklch(0 0 0 / 0.3)', opacity: lift ? 1 : 0, transform: `scaleX(${lift ? 1 : 0.8})`, transition: calm ? 'none' : 'opacity 0.35s var(--mf-ease), transform 0.35s var(--mf-ease)' }} />
-      <div className="absolute bottom-0 left-0 flex flex-col overflow-hidden"
-        style={{
-          '--spine': tone.body,
-          width: wide,
-          height,
-          background: `linear-gradient(to right, rgb(255 255 255 / 0.13), transparent 18%, transparent 70%, rgb(0 0 0 / 0.16)), var(--spine)`,
-          borderRadius: `${2 * k}px ${2 * k}px ${1 * k}px ${1 * k}px`,
-          color: ink,
-          transformOrigin: lean ? '100% 100%' : '50% 100%',
-          transform: lean ? `rotate(${LEAN}deg)` : `translateY(${-lift}px)`,
-          transition: glide,
-          boxShadow: lift ? `0 ${6 * k}px ${10 * k}px ${-5 * k}px oklch(0 0 0 / 0.45), inset 0 0 0 1px ${edge}` : `inset 0 0 0 1px ${edge}`
-        } as React.CSSProperties}>
-        {/* The window onto the cover: its picture, or, with none, a small drawn mark in the spine's ink. */}
-        <span className="relative block flex-none overflow-hidden" style={{ margin: `${pad}px ${pad}px 0`, width: win, height: win, borderRadius: `${1 * k}px`, boxShadow: `0 0 0 ${0.75 * k}px ${faint}` }}>
-          {cover ? (
-            <img src={cover} alt="" draggable={false} className="size-full object-cover" style={{ objectPosition: '50% 18%' }} />
-          ) : (
-            <span aria-hidden className="absolute inset-0 grid place-items-center">
-              <span style={{ width: win * 0.3, height: win * 0.3, transform: 'rotate(45deg)', boxShadow: `0 0 0 ${1 * k}px ${ink}` }} />
-            </span>
-          )}
-        </span>
-        {/* Two foil rules, as a spine is ruled either side of its name. */}
-        <span aria-hidden className="absolute" style={{ top: roomTop - 4 * k, left: pad, right: pad, height: Math.max(1, k), background: faint }} />
-        <span aria-hidden className="absolute" style={{ bottom: roomFoot - 2 * k, left: pad, right: pad, height: Math.max(1, k), background: faint }} />
-        {/* The name and the author turned up the side, reading from the foot. */}
-        <span className="absolute flex justify-start" style={{ top: roomTop, height: along, left: pad, right: pad }}>
-          <span className="flex h-full w-full items-start justify-start gap-0.5" style={{ flexDirection: 'row-reverse', justifyContent: 'flex-end' }}>
-            <span className="block h-full" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', width: authorCol, fontSize: 6 * k, lineHeight: `${authorCol}px`, letterSpacing: '0.24em', textTransform: 'uppercase', fontWeight: 600, color: faint, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'clip' }}>
-              {surname(author ?? '')}
-            </span>
-            <span className="block h-full overflow-hidden" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontFamily: SERIF, fontWeight: 700, fontSize: type.size, lineHeight: 1.05, letterSpacing: '0.04em', whiteSpace: type.lines > 1 ? 'normal' : 'nowrap', maxHeight: along }}>
-              {name}
-            </span>
-          </span>
-        </span>
-        {/* The foot: the dot, and the year. */}
-        <span className="absolute inset-x-0 flex flex-col items-center" style={{ bottom: 6 * k, gap: 5 * k }}>
-          <span aria-hidden className="block rounded-full" style={{ width: 5 * k, height: 5 * k, background: ink }} />
-          <span className="tabular-nums" style={{ fontSize: 7 * k, letterSpacing: '0.06em', fontWeight: 600, color: faint, lineHeight: 1 }}>{year ?? ''}</span>
-        </span>
-      </div>
-    </div>
-  )
-}
-
-export const ReadingSpine = memo(Spine)
-
-/**
- * The same book face out: its cover picture, or with none a plain cover in its colour with the name and author set
- * in the book's serif (the face a spine turns to in Browse and the grid's tile). Its corners are square at the spine
- * and a little round at the fore-edge, as the sidebar's hardbacks are.
- */
-export function ReadingCover({ title, author, cover, spine, height, className = '' }: { title: string; author?: string | null; cover?: string | null; spine?: string | null; height: number; className?: string }): React.JSX.Element {
-  const tone = useSpineTone(title, cover, spine)
-  const { ink, faint, edge } = inkOf(tone.pale)
-  const k = height / SPINE_HIGH
-  return (
-    <div data-reading-cover className={`relative overflow-hidden ${className}`}
-      style={{ '--spine': tone.body, width: Math.round(height * COVER_RATIO), height, borderRadius: `${2 * k}px ${4 * k}px ${4 * k}px ${2 * k}px`, background: 'var(--spine)', boxShadow: `inset 0 0 0 1px ${edge}`, color: ink } as React.CSSProperties}>
-      {cover ? (
-        <img src={cover} alt="" draggable={false} className="size-full object-cover" />
-      ) : (
-        <div className="flex size-full flex-col items-center justify-between text-center" style={{ padding: `${14 * k}px ${10 * k}px` }}>
-          <span aria-hidden style={{ width: 10 * k, height: 10 * k, transform: 'rotate(45deg)', boxShadow: `0 0 0 ${1 * k}px ${faint}` }} />
-          <span style={{ fontFamily: SERIF, fontWeight: 700, fontSize: Math.max(9, 17 * k), lineHeight: 1.12, letterSpacing: '0.02em', textWrap: 'balance' }}>{shortTitle(title)}</span>
-          <span style={{ fontSize: Math.max(6, 7.5 * k), letterSpacing: '0.24em', textTransform: 'uppercase', fontWeight: 600, color: faint }}>{surname(author ?? '')}</span>
-        </div>
-      )}
-      {/* The hinge: a darker line down the spine edge, as a cover's joint is. */}
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0" style={{ width: Math.max(4, 7 * k), background: 'linear-gradient(to right, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.1) 55%, transparent)' }} />
-    </div>
-  )
-}

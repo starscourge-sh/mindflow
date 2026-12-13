@@ -45,12 +45,6 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   padding-left: 1.25rem;
   padding-right: 1.25rem;
 }
-/* Browse is a stage, not a list: it fills the side's height (a plain column is as tall as its rows, which left the stage none). */
-.reading-column:has([data-browsing]) {
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 30rem;
-}
 
 /* The panel slides its room open, so the covers beside it glide over to make way. Its inside keeps one width. */
 .reading-panel-slot {
@@ -90,16 +84,16 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   }
 }
 
-/* A cover. One shape for every book; the art carries the difference. */
+/* A cover. One shape for every book; the art carries the difference. Flat: a fine shadow to lift it off the page, never a glow. */
 .reading-cover {
   position: relative;
   display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   container-type: inline-size;
-  border-radius: calc(var(--radius) * 0.2);
+  border-radius: 4px;
   background-color: color-mix(in oklab, var(--foreground) 7%, var(--background));
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 8px 16px -10px color-mix(in oklab, var(--mf-shadow-ink) 38%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 2px 6px -2px color-mix(in oklab, var(--mf-shadow-ink) 30%, transparent);
   transition: transform 220ms var(--mf-ease), box-shadow 220ms var(--mf-ease);
 }
 .reading-cover img {
@@ -109,16 +103,16 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   object-fit: cover;
   object-position: top;
 }
-/* The hinge a cover bends at: a shade, a lit ridge, the board. */
+/* The hinge a cover bends at: a narrow shade, a lit ridge, the board. */
 .reading-cover-hinge {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 9%;
+  width: 6%;
   pointer-events: none;
   background: linear-gradient(90deg,
-    color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent) 0,
-    color-mix(in oklab, var(--mf-shadow-ink) 6%, transparent) 38%,
-    color-mix(in oklab, var(--background) 38%, transparent) 46%,
+    color-mix(in oklab, var(--mf-shadow-ink) 22%, transparent) 0,
+    color-mix(in oklab, var(--mf-shadow-ink) 6%, transparent) 45%,
+    color-mix(in oklab, white 12%, transparent) 60%,
     transparent 100%);
 }
 .reading-cover-progress {
@@ -127,81 +121,81 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   bottom: 0;
   left: 0;
 }
+/* A made cover, as Apple Books makes one for a book with no art: a deep cloth a little lighter at the head, a thin frame
+   inset, the title large in a light serif at the top, the author large and dimmer at the foot, both centred. */
 .reading-cover-drawn {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 13cqw 11cqw 11cqw 16cqw;
+  padding: 16cqw 10cqw 14cqw 12cqw;
+  text-align: center;
+  color: oklch(from var(--cloth) 0.96 0.015 h);
+  background: linear-gradient(180deg, oklch(from var(--cloth) 0.47 calc(c * 0.9) h), oklch(from var(--cloth) 0.27 calc(c * 0.8) h));
 }
 .reading-cover-drawn::before {
   content: '';
   position: absolute;
-  inset: 7cqw 7cqw auto 13cqw;
-  border-top: 1px solid color-mix(in oklab, currentColor 45%, transparent);
-}
-.reading-cover-drawn::after {
-  content: '';
-  position: absolute;
-  inset: auto 7cqw 7cqw 13cqw;
-  border-bottom: 1px solid color-mix(in oklab, currentColor 45%, transparent);
+  inset: 4.5cqw 4.5cqw 4.5cqw 6.5cqw;
+  border: 1px solid oklch(from var(--cloth) 0.96 0.015 h / 0.22);
+  pointer-events: none;
 }
 .reading-cover-title {
   font-family: var(--mf-display);
-  font-size: clamp(0.7rem, 12cqw, 1.6rem);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: 0.01em;
+  font-size: clamp(0.75rem, 12.5cqw, 2rem);
+  font-weight: 300;
+  line-height: 1.12;
   text-wrap: balance;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 4;
   overflow: hidden;
 }
 .reading-cover-author {
-  font-size: clamp(0.5rem, 6.5cqw, 0.8rem);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.86;
+  font-family: var(--mf-display);
+  font-size: clamp(0.6rem, 9.5cqw, 1.5rem);
+  font-weight: 300;
+  line-height: 1.15;
+  text-wrap: balance;
+  opacity: 0.62;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-/* A card: a cover, its name and one quiet line. Pointed at, the cover lifts; chosen, it lifts higher and a dot leads the name. Never a frame. */
+/* A card: a flat cover, its title in bold and its author in grey under it. Pointed at, the cover's shadow deepens; chosen,
+   it rises a little and a dot leads the name. Never a frame. */
 .reading-card {
-  /* Its cover, name and line sit on the row's own three tracks (a subgrid), so a one-line name and a two-line name
-     leave every author in a row on one baseline, and no card holds empty room for a second line it does not need. */
+  /* Its cover, name and line sit on the row's own three tracks (a subgrid), so a one-line name and a two-line name leave
+     every author in a row on one line across. */
   display: grid;
   grid-row: span 3;
   grid-template-rows: subgrid;
-  row-gap: 0.5rem;
+  row-gap: 0;
   align-content: start;
   min-width: 0;
   text-align: left;
   cursor: pointer;
 }
-/* A book reached by keys lifts, as it does when pointed at; it never wears the controls' ring, a box round a shaped thing (the
-   app's ring rule outweighs a plain class, so this one says so plainly). */
-.reading-card:focus-visible, .reading-hero-cover:focus-visible { outline: none !important; }
+.reading-card:focus-visible, .reading-hero-cover:focus-visible, .reading-spine:focus-visible { outline: none !important; }
 .reading-card:is(:hover, :focus-visible) .reading-cover {
-  transform: translateY(-2px);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 14px 22px -10px color-mix(in oklab, var(--mf-shadow-ink) 44%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 10px 22px -10px color-mix(in oklab, var(--mf-shadow-ink) 45%, transparent);
 }
 .reading-card[aria-pressed='true'] .reading-cover {
-  transform: translateY(-5px);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 24%, transparent), 0 18px 26px -10px color-mix(in oklab, var(--mf-shadow-ink) 52%, transparent);
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 14px 26px -10px color-mix(in oklab, var(--mf-shadow-ink) 52%, transparent);
 }
-/* A title is read whole: up to two lines, set in the book's serif, and every card keeps two lines' room so a row's
-   names and authors stand on one line across. Chosen, nothing about the words changes (a bolder name rewrapped it):
-   the cover lifts and a dot stands in the gap before the name. */
 .reading-card-name {
   position: relative;
   min-width: 0;
-  font-family: var(--mf-display);
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
-  font-weight: 500;
+  margin-top: 0.75rem;
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  font-weight: 600;
 }
 .reading-card-name > span:last-child {
   display: -webkit-box;
@@ -212,10 +206,10 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
 }
 .reading-dot {
   position: absolute;
-  top: calc(var(--text-body--line-height) / 2 - 0.21875rem);
-  left: -0.8125rem;
-  width: 0.4375rem;
-  height: 0.4375rem;
+  top: calc(var(--text-control--line-height) / 2 - 0.1875rem);
+  left: -0.75rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 9999px;
   background-color: var(--tt-brand-color-500);
   animation: reading-dot-in 180ms var(--mf-ease) both;
@@ -225,6 +219,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
 }
 .reading-card-meta {
   display: flex;
+  align-self: start;
   min-width: 0;
   align-items: baseline;
   gap: 0.375rem;
@@ -238,139 +233,232 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* NEW: set as a stamp's word, letterspaced, in the accent. */
 .reading-new {
   flex: none;
   color: var(--tt-brand-color-500);
-  font-size: var(--text-key);
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: 600;
 }
 
-/* The grid of covers. The Home rows draw one line of it and no more (the page counts how many fit): the rest are one press away on All. */
+/* The grid of covers: large, even, flat. The Home rows draw one line of it and no more (the page counts how many fit). */
 .reading-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   grid-auto-rows: auto;
-  gap: 1.75rem 1.5rem;
+  gap: 0 1.75rem;
   min-width: 0;
-  padding-top: 0.5rem;
+  padding-top: 1.25rem;
 }
-/* A Home row of few books: each cover at most a row's usual size, never stretched across the column. */
-.reading-row > .reading-card { max-width: 11rem; }
-.reading-card-meta { align-self: start; }
-/* The book in hand: the one loud object, lit in its own colour as a book under a lamp: a pool of its cloth behind the
-   cover, falling off into the page, on a quiet panel of the same colour, so Home opens on a scene, never bare paper. */
+.reading-row > .reading-card { max-width: 13rem; }
+
+/* A part's heading: the page's serif, bold and large, over a hairline, as Apple Books heads All. */
+.reading-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--tt-border-color);
+}
+.reading-heading > h2 {
+  min-width: 0;
+  font-family: var(--mf-display);
+  font-size: clamp(1.5rem, 3.2cqw, 2rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reading-heading-sm > h2 { font-size: 1.375rem; }
+
+/* The book in hand: flat on the page, its cover large, its words beside it. */
 .reading-hero {
-  position: relative;
-  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 1.5rem 3rem;
-  margin-top: 0.5rem;
-  padding: 2.25rem 2.5rem;
-  border-radius: calc(var(--radius) * 1.25);
-  background:
-    radial-gradient(42% 75% at 20% 52%, color-mix(in oklab, var(--hero-tone, var(--foreground)) 34%, transparent), transparent 72%),
-    linear-gradient(to right, color-mix(in oklab, var(--hero-tone, var(--foreground)) 13%, var(--background)), color-mix(in oklab, var(--hero-tone, var(--foreground)) 5%, var(--background)) 70%);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hero-tone, var(--foreground)) 14%, transparent);
-  transition: background 400ms var(--mf-ease);
-}
-/* The floor the cover stands on: its shadow pooled under it. */
-.reading-hero-cover { position: relative; }
-.reading-hero-cover::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: auto 6% -0.9rem 6%;
-  height: 1.4rem;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--mf-shadow-ink) 34%, transparent), transparent);
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  align-items: end;
+  gap: 1.5rem 2.75rem;
+  padding-top: 1rem;
 }
 .reading-hero-cover {
+  display: block;
+  width: 100%;
   cursor: pointer;
-  /* Set by hand, a degree and a half off true: the only tilted thing on the page. */
-  transform: rotate(-1.5deg);
-  transform-origin: 50% 90%;
-  transition: transform 260ms var(--mf-ease);
 }
 .reading-hero-cover .reading-cover {
-  /* Lit from above at the left: a sheen across its face, and a deep shadow down and to the right. */
-  box-shadow: 0 2px 3px color-mix(in oklab, var(--mf-shadow-ink) 28%, transparent), 0 28px 40px -16px color-mix(in oklab, var(--mf-shadow-ink) 60%, transparent), 12px 18px 30px -18px color-mix(in oklab, var(--mf-shadow-ink) 40%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 16px 32px -14px color-mix(in oklab, var(--mf-shadow-ink) 48%, transparent);
 }
-.reading-hero-cover .reading-cover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(125deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04) 38%, transparent 55%, rgb(0 0 0 / 0.08));
-  mix-blend-mode: soft-light;
-}
-.reading-hero-cover:is(:hover, :focus-visible) {
-  transform: rotate(0deg) translateY(-4px);
-}
-.reading-kicker {
+.reading-hero-cover:is(:hover, :focus-visible) .reading-cover { transform: translateY(-3px); }
+.reading-label {
   color: var(--muted-foreground);
-  font-size: var(--text-key);
+  font-size: var(--text-meta);
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 .reading-hero-title {
-  margin-top: 0.5rem;
+  margin-top: 0.375rem;
   font-family: var(--mf-display);
-  font-size: clamp(1.5rem, 4.4cqw, 2.25rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.75rem, 4.6cqw, 2.75rem);
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .reading-hero-by {
-  margin-top: 0.375rem;
+  margin-top: 0.5rem;
   color: var(--muted-foreground);
   font-size: var(--text-body);
 }
-.reading-big {
-  font-family: var(--mf-display);
-  font-size: clamp(3.75rem, 11cqw, 6rem);
-  font-weight: 350;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-.reading-big-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.875rem;
-  margin-top: 1.25rem;
+/* The details panel's line over the book: where it stands. */
+.reading-kicker {
+  color: var(--muted-foreground);
+  font-size: var(--text-meta);
+  font-weight: 600;
 }
 @container reading (max-width: 36rem) {
   .reading-hero {
     grid-template-columns: 1fr;
-    padding: 1.5rem;
   }
   .reading-hero-cover {
-    width: 9.5rem;
+    width: 10rem;
   }
 }
 
-/* All: one row of chips over the covers (the Shelf tab's own row), never a second sidebar beside the app's. */
+/* All: the filter list beside the covers, as the first Books page had it; narrow, it becomes one row that scrolls along. */
 .reading-all {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 1.25rem;
+  align-items: flex-start;
+  gap: 2.5rem;
+  padding-top: 0.5rem;
 }
 .reading-filter {
-  min-width: 0;
+  position: sticky;
+  top: 0.75rem;
+  display: flex;
+  flex: none;
+  width: 11.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+@container reading (max-width: 46rem) {
+  .reading-all {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .reading-filter {
+    position: static;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+  .reading-filter > *, .reading-filter [data-reading-filter] { flex: none; width: auto !important; }
+  .reading-filter [data-reading-filter] { padding-inline: 0.75rem; }
+  .reading-filter [data-reading-fold] { display: none; }
+  .reading-filter [data-reading-collections-head] { margin-top: 0 !important; padding: 0; }
+  .reading-filter > .overflow-hidden, .reading-filter .reading-collections-list { display: contents; }
+  .reading-filter .reading-collections-list > svg { display: none; }
+}
+
+/* The Shelf: flat spines standing on a hairline, each as tall and thick as its book, in its cover's colour, quieted. */
+.reading-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-top: 0.5rem;
+}
+.reading-shelf-run {
+  --shelf-high: clamp(11rem, 26cqw, 15rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  row-gap: 2.25rem;
+  padding-top: 0.75rem;
+}
+.reading-spine {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--shelf-high) * var(--spine-high));
+  padding: 0.75rem 0 0.625rem;
+  overflow: hidden;
+  border-radius: 2px 2px 0 0;
+  color: var(--spine-ink);
+  background: oklch(from var(--spine) l calc(c * 0.75) h);
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.1), inset -1px 0 0 rgb(0 0 0 / 0.14);
+  cursor: pointer;
+  transition: transform 200ms var(--mf-ease);
+}
+/* The floor the spines stand on: each spine's slot carries its piece of one hairline, the gap beside it included, so the
+   line runs unbroken under every line of books and stays put while a spine rises. */
+.reading-spine-slot {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  padding-right: 2px;
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.reading-spine:is(:hover, :focus-visible) { transform: translateY(-0.5rem); }
+.reading-spine-title {
+  min-height: 0;
+  flex: 1;
+  writing-mode: vertical-rl;
+  font-family: var(--mf-display);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reading-spine-author {
+  flex: none;
+  max-height: 35%;
+  margin-top: 0.5rem;
+  writing-mode: vertical-rl;
+  color: var(--spine-faint);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A book being read wears a ribbon at its head. */
+.reading-spine-mark {
+  position: absolute;
+  top: 0;
+  right: 22%;
+  width: 0.3125rem;
+  height: 1.5rem;
+  background: var(--tt-brand-color-500);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+.reading-shelf-caption {
+  display: flex;
+  height: 2.75rem;
+  flex-direction: column;
+  justify-content: center;
+}
+.reading-shelf-name {
+  font-family: var(--mf-display);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reading-cover, .reading-hero-cover { transition: none; }
-  .reading-card:focus-visible, .reading-hero-cover:focus-visible { outline: none; }
-.reading-card:is(:hover, :focus-visible) .reading-cover { transform: none; }
+  .reading-cover, .reading-spine { transition: none; }
+  .reading-card[aria-pressed='true'] .reading-cover, .reading-spine:is(:hover, :focus-visible), .reading-hero-cover:is(:hover, :focus-visible) .reading-cover { transform: none; }
   .reading-dot { animation: none; }
 }

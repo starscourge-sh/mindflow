@@ -1,4 +1,5 @@
-// Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
+// Books, as an everyday reader meets it, all through the screen: in by ⌘K, reads Home (the book in hand, flat and large,
+// its details and back), looks along the Shelf (flat spines on one line, one pressed), finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
 // finds it there. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
@@ -31,6 +32,51 @@ try {
   await h.keyboard.press('Enter')
   check('⌘K, "Books", Enter opens the Books page', await waitFor(onPage))
   await wait(800)
+
+  // 1b. Home, as a reader opens it most days: the book in hand laid down flat and large, its name, one "Continue". The
+  // page fails here if it never lays down, or if a toy comes back (a tilted or glowing cover, a cover too small to read).
+  await tab('Home').click()
+  check('Home lays down the book in hand', await waitFor(() => count('[data-reading-hero]').then((n) => n === 1)))
+  const hero = await h.evaluate(() => {
+    const box = document.querySelector('[data-reading-hero]')
+    const cover = box?.querySelector('.reading-cover')
+    const button = box?.querySelector('.reading-hero-cover')
+    const r = cover?.getBoundingClientRect()
+    return { id: box?.getAttribute('data-reading-hero') ?? '', wide: Math.round(r?.width ?? 0), turned: button ? getComputedStyle(button).transform : 'none', lit: box ? getComputedStyle(box).backgroundImage : 'none', title: box?.querySelector('h2')?.textContent ?? '', go: box?.querySelector('[data-reading-continue]')?.textContent ?? '' }
+  })
+  check('its cover is large (at least 140px across), flat and untilted, on the page itself, no glow behind it', hero.wide >= 140 && hero.turned === 'none' && hero.lit === 'none', JSON.stringify(hero))
+  check('its name shows, and one button says where it opens', !!hero.title.trim() && /^(Continue at p\. \S+|Start reading)$/.test(hero.go.trim()), JSON.stringify(hero))
+  // Its details, from the button beside "Continue": the panel opens on that book, and Esc puts it away.
+  await h.locator('[data-reading-hero] [data-reading-details]').click()
+  check('"Details" opens that book\'s details', await waitFor(() => count(`[data-reading-panel="${hero.id}"]`).then((n) => n === 1)))
+  await wait(400)
+  await shot('home')
+  await h.keyboard.press('Escape')
+  check('Esc puts the details away', await waitFor(() => count('[data-reading-panel]').then((n) => n === 0)))
+  // Every cover row under it has its titles and authors under the covers, never cut to nothing.
+  const rowNames = await h.locator('[data-reading-home] [data-reading-book] .reading-card-name').allTextContents()
+  check('the rows under it name their books under the covers', rowNames.length > 0 && rowNames.every((one) => one.trim().length > 0), JSON.stringify(rowNames.slice(0, 4)))
+
+  // 1c. The Shelf: every book a flat spine on one hairline, none tilted; a spine pressed opens its details.
+  await tab('Shelf').click()
+  check('the Shelf lays down its spines', await waitFor(() => count('[data-shelf-spine]').then((n) => n > 3)))
+  const shelf = await h.evaluate(() => {
+    const spines = [...document.querySelectorAll('[data-shelf-spine]')].map((one) => ({ r: one.getBoundingClientRect(), t: getComputedStyle(one).transform }))
+    const lines = new Map()
+    for (const { r } of spines) { const key = Math.round(r.bottom); lines.set(key, (lines.get(key) ?? 0) + 1) }
+    return { n: spines.length, flat: spines.every((one) => one.t === 'none'), sized: spines.every(({ r }) => r.height >= 120 && r.width >= 20 && r.width <= 48), lines: lines.size, rows: Math.max(1, new Set(spines.map(({ r }) => Math.round(r.top / 40))).size) }
+  })
+  check('the spines stand flat, each a book\'s size, their feet on as many lines as there are rows', shelf.flat && shelf.sized && shelf.lines <= shelf.rows, JSON.stringify(shelf))
+  const spine = h.locator('[data-shelf-spine]').first()
+  const spineId = await spine.getAttribute('data-shelf-spine')
+  await spine.hover()
+  check('pointed at, the line under the shelf names the book', await waitFor(() => h.locator('[data-shelf-caption]').textContent().then((t) => !/^\s*\d+ books?\s*$/.test(t ?? ''))))
+  await spine.click()
+  check('a spine pressed opens its details', await waitFor(() => count(`[data-reading-panel="${spineId}"]`).then((n) => n === 1)))
+  await wait(400)
+  await shot('shelf')
+  await h.keyboard.press('Escape')
+  await waitFor(() => count('[data-reading-panel]').then((n) => n === 0))
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.
   // The field is folded to its magnifier in the line above the page: a person clicks the magnifier, and types.
@@ -88,30 +134,15 @@ try {
   if (((await field.inputValue().catch(() => '')) ?? '') !== '') { await field.click(); await h.keyboard.press('Escape') }
   check('with the search gone every book is back', await waitFor(() => count('[data-reading-book]').then((n) => n > 1)))
 
-  // 6. Makes a collection where the collections are: the "+" at the end of the chips, a name, Enter.
+  // 6. Makes a collection where the collections are: the "+" beside My Collections in the list, a name, Enter.
   await h.locator('[data-reading-filters] [data-reading-new-collection]').click()
-  check('the "+" opens a field for the name, in the row', await waitFor(() => count('[data-reading-naming] input').then((n) => n === 1)))
+  check('the "+" opens a field for the name, under My Collections', await waitFor(() => count('[data-reading-naming] input').then((n) => n === 1)))
   await h.keyboard.type('Sea stories', { delay: 40 })
   await h.keyboard.press('Enter')
-  const chip = h.locator('[data-reading-filters] button[data-chip^="c:"]', { hasText: 'Sea stories' })
-  check('the new collection stands in the row, chosen', await waitFor(() => chip.getAttribute('aria-pressed').then((v) => v === 'true').catch(() => false)))
+  const chip = h.locator('[data-reading-filters] button[data-reading-filter^="c:"]', { hasText: 'Sea stories' })
+  check('the new collection stands in the list, chosen, and the heading names it', await waitFor(() => chip.getAttribute('aria-pressed').then((v) => v === 'true').catch(() => false)) && await h.locator('[data-reading-heading]').textContent().then((t) => t === 'Sea stories'))
   check('an empty collection says so, and how to fill it', await waitFor(() => count('[data-reading-empty-collection]').then((n) => n === 1)))
   await wait(500)
-  // The new chip brought into sight scrolls the row: the fade at its left edge lies only over a chip partly scrolled out,
-  // never over the words of the first whole one (13 Dec: "Books 7" read "ooks 7" under a fade of a set 24px).
-  const edge = await chip.evaluate((el) => {
-    let row = el.parentElement
-    while (row && getComputedStyle(row).overflowX !== 'auto') row = row.parentElement
-    if (!row) return { row: false }
-    const box = row.getBoundingClientRect()
-    const mask = getComputedStyle(row).webkitMaskImage || getComputedStyle(row).maskImage || ''
-    // Where the left fade turns solid: the first stop after "transparent", or none.
-    const fade = /^linear-gradient\(to right, (?:transparent|rgba\(0, 0, 0, 0\))[^,]*, (?:black|rgb\(0, 0, 0\)) ([\d.]+)(px|rem)/.exec(mask)
-    const whole = [...row.querySelectorAll('button')].filter((one) => one.offsetWidth && !one.parentElement.closest('button')).map((one) => one.getBoundingClientRect()).find((one) => one.left >= box.left - 0.5)
-    const words = whole && [...row.querySelectorAll('button')].find((one) => Math.abs(one.getBoundingClientRect().left - whole.left) < 0.5)?.textContent.trim()
-    return { mask: mask.slice(0, 60), scrolled: Math.round(row.scrollLeft), fade: fade ? Math.round(Number(fade[1]) * (fade[2] === 'rem' ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1)) : 0, first: words, at: whole ? Math.round(whole.left - box.left) : null }
-  })
-  check('the chips row\'s left fade covers no word of its first whole chip, and shows only with a chip scrolled out', edge.row !== false && (edge.scrolled > 2 ? edge.fade > 0 && edge.at !== null && edge.at >= edge.fade - 0.5 : edge.fade === 0), JSON.stringify(edge))
   await shot('empty-collection')
 
   // 7. Fills it the way the empty page says: back to all books, right-click Moby-Dick, "Add to collection", its name.
