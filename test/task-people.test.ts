@@ -15,6 +15,11 @@ test('a name turned down is never offered again', () => {
   assert.deepEqual(read('catalog design meeting with shaun and rory on friday', new Set(['rory'])), [['shaun', 'Shaun', true]])
 })
 
+test('“Not a name” on a known one\'s pink tint: the word is plain again, in this task and the next', () => {
+  assert.deepEqual(read('reread Dune chapter 3', new Set(['dune'])), [])
+  assert.deepEqual(read('call shaun about Dune', new Set(['shaun'])), [['Dune', 'Dune', true]])
+})
+
 test('a capital alone with no cue is no name: an app, a book of scripture', () => {
   assert.deepEqual(read('update Figma file'), [])
   assert.deepEqual(read('read the Bible tonight'), [])

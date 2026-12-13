@@ -88,6 +88,45 @@ export function audit() {
     const twice = said.filter((t, i) => said.indexOf(t) !== i)
     for (const t of new Set(twice)) seen('twice', `“${t.slice(0, 80)}” is listed twice`)
   }
+  // Too many words (kind 16 in qa/reading-sheets.md; the owner, 13 Dec, on a task's "Focus so far": "looks like just
+  // text vomit"): inside one small box (a card, a panel, a row) the same amount said twice ("1 h 4 min", then "1 h 4 min
+  // of ~30 min planned"), or a panel that reads as a paragraph, over about 45 words of running text. Each told on the
+  // smallest box it is true of, so a row inside a panel is not told again as the panel.
+  // An island is a section, with or without its group's name (ui.tsx Island).
+  const boxSel = 'section, [data-task-row], [role="listitem"], li, [data-card], [data-slot="card"], [data-island]'
+  const boxesOf = [...document.querySelectorAll(boxSel)].filter((one) => !inWords(one) && shown(one) && !leaving(one)).slice(0, 600)
+  const small = (one) => { const r = one.getBoundingClientRect(); return r.height < 420 && r.width < 760 }
+  const named = (one) => (one.querySelector('h2, h3, [data-island-head], [data-title], [data-task-title]')?.innerText || one.getAttribute('data-group') || one.innerText).replace(/\s+/g, ' ').trim().slice(0, 40)
+  // Words a person reads in the box, not the words of a note written in it or of a field.
+  const textOf = (one) => {
+    let said = ''
+    const walk = document.createTreeWalker(one, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(), k = 0; n && k < 4000; n = walk.nextNode(), k++) if (n.parentElement && !inWords(n.parentElement) && shown(n.parentElement)) said += ` ${n.textContent}`
+    return said.replace(/\s+/g, ' ')
+  }
+  const AMOUNT = /(?<![\d:.,])\d[\d,]*(?:\.\d+)?\s?(?:h(?:\s\d+\s?min)?|min|minutes?|hours?|notes?|cards?|words?|tasks?|sessions?|days?|subtasks?|%)(?![\p{L}\d])/giu
+  const twiceIn = new Map()
+  for (const one of boxesOf) {
+    if (!small(one)) continue
+    const amounts = (textOf(one).match(AMOUNT) ?? []).map((t) => t.replace(/\s+/g, ' ').toLowerCase())
+    const twice = [...new Set(amounts.filter((t, i) => amounts.indexOf(t) !== i))]
+    if (twice.length) twiceIn.set(one, twice)
+  }
+  for (const [one, twice] of twiceIn) for (const t of twice) {
+    if ([...twiceIn].some(([other, also]) => other !== one && one.contains(other) && also.includes(t))) continue
+    seen('said twice', `“${t}” twice in one box, “${named(one)}”`)
+  }
+  const wordy = new Map()
+  for (const one of boxesOf) {
+    if (!small(one)) continue
+    // Running text: the words of its paragraphs, not of its rows, chips or buttons.
+    const words = [...one.querySelectorAll('p')].filter((p) => !inWords(p) && shown(p) && !p.closest('button, [role="button"], li') ).reduce((sum, p) => sum + (p.innerText.match(/[\p{L}\d’']+/gu) ?? []).length, 0)
+    if (words > 45) wordy.set(one, words)
+  }
+  for (const [one, words] of wordy) {
+    if ([...wordy.keys()].some((other) => other !== one && one.contains(other))) continue
+    seen('too many words', `${words} words of running text in one box, “${named(one)}”`)
+  }
   // No hand: something clickable with the arrow cursor.
   for (const one of controls.slice(0, 400)) {
     if (one.matches('input, textarea, [disabled], [aria-disabled="true"]')) continue

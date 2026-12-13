@@ -6,7 +6,9 @@ import type { NoteSuggestion } from '@/extensions/note-link'
 import { asFolders, useProjects } from '@/lib/projects'
 import { FOLDER_MARK } from '@/lib/box-tokens'
 import { makePlace, markOf, placeFor, placeRows, placeTint } from '@/lib/place-rows'
-import { NameChips, useTaskNames } from '@/lib/task-people'
+import { NameChips, turnDown, useTaskNames, type Named } from '@/lib/task-people'
+import { openSource } from '@/lib/sources'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** One canvas for measuring where a # stands in a task's field. */
 let measure: CanvasRenderingContext2D | undefined
@@ -198,8 +200,10 @@ export const submitOnEnter = (event: React.KeyboardEvent<HTMLTextAreaElement | H
  * input over a copy of its own text, so the typing is the browser's and only
  * the colour is drawn: every key, ⌥3's "#" with it, types as it does anywhere.
  */
-export function TaskInput({ value, onChange, inputRef, placeholder, className = '', onKeyDown, onBlur, autoFocus, label, kept, attrs, trail, grows = false }: {
+export function TaskInput({ value, onChange, inputRef, placeholder, className = '', onKeyDown, onBlur, autoFocus, label, kept, attrs, trail, grows = false, fits = false }: {
   value: string
+  /** As wide as its words, not the row: what follows (a subtask's length chip) stands right after the name, as on its row in the list. */
+  fits?: boolean
   /** A name field that grows to a second line rather than cut the name (`NAME_FIELD`): ↵ still sends its form. */
   grows?: boolean
   /** The field's own marks and handlers beyond these (a subtask's `data-subtask`, its paste). */
@@ -239,6 +243,29 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   // Asked for the focus on a page still unseen: taken once it is on show (lib/reads-in.tsx).
   useFocusRefWhenShown(own, !!autoFocus)
   const follow = (event: React.SyntheticEvent<HTMLInputElement>): void => void (mirror.current && (mirror.current.scrollLeft = event.currentTarget.scrollLeft))
+  // A name the book knows, lit pink in the words: pointed at, the app's tip says what it is, with “Open” and “Not a name”
+  // (the owner, 13 Dec: a pink word that said nothing read as a glitch). The words are drawn under the field, so the
+  // pointer over the field is matched against where each lit name stands.
+  const [pointed, setPointed] = useState<{ name: string; field: Named['field']; left: number; width: number } | null>(null)
+  const letGo = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hold = (): void => void (letGo.current && (clearTimeout(letGo.current), (letGo.current = null)))
+  const release = (): void => (hold(), void (letGo.current = setTimeout(() => setPointed(null), 160)))
+  useEffect(() => () => hold(), [])
+  const pointAt = (event: React.MouseEvent<HTMLElement>): void => {
+    const box = mirror.current
+    if (!box) return
+    const at = [...box.querySelectorAll<HTMLElement>('mark[data-name-tint]')].find((one) => {
+      const rect = one.getBoundingClientRect()
+      return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom
+    })
+    if (!at) return pointed ? release() : undefined
+    hold()
+    const name = at.dataset.nameTint!
+    if (pointed?.name === name) return
+    const outer = box.getBoundingClientRect()
+    const rect = at.getBoundingClientRect()
+    setPointed({ name, field: at.dataset.nameField as Named['field'], left: rect.left - outer.left, width: rect.width })
+  }
   // The tag being typed, and the tags in use that start with it, then hold it.
   const [caret, setCaret] = useState<number | null>(null)
   const [shut, setShut] = useState<string | null>(null)
@@ -281,14 +308,14 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     el.setSelectionRange(landing.current, landing.current)
     landing.current = null
   }, [value])
-  const spans: { from: number; to: number; tint: string; guess?: boolean }[] = (read?.spans ?? []).map((span) => ({ from: span.from, to: span.to, tint: tintOf(span, value), guess: !!span.guess }))
+  const spans: { from: number; to: number; tint: string; guess?: boolean; name?: Named }[] = (read?.spans ?? []).map((span) => ({ from: span.from, to: span.to, tint: tintOf(span, value), guess: !!span.guess }))
   // ">admin": lit in its project's own colour, as a tag is in its own; one that fits none is grey, so it never looks filed.
   for (const match of value.matchAll(FOLDER_MARK)) {
     const from = (match.index ?? 0) + match[0].length - match[1].length
     const best = placeFor(places, match[2])
     spans.push({ from, to: from + match[1].length, tint: best ? placeTint(best.one) : 'gray' })
   }
-  for (const one of names) if (one.known) spans.push({ from: one.from, to: one.to, tint: 'pink' })
+  for (const one of names) if (one.known) spans.push({ from: one.from, to: one.to, tint: 'pink', name: one })
   const filing = spans.some((one) => one.tint !== 'gray' && value[one.from] === '>')
   for (const match of value.matchAll(TAGS)) {
     const from = match.index + match[1].length
@@ -302,7 +329,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   for (const span of spans) {
     if (span.from < cut) continue
     pieces.push(value.slice(cut, span.from))
-    pieces.push(<mark key={span.from} className="rounded-sm text-inherit" style={{ background: `var(--mf-chip-bg-${span.tint})`, color: `var(--mf-chip-ink-${span.tint})`, ...(span.guess && { outline: '1px dashed currentColor', outlineOffset: -1 }) }}>{value.slice(span.from, span.to)}</mark>)
+    pieces.push(<mark key={span.from} data-name-tint={span.name?.name} data-name-field={span.name?.field} className="rounded-sm text-inherit" style={{ background: `var(--mf-chip-bg-${span.tint})`, color: `var(--mf-chip-ink-${span.tint})`, ...(span.guess && { outline: '1px dashed currentColor', outlineOffset: -1 }) }}>{value.slice(span.from, span.to)}</mark>)
     cut = span.to
   }
   pieces.push(value.slice(cut))
@@ -327,6 +354,8 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     onScroll: follow,
     onSelect: (event) => (follow(event), where(event)),
     onBlur: (event) => (setCaret(null), onBlur?.(event)),
+    onMouseMove: pointAt,
+    onMouseLeave: () => void (pointed && release()),
     onKeyDown: (event) => {
       // ⌫ just after lit words (as Todoist's): the first press keeps them as words, the next deletes as ever.
       const el = event.currentTarget
@@ -345,13 +374,34 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     placeholder: placeholder && !taught ? `${placeholder} · >project to file it` : placeholder
   }
   return (
-    <span className={`flex min-w-0 flex-1 items-center gap-2 ${className}`}>
-      <span className="relative min-w-0 flex-1">
+    <span className={`flex min-w-0 items-center gap-2 ${fits ? 'flex-initial' : 'flex-1'} ${className}`}>
+      <span className={`relative min-w-0 ${fits ? 'flex-initial' : 'flex-1'}`}>
         {/* The words drawn under the field, lit where they were read; wrapped as the field wraps them when it grows. */}
-        <div ref={mirror} aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${grows ? 'py-2 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre'}`}>{pieces}</div>
+        <div ref={mirror} aria-hidden data-mirror className={`pointer-events-none absolute inset-0 overflow-hidden ${grows ? 'py-2 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre'}`}>{pieces}</div>
         {grows
           ? <textarea {...(field as unknown as React.TextareaHTMLAttributes<HTMLTextAreaElement>)} rows={1} className={`${NAME_FIELD} relative text-transparent caret-foreground`} />
-          : <input {...field} className="relative w-full bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground placeholder-shown:text-ellipsis" />}
+          : <input {...field} className={`relative ${fits ? 'field-sizing-content max-w-full min-w-8' : 'w-full'} bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground placeholder-shown:text-ellipsis`} />}
+        {pointed && (
+          // The tip stands over the lit name itself: an empty mark there for it to point from, never taking the field's clicks.
+          <Tooltip open disableHoverableContent={false} onOpenChange={(open) => void (!open && setPointed(null))}>
+            <TooltipTrigger asChild>
+              <span aria-hidden className="pointer-events-none absolute top-0 bottom-0" style={{ left: pointed.left, width: pointed.width }} />
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="max-w-none whitespace-nowrap [overflow-wrap:normal]" data-name-tip={pointed.name} onPointerEnter={hold} onPointerLeave={release} onMouseDown={(event) => event.preventDefault()}>
+              <span>{pointed.name}, {pointed.field === 'attribution' ? 'a person in your book' : 'a source in your book'}</span>
+              <button type="button" data-name-open className="cursor-pointer rounded px-1.5 py-0.5 font-medium hover:bg-foreground/10"
+                onClick={() => (chime('page'), setPointed(null), openSource(pointed.field, pointed.name))}>Open</button>
+              <button type="button" data-name-not className="cursor-pointer rounded px-1.5 py-0.5 font-medium hover:bg-foreground/10"
+                onClick={() => {
+                  const name = pointed.name
+                  chime('off')
+                  setPointed(null)
+                  turnDown(name)
+                  toast(`“${name}” is plain words in tasks now`)
+                }}>Not a name</button>
+            </TooltipContent>
+          </Tooltip>
+        )}
         {offered.length > 0 && (
           // The editor's own # list (note-link-menu.tsx NoteList), at the # being typed, never at the field's far left.
           <div data-tag-offers className="tiptap-suggestion-popup absolute top-full mt-1.5" style={{ left: tagAt }}
