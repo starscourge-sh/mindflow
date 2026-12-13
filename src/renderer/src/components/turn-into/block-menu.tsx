@@ -32,7 +32,7 @@ import { host, said } from "@/lib/host"
 import { listDirection } from "@/lib/menu-keys"
 import { fitToWidth } from "@/lib/table"
 import { SpellingRows, type Misspelling } from "./spelling"
-import { BLOCK_TYPES, nameBlock } from "@/extensions/block-ids"
+import { BLOCK_TYPES, LIST_ITEMS, nameBlock } from "@/extensions/block-ids"
 import { haligtree } from "@/lib/haligtree"
 import { scrollerOf } from "@/lib/note-place"
 import { lineUnderMenu } from "@/extensions/meeting"
@@ -467,7 +467,8 @@ export function BlockMenu({
    * saved somewhere a link can find it.
    */
   const lineOf = /^(capture|item)-(.+)$/.exec(String(documentId ?? ""))
-  const lineable = !!lineOf && !!thing && BLOCK_TYPES.includes(thing.type.name) && !!thing.textContent.trim()
+  // A paragraph or heading, or a list item by the line it opens with: the same Copy rows on a bullet as on a paragraph.
+  const lineable = !!lineOf && !!thing && (BLOCK_TYPES.includes(thing.type.name) || (LIST_ITEMS.includes(thing.type.name) && !!thing.firstChild && BLOCK_TYPES.includes(thing.firstChild.type.name))) && !!thing.textContent.trim()
   // The block is a card line: its question, which finds its card.
   const cardAsked = cardQuestion(thing)
   const copyLine = async (embed: boolean): Promise<void> => {

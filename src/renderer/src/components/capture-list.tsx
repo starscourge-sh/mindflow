@@ -342,7 +342,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
       private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
       archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
     }) },
-    { island: 'Open', rows: one ? [
+    // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
+    { island: 'Elsewhere', rows: one ? [
       // A Word is one word and its meaning: nothing to read through or queue up.
       capture.kind !== 'word' && { label: 'Read', hint: 'Read it through, its links open in place', run: () => openRead(capture.id) },
       ...openItems('capture', capture.id, true),

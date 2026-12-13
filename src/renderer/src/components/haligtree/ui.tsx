@@ -470,9 +470,11 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
   // A list's toolbar (`tools` or `main` given): one shape in every state.
   const bar = tools !== undefined || main !== undefined
+  // A count of something else ("3 selected" let go, back to "4 to read") takes its number at once, its words with it: rolled,
+  // the old number stood under the new words, "3 to read" over four rows (13 Dec frames).
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling key={unit[1]} text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   // Beside an open item the list is a page of its own for what is in it (@container/page): sized by the whole pane, the
   // Matrix laid its four boxes out two by two in a list a third as wide, and words broke mid-word ("oxygenato r", 13 Dec).
   // Its own classes still ask the pane, the container above it.
@@ -1683,6 +1685,8 @@ const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="s
  */
 /** The toast stepping aside for a celebration: a glide on a transform, not a jump. */
 const STEP_ASIDE = 'transform 220ms var(--mf-ease)'
+/** The room a notice keeps from a box it steps round, above or below it. */
+const AIR = 16
 
 function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>): { spot: React.CSSProperties | undefined; style: React.CSSProperties | undefined } {
   const [spot, setSpot] = useState<React.CSSProperties>()
@@ -1743,12 +1747,14 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
       const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
       const tall = 48
-      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - 8 || height - bottom - tall > at.bottom + 8)
+      const free = (bottom: number): boolean => bottom >= 8 && height - bottom - tall >= 12 && hit.every((at) => height - bottom < at.top - AIR || height - bottom - tall > at.bottom + AIR)
       // Stepped only as far as it must: the free place nearest its usual one, just under or just over one of the boxes
       // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
       // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
       // 6 Dec).
-      const spots = hit.flatMap((at) => [height - at.bottom - tall - 10, height - at.top + 10]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
+      // With air between, 16px either side, its usual place too: at 8 to 10 a notice over Review's Decks / All cards / Stats
+      // switch read as pressed onto it once the switch's own shadow took its share (13 Dec frames).
+      const spots = hit.flatMap((at) => [height - at.bottom - tall - AIR, height - at.top + AIR]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
       const clear: React.CSSProperties | undefined = free(usual) ? undefined
         : spots.length ? { bottom: spots[0] }
         : { top: 12, bottom: 'auto' }
