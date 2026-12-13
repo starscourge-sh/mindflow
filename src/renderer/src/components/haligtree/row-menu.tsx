@@ -380,9 +380,18 @@ export const copyLinkItem = (key: string, words: string): MenuItem => ({ label: 
  */
 export async function stickyMenu(items: RowItem[], point?: { x: number; y: number }, list = false): Promise<void> {
   // Folded as the row's menu folds them, at the top only: what is folded in stays as it is.
-  const shown = (list: RowItem[]): Shown[] => tidy(list.filter((one) => one && !(one !== 'separator' && ('heading' in one || 'swatches' in one))) as Shown[])
-  const lines = (list: Shown[]): unknown[] => list.map((one) => (one === 'separator' ? { separator: true } : 'items' in one ? { label: one.label, submenu: lines(shown(one.items)) } : 'run' in one ? { label: one.label, keys: one.keys, danger: one.danger } : { label: '' }))
-  const top = shown(nest(dangerLast(fits(items, list))))
+  // A row of picks and a line opening a small tool have no line to draw in the menu window: left out, never a blank line.
+  const shown = (list: RowItem[]): Shown[] => tidy(list.filter((one) => one && !(one !== 'separator' && ('heading' in one || 'swatches' in one || 'panel' in one))) as Shown[])
+  // An island (a task's When, Do, Elsewhere) laid out as the menu window can draw it: its name as a heading over its
+  // own lines, a rule between islands. Sent as they were, each island was one blank line, and a task's menu on Today's
+  // sticky read as four empty rows and “Move to the Bin” (6f148a654 grouped the task's menu in islands, 30 Nov).
+  const islands = (list: RowItem[]): Shown[] => tidy(list.flatMap((one): Shown[] => {
+    if (!one || one === 'separator' || !('island' in one)) return one ? [one] : []
+    const rows = shown(one.rows).filter((row) => row !== 'separator')
+    return rows.length ? ['separator', { heading: one.island }, ...rows] : []
+  }))
+  const lines = (list: Shown[]): unknown[] => list.map((one) => (one === 'separator' ? { separator: true } : 'heading' in one ? { heading: one.heading } : 'items' in one ? { label: one.label, submenu: lines(shown(one.items)) } : 'run' in one ? { label: one.label, keys: one.keys, danger: one.danger } : { label: '' }))
+  const top = islands(nest(dangerLast(fits(items, list))))
   const path = await window.api.stickyMenu(lines(top), point)
   if (!path) return
   let at: Shown | undefined = top[path[0]]
