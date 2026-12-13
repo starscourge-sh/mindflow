@@ -235,7 +235,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
         )}
         <div data-kind-chips className="list-edge mb-3 empty:hidden"><FilterChips view={live} onChange={setView} facets={facets} wrap /></div>
         {shown.length ? (
-          <div className="list-edge"><Rows list={shown} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} asking={many ? null : asking?.[0] ?? null} onClick={click} onAsk={ask} onKeep={() => (chime('off'), setAsking(null))}
+          <div className="list-edge"><Rows list={shown} narrow={!!looked} cursor={cursor} chosen={chosen} looked={looked ? keyOf(looked) : null} onLook={look} asking={many ? null : asking?.[0] ?? null} onClick={click} onAsk={ask} onKeep={() => (chime('off'), setAsking(null))}
             onRestore={restore} onForget={(one) => forget([keyOf(one)])}
             // One menu for one row and for several picked (`binMenu`): right-clicked among several picked, it speaks for all of them.
             menuFor={(one) => {
@@ -453,8 +453,13 @@ const binMenu = (picked: Binned | Binned[], { restore, look, ask, pick }: { rest
   ]
 }
 
-function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = null, asking = null, onClick, onLook, onAsk, onKeep, menuFor, onToggle, onSelectAll }: {
+function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen = [], looked = null, asking = null, onClick, onLook, onAsk, onKeep, menuFor, onToggle, onSelectAll }: {
   list: Binned[]
+  /**
+   * The list narrowed beside the preview: the name keeps the room. The kind is said by its sign alone and the row's own
+   * “Restore” is left to the preview's (13 Dec: beside it, the names were cut to one letter, "Note F today Resto").
+   */
+  narrow?: boolean
   /** The row shown in the preview beside the list. */
   looked?: string | null
   /** Quick Look on this row. */
@@ -498,9 +503,9 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
           // The rows below close the gap on their own spring, or at once after a key.
           transition={byKeys() ? { duration: 0 } : spring.moderate}>
           {/* A capture says its own kind (Note, Quote, Link), as it did before it went to the Bin. */}
-          <span data-table-lead className={`${TABLE_LEAD} flex items-center gap-1.5`}>{(() => {
+          <span data-table-lead className={`${narrow ? 'shrink-0 text-xs text-muted-foreground' : TABLE_LEAD} flex items-center gap-1.5`}>{(() => {
             const { icon: Icon, tint } = kindLook(one)
-            return <>{Icon && <Icon className="size-3.5 shrink-0" style={{ color: tint }} />}<span className="truncate">{kindSaid(one)}</span></>
+            return <>{Icon && <Icon aria-label={narrow ? kindSaid(one) : undefined} className="size-3.5 shrink-0" style={{ color: tint }} />}{!narrow && <span className="truncate">{kindSaid(one)}</span>}</>
           })()}</span>
           {/* The name without its #tags, the tags as chips after it, as every main list shows them.
               With no name of its own, its first line, in muted ink. Pointed at, the card an @ link
@@ -518,7 +523,7 @@ function Rows({ list, onRestore, onForget, cursor = -1, chosen = [], looked = nu
               <HoldButton variant="destructive" hint="This one, deleted for good" done="Deleting…" onHold={() => onForget(one)}>Hold to delete</HoldButton>
               <Button size="sm" variant="ghost" onClick={() => onKeep?.()}>Keep it</Button>
             </span>
-          ) : (
+          ) : narrow ? null : (
             // On the row under the pointer, the keys or the selection only, as the Archive's "Bring back": printed on every
             // one of 197 rows it was a column of one word. Its room is kept, so the dates never shift as it shows.
             <Button size="sm" variant="ghost" data-bin-restore onClick={() => onRestore(one)}
