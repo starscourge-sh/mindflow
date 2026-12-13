@@ -63,7 +63,7 @@ function InHand({ one, inHand, onPick }: { one: Shelved; inHand: boolean; onPick
           </div>
         ) : null}
         {/* Where you are in it: how much is read, as a bar you can see at a glance, and its share beside it. */}
-        {read !== null && one.percent !== null ? (
+        {read !== null && one.percent ? (
           <div data-reading-where className="mt-4 flex max-w-sm items-center gap-3">
             <ProgressBar as="plain" value={read} label={`${Math.round(read * 100)}% read`} thick={6} silent fill="var(--tt-brand-color-500)" track="color-mix(in oklab, var(--foreground) 12%, transparent)" className="min-w-0 flex-1" />
             <span className="flex-none text-meta font-medium text-muted-foreground tabular-nums">{Math.round(read * 100)}%</span>

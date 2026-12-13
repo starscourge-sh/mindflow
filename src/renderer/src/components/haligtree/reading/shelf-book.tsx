@@ -38,7 +38,7 @@ function Label({ title, author, high }: { title: string; author: string | null; 
   return (
     <span className="flex size-full flex-col items-center justify-between text-center" style={{ padding: `${16 * k}px ${10 * k}px`, color: '#2b2119' }}>
       <span aria-hidden style={{ width: 9 * k, height: 9 * k, transform: 'rotate(45deg)', boxShadow: `0 0 0 ${k}px currentColor`, opacity: 0.55 }} />
-      <span style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, fontSize: 16 * k, lineHeight: 1.12, textWrap: 'balance', overflowWrap: 'anywhere' }}>{shortTitle(title)}</span>
+      <span style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, fontSize: 12.5 * k, lineHeight: 1.12, textWrap: 'balance', overflowWrap: 'break-word', hyphens: 'auto' }}>{shortTitle(title)}</span>
       <span style={{ fontSize: Math.max(6, 7 * k), letterSpacing: '0.22em', textTransform: 'uppercase', fontWeight: 600, opacity: 0.65 }}>{surname(author ?? '')}</span>
     </span>
   )
@@ -100,7 +100,7 @@ export const ShelfBook = memo(function ShelfBook({ title, author, pages, cover, 
         <motion.span aria-hidden data-shelf-ribbon className="pointer-events-none absolute left-1/2"
           style={{ bottom: head, width: Math.max(4, Math.round(high / 50)), height: Math.round(high / 14) + 6, marginLeft: -2, background: 'linear-gradient(to right, rgb(0 0 0 / 0.25), transparent 40%, rgb(255 255 255 / 0.2) 55%, transparent), var(--tt-brand-color-500)', borderRadius: '1px 1px 0 0' }} />
       ) : null}
-      <BookBox size={size} pitch={pitch} turn={turn} lit={lit} scale={scale} perspective={eye} name={shortTitle(title)} cloth={tone.body} edges={false} shelf
+      <BookBox size={size} pitch={pitch} turn={turn} lit={lit} scale={scale} perspective={eye} name={shortTitle(title).replace(/[’‘]/g, "'")} cloth={tone.body} edges={false} shelf
         className="absolute bottom-0 left-1/2" style={{ marginLeft: -size.wide / 2, transformOrigin: '50% 100%', '--mf-card-a': inked('orange', 0.7, 0.1), '--mf-card-b': inked('orange', 0.5, 0.1), '--mf-card-c': '#2b2119' } as React.CSSProperties}
         label={jacket ? { style: jacket } : undefined}>
         {cover ? (
