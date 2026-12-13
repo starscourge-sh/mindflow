@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FitActions, Island, POP_ISLANDS, PanelRow, listEnd } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
-import { chapterTitle } from "@/lib/clean-title"
+import { chapterTitle, sameName } from "@/lib/clean-title"
 import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
 import { named, useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
@@ -599,7 +599,8 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     return exact >= 0 ? exact : contents.reduce((found, one, index) => (one.page && one.page <= page ? index : found), -1)
   }, [tocItem, here?.tocItem, contents, page])
   // The chapter by its name: a contents entry of only a number or mark ("(71)") gives way to the named one it sits under.
-  const chapter = ((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(tocItem?.label?.trim() ?? ""))
+  // A chapter named as the book is not said twice: the bar read "Moby-Dick Moby-Dick" on its first page.
+  const chapter = ((label) => (sameName(label, title) ? "" : label))(((label) => (!label || named(label) ? label : ([...contents.slice(0, Math.max(0, hereAt) + 1)].reverse().find((one) => named(one.title))?.title ?? "")))(chapterTitle(tocItem?.label?.trim() ?? "")))
 
   // The place kept as you read: the pane's, and the book's, by the words at the top of the page.
   const placeNow = useRef(onPlace)

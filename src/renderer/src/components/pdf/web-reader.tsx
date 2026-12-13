@@ -342,10 +342,10 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     getSelection()?.removeAllRanges()
     setPicked(null)
     // Its notice has Undo and ⌘Z, as taking one away has; the first ever says once where highlights go, and only what is
-    // true here: kept with the page, listed under the bar's highlighter, gathered into a note from there.
+    // true here, on one line: listed under the bar's highlighter (where "Gather into a note" is). Said in full it ran to two.
     const first = !gem && color !== 'later' && !localStorage.getItem(TOLD)
     if (first) localStorage.setItem(TOLD, '1')
-    const words = gem ? 'Kept as a gem' : color === 'later' ? 'Marked for a card' : first ? 'Highlighted. Kept with this page: the highlighter in the bar lists them, and “Gather into a note” puts them in one' : 'Highlighted'
+    const words = gem ? 'Kept as a gem' : color === 'later' ? 'Marked for a card' : first ? 'Highlighted: the highlighter in the bar lists them all' : 'Highlighted'
     said(words, true, gemId ? { type: 'nugget', id: gemId, title: picked.quote } : undefined, {
       cue: 'saved',
       undo: () => void call('pdf:unhighlight', id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime('undo')))
