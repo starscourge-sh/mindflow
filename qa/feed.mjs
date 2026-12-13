@@ -22,8 +22,29 @@ try {
   await h.waitForTimeout(500)
   await h.keyboard.type('Feed', { delay: 30 })
   await h.waitForTimeout(500)
+  // Every frame while it reads in, something shows: the page before it, the Feed itself, or the orb with its words. A
+  // window blank for longer than a blink read as broken (13 Dec sheets: Feed, Decide, Map, the welcome, first-week).
+  await h.evaluate(() => {
+    const out = { blank: 0, longest: 0, orb: false }
+    window.__blank = out
+    const start = performance.now()
+    let since = null
+    const look = () => {
+      const t = performance.now()
+      if (t - start > 4000) return
+      const pages = [...document.querySelectorAll('[data-page]')]
+      const showing = pages.some((one) => one.checkVisibility({ visibilityProperty: true }) && one.getBoundingClientRect().height > 40)
+      const waiting = !!document.querySelector('[data-page-waiting]')
+      if (waiting) out.orb = true
+      if (!showing && !waiting) { since ??= t; out.blank++; out.longest = Math.max(out.longest, Math.round(t - since)) } else since = null
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
   await h.keyboard.press('Enter')
-  await h.waitForTimeout(1500)
+  await h.waitForTimeout(4200)
+  const blank = await h.evaluate(() => window.__blank)
+  check('opening the Feed, no frame is blank for longer than a blink: the page before, the Feed, or the orb with its words', blank.longest <= 400, JSON.stringify(blank))
   check('⌘K "Feed" opens the Feed', await h.locator('[data-page="feed"] [data-feed]').count() === 1)
 
   const ids = () => h.locator('[data-feed-post]:not([data-feed-post="insight"])').evaluateAll((all) => all.map((one) => `${one.dataset.feedPost}:${one.dataset.feedId}`))

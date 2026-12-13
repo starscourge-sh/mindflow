@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useReadsIn, useSeen } from '@/lib/reads-in'
+import { Covered, useReadsIn, useSeen } from '@/lib/reads-in'
 
 /**
  * One page swapped for the next the way Finder and Mail swap them: the new
@@ -79,7 +79,7 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
         // unless it is the page to come's, so nothing counts the other as a page (panes.tsx, lib/hero.ts).
         return (
           <div key={place} ref={keep[place]} className="absolute inset-0 flex min-w-0" style={next || (last && !!old) ? undefined : { display: 'none' }} data-page-held={next ? undefined : ''}>
-            {[last && going && <Held key={going.id} next={false} shown={!!old}>{going.node}</Held>, next && <Held key={id} next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held>].filter(Boolean)}
+            {[last && going && <Held key={going.id} next={false} shown={!!old}>{going.node}</Held>, next && <Covered.Provider key={id} value={!!old}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
           </div>
         )
       })}
