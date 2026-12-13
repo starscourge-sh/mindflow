@@ -122,7 +122,11 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
       if (spot === TOP_DROP) return me.parent ? 'Move to the top of Writing' : null
       if (!spot.startsWith('folder:')) return null
       const to = spot.slice('folder:'.length)
-      return to === me.parent || within(all, to, id) ? null : `Move into ${named(to)}`
+      // In the tree each open folder is a place, its rows and all, so the pointer over them is never Writing's top
+      // round them. Its own, the one it is in, one inside it, or one beside it (whose edges move it before or after and
+      // whose middle takes it in, as the list's own rows do): nothing here or round it takes it.
+      const beside = (all.find((one) => one.id === to)?.parent ?? null) === (me.parent ?? null)
+      return to === (me.parent ?? null) || beside || within(all, to, id) ? false : `Move into ${named(to)}`
     }
   }
   return { epoch, place, nest, nests, places, nestSays: (title) => `Move into “${title}”` }
@@ -201,8 +205,10 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
         {/* The folder and what hangs open under it are one place for a carried page (split-drop.tsx `queueAt`): held over
             any row inside it, it goes into this folder, the folder and its rows lit as one. Over a row in an open folder
             the whole of Writing lit and the card said "Move to the top of Writing" (the owner, 13 Dec). The deepest open
-            folder round the pointer is the one meant; its own row still answers for itself. */}
-        <div data-folder-group={one.id} data-keep-drop={one.id} data-folder-name={one.name} className="flex flex-col gap-px rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{row(one, depth)}</div>
+            folder round the pointer is the one meant; its own row still answers for itself. A folder carried is the same
+            (`data-row-drop`, useFolderMoves' places): with no place of their own, an open folder's rows were Writing's
+            top round them, and a folder inside another, carried anywhere, lit the whole tree. */}
+        <div data-folder-group={one.id} data-keep-drop={one.id} data-row-drop={folderDrop(one.id)} data-folder-name={one.name} className="flex flex-col gap-px rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[drop-hot]:ring-1 data-[drop-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{row(one, depth)}</div>
       </SortableRow>
     ))}</SortableList>
   )

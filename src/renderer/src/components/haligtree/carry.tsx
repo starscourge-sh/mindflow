@@ -978,7 +978,10 @@ export function useRest(again: () => void): { rested: (key: string) => boolean; 
  * `data-row-drop` with what it is. Lit while the row is over one, and the card says what letting go there does
  * (`said`; null: that place takes nothing from this row, and stays unlit).
  */
-export type Places = { drop: (id: string, place: string) => void; said: (place: string, id: string) => string | null; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null
+export type Places = { drop: (id: string, place: string) => void
+  /** What letting go there does. Null: that place takes nothing, and the place round it may answer. False: it takes
+   *  nothing and nothing round it answers either: the list's own rows have it there (a folder inside Writing's tree). */
+  said: (place: string, id: string) => string | null | false; /** A place that trades: the row it gives up, shown where the carried one was. */ stands?: (place: string, id: string) => Stands | null
   /** Told the place aimed at as it changes (null: none, and at the drop), and what is carried: a place may draw the carried one in itself. */ aimed?: (place: string | null, id: string | null) => void
   /** A row let go on a place leaves this list (a place moved to another home): it is held out until the list comes back without it, so it never shows in its old place first. */ leaves?: boolean
   /** Told the row lifted, and null when it is let go: a place that is empty now can open to take it. */ lifted?: (id: string | null) => void
@@ -1055,12 +1058,15 @@ export function useTargets(places: Places | undefined, parts: Parts | undefined,
       readAt.current = pointerY
       if (!places) return null
       // The nearest place that takes this row: one inside another (Writing's row inside the sidebar, a place for a
-      // note) that says nothing for it leaves the one round it to answer (the sidebar, for a ribbon's icon).
+      // note) that says nothing for it leaves the one round it to answer (the sidebar, for a ribbon's icon). One that
+      // says false keeps it: over an open folder's rows Writing's whole tree, the place round them, lit with "Move to the
+      // top of Writing" (the owner, 13 Dec: "it acts like you are dragging at the first level").
       const first = document.elementsFromPoint(pointerX, pointerY).map((one) => one.closest<HTMLElement>('[data-row-drop]')).find((one) => !!one)
       let spot: HTMLElement | null = first ?? null
-      let said: string | null = null
+      let said: string | null | false = null
       while (spot && (said = places.said(spot.dataset.rowDrop ?? '', id)) === null) spot = spot.parentElement?.closest<HTMLElement>('[data-row-drop]') ?? null
       const name = spot?.dataset.rowDrop ?? ''
+      if (said === false) return (light(null), null)
       if (!spot || said === null) return null
       const no = places.refuses?.(name, id) ?? null
       if (no !== null) return (light(null), { target: name, how: 'join', into: null, label: no, gap: null, around: [], act: 'place', refused: true })

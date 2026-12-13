@@ -169,6 +169,33 @@ export async function carryWalk(h, go, check) {
       fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.includes('pinned') && over.grown > 1,
       `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}`)
     await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+    // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
+    // (Films and books): that folder alone lights, its rows with it, the card says "Move into" it, and letting go puts
+    // it there. Writing's tree had no place but its top, so the whole sidebar lit with "Move to the top of Writing"
+    // (the owner, 13 Dec: "weird that whole sidebar highlights if i drag over an open folder ... it actits like you are
+    // dragging at the first level"). Both folders opened by a click on their rows, as a person opens them.
+    const folderRow = (name) => `[data-side-tab-tree] [data-side-folder][data-folder-name="${name}"]`
+    for (const name of ['History', 'Films and books']) {
+      const row = h.locator(folderRow(name)).first()
+      if ((await row.count()) && (await row.getAttribute('aria-expanded')) === 'false') { await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click(); await h.waitForTimeout(800) }
+    }
+    const inFilms = '[data-side-tab-tree] [data-folder-group][data-folder-name="Films and books"] [data-side-thing]'
+    await h.locator(folderRow('Renaissance')).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400)
+    const spots = await h.evaluate(([ren, page]) => {
+      const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null
+      return { ren: top(ren), page: top(page) }
+    }, [folderRow('Renaissance'), inFilms])
+    if (spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: Renaissance and a page inside the open “Films and books” are both in sight in the sidebar', false, JSON.stringify(spots))
+    else {
+      await dragSeen(h, folderRow('Renaissance'), [[0, -8], [10, spots.page - spots.ren]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
+      const hot = await h.evaluate(() => [...document.querySelectorAll('[data-drop-hot], [data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
+      const say = await h.evaluate(() => [...document.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '')
+      await h.mouse.up(); await h.waitForTimeout(900)
+      const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="Films and books"] [data-side-folder][data-folder-name="Renaissance"]`).count()
+      check('Everyday user: a folder inside another, carried over a page inside another open folder, lights only that folder and its rows, says “Move into “Films and books””, and let go there lands inside it',
+        hot.length === 1 && hot[0] === 'folder “Films and books” with its rows' && say === 'Move into “Films and books”' && landed > 0,
+        `lit: ${hot.join(', ') || 'nothing'}; said “${say}”; landed inside: ${landed > 0}`)
+    }
   }
   // A row of Writing's own list, carried down it and put back with Esc; then the page's tab carried down onto the page.
   await go('articles'); await h.waitForTimeout(600)
