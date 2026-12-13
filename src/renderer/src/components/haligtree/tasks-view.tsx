@@ -38,7 +38,7 @@ import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-r
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
 import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds, countedKid, typeName, useTypedName } from '@/lib/tasks'
-import { dateIn, lengthApart, PRIORITY_NAMES, readTask, type ReadTask } from '../../../../main/task-words'
+import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
 import { NameInPlace } from './name-in-place'
