@@ -1734,11 +1734,9 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // A menu or a popover is stepped round by holding still and fading, never by moving: a toast that flew up over a
       // context menu opened on it, then went, read as a glitch (the user, 15 Nov 2026).
       const menus: DOMRect[] = []
-      // The foot bar (a list's tab chips): controls a person can reach again a second later, so a notice may stand over
-      // them, never over the person's words or rows instead (the lead, 13 Dec: "Archived: only in Archive now" lay on a
-      // note's "Write the essay" line). Never the thought bar, typed in or not: a notice over it cut "A thought for
-      // later…" to "A though", then moved up off it once the page under changed (13 Dec, the long run). It is always
-      // stepped round, from the notice's first frame, so it never has to move off it.
+      // The foot bar (the thought bar while it is not being typed in, a list's tab chips): controls a person can reach again
+      // a second later, so a notice may stand over them, never over the person's words or rows instead (the lead, 13 Dec:
+      // stepped over the thought bar, "Archived: only in Archive now" lay on a note's "Write the essay" line).
       const foot: DOMRect[] = []
       // Wrapped's book covers the whole window: what lies under it (a composer, a hint line) is out of sight, not stepped round.
       const book = document.querySelector('[data-wrap-story]')
@@ -1771,7 +1769,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           for (const part of one.querySelectorAll<HTMLElement>('footer, [aria-label="Keys"]')) boxes.push(part.getBoundingClientRect())
         } else {
           boxes.push(at)
-          if (one.matches('[data-float-switch]')) foot.push(at)
+          if (one.matches('[data-float-switch]') || (one.matches('[data-composer]') && !one.contains(document.activeElement))) foot.push(at)
         }
       }
       // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
