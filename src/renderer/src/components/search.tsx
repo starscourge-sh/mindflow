@@ -193,13 +193,15 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Gems', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
-    : ({ task: 'Tasks', nugget: 'Gems', article: 'Gems', question: 'Gems', goal: 'Gems', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    // A page of Writing, a question and a goal each under its own name: under "Gems" a page and a question read as
+    // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words).
+    : ({ task: 'Tasks', nugget: 'Gems', article: 'Writing', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -1245,7 +1247,9 @@ function NotePreview({ capture, words }: { capture: Capture; /** The words searc
   const lit = (one: Editor): void => {
     if (one.isDestroyed) return
     // At once, in one step, not after the find bar's pause for typing (250 ms): the first match is gone to right after.
-    one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), useRegex: true }))
+    // A word of one or two letters is lit only where a word starts, as search matches it: "s" lit every s in the note,
+    // mid-word ("note[s], task[s]") included (13 Dec, read in a test's frames).
+    one.view.dispatch(one.state.tr.setMeta(FindAndReplacePluginKey, { searchTerm: words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).map((word) => (word.length < 3 ? `\\b${word}` : word)).join('|'), useRegex: true }))
     if (!words.length) return
     one.commands.goToNextResult()
     // Brought into view as the note's own find brings it (search-bar.tsx `centre`): at once, or once a long note has drawn it.

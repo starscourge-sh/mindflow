@@ -128,7 +128,18 @@ try {
 
   // Researcher.
   await fresh('Sources.')
-  await slash('embed a note'); await type('Why Rome'); await wait(700); await h.keyboard.press('Enter'); await wait(800)
+  await slash('embed a note'); await type('Why Rome'); await wait(700)
+  // A page of Writing is found under "Writing", never under "Gems" beside questions (13 Dec frames).
+  const under = await h.evaluate(() => {
+    let head = null
+    for (const one of document.querySelectorAll('[role=dialog] [data-island-head], [role=dialog] [data-row-kind]')) {
+      if (one.hasAttribute('data-island-head')) head = one.getAttribute('data-island-head')
+      else if (one.closest('button')?.textContent?.includes('Why Rome fell')) return head
+    }
+    return 'not found'
+  })
+  check('researcher: a page of Writing is found under "Writing", not "Gems"', under === 'Writing', String(under))
+  await h.keyboard.press('Enter'); await wait(800)
   made = await outline()
   log('researcher', 'embed a note', made)
   // The page of that name, not a second, empty note made under it: pages were left out of the list (12 Dec), so ↵ made
@@ -210,6 +221,15 @@ try {
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(500)
   made = await outline()
   check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 3, JSON.stringify({ gone, made }))
+  // Words picked: the count of them sits above the "A thought for later…" bar, never over its foot (13 Dec frames).
+  await h.locator(`${sel} p`, { hasText: /^Alpha line\.$/ }).first().click(); await h.keyboard.press('End'); await h.keyboard.press('Shift+Home'); await wait(500)
+  const pill = await h.evaluate(() => {
+    const count = document.querySelector('[data-picked-count]')?.getBoundingClientRect()
+    const dock = document.querySelector('[data-thought-dock]')?.getBoundingClientRect()
+    return count && dock && dock.height ? { count: Math.round(count.bottom), dock: Math.round(dock.top) } : null
+  })
+  check('everyday: the count of picked words sits above the thought bar, not over it', !!pill && pill.count <= pill.dock, JSON.stringify(pill))
+  await h.keyboard.press('ArrowRight'); await wait(200)
   await openGrip('Alpha line.')
   await choose('Move to…'); await wait(400)
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800); await h.keyboard.press('Enter'); await wait(1200)

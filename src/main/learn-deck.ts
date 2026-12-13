@@ -29,7 +29,7 @@ export const LEARN_DECK: { question: string; answer: string }[] = [
   { question: 'A gem turns out to be wrong. How do you fix it without losing it?', answer: 'Open it and choose “This turned out wrong…” under “Wrong?”. You write what is true, and the old one stays, marked “Replaced” and out of Review.' },
   { question: 'In Review, what do B and ; do?', answer: 'B is “Not today”: the card is back tomorrow, its schedule untouched. ; once the answer shows adds a thought on the card.' },
   { question: 'How do you make a review card without leaving the note you are writing?', answer: 'Write a line as “question :: answer”. It becomes a card, marked at the end of the line, and stays in step as you edit the line.' },
-  { question: 'Which key shows everything made lately, beside the page?', answer: '⇧⌘Y opens Recent.' },
+  { question: 'Which key shows everything made lately, beside the page?', answer: '⇧⌘Y opens Newest.' },
   { question: 'In Review, what does S do?', answer: 'It stars the card. “Starred”, under “Practise” at the top of Review, then gives your starred cards a round of their own.' },
   { question: 'How do you go through a tag’s cards without anything being scheduled?', answer: 'Open the tag and choose “Practise”: Space shows the answer, J goes on, and nothing is graded.' },
   { question: 'How do you write out your day as a list, with every line a task?', answer: 'Click under Today’s list: you type straight into the list. ↵ starts the next line, ⇥ makes a line a step of the one above, ⌥↑ and ⌥↓ reorder, and the first three are numbered.' },
