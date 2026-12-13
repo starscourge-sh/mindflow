@@ -218,7 +218,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     }
     // Where the pill stands: in the middle under the column (null), or in the free margin beside it. It changes place
     // unseen and fades in where it lands: never a slide across the words, never a jump from one side to the other.
-    const side = (to: "right" | "left" | null): void => {
+    const side = (to: "right" | "left" | "inner" | null): void => {
       const el = pill.current
       if (!el || (el.dataset.aside ?? null) === to) return
       el.style.visibility = "hidden"
@@ -264,6 +264,11 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
       const numbered = !!scroller()?.querySelector(".mf-line")
       if (!numbered && left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
+      // Else inside the column at its right edge, only where no line in sight reaches, top to bottom: short lines (a
+      // list, code, numbered lines in a wide window) leave that band bare, and a line typed out into it hides it again.
+      const inner = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") - at.width
+      const band = letters(view.top, view.bottom).some((r) => r.right > inner - 24)
+      if (!band && bareAt(inner, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(inner - column.left)}px`), side("inner"), tell(true))
       return (side(null), tell(false))
     }
     // Once a frame at most, however many things asked in it.
@@ -315,7 +320,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // Tinted from the ink, so it shows on a page the colour of the background too (Paper). Its words in the ink at 80%
       // and a hairline round it: in muted grey on a 7% tint, "Normal" all but vanished in the dark look (R2, 13 Dec).
       // In the box, plain words with no pill: nothing there that looks like a button (Brutal outlines pills).
-      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
+      className={`tiptap-word-count pointer-events-none absolute ${holder ? 'top-1.5' : 'bottom-2'} z-[6] left-1/2 -translate-x-1/2 data-[aside=right]:left-[calc(100%+1rem)] data-[aside=right]:translate-x-0 data-[aside=left]:left-auto data-[aside=left]:right-[calc(100%+1rem)] data-[aside=left]:translate-x-0 data-[aside=inner]:left-(--mf-aside-x) data-[aside=inner]:translate-x-0 px-2 py-0.5 text-xs whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-200 data-clear:opacity-100 ${BOX ? 'text-muted-foreground' : 'rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,var(--background))] text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] shadow-[0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]'}`}>
       {mode && <span data-vim-status role="status">{mode}</span>}
       {mode && counted && " · "}
       {counted && <>{num(words)} {words === 1 ? "word" : "words"} · {num(characters)} {characters === 1 ? "character" : "characters"}</>}
