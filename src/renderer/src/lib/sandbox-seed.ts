@@ -69,6 +69,7 @@ import ninthWaveUrl from '@/assets/scenery/ninth-wave.webp'
 import oxbowUrl from '@/assets/scenery/the-oxbow.webp'
 import { clip } from '../../../main/clip'
 import { call } from '@/lib/haligtree'
+import { recordingBytes } from '@/lib/sound'
 import { saveThree } from '@/components/haligtree/day-list'
 import { APP_NAME } from '../../../main/name'
 
@@ -131,7 +132,9 @@ const monday = (): string => {
 
 /** A bundled picture, stored the way a pasted one is. */
 async function picture(url: string): Promise<string> {
-  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
+  // Read as a recording is: the two pixel stickers are small enough to be built into the page as data: addresses, which
+  // the page's rules will not fetch, and the fetch failing stopped the whole example book from being laid down (13 Dec).
+  const bytes = new Uint8Array(await recordingBytes(url))
   return window.api.saveImage('image/webp', bytes)
 }
 
