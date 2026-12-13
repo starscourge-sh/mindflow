@@ -174,7 +174,7 @@ try {
     // On its words, as a person clicks: a chip that wraps has only space at the middle of its whole box.
     const box = await el.evaluate((one) => { const r = one.getClientRects()[0]; return { x: r.x, y: r.y, width: r.width, height: r.height } })
     await h.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' }); await wait(400)
-    const menu = await h.evaluate(() => ({ group: document.querySelector('[data-clicked-group="citation"]')?.textContent ?? '', lines: [...document.querySelectorAll('[data-clicked]')].map((one) => one.textContent.trim()) }))
+    const menu = await h.evaluate(() => ({ group: document.querySelector('[data-clicked-group="citation"] [role="group"]')?.getAttribute('aria-label') ?? '', lines: [...document.querySelectorAll('[data-clicked]')].map((one) => one.textContent.trim()) }))
     // No line to press: say what the right-click opened and what is under the pointer, with a picture, not only a timeout.
     if (!(await h.locator('[data-clicked="edit-page"]').count())) {
       const under = await h.evaluate(([x, y]) => { const one = document.elementFromPoint(x, y); return `${one?.tagName.toLowerCase()}.${String(one?.className).split(' ')[0]} "${one?.textContent?.slice(0, 40)}"` }, [box.x + box.width / 2, box.y + box.height / 2])
