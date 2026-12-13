@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { yearMarks } from '@/lib/liked-years'
 import { Orb } from './orb'
 import { ArrowUpRight, Heart } from 'lucide-react'
 
@@ -234,6 +235,7 @@ function LikedDay({ post, onOpen, onUnlike }: { post: LikedPost; onOpen: () => v
 function WeekStrip({ weeks, onWeek }: { weeks: LikedSide['weeks']; onWeek: (start: string) => void }): React.JSX.Element {
   const most = Math.max(1, ...weeks.map((one) => one.n))
   const year = weeks.reduce((sum, one) => sum + one.n, 0)
+  const years = yearMarks(weeks.map((one) => one.start))
   const top = weeks.reduce((best, one) => (one.n > best.n ? one : best), weeks[0])
   const point = !year ? 'No likes in the last year' : `${likesSaid(year)} in the last year, the most in the week of ${written(top.start)} (${num(top.n)})`
   return (
@@ -263,11 +265,11 @@ function WeekStrip({ weeks, onWeek }: { weeks: LikedSide['weeks']; onWeek: (star
           return <span key={one.start} className={`h-4 min-w-0 flex-1 ${late ? '' : 'relative'}`}>{first && <span className={`absolute whitespace-nowrap ${late ? 'right-0' : 'left-0'}`}>{month.format('MMM')}</span>}</span>
         })}
       </div>
-      {/* The year on its own line, once where the strip starts and again under each January, so a month name never runs into it. */}
+      {/* The year on its own line, under each January and where the strip starts when that is not just before one (lib/liked-years.ts). */}
       <div aria-hidden data-liked-years className="relative flex gap-[2px] text-meta font-medium text-muted-foreground">
         {weeks.map((one, at) => {
           const month = dayjs(one.start).add(3, 'day')
-          const year = at === 0 || month.year() !== dayjs(weeks[at - 1].start).add(3, 'day').year()
+          const year = years.includes(at)
           const late = at >= weeks.length - 6
           return <span key={one.start} className={`h-4 min-w-0 flex-1 ${late ? '' : 'relative'}`}>{year && <span className={`absolute whitespace-nowrap ${late ? 'right-0' : 'left-0'}`}>{month.format('YYYY')}</span>}</span>
         })}
