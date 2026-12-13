@@ -12,6 +12,7 @@ import { taskName } from '@/lib/tasks'
 import { Gem, Inbox, Timer } from '@/components/ui/icons'
 import { ShowMore, useShowMore } from './show-more'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
+import { sessionSpent } from './session-span'
 
 /**
  * A session's log as a timeline: what you noted, the context you gave it and
@@ -104,12 +105,8 @@ function BareName({ session, onDone }: { session: DaySession; onDone: () => void
   )
 }
 
-/** Time worked in a session, the way you would say it: 25 min, 1 h 20 min. */
-const spent = (one: DaySession): string => {
-  // The minutes past its end count once you counted them (main/counts.ts sessionMs).
-  const minutes = Math.max(1, Math.round((new Date(one.endedAt).getTime() - new Date(one.startedAt).getTime() - one.pausedMs + (one.overMs ?? 0)) / 60000))
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
-}
+/** Time worked in a session, as Today by the hour says it: the minutes past its end count once you counted them (DaySession's overMs is those alone). */
+const spent = (one: DaySession): string => sessionSpent(one, true)
 
 /**
  * The day's page: each focus session that ended that day, from when to when,
