@@ -84,6 +84,67 @@ const firstFrame = (name, how = 'event') => h.evaluate(([name, how]) => new Prom
 }), [name, how])
 
 try {
+  // ---- A first-timer arriving in the sandbox looks around before anything else (13 Dec frames: faults no check asked about).
+  await wait(2500)
+  // Where they are is said over the Sandbox menu at the sidebar's foot (which holds "Back to my notes"), never as a bar at
+  // the page's foot where a note's thought bar stands.
+  // Readable there: its words stand out from what lies under them (13 Dec: a light card under the sidebar's light ink
+  // showed only “Got it”).
+  const arrival = await h.evaluate(() => {
+    const note = document.querySelector('[data-corner-dock] [data-sandbox-arrival]')
+    const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const rgba = (css) => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = '#000'; paint.fillStyle = css; paint.fillRect(0, 0, 1, 1); return [...paint.getImageData(0, 0, 1, 1).data] }
+    const light = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    let under = note
+    while (under && rgba(getComputedStyle(under).backgroundColor)[3] < 128) under = under.parentElement
+    const words = note?.querySelector('p')
+    return { corner: !!note, foot: !!document.querySelector('[data-hint-line="sandbox-arrival"]'),
+      apart: words && under ? Math.round(Math.abs(light(rgba(getComputedStyle(words).color)) - light(rgba(getComputedStyle(under).backgroundColor))) * 100) : 0 }
+  })
+  check('arriving: "You’re in the sandbox" is said, readable, in the sidebar over its Sandbox menu, not as a bar at the page foot', arrival.corner && !arrival.foot && arrival.apart >= 40, JSON.stringify(arrival))
+  // A week's digest in the corner says what it is in words of the sidebar's size, not only in the ticket's 6-point print.
+  const corner = await h.evaluate(() => {
+    const said = document.querySelector('[data-wrap-corner-said]')
+    return document.querySelector('[data-wrap-corner]') ? { said: said?.innerText.replace(/\s+/g, ' ') ?? '', size: said ? parseFloat(getComputedStyle(said).fontSize) : 0 } : null
+  })
+  if (corner) check('the digest in the sidebar corner says what it is, readable', /digest is out/.test(corner.said) && corner.size >= 12, JSON.stringify(corner))
+  // The Journal's empty page: one question a visit, held still once typed in (it typed a new one every few seconds);
+  // a caption that says what the box is for; "Today" in the bar saying where they are, not a greyed button; and a box
+  // sized to a few lines to write, not a third of the window.
+  await c.send('view', 'day')
+  await wait(3500)
+  const asked = await h.evaluate(() => document.querySelector('[data-day-write]')?.style.getPropertyValue('--mf-day-ph') ?? '')
+  await wait(9000)
+  const day = await h.evaluate(() => {
+    const words = document.querySelector('[data-day-write] .tiptap.ProseMirror')
+    const style = words && getComputedStyle(words)
+    return { asked: document.querySelector('[data-day-write]')?.style.getPropertyValue('--mf-day-ph') ?? '', caption: document.querySelector('[data-day-caption]')?.textContent ?? '',
+      nowButton: !!document.querySelector('button[data-period-now]:disabled'), lines: style ? Math.round(parseFloat(style.minHeight) / parseFloat(style.lineHeight)) : null }
+  })
+  check('the Journal\'s empty page: the question typed in is still the one there 9 s later', asked.length > 6 && day.asked === asked, JSON.stringify({ asked, later: day.asked }))
+  check('the Journal says plainly what its box is for and where you are: a caption that says to write, "Today" not a greyed button', /\bwrite\b/i.test(day.caption) && !day.nowButton, JSON.stringify(day))
+  check('the Journal\'s box keeps a few lines of room to write, not a third of the window', day.lines !== null && day.lines <= 6, JSON.stringify(day))
+  // A note archived from ⌘K in a narrow window: its notice keeps clear of the floating "New" over the thought bar, never
+  // pressed against it ("The margin is put away · Undo" beside "New", 13 Dec frames). Then Undo, as they would.
+  await h.locator('aside [data-side-row]', { hasText: 'Why the Pale Blue' }).first().click()
+  await wait(1200)
+  await size(620, 900)
+  await wait(900)
+  await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Archive'); await wait(800); await h.keyboard.press('Enter')
+  await h.locator('[data-toast]').first().waitFor({ timeout: 4000 }).catch(() => {})
+  await wait(900)
+  const apart = await h.evaluate(() => {
+    const toast = document.querySelector('[data-toast]')?.getBoundingClientRect()
+    const fresh = document.querySelector('div[data-new-float]:not(:root) button')?.getBoundingClientRect()
+    if (!toast || !fresh) return { toast: !!toast, fresh: !!fresh }
+    const gap = Math.max(fresh.left - toast.right, toast.left - fresh.right, fresh.top - toast.bottom, toast.top - fresh.bottom)
+    return { gap: Math.round(gap), said: document.querySelector('[data-toast]')?.textContent?.slice(0, 60) }
+  })
+  check('a notice in a narrow window stands at least 8px clear of the floating "New"', (apart.gap ?? -1) >= 8, JSON.stringify(apart))
+  await h.locator('[data-toast]').getByText('Undo', { exact: true }).first().click().catch(() => {})
+  await size(1440, 900)
+  await wait(600)
+
   const list = await v('sources')
   const listed = list.filter((one) => one.field === 'medium').map((one) => one.name)
   const works = [...listed, ...(listed.includes(GANDALF_BOOK) ? [] : [GANDALF_BOOK])]

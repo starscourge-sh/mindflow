@@ -361,15 +361,18 @@ function WaysIn({ write, speak }: { write: () => void; speak: () => void }): Rea
 /** A letter's beat as the question types in, paced as Typed paces a line: a breath after a comma, a longer one after a stop. */
 const beat = (letter: string): number => (/[?.!]/.test(letter) ? 260 : /[,;]/.test(letter) ? 140 : letter === ' ' ? 60 : 32)
 
+/** Visits to today's page since the window opened: each visit asks the next question, a reload the first again. */
+let visits = 0
+
 /**
  * Today's empty page asks you something. Its placeholder is a question for the
  * hour (journal-words.ts: mornings ahead, evenings back), typed in letter by
- * letter, held a while, erased, and the next typed in; focused or not, for as
- * long as the page is empty. A key anywhere stops it on the whole question, and
- * it starts again only once the page is empty and quiet for 4 s. Under reduced
- * motion or Motion off: one question, still. Nothing of it runs while the
- * window is not looked at (awakeFrames). The beam that went round the old box
- * is gone with the box: the caret's slow blink is the invitation now.
+ * letter once as the page shows, then held still: one question a visit, the next
+ * visit the next one. It used to be erased and the next typed in every few
+ * seconds, four in a minute, while the person might be about to write (13 Dec
+ * frames). A key anywhere sets it whole. Under reduced motion or Motion off: the
+ * question, still. Nothing of it runs while the window is not looked at
+ * (awakeFrames). The caret's slow blink is the invitation.
  */
 function DayBreath({ editor, day }: { editor: Editor | null; day: string }): null {
   const seen = useSeen()
@@ -380,62 +383,37 @@ function DayBreath({ editor, day }: { editor: Editor | null; day: string }): nul
     const box = dom.closest<HTMLElement>('[data-day-write]')
     if (!box) return
     const ask = (text: string): void => box.style.setProperty('--mf-day-ph', JSON.stringify(text))
-    let nth = 0
-    let question = dayPrompt(day, nth)
+    const question = dayPrompt(day, visits++)
     if (calm) {
       ask(question)
       return () => void box.style.removeProperty('--mf-day-ph')
     }
-    // The question, a step at a time: each step one letter in or out, then a rest till the next.
+    // The question, a letter at a time, then a rest till the next; whole, it stays.
     let shown = ''
-    let erasing = false
     let rest = 0
     let paused = true
     const typer = awakeFrames(() => {
-      if (paused || editor.isDestroyed || !editor.isEmpty) return false
-      let wait: number
-      if (!erasing) {
-        shown = question.slice(0, shown.length + 1)
-        // Whole: held long enough to read twice, then it goes.
-        erasing = shown.length === question.length
-        wait = erasing ? 7000 : beat(shown.at(-1)!)
-      } else if (shown.length) {
-        shown = shown.slice(0, -1)
-        wait = shown.length ? 14 : 600
-      } else {
-        erasing = false
-        question = dayPrompt(day, ++nth)
-        shown = question.slice(0, 1)
-        wait = beat(shown)
-      }
+      if (paused || editor.isDestroyed || !editor.isEmpty || shown.length === question.length) return false
+      shown = question.slice(0, shown.length + 1)
       ask(shown)
       clearTimeout(rest)
-      rest = window.setTimeout(typer.again, wait)
+      if (shown.length < question.length) rest = window.setTimeout(typer.again, beat(shown.at(-1)!))
       return false
     })
     ask('')
     // A beat after the page shows, never with its first paint.
     const begin = window.setTimeout(() => ((paused = false), typer.again()), 700)
-    let quiet = 0
+    // A key before it is whole: the question is there whole at once, and stays.
     const onKey = (): void => {
-      // The question stops whole, and waits for an empty page and a quiet moment.
       paused = true
       clearTimeout(rest)
+      shown = question
       ask(question)
-      clearTimeout(quiet)
-      quiet = window.setTimeout(function back() {
-        if (editor.isDestroyed) return
-        if (!editor.isEmpty) return void (quiet = window.setTimeout(back, 4000))
-        paused = false
-        shown = question
-        erasing = true
-        rest = window.setTimeout(typer.again, 3000)
-      }, 4000)
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
       typer.stop()
-      ;[begin, rest, quiet].forEach(clearTimeout)
+      ;[begin, rest].forEach(clearTimeout)
       window.removeEventListener('keydown', onKey, true)
       box.style.removeProperty('--mf-day-ph')
     }
