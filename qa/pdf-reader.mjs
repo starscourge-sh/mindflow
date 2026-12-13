@@ -661,6 +661,16 @@ try {
   const place = await v('pdf:place', pdfSrc)
   check('the page last read is kept with the page count', place?.page === 3 && place.pages === 3, JSON.stringify(place))
   check('and opened again, the PDF opens at that page', await h.evaluate(() => document.querySelector('.pdf-reader-page-field')?.value) === '3', await h.evaluate(() => document.querySelector('.pdf-reader-page-field')?.value))
+  // Opened in a narrower pane, the pages glide to their new size: every highlight still sits on its words (13 Dec: painted
+  // mid-glide, the bands floated small, above and left of "Page 3 of the probe book").
+  const loose = await h.evaluate(() => {
+    const words = [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span')].map((one) => one.getBoundingClientRect()).filter((r) => r.width)
+    return [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .pdf-mark')].map((one) => one.getBoundingClientRect()).filter((r) => {
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]
+      return !words.some((w) => x >= w.left && x <= w.right && y >= w.top && y <= w.bottom)
+    }).map((r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`)
+  })
+  check('beside the note, every highlight sits on its words', loose.length === 0, loose.join(' | '))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-beside-note.png` })
   // Beside the reader, the note's pane is the one behind, drawn a touch dimmer as a whole (panes.tsx): its page is
   // no longer pure white, so the words are measured against the page's own colour beside them.

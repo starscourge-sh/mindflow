@@ -15,6 +15,14 @@ test('every picture bundled with the example book is credited in SOURCES.txt', (
   for (const file of pictures) assert.ok(credits.includes(file), `${file} is not named in SOURCES.txt`)
 })
 
+// 13 Dec: a Bulbasaur sticker shipped in the example book with its own credit saying it was in copyright.
+test('no picture that ships is credited as in copyright', () => {
+  // An entry: a line at two spaces in, and the lines indented under it.
+  const entries = credits.split(/\n(?=  \S)/)
+  for (const file of readdirSync(folder).filter((one) => one.endsWith('.webp')))
+    for (const entry of entries.filter((one) => one.includes(file))) assert.doesNotMatch(entry, /in copyright/i, `${file} is credited as in copyright`)
+})
+
 test('every picture the seed asks that folder for is in it', () => {
   const asked = [...seed.matchAll(/from '@\/assets\/sandbox\/([^']+)'/g)].map((hit) => hit[1])
   assert.ok(asked.length > 40)
