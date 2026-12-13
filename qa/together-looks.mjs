@@ -94,6 +94,19 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const kinds = await h.evaluate((ED) => { const seen = new Set(); document.querySelector(ED).editor.state.doc.descendants((one) => void seen.add(one.type.name)); return [...seen] }, ED)
     const want = ['heading', 'bulletList', 'orderedList', 'taskList', 'codeBlock', 'table', 'blockquote', 'image', 'callout']
     check('the note was written with every kind of block (typed, pasted, “/”)', want.every((one) => kinds.includes(one)), `missing ${want.filter((one) => !kinds.includes(one)).join(', ') || 'none'}; has ${kinds.join(', ')}`)
+    // The code block's header row (its name and controls) takes only its own room: the code starts under it, not at
+    // the foot of the box under an empty band (13 Dec long run: 52px of nothing over the first line).
+    const code = await h.evaluate((ED) => {
+      const pre = document.querySelector(`${ED} .tiptap-code-block pre`)
+      const text = pre && document.createTreeWalker(pre.querySelector('code') ?? pre, NodeFilter.SHOW_TEXT).nextNode()
+      if (!text) return null
+      const range = document.createRange(); range.selectNodeContents(text)
+      const box = pre.getBoundingClientRect(), line = range.getClientRects()[0]
+      const header = [...pre.parentElement.querySelectorAll('.tiptap-code-controls, .tiptap-code-name')].map((one) => one.getBoundingClientRect()).filter((r) => r.height)
+      const room = Math.max(0, ...header.map((r) => r.bottom - box.top))
+      return { above: Math.round(line.top - box.top), header: Math.round(room) }
+    }, ED)
+    check('the code block: its first line sits right under the header row, no empty band above it', !!code && code.above - code.header <= 10, JSON.stringify(code))
   }
 
   const open = async () => {

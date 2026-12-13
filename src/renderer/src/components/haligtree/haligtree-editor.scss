@@ -2671,7 +2671,9 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   // right, so hovering shows them in their own room and never over the code's first line ("File name" lay on top of
   // "[ Spark ]", the controls over its end, 28 Nov). Nothing moves on hover; only they fade in.
   pre {
-    padding-top: 3.25rem;
+    padding-top: 2.75rem;
+  // The header's room (its pills 0.5rem down, 2rem tall with their padding) and a quarter rem under it: at 3.25rem the code sat at the
+  // box's foot under an empty band (13 Dec long run).
   }
 
   // Numbered: the numbers in their own column at the code's left, a clear gap before the code.
@@ -2977,7 +2979,7 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 
 .mf-json {
   margin: 0;
-  padding: 3.25rem 0.75rem 0.5rem 1rem;
+  padding: 2.75rem 0.75rem 0.5rem 1rem;
   border: 1px solid var(--tt-codeblock-border);
   border-radius: var(--radius-sm);
   background-color: color-mix(in oklab, var(--foreground) 3%, transparent);
