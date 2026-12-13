@@ -173,9 +173,30 @@ export const stamped = (iso: string): string => {
  */
 export function FormHead({ begun }: { begun: string }): React.JSX.Element {
   const date = stamped(begun)
+  // “subject :” stands over the title: with the title scrolled up out of sight, the label goes with it, never left over
+  // nothing (13 Dec sheets). Asked of the title's own place on each scroll, whichever box scrolls (the words' own, or
+  // the whole pane in a narrow window, where the words' box has nothing to scroll and a scroll timeline faded the label
+  // at the very top).
+  const head = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = head.current
+    const pane = el?.closest<HTMLElement>('[data-open]')
+    if (!el || !pane) return
+    let frame = 0
+    const look = (): void => {
+      frame = 0
+      // The title: the first line of words, never a widget the page puts before it. A page with a title of its own (its field over the words, which does not scroll) keeps the label over it.
+      const title = pane.querySelector('[data-page-title]') ? null : [...(pane.querySelector(WORDS)?.children ?? [])].find((one) => one.textContent?.trim())
+      el.toggleAttribute('data-gone', !!title && title.getBoundingClientRect().bottom < el.getBoundingClientRect().bottom)
+    }
+    const ask = (): void => void (frame ||= requestAnimationFrame(look))
+    look()
+    pane.addEventListener('scroll', ask, { capture: true, passive: true })
+    return () => (pane.removeEventListener('scroll', ask, { capture: true }), cancelAnimationFrame(frame))
+  }, [])
   // Ends where the words' page begins: pulled 4px into it, the words scrolled up under the stamp (together-looks, 12 Dec).
   return (
-    <div data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 flex items-end justify-between gap-4 select-none">
+    <div ref={head} data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 flex items-end justify-between gap-4 select-none">
       <span data-form-label>subject :</span>
       <span className="flex items-end gap-2">
         <span data-form-label>date :</span>

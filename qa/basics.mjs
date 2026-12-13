@@ -121,7 +121,8 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       if (/(auto|scroll)/.test(cs.overflowY) && at.scrollHeight > at.clientHeight + 2 && cs.scrollbarWidth !== 'none') bars.push(`${at.tagName.toLowerCase()}.${[...at.classList].slice(0, 2).join('.')} ${Math.round(at.getBoundingClientRect().width)}w bar ${at.offsetWidth - at.clientWidth}px`)
     }
     // The form's “subject :” stands over the title it names.
-    const label = pane.querySelector('[data-form-head] [data-form-label]')
+    // The quiet room puts the head away with the rest of the page under its sheet (writing-room.tsx, data-room-shut).
+    const label = room && !room.contains(pane.querySelector('[data-form-head]')) ? null : pane.querySelector('[data-form-head] [data-form-label]')
     // The title: the note's first line of words (never a widget the page puts before it).
     const title = [...ed.children].find((one) => /^(P|H1|H2|H3)$/.test(one.tagName) && one.textContent.trim())
     // The title the form names, as drawn under its label: the nearest text of the title's words below “subject :”.
@@ -274,7 +275,8 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       return
     }
     // The head, as the note opens: scrolled right to its top (title, form, properties, the first words).
-    await scrollTo(0)
+    // “subject :” fades back in over the title as it comes into sight (page-looks.tsx FormHead).
+    await scrollTo(0); await wait(300)
     const head = await geometry()
     await file('-head')
     // A little way down, with the pointer on a line, so the grip shows.
