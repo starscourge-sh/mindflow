@@ -3,7 +3,7 @@ import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
-import { CardAt, CarriedCard, RoomAt } from '@/components/haligtree/carry'
+import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/carry'
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
 import { toolTakes } from '@/lib/tool-keys'
@@ -23,7 +23,7 @@ import { warmBin } from '@/lib/fly-home'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
+import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -3351,16 +3351,31 @@ export function Home(): React.JSX.Element {
               const recentDrawn = tab ? tab === recentGroup.id : recentHere
               const pinsOpen = !!tab || pinsFold
               const recentOpen = !!tab || recentFold
-              return (<>
-              {/* Favorites, as Notion's: only there while something is, or while a note is carried to it. */}
-              {pinsDrawn && pins.length === 0 && layouts.length === 0 && !narrow && (
-                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="hidden rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)] [html[data-split-pin]_&]:block">
-                  <div className="mt-3 mb-0.5 px-2 py-0.5 text-meta text-muted-foreground">Favorites</div>
-                  <p className="px-2 pb-1.5 text-control text-muted-foreground">Drop here to add to Favorites</p>
+              const favoritesDrawn = pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin)
+              // Favorites' place while a note is carried and Favorites shows nothing yet (split-drop.tsx sets data-split-pin for
+              // what it takes): a row's room opening, the well in it. Closed, it takes no room. Shown, Favorites' heading is the well.
+              const pinWell = (
+                <div className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none [html[data-split-pin]_&]:grid-rows-[1fr] [html[data-split-pin]_&]:opacity-100">
+                  <div className="min-h-0 overflow-hidden px-0.5"><DropWell icon={<Bookmark />} words="Add to Favorites" /></div>
                 </div>
+              )
+              return (<>
+              {/* Favorites, as Notion's: only there while something is, or while a note is carried to it: then a row-sized well
+                  that says what letting go there does (pinWell), opening and closing as a glide. Its words were bare grey
+                  text, "Favorites" twice over with the list's own heading under it (the owner, 13 Dec). */}
+              {pinsDrawn && !narrow && !favoritesDrawn && pins.length === 0 && layouts.length === 0 && (
+                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md">{pinWell}</div>
               )}
-              {pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin) && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md data-[queue-hot]:bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--primary)_40%,transparent)]">
-                {!tab && heading(pinsGroup, pinsOpen, setPinsOpen)}
+              {favoritesDrawn && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md">
+                {/* While a note is carried, the heading itself becomes the place, a well where its row was: nothing under the
+                    pointer moves and the name is said once (a well added under the list pushed the sidebar down a row as the
+                    carry began, and the rows aimed at moved away). */}
+                {!tab && (
+                  <div className="mf-pin-head relative">
+                    {heading(pinsGroup, pinsOpen, setPinsOpen)}
+                    {!narrow && <div className="pointer-events-none absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-opacity duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
+                  </div>
+                )}
                 <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(

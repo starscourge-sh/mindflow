@@ -1,0 +1,180 @@
+// A drag as a person makes it, with the real mouse (down, several moves, up), and the carried card read against the
+// pointer on every frame the page draws, in the page itself: where it is born, how far it ever strays from the hand,
+// and what its words say just before letting go. A card that is born elsewhere, trails the pointer or jumps fails.
+
+/**
+ * `from`: the thing taken hold of (a selector, its first match on show); `path`: where the hand goes, in [dx, dy] from
+ * the spot taken hold of, each reached in several moves; `at`: where on it to take hold ({ x, y } from its top left).
+ * `up`: false keeps the button down (the caller lets go, or presses Escape). Returns, in pixels:
+ *   born   how far the card was from the pointer the first frame it showed (0 when the pointer is on it);
+ *   stray  the most the card's offset from the pointer changed from its first, while carried;
+ *   frames how many frames were read with the card up; words: its words on the last of them; left: whether it showed at all.
+ */
+export async function dragSeen(h, from, path, { at = null, up = true, shot = null, settle = 140, hold = 0 } = {}) {
+  const thing = h.locator(from).first()
+  await thing.scrollIntoViewIfNeeded().catch(() => {})
+  const box = await thing.boundingBox()
+  if (!box) return { left: false, why: `nothing on show at ${from}` }
+  const grab = { x: box.x + (at?.x ?? Math.min(40, box.width / 2)), y: box.y + (at?.y ?? box.height / 2) }
+  await h.mouse.move(grab.x, grab.y)
+  await h.waitForTimeout(120)
+  // Read after each frame is drawn (a task queued from the frame's own callback runs once the whole frame, the app's own
+  // motion included, is laid out), so the card is read where the person saw it, against where the pointer was then.
+  await h.evaluate(() => {
+    const seen = (window.__dragSeen = { frames: [], x: 0, y: 0, on: true })
+    const move = (event) => ((seen.x = event.clientX), (seen.y = event.clientY))
+    window.addEventListener('pointermove', move, true)
+    let n = 0
+    // The pointer as the frame began: what the page drew this frame answers to it, not to a move that came in after.
+    const read = ({ x, y }) => {
+      const cards = [...document.querySelectorAll('[data-carried-card], [data-drag-card]')].map((one) => ({ one, box: one.getBoundingClientRect() }))
+        .filter(({ one, box }) => {
+          // Seen: wider than nothing, and not faded out by anything round it.
+          let shown = box.width > 0 ? 1 : 0
+          for (let at = one; at && at !== document.body && shown > 0.05; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity)
+          return shown > 0.05
+        })
+      const card = cards.at(-1)
+      if (card) {
+        const b = card.box
+        // How far the pointer is outside the card (0: on it).
+        const off = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))
+        seen.frames.push({ x, y, dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '' })
+      }
+      if (seen.on && ++n < 900) requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
+      else window.removeEventListener('pointermove', move, true)
+    }
+    requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
+  })
+  await h.mouse.down()
+  let last = { x: 0, y: 0 }
+  for (const [dx, dy] of path) {
+    // Several moves to each spot, as a hand gives them, a frame or so apart.
+    const steps = 8
+    for (let i = 1; i <= steps; i++) {
+      await h.mouse.move(grab.x + last.x + ((dx - last.x) * i) / steps, grab.y + last.y + ((dy - last.y) * i) / steps)
+      await h.waitForTimeout(16)
+    }
+    last = { x: dx, y: dy }
+    await h.waitForTimeout(settle)
+    if (shot) await h.screenshot({ path: `${shot}-${path.indexOf(path.find((one) => one[0] === dx && one[1] === dy))}.png` }).catch(() => {})
+  }
+  if (shot) await h.screenshot({ path: `${shot}.png` }).catch(() => {})
+  await h.waitForTimeout(hold)
+  const frames = await h.evaluate(() => ((window.__dragSeen.on = false), window.__dragSeen.frames))
+  if (up) await h.mouse.up()
+  if (!frames.length) return { left: false, frames: 0 }
+  const first = frames[0]
+  const stray = Math.max(...frames.map((one) => Math.hypot(one.dx - first.dx, one.dy - first.dy)))
+  // Sideways alone (a list's card steps up or down clear of the drop line, gliding), the most it ever moved in one frame
+  // past what the pointer moved in it (a jump: resting by a place while the hand moves on is none), and where it ended
+  // against where it was born.
+  const strayX = Math.max(...frames.map((one) => Math.abs(one.dx - first.dx)))
+  const jump = Math.max(0, ...frames.slice(1).map((one, i) => Math.hypot(one.x + one.dx - frames[i].x - frames[i].dx, one.y + one.dy - frames[i].y - frames[i].dy) - Math.hypot(one.x - frames[i].x, one.y - frames[i].y)))
+  const final = frames.at(-1)
+  return { left: true, frames: frames.length, born: Math.round(first.off), stray: Math.round(stray), strayX: Math.round(strayX), jump: Math.round(jump), end: Math.round(Math.hypot(final.dx - first.dx, final.dy - first.dy)), words: final.words }
+}
+
+/**
+ * An everyday user carries things with the mouse (qa/gestures.mjs): a page down the sidebar's Writing tree, held over a
+ * page inside an open folder, onto Favorites; a row of Writing's list; a tab off its row. `go` opens a page as the app's
+ * own message does; `check(name, ok, detail)` records each step.
+ */
+export async function carryWalk(h, go, check) {
+  const said = (r) => (r.left ? `born ${r.born}px from the pointer, strayed ${r.stray}px (${r.strayX}px sideways, at most ${r.jump}px in one frame, ${r.end}px at the end) over ${r.frames} frames, said “${r.words}”` : 'no card came up')
+  const onHand = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.stray <= 4
+  // Carried across places it may glide by (the edges' cards pulling it): born on the hand, sideways always on it, never a jump.
+  const heldClear = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.strayX <= 4 && r.jump <= 6
+  const tree = () => h.evaluate(() => ({
+    rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null })),
+    folders: [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder]')].map((one) => ({ id: one.dataset.sideFolder, name: one.dataset.folderName, y: one.getBoundingClientRect().top }))
+  }))
+  const lit = () => h.evaluate(() => [...document.querySelectorAll('[data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.sideDrop ? `${one.dataset.sideDrop}` : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
+  const words = () => h.evaluate(() => document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '')
+  const inView = (one) => one.y > 60 && one.y < 840
+  // Writing as the sidebar's tab, picked as a person picks it.
+  // (The owner's way: Journal's and Writing's right-click › “Move to top”, then Writing's tab, so its tree is the sidebar.
+  // The top shows its tabs from two up.)
+  for (const name of ['Journal', 'Writing']) {
+    if (await h.locator('[data-top-tab="articles"]').count()) break
+    await h.locator(`button[data-side-row][aria-label="${name}"]`).first().click({ button: 'right' }); await h.waitForTimeout(500)
+    const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((one) => one.textContent.trim()))
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Move to top/ }).first().click({ timeout: 5000 }).catch(() => console.log(`(no “Move to top” in ${name}'s menu: ${lines.join(' / ')})`)); await h.waitForTimeout(900)
+  }
+  await h.locator('[data-top-tab="articles"]').first().click({ timeout: 5000 }); await h.waitForTimeout(1000)
+  // The tree lies under Favorites: scrolled to with the wheel, as a person does, until its first row is near the top.
+  const side = await h.locator('[data-side-tab-tree]').first().boundingBox()
+  for (let i = 0; i < 12 && side; i++) {
+    const top = await h.evaluate(() => document.querySelector('[data-side-tab-tree]')?.getBoundingClientRect().top ?? 0)
+    if (top < 140) break
+    await h.mouse.move(side.x + side.width / 2, 300); await h.mouse.wheel(0, Math.min(240, top - 100)); await h.waitForTimeout(350)
+  }
+  let t = await tree()
+  // A loose page with another loose page above it, so a hand moving about on its row never meets a folder's row.
+  const loose = t.rows.find((one, i) => !one.folder && inView(one) && i > 0 && !t.rows[i - 1].folder && t.rows[i - 1].open)
+  const carried = loose && `[data-side-tab-tree] [data-drag-open="${loose.open}"]`
+  if (!loose) check('Everyday user: Writing\'s tree in the sidebar has a loose page to carry', false, JSON.stringify(t.rows.slice(0, 4)))
+  else {
+    const r = await dragSeen(h, carried, [[0, 6], [30, 3], [70, -5], [40, 7], [10, 2]])
+    check('Everyday user: a page carried about among the sidebar\'s loose pages rides on the hand from its first frame, never off by more than 4px, and says nothing where letting go moves nothing',
+      onHand(r) && r.words === '', said(r))
+    await h.waitForTimeout(700)
+    // A folder opened as a person opens it (a click on its row), then the page held over a row inside it.
+    let held = null
+    for (const folder of t.folders.filter(inView).slice(0, 5)) {
+      await h.locator(`[data-side-tab-tree] [data-side-folder="${folder.id}"]`).first().click(); await h.waitForTimeout(800)
+      t = await tree()
+      held = t.rows.find((one) => one.folder === folder.id && inView(one))
+      if (held) { held.name = folder.name; break }
+    }
+    // The page to carry brought into sight with the wheel, then read where everything lies.
+    await h.locator(carried).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400)
+    t = await tree()
+    if (held) held = { ...held, ...t.rows.find((one) => one.open === held.open) }
+    const from = t.rows.find((one) => one.open === loose.open)
+    if (!held || !from || !inView(held)) check('Everyday user: a folder in the sidebar opens onto its pages', false, JSON.stringify(t.folders))
+    else {
+      const r2 = await dragSeen(h, carried, [[0, -8], [12, held.y - from.y]], { up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/into-folder` })
+      const hot = await lit(), say = await words()
+      check(`Everyday user: held over a page inside an open folder, the folder and its rows light as one and the card says “Move into “${held.name}””`,
+        hot.length === 1 && hot[0] === `folder “${held.name}” with its rows` && say === `Move into “${held.name}”` && heldClear(r2) && r2.end <= 4, `lit: ${hot.join(', ') || 'nothing'}; ${said({ ...r2, words: say })}`)
+      await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+    }
+    // Favorites while a page is carried: a place a row tall with its words in it, the name said once, never bare words.
+    // The sidebar wheeled back to its top first, and a page in the open folder carried, so Favorites is in sight.
+    for (let i = 0; i < 15; i++) {
+      const top = await h.evaluate(() => document.querySelector('[data-side-heading="pinned"]')?.getBoundingClientRect().top ?? 999)
+      if (top > 70) break
+      await h.mouse.move(120, 400); await h.mouse.wheel(0, -Math.min(240, 100 - top)); await h.waitForTimeout(350)
+    }
+    t = await tree()
+    const near = t.rows.find((one) => one.folder && inView(one)) ?? t.rows.find(inView)
+    const r5 = await dragSeen(h, `[data-side-tab-tree] [data-drag-open="${near?.open}"]`, [[0, -10], [14, -24]], { up: false, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/fav` })
+    await h.waitForTimeout(400)
+    const fav = await h.evaluate(() => {
+      const well = [...document.querySelectorAll('[data-side-drop="pinned"] [data-drop-well]')].find((one) => one.getBoundingClientRect().height >= 24)
+      const side = document.querySelector('[data-side-drop="pinned"]')?.closest('nav') ?? document.body
+      const names = [...side.querySelectorAll('*')].filter((one) => one.children.length === 0 && /^Favorites\s*$/.test(one.textContent ?? '') && one.getBoundingClientRect().height > 0).length
+      const b = well?.getBoundingClientRect()
+      return { well: well?.textContent ?? null, box: b ? { x: b.left + 40, y: b.top + b.height / 2, h: Math.round(b.height) } : null, names, bare: /Drop here to add/.test(document.body.innerText) }
+    })
+    let over = { words: '', hot: [], grown: 1 }
+    if (fav.box) {
+      await h.mouse.move(fav.box.x, fav.box.y, { steps: 10 }); await h.waitForTimeout(450)
+      over = { words: await words(), hot: await lit(), grown: await h.evaluate(() => { const well = document.querySelector('[data-side-drop="pinned"][data-queue-hot] [data-drop-well]'); return well ? parseFloat(getComputedStyle(well).scale) || 1 : 1 }) }
+    }
+    check('Everyday user: carrying a page, Favorites shows a row-sized place with "Add to Favorites" in it, named once; over it, it lights and grows and the card says "Add to Favorites"',
+      fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.includes('pinned') && over.grown > 1,
+      `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}`)
+    await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+  }
+  // A row of Writing's own list, carried down it and put back with Esc; then the page's tab carried down onto the page.
+  await go('articles'); await h.waitForTimeout(600)
+  const r3 = await dragSeen(h, '[data-page="articles"] [data-row][data-id]', [[0, 20], [6, 60], [12, 110], [4, 150]], { up: false })
+  // (Up and down a list's card steps clear of the line that opens where it lands: born under the hand and sideways on it.)
+  check('Everyday user: a row carried down Writing\'s list is born under the hand, stays on it sideways every frame and says what letting go does', r3.left && r3.frames >= 10 && r3.born <= 4 && r3.strayX <= 4 && !!r3.words, said(r3))
+  await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+  const r4 = await dragSeen(h, '[data-tab-row] [data-tab]', [[0, 30], [20, 140], [60, 260], [90, 320]], { up: false })
+  check('Everyday user: a tab carried down off its row onto the page rides on the hand as a card from its first frame', onHand(r4), said(r4))
+  await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+}

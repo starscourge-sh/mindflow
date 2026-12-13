@@ -298,6 +298,20 @@ const ROOM = 'pointer-events-none absolute inset-x-1 rounded-md bg-[color-mix(in
 /** A carried thing's own place, while nothing else is open for it: the same quiet band, never a faded copy of it. */
 export const OwnRoom = (): React.JSX.Element => <span aria-hidden data-own-room="" className={cn(ROOM, 'inset-y-0')} />
 /**
+ * A place that only shows while something is carried (Favorites with nothing in it yet): a row-sized well in the room's
+ * tint with a dashed edge and what letting go there does inside it, so it reads as somewhere to drop, never as a label.
+ * As the card comes over it (`data-queue-hot` on the place round it, split-drop.tsx) it fills, firms its edge and grows a
+ * little. Bare grey words over the sidebar read as one more heading (the owner, 13 Dec).
+ */
+export function DropWell({ icon, words, className }: { icon?: ReactNode; words: string; className?: string }): React.JSX.Element {
+  return (
+    <span data-drop-well="" className={cn('pointer-events-none my-1 flex h-8 items-center gap-2 rounded-md border border-dashed border-[color-mix(in_srgb,var(--tt-brand-color-400)_45%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-400)_6%,transparent)] px-2 text-control text-(--mf-muted-strong) transition-[scale,background-color,border-color,color] duration-150 ease-out motion-reduce:transition-none in-data-[queue-hot]:scale-[1.03] in-data-[queue-hot]:border-solid in-data-[queue-hot]:border-(--tt-brand-color-400) in-data-[queue-hot]:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_16%,transparent)] in-data-[queue-hot]:text-foreground', className)}>
+      {icon && <span className="flex w-4 shrink-0 items-center justify-center [&_svg]:size-3.5">{icon}</span>}
+      <span className="min-w-0 truncate">{words}</span>
+    </span>
+  )
+}
+/**
  * The carried row's own place while it is aimed at a place that trades (a full slot of today's three): the row that
  * place gives up, faded, gliding in from where it stands now, so the trade is seen before letting go. An empty band
  * there read as broken (the owner, 26 Nov: "send 2 month notice" over slot 2).
@@ -1144,6 +1158,9 @@ export function useCarriedLeft(from: number | null, on: boolean, again: () => vo
   }, [from, on])
 }
 
+/** How far into a list's carried card the pointer holds it, from the card's left (Hand). */
+const GRIP_IN = 16
+
 /** The carried card's own look, for what is drawn behind it too. */
 export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10'
 
@@ -1204,8 +1221,8 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
 
 /**
  * Where the card rides in a list's lifted place: just past the point it was
- * taken hold of. `from`, the pointer's x at the lift: sideways it follows a touch
- * late and leans into the way it is moving, as a card held loosely does (the
+ * taken hold of. `from`, the pointer's x at the lift: sideways it moves with the hand
+ * and leans into the way it is moving, as a card held loosely does (the
  * list itself reads only up and down). Null: a list that already moves it sideways.
  */
 export function Hand({ grab, from, rest, at, children }: { grab: number; from: number | null; /** How far up or down of the pointer it rests just now (useCardPlace). */ rest?: MotionValue<number>; /** How far down the lifted place the card rides, where that place is taller than the row in hand (a task lifted with its steps open): its middle otherwise. */ at?: number; children: ReactNode }): React.JSX.Element {
@@ -1217,17 +1234,22 @@ export function Hand({ grab, from, rest, at, children }: { grab: number; from: n
     return () => window.removeEventListener('pointermove', follow, true)
   }, [from, dragX])
   const calm = still()
-  const sideways = useFollowValue(dragX, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  const x = useTransform(() => (calm ? dragX.get() : sideways.get()))
-  const lean = useFollowValue(useTransform(() => (calm ? 0 : Math.max(-3, Math.min(3, (dragX.get() - sideways.get()) * 0.12)))), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  // Sideways it stays on the hand, moved in the very move the pointer makes: it followed on a 0.3 s tween started afresh
+  // at every move, a card's width behind a quick hand (the owner, 13 Dec: "dragging ... does not feel premium"). Only
+  // its lean says which way it is going: it tilts a little into the move and settles upright as the hand stops.
+  const x = dragX
+  const trail = useFollowValue(dragX, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
+  const lean = useFollowValue(useTransform(() => (calm ? 0 : Math.max(-3, Math.min(3, (dragX.get() - trail.get()) * 0.12)))), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
   // Up or down it rests where a list says (useCardPlace), and always clear of the line.
   const clear = useClear(() => rest?.get() ?? 0)
   const y = useTransform(() => (rest?.get() ?? 0) + clear.y.get())
   return (
     <div className="relative h-full w-full">
       {/* Never past the window's right edge: in a narrow window a row taken hold of far along it carried its card partly out of
-          sight. Where the row starts is the pointer at the lift less how far along the row that was: nothing is read off the page. */}
-      <div className="absolute" style={{ top: at ?? '50%', left: from === null ? `min(${grab + 18}px, 40%)` : `min(${grab + 18}px, 40%, calc(100vw - ${Math.round(from - grab)}px - min(20rem, calc(100vw - 9rem)) - 8px))`, translate: '0 -50%' }}>
+          sight. Where the row starts is the pointer at the lift less how far along the row that was: nothing is read off the page.
+          Under the hand, the pointer a little way into the card where the row was taken hold of: it sat 18px past the
+          pointer (and no further along the row than 40% of it), so it read as something beside the hand, not held. */}
+      <div className="absolute" style={{ top: at ?? '50%', left: from === null ? `${Math.max(0, grab - GRIP_IN)}px` : `max(0px, min(${Math.max(0, grab - GRIP_IN)}px, calc(100vw - ${Math.round(from - grab)}px - min(20rem, calc(100vw - 9rem)) - 8px)))`, translate: '0 -50%' }}>
         <motion.div ref={clear.ref} className="relative w-fit" style={{ x, y, rotate: lean }}>{children}</motion.div>
       </div>
     </div>

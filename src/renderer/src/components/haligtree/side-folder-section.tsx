@@ -197,7 +197,13 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   // One level of folders, carried by the app's one drag: beside each other, into each other, or out onto Writing.
   const level = (rows: Folder[], depth: number): React.JSX.Element => (
     <SortableList key={moves.epoch} items={rows} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => moves.nest(id, target)} nests={moves.nests} nestSays={moves.nestSays} places={moves.places}>{(items) => items.map((one) => (
-      <SortableRow key={one.id} id={one.id} grip={false} glide={`side-folder-${one.id}`}><div className="flex flex-col gap-px">{row(one, depth)}</div></SortableRow>
+      <SortableRow key={one.id} id={one.id} grip={false} glide={`side-folder-${one.id}`}>
+        {/* The folder and what hangs open under it are one place for a carried page (split-drop.tsx `queueAt`): held over
+            any row inside it, it goes into this folder, the folder and its rows lit as one. Over a row in an open folder
+            the whole of Writing lit and the card said "Move to the top of Writing" (the owner, 13 Dec). The deepest open
+            folder round the pointer is the one meant; its own row still answers for itself. */}
+        <div data-folder-group={one.id} data-keep-drop={one.id} data-folder-name={one.name} className="flex flex-col gap-px rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{row(one, depth)}</div>
+      </SortableRow>
     ))}</SortableList>
   )
   const row = (one: Folder, depth: number): React.JSX.Element[] => {
