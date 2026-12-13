@@ -787,7 +787,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
             onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
         ) : unloaded(all) ? null : examples.length ? (
-          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. It waits here until you come back to it. ${LIFECYCLE}`}>
+          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} columns={lookups && density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : everything && (unloaded(tasks) || !shown.length) && !query.trim() ? (unloaded(tasks) ? null : (() => {

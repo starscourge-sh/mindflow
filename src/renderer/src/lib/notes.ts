@@ -216,11 +216,22 @@ export function useOpenNote(note: OpenNote | null): void {
   }, [note?.id, note?.kind, note?.archived, note?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Whether any pane has a note open now: a list's hint is about the list, not the note over it. */
-export function useAnyNoteOpen(): boolean {
-  const [open, setOpen] = useState(() => opened.size > 0)
+// Pages open over a list that are not notes (a task's): ⌘K does not act on them, but the list's hint steps aside for them too.
+let over = 0
+/** Said by a page that opens over a list, for as long as it is open. */
+export function useOpenOver(): void {
   useEffect(() => {
-    const read = (): void => setOpen(opened.size > 0)
+    over += 1
+    window.dispatchEvent(new Event('haligtree:note-open'))
+    return () => void ((over -= 1), window.dispatchEvent(new Event('haligtree:note-open')))
+  }, [])
+}
+
+/** Whether any pane has a note or a task open now: a list's hint is about the list, not the page over it (box-parity, 13 Dec: the Inbox's line under a task's page). */
+export function useAnyNoteOpen(): boolean {
+  const [open, setOpen] = useState(() => opened.size + over > 0)
+  useEffect(() => {
+    const read = (): void => setOpen(opened.size + over > 0)
     read()
     window.addEventListener('haligtree:note-open', read)
     return () => window.removeEventListener('haligtree:note-open', read)

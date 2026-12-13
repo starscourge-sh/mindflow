@@ -193,7 +193,8 @@ export function LogLine({ goal, did }: { goal: string; did: string }): React.JSX
   )
 }
 
-const logsSaid = (n: number): string => (n ? `${plural(n, 'log')}` : 'no logs yet')
+/** Its logs, counted; none says nothing, as the log under it already says so (13 Dec: “no steps” said twice on one page). */
+const logsSaid = (n: number): string => (n ? `${plural(n, 'log')}` : '')
 const HOW: Record<string, string> = { 'made it': 'Made it', missed: 'Missed', 'let go': 'Gave it up' }
 /** Paused: out of every open list, its countdown stopped, under “On ice” until taken off. */
 const onIce = (item: Pick<Item, 'closedHow'>): boolean => item.closedHow === 'on ice'
@@ -221,7 +222,7 @@ export function GoalMark({ item, className = 'size-3.5 shrink-0', style }: { ite
 /** "Jun 2026": when a someday goal went on the list. */
 const monthYear = (at: string): string => new Date(at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 /** A someday goal's logs are its steps: "2 steps logged". */
-const stepsSaid = (n: number): string => (n ? `${plural(n, 'step')} logged` : 'no steps logged yet')
+const stepsSaid = (n: number): string => (n ? `${plural(n, 'step')} logged` : '')
 /** The days-left colour: calm far out, the accent in the last month, strong in the last week. */
 export const warmth = (left: number): string =>
   left > 30 ? 'var(--muted-foreground)' : left > 7 ? ACCENT : 'var(--tt-color-text-red)'
@@ -405,7 +406,7 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     tags: [],
     icon: KIND_ICON[kindOf(item)],
     mark: <GoalMark item={item} />,
-    sub: <span data-iced className="truncate" style={{ color: ICE }}>{settledSaid(item)} · {someday(item) ? stepsSaid(item.clues) : logsSaid(item.clues)}</span>,
+    sub: <span data-iced className="truncate" style={{ color: ICE }}>{[settledSaid(item), someday(item) ? stepsSaid(item.clues) : logsSaid(item.clues)].filter(Boolean).join(' · ')}</span>,
     marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
     ink: ICE,
     private: !!item.private,
@@ -421,7 +422,7 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     tags: [],
     icon: Telescope,
     mark: <GoalMark item={item} />,
-    sub: <span className="truncate">{item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`} · {stepsSaid(item.clues)}</span>,
+    sub: <span className="truncate">{[item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`, stepsSaid(item.clues)].filter(Boolean).join(' · ')}</span>,
     marks: item.private ? <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" /> : null,
     done: item.closedHow === 'made it',
     dim: !!item.closedAt,
@@ -444,7 +445,7 @@ const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: st
     // name, small: its day (pressed, the calendar) and its last log. The days drag sideways to move the day.
     mark,
     sub: item.closedAt
-      ? <span data-goal-mark="dated">{settledSaid(item)} · {logsSaid(item.clues)}</span>
+      ? <span data-goal-mark="dated">{[settledSaid(item), logsSaid(item.clues)].filter(Boolean).join(' · ')}</span>
       : <GoalWhen item={item} today={today} onLog={onLog} />,
     marks: <>
       {!!item.private && <EyeOff className="size-3 shrink-0 text-muted-foreground" aria-label="Private" />}
@@ -953,11 +954,12 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   // The kind, small over the name, with its mark: a goal, a someday goal, on ice, ended.
   const label = <><GoalMark item={item} className="size-3.5 shrink-0" />{iced ? (dateless ? 'Someday goal, on ice' : 'Goal, on ice') : item.closedAt ? (dateless ? (item.closedHow === 'made it' ? 'Someday goal, crossed off' : 'Someday goal, ended') : 'Goal, ended') : dateless ? 'Someday goal' : 'Goal'}</>
   // The date line: the day it is for and when it was set; paused or ended, since when, said first.
-  const meta = dateless
+  const meta = (dateless
     ? [item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`, stepsSaid(logs.length), ...(lastLog ? [`last step ${ago(lastLog)}`] : [])]
     : item.closedAt
       ? [settledSaid(item), `for ${dayMonth(`${target}T12:00`, 'always')}`, logsSaid(logs.length)]
       : [`For ${dayMonth(`${target}T12:00`, 'always')}`, `set ${dayMonth(`${from}T12:00`)}`, ...(lastLog ? [`last log ${ago(lastLog)}`] : [])]
+  ).filter(Boolean)
   return (
     <div data-open={item.id} data-iced={iced || undefined} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
@@ -1023,9 +1025,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             </div>
           )}
           {dateless && !item.closedAt && (
-            // No road and no days: what the life list is for, in one line, by the steps.
+            // No road and no days: the one step its label and its log do not already say (13 Dec: "someday" and "log each
+            // step" were said again here, over a log saying "No steps yet").
             <p data-someday-said className="text-control leading-snug text-foreground">
-              <strong className="font-semibold">On your someday list.</strong> No countdown: log each step you take toward it. When it draws near, “Give it a day” and it counts down under “Goals”.
+              When it draws near, “Give it a day” and it counts down under “Goals”.
             </p>
           )}
           {!dateless && <RoadCard item={lit} from={from} target={target} today={today} picked={picked} onPick={setPicked} steps={steps} />}

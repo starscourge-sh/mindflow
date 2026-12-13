@@ -31,7 +31,6 @@ import { motion } from 'motion/react'
 import { useReading } from '@/lib/reads-in'
 import { EASE, still } from '@/lib/motion'
 import { PileEdges } from './deck-pile'
-import { OnceHint } from './page-hint'
 import { TileCell, TileGrid, useSorting } from './sortable'
 import { quoted } from '../../../../main/clip'
 import { heroAround, heroOpen } from '@/lib/hero'
@@ -193,8 +192,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   // At most POCKETS on show at once, the most due first: a big collection reads better in the List, which the fold offers.
   const shown = (many ? tops.filter((deck) => deck.made || deck.active > 0) : tops).slice(0, POCKETS)
   const folded = tops.filter((deck) => !shown.includes(deck))
-  // The first time a deck has a card due, what "due" means, once, just over the decks and their counts.
-  const dueHint = <OnceHint name="deck-due" when={own.some((deck) => deck.due > 0) || (shelves ?? []).some((shelf) => shelf.due > 0)} />
   // The three ways cards come in, always at the top, whatever is below: as Anki's "Create Deck" and "Import File" are.
   const top = (
     <TabControls>
@@ -227,7 +224,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
         {top}
         <StudyYear compact />
         <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />
-        {dueHint}
         <DeckList own={own} shelves={shelves ?? []} onStudy={onStudy} place={study.place} menu={listMenu} fresh={naming && !('tag' in naming) ? naming : null} renaming={renaming} onNamed={named} />
         {/* Under the decks, never over them: Decks opens on the decks, as Anki's does (1 Nov), what the books hold after. */}
         <BookCoverage />
@@ -265,7 +261,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       {top}
       <StudyYear compact />
       <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />
-      {dueHint}
       {/* Pockets: squarish tiles, 2 to 4 across by width; each studies when clicked, its actions in its ⋯ menu and on right-click. */}
       <div data-deck-grid className={GRID}>
         {fresh}
