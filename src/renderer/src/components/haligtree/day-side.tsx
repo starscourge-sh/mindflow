@@ -14,6 +14,7 @@ import { clock, dayjs, dayKey, plural } from '../../../../main/dates'
 import { TaskInput, keptIn, useKept } from './task-input'
 import { TaskDetail } from './tasks-view'
 import { Kbd, MoreBelow, Tip, refuse, toast, untoast } from './ui'
+import { useOnShow } from './page-swap'
 import { EventDetail } from './calendar-events'
 import { undoLastEvent } from '@/lib/events'
 import { FLOAT } from '@/lib/float'
@@ -68,9 +69,11 @@ export function DaySide({ ask, onClose, onOpen, inline = false, width, grip }: {
   /** Its width, when the page keeps one (the Calendar's, dragged at its edge with `grip`). */
   width?: string
   grip?: React.ReactNode
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   // An event whose change made it another one (one time of a repeating event, cut loose): the panel follows it.
   const [madeEvent, setMadeEvent] = useState<string | null>(null)
+  // Over the whole window it is drawn outside its page (a portal): only while that page is on show (page-swap.tsx).
+  const onShow = useOnShow()
   // The task's or the event's details, scrolling under the close button: their "more below" pill watches it.
   const [detailBox, setDetailBox] = useState<HTMLDivElement | null>(null)
   useEffect(() => setMadeEvent(null), [ask])
@@ -160,7 +163,7 @@ export function DaySide({ ask, onClose, onOpen, inline = false, width, grip }: {
       )}
     </AnimatePresence>
   )
-  return inline ? shell : createPortal(shell, document.body)
+  return inline ? shell : onShow ? createPortal(shell, document.body) : null
 }
 
 /**

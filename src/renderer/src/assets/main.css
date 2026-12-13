@@ -2155,8 +2155,11 @@ html[data-card-focus] [data-cursor] {
 }
 @keyframes mf-fade-end { from { --mf-fade-end: 2rem; } to { --mf-fade-end: 0px; } }
 /* On a menu or panel that closes (Customize sidebar): off as it closes. Radix keeps a closing panel until its
-   animation ends, and a scroll-driven one never does, so the panel stayed open once its list could scroll. */
-.mf-fade-end[data-state='closed'] { animation: none; }
+   animation ends, and a scroll-driven one never does, so the panel stayed open once its list could scroll.
+   Only the closing panel itself: a list that is also a menu's trigger (the sidebar's list, right-clickable through
+   RowMenu) says data-state='closed' for as long as its menu is shut, and lost its fade for good, so the round ↓
+   "More below" stood on a sharp row's words ("Emmy ↓ether"). */
+.mf-fade-end[data-state='closed']:not([data-slot$='-trigger']) { animation: none; }
 /* The sidebar's icon strip: an icon is taller than a line of words, so it fades
    over more, and the one half under the edge never reads as cut in two. */
 .mf-fade-end.mf-fade-tall { animation-name: mf-fade-tall; }

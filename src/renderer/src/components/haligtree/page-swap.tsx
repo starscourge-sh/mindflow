@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useReadsIn } from '@/lib/reads-in'
+import { useReadsIn, useSeen } from '@/lib/reads-in'
 
 /**
  * One page swapped for the next the way Finder and Mail swap them: the new
@@ -79,7 +79,7 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
         // unless it is the page to come's, so nothing counts the other as a page (panes.tsx, lib/hero.ts).
         return (
           <div key={place} ref={keep[place]} className="absolute inset-0 flex min-w-0" style={next || (last && !!old) ? undefined : { display: 'none' }} data-page-held={next ? undefined : ''}>
-            {[last && going && <Held key={going.id} next={false}>{going.node}</Held>, next && <Held key={id} next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held>].filter(Boolean)}
+            {[last && going && <Held key={going.id} next={false} shown={!!old}>{going.node}</Held>, next && <Held key={id} next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held>].filter(Boolean)}
           </div>
         )
       })}
@@ -96,14 +96,22 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
  * came in, it never spoke again, so the page it was leaving for stayed on show under it, two pages at once
  * (Review asked for from another window a moment after a note was opened from it).
  */
-function Held({ next, onSeen, onWaits, children }: { /** The page to come, not the one being left. */ next: boolean; onSeen?: () => void; onWaits?: () => void; children: ReactNode }): React.JSX.Element {
+function Held({ next, shown = true, onSeen, onWaits, children }: {
+  /** The page to come, not the one being left. */
+  next: boolean
+  /** Its place is drawn: false once the page being left is put out of the layout (`display: none`). */
+  shown?: boolean
+  onSeen?: () => void
+  onWaits?: () => void
+  children: ReactNode
+}): React.JSX.Element {
   const { provide, style, counted } = useReadsIn()
   const on = style === undefined
   useLayoutEffect(() => void (on && next && onSeen?.()), [on, next]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => void (counted && !on && next && onWaits?.()), [counted, on, next]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex min-w-0 flex-1" style={style}>
-      <Leaving.Provider value={!next}>{provide(children)}</Leaving.Provider>
+      <Leaving.Provider value={!next}><Drawn.Provider value={shown}>{provide(children)}</Drawn.Provider></Leaving.Provider>
     </div>
   )
 }
@@ -114,3 +122,17 @@ function Held({ next, onSeen, onWaits, children }: { /** The page to come, not t
  */
 const Leaving = createContext(false)
 export const useLeaving = (): boolean => useContext(Leaving)
+
+/**
+ * Whether the page this is on is on show: neither still reading in, nor the page just left, put out of the layout for
+ * the frame or so before it is taken down. What a page draws outside itself (a portal: the Journal's floating "Day
+ * Week Month Year", the day's writing line) is not hidden with it, so it asks this and draws nothing while it is not:
+ * left, the Journal's switch stood over the next note's "A thought for later…" bar, its dark pill torn off above it,
+ * for as long as the page being left took to go (two frames, longer on a busy Mac).
+ */
+const Drawn = createContext(true)
+export const useOnShow = (): boolean => {
+  const drawn = useContext(Drawn)
+  const seen = useSeen()
+  return drawn && seen
+}
