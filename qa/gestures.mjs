@@ -55,6 +55,10 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   else await w.evaluate(() => document.activeElement?.blur?.())
   await w.waitForTimeout(500)
   const clickFocus = (await read(w, root)).focus
+  // A row opened beside the list: a done subtask in it shows its own words, never the struck-through offer "Make it a
+  // task, due …" in their place (13 Dec: the sandbox's "Music cue: one minute before" on Plan the kick).
+  const done = await w.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].filter((row) => row.querySelector('[role=checkbox][aria-checked=true]')).map((row) => ({ offer: !!row.querySelector('[data-subtask-offer]'), words: row.querySelector('input')?.value ?? '' })))
+  if (done.length) check(`${name}: a done subtask shows its own words, offering nothing in their place`, done.every((one) => !one.offer), JSON.stringify(done))
   // The note a click opened may take the keys: a person clicks the list again.
   if (clickFocus === 'editor') await w.evaluate(() => document.activeElement?.blur?.())
   await w.keyboard.press('Meta+a'); await w.waitForTimeout(450)
@@ -63,6 +67,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   const row = []
   row.push(`click:${clickFocus === 'editor' ? 'note took keys' : 'list'}`)
   row.push(`⌘A:${all ? `${all} picked` : 'nothing'}${/selected/.test(s.toast) ? ' +notice' : ''}`)
+  const picks = s.toast
   check(`${name}: ⌘A picks the rows on show and says how many`, all >= Math.min(s.rows.length, 1) && /\d+ selected/.test(s.toast), `${all} picked; notice “${s.toast}”`)
   // Right-click on a picked row.
   await rowAt(w, root, first).click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
@@ -74,6 +79,10 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   row.push(`right-click:${lines.filter((one) => /Bin|Discard|Close|Archive|Resolve/.test(one)).join(' / ') || lines.slice(0, 3).join(' / ')}`)
   check(`${name}: right-click on the picked rows counts them and names the Bin`, lines.some((one) => /^Move \d[\d,]* to the Bin/.test(one) || (all === 1 && /to the Bin/.test(one))), lines.join(' / '))
   check(`${name}: no "Discard" in its menu`, !lines.some((one) => /Discard/.test(one)))
+  // One line per act: four picked pages were offered “Keep 4 in folder…” and “Move 4 to book” twice, and both “Archive 4”
+  // and “Archive 4 notes” (13 Dec).
+  const twice = lines.filter((one, at) => lines.indexOf(one) !== at || (/^Archive\b/.test(one) && lines.findIndex((other) => /^Archive\b/.test(other)) !== at))
+  check(`${name}: no line in its menu twice`, !twice.length, twice.join(' / '))
   await w.keyboard.press('Escape'); await w.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {}); await w.waitForTimeout(250)
   s = await read(w, root)
   check(`${name}: closing the menu keeps the selection`, s.picked > 0, `${s.picked} still picked`)
@@ -108,6 +117,9 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   if (!gone) console.log(`  ${name}: still shown after ⌫: ${first}`)
   row.push(`⌫:${gone ? 'gone' : 'stayed'}${s.toast ? ` “${s.toast.slice(0, 60)}”` : ''}`)
   check(`${name}: ⌫ moves them to the Bin with a notice that says so`, gone && /to the Bin/.test(s.toast) && /Undo/.test(s.toast), s.toast)
+  // The count ⌘A said is the count ⌫ moved (13 Dec, Archive: "850 selected", then "Moved 846 to the Bin").
+  const said = Number((/(\d[\d,]*) selected/.exec(picks) ?? [])[1]?.replace(/,/g, '') ?? NaN), moved = Number((/Moved (\d[\d,]*) to the Bin/.exec(s.toast) ?? [])[1]?.replace(/,/g, '') ?? NaN)
+  if (said && moved) check(`${name}: ⌘A's count is the count ⌫ moved`, said === moved, `${said} selected, ${moved} moved`)
   // Emptied into the Bin is not dealt with: no Inbox zero, a line that says where they went.
   if (emptied && !s.rows.length) {
     await w.waitForTimeout(600)
@@ -131,6 +143,9 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   s = await read(w, root)
   row.push(`Esc:${s.picked ? `kept (${before} before)` : 'cleared'}`)
   check(`${name}: Esc clears the selection`, !s.picked)
+  // The "N selected" notice goes with what it counted: left up, it followed the person to the next page (13 Dec: "163
+  // selected: ⌫ moves them to the Bin" over the Journal, where nothing was picked).
+  check(`${name}: Esc takes the "N selected" notice away with the selection`, !/\d selected/.test(s.toast), s.toast)
   table.push([name, row.join('  ')])
 }
 
@@ -283,6 +298,10 @@ try {
   let s = await readAt(h, page('discarded'))
   if (s.rows.length) {
     await h.locator(`${page('discarded')} [data-row]`).first().click({ position: { x: 30, y: 10 } })
+    await h.waitForTimeout(500)
+    // A row clicked opens beside the list, which narrows: each name keeps the room to be read (13 Dec: "Note F today Resto").
+    const names = await h.evaluate((root) => [...document.querySelectorAll(`${root} [data-row] [data-table-name]`)].map((one) => Math.round(one.getBoundingClientRect().width)), page('discarded'))
+    check('Bin: beside the open one, every name in the list has room to be read', names.length > 0 && names.every((w) => w >= 80), names.join(','))
     await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
     s = await readAt(h, page('discarded'))
     check('Bin: ⌘A picks every row and says how many', s.picked === s.rows.length && /selected/.test(s.toast), `${s.picked} of ${s.rows.length}`)

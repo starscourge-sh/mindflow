@@ -571,6 +571,10 @@ function paintMarks(sheet: HTMLElement, marks: PdfMark[], flash: string | null |
   const layer = sheet.querySelector(".textLayer")
   if (!layer || !marks.length) return
   const box = sheet.getBoundingClientRect()
+  // Measured on screen, where a zoom's or a resize's glide may have the pages scaled for a moment: put back into the
+  // sheet's own pixels, so a mark painted mid-glide still sits on its words once the glide ends (13 Dec: after a zoom,
+  // the bands floated small, above and left of their words).
+  const k = box.width ? sheet.offsetWidth / box.width : 1
   const paint = document.createElement("div")
   paint.className = "pdf-marks"
   const nodes = textNodes(layer)
@@ -605,7 +609,7 @@ function paintMarks(sheet: HTMLElement, marks: PdfMark[], flash: string | null |
       band.className = `pdf-mark${find ? " is-find" : ""}${mark.id === flash ? (find ? " is-current" : " is-flash") : ""}`
       band.dataset.mark = mark.id
       if (mark.color) band.style.setProperty("--mark", markCss(mark.color))
-      Object.assign(band.style, { left: `${rect.left - box.left}px`, top: `${rect.top - box.top}px`, width: `${rect.width}px`, height: `${rect.height}px` })
+      Object.assign(band.style, { left: `${(rect.left - box.left) * k}px`, top: `${(rect.top - box.top) * k}px`, width: `${rect.width * k}px`, height: `${rect.height * k}px` })
       paint.append(band)
       // "Mark for a card" is an underline and a tick in the margin by its first line, never a band of colour.
       if (mark.color === "later") {
@@ -614,7 +618,7 @@ function paintMarks(sheet: HTMLElement, marks: PdfMark[], flash: string | null |
           const tick = document.createElement("div")
           tick.className = "pdf-later-tick"
           tick.dataset.mark = mark.id
-          Object.assign(tick.style, { top: `${rect.top - box.top}px`, height: `${rect.height}px` })
+          Object.assign(tick.style, { top: `${(rect.top - box.top) * k}px`, height: `${rect.height * k}px` })
           paint.append(tick)
         }
       }

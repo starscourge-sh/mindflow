@@ -3446,9 +3446,10 @@ function StartFocus({ taskId, title }: { taskId: string; title: string }): React
         }
       }}
     >
-      {/* The goal and the length each an island, the way Settings groups its rows. */}
-      <Island compact title="Goal">
-        <Input autoFocus aria-label="Goal" value={goal} onChange={(event) => setGoal(event.target.value)} className="h-8 px-2.5 text-control" />
+      {/* What the session is on and the length each an island, the way Settings groups its rows. "Working on", not "Goal":
+          the panel below has the task's own "Goal" (a Goal it is part of), two rows of one name for two things (13 Dec). */}
+      <Island compact title="Working on">
+        <Input autoFocus aria-label="Working on" value={goal} onChange={(event) => setGoal(event.target.value)} className="h-8 px-2.5 text-control" />
       </Island>
       <Island compact title="How long" className="mt-0">
         <Input aria-label="How long" value={length} onChange={(event) => setLength(event.target.value)} placeholder="45 min, 1:30, until 6pm" className={`h-8 px-2.5 text-control ${planned === undefined ? 'text-[var(--tt-color-text-red)]' : ''}`} />
@@ -4006,7 +4007,9 @@ function Step({ item, index, count, length, onTick, onMove, onRemove, onGraduate
         <TaskInput value={words} onChange={setWords} label={`Step: ${item.text}`}
           className={item.done ? 'text-muted-foreground line-through' : ''}
           attrs={{ 'data-subtask': index, 'data-own-press': '', title: item.text }}
-          trail={(read) => <MakeItATask read={read} run={() => onGraduate(words)} />}
+          // Done, it is offered nothing: the offer took the words' room, struck through with them ("Music cue ~~Make it a
+          // task, due Today 2:59~~" where "one minute before" was, 13 Dec).
+          trail={(read) => (item.done ? null : <MakeItATask read={read} run={() => onGraduate(words)} />)}
           onKeyDown={(event) => {
             const field = event.currentTarget
             // ⇧↵ splits it where the caret is: the words after it become the next subtask.

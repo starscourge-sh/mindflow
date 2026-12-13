@@ -2408,8 +2408,8 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     if (kind) return groupLines
     return [
       ...groupLines,
-      // One row's own menu (gemMenu) already has “Keep in folder…” and its “Copy link”: these are for several picked.
-      n > 1 && { label: `Keep ${num(n)} in folder…`, keys: '⇧⌘M', run: () => gatherNew(these) },
+      // The row's menu (gemMenu) has “Keep in folder…”, “Archive” and “Move to book”, for one or for several, said with
+      // the count: not again here (13 Dec, four picked pages offered each of them twice).
       kept.length > 0 && {
         label: kept.length === 1 ? `Take out of ${keptName}` : 'Take out of their folders',
         hint: tier === 'article' ? 'Stays in Writing' : 'Stays in Gems',
@@ -2424,9 +2424,6 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
         label: `Copy ${num(n)} links`,
         run: () => void noteGroupsApi.links(these).then((links) => (links.length ? copy(links.join('\n'), `Copied ${links.length === 1 ? 'one link' : `${num(links.length)} links`}`) : refuse(n > 1 ? 'No web links in these notes' : 'No web link in this note')))
       },
-      n > 1 && moveToBookItem(these.map((id) => ({ table: 'nuggets' as const, id })), these.map((id) => ({ type: tier === 'question' ? 'question' : tier === 'article' ? 'article' : 'nugget', id }))),
-      n > 1 && 'separator',
-      n > 1 && { label: `Archive ${num(n)} notes`, hint: 'Kept, out of sight', run: () => (done(), void archive('nuggets', these, true)) }
     ]
   }
   // Between rows, a list with parts (or of another kind) takes one move only: a row among the rows of its own part.
