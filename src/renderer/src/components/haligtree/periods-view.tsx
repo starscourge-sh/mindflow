@@ -669,7 +669,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
                     {now && <span aria-hidden className="size-1.5 shrink-0 self-center rounded-full bg-[var(--tt-brand-color-400)]" />}
                   </span>
                   <span className="min-w-0">
-                    <span className={`block text-body text-pretty ${page?.season ? 'text-foreground' : 'text-muted-foreground'}`}>{page?.season || (now ? 'Not named yet: open it to name it' : 'Not named')}</span>
+                    <span className={`block text-body text-pretty ${page?.season ? 'text-foreground' : 'text-muted-foreground'}`}>{/* An unnamed month past says nothing: eleven rows of "Not named" read as a wall (13 Dec sheets); the line over
+                        the list says how one gets a name, and the month you are in says it once. */}
+                      {page?.season || (now ? 'Not named yet: open it to name it' : '')}</span>
                     {page?.focus && <span className="mt-0.5 block truncate text-xs text-muted-foreground">Focus: {page.focus}</span>}
                   </span>
                 </button>

@@ -413,7 +413,8 @@ What you keep, rather than what you read, is what returns: ${link(petrichor, 'Pe
   const oxygenator = await task('Draft the oxygenator repair plan next week !!')
   // Lengths planned on tasks that already have a date, so the month's Wrapped has planned against did to show.
   await call('task:save', tablets, { estimate: 60 })
-  await call('task:save', wall, { estimate: 150 })
+  // Ten minutes, as its name says: 150 read "~2 h 30 min" on a ten-minute task (13 Dec sheets).
+  await call('task:save', wall, { estimate: 10 })
   await call('task:save', losAlamos, { estimate: 180 })
   // One already done this morning, struck through on Today's page.
   const potatoes = await task('Water the potatoes today 8am #mars')

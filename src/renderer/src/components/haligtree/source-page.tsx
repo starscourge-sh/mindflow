@@ -406,7 +406,8 @@ function PersonHead({ page, name, close = false }: { page: SourcePage | null; na
             </>}
           </p>
           )}
-          {!page?.character && !isMe(name) && <ContactLine name={name} />}
+          {/* Not for someone whose death is written down: Mary Shelley (1797 to 1851) was offered "Link a contact" (13 Dec sheets). */}
+          {!page?.character && !isMe(name) && !page?.died && <ContactLine name={name} />}
         </div>
       </div>
     </header>

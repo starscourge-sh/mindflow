@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { shift, spring } from '@/lib/motion'
 import { call, useLive } from '@/lib/haligtree'
 import { toast } from './ui'
-import { dayjs, num, plural } from '../../../../main/dates'
+import { dayjs, num } from '../../../../main/dates'
 import { OLDER_CAPTURES } from '../../../../main/name'
 
 type Run = { at: string; moved: number; still: number; days: number }
@@ -45,8 +45,10 @@ export function TagsMovedLine(): React.JSX.Element | null {
     })
   return (
     <OwnLine seenKey="tags-moved:seen" at={run.at} onUndo={undo} mark="data-tags-moved"
-      lead={`#tags moved out of the names of ${plural(run.count, 'note')},`}
-      rest={`so a name says only what it is. ${run.count === 1 ? 'It keeps them' : 'Each keeps them'}, on its last line.`} />
+      // Said in the order it happened, short: "#tags moved out of the names of 66 notes, so a name says only what it is.
+      // Each keeps them, on its last line." was hard to read, its Undo lost at the end (13 Dec sheets).
+      lead={`Tags moved from ${run.count === 1 ? "a note's name" : `${num(run.count)} notes' names`}`}
+      rest={`to ${run.count === 1 ? 'its' : 'each one\'s'} last line.`} />
   )
 }
 
