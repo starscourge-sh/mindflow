@@ -2683,6 +2683,16 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   &[data-line-numbers] pre > code {
     flex: 1 0 auto;
   }
+
+  // Wrapped: long lines break inside the box, nothing scrolls sideways; a numbered line keeps its one number.
+  &[data-wrap-lines] pre {
+    overflow-x: hidden;
+    white-space: pre-wrap;
+  }
+  &[data-wrap-lines][data-line-numbers] pre > code {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 .tiptap-code-lines {

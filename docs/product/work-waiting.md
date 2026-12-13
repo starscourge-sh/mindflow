@@ -7,6 +7,28 @@ work) · **needs your OK** · **on ice**.
 
 ## 13 Dec (the owner's words)
 
+- "yiw then putting cursor over another word then viw -> p does not work in vim mode?": visual p and P added. **done** 13 Dec (line-vim FAIL then PASS)
+- "padding and margin of the line seems to change if its a raw line versus a bullet ... they are both just lines?", then "No gap" for every line. **done** 13 Dec (editor-walk FAIL [41,41,31,39])
+- Code block: "what if i want line breaking ?", then "make it one of the tool bar tolable options when it applies": a "Wrap lines" button in the block's header, shown while a line runs past the edge. **working**
+- "when a line overflows horizontally, the code snippet loses padding": the caret scrolled the code flush to the edge. **working**
+- "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
+- Long run 13 Dec, faults read on its pictures (part 1, 29 sheets), **to fix**:
+  - The Undo notice lands on the capture bar, cutting "A thought for later..." to "A though", then jumps onto the picture.
+  - Settings at 110%: the floating "New" sits on "+ New book".
+  - Vim's chip stacks with the notice on the picture.
+  - Drawings in the dimmed look show as a plain brown box.
+  - Home's checklist "five-stop tour" against the tour's "1 of 6".
+  - Header "478 words" against Details "485 words typed".
+  - Reader card "A hundred notes 1 of 100" in a book of 4 notes.
+  - Palette result "Everything together" with "Untitled Everything together" under it.
+  - The title bar keeps the note's name while Settings is open.
+  - Quiet room cuts the title to "Ever..." with room left; says "under a minute" against Details' "About 3 min".
+  - Instrument Serif headings: "The end" and "Lists" smaller than body text.
+  - "subject :" with nothing after it in "Subject and date".
+  - The closed contents rail: a bare hooked line with a lone digit, no label.
+  - Code block: the code sits low with an empty band above it.
+  - Dark look: Recent rows much fainter than the rest, and repeat Writing's notes.
+  - One Settings search result leaves "Settings on this page" alone mid-page; "DAY 7" tab shows while the note's top is on screen.
 - "includingn the digest is also good because it is rife with visual bugs": every digest page walked, light and dark, wide and narrow, fixed. **queued** (G5)
 - Hal AI week drafts: "i do want the ali drafts in digest. we can have a switch to turn it off in the settings ... digests should trigger a macos notification so i know its ready even if i was not on the app"; also the Calendar's week line. **done** 13 Dec (f6c1da947, d537f7180)
 - Week page: Hal AI's draft shown twice after keep, @andrew missing Andrew Ng, five cards all "yesterday", banner overflow with a long summary. **done** 13 Dec (1df180d82)

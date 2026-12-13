@@ -367,6 +367,34 @@ try {
   }, sel)
   check('a long code block, scrolled: one thing on the right edge says where you are (the rail or the scroll bar, never both), and the code block does not scroll up and down on its own', edge.scrolled > 0 && edge.bars.length + edge.rails === 1 && edge.preOwnScroll === false, JSON.stringify(edge))
   await shot('long-code')
+
+  // The owner, 13 Dec: "when a line overflows horizontally, the code snippet loses padding", and "what if i want line
+  // breaking ? ... make it one of the tool bar tolable options when it applies". Typed as a person would: "/" Code, a
+  // long comment, the caret to its end and back.
+  await fresh('A snippet.')
+  await slash('code')
+  await type('// This example shows the difference between declaring an empty map using with and without make, at length')
+  await h.keyboard.press('End'); await wait(200)
+  const pad = async () => h.evaluate((sel) => {
+    const pre = document.querySelector(`${sel} .tiptap-code-block pre`)
+    const caret = window.getSelection().getRangeAt(0).getBoundingClientRect()
+    const box = pre.getBoundingClientRect()
+    return { left: Math.round(caret.left - box.left), right: Math.round(box.right - caret.right), wraps: !!document.querySelector(`${sel} .tiptap-code-block [data-code-wrap]`) }
+  }, sel)
+  const atEnd = await pad()
+  await h.keyboard.press('Home'); await wait(200)
+  const atStart = await pad()
+  check('a long code line: with the caret at its end or back at its start, the code keeps its padding from the box\'s edge', atEnd.right >= 12 && atStart.left >= 12, JSON.stringify({ atEnd, atStart }))
+  await h.hover(`${sel} .tiptap-code-block pre`); await wait(400)
+  const button = h.locator(`${sel} .tiptap-code-block [data-code-wrap]`)
+  const offered = await button.isVisible().catch(() => false)
+  if (offered) await button.click()
+  await wait(300)
+  const wrapped = await h.evaluate((sel) => {
+    const pre = document.querySelector(`${sel} .tiptap-code-block pre`)
+    return { sideways: pre.scrollWidth > pre.clientWidth + 1, tall: Math.round(pre.querySelector('code').getBoundingClientRect().height) }
+  }, sel)
+  check('a long code line offers "Wrap lines" in the block\'s header, and one click breaks it inside the box with nothing left to scroll sideways', offered && !wrapped.sideways, JSON.stringify({ offered, ...wrapped }))
   check('no page errors', !c.errors.some((one) => /PAGEERROR/.test(one)), c.errors.join(' / ').slice(0, 400))
 } finally {
   await c.close()

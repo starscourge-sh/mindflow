@@ -101,6 +101,12 @@ export const BlockColor = Extension.create({
             parseHTML: (element: HTMLElement) => element.hasAttribute("data-line-numbers"),
             renderHTML: (attrs: Record<string, unknown>) => (attrs.lineNumbers ? { "data-line-numbers": "" } : {}),
           },
+          // Long lines wrapped inside the box instead of scrolled sideways (the owner, 13 Dec: "what if i want line breaking").
+          wrapLines: {
+            default: false,
+            parseHTML: (element: HTMLElement) => element.hasAttribute("data-wrap-lines"),
+            renderHTML: (attrs: Record<string, unknown>) => (attrs.wrapLines ? { "data-wrap-lines": "" } : {}),
+          },
         },
       },
     ]

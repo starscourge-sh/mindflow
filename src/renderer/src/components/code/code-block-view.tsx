@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Minimize2 } from "lucide-react"
+import { Minimize2, WrapText } from "lucide-react"
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react"
 
 // --- Icons ---
@@ -202,12 +202,16 @@ function plainError(message: string): string {
  * The picker is the block's own menu: under the languages, its line numbers
  * and its file name.
  */
-export function CodeControls({ language, code, setLanguage, lineNumbers, setLineNumbers, named, nameFile, view, setView }: {
+export function CodeControls({ language, code, setLanguage, lineNumbers, setLineNumbers, wrap, canWrap, setWrap, named, nameFile, view, setView }: {
   language: string
   code: string
   setLanguage: (value: string | null) => void
   lineNumbers: boolean
   setLineNumbers: (on: boolean) => void
+  /** Long lines wrapped in the box; the button shows only while a line runs past the edge or it is on. */
+  wrap: boolean
+  canWrap: boolean
+  setWrap: (on: boolean) => void
   named: boolean
   nameFile: () => void
   /** Its words are JSON: shown as a tree or as the words (json-tree.tsx); null when they are not JSON. */
@@ -294,6 +298,13 @@ export function CodeControls({ language, code, setLanguage, lineNumbers, setLine
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {canWrap && (
+        <Tip label={wrap ? "Keep lines whole" : "Wrap lines"}>
+          <Button type="button" variant="ghost" showTooltip={false} data-code-wrap data-active-state={wrap ? "on" : "off"} aria-label={wrap ? "Keep lines whole" : "Wrap lines"} aria-pressed={wrap} onClick={() => (chime("tap"), setWrap(!wrap))}>
+            <WrapText className="tiptap-button-icon" />
+          </Button>
+        </Tip>
+      )}
       <span className="mf-code-rule" aria-hidden />
       <Button
         type="button"

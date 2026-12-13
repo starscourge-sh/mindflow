@@ -156,6 +156,20 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
   }
   numberLines()
 
+  // Wrapped, long lines break inside the box; the "Wrap lines" button shows in the header only while it applies: a
+  // line runs past the box's edge, or the block is wrapped already (so it can be turned back off).
+  let overflows = false
+  const wrapLines = (): void => {
+    const on = !!node.attrs.wrapLines
+    wrapper.toggleAttribute("data-wrap-lines", on)
+    code.style.whiteSpace = on ? "pre-wrap" : "pre"
+    const now = !on && pre.scrollWidth > pre.clientWidth + 1
+    if (now !== overflows) (overflows = now, drawn.redraw())
+  }
+  // First run at the observer's first news, after the controls below exist and before the block is painted.
+  const measure = new ResizeObserver(() => wrapLines())
+  measure.observe(pre)
+
   // JSON words open as a tree, the top level open and the rest folded, so a long paste takes a few lines; "Code" in
   // the header shows the words to edit, remembered on the block (jsonView). Words that stop being JSON lose the
   // switch and stay words; JSON again, the switch comes back on Code. The caret come into the words some other way
@@ -293,6 +307,9 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
     setLanguage,
     lineNumbers: !!node.attrs.lineNumbers,
     setLineNumbers: (on: boolean) => setAttrs({ lineNumbers: on }),
+    wrap: !!node.attrs.wrapLines,
+    canWrap: overflows || !!node.attrs.wrapLines,
+    setWrap: (on: boolean) => setAttrs({ wrapLines: on }),
     named: !!fileName(),
     nameFile: startNaming,
     view: view(),
@@ -319,6 +336,7 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
         show()
         paint()
         numberLines()
+        wrapLines()
         if (!naming) showName()
         drawn.redraw()
       }
@@ -333,6 +351,7 @@ export function codeBlockNodeView(props: NodeViewRendererProps): NodeView {
       return !contentDOM.contains(mutation.target)
     },
     destroy: () => {
+      measure.disconnect()
       drawn.destroy()
       hear(false)
       const gone = root
