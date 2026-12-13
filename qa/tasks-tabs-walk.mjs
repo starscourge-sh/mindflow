@@ -118,6 +118,87 @@ try {
   const level = (await s.v('tasks')).find((t) => t.id === second)?.priority
   check('a subtask given High from its menu stays open under its task, inside the three\'s paper', level === 2 && high.expanded === 'true' && high.under === parent.id && high.inBand, JSON.stringify({ level, ...high }))
 
+  // One subtask, one look (the owner, 13 Dec: "inconsistencies buddy"): an everyday user with a task whose subtask has
+  // a priority, a length and focus time spent opens the task's page beside the list. The page's row has the list's
+  // parts in the list's order: the High ring, the length chip right after the name, the time spent under it; the list
+  // says the plan once (the chip, never "of 30 min" too); the done subtask is struck on both; right-clicked, both
+  // rows give the one task menu; and "Subtasks" stands right under the description, not a third of a page below it.
+  const oxy = (await s.v('tasks')).find((t) => t.title.startsWith('Draft the oxygenator'))
+  await s.v('task:save', oxy.id, { stepOf: parent.id, estimate: 30 })
+  await s.v('task:save', parent.id, { rollovers: 6 })
+  await h.waitForTimeout(900)
+  const rowOf = (where) => h.evaluate(([where, id, title]) => {
+    const row = where === 'list' ? document.querySelector(`[data-task-row][data-id="${id}"]`) : [...document.querySelectorAll('[data-open] [data-subtask-row]')].find((one) => one.querySelector('input')?.value.startsWith(title))
+    if (!row) return null
+    const tick = row.querySelector('[data-task-tick]')
+    const name = where === 'list' ? row.querySelector('[data-title]') : row.querySelector('input')
+    const chip = row.querySelector('[data-length-chip]')
+    const spent = row.querySelector('[data-task-spent]')
+    return {
+      priority: tick?.getAttribute('data-priority') ?? null, ring: tick && getComputedStyle(tick).borderTopColor,
+      gap: name && chip ? Math.round(chip.getBoundingClientRect().left - name.getBoundingClientRect().right) : null,
+      spent: spent?.textContent.trim() ?? null, meta: row.querySelector('[data-task-meta]')?.textContent.trim() ?? null
+    }
+  }, [where, oxy.id, 'Draft the oxygenator'])
+  const inList = await rowOf('list')
+  await h.locator(`[data-task-row][data-id="${parent.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
+  const onPage = await rowOf('page')
+  check('a subtask on its task\'s page has its row\'s parts: the High ring in the same colour, the length chip right after its name, its time spent under it',
+    !!inList && !!onPage && onPage.priority === '2' && onPage.ring === inList.ring && onPage.gap !== null && onPage.gap < 24 && !!onPage.spent && onPage.spent === inList.spent, JSON.stringify({ inList, onPage }))
+  check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/of 30 min/.test(inList.spent), JSON.stringify(inList))
+  const struck = await h.evaluate(() => {
+    const done = document.querySelector('[data-open] [data-subtask-done]')?.parentElement?.querySelector('[data-mirror]')
+    return done ? getComputedStyle(done).textDecorationLine : null
+  })
+  check('…a done subtask on the page is struck through, as in the list', struck === 'line-through', String(struck))
+  const room = await h.evaluate(() => {
+    const words = document.querySelector('[data-open] [data-editor-kind="description"] .ProseMirror')?.getBoundingClientRect()
+    const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))?.getBoundingClientRect()
+    return words && head ? Math.round(head.top - words.bottom) : null
+  })
+  check('…"Subtasks" stands right under the description, not a third of a page below it', room !== null && room < 60, String(room))
+  const menuOf = async (target) => {
+    await target.click({ button: 'right' }); await h.waitForTimeout(450)
+    const rows = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim().split(/\s(?=[⌥⌘⇧⌫])/)[0]))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    return rows
+  }
+  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row] input[value^="Draft the oxygenator"]').first())).filter((one) => !/^Move (up|down)/.test(one))
+  const listMenu = await menuOf(h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first())
+  const same = (a, b) => a.length > 6 && a.every((one) => b.includes(one)) && b.filter((one) => !/^Open/.test(one)).every((one) => a.includes(one))
+  check('…right-clicked, the subtask gives the same menu on its task\'s page as in the list, "Move to the Bin" in both, never "Delete"', same(pageMenu, listMenu) && pageMenu.some((one) => one.startsWith('Move to the Bin')) && !pageMenu.includes('Delete'), JSON.stringify({ pageMenu, listMenu }))
+  // Ticking one of its subtasks takes nothing from the task's own row: its "Carried 6×" stays (the owner, 13 Dec: it
+  // vanished at 1/6).
+  await h.locator(`[data-task-row][data-id="${oxy.id}"] [data-task-tick]`).first().click(); await h.waitForTimeout(1200)
+  const carriedNow = await h.locator(`[data-task-row][data-id="${parent.id}"] [data-carried]`).first().getAttribute('data-carried').catch(() => null)
+  check('…and ticking a subtask leaves its task\'s "Carried 6×" on its row', carriedNow === '6', String(carriedNow))
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+
+  // A name the book knows, lit pink in a subtask (the owner, 13 Dec, "yes" to a tip): pointed at, the tip says what it
+  // is; "Not a name" there turns the tint off.
+  await s.v('task:light', parent.id, 'Reread Jane Austen'); await h.waitForTimeout(1200)
+  const tint = await h.evaluate(() => { const r = document.querySelector('[data-open] [data-subtask-row] mark[data-name-tint]')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })
+  if (tint) (await h.mouse.move(tint.x - 30, tint.y), await h.mouse.move(tint.x, tint.y, { steps: 4 }), await h.waitForTimeout(500))
+  const tipSaid = await h.locator('[data-name-tip]').first().textContent().catch(() => null)
+  if (tipSaid) (await h.locator('[data-name-not]').first().click(), await h.waitForTimeout(700))
+  const stillLit = await h.locator('[data-open] [data-subtask-row] mark[data-name-tint]').count()
+  check('a known name lit in a subtask says what it is when pointed at, and "Not a name" turns the tint off', !!tint && /Jane Austen, a person in your book/.test(tipSaid ?? '') && stillLit === 0, JSON.stringify({ tint, tipSaid, stillLit }))
+  // Its time, on the subtask's own page (the owner, 13 Dec, "Focus so far": "looks like just text vomit"): the time once,
+  // large; the 30 min planned and the time over it as one bar; no line saying the time again, no "ran its full length".
+  await h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first().click(); await h.waitForTimeout(1500)
+  const focusCard = await h.evaluate(() => {
+    const card = document.querySelector('[data-task-focus]')
+    if (!card) return null
+    const big = card.querySelector('.text-2xl')?.textContent.trim() ?? ''
+    const text = card.innerText.replace(/\s+/g, ' ')
+    return { big, times: big ? text.split(big).length - 1 : 0, bar: !!card.querySelector('[data-plan-bar][data-over] [data-plan-over]'), full: /full length/.test(text), text: text.slice(0, 160) }
+  })
+  check('a task\'s "Focus so far" says its time once, its plan and the time over it as one bar, and never "ran its full length"', !!focusCard && focusCard.times === 1 && focusCard.bar && !focusCard.full, JSON.stringify(focusCard))
+  {
+    const shut = h.locator('[data-close-beside]').first()
+    if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))
+  }
+
   // A first-timer writes straight into an empty place of the three (the owner, 12 Dec: "i should be able to add a task
   // into the top list directly"): two of the three chosen, a click on the third's empty slot, the words, ↵, and it is
   // the third, set for today.
@@ -197,6 +278,10 @@ try {
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)
   const ink = await h.evaluate(() => { const meta = document.querySelector('[data-set-aside] [data-task-meta] span'); const quiet = document.createElement('span'); quiet.className = 'text-muted-foreground'; document.body.append(quiet); const want = getComputedStyle(quiet).color; quiet.remove(); return { got: meta && getComputedStyle(meta).color, want } })
   check('a task on hold shows its dates in quiet ink', !!ink.got && ink.got === ink.want, JSON.stringify(ink))
+  // Its heading says plainly what holding means and where to drag (the owner, 13 Dec: "Not counted until dragged up" was
+  // vague: what is not counted, dragged up where).
+  const holdSaid = (await h.locator('[data-on-hold]').first().textContent())?.replace(/\s+/g, ' ') ?? ''
+  check('"Maybe" says what it means: left out of the count, dragged above its line to count again', /count/.test(holdSaid) && /above this line/.test(holdSaid) && !/dragged up/.test(holdSaid), holdSaid)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(400)
   // An everyday user with Vim on opens a task on Today and pushes the wheel over its page, both ways (the owner, 12 Dec:
   // "if i scroll up on the page, the content snaps up"): its first push gave the task's words column the room kept for

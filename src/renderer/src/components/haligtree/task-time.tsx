@@ -159,15 +159,22 @@ export const spentSaid = (task: Pick<Task, 'estimate' | 'status'> & { recurrence
 export const spentCounts = (sessions: number): string =>
   `${sessions === 1 ? 'In 1 focus session' : `Across ${num(sessions)} focus sessions`}, pauses left out. A session ended early counts for the time it ran; an abandoned one does not.`
 
-/** The time spent on a task, the last thing in its row's small line. Nothing before the first whole minute. */
-export function TaskSpent({ task, time, className = '' }: { task: Pick<Task, 'id' | 'estimate' | 'status'> & { recurrence?: string | null }; time: TaskTime; className?: string }): React.JSX.Element | null {
+/**
+ * The time spent on a task, the last thing in its row's small line. Nothing before the first whole minute. On a row
+ * that wears its length chip (`plan={false}`) the plan is said there, once: here only the time, and how far past the
+ * plan once it is (the owner, 13 Dec: "~30 min" and "of 30 min" on one row).
+ */
+export function TaskSpent({ task, time, className = '', plan = true }: { task: Pick<Task, 'id' | 'estimate' | 'status'> & { recurrence?: string | null }; time: TaskTime; className?: string; plan?: boolean }): React.JSX.Element | null {
   const spent = time.of(task.id)
   if (!spent) return null
+  const over = !plan && !task.recurrence && !!task.estimate && spent.minutes > task.estimate ? spent.minutes - task.estimate : 0
+  const said = plan || task.recurrence ? spentSaid(task, spent.minutes) : over ? `${hoursSaid(spent.minutes)}, ${hoursSaid(over)} over` : hoursSaid(spent.minutes)
   return (
-    <Tip label={spentCounts(spent.sessions)}>
-      <span data-task-spent={spent.minutes} className={`flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums ${className}`}>
+    <Tip label={plan || !task.estimate ? spentCounts(spent.sessions) : `${spentSaid(task, spent.minutes)} planned. ${spentCounts(spent.sessions)}`}>
+      <span data-task-spent={spent.minutes} data-over={over || undefined} className={`flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums ${className}`}
+        style={over ? { color: 'var(--tt-color-text-orange)' } : undefined}>
         {/* The hourglass Stats heads “How long each task took” with: the clock in this line already says “Due by”. */}
-        <Hourglass className="size-3" />{spentSaid(task, spent.minutes)}
+        <Hourglass className="size-3" />{said}
       </span>
     </Tip>
   )

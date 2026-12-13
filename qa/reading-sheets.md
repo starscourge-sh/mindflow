@@ -50,7 +50,7 @@ Beyond the six, every frame is also held to the app's standing rules (AGENTS.md,
 
 The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
 frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
-on screen, grey loading bars, the same row twice in a list, a clickable thing without the hand). Each line names its
+on screen, grey loading bars, the same row twice in a list, a clickable thing without the hand, and of kind 16 the same amount twice in one card, panel or row, or a panel holding over 45 words of running text). Each line names its
 first frame. They are leads: look at that frame, judge it, and report or dismiss each with a reason.
 
 Each finding: the kind, what a person sees in plain words, the sheet and frame, and whether it is new. Nothing is

@@ -921,7 +921,9 @@ export const giveLength = (task: Task, minutes: number | null): void => {
  * picked one with one notice and one ⌘Z (late-tasks.tsx `forMany`). What only makes sense for one (a focus session,
  * Repeat, How long it takes, a subtask, Share) is left out for several, and the rest say how many ("Mark 6 done").
  */
-export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo, frog, now, thought, closed, step, moreMoves = [], after = () => undefined, elsewhere = [] }: {
+export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo, frog, now, thought, closed, step, moreMoves = [], after = () => undefined, elsewhere = [], order = [] }: {
+  /** Where its place among others is its own (a subtask on its task's page): Move up and down, in an island of their own. */
+  order?: RowItem[]
   /** With several picked: lets them go once something is done to them. */
   after?: () => void
   /** With several picked: the list's own lines for them in "Elsewhere" (a project's Group). */
@@ -1063,6 +1065,7 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
     { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), one && goalMenuItem(task), { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, one && { label: 'Share', items: share }, ...elsewhere] },
+    ...(order.length ? [{ island: 'Order', rows: order }] : []),
     ...leaving
   ]
 }
@@ -2656,7 +2659,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                       {/* Short enough for a list beside a note (about 330px); under the heading, whole, where even that is too long. */}
-                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one up' : 'Not counted until dragged up'}</SideHint>
+                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one above this line to bring it back' : 'Left out of this list’s count · drag one above this line to count it again'}</SideHint>
                     </button>
                   </h2>
                   </RowMenu>
@@ -2740,7 +2743,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         )}
                         <span aria-hidden data-nest-preview className="pointer-events-none absolute shrink-0 right-2 bottom-0 left-[36px] hidden h-0.5 rounded-full bg-(--tt-brand-color-400) before:absolute before:-top-[3px] before:-left-2 before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background in-data-[nest-hot]:block" />
                         {/* Tasks' own row (TaskLine), the one the Journal's "Today's tasks" and the Calendar's lists draw too. */}
-                        <TaskLine under={nested.has(task.id)} task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time} project={!!project}
+                        <TaskLine under={nested.has(task.id)} task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time}
+                          // A subtask under its task says its project only where it differs from its task's (the owner, 13 Dec: "dev" on every one of six under a "dev" task).
+                          project={!!project || (nested.has(task.id) && every.find((one) => one.id === task.stepOf)?.projectId === task.projectId)}
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
@@ -2981,7 +2986,6 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const faded = !!sought && !hit ? 'opacity-45 transition-opacity duration-200' : 'transition-opacity duration-200'
   // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
   const touched = !done && running(task) && touchedDays(task).includes(dayKey())
-  const said = more || !light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || name.tags.length > 0 || (!project && task.projectId))
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
@@ -3019,7 +3023,32 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskLength task={task} />
           </span>
-          {/* Its small line folds open and shut (a link or a day taken off), never vanishing at once under the pointer. */}
+          <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} />
+        </RowBox>
+        {children}
+      </div>
+    </>
+  )
+}
+
+/**
+ * A task's small line under its name: when, its priority, what waits, its link, its time and its project. One line,
+ * drawn the same on its row in every list and under its task on the task's page (the owner, 13 Dec: "inconsistencies
+ * buddy", a subtask bare on the page that said its priority and time in the list). A light subtask says nothing here.
+ */
+export function TaskSmallLine({ task, time, project = false, more = false, extra, compact = false }: {
+  task: Task
+  time: TaskTime
+  /** No project said: on a project's own page, or a subtask in its task's project. */
+  project?: boolean
+  more?: boolean
+  extra?: React.ReactNode
+  compact?: boolean
+}): React.JSX.Element {
+  const done = task.status === 'done'
+  const tags = taskName(task.title).tags
+  const said = more || !task.light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || tags.length > 0 || (!project && task.projectId))
+  return (
           <AnimatePresence initial={false}>
             {said && (
               <motion.span key="meta" data-task-meta className={`flex w-full items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground flex-wrap ${compact ? CARD_META : ''}`}
@@ -3045,21 +3074,18 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
                     <span data-task-through className="flex items-center gap-1"><Globe className="size-3" />{throughOf(task.sitesThrough).map(siteName).join(', ')} let through</span>
                   </Tip>
                 )}
-                {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. */}
-                <TaskSpent task={task} time={time} />
+                {/* The time spent on it so far: it wraps to a line of its own before it pushes anything. Its length chip
+                    beside the name says the plan, so here only the time and how far past it (the owner, 13 Dec). */}
+                <TaskSpent task={task} time={time} plan={false} />
                 {/* Its tags in the small line, a tag mark and the name in the tag's colour, as Todoist shows them
                     (the user, 25 Nov), so the title keeps its room. */}
-                <Tags tags={name.tags} mark alone />
+                <Tags tags={tags} mark alone />
                 {/* Which project it is in, quiet at the right, on every list that mixes projects (as Todoist's
                     "# Home"); never on a project's own page, where every row would say the same. */}
                 {!project && <RowProject id={task.projectId} />}
               </motion.span>
             )}
           </AnimatePresence>
-        </RowBox>
-        {children}
-      </div>
-    </>
   )
 }
 
@@ -3733,6 +3759,9 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   const kids = useMemo(() => every.filter((one) => one.stepOf === task.id && one.status !== 'dropped')
     .sort((a, b) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12) || a.createdAt.localeCompare(b.createdAt)), [every, task.id])
   const items = useMemo(() => kids.map((one): Subtask => ({ text: one.title, done: one.status === 'done' })), [kids])
+  const time = useTaskTime()
+  const now = useTaskNow()
+  const newKept = useKept()
   const [draft, setDraft] = useState('')
   // Where the new row stands: after the row ↵ was pressed in, or at the end (null).
   const [at, setAt] = useState<number | null>(null)
@@ -3812,6 +3841,8 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
       <TaskInput
         value={draft}
         onChange={setDraft}
+        // ⌫ just after a lit name or date keeps it as plain words, as in the add box.
+        kept={newKept}
         label="A new subtask"
         placeholder={kids.length ? 'Add another' : 'Add a subtask'}
         trail={(read) => <MakeItATask read={read} run={() => graduate(draft, null)} />}
@@ -3899,6 +3930,10 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                 {index === place && at !== null && newRow}
                 <SortableRow id={kid.id} glide={`subtask:${task.id}:${kid.id}`} grip>
                   <Step item={item} index={index} count={rows.length}
+                    // Under its name, the small line its row in the list wears (TaskSmallLine): its priority, its time, its project where it differs.
+                    meta={<TaskSmallLine task={kid} time={time} project={kid.projectId === task.projectId} />}
+                    priority={kid.priority}
+                    menuOf={(order) => taskMenu(kid, { open: onOpen && (() => onOpen('task', kid.id)), complete: () => tick(index), now, order })}
                     onTick={() => tick(index)}
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
@@ -3968,45 +4003,67 @@ const dueSaid = (read: ReadTask | null): string =>
   !read ? '' : read.due ? `due ${short(read.due, read.allDay)}` : read.deadline ? `due by ${short(read.deadline, !read.deadlineTimed)}` : ''
 
 /** One subtask: its tick, its words written straight into (their dates lit as a task's name lights them), its menu. */
-function Step({ item, index, count, length, onTick, onMove, onRemove, onGraduate, onWords, onSplit, onNext, onEmptied }: {
+function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMove, onRemove, onGraduate, onWords, onSplit, onNext, onEmptied }: {
   item: Subtask; index: number; count: number
-  /** Its length pill, as its row in the list wears it (TaskLength). */
+  /** Its length pill, right after its words, as its row in the list wears it (TaskLength). */
   length?: React.ReactNode
+  /** Its small line under its words, as its row in the list has it (TaskSmallLine). */
+  meta?: React.ReactNode
+  /** Its circle ringed in its priority's colour, as in the list. */
+  priority?: number | null
+  /** Its right-click menu: the task menu, with these lines for its place among its siblings. */
+  menuOf: (order: RowItem[]) => RowItem[]
   onTick: () => void; onMove: (to: number, follow: boolean) => void; onRemove: () => void; onGraduate: (words: string) => void
   onWords: (words: string) => void; onSplit: (head: string, tail: string) => void; onNext: () => void; onEmptied: () => void
 }): React.JSX.Element {
   const [words, setWords] = useState(item.text)
+  // ⌫ just after a lit name or date keeps it as plain words, as in the add box (it was missing here: a subtask kept every tint).
+  const kept = useKept()
   useEffect(() => setWords(item.text), [item.text])
-  // Read as its menu opens: when its words say it is for.
-  const menu = (): RowItem[] => {
-    const due = dueSaid(words.trim() ? readTask(words) : null)
-    return [
-      { label: 'Make it a task', hint: `A task of its own${due ? `, ${due}` : ''}, made from this one`, run: () => onGraduate(words) },
-      'separator',
-      { label: 'Move up', keys: '⌥↑', run: () => onMove(index - 1, false), can: () => index > 0 },
-      { label: 'Move down', keys: '⌥↓', run: () => onMove(index + 1, false), can: () => index < count - 1 },
-      { label: 'Delete', danger: true, run: onRemove }
-    ]
-  }
+  // The menu its row in the list has (taskMenu), the same words for the same acts, and its order here (the owner, 13 Dec:
+  // a bare four-line menu with "Delete" on the page, the whole task menu in the list).
+  const menu = (): RowItem[] => menuOf([
+    { label: 'Move up', keys: '⌥↑', run: () => onMove(index - 1, false), can: () => index > 0 },
+    { label: 'Move down', keys: '⌥↓', run: () => onMove(index + 1, false), can: () => index < count - 1 }
+  ])
   return (
     <RowMenu writes items={menu}>
       <div role="listitem" data-subtask-row={index} className={`group ${STEP_ROW}`}>
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={item.done}
-          aria-label={item.text}
-          onClick={onTick}
-          className={`${STEP_TICK} cursor-pointer`}
-          // Done, filled green as a task's circle in Today's list is: a step reads as a small task.
-          style={{ background: item.done ? 'var(--tt-color-text-green)' : undefined, borderColor: item.done ? 'var(--tt-color-text-green)' : undefined }}
-        >
-          {item.done && <Check className="size-3 mf-on-accent" />}
-        </button>
+        {/* Level with its words' line, however tall its small line makes the row. */}
+        <span className="flex h-9 shrink-0 items-center self-start">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={item.done}
+            aria-label={item.text}
+            onClick={onTick}
+            data-task-tick
+            data-priority={(!item.done && priority) || undefined}
+            className={`${STEP_TICK} cursor-pointer`}
+            // Done, filled green as a task's circle in Today's list is: a step reads as a small task. Open, ringed in its
+            // priority's colour, as its row in the list is (the owner, 13 Dec: bare grey rings here, orange there).
+            style={item.done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(priority)}
+          >
+            {item.done && <Check className="size-3 mf-on-accent" />}
+          </button>
+        </span>
+        {/* Its words, then its length chip right after them, then its small line under: the parts and order of its row in
+            the list (TaskLine). A press in the room past the words writes at their end. */}
+        <div className="flex min-w-0 flex-1 cursor-text flex-col pb-1.5 [&:not(:has([data-task-meta]))]:pb-0"
+          onMouseDown={(event) => {
+            if ((event.target as HTMLElement).closest('input, button, [role="button"], [data-task-meta]')) return
+            const field = event.currentTarget.querySelector<HTMLInputElement>('[data-subtask]')
+            if (!field) return
+            event.preventDefault()
+            field.focus()
+            field.setSelectionRange(field.value.length, field.value.length)
+          }}>
+        <span className="flex min-h-9 min-w-0 items-center gap-2">
         {/* Its words written straight into, as a new line in Today's list is; ⌥↑ ⌥↓ move it. A press here writes, never carries. */}
-        <TaskInput value={words} onChange={setWords} label={`Step: ${item.text}`}
-          className={item.done ? 'text-muted-foreground line-through' : ''}
-          attrs={{ 'data-subtask': index, 'data-own-press': '', title: item.text }}
+        <TaskInput fits value={words} onChange={setWords} kept={kept} label={`Step: ${item.text}`}
+          // Struck as its row in the list is: the words are drawn by the mirror under the field, which a line-through on the row never reached (the owner, 13 Dec: plain grey here, struck there).
+          className={item.done ? 'text-muted-foreground [&_[data-mirror]]:line-through [&_[data-mirror]]:decoration-foreground/40' : ''}
+          attrs={{ 'data-subtask': index, 'data-subtask-done': item.done ? '' : undefined, 'data-own-press': '', title: item.text }}
           // Done, it is offered nothing: the offer took the words' room, struck through with them ("Music cue ~~Make it a
           // task, due Today 2:59~~" where "one minute before" was, 13 Dec).
           trail={(read) => (item.done ? null : <MakeItATask read={read} run={() => onGraduate(words)} />)}
@@ -4039,8 +4096,11 @@ function Step({ item, index, count, length, onTick, onMove, onRemove, onGraduate
             onWords(kept)
           }} />
         {length}
-        <Tip label="Remove">
-          <button type="button" aria-label={`Remove ${quoted(item.text, 80)}`} onClick={onRemove} className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground">
+        </span>
+        {meta}
+        </div>
+        <Tip label="Move to the Bin">
+          <button type="button" aria-label={`Move ${quoted(item.text, 80)} to the Bin`} onClick={onRemove} className="mt-2 cursor-pointer self-start rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground">
             <X className="size-3.5" />
           </button>
         </Tip>

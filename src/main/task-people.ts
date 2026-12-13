@@ -88,6 +88,8 @@ export function namesInTask(text: string, known: Known[], skip: { from: number; 
   }
   const at = (from: number): number => words.findIndex((one) => one.from === from)
   for (const one of keyed) {
+    // Said to be no name here (“Not a name” on its tint, task-input.tsx): never lit again.
+    if (off.has(personKey(one.name))) continue
     const wanted = personKey(one.name)
     // The full name, and for a person the first name alone where only one person has it.
     const firsts = one.field === 'attribution' && wanted.includes(' ') && keyed.filter((other) => other.field === 'attribution' && personKey(other.name).split(' ')[0] === wanted.split(' ')[0]).length === 1 ? [wanted.split(' ')[0]] : []

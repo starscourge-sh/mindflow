@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 
-import { call, unloaded, useLive, haligtree, when, whenInLine } from '@/lib/haligtree'
+import { call, unloaded, useLive, haligtree, when } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { streaks, type FocusStats, type Outcome, type TaskFocus } from '../../../../main/focus-numbers'
@@ -41,7 +41,8 @@ const INK_LOW = `color-mix(in oklab, var(--foreground) ${TONES[2] * 100}%, trans
 /** What is not data (a day with none): faint. */
 const INK_NONE = 'color-mix(in oklab, var(--foreground) 10%, transparent)'
 const TINT: Record<Outcome, string> = { finished: INK, early: INK_MID, abandoned: INK_LOW }
-const SAID: Record<Outcome, string> = { finished: 'ran its full length', early: 'ended early', abandoned: 'abandoned' }
+// “Finished”, never “ran its full length”: said beside a task's time 34 min past its plan, it read as a contradiction (the owner, 13 Dec).
+const SAID: Record<Outcome, string> = { finished: 'finished', early: 'ended early', abandoned: 'abandoned' }
 
 /**
  * A row of bars, bottom-aligned, each with its own tip; an empty one keeps a
@@ -100,6 +101,37 @@ function Ends({ counts, className }: { counts: Record<Outcome, number>; classNam
 }
 
 /**
+ * A task's time against its plan, as one bar: the planned part, and past its end the time over in a stronger colour
+ * (orange, as its row's time turns once it is over), each part named under it once. Short of the plan, the time fills
+ * the plan's track and the rest is said as left.
+ */
+function PlanBar({ minutes, estimate }: { minutes: number; estimate: number }): React.JSX.Element {
+  const over = minutes > estimate
+  const whole = Math.max(minutes, estimate)
+  const plan = (estimate / whole) * 100
+  const done = (Math.min(minutes, estimate) / whole) * 100
+  const orange = 'var(--tt-color-text-orange)'
+  return (
+    <div data-plan-bar data-over={over || undefined} className="space-y-1 pt-1">
+      <div className="flex h-2 overflow-hidden rounded-full" style={{ background: INK_NONE }}>
+        <div data-mark="" className="h-full" style={{ width: `${done}%`, background: over ? INK_MID : INK }} />
+        {over && <div data-mark="" data-plan-over className="h-full" style={{ width: `${100 - plan}%`, background: orange }} />}
+      </div>
+      <div className="flex gap-2 text-xs tabular-nums">
+        {over ? (
+          <>
+            <span className="min-w-fit shrink text-right text-muted-foreground" style={{ width: `${plan}%` }}>{timeSaid(estimate)} planned</span>
+            <span className="ml-auto shrink-0 font-medium" style={{ color: orange }}>{timeSaid(minutes - estimate)} over</span>
+          </>
+        ) : (
+          <span className="ml-auto text-muted-foreground">{minutes === estimate ? `Right on the ${timeSaid(estimate)} planned` : `${timeSaid(estimate - minutes)} left of ${timeSaid(estimate)}`}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
  * On a task's panel, under Sessions: what its sessions came to. Nothing until
  * the first one ends; the first says so plainly; from the second, the bars.
  */
@@ -116,21 +148,16 @@ export function TaskFocusNumbers({ taskId, estimate }: { taskId: string; estimat
   return (
     <Island compact title="Focus so far">
       <div data-task-focus className="space-y-2 px-2 py-2">
+        {/* The time once, large, with its count of sessions; the plan as a bar under it, not a sentence saying the time
+            again; the first session's day in one line (the owner, 13 Dec: "looks like just text vomit"). From the second
+            session on, the bars simply appear. */}
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums"><Rolling text={!minutes && sessions ? 'Under a minute' : timeSaid(minutes)} /></span>
-          <span className="whitespace-nowrap text-control text-muted-foreground">{sessions ? `in ${plural(sessions, 'session', 'sessions')}` : 'kept so far'}</span>
+          <span className="whitespace-nowrap text-control text-muted-foreground">{sessions ? plural(sessions, 'session', 'sessions') : 'kept so far'}</span>
         </p>
-        {/* What it was meant to take, beside what the sessions took: said plainly, on its own line. */}
-        {!!estimate && (
-          <p data-vs-estimate className="text-[0.9375rem] leading-snug font-medium text-foreground">
-            {timeSaid(minutes)} of ~{timeSaid(estimate)} planned
-            {minutes > estimate ? `, ${timeSaid(minutes - estimate)} over` : minutes < estimate ? `, ${timeSaid(estimate - minutes)} to go` : ', right on it'}
-          </p>
-        )}
+        {!!estimate && <PlanBar minutes={minutes} estimate={estimate} />}
         {first ? (
-          <p className="text-control leading-snug text-foreground">
-            <strong className="font-semibold">Your first session on this task</strong> {SAID[focus.recent[0].outcome]}, {whenInLine(focus.lastAt!, false)}. From the next one, each session shows here as a bar, so you can see how they compare.
-          </p>
+          <p data-focus-last className="text-control leading-snug text-foreground">{when(focus.lastAt!, false)}</p>
         ) : (
           <>
             <Bars

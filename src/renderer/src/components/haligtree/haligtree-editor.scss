@@ -6122,3 +6122,19 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   border-color: transparent;
   .haligtree-editor-content { background: none; }
 }
+
+// A task's description is as tall as its words and a line more, its Subtasks right under it: filling the page's column
+// left a third of the page empty between "Add a description…" and "Subtasks" (the owner, 13 Dec).
+.haligtree-editor-wrapper[data-editor-kind='description'] {
+  height: auto;
+  flex: none;
+
+  > .haligtree-editor-content {
+    height: auto;
+  }
+
+  .tiptap.ProseMirror.haligtree-editor {
+    flex: none;
+    padding-bottom: 1lh;
+  }
+}
