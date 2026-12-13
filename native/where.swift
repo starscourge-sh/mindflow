@@ -4,7 +4,7 @@
 //   where            asks macOS for location only if it has never been asked, then says the place and ends
 // Each run prints one line:
 //   {"status":"not-determined|denied|restricted|granted"}
-//   {"place":"Cape Town, South Africa"}
+//   {"place":"Cape Town, South Africa","lat":-33.92,"lon":18.42}   (the spot to two places, about a kilometre)
 //   {"error":{"code":"...","message":"..."}}
 import CoreLocation
 import Foundation
@@ -59,7 +59,10 @@ final class Finder: NSObject, CLLocationManagerDelegate {
       let town = mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea
       let name = [town, mark.country].compactMap { $0 }.joined(separator: ", ")
       if name.isEmpty { fail("none", "The Mac could not name the place") }
-      say(["place": name])
+      // The spot only to two places (about a kilometre), so the exact one never leaves this program: main asks MET
+      // Norway the town's weather with it, and only while "Fill in the weather" is on.
+      let rough = { (degrees: Double) in (degrees * 100).rounded() / 100 }
+      say(["place": name, "lat": rough(here.coordinate.latitude), "lon": rough(here.coordinate.longitude)])
       exit(0)
     }
   }

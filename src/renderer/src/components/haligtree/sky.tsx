@@ -1,15 +1,17 @@
+import { useEffect } from 'react'
 import { MapPin, X } from 'lucide-react'
 
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { SKIES, SKY_WORD, type DaySky as Kept, type Sky } from '../../../../main/sky'
 import { Tip } from './ui'
+import { dayOf } from '@/lib/notes'
 
 /**
  * The weather a Journal day kept, drawn: sun, cloud, rain, storm and snow in one hand (the owner, 8 Dec: "small drawn
  * weather icon"). Drawn here, not taken from an icon set, so a Calendar day's corner, the page under a day's words and the
- * digest all show the same five. Where the weather comes from is main/day-sky.ts: your own pick, else the first a capture
- * kept that day. The place under it (item 63) is the town the page was first written in, only if turned on in Settings.
+ * digest all show the same five. Where the weather comes from is main/day-sky.ts: your own pick, else today's from MET
+ * Norway (credited where it is said), else the first a capture kept that day. The place under it (item 63) is the town the page was first written in, only if turned on in Settings.
  */
 
 export { SKIES, SKY_WORD }
@@ -63,6 +65,8 @@ export function SkyMark({ sky, size = 14, ink = SKY_INK[sky], className = '' }: 
  */
 export function DaySky({ day, className = '' }: { day: string; className?: string }): React.JSX.Element | null {
   const read = useLive(() => call<{ sky: Kept | null; place: string | null }>('sky:day', day), { sky: null, place: null } as { sky: Kept | null; place: string | null }, [day])
+  // Today's page on screen: main fills in its weather from MET Norway if it may and has none (and decides how often).
+  useEffect(() => { if (day === dayOf()) void call('sky:fill') }, [day])
   // Drawn whole once read, never as "Not said" and then again.
   if (unloaded(read)) return null
   const { sky: kept, place } = read
@@ -75,7 +79,7 @@ export function DaySky({ day, className = '' }: { day: string; className?: strin
           {SKIES.map((sky) => {
             const on = kept?.sky === sky
             return (
-              <Tip key={sky} label={on && kept?.own ? `Yours: ${SKY_WORD[sky]}. Click to take it back` : on ? `A capture kept it ${SKY_WORD[sky]}. Click to set it yourself` : `Set it yourself: ${SKY_WORD[sky]}`}>
+              <Tip key={sky} label={on && kept?.own ? `Yours: ${SKY_WORD[sky]}. Click to take it back` : on && kept?.met ? `Weather data from MET Norway: ${SKY_WORD[sky]}. Click to set it yourself` : on ? `A capture kept it ${SKY_WORD[sky]}. Click to set it yourself` : `Set it yourself: ${SKY_WORD[sky]}`}>
                 <button type="button" role="radio" aria-checked={on} aria-label={SKY_WORD[sky]} data-sky-step={sky}
                   onClick={() => set(on && kept?.own ? null : sky)}
                   className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-[transform,opacity] duration-150 active:scale-90">
@@ -86,8 +90,9 @@ export function DaySky({ day, className = '' }: { day: string; className?: strin
           })}
         </div>
         <p data-sky-word className="text-body text-(--mf-muted-strong) italic">
-          {kept ? `${SKY_WORD[kept.sky]}${kept.own ? '' : kept.said ? `, kept with a capture: ${kept.said}` : ''}` : 'Not said'}
+          {kept ? `${SKY_WORD[kept.sky]}${kept.own || kept.met ? '' : kept.said ? `, kept with a capture: ${kept.said}` : ''}` : 'Not said'}
         </p>
+        {kept?.met && !kept.own && <p data-sky-credit className="text-meta text-muted-foreground">Weather data from MET Norway</p>}
       </div>
       {place && (
         <div data-day-place className="mt-1.5 flex items-center gap-1.5 text-body text-(--mf-muted-strong)">

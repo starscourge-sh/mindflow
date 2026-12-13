@@ -1480,9 +1480,18 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.homeTimeGone === true} onCheckedChange={(homeTimeGone) => set({ homeTimeGone })} aria-label="Show the time gone in the Journal" />
           </Setting>
           <MoodSetting on={settings.dayMood !== false} set={set} />
-          <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and goes nowhere; the ✕ beside it on a day forgets it. Only on a Mac." keywords="place location town where journal map day one">
+          <Setting title="Where you wrote it" note="Each Journal entry keeps the town it was written in, from this Mac's own location." more="Off to start. Turning it on, macOS asks once whether Haligtree may use your location. The town is kept in your book and its name goes nowhere; the ✕ beside it on a day forgets it. With “Fill in the weather” on, the town's rough spot (to about a kilometre) is sent to MET Norway to ask its weather, and nothing else. Only on a Mac." keywords="place location town where journal map day one">
             <Switch data-journal-place checked={settings.journalPlace === true} onCheckedChange={(journalPlace) => (set({ journalPlace }), journalPlace && void call('place:ask'))} aria-label="Where you wrote it" />
           </Setting>
+          {/* Mac only: the weather is asked for this Mac's own location (native/where.swift), which only a Mac has. */}
+          {isMac() && (
+            <Setting title="Fill in the weather" note="Today's page fills in its own weather. Weather data from MET Norway."
+              more="Asked a few times a day at most, for today only, with your town's rough spot (to about a kilometre); nothing else is sent. A weather you pick yourself on a day always wins and is never changed."
+              off={settings.journalPlace !== true && <Needs what="Where you wrote it" turnOn={() => (set({ journalPlace: true }), void call('place:ask'))} />}
+              keywords="weather forecast sun rain cloud snow storm met norway journal day automatic">
+              <Switch data-journal-weather checked={settings.journalWeather !== false} onCheckedChange={(journalWeather) => (set({ journalWeather }), journalWeather && void call('sky:fill'))} aria-label="Fill in the weather" />
+            </Setting>
+          )}
           <Setting title="What your journal shows about you" note="The digest notices what you keep returning to, what you wrote about against what you did, and this time last year." more="Counted on this Mac from your own journal and tasks, and shown with the lines it came from. No model writes it, no label is put on you, and it is never offered to outside tools." keywords="insights patterns about you returning themes digest journal tasks last year">
             <Switch data-about-you checked={settings.aboutYou !== false} onCheckedChange={(aboutYou) => set({ aboutYou })} aria-label="What your journal shows about you" />
           </Setting>

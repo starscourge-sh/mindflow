@@ -12,10 +12,19 @@
 //
 //   npx electron-vite build --outDir out-focus
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-focus/main/index.js HALIGTREE_QA_AWAY=1 SHOT=<dir> node qa/focus-wave.mjs
-import { mkdirSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
+
+// MET Norway's answer stood in (main/day-sky.ts reads it only under test; nothing is sent): light rain showers this hour.
+const fakeSky = mkdtempSync(join(tmpdir(), 'haligtree-qa-sky-'))
+process.env.HALIGTREE_QA_WEATHER = join(fakeSky, 'forecast.json')
+writeFileSync(process.env.HALIGTREE_QA_WEATHER, JSON.stringify({ type: 'Feature', properties: { meta: { units: {} }, timeseries: [{ time: new Date().toISOString(), data: {
+  instant: { details: { air_temperature: 9.1 } }, next_1_hours: { summary: { symbol_code: 'lightrainshowers_day' } }, next_6_hours: { summary: { symbol_code: 'cloudy' } } } }] } }))
+process.on('exit', () => rmSync(fakeSky, { recursive: true, force: true }))
 
 // A notch stood in, so the notch's ways and the rounded glow can be seen on any Mac.
 process.env.HALIGTREE_QA_NOTCH = '1'
@@ -175,6 +184,26 @@ try {
     .filter(Boolean).map((at) => ({ left: Math.round(at.left), top: Math.round(at.top), bottom: Math.round(at.bottom) })))
   const gapUnder = boxes.length > 1 ? Math.min(...boxes.slice(1).map((at, i) => at.top - boxes[i].bottom)) : 0
   check('25: Weather, Sessions and On this day stand on one left edge, at least 32px apart (each box’s heading between)', boxes.length >= 2 && new Set(boxes.map((at) => at.left)).size === 1 && gapUnder >= 32, JSON.stringify(boxes))
+
+  // --- Weather filled in by itself (the owner, 13 Dec: "why cant the app find it out on its own?"): today's page asks
+  // MET Norway (here the fake answer, light rain showers) and says where it came from; the person's own pick then wins,
+  // is not undone by another ask, and taking it back shows MET Norway's again.
+  const sky = async () => h.evaluate(() => ({ sky: document.querySelector('[data-day-sky]')?.getAttribute('data-day-sky'), credit: document.querySelector('[data-sky-credit]')?.textContent ?? '' }))
+  const today = new Date().toLocaleDateString('en-CA')
+  let read = await sky()
+  for (let i = 0; i < 20 && read.sky !== 'rain'; i++) (await wait(150), (read = await sky()))
+  check('weather: today’s page fills in rainy by itself, credited “Weather data from MET Norway”', read.sky === 'rain' && read.credit === 'Weather data from MET Norway', JSON.stringify(read))
+  await h.click('[data-day-sky] [data-sky-step="sun"]')
+  await h.waitForTimeout(600)
+  await v('sky:fill')
+  await h.waitForTimeout(400)
+  read = await sky()
+  const mine = (await v('sky:day', today))?.sky
+  check('weather: a sky picked by hand wins over MET Norway’s, and another ask leaves it', read.sky === 'sun' && !read.credit && mine?.own === true, JSON.stringify({ read, mine }))
+  await h.click('[data-day-sky] [data-sky-step="sun"]')
+  await h.waitForTimeout(600)
+  read = await sky()
+  check('weather: taking your pick back shows MET Norway’s again', read.sky === 'rain' && !!read.credit, JSON.stringify(read))
   await h.click(`${line} button`)
   await h.waitForTimeout(300)
   await h.fill('[data-day-session-name]', 'Draft the conference talk')
