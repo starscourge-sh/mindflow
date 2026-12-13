@@ -4114,6 +4114,11 @@ html:not([data-light]) {
    notices are in ([data-toast-lane]) and never on the root: a value the root hands down is handed to every box in
    the window, and each is worked out again when it changes (143 ms with a long note still on the page). */
 :root[data-writer-shown]:not([data-in-room]) [data-toast-lane] { --toast-bottom: var(--mf-writer-toast, 3.75rem); }
+/* A notice standing over the thought bar (ui.tsx, useClearSpot): the bar fades away under it and back as it goes, so its
+   words are never cut at the notice's edge ("A though", 13 Dec, the long run). Never while it is being typed in. */
+.mf-composer { transition: opacity 200ms var(--mf-ease); }
+:root[data-notice-on-bar] .mf-composer:not(:focus-within) { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .mf-composer { transition: none; } }
 :root[data-writer-shown]:not([data-in-room]) [data-day-write] [data-word-aim] { display: none; }
 /* With the aim's bar gone, so is the room kept over the words for it: the caption sits the same small gap over the first line, aim or not. */
 :root[data-writer-shown]:not([data-in-room]) [data-day-write] .haligtree-editor-wrapper:has(> .mf-aim) > .haligtree-editor-content { padding-top: 0; }

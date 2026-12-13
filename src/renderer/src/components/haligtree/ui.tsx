@@ -1724,10 +1724,19 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
   const [placed, setPlaced] = useState<0 | 1 | 2>(0)
   // When the notice came back out from under a menu (-1 while it is under one, 0 once it is fully back).
   const held = useRef(0)
+  // Whether it stands over the thought bar. Once there it stays while it is up and nothing but the foot bar is in its
+  // way: decided again each check, it stood over the bar, then moved up off it a beat later once the lines above changed
+  // (13 Dec, the long run). While it stands there the bar fades away under it (main.css, data-notice-on-bar), so the bar's
+  // words are never cut to "A though" at the notice's edge, and fades back as the notice goes.
+  const onBar = useRef(false)
   useEffect(() => {
+    const bar = (here: boolean): void => {
+      onBar.current = here
+      document.documentElement.toggleAttribute('data-notice-on-bar', here)
+    }
     // Gone: it leaves from where it stood (put back at once, a leaving one glided down over the hint line as it faded),
     // and the next is placed afresh.
-    if (!on) return void setPlaced(0)
+    if (!on) return void (setPlaced(0), bar(false))
     const check = (): void => {
       const { innerWidth: width, innerHeight: height } = window
       const boxes: DOMRect[] = []
@@ -1738,6 +1747,8 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // a second later, so a notice may stand over them, never over the person's words or rows instead (the lead, 13 Dec:
       // stepped over the thought bar, "Archived: only in Archive now" lay on a note's "Write the essay" line).
       const foot: DOMRect[] = []
+      // The thought bar among them, which fades away while a notice stands over it.
+      const footBar: DOMRect[] = []
       // Wrapped's book covers the whole window: what lies under it (a composer, a hint line) is out of sight, not stepped round.
       const book = document.querySelector('[data-wrap-story]')
       for (const one of document.querySelectorAll<HTMLElement>(PANELS)) {
@@ -1770,6 +1781,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
         } else {
           boxes.push(at)
           if (one.matches('[data-float-switch]') || (one.matches('[data-composer]') && !one.contains(document.activeElement))) foot.push(at)
+          if (one.matches('[data-composer]') && !one.contains(document.activeElement)) footBar.push(at)
         }
       }
       // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
@@ -1823,9 +1835,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
         return false
       }
       // Stepped off its usual place only round the foot bar, onto words: it stands over the foot bar instead.
-      const overFoot = foot.length > 0 && stepped !== null && stepped !== usual && usual >= 8
-        && hit.every((at) => foot.includes(at) || apart(usual, at, AIR)) && wordsAt(stepped) && !wordsAt(usual)
+      const footOnly = foot.length > 0 && usual >= 8 && hit.every((at) => foot.includes(at) || apart(usual, at, AIR))
+      const overFoot = footOnly && stepped !== null && stepped !== usual && (onBar.current || (wordsAt(stepped) && !wordsAt(usual)))
       const best = overFoot ? usual : stepped
+      bar(overFoot && footBar.some((at) => !apart(usual, at, 0)))
       // With no free place at all it stays in its one place at the foot: never at the window's top, where it lay over the
       // tab bar's names and ✕ while the Feed and a focus session's overrun said theirs at the foot (13 Dec gate).
       const clear: React.CSSProperties | undefined = best === null || best === usual ? undefined : { bottom: best }
@@ -1865,7 +1878,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // before that menu has begun to close.
     let off = afterPaint(() => (off = afterPaint(check)))
     const timer = setInterval(() => (off(), (off = afterPaint(check))), 150)
-    return () => (off(), clearInterval(timer))
+    return () => (off(), clearInterval(timer), bar(false))
   }, [on])
   const style: React.CSSProperties | undefined = !on ? spot : !placed ? { ...spot, visibility: 'hidden', transition: 'none' } : placed === 1 ? { ...spot, transition: 'none' } : spot
   return { spot, style }

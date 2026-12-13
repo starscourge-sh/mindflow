@@ -168,8 +168,17 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
           const top = document.elementsFromPoint(x, y).find((one) => !toast.contains(one) && !one.contains(toast))
           if (top && [...top.childNodes].some((one) => one.nodeType === 3 && one.textContent.trim())) hits.add(top.textContent.trim().slice(0, 30))
         }
+        // Over the thought bar, the bar is out of sight under it: shown, its words were cut at the notice's edge to
+        // "A though" (13 Dec, the long run).
+        for (const bar of document.querySelectorAll('[data-composer]')) {
+          const r = bar.getBoundingClientRect()
+          const meets = Math.min(r.right, at.right) - Math.max(r.left, at.left) > 2 && Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > 2
+          if (meets && bar.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(bar).opacity) > 0.05) hits.add(`the thought bar shows under it, its words cut at the notice's edge`)
+        }
         return [...hits]
       })
+  /** Where the notice stands now, to the pixel. */
+  const noticeAt = () => h.evaluate(() => { const r = [...document.querySelectorAll('[data-toast]')].find((one) => one.getBoundingClientRect().width)?.getBoundingClientRect(); return r ? `${Math.round(r.left)},${Math.round(r.top)}` : 'none' })
   const openMore = async () => { await h.locator(MORE).last().click(); await h.locator('[role="menu"][data-state="open"]').first().waitFor({ timeout: 4000 }); await frame() }
   const menuRows = () => h.evaluate(() => [...document.querySelectorAll('[role="menu"][data-state="open"] [data-menu-line], [role="menu"][data-state="open"] [role^="menuitem"]')]
     .map((one) => one.getAttribute('data-menu-line') ?? one.textContent.trim()).filter(Boolean))
@@ -451,7 +460,12 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
         if (name === 'Archive') {
           await wait(600)
           const onWords = await noticeOnWords()
-          check('“Archive” from "…": its notice stands clear of the note\'s own lines, over the thought bar if it must', onWords.length === 0, JSON.stringify(onWords))
+          // And it stays where it came up: it stood over the thought bar, then moved up off it on its own (13 Dec, the long run).
+          const was = await noticeAt()
+          await wait(1200)
+          const now = await noticeAt()
+          if (now !== 'none' && now !== was) onWords.push(`it moved on its own from ${was} to ${now}`)
+          check('“Archive” from "…": its notice stands clear of the note\'s own lines, over the thought bar if it must, the bar out of sight under it, and stays put', onWords.length === 0, JSON.stringify(onWords))
         }
       }
       await keptAll('the "…" menu')
