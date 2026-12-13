@@ -7,6 +7,12 @@ work) · **needs your OK** · **on ice**.
 
 ## 13 Dec (the owner's words)
 
+- Digest: "wtf" (grey slab beside the stamp, contents cut off at the right), handwriting "on every line at the same time", "remove the starry animated react bits background", the hours chart "ive never quite understand this graph", "show a label from now on" on each background, music "should tapper in and out longer". **done** 13 Dec (805983807 and after; digests probe in batch 8)
+- "the pill remained but started gittering in its position" while scrolling: the notice holds still while the page scrolls. **done** 13 Dec (16dfd0e78)
+- Day page: Weather, Sessions and On this day on three edges, Sessions pressed under Weather ("remember the whole point of the visual checks"). **done** 13 Dec (focus-wave step)
+- Weather: "why cant the app find it out on its own?" Waiting on the owner: the weather service was cut 11 Dec (no licence for a sold app); Apple's WeatherKit needs a paid Apple Developer team and a signed build.
+- Week page "was now indicating it was loading ... what on the week page would take that long". **open** (helper)
+- Year page: "i like the view of the months at the top there but feeeling like that bottom is mostly unjustified duplication: maybe we could consolidate". **open** (helper)
 - "yiw then putting cursor over another word then viw -> p does not work in vim mode?": visual p and P added. **done** 13 Dec (line-vim FAIL then PASS)
 - "padding and margin of the line seems to change if its a raw line versus a bullet ... they are both just lines?", then "No gap" for every line. **done** 13 Dec (editor-walk FAIL [41,41,31,39])
 - Code block: "what if i want line breaking ?", then "make it one of the tool bar tolable options when it applies": a "Wrap lines" button in the block's header, shown while a line runs past the edge. **done** 13 Dec (editor-walk)
