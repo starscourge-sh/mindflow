@@ -2404,7 +2404,10 @@ function Surface({
     let gone = false
     let told: string | null = null
     const tell = (): void => {
-      let line = gone ? editor.state.doc.firstChild?.textContent.trim() || null : null
+      // A note not on show at all (its tab behind Settings or another page, kept laid out out of sight) has no line out
+      // of sight to name: its first line "not drawn" read as scrolled away, and the bar said "Everything together"
+      // over the Settings tab (13 Dec, the long run).
+      let line = gone && editor.view.dom.getClientRects().length ? editor.state.doc.firstChild?.textContent.trim() || null : null
       if (line === told) return
       // Asked again before the words change: the watcher can miss the line
       // coming back (a long note is drawn off the page and put back).
@@ -2440,9 +2443,14 @@ function Surface({
     }
     check()
     editor.on("transaction", check)
+    // Put out of sight and back (its tab left for another page, then taken again): told again either way, as the
+    // first line's watcher sees no change when the line was already scrolled away.
+    const shown = new ResizeObserver(() => tell())
+    shown.observe(editor.view.dom)
     return () => {
       editor.off("transaction", check)
       watch.disconnect()
+      shown.disconnect()
     }
   }, [editor, !onTitleOut]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => titleOut.current?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps

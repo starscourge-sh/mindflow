@@ -396,7 +396,10 @@ export function Furniture({ on, place }: { on: boolean; /** The note's kept plac
       const style = getComputedStyle(words)
       const page = Math.round((words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * PAGE_RATIO)
       const tall = words.getBoundingClientRect().height
-      const top = box.getBoundingClientRect().top
+      // The box is the note's own scroller, and the tabs stand in it, scrolling with the words: measured from its top
+      // as seen, a look turned on scrolled down to "Day 7" laid that tab where Day 7 then stood, so it showed beside
+      // "Birds" at the top of the note (13 Dec, the long run). From the top of what it scrolls instead.
+      const top = box.getBoundingClientRect().top + box.clientTop - box.scrollTop
       const heads = [...words.querySelectorAll<HTMLElement>(':scope > h1, :scope > h2')].filter((head, at) => !(at === 0 && head === words.firstElementChild))
       // The fore-edge is the words' own right edge, just past their last letters: the pane's far right is where the
       // page's contents rail and its scroller's edge sit, and a tab there was under them and could not be clicked.

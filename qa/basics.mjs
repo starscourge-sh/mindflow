@@ -257,6 +257,21 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     return fresh
   }
 
+  /**
+   * The notice and Vim's chip, where they stand now: the notice never over the thought bar (it cut "A thought for
+   * later…" to "A though"), Vim's chip never on a picture (13 Dec, the long run: notice, then chip, then a painting).
+   */
+  const floatsClear = () => h.evaluate(() => {
+    const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? r : null }
+    const meet = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2
+    const bars = [...document.querySelectorAll('[data-composer]')].map(seen).filter(Boolean)
+    const pictures = [...document.querySelectorAll('[data-open] .tiptap img')].map(seen).filter(Boolean)
+    const hits = []
+    for (const one of document.querySelectorAll('[data-toast]')) { const r = seen(one); if (r && bars.some((b) => meet(r, b))) hits.push(`notice "${one.textContent.trim().slice(0, 30)}" over the thought bar`) }
+    for (const one of document.querySelectorAll('[data-open] .tiptap-word-count[data-clear]')) { const r = seen(one); if (r && pictures.some((p) => meet(r, p))) hits.push(`Vim chip "${one.textContent.trim().slice(0, 12)}" on a picture`) }
+    return hits
+  })
+
   /** The same look after every step. `types: false` for a step that leaves no note to write in. */
   const look = async (step, { types = true } = {}) => {
     stepNo++
@@ -264,6 +279,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     const file = (more = '') => shots && h.screenshot({ path: `${shots}/${prefix}-${name.replace(/[^a-z0-9]+/gi, '-')}${more}.png` }).catch(() => {})
     // A beat after the step, so its own typing is its own ⌘Z step, not one with the word typed here.
     await wait(700)
+    const floating = await floatsClear()
     const open = await stillOpen()
     check(`${name}: every menu, list and sheet has closed`, open.length === 0, open.slice(0, 3).join(' | '))
     if (open.length) { for (let i = 0; i < 3 && (await stillOpen()).length; i++) { await h.keyboard.press('Escape'); await wait(150) } }
@@ -359,7 +375,9 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       }
     }
     const bottom = await geometry()
-    const over = [...new Set([...head.over, ...mid.over, ...bottom.over])]
+    floating.push(...(await floatsClear()))
+    check(`${name}: the notice stands clear of the thought bar, Vim's chip off every picture`, floating.length === 0, [...new Set(floating)].slice(0, 3).join(' | '))
+    const over =[...new Set([...head.over, ...mid.over, ...bottom.over])]
     const cut = [...head.cut, ...mid.cut, ...bottom.cut]
     check(`${name}: nothing drawn over the words`, over.length === 0, over.slice(0, 3).join(' | ') || `${mid.words} word boxes; beside them ${mid.ornaments.join(', ')}`)
     check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
