@@ -470,9 +470,11 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   }, [aside, !!lead, count]) // eslint-disable-line react-hooks/exhaustive-deps
   // A list's toolbar (`tools` or `main` given): one shape in every state.
   const bar = tools !== undefined || main !== undefined
+  // A count of something else ("3 selected" let go, back to "4 to read") takes its number at once, its words with it: rolled,
+  // the old number stood under the new words, "3 to read" over four rows (13 Dec frames).
   const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
     // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling key={unit[1]} text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   // Beside an open item the list is a page of its own for what is in it (@container/page): sized by the whole pane, the
   // Matrix laid its four boxes out two by two in a list a third as wide, and words broke mid-word ("oxygenato r", 13 Dec).
   // Its own classes still ask the pane, the container above it.

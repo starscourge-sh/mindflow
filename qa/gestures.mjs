@@ -240,7 +240,12 @@ try {
   await h.waitForTimeout(300)
   q = await readAt(h, Q)
   check('Queue: ⇧-click picks the run to it', q.picked === 3 && (await readAt(h, Q)).rows.length === queued && !(await h.evaluate(() => !!document.querySelector('[role="dialog"][aria-label="Reading"]'))), `${q.picked} picked`)
-  await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  // Let go, the line's count says the rows there from the first frame: "3 selected" rolling down under "to read" read
+  // "3 to read" over four rows (13 Dec frames).
+  await h.keyboard.press('Escape')
+  const countSaid = []
+  for (let i = 0; i < 8; i++) (countSaid.push(await h.evaluate((Q) => document.querySelector(`${Q} [data-list-count]`)?.textContent?.trim() ?? '', Q)), await h.waitForTimeout(60))
+  check('Queue: let go, the count says every row "to read" at once, never the picked number', countSaid.some((one) => /to read/.test(one)) && countSaid.filter((one) => /to read/.test(one)).every((one) => one === `${queued} to read`), countSaid.join(' | '))
   check('Queue: Esc clears the selection', !(await readAt(h, Q)).picked)
   await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
   q = await readAt(h, Q)
