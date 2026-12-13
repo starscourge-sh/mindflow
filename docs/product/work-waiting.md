@@ -13,7 +13,12 @@ work) · **needs your OK** · **on ice**.
 - "when a line overflows horizontally, the code snippet loses padding": the caret scrolled the code flush to the edge. **done** 13 Dec (editor-walk FAIL right:1, then PASS)
 - "excessive line margin/padding" round a divider and a heading: about a line each now. **done** 13 Dec (editor-walk FAIL belowRule 54, then PASS)
 - "nags": "That reads as a list of 3 terms, Make 3 cards" after pasting Go notes. Only a real word list (short terms, short meanings) is offered now. **done** 13 Dec (test/study.test.ts FAIL then PASS)
-- Vim's "Insert" word drawn on top of the line being written ("capa Insert f the slice", screenshot 13 Dec 21:16). **to fix**
+- Vim's "Insert" word drawn on top of the line being written ("capa Insert f the slice", screenshot 13 Dec 21:16): never at the end of its own row or on the line numbers now; it stands past the words or past the longest line in sight, else steps aside. **done** 13 Dec (line-vim+owner FAIL then PASS; line-vim 17/17)
+- "default should be the non-collapsed version" (Tasks, subtasks folded behind "0/4 >"): subtasks start open in Today, Tasks and the side panel; a fold turned by hand stays. **done** 13 Dec (long run "left alone, Today shows the four subtasks open" FAIL 0, then PASS)
+- "not a fan of how much the toc needs to scroll, surely we could compress the distances a little more": contents rail rows 26px to 20px. **done** 13 Dec (screenshot read)
+- "it says the 'margin' is for my own notes but ive never been able to type in it": a click in the margin beside a line starts a note there. **done** 13 Dec (long run step "a click in the margin beside a line")
+- "what the fuck is all this? 'book furniture'? its ugly, i dont want it": Book furniture removed (ribbon, sideways tabs, page numbers, its Look line). **done** 13 Dec (long run "Look offers no Book furniture")
+- Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. **ask first**: show them in the Archive with "Bring back"?
 - Known reds left at the 13 Dec build, written down rather than fixed: the long run's every-grip and every-slash chapters cannot open their note by id after together-actions (the app looks right in the frames); organising's "subject :" stands 154px from the title it names. **to fix**
 - "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
 - Long run 13 Dec, faults read on its pictures (part 1, 29 sheets), **to fix**:
