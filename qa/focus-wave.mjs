@@ -64,7 +64,10 @@ try {
   check('2: ticking is on to start', fresh.sessionTick === true, String(fresh.sessionTick))
   check('60: “Always block” is off to start in a book that is not the developer’s', fresh.alwaysBlock === false, String(fresh.alwaysBlock))
   await electron.evaluate(({ ipcMain }) => { ipcMain.removeHandler('idle:seconds'); ipcMain.handle('idle:seconds', () => 0) })
-  await v('settings:set', { sounds: true, motion: true, countIn: false, focusShows: 'bubble', pillSits: 'free', siteBlock: true, blockSites: [], quietStart: '03:00', quietEnd: '03:01' })
+  check('weather: “Fill in the weather” is on to start', fresh.journalWeather === true, String(fresh.journalWeather))
+  // "Where you wrote it" off, as nearly everyone has it (the example book turns it on for its places): the weather below
+  // must fill in from the time zone alone (the owner, 13 Dec: "no one will turn on, but everyone will love finding out").
+  await v('settings:set', { sounds: true, motion: true, countIn: false, focusShows: 'bubble', pillSits: 'free', siteBlock: true, blockSites: [], quietStart: '03:00', quietEnd: '03:01', journalPlace: false })
 
   // --- 25: ⌘K's Start focus, a length typed, and no task.
   await c.go('today')
@@ -185,14 +188,16 @@ try {
   const gapUnder = boxes.length > 1 ? Math.min(...boxes.slice(1).map((at, i) => at.top - boxes[i].bottom)) : 0
   check('25: Weather, Sessions and On this day stand on one left edge, at least 32px apart (each box’s heading between)', boxes.length >= 2 && new Set(boxes.map((at) => at.left)).size === 1 && gapUnder >= 32, JSON.stringify(boxes))
 
-  // --- Weather filled in by itself (the owner, 13 Dec: "why cant the app find it out on its own?"): today's page asks
-  // MET Norway (here the fake answer, light rain showers) and says where it came from; the person's own pick then wins,
+  // --- Weather filled in by itself (the owner, 13 Dec: "why cant the app find it out on its own?"): with nothing turned
+  // on, today's page asks MET Norway for the time zone's city (here the fake answer, light rain showers; the test Mac's
+  // zone must not be UTC) and says where it came from; the person's own pick then wins,
   // is not undone by another ask, and taking it back shows MET Norway's again.
   const sky = async () => h.evaluate(() => ({ sky: document.querySelector('[data-day-sky]')?.getAttribute('data-day-sky'), credit: document.querySelector('[data-sky-credit]')?.textContent ?? '' }))
   const today = new Date().toLocaleDateString('en-CA')
   let read = await sky()
   for (let i = 0; i < 20 && read.sky !== 'rain'; i++) (await wait(150), (read = await sky()))
-  check('weather: today’s page fills in rainy by itself, credited “Weather data from MET Norway”', read.sky === 'rain' && read.credit === 'Weather data from MET Norway', JSON.stringify(read))
+  const placeOff = (await v('settings')).journalPlace === false
+  check('weather: with “Where you wrote it” off, today’s page fills in rainy by itself, credited “Weather data from MET Norway”', placeOff && read.sky === 'rain' && read.credit === 'Weather data from MET Norway', JSON.stringify({ ...read, placeOff }))
   await h.click('[data-day-sky] [data-sky-step="sun"]')
   await h.waitForTimeout(600)
   await v('sky:fill')

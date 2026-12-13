@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { forecastSky, metSky } from '../src/main/met-sky.ts'
+import { zoneSpot } from '../src/main/zone-spot.ts'
 
 const CODES = ['clearsky', 'cloudy', 'fair', 'fog', 'heavyrain', 'heavyrainandthunder', 'heavyrainshowers', 'heavyrainshowersandthunder',
   'heavysleet', 'heavysleetandthunder', 'heavysleetshowers', 'heavysleetshowersandthunder', 'heavysnow', 'heavysnowandthunder',
@@ -30,4 +31,18 @@ test('the hour ahead is read from the answer, the next six hours when the hour h
   assert.equal(forecastSky(answer(undefined, 'snow')), 'snow')
   assert.equal(forecastSky({ properties: { timeseries: [] } }), null)
   assert.equal(forecastSky(null), null)
+})
+
+// Someone who never turned on "Where you wrote it" (or is on Linux): their time zone's main city is asked instead, to two
+// places, and older names for a zone still find it. UTC, an Etc zone or a name the table lacks gives no weather at all.
+test('the time zone gives its main city to two places; UTC and unknown zones give none', () => {
+  assert.deepEqual(zoneSpot('Europe/London'), { lat: '51.51', lon: '-0.13' })
+  assert.deepEqual(zoneSpot('Africa/Johannesburg'), { lat: '-26.25', lon: '28.00' })
+  assert.deepEqual(zoneSpot('Asia/Calcutta'), zoneSpot('Asia/Kolkata'))
+  assert.deepEqual(zoneSpot('US/Eastern'), zoneSpot('America/New_York'))
+  for (const none of ['UTC', 'Etc/UTC', 'Etc/GMT+2', 'Mars/Olympus', '', undefined, 'toString'])
+    assert.equal(zoneSpot(none), null, String(none))
+  // Every zone this computer can be set to that has a city is in the table, so nobody is left without weather by a gap in it.
+  for (const zone of Intl.supportedValuesOf('timeZone').filter((one) => one.includes('/') && !one.startsWith('Etc/')))
+    assert.match(`${zoneSpot(zone)?.lat},${zoneSpot(zone)?.lon}`, /^-?\d+\.\d\d,-?\d+\.\d\d$/, zone)
 })

@@ -6,6 +6,7 @@ import helper from '../../resources/where?asset&asarUnpack'
 import { changed, database } from './captures'
 import { isSky, skyOf, type DaySky, type Sky } from './sky'
 import { forecastSky } from './met-sky'
+import { zoneSpot } from './zone-spot'
 import { dayKey } from './dates'
 
 /**
@@ -15,8 +16,11 @@ import { dayKey } from './dates'
  * asked of MET Norway, else the first weather a capture kept that day ("Weather then"); a day with none has none.
  * MET Norway (the owner, 13 Dec: "why cant the app find it out on its own?", then "yes go ahead"): its Locationforecast,
  * data under NLOD 2.0 and CC BY 4.0, so fine in a sold app, credited "Weather data from MET Norway" where the weather is
- * said. Asked only for today (it keeps no history), only while Settings › In the Journal has "Fill in the weather" and
- * "Where you wrote it" on, on a Mac, with the town's spot to two places (about a kilometre). Its terms are kept below:
+ * said. Asked only for today (it keeps no history), while Settings › In the Journal has "Fill in the weather" on, which it
+ * is from the start (the owner, 13 Dec: "this is one of those things no one will turn on, but everyone will love finding
+ * out"). Where is asked: the Mac's own rough spot when "Where you wrote it" is on (Mac only), else the main city of
+ * the computer's time zone (main/zone-spot.ts, Linux too), which needs no permission box; both to two places (about a
+ * kilometre). UTC or an unknown zone: no weather, silently. Its terms are kept below:
  * a User-Agent of our own, never again before its Expires, If-Modified-Since, at most every three hours, backing off on 429/403.
  *
  * Place (the owner, 8 Dec: "A place on each Journal entry, as Day One keeps one; off until turned on, the Mac's own
@@ -24,6 +28,14 @@ import { dayKey } from './dates'
  * (native/where.swift, Mac only) only while Settings › In the Journal has it on. The town stays on the Mac; only the
  * rough spot goes to MET Norway, and only while "Fill in the weather" is on.
  */
+
+/**
+ * The time zone this computer is set to ("Europe/London"), as the system says it. Read on every ask, so a Mac carried to
+ * another zone asks for its new area.
+ */
+const timeZone = (): string | undefined => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || process.env.TZ } catch { return process.env.TZ }
+}
 
 /** A test run or the sandbox never asks the Mac where it is: that would put a permission box on a person's screen. */
 const quiet = (): boolean => !!process.env.HALIGTREE_QA_AWAY || process.argv.includes('--sandbox')
@@ -141,17 +153,19 @@ export function registerDaySky(): void {
   fill = async (): Promise<void> => {
     const day = dayKey()
     const fake = quiet() ? process.env.HALIGTREE_QA_WEATHER : undefined
-    if (filling || setting('journalWeather') === false || setting('journalPlace') !== true) return
-    if (quiet() ? !fake : process.platform !== 'darwin') return
+    if (filling || setting('journalWeather') === false || (quiet() && !fake)) return
     // Your own pick wins, so there is nothing to ask.
     if (db.prepare('select 1 from day_weather where day = ?').get(day) || Date.now() < notBefore) return
     filling = true
     try {
-      if (fake) return keep(day, forecastSky(JSON.parse(readFileSync(fake, 'utf8'))))
-      // The Mac is asked where it is once a run; after that the spot kept in memory is used.
-      if (!spot) await find(day)
-      const here = spot as { lat: string; lon: string } | null
+      // With "Where you wrote it" on (Mac only), the Mac is asked where it is once a run and that spot is used after;
+      // otherwise, or when it gives no answer, the time zone's main city. Under test the Mac is never asked.
+      const place = setting('journalPlace') === true && process.platform === 'darwin' && !quiet()
+      if (place && !spot) await find(day)
+      const here = (place ? spot : null) ?? zoneSpot(timeZone())
+      // UTC or a zone with no city: no weather, and nothing said about it.
       if (!here) { notBefore = later(60 * 60_000); return }
+      if (fake) return keep(day, forecastSky(JSON.parse(readFileSync(fake, 'utf8'))))
       const answer = await net.fetch(`${FORECAST}?lat=${here.lat}&lon=${here.lon}`, {
         headers: { 'User-Agent': `Haligtree/${app.getVersion()} ${CONTACT}`, ...(lastModified ? { 'If-Modified-Since': lastModified } : {}) },
         signal: AbortSignal.timeout(15_000),
@@ -173,9 +187,9 @@ export function registerDaySky(): void {
     }
   }
   stamp = (day: string): void => {
-    if (setting('journalPlace') !== true || quiet() || day !== dayKey()) return
+    if (quiet() || day !== dayKey()) return
     void fill()
-    if (db.prepare('select 1 from day_place where day = ?').get(day)) return
+    if (setting('journalPlace') !== true || db.prepare('select 1 from day_place where day = ?').get(day)) return
     void find(day)
   }
   /** The switch was just turned on: macOS asks now, where the person is looking, not at the next entry. */

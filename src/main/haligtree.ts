@@ -718,7 +718,7 @@ const DEFAULTS = {
   dayMood: true,
   /** The town each Journal entry was written in, asked of this Mac's own location (main/day-sky.ts): off until turned on. */
   journalPlace: false,
-  /** Today's weather asked of MET Norway for that town (main/day-sky.ts): on, but nothing is asked until the place is on. */
+  /** Today's weather asked of MET Norway for your time zone's city, or the place when that is on (main/day-sky.ts): on from the start. */
   journalWeather: true,
   /** What the digest notices about you across your journal and tasks, counted on this Mac (main/about-you.ts): on until turned off. */
   aboutYou: true,
