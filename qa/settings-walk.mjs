@@ -253,7 +253,9 @@ try {
   await wait(800)
   const behind = await spread()
   // Seen beside the note: the strip right of it varies as a painting does (a plain page measures 0 here, below; the
-  // veil keeps the words readable, so the painting is faint, about 2.4). What lies over it, when it does not show.
+  // veil keeps the words readable, so the painting is faint: 2.4 on one day's painting, 1.5 on a darker one, 13 Dec; the
+  // painting changes daily, so the floor asks only that it shows at all, well clear of the plain page's 0). What lies over
+  // it, when it does not show.
   const over = behind > 3 ? [] : await h.evaluate(() => {
     const x = innerWidth * 0.85, y = innerHeight * 0.5
     return [...document.querySelectorAll('body *')].filter((one) => {
@@ -263,7 +265,7 @@ try {
     }).map((one) => { const css = getComputedStyle(one); return `${one.tagName.toLowerCase()}${one.dataset.scene ? `[scene=${one.dataset.scene}]` : ''}${one.hasAttribute('data-pane-card') ? '[pane-card]' : ''}.${String(one.className).slice(0, 40)} bg=${css.backgroundColor} img=${css.backgroundImage.slice(0, 20)} op=${css.opacity} vis=${css.visibility} z=${css.zIndex}` }).slice(0, 14)
   })
   if (over.length) console.log('focus layers, top of the page last:\n  ' + over.join('\n  '))
-  check('Scenery: ⇧⌘F Focus has its painting behind the note, seen beside it', (await focusOn()) && painted && behind > 1.5, JSON.stringify({ painted, behind, over }))
+  check('Scenery: ⇧⌘F Focus has its painting behind the note, seen beside it', (await focusOn()) && painted && behind > 0.8, JSON.stringify({ painted, behind, over }))
   await focusKey()
   check('…⇧⌘F again leaves Focus, and the painting goes', !(await focusOn()) && !(await shown('[data-scene="focus"]')))
   await openSettings()
