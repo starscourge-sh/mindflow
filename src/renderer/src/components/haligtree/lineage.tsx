@@ -168,6 +168,13 @@ function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
+  // "This note" as wide as its words are in this look: in the terminal look's wide letters the old 68px cut it to "This no..." (13 Dec sheets).
+  const meLabel = useRef<HTMLSpanElement>(null)
+  const [meWide, setMeWide] = useState(68)
+  useLayoutEffect(() => {
+    const words = meLabel.current?.offsetWidth ?? 0
+    if (words && Math.max(words, 68) !== meWide) setMeWide(Math.max(words, 68))
+  })
   const [folded, setFolded] = useState<Set<string>>(() => new Set())
   const still = useReducedMotion() || document.documentElement.dataset.motion === 'off'
 
@@ -229,7 +236,7 @@ function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string
     const end = colX(cols - 1) + widths[cols - 1]
     const edge = (col: number): number => (col <= 0 ? start : col >= cols ? end : colX(col) - GAP / 2)
     const mid = colX(left) + widths[left] / 2
-    const half = Math.max((edge(left + 1) - edge(left)) / 2, 34)
+    const half = Math.max((edge(left + 1) - edge(left)) / 2, meWide / 2)
     const meX = Math.max(0, Math.min(width - half * 2, mid - half))
     const labels: Label[] = [
       left > 0 && { key: 'from', text: 'Came from', x: start, w: meX - start },
@@ -244,7 +251,7 @@ function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string
     }
     const height = Math.max(...nodes.map((node) => node.at.y)) + BOX
     return { nodes, links, height, labels }
-  }, [family, folded, width])
+  }, [family, folded, width, meWide])
 
   // Where each node and its dot are now, for those leaving to fold back into.
   const now = new Map(nodes.map((node) => [node.key, node]))
@@ -270,7 +277,7 @@ function FamilyTree({ family, onOpen }: { family: Family; onOpen?: (type: string
                 className={`absolute top-0 truncate text-meta whitespace-nowrap ${label.key === 'me' ? 'text-foreground' : 'text-muted-foreground'}`}
                 style={{ left: label.x, width: label.w, textAlign: label.key === 'from' ? 'left' : label.key === 'became' ? 'right' : 'center', fontWeight: WEIGHT.chosen }}
               >
-                {label.text}
+                {label.key === 'me' ? <span ref={meLabel}>{label.text}</span> : label.text}
               </span>
             ))}
             <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
