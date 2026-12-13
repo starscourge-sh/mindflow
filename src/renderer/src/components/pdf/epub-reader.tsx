@@ -900,10 +900,11 @@ export function EpubReader({ src, name, at, onPlace }: { src: string; name: stri
     if (!sorted.length) return
     const body = {
       type: "doc",
-      content: sorted.flatMap((one) => [
+      // A note is named by its first line: with no heading it was called after its first quote (pdf-reader.tsx, 13 Dec).
+      content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: `Highlights from ${title}` }] }, ...sorted.flatMap((one) => [
         { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: one.quote }] }] },
         { type: "paragraph", content: [{ type: "text", text: `${title}, p. ${one.page}`, marks: [{ type: "link", attrs: { href: epubLink(src, name, one.page, one.cfi ?? "", one.id) } }] }] },
-      ]),
+      ])],
     }
     const id = await window.api.captures.create({ kind: "note", title: `Highlights from ${title}`, body })
     said(`${plural(sorted.length, "highlight")} gathered into a note`, true, undefined, { cue: "saved" })

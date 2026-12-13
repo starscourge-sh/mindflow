@@ -216,8 +216,9 @@ export function LookUpCard({ words, at, from, range, put, onClose }: { words: st
         <p className="look-up-waiting"><Orb label="Asking Wikipedia…" /></p>
       ) : page ? (
         <div className="look-up-wiki" data-look="wikipedia">
-          {/* Offline, a picture that cannot load is left out, never shown broken. */}
-          {page.picture && <img className="look-up-picture" src={page.picture} alt="" draggable={false} onError={(event) => (event.currentTarget.hidden = true)} />}
+          {/* Shown once it has come, and left out if it never does: while it came, or offline, an empty framed square sat
+              beside the title (13 Dec, read in a test's frames). */}
+          {page.picture && <img key={page.picture} className="look-up-picture" data-coming="" src={page.picture} alt="" draggable={false} onLoad={(event) => event.currentTarget.removeAttribute("data-coming")} onError={(event) => (event.currentTarget.hidden = true)} />}
           <p className="look-up-title">
             {page.title}
             {page.description && <span className="look-up-description"> {page.description}</span>}

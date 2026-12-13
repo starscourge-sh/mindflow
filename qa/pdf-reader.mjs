@@ -530,6 +530,9 @@ try {
   check('L looks the words up: the word as a serif headword, the dictionary and Wikipedia, the licence in the link, no field up front', lookCard?.words === 'quiet' && /Fraunces/.test(lookCard.font) && /little or no noise/.test(lookCard.meaning) && /lack of noise/.test(lookCard.wiki) && /CC BY-SA/.test(lookCard.licence ?? '') && !lookCard.field, JSON.stringify(lookCard))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-look-up.png` })
   check('the article\'s lead picture (a Commons one) shows as its thumbnail', await h.evaluate(() => document.querySelector('.look-up .look-up-picture')?.getAttribute('src')?.startsWith('https://upload.wikimedia.org/wikipedia/commons/') ?? false), '')
+  // A picture that has not come (here: the outside is shut) takes no room: an empty framed square sat beside "Quiet" (13 Dec frames).
+  const emptyPicture = await h.evaluate(() => { const one = document.querySelector('.look-up .look-up-picture'); return one && one.getBoundingClientRect().width > 0 && !one.naturalWidth ? Math.round(one.getBoundingClientRect().width) : 0 })
+  check('a picture that has not come shows no empty box', emptyPicture === 0, `${emptyPicture}px wide with nothing in it`)
   await c.look('dark'); await wait(500)
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-look-up-dark.png` })
   await c.look('light'); await wait(300)
@@ -593,8 +596,10 @@ try {
   check('a row goes to its page and lights the highlight', jumped.page === '3' && jumped.lit === '3', JSON.stringify(jumped))
   // "Gather into a note": one new note with every highlight as a quote, each linking back to its page.
   await h.click('.read-details-action:has-text("Gather into a note")'); await wait(1500)
-  const gathered = await h.evaluate(() => { const ed = document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)'); return ed ? { quotes: ed.querySelectorAll('blockquote').length, links: [...ed.querySelectorAll('a')].map((a) => a.textContent) } : null })
+  const gathered = await h.evaluate(() => { const ed = document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)'); return ed ? { quotes: ed.querySelectorAll('blockquote').length, links: [...ed.querySelectorAll('a')].map((a) => a.textContent), tab: [...document.querySelectorAll('[data-tab][data-tab-on]')].map((one) => one.getAttribute('data-drag-title')).join(' | ') } : null })
   check('"Gather into a note" opens a note with each highlight quoted and linked to its page', gathered?.quotes === 3 && gathered.links.every((one) => one === 'The Probe Book, p. 3'), JSON.stringify(gathered))
+  // Named for the book, not after its first quote: the note was "Page 3" in the tab and the Inbox (13 Dec, read in the frames).
+  check('the gathered note is named "Highlights from The Probe Book"', /Highlights from The Probe Book/.test(gathered?.tab ?? ''), JSON.stringify(gathered?.tab))
   await h.keyboard.press('Meta+BracketLeft'); await wait(1200)
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="3"] canvas', { timeout: 10000 }).catch(() => {})
   if (await h.evaluate(() => !!document.querySelector('.read-details'))) await tool('Details')
