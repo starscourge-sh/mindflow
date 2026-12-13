@@ -154,10 +154,27 @@ export function PaneFoot(): React.JSX.Element {
  * window, and the window worked out all their styles again each time (some 65 ms, as a long note opened).
  */
 let newLift = ''
-const liftNew = (lift: string): void => {
-  newLift = lift
+/**
+ * Each bar's own lift, by the bar: the one in force is the tallest of those still on show. One shared value let a bar
+ * leaving clear the lift of another still there, or a bar's lift outlive its page: Home, which has no bar, kept "New"
+ * 72px up over the feed card's last words after a note or a question opened from ⌘K (search-kinds, 13 Dec).
+ */
+const lifts = new Map<HTMLElement, number>()
+/** The lift in force, from the bars on show now. */
+const liftNow = (): string => {
+  for (const [bar] of lifts) if (!bar.isConnected) lifts.delete(bar)
+  const shown = [...lifts].filter(([bar]) => bar.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && bar.getBoundingClientRect().width > 0).map(([, tall]) => tall)
+  return shown.length ? `${Math.max(...shown)}px` : ''
+}
+const setOn = (one: HTMLElement): void => {
+  if (one.style.getPropertyValue('--mf-new-lift') === newLift) return
+  if (newLift) one.style.setProperty('--mf-new-lift', newLift)
+  else one.style.removeProperty('--mf-new-lift')
+}
+const liftNew = (): void => {
+  newLift = liftNow()
   // The button, not the window's root, which wears the same mark while the button is on show (main.css).
-  for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]:not(:root)')) liftOnto(one)
+  for (const one of document.querySelectorAll<HTMLElement>('[data-new-float]:not(:root)')) setOn(one)
   // The Collecting pill (collect-pill.tsx) stands over the bar the same way, in a window with no New too.
   window.dispatchEvent(new CustomEvent('haligtree:new-lift'))
 }
@@ -165,9 +182,10 @@ const liftNew = (lift: string): void => {
 export const newLiftNow = (): string => newLift
 /** The floating "New" told how far it stands lifted, as it comes and whenever that changes. */
 export const liftOnto = (one: HTMLElement | null): void => {
-  if (!one || one.style.getPropertyValue('--mf-new-lift') === newLift) return
-  if (newLift) one.style.setProperty('--mf-new-lift', newLift)
-  else one.style.removeProperty('--mf-new-lift')
+  if (!one) return
+  // Coming onto a page, the button asks again which bars are on show: one left on a page out of sight lifts nothing.
+  if (lifts.size && liftNow() !== newLift) return liftNew()
+  setOn(one)
 }
 
 /**
@@ -184,15 +202,15 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     // frame is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser
     // lay the whole page out there and then: 176 ms as the largest note opened, its every block not yet put away.
     // A bar at the window's right edge also lifts the floating "New" over it (home.tsx [data-new-float]), never on it.
-    let lifts = false
     const watch = new ResizeObserver(([one]) => {
       const tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
       if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
       // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
       const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
-      if (now) liftNew(`${tall}px`)
-      else if (lifts) liftNew('')
-      lifts = now
+      if (now ? lifts.get(el) === tall : !lifts.has(el)) return
+      if (now) lifts.set(el, tall)
+      else lifts.delete(el)
+      liftNew()
     })
     room.setAttribute('data-docked', '')
     watch.observe(el, { box: 'border-box' })
@@ -200,7 +218,7 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
       watch.disconnect()
       room.style.removeProperty('--mf-dock-h')
       room.removeAttribute('data-docked')
-      if (lifts) liftNew('')
+      if (lifts.delete(el)) liftNew()
     }
   }, [bar, on])
 }
