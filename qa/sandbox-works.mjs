@@ -14,12 +14,12 @@ import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 process.env.HALIGTREE_QA_STORY ??= 'frankenstein'
 
-// Every ask is counted; only A Book of My Own has an article.
+// Every ask is counted; only A Book of My Own has an article (this stand-in for Wikipedia's, written like one).
 const asks = []
 const server = createServer((req, res) => {
   asks.push(decodeURIComponent(req.url))
   res.setHeader('content-type', 'application/json')
-  if (req.url.startsWith('/wiki/A_Book_of_My_Own')) return void res.end(JSON.stringify({ type: 'standard', title: 'A Book of My Own', description: 'Book', extract: 'A Book of My Own is a book. It was added a moment ago.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/A_Book_of_My_Own' } } }))
+  if (req.url.startsWith('/wiki/A_Book_of_My_Own')) return void res.end(JSON.stringify({ type: 'standard', title: 'A Book of My Own', description: 'Book', extract: 'A Book of My Own is a 1931 collection of essays on reading and keeping notes.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/A_Book_of_My_Own' } } }))
   res.statusCode = 404
   res.end('{}')
 })
@@ -326,7 +326,7 @@ try {
 
   // Your own source: nothing is asked when its note is made, and its page asks once when it is first opened.
   const ownBefore = asks.length
-  await h.evaluate(() => window.api.captures.create({ kind: 'quote', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A line from a book of my own.' }] }] }, attribution: 'Somebody', medium: 'A Book of My Own' }))
+  await h.evaluate(() => window.api.captures.create({ kind: 'quote', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A line from a book of my own.' }] }] }, attribution: 'Ada Hartley', medium: 'A Book of My Own' }))
   await wait(1500)
   check('a source of your own: nothing asked before its page is opened', asks.length === ownBefore, asks.slice(ownBefore).join(' | '))
   const mine = await firstFrame('A Book of My Own')

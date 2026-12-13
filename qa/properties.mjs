@@ -73,14 +73,15 @@ try {
   // 3. Add property, by its button and by ⌥⌘P.
   await h.click(`${strip} [data-add-property]`)
   await h.waitForTimeout(400)
-  await h.fill('[aria-label="Property name"]', 'Finished on')
+  // A name the book's own #book notes do not have: "Finished on" read as a second spelling of their "Finished".
+  await h.fill('[aria-label="Property name"]', 'Lent to')
   await h.keyboard.press('Enter')
   await h.waitForTimeout(600)
-  await h.keyboard.type('Last summer')
+  await h.keyboard.type('Sam, last summer')
   await h.keyboard.press('Enter')
   await h.waitForTimeout(900)
   const dated = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', strip)
-  check('3. "Add property" keeps a new name and its words', /Finished on\s*Last summer/.test(dated), dated)
+  check('3. "Add property" keeps a new name and its words', /Lent to\s*Sam, last summer/.test(dated), dated)
   await h.evaluate(() => document.querySelector('.mf-property-strip').closest('.tiptap.ProseMirror').focus())
   await h.keyboard.press('Meta+Alt+p')
   await h.waitForTimeout(500)
