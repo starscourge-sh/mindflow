@@ -1702,15 +1702,10 @@ html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
   > :is(h1, h2, h3, h4):first-child {
     margin-top: 0;
   }
-  /* Lists: their items apart enough to read one at a time. */
-  > :is(ul, ol) {
-    margin-block: 0.7em;
-  }
-  li:not(:first-child) {
-    margin-top: 0.25em;
-  }
+  /* A bullet is a line like any other (the owner, 13 Dec: "they are both just lines"): the same height and the same
+     room as a plain line, no gap round the list and none between its items. */
   li > p {
-    line-height: 1.6;
+    line-height: 1.7;
   }
   /* A quote: set off by its rule and its voice, not by a box. */
   > blockquote {

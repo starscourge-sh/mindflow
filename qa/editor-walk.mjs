@@ -96,6 +96,18 @@ try {
   check('student: heading, nested list and maths all made', made.some((one) => one.startsWith('heading1:The fall of Rome')) && made.some((one) => one.startsWith('bulletList')) && (await h.evaluate((sel) => !!document.querySelector(`${sel} ul ul`), sel)) && (await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.some((one) => /math/i.test(one.type)), sel)), JSON.stringify(made))
   await shot('student')
 
+  // The owner, 13 Dec: "padding and margin of the line seems to change if its a raw line versus a bullet ... they are
+  // both just lines". Two plain lines, two bullets, a plain line: each steps down by the same height, no gap round the list.
+  await fresh('plain one')
+  await type('plain two'); await h.keyboard.press('Enter')
+  await type('- bullet one'); await h.keyboard.press('Enter'); await type('bullet two'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await type('plain three'); await wait(400)
+  const steps = await h.evaluate((sel) => {
+    const tops = [...document.querySelector(sel).querySelectorAll('p')].filter((p) => /^(plain|bullet) /.test(p.textContent)).map((p) => p.getBoundingClientRect().top)
+    return tops.slice(1).map((top, i) => Math.round(top - tops[i]))
+  }, sel)
+  check('a bullet line is a line like any other: plain, bullet and plain lines all step down by the same height', steps.length === 4 && steps.every((one) => Math.abs(one - steps[0]) <= 1), JSON.stringify(steps))
+
   // Reader.
   await fresh('From Meditations, book 2.')
   await slash('quote'); await type('You have power over your mind, not outside events.')
