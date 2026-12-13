@@ -6,8 +6,24 @@
 export function audit() {
   const out = []
   const seen = (kind, what) => out.push([kind, String(what).replace(/\s+/g, ' ').trim().slice(0, 160)])
-  const shown = (one) => {
+  // What of a thing is in sight: its box cut by every box above it that clips (a list that scrolls, a pill folded to
+  // its icon). Read by its whole box, a row scrolled out of the sidebar's list "overlapped" the corner card and the
+  // footer under the list, and the sandbox pill's folded "Back to my notes" sat "under the tabs" (13 Dec leads 18 to 20,
+  // all out of sight in the frames).
+  const inSight = (one) => {
     const r = one.getBoundingClientRect()
+    let left = r.left, top = r.top, right = r.right, bottom = r.bottom
+    for (let at = one.parentElement; at && at !== document.body; at = at.parentElement) {
+      const s = getComputedStyle(at)
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
+      const c = at.getBoundingClientRect()
+      if (s.overflowX !== 'visible') { left = Math.max(left, c.left); right = Math.min(right, c.right) }
+      if (s.overflowY !== 'visible') { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom) }
+    }
+    return { left, top, right, bottom, width: right - left, height: bottom - top }
+  }
+  const shown = (one) => {
+    const r = inSight(one)
     if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false
     const s = getComputedStyle(one)
     return s.visibility !== 'hidden' && Number(s.opacity) > 0.05
@@ -26,7 +42,7 @@ export function audit() {
   // Covered: a control whose middle is under something else (a switch over the capture bar, a ↓ over a row's words).
   const controls = [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="menuitem"], input, textarea')].filter(shown)
   for (const one of controls.slice(0, 400)) {
-    const r = one.getBoundingClientRect()
+    const r = inSight(one)
     const x = r.left + r.width / 2, y = r.top + r.height / 2
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue
     const top = document.elementFromPoint(x, y)
@@ -35,7 +51,7 @@ export function audit() {
     seen('covered', `“${name(one)}” is under “${name(top)}”`)
   }
   // Pressed against: two controls in a row closer than 2px, or overlapping.
-  const boxes = controls.filter((one) => !leaving(one)).map((one) => [one, one.getBoundingClientRect()])
+  const boxes = controls.filter((one) => !leaving(one)).map((one) => [one, inSight(one)])
   for (let i = 0; i < boxes.length && i < 200; i++) for (let j = i + 1; j < boxes.length && j < 200; j++) {
     const [a, ra] = boxes[i], [b, rb] = boxes[j]
     if (a.contains(b) || b.contains(a)) continue
@@ -72,7 +88,10 @@ export function audit() {
   // No hand: something clickable with the arrow cursor.
   for (const one of controls.slice(0, 400)) {
     if (one.matches('input, textarea, [disabled], [aria-disabled="true"]')) continue
-    if (getComputedStyle(one).cursor !== 'pointer') seen('no hand', `“${name(one)}” shows the arrow, not the hand`)
+    // The open hand of a thing that is also carried (the ⋮⋮ grip, a calendar block) is a hand too: told as "the arrow"
+    // it was a false lead (13 Dec, the grip). What it shows is said as it is.
+    const cursor = getComputedStyle(one).cursor
+    if (!/^(pointer|grab|grabbing)$/.test(cursor)) seen('no hand', `“${name(one)}” shows ${cursor === 'auto' || cursor === 'default' ? 'the arrow' : `the ${cursor} cursor`}, not the hand`)
   }
   return out
 }
