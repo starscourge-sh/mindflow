@@ -1514,7 +1514,7 @@ Loose ends:
 - The box's draft check was never run without the fix, so it is not proven to catch the bug.
 - Citations probe times out waiting for the "Who said it?" field; not traced.
 - "Keep as a quote · Hal AI" took the owner's own thought for someone else's quote; not looked at.
-- Identical words in the box say "Similar to …" where they could say "You kept this already"; not built.
+- Identical words in the box say "Similar to …" where they could say "You kept this already". **Built 13 Dec, not yet seen on a build**: the same words again (case and spaces aside) make the chip say "You kept this already", its tip still naming the note; words only like a kept one still say "Similar to". Probe: box-parity, step "the same words again".
 
 ## Carried from before (never given a go; pick from here)
 

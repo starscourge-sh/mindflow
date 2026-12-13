@@ -186,6 +186,11 @@ function SmallHold({ note, title, hidden, onBack, children }: { note: { id: stri
   return <Apart type="capture" id={note.id} title={title || null} hidden={hidden} onBack={onBack}>{children}</Apart>
 }
 /** Put away: quick capture hides; a small window closes, its note kept where it lives. */
+/** The box's words are a kept note's words again, letter for letter but for case and spaces (main's `similar` names it). */
+const sameWords = (a: string, b: string): boolean => {
+  const plain = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase()
+  return !!plain(a) && plain(a) === plain(b)
+}
 const putWindowAway = (): void => (SMALL ? window.close() : window.api.hideWindow())
 
 /**
@@ -3030,7 +3035,8 @@ export default function App(): React.JSX.Element {
                 >
                   {/* Still, not pulsing: it turns up while you write, and a beat that never stops pulls the eye off the words. */}
                   <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-brand-color-400)]" />
-                  <span className="truncate"><Rolling by="word" text={`Similar to ${quoted(shownName(like.title), 48)}`} /></span>
+                  {/* The same words again say so plainly (the owner's work list: identical words "could say 'You kept this already'"). */}
+                  <span className="truncate"><Rolling by="word" text={sameWords(boxText, like.title) ? 'You kept this already' : `Similar to ${quoted(shownName(like.title), 48)}`} /></span>
                   {/* Says it goes somewhere: an arrow that leans further on hover. */}
                   <ArrowUpRight className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)] transition-transform group-hover/like:translate-x-0.5 group-hover/like:-translate-y-0.5" />
                 </button>

@@ -38,7 +38,7 @@ async function typed(words) {
   await page.waitForTimeout(1200)
   return page.evaluate(() => ({
     will: document.querySelector('[data-will-do]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-    like: [...document.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '').find((w) => /^Similar to/.test(w)) ?? '',
+    like: [...document.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '').find((w) => /^(Similar to|You kept this already)/.test(w)) ?? '',
     words: document.querySelector('.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)')?.textContent ?? ''
   }))
 }
@@ -106,13 +106,17 @@ try {
   check('kept open for the next one: the box says it, with one sound', more.said && one(more, 'send'), JSON.stringify(more))
   await boxAway()
 
-  // 5. A short note kept before: "Similar to" says so, as it does for a long one.
-  await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'fig jam' }] }] } }))
-  const again = await typed('fig jam')
-  console.log(`(a short note kept before: “${again.like || 'no chip'}”)`)
-  check('a short note kept before: the box says it is like that one', again.like.includes('Similar to “fig jam”'), JSON.stringify(again))
+  // 5. An everyday user keeps a short note from the box, then types the same words again: the box says plainly they were
+  // kept already (the owner's work list: identical words say "Similar to …" where they "could say 'You kept this
+  // already'"), where words only like a kept note's still say "Similar to". Kept through the box, as a person keeps it.
+  const firstJam = await typed('fig jam')
   const note = await sent('')
   check('one sound for a note', one(note, 'send'), JSON.stringify(note))
+  check('the note is kept', (await capture('fig jam')).length > 0, JSON.stringify(firstJam))
+  const again = await typed('fig jam')
+  console.log(`(the same words again: “${again.like || 'no chip'}”)`)
+  check('the same words again: the box says “You kept this already”, not “Similar to”', again.like.includes('You kept this already') && !again.like.includes('Similar'), JSON.stringify(again))
+  await sent('')
 
   // 6. A first-timer types /PDF in the box (the owner, 12 Dec: "the / pdf slash command is buggy"). The browser's own
   // picker went unheard in main: the box lost the keys to it and put itself away behind it, and the PDF picked went to
