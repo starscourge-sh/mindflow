@@ -61,10 +61,12 @@ try {
     const r = await h.evaluate(() => ({
       first: !!document.querySelector('[data-deck-first]'),
       out: [...document.querySelectorAll('[data-first-way]')].map((way) => [...way.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > way.getBoundingClientRect().right + 0.5).length),
-      year: /reviews this year|of days studied/.test(document.querySelector('[data-deck-first]')?.textContent ?? '')
+      year: /reviews this year|of days studied/.test(document.querySelector('[data-deck-first]')?.textContent ?? ''),
+      // With no card to study, no "Study now" leading nowhere (13 Dec frames).
+      study: !!document.querySelector('[data-study-now]')
     }))
     await shot(`review-first-${width}`)
-    check(`Review before a first card, ${width} wide: each way's example sits inside its card, and no empty year`, r.first && r.out.length === 3 && r.out.every((n) => n === 0) && !r.year, JSON.stringify(r))
+    check(`Review before a first card, ${width} wide: each way's example sits inside its card, no empty year and no "Study now"`, r.first && r.out.length === 3 && r.out.every((n) => n === 0) && !r.year && !r.study, JSON.stringify(r))
   }
   await c.go('home')
   // 1. Home on that Sunday: no digest at its top and no dot on Home, waited for as long as one takes to come (10 s).

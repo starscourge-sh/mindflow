@@ -1,6 +1,7 @@
 import { FloatingSwitch } from './tab-chips'
 import { ReviewToolbar, ToolbarCompact, ToolbarSlot } from './review-toolbar'
 import { useEffect, useRef, useState } from 'react'
+import { haligtree, useLive } from '@/lib/haligtree'
 import { TabChips } from './tab-chips'
 import { chime } from '@/lib/sound'
 import { GraduationCap } from 'lucide-react'
@@ -120,8 +121,11 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
       <FloatingSwitch><TabChips name="review" float data="review-tab" quiet tabs={TABS.map((one) => ({ value: one.id, label: one.label }))} value={tab} onChange={go} /></FloatingSwitch>
     </span>
   )
-  // Today's cards, in place of the old Today tab: pressed while you study.
-  const studyNow = (
+  // Today's cards, in place of the old Today tab: pressed while you study. Offered once there is a card to study: on an
+  // empty Review it was the page's one filled button, over "Your first cards", and led nowhere (13 Dec frames).
+  const rounds = useLive(haligtree.buckets, null)
+  const anyCard = !rounds || Object.entries(rounds).some(([round, n]) => round !== 'starred' && n > 0)
+  const studyNow = anyCard && (
     <>
     <MenuRows><FoldItem icon={GraduationCap} label="Study now" on={tab === 'today'} onSelect={() => go('today')} /></MenuRows>
     <button type="button" data-review-tab="today" data-study-now aria-pressed={tab === 'today'} onClick={() => go('today')}
