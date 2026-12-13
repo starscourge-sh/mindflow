@@ -95,13 +95,15 @@ export async function carryWalk(h, go, check) {
   // Writing as the sidebar's tab, picked as a person picks it.
   // (The owner's way: Journal's and Writing's right-click › “Move to top”, then Writing's tab, so its tree is the sidebar.
   // The top shows its tabs from two up.)
+  // (The owner's own look already has Writing's tree as the sidebar, with no tabs at the top: nothing to pick there.)
+  const treeShown = () => h.locator('[data-side-tab-tree="articles"]').count()
   for (const name of ['Journal', 'Writing']) {
-    if (await h.locator('[data-top-tab="articles"]').count()) break
+    if ((await h.locator('[data-top-tab="articles"]').count()) || (await treeShown())) break
     await h.locator(`button[data-side-row][aria-label="${name}"]`).first().click({ button: 'right' }); await h.waitForTimeout(500)
     const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((one) => one.textContent.trim()))
     await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Move to top/ }).first().click({ timeout: 5000 }).catch(() => console.log(`(no “Move to top” in ${name}'s menu: ${lines.join(' / ')})`)); await h.waitForTimeout(900)
   }
-  await h.locator('[data-top-tab="articles"]').first().click({ timeout: 5000 }); await h.waitForTimeout(1000)
+  if (await h.locator('[data-top-tab="articles"]').count()) { await h.locator('[data-top-tab="articles"]').first().click({ timeout: 5000 }); await h.waitForTimeout(1000) }
   // The tree lies under Favorites: scrolled to with the wheel, as a person does, until its first row is near the top.
   const side = await h.locator('[data-side-tab-tree]').first().boundingBox()
   for (let i = 0; i < 12 && side; i++) {

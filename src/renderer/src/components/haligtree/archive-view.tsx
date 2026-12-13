@@ -15,7 +15,7 @@ import { cn } from '@/lib/cn'
 import { Branches } from './branches'
 import { GroupTile } from './kept-groups'
 import { type MenuItem } from './row-menu'
-import { actsOn, pickLines } from '@/lib/one-or-many'
+import { pickLines } from '@/lib/one-or-many'
 import { EntryRow, ListSearch, type Entry } from './note-list'
 import { Example } from './example'
 import { FolderRow } from './side-folder-section'
@@ -130,10 +130,14 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     return out
   }, [groups])
   const byId = useMemo(() => new Map(list.things.map((one) => [one.id, one])), [list])
+  const byKey = useMemo(() => new Map(list.things.map((one) => [thingKey(one), one])), [list])
   // Only the things, in the order drawn: what the open one's ↓ ↑ step through.
   const things = useMemo(() => order.filter((key) => key.startsWith('t:')).map((key) => key.slice(key.indexOf(':', 2) + 1)), [order])
   const [picked, setPicked] = useState<string[]>([])
-  const chosen = picked.filter((key) => order.includes(key))
+  const shown = useMemo(() => new Set(order), [order])
+  const chosen = useMemo(() => picked.filter((key) => shown.has(key)), [picked, shown])
+  // Looked up by every row as it is drawn: a set, so ⌘A over 846 rows is not 846 walks of 846 keys each.
+  const isChosen = useMemo(() => { const all = new Set(chosen); return (key: string): boolean => all.has(key) }, [chosen])
   const here = useHere()
 
   // The one open beside the list, as Writing opens a page: a step Back returns from, and it stays archived.
@@ -176,7 +180,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // (folders.remove), an empty one too.
   const under = (group: Group): Thing[] => [...group.things, ...group.subs.flatMap(under)]
   // The things the picked rows are: a row's own, and every one in a picked folder, each once.
-  const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? list.things.filter((one) => thingKey(one) === key) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
+  // Each row found by its key, never by walking every archived thing per picked row: with 846 picked, that walk ran once
+  // per row drawn for its menu's count, and "846 selected" came up seconds after ⌘A (13 Dec, the owner's book).
+  const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? [byKey.get(key)].filter((one): one is Thing => !!one) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
   // Said as the things they are, as the page's count and the Bin's notice say them: ⌘A with two folders shut read
   // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). Only empty folders: the folders.
   const countOf = (picked: string[]): number => thingsOf(picked).length || picked.length
@@ -208,7 +214,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   const picking = usePicking(order, chosen, setPicked)
   const clear = (): void => (chime('off'), setPicked([]))
   const selectAll = useSelectAll(() => order, chosen, setPicked, { here, onDelete: toBin, current: () => order[cursor] ?? null, titleOf: (key) => titles.get(key), countOf })
-  const allPicked = order.length > 0 && order.every((key) => chosen.includes(key))
+  const allPicked = order.length > 0 && order.every(isChosen)
   // A press as Writing's rows take one: ⌘ or ⇧ with it picks, a plain one lets the picked go and opens the row.
   const press = (key: string, event: { metaKey: boolean; shiftKey: boolean; altKey: boolean }): boolean => {
     setCursor(order.indexOf(key))
@@ -235,12 +241,12 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // twice, and the copies disagree"). `own`: the row's own lines (Open, its "Bring back"), for it alone; among several
   // picked, one "Bring back" for all of them, then the same picking lines and the Bin, said with the count.
   const menuFor = (key: string, own: MenuItem[]): MenuItem[] => {
-    const on = actsOn(key, chosen)
+    const on = isChosen(key) ? chosen : [key]
     const one = on.length === 1
     return [
       ...(one ? own : [{ label: `Bring back ${num(countOf(on))}`, hint: 'Each where it came from', run: () => back(on) }]),
       'separator',
-      ...pickLines(on.length, { picked: chosen.includes(key), all: allPicked, toggle: () => picking.toggle(key), selectAll, clear }),
+      ...pickLines(on.length, { picked: isChosen(key), all: allPicked, toggle: () => picking.toggle(key), selectAll, clear }),
       'separator',
       { label: one ? 'Move to the Bin' : `Move ${num(countOf(on))} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
     ]
@@ -255,7 +261,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     </span>
   )
   // Picked, or under the keys: the fills every list's rows take.
-  const lit = (key: string, index: number): string => (chosen.includes(key) ? PICKED_ROW : index === cursor ? 'bg-accent/50' : '')
+  const lit = (key: string, index: number): string => (isChosen(key) ? PICKED_ROW : index === cursor ? 'bg-accent/50' : '')
   // A thing: the very row Writing and Gems draw it with (note-list.tsx EntryRow), its sign, its words, and under them
   // when it was archived. A press opens it beside the list, as in Writing; ⌘ or ⇧ with it picks.
   const thingRow = (one: Thing): React.JSX.Element => {
@@ -267,13 +273,16 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       id: one.id, type: OPENS[one.type], title: text || 'New note', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
-      menu: menuFor(key, [
-        { label: 'Open', hint: 'Beside the list, still archived', keys: '↵', run: () => press(key, { metaKey: false, shiftKey: false, altKey: false }) },
-        { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', run: () => back([key]) }
-      ])
+      // Built as the menu opens, never as the row is drawn (note-list.tsx menuOf): ⌘A redraws every row on show.
+      get menu() {
+        return menuFor(key, [
+          { label: 'Open', hint: 'Beside the list, still archived', keys: '↵', run: () => press(key, { metaKey: false, shiftKey: false, altKey: false }) },
+          { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', run: () => back([key]) }
+        ])
+      }
     }
     return (
-      <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={chosen.includes(key) || undefined} data-cursor={index === cursor || undefined}
+      <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={isChosen(key) || undefined} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         // Pointed at, its words end short of "Bring back", never under it (a narrow list beside the open one).
         // Beside the open one the list is narrow: its rows keep their names whole and leave "Bring back" to the open one's
@@ -309,7 +318,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
             onNamed={() => undefined} onRename={() => undefined} onAdd={() => undefined}
             // The row's own press already sounds ("page"): the fold it opens or shuts says nothing more.
             onOpen={() => (setCursor(index), holds && setUnfolded(open ? unfolded.filter((one) => one !== group.key) : [...unfolded, group.key]))} onFold={holds ? (event?: { altKey?: boolean }) => (event?.altKey ? foldAll() : toggle(group.key)) : undefined}
-            picked={chosen.includes(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
+            picked={isChosen(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
           {group.kind !== 'loose' && !opened && backButton([group.key], depth > 0 ? 'right-14' : 'right-8')}
