@@ -1,7 +1,8 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, GalleryHorizontal, LayoutGrid, Library, Pin } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, GalleryHorizontal, LayoutGrid, Library } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { chime } from '@/lib/sound'
 import { usePdfCover } from '@/components/pdf/pdf-cover'
 import { EASE, still } from '@/lib/motion'
@@ -11,7 +12,8 @@ import { Empty, Tip, VirtualList } from '../ui'
 import { Orb } from '../orb'
 import { RowMenu, type RowItem } from '../row-menu'
 import { inked } from '../book-box'
-import { COVER_RATIO, ReadingCover, ReadingSpine, SPINE_HIGH, leanRoom, shortTitle, spineLabel, spineWide, surname, type SpineState } from './spine'
+import { COVER_RATIO, ReadingCover, SPINE_HIGH, shortTitle, spineLabel, surname } from './spine'
+import { Bookend, ShelfBook, outRoom, restRoom } from './shelf-book'
 
 /**
  * The Shelf tab of the Books page: a row of spines on a shelf, chips above to filter it (All, Reading, Want to Read,
@@ -58,8 +60,10 @@ function Menu({ entry, children }: { entry: ShelfEntry; children: React.ReactEle
 }
 
 const GAP = 3
-/** Room over the spines for the ones lifted, and under the plank for its shadow. */
-const HEAD = 18
+/** Genres and decades shown in the row before the rest fold under "More". */
+const MOST_KINDS = 3
+/** Room over the books for the ribbons at their heads. */
+const HEAD = 26
 export const PLANK = 11
 
 const decadeOf = (year: number): string => `${Math.floor(year / 10) * 10}s`
@@ -100,24 +104,25 @@ function useCoverOf(entry: ShelfEntry): string | null {
   const read = usePdfCover(entry.id, entry.name ?? '')
   return read?.image ?? entry.coverUrl
 }
-function CoveredSpine({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingSpine>, 'cover'>): React.JSX.Element {
-  return <ReadingSpine {...rest} spine={entry.spine} cover={useCoverOf(entry)} />
-}
 function CoveredCover({ entry, ...rest }: { entry: ShelfEntry } & Omit<ComponentProps<typeof ReadingCover>, 'cover'>): React.JSX.Element {
   return <ReadingCover {...rest} spine={entry.spine} cover={useCoverOf(entry)} />
 }
 
-type Row = { key: string; entries: ShelfEntry[]; top?: boolean; at: number }
+type Row = { key: string; entries: ShelfEntry[]; at: number }
 
-/** Spines laid along lines as wide as the shelf is, each by its own thickness; the one in hand takes its lean's room. */
-function rowsOf(entries: ShelfEntry[], wide: number, handId: string | undefined, key: string, start: number, top = false): Row[] {
+/**
+ * Books laid along shelves as wide as the column is, each by its own thickness at the shelf's height, with room kept at
+ * each shelf's end for the one pulled out and for its bookend, so pulling one out never pushes a book off the board.
+ */
+function rowsOf(entries: ShelfEntry[], wide: number, high: number, key: string, start: number): Row[] {
   const rows: Row[] = []
   let line: ShelfEntry[] = []
   let used = 0
+  const fits = wide - Math.round(high * 0.68) - Math.round(high * 0.05) - 30
   for (const entry of entries) {
-    const room = spineWide(entry.pages) + GAP + (entry.id === handId ? leanRoom() : 0)
-    if (line.length && used + room > wide) {
-      rows.push({ key: `${key}${rows.length}`, entries: line, top: top && !rows.length, at: start })
+    const room = restRoom(entry.pages, high) + GAP
+    if (line.length && used + room > fits) {
+      rows.push({ key: `${key}${rows.length}`, entries: line, at: start })
       start += line.length
       line = []
       used = 0
@@ -125,7 +130,7 @@ function rowsOf(entries: ShelfEntry[], wide: number, handId: string | undefined,
     line.push(entry)
     used += room
   }
-  if (line.length) rows.push({ key: `${key}${rows.length}`, entries: line, top: top && !rows.length, at: start })
+  if (line.length) rows.push({ key: `${key}${rows.length}`, entries: line, at: start })
   return rows
 }
 
@@ -138,34 +143,30 @@ export function Plank(): React.JSX.Element {
   )
 }
 
-const Spine = memo(function Spine({ entry, state, onPick, onHover }: { entry: ShelfEntry; state: SpineState; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
+/** One book on the shelf, a button: a press opens Browse at it, a right-click its menu, pointing pulls it out. */
+const Book = memo(function Book({ entry, high, out, onPick, onHover }: { entry: ShelfEntry; high: number; out: boolean; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
   return (
     <Menu entry={entry}>
-      <button type="button" data-shelf-spine={entry.id} data-state={state} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
+      <button type="button" data-shelf-spine={entry.id} data-state={out ? 'chosen' : 'resting'} aria-label={spineLabel(entry.title, entry.author, entry.year)} tabIndex={-1}
         onClick={() => onPick(entry)} onPointerEnter={() => onHover(entry.id)} onPointerLeave={() => onHover(null)}
-        className="cursor-pointer flex-none appearance-none border-0 bg-transparent p-0 text-left outline-none">
-        <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} state={state} />
+        className="relative flex-none cursor-pointer appearance-none border-0 bg-transparent p-0 text-left outline-none [&_*]:cursor-pointer">
+        <ShelfBook title={entry.title} author={entry.author} pages={entry.pages} cover={useCoverOf(entry)} spine={entry.spine} high={high} out={out}
+          reading={entry.status !== 'finished' && entry.page > 1} />
       </button>
     </Menu>
   )
 })
 
-function Shelf({ row, hand, chosen, hover, onPick, onHover }: { row: Row; hand: string | undefined; chosen: string | null; hover: string | null; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
+/** A shelf: its books standing on a board as long as they are, a bookend holding up the last. Never a long empty board. */
+function Shelf({ row, high, pulled, onPick, onHover }: { row: Row; high: number; pulled: string | null; onPick: (entry: ShelfEntry) => void; onHover: (id: string | null) => void }): React.JSX.Element {
   return (
-    <div data-shelf-row className="relative" style={{ paddingTop: HEAD, paddingBottom: PLANK + 18 }}>
-      {row.top && (
-        <div className="mb-3 flex items-center gap-1.5 text-heading font-semibold">
-          {row.entries.some((one) => one.pinned) ? <Pin className="size-3.5 text-muted-foreground" aria-hidden /> : <BookOpen className="size-3.5 text-muted-foreground" aria-hidden />}
-          {row.entries.some((one) => one.pinned) ? (row.entries.some((one) => !one.pinned) ? 'Pinned and in hand' : 'Pinned') : 'In hand'}
+    <div data-shelf-row className="relative" style={{ paddingTop: HEAD, paddingBottom: 22 }}>
+      <div className="relative inline-flex max-w-full flex-col">
+        <div className="flex items-end px-2.5" style={{ gap: GAP, height: high }}>
+          {row.entries.map((entry) => <Book key={entry.id} entry={entry} high={high} out={entry.id === pulled} onPick={onPick} onHover={onHover} />)}
+          <Bookend high={high} />
         </div>
-      )}
-      <div className="relative flex items-end" style={{ gap: GAP, height: SPINE_HIGH }}>
-        {row.entries.map((entry) => (
-          <Spine key={entry.id} entry={entry} state={entry.id === hand ? 'leaning' : entry.id === chosen ? 'chosen' : entry.id === hover ? 'hover' : 'resting'} onPick={onPick} onHover={onHover} />
-        ))}
-      </div>
-      <div className="absolute inset-x-0" style={{ bottom: 18, height: PLANK }}>
-        <Plank />
+        <div className="relative" style={{ height: PLANK }}><Plank /></div>
       </div>
     </div>
   )
@@ -198,6 +199,8 @@ const Tile = memo(function Tile({ entry, lifted, onPick, onHover }: { entry: She
 // --- Browse ------------------------------------------------------------------------------------------------------
 
 const BROWSE_GAP = 8
+/** The room the chosen book's name takes over the row, and the gap under it. */
+const TITLE = 112
 const SERIF = "'Fraunces Variable', Georgia, serif"
 /** The row's own ease, slower on its way out of a stop and not at all slow if a key lands mid-glide. */
 const GLIDE = { duration: 0.5, ease: EASE } as const
@@ -205,61 +208,37 @@ const GLIDE_ON = { duration: 0.45, ease: [0, 0, 0.58, 1] as const }
 
 /** How far book `i` is turned to face you when the row's place is `p`: 1 at its own place, 0 a whole book away. */
 const faced = (i: number, p: number): number => Math.max(0, 1 - Math.abs(i - p))
-/**
- * The room a book takes on the row as it turns from its spine (t 0) to its cover (t 1): the spine's width and the
- * cover's, each foreshortened by the turn (w cos, c sin), so the books beside it are pushed along by just what it
- * really covers, never overlapped and never left a gap.
- */
-const room = (w: number, c: number, t: number): number => w * Math.cos((t * Math.PI) / 2) + c * Math.sin((t * Math.PI) / 2)
+/** The room a book takes on the row as it turns from its spine (t 0) to its cover (t 1), as the shelf's own book takes it (shelf-book.tsx). */
+const room = (w: number, c: number, t: number): number => w + (c - w) * t
 
-function BrowseBook({ entry, i, pos, high, left, wide, cover, onPick }: { entry: ShelfEntry; i: number; pos: MotionValue<number>; high: number; left: (i: number, p: number) => number; wide: number; cover: number; onPick: (i: number) => void }): React.JSX.Element {
-  const slot = spineWide(entry.pages, high)
+/** One book of Browse: the shelf's own book in 3D, turned by the row's place, sliding along, its neighbours fading. */
+function BrowseBook({ entry, i, pos, high, left, wide, onPick }: { entry: ShelfEntry; i: number; pos: MotionValue<number>; high: number; left: (i: number, p: number) => number; wide: number; onPick: (i: number) => void }): React.JSX.Element {
   const t = useTransform(pos, (p) => faced(i, p))
   const x = useTransform(pos, (p) => left(i, p))
-  const width = useTransform(t, (v) => room(slot, cover, v))
-  // A spine lifts a little as it turns out, and neighbours fade the further they stand.
+  // A book lifts a little as it turns out, and neighbours fade the further they stand.
   const rise = useTransform(t, (v) => -16 * v)
   const opacity = useTransform(pos, (p) => Math.max(0.16, 1 - 0.34 * Math.abs(i - p)))
-  // The hinge between the spine and the cover slides from the slot's right edge to its left as the book turns.
-  const hinge = useTransform(t, (v) => slot * Math.cos((v * Math.PI) / 2))
-  const spineLeft = useTransform(t, (v) => slot * Math.cos((v * Math.PI) / 2) - slot)
-  const spineTurn = useTransform(t, (v) => -90 * v)
-  const coverTurn = useTransform(t, (v) => 90 * (1 - v))
-  // Light: the cover darkens as it turns away, the spine as it turns toward you.
-  const coverShade = useTransform(t, (v) => 0.35 * (1 - v))
-  const spineShade = useTransform(t, (v) => 0.4 * v)
-  const floor = useTransform(t, (v) => v)
-  const floorDown = useTransform(t, (v) => 16 * v)
   return (
     <Menu entry={entry}>
-    <motion.div data-browse-book={entry.id} className="absolute bottom-0 cursor-pointer [transform-style:preserve-3d]"
-      style={{ left: wide / 2, x, y: rise, width, height: high, opacity, transformPerspective: 1400 }} onClick={() => onPick(i)}>
-      {/* The shelf's shadow under the book, deepest on the one facing you. */}
-      <motion.span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-2 h-3 rounded-[50%]" style={{ opacity: floor, background: 'radial-gradient(closest-side, oklch(0 0 0 / 0.3), transparent)', y: floorDown }} />
-      <motion.div className="absolute top-0" style={{ left: spineLeft, width: slot, height: high, rotateY: spineTurn, transformOrigin: '100% 50%', backfaceVisibility: 'hidden' }}>
-        <CoveredSpine entry={entry} title={entry.title} author={entry.author} year={entry.year} pages={entry.pages} height={high} />
-        <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: spineShade }} />
+      <motion.div data-browse-book={entry.id} className="absolute bottom-0 cursor-pointer [&_*]:cursor-pointer" style={{ left: wide / 2, x, y: rise, opacity }} onClick={() => onPick(i)}>
+        <ShelfBook title={entry.title} author={entry.author} pages={entry.pages} cover={useCoverOf(entry)} spine={entry.spine} high={high} drive={t} reading={entry.status !== 'finished' && entry.page > 1} />
       </motion.div>
-      <motion.div className="absolute top-0" style={{ left: hinge, width: cover, height: high, rotateY: coverTurn, transformOrigin: '0% 50%', backfaceVisibility: 'hidden' }}>
-        <CoveredCover entry={entry} title={entry.title} author={entry.author} height={high} />
-        <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: coverShade }} />
-      </motion.div>
-    </motion.div>
     </Menu>
   )
 }
 
 function Browse({ list, start, onIndex, onDetails, onOpen, onExit }: { list: ShelfEntry[]; start: number; onIndex: (i: number) => void; onDetails: (entry: ShelfEntry) => void; onOpen: (entry: ShelfEntry) => void; onExit: () => void }): React.JSX.Element {
   const { ref, wide, high: stage } = useBox<HTMLDivElement>()
-  const high = Math.max(190, Math.min(380, stage - 56))
-  const cover = Math.round(high * COVER_RATIO)
-  // The row sits in the middle of the stage, a little under it (the lift of the one facing you needs room above).
-  const lift = Math.max(12, Math.round((stage - high) / 2) - 8)
+  const high = Math.max(190, Math.min(420, stage - TITLE - 72))
+  // The title and the row are one group, set in the middle of the stage together: the name stands just over the book
+  // it names, never across an empty band from it.
+  const lift = Math.max(12, Math.round((stage - high - TITLE) / 2))
   const [index, setIndex] = useState(Math.min(start, list.length - 1))
   const pos = useMotionValue(index)
   const at = Math.min(index, list.length - 1)
   // Where each book begins when the row is at rest on none, and how much wider the one facing you is than its spine.
-  const widths = useMemo(() => list.map((one) => spineWide(one.pages, high)), [list, high])
+  const widths = useMemo(() => list.map((one) => restRoom(one.pages, high)), [list, high])
+  const outs = useMemo(() => list.map((one) => outRoom(one.pages, high)), [list, high])
   const starts = useMemo(() => {
     const all: number[] = []
     widths.forEach((_, i) => all.push(i ? all[i - 1] + widths[i - 1] + BROWSE_GAP : 0))
@@ -270,12 +249,12 @@ function Browse({ list, start, onIndex, onDetails, onOpen, onExit }: { list: She
       // The books before `i` that are turned out push it along by how much wider each is than its spine.
       let by = 0
       const first = Math.floor(p)
-      for (const j of [first, first + 1]) if (j >= 0 && j < i && j < list.length) by += room(widths[j], cover, faced(j, p)) - widths[j]
+      for (const j of [first, first + 1]) if (j >= 0 && j < i && j < list.length) by += room(widths[j], outs[j], faced(j, p)) - widths[j]
       return starts[i] + by
     },
-    [cover, list.length, starts, widths]
+    [outs, list.length, starts, widths]
   )
-  const sizeAt = useCallback((i: number, p: number): number => room(widths[i], cover, faced(i, p)), [cover, widths])
+  const sizeAt = useCallback((i: number, p: number): number => room(widths[i], outs[i], faced(i, p)), [outs, widths])
   const centre = useCallback(
     (p: number): number => {
       const q = Math.min(list.length - 1, Math.max(0, p))
@@ -360,20 +339,20 @@ function Browse({ list, start, onIndex, onDetails, onOpen, onExit }: { list: She
   const shown = list[at]
   return (
     <div ref={box} tabIndex={0} role="group" aria-label={`Browsing ${shown.title}`} data-browse onKeyDown={onKey} onWheel={onWheel} className="relative flex min-h-0 flex-1 flex-col outline-none">
-      {/* The title, large, as the row's chosen book changes: two layers whose opacities trade, so it never jumps. */}
-      <div className="relative flex-none text-center" style={{ height: 84 }}>
-        {names.map(([entry, opacity], n) => (
-          <motion.div key={n} className="absolute inset-x-0 top-0 flex flex-col items-center gap-1 px-14" style={{ opacity }}>
-            <span className="line-clamp-1 text-[clamp(1.6rem,3.4cqi,2.6rem)] leading-tight font-medium" style={{ fontFamily: SERIF }}>{shortTitle(entry.title)}</span>
-            <span className="text-body text-muted-foreground">{[entry.author, entry.year].filter(Boolean).join(' · ')}</span>
-          </motion.div>
-        ))}
-      </div>
       {/* The stage: the spines slide along, the chosen one faces you. */}
       <div ref={ref} className="relative min-h-0 flex-1 overflow-hidden" style={{ perspective: 1400 }}>
+        {/* The title, large, over the book it names, as the row's chosen book changes: two layers whose opacities trade, so it never jumps. */}
+        <div className="absolute inset-x-0 text-center" style={{ bottom: lift + high + 28, height: TITLE - 28 }}>
+          {names.map(([entry, opacity], n) => (
+            <motion.div key={n} className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 px-14" style={{ opacity }}>
+              <span className="line-clamp-1 text-[clamp(1.6rem,3.4cqi,2.6rem)] leading-tight font-medium" style={{ fontFamily: SERIF }}>{shortTitle(entry.title)}</span>
+              <span className="text-body text-muted-foreground">{[entry.author, entry.year].filter(Boolean).join(' · ')}</span>
+            </motion.div>
+          ))}
+        </div>
         <div className="absolute inset-x-0" style={{ bottom: lift }}>
           {list.slice(lo, hi + 1).map((entry, n) => (
-            <BrowseBook key={entry.id} entry={entry} i={lo + n} pos={pos} high={high} left={left} wide={wide} cover={cover} onPick={(i) => (i === index ? onDetails(entry) : go(i))} />
+            <BrowseBook key={entry.id} entry={entry} i={lo + n} pos={pos} high={high} left={left} wide={wide} onPick={(i) => (i === index ? onDetails(entry) : go(i))} />
           ))}
         </div>
         {/* Over the cover, once it faces you: the two things to do with it (r6). */}
@@ -467,6 +446,39 @@ export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetai
 
   // A filter whose books have all gone is dropped back to All.
   const live = options.some((one) => one.id === filter) ? filter : 'all'
+  // The row holds where a book stands and the four biggest genres; the rest wait under "More", never cut off at the
+  // row's edge. One chosen from there stands in the row while it is chosen, so what is chosen always shows.
+  const [shown, folded] = useMemo(() => {
+    const status = options.filter((one) => one.id === 'all' || one.id.startsWith('status:'))
+    const kinds = options.filter((one) => !status.includes(one))
+    return [[...status, ...kinds.slice(0, MOST_KINDS)], kinds.slice(MOST_KINDS)]
+  }, [options])
+  const visible = useMemo(() => {
+    const extra = folded.find((one) => one.id === live)
+    return extra ? [...shown, extra] : shown
+  }, [shown, folded, live])
+  const more = folded.length ? (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" data-shelf-more className="flex flex-none cursor-pointer items-center gap-0.5 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors duration-80 hover:bg-accent/50 hover:text-foreground data-[state=open]:bg-accent/50 data-[state=open]:text-foreground">
+          More<ChevronDown className="size-3" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
+        {(['genre', 'decade'] as const).map((kind) => {
+          const list = folded.filter((one) => one.id.startsWith(`${kind}:`))
+          return list.length ? [
+            <DropdownMenuLabel key={kind} className="text-meta text-muted-foreground">{kind === 'genre' ? 'Genres' : 'Published'}</DropdownMenuLabel>,
+            ...list.map((one) => (
+              <DropdownMenuItem key={one.id} data-shelf-more-item={one.id} className="cursor-pointer" onSelect={() => (chime('tap'), setFilter(one.id))}>
+                <span className="flex-1">{one.label}</span><span className="text-muted-foreground tabular-nums">{num(one.count ?? 0)}</span>
+              </DropdownMenuItem>
+            ))
+          ] : null
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null
   const kept = useMemo(() => entries.filter((one) => keeps(live, one)).sort(bySurname), [entries, live])
   const hand = useMemo(() => inHand(kept), [kept])
   // The top shelf: what you pinned and every book you are reading, the last one read leaning first. One leaning book alone
@@ -474,7 +486,11 @@ export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetai
   const top = useMemo(() => kept.filter((one) => one.pinned || one.status === 'reading' || one.id === hand?.id).sort((a, b) => (a.id === hand?.id ? -1 : b.id === hand?.id ? 1 : bySurname(a, b))), [kept, hand])
   const rest = useMemo(() => kept.filter((one) => !top.includes(one)), [kept, top])
   const flat = useMemo(() => [...top, ...rest], [top, rest])
-  const rows = useMemo(() => (wide ? [...rowsOf(top, wide, hand?.id, 'top', 0, true), ...rowsOf(rest, wide, hand?.id, 'row', top.length)] : []), [top, rest, wide, hand?.id])
+  // The shelf's height, from the column's width: books at a real size beside the page (a hardback's height on a wide
+  // column, a pocket book's on a narrow one), every shelf the same, as a bookcase's are.
+  const high = wide ? Math.round(Math.max(200, Math.min(320, wide * 0.34))) : 240
+  const rows = useMemo(() => (wide ? rowsOf(flat, wide, high, 'row', 0) : []), [flat, wide, high])
+  const pulled = hover ?? chosen
   const perRow = Math.max(1, Math.floor((wide + 16) / (TILE + 16)))
   const tiles = useMemo(() => {
     const out: { key: string; entries: ShelfEntry[]; at: number }[] = []
@@ -526,8 +542,9 @@ export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetai
     <div data-shelf-tab className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-none items-center gap-3">
         <div className="min-w-0 flex-1">
-          <Chips options={options} on={(id) => id === live} pick={setFilter} sideways />
+          <Chips options={visible} on={(id) => id === live} pick={setFilter} sideways />
         </div>
+        {more}
         <div className="flex flex-none items-center gap-1">
           <Tip label="Browse: the spines slide past and the book you choose turns to face you">
             <Button type="button" variant="ghost" size="sm" disabled={!flat.length} onClick={() => setBrowsing(Math.max(0, chosenAt))} className="cursor-pointer gap-1.5 rounded-full px-2.5"><GalleryHorizontal className="size-3.5" />Browse</Button>
@@ -551,8 +568,8 @@ export function ShelfTab({ entries, loading = false, menuFor = () => [], onDetai
         ) : nothing ? (
           <div className="-ml-5"><Empty found title="No books here">Nothing on the shelf is filed under that.</Empty></div>
         ) : view === 'shelf' ? (
-          <VirtualList<Row> items={rows} keyOf={(row) => row.key} estimate={SPINE_HIGH + HEAD + PLANK + 18} sizeOf={(row) => SPINE_HIGH + HEAD + PLANK + 18 + (row.top ? 34 : 0)} rowClass="" cursor={cursor}>
-            {(row) => <Shelf row={row} hand={hand?.id} chosen={chosen} hover={hover} onPick={pick} onHover={setHover} />}
+          <VirtualList<Row> items={rows} keyOf={(row) => row.key} estimate={high + HEAD + PLANK + 22} sizeOf={() => high + HEAD + PLANK + 22} rowClass="" cursor={cursor}>
+            {(row) => <Shelf row={row} high={high} pulled={pulled} onPick={pick} onHover={setHover} />}
           </VirtualList>
         ) : (
           <VirtualList<{ key: string; entries: ShelfEntry[]; at: number }> items={tiles} keyOf={(row) => row.key} estimate={SPINE_HIGH + 80} rowClass="pb-5" cursor={cursor}>
