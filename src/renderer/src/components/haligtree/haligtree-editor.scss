@@ -2660,6 +2660,9 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
     margin: 0;
     overflow-x: auto;
     white-space: pre;
+    // The caret scrolled to a long line's end (or back to its start) stops the box's padding short of the edge, not
+    // flush against it: the browser brings the caret just into view, minus this.
+    scroll-padding-inline: 1.25em;
   }
 
   // Each line is a block of its own inside the <code>; left inline, the
@@ -2679,10 +2682,10 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   // The header row above the code, always kept: the file's name sits at its left and the language and copy at its
   // right, so hovering shows them in their own room and never over the code's first line ("File name" lay on top of
   // "[ Spark ]", the controls over its end, 28 Nov). Nothing moves on hover; only they fade in.
-  // The header's room (its pills 0.5rem down, 2rem tall with their padding) and a quarter rem under it: at 3.25rem the code sat at the
-  // box's foot under an empty band (13 Dec long run).
+  // The header's own room, measured at 38px, and no more: the first line's own leading is the gap under it. At 3.25rem,
+  // then 2.75rem, the code sat under an empty band (13 Dec long run, and the owner's Go notes).
   pre {
-    padding-top: 2.75rem;
+    padding-top: 2.4rem;
   }
 
   // Numbered: the numbers in their own column at the code's left, a clear gap before the code.
