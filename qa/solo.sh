@@ -33,7 +33,7 @@ mine=""; job=""; watch=""
 # only the oldest living ticket may take a free slot. Before, every waiter grabbed at once each second and the luckiest
 # won, so a gate's probe waited 24 minutes while helpers' jobs asked after it and ran (12 Dec).
 Q="$D/queue"; mkdir -p "$Q"
-ticket="$Q/$(printf '%012d.%08d' "$(date +%s)" "$$")"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$ticket"
+ticket="$Q/$(printf '%012d.%d.%08d' "$(date +%s)" "$slots" "$$")"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$ticket"
 cleanup() {
   [ -n "$job" ] && kill -TERM -"$job" 2>/dev/null
   [ -n "$watch" ] && kill -TERM -"$watch" 2>/dev/null
@@ -43,21 +43,26 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 start=$(date +%s)
-first() {
-  local t
+# A free slot one may use, the highest first: a job allowed two lanes takes lane 2 and leaves lane 1 to the jobs
+# allowed only lane 1 (the gate's probes), which waited behind two helpers' jobs when lane 1 was taken first (13 Dec).
+freeFor() { local i; for i in $(seq "$1" -1 1); do held "$D/slot.$i" || { echo "$i"; return; }; done; }
+# Whose turn it is: the oldest living ticket that can use a free slot. A waiter allowed only lane 1 while lane 1 is
+# busy no longer holds back one allowed lane 2 behind it: the second lane stood empty while a gate's probe waited for
+# the first (13 Dec). A ticket is "<second>.<its SOLO_SLOTS>.<pid>" (older ones, "<second>.<pid>", count as 1).
+turn() {
+  local t n limit
   for t in "$Q"/*; do
     [ -f "$t" ] || continue
-    if alive "${t##*.}"; then echo "$t"; return; fi
-    rm -f "$t"
+    alive "${t##*.}" || { rm -f "$t"; continue; }
+    n=${t##*/}; limit=1; [ "$(echo "$n" | tr -cd . | wc -c | tr -d ' ')" = 2 ] && limit=$(echo "$n" | cut -d. -f2)
+    [ -n "$(freeFor "$limit")" ] && { echo "$t"; return; }
   done
 }
 while [ -z "$mine" ]; do
-  if [ "$(first)" = "$ticket" ]; then
-    for i in $(seq 1 "$slots"); do
-      s="$D/slot.$i"
-      held "$s" && continue
-      if mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; break; fi
-    done
+  if [ "$(turn)" = "$ticket" ]; then
+    i=$(freeFor "$slots")
+    s="$D/slot.$i"
+    if [ -n "$i" ] && mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; fi
   fi
   [ -z "$mine" ] && sleep 1
 done
