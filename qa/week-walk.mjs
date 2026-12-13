@@ -12,11 +12,14 @@
 // (a practice started and ended), Close the day (a task sent to tomorrow, the frog picked, the day's line kept),
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
 // Year (that name read back, the month opened from it), Stats › At a glance, Your month, Your year (switched, the
-// day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed).
+// day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
+// draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
 //
 //   qa/run-one.sh out-x week-walk
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+// Hal AI on, as a stand-in in main (main/write.ts), so the Week's draft is written and kept as a person keeps it.
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
 const { check, done } = checks()
 // Sunday evening: the day and the week are both offered for closing (close-day.tsx, close-week.tsx weekDue).
 const s = await sandbox({ width: 1300, height: 900, at: '19:30', weekday: 0 })
@@ -290,6 +293,65 @@ try {
     check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(), JSON.stringify({ due: t?.dueAt }))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
+  })
+
+  // ---- The week's page, read and written as the week ends (the owner's screenshots, 13 Dec): Hal AI's draft kept once
+  // and not shown twice, @ in "People" finding a person named with nothing kept yet, the banner fitting a long summary,
+  // and the cards caught this week each saying what they are.
+  await chapter("The week's page", async () => {
+    // A person named in Sources with nothing from them yet, as the owner's Andrew Ng was.
+    await cmdk('Sources', 'Sources')
+    await h.locator('[data-add-work]').first().click(); await wait(500)
+    await h.locator('[data-new-source="attribution"]').first().click(); await wait(600)
+    await h.keyboard.type('Andrew Ng'); await h.keyboard.press('Enter'); await wait(1500)
+    await cmdk("Week's page", "Week's page")
+    // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
+    const feet = await h.evaluate(() => [...document.querySelectorAll('[data-week-caught] button[data-nav]')].map((one) => one.innerText.trim().split('\n').at(-1)))
+    check("Week's page: each card caught this week says what it is and its day, not only \"today\"", feet.length > 0 && feet.every((one) => / · /.test(one) && !/^(today|yesterday)$/i.test(one)), JSON.stringify(feet.slice(0, 6)))
+    // Hal AI's draft (a stand-in, HALIGTREE_QA_CAPS=ai), kept into the summary: then on the page once, never twice.
+    const keep = h.locator('[data-ai-keep]').first()
+    await keep.scrollIntoViewIfNeeded(); await wait(400)
+    const draft = (await h.locator('[data-ai-week-text] p').nth(1).innerText()).trim()
+    await keep.click(); await wait(1500)
+    // Shown: in the page's words and not in a panel folded shut and faded out (on its way out once kept).
+    const times = async () => h.evaluate((words) => {
+      const gone = document.querySelector('[data-ai-week="kept"]')
+      const shut = gone && gone.getBoundingClientRect().height < 2 && getComputedStyle(gone).opacity === '0'
+      const count = (text) => (text ?? '').split(words).length - 1
+      return count(document.querySelector('[data-page]')?.innerText) - (shut ? count(gone.innerText) : 0)
+    }, draft)
+    const panel = async () => h.evaluate(() => document.querySelector('[data-ai-week]')?.getAttribute('data-ai-week') ?? 'none')
+    const kept = { times: await times(), panel: await panel() }
+    check("Week's page: \"Add it to the summary\" puts Hal AI's draft in the summary and its panel goes", kept.times === 1 && ['kept', 'none'].includes(kept.panel), JSON.stringify({ ...kept, draft }))
+    await cmdk("year's page", "year's page")
+    await cmdk("Week's page", "Week's page"); await wait(1200)
+    const back = { times: await times(), panel: await panel() }
+    check("Week's page: opened again, the kept draft is not offered again", back.times === 1 && back.panel === 'none', JSON.stringify(back))
+    // A long summary of their own, the theme cleared: the banner never sets a paragraph in its big serif.
+    const field = (label) => h.locator('[data-page] div.cursor-text').filter({ has: h.getByText(label, { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    await field('Theme').scrollIntoViewIfNeeded(); await field('Theme').click(); await wait(200)
+    await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
+    await field('Summary').click(); await wait(200)
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('A week of fixing how the menu opens and closes, and of packing every last book into boxes for the van')
+    await field('People').click(); await wait(1200)
+    const banner = await h.evaluate(() => {
+      const box = document.querySelector('[data-banner-title]')
+      const words = box?.querySelector('span')
+      if (!box || !words) return { none: true, text: document.querySelector('[data-page] h1')?.innerText ?? '' }
+      const outer = box.getBoundingClientRect(); const inner = words.getBoundingClientRect()
+      return { text: words.innerText, fits: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 }
+    })
+    check("Week's page: a long summary leaves the banner the week's name, whole inside it", !banner.text.includes('fixing how the menu') && (banner.none || banner.fits), JSON.stringify(banner))
+    check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
+    // "@ng" in "People": the person, by part of their name, first; a name nobody has offers a new person, not a quote.
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('@ng'); await wait(1500)
+    const menu = () => h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu button')].map((one) => one.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean))
+    const found = await menu()
+    check('Week › People: "@ng" offers Andrew Ng, a person named with nothing kept yet, first', /Andrew Ng/.test(found[0] ?? ''), JSON.stringify(found.slice(0, 6)))
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+a'); await h.keyboard.type('@Zebedee'); await wait(1500)
+    const made = await menu()
+    check('Week › People: a name the book lacks offers "New person", never "New quote"', made.some((one) => one.includes('New person “Zebedee”')) && !made.some((one) => /New quote|New term/.test(one)), JSON.stringify(made.slice(-4)))
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
   })
 
   // ---- Looking back: the month's page named, read back on the year's.

@@ -1187,13 +1187,14 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
             <Grows className="mf-island rounded-xl border bg-accent/25" inner="p-1.5">
             <ul className="flex flex-col gap-1">
               {missing.slice(0, allMissing ? undefined : 5).map((item) => (
-                // The three ways out show on the row pointed at (always, where nothing can point), in room kept for them, so nothing moves.
-                // Narrow (a phone's width): the words keep the whole line, and the three ways come over its right end on an opaque band
-                // when it is pointed at or tapped, each a full tap tall; rows never grow to two lines.
+                // The words keep the whole line, and the three ways out come over its right end as the words there fade out into
+                // the row's own colour (mf-ways-under), on the row pointed at (always, where nothing can point), so nothing moves. Room kept for them cut each
+                // quote to a few words beside empty space (the owner, 13 Dec, Sources in a pane: "if you want a …"). Each a full
+                // tap tall at a phone's width; rows never grow to two lines.
                 <RowMenu key={item.id} items={[{ label: 'Open', run: () => onOpen(item.type, item.id) }, { label: 'Add who…', run: () => void give(item) }, { label: 'Source unknown', run: () => void sourceUnknown(item) }, { label: 'Not a quote', run: () => void notAQuote(item) }]}>
-                <li data-missing-row={item.id} className="group/missing relative flex min-w-0 items-center gap-3 rounded-md hover:bg-accent/60 focus-within:bg-accent/60 max-sm:min-h-8">
-                  <button type="button" title={item.label || undefined} className="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-body" onClick={() => onOpen(item.type, item.id)}>{item.label || 'New note'}</button>
-                  <span data-missing-ways className="flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-hover/missing:opacity-100 group-focus-within/missing:opacity-100 [@media(hover:none)]:opacity-100 max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-md max-sm:bg-accent max-sm:pl-2 max-sm:[&>button]:h-8">
+                <li data-missing-row={item.id} className="group/missing relative flex min-w-0 items-center gap-3 rounded-md [--ways:15rem] hover:bg-accent/60 focus-within:bg-accent/60 max-sm:min-h-8">
+                  <button type="button" title={item.label || undefined} className="mf-ways-under min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-body group-hover/missing:[mask-position:100%_0] group-focus-within/missing:[mask-position:100%_0] [@media(hover:none)]:[mask-position:100%_0]" onClick={() => onOpen(item.type, item.id)}>{item.label || 'New note'}</button>
+                  <span data-missing-ways className="pointer-events-none absolute inset-y-0 right-0 flex items-center max-w-(--ways) opacity-0 transition-opacity duration-150 group-hover/missing:pointer-events-auto group-hover/missing:opacity-100 group-focus-within/missing:pointer-events-auto group-focus-within/missing:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 max-sm:[&>button]:h-8">
                     <Button variant="ghost" size="sm" data-give-source={item.id} onClick={() => void give(item)}>Add who</Button>
                     <Button variant="ghost" size="sm" data-source-unknown={item.id} onClick={() => void sourceUnknown(item)}>Unknown</Button>
                     <Button variant="ghost" size="sm" data-not-quote={item.id} onClick={() => void notAQuote(item)}>Not a quote</Button>

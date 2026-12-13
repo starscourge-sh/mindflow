@@ -85,6 +85,18 @@
   }
 }
 
+/* A row's words that hover-only actions come over (the owner, 13 Dec: "why not show these options/buttons OVER the text
+   on hover ... yet text does not take full width"). Off hover the words take the whole row; pointed at (or with the
+   focus in it) their right end fades out into the row's own colour, as wide as --ways, so the actions laid over it
+   (absolute, right-0) never have words showing through, and nothing moves. The fade glides in and out. */
+@utility mf-ways-under {
+  mask-image: linear-gradient(to left, transparent var(--ways, 12rem), #000 calc(var(--ways, 12rem) + 1.5rem));
+  mask-size: calc(100% + var(--ways, 12rem) + 1.5rem) 100%;
+  mask-repeat: no-repeat;
+  mask-position: 0 0;
+  transition: mask-position 150ms var(--mf-ease, ease);
+}
+
 /* A folder drawn small in a row (kept-groups.tsx): how much of its ink its back, front and edge take. On a dark page
    the light theme's mix read as a dim smudge, so the dark themes take more ink, as clear as it is on paper. */
 [data-folder-mark] {

@@ -80,6 +80,17 @@ const addDays = (day: string, by: number): string => dayOf(noon(day).add(by, 'da
 const monthOf = (date = new Date()): string => dayjs(date).format('YYYY-MM')
 const addMonths = (month: string, by: number): string => monthOf(dayjs(`${month}-01`).add(by, 'month').toDate())
 const monthName = (month: string, year = true): string => dayjs(`${month}-01`).format(year ? 'MMMM YYYY' : 'MMMM')
+/**
+ * What a page's painted banner says of what you wrote: its first sentence, when it fits the banner whole. A longer one
+ * (a kept paragraph from Hal AI, 13 Dec: five lines in the big serif, the first cut off above the banner) leaves the
+ * banner its own name, the words still all in their field below.
+ */
+const HEADLINE_MOST = 48
+const headline = (text?: string | null): string | null => {
+  const first = (text ?? '').split(/(?<=[.!?])\s|\n/)[0]?.trim() ?? ''
+  return first && first.length <= HEADLINE_MOST ? first : null
+}
+
 /** "5 – 11 October", or "29 September – 5 October" across a month. */
 const weekName = (monday: string): string => {
   const start = noon(monday)
@@ -382,6 +393,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   // Never started, it is an empty board under the week's theme, kept once something is put in it.
   const atlas = (held?.key === key ? held.atlas : readAtlas(fields.atlas)) ?? { subject: fields.theme || undefined, days: [] }
   const keepAtlas = (next: Atlas): void => (setHeld({ key, atlas: next }), saveAtlas(key, next))
+  const weekHead = headline(fields.theme) ?? headline(fields.summary)
   return (
     <Page
       // Drawn once its pages (this week's, last week's, the month's) and the goals are in, with its banner: never in pieces.
@@ -406,12 +418,12 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
         {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
         <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
-          title={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)}
+          title={weekHead ?? weekName(monday)} named={!!weekHead}
           // Its dates under a name of its own only: unnamed, the dates are its name, and "7 – 13 December" stood over
           // "7–13 Dec '26 · This week", the same days twice in two styles (the reader of 13 Dec's sheets).
-          line={[(fields.theme || fields.summary) && weekSpan(monday), current && 'This week'].filter(Boolean).join(' · ')}
-          fallback={<Masthead parts={[(fields.theme || fields.summary) && weekSpan(monday), current && 'This week']}
-            headline={fields.theme || fields.summary?.split(/(?<=[.!?])\s|\n/)[0] || weekName(monday)} named={!!(fields.theme || fields.summary)} />} />
+          line={[weekHead && weekSpan(monday), current && 'This week'].filter(Boolean).join(' · ')}
+          fallback={<Masthead parts={[weekHead && weekSpan(monday), current && 'This week']}
+            headline={weekHead ?? weekName(monday)} named={!!weekHead} />} />
         <p className="mt-2 min-h-lh text-meta text-muted-foreground">
           {/* Only once the page is read: never "Nothing written" on the way to the real line. A written week says
               nothing here: a line restating what the page is for read as text slapped on (21 Nov). The line keeps
@@ -569,10 +581,10 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
         <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out"
-          title={fields.season || monthName(month)} named={!!fields.season}
-          line={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
-          fallback={<Masthead parts={[!!fields.season && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month']}
-            headline={fields.season || monthName(month)} named={!!fields.season} />} />
+          title={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)}
+          line={[!!headline(fields.season) && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
+          fallback={<Masthead parts={[!!headline(fields.season) && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month']}
+            headline={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)} />} />
         {/* Both fields empty: the same two, filled in, to show the kind of thing
             that goes in them. Above the days, so it is seen without scrolling. */}
         {page && !fields.focus && !fields.season && (

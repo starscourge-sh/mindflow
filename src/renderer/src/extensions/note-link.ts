@@ -85,10 +85,13 @@ let linkKinds: {
   /** Files added to Media that no note uses yet, as rows of the menu. */
   loose?: (query: string) => Promise<NoteSuggestion[]>
   /** `@` and a name no page has: a row for each kind a page of it could be made as (makeKind). */
-  makeRows?: (name: string) => Promise<NoteSuggestion[]>
+  makeRows?: (name: string, wants?: { people?: boolean }) => Promise<NoteSuggestion[]>
   /** Make that page now, and say what its link points at. */
   makeOf?: (name: string, kind: string) => Promise<{ id: string; kind: string } | null>
 } = { kinds: () => ({}) }
+
+/** The fields that name people, by their label: `@` there looks for people first. */
+const PEOPLE_FIELD = /^(people|with|who\b)/i
 
 export function setLinkKinds(given: typeof linkKinds): void {
   linkKinds = given
@@ -303,7 +306,7 @@ export async function noteNamed(label: string, findNotes: NoteLinkOptions["findN
   const name = label.trim()
   const make = typeof window !== "undefined" ? window.api?.captures?.create : undefined
   if (!name || !make) return null
-  const found = (await Promise.resolve(findNotes(name)).catch(() => [] as NoteSuggestion[])).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|tag|task):/.test(one.id))
+  const found = (await Promise.resolve(findNotes(name)).catch(() => [] as NoteSuggestion[])).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|work|tag|task):/.test(one.id))
   if (found || !making) return found ?? null
   try {
     // Its name as its first line, so words written under it never rename it.
@@ -865,11 +868,16 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         // "@1y", "@6m", "@2w" is a letter to future you (lib/box-tokens.ts), not a link being looked up.
         shouldShow: typedOnly(({ query }) => !/^\d{1,3}[dwmy]$/i.test(query)),
         // A name no page has: after what was found, a page of it made as any kind ("New Quote “…”", "New #book “…”").
-        items: async ({ query }) => {
-          const found = await noteItems({ query })
+        items: async ({ query, editor }) => {
+          // A field that names people (the Week's "People"): the book's people, characters and works first, and a new
+          // person offered rather than a quote (the owner, 13 Dec: "@andrew" there offered only a new note, quote or term).
+          const people = PEOPLE_FIELD.test(editor.view.dom.closest("[data-plain-field]")?.getAttribute("data-plain-field") ?? "")
+          const all = await noteItems({ query })
+          const who = (one: NoteSuggestion): boolean => ["person", "character", "work"].includes(one.kind ?? "")
+          const found = people ? [...all.filter(who), ...all.filter((one) => !who(one))] : all
           const name = query.trim()
           if (!name || name.includes("#") || !linkKinds.makeRows || found.some((one) => one.label.trim().toLowerCase() === name.toLowerCase())) return found
-          return [...found, ...(await linkKinds.makeRows(name).catch(() => []))]
+          return [...found, ...(await linkKinds.makeRows(name, { people }).catch(() => []))]
         },
         command: insertLink,
         render,

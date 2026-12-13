@@ -312,6 +312,7 @@ export const linkKinds = (): Record<string, LinkKind & { group: string }> => (ki
   person: { label: 'Person', group: 'People', icon: UserRound, color: 'blue' },
   // Someone in a work, not the world: a group of their own, each marked with the work they are from.
   character: { label: 'Character', group: 'Characters', icon: VenetianMask, color: 'purple' },
+  work: { label: 'Source', group: 'Sources', icon: BookOpen, color: 'brown' },
   tag: { label: 'Tag', group: 'Tags', icon: Hash, color: 'gray' }
 })
 
@@ -339,7 +340,7 @@ setLinkKinds({
   aside: (link) => {
     if (canSplit()) return false
     const [type, id] = link.includes(':') ? [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)] : ['capture', link]
-    if (['task', 'person', 'character', 'tag', 'event', 'day', 'pdf', 'web'].includes(type)) return false
+    if (['task', 'person', 'character', 'work', 'tag', 'event', 'day', 'pdf', 'web'].includes(type)) return false
     // A bare id opens what a click on it opens (keptAs): a gem's own id, the gem.
     if (type === 'capture') void keptAs(id).then((to) => openApart(to.type, to.id))
     else openApart(type, id)
@@ -352,16 +353,29 @@ setLinkKinds({
   loose: async (query) => (await looseFiles(query, query.trim() ? 6 : 3)).map((one) => ({ id: `media:${one.src}`, label: one.label, group: 'From Files, in no note yet', icon: one.icon, fileBlock: blockOf(one) })),
   // `@` and a name no page has, as Capacities makes one: a page of it as a Note, Quote or Term, or as one of your own
   // kinds, a tag you gave properties (property-strip.tsx), its fields there on the new page.
-  makeRows: async (name) => {
-    const own = Object.keys(await window.api.haligtree<Record<string, unknown[]>>('tags:fields').catch(() => ({}))).sort()
+  // In a field that names people (the Week's "People"), a new person and a note, never a quote or a term of the name.
+  makeRows: async (name, { people = false } = {}) => {
+    const own = people ? [] : Object.keys(await window.api.haligtree<Record<string, unknown[]>>('tags:fields').catch(() => ({}))).sort()
     const group = 'Make a page of a kind'
-    const kinds = CAPTURE_TYPES.filter((one) => ['note', 'quote', 'word'].includes(one.id))
+    const kinds = CAPTURE_TYPES.filter((one) => (people ? ['note'] : ['note', 'quote', 'word']).includes(one.id))
+    const person = linkKinds().person
     return [
+      ...(people ? [{ id: '', label: name, make: true, makeKind: 'person', group, makeSaid: `New person “${name}”`, icon: <person.icon className="size-4 shrink-0" style={{ color: `var(--tt-color-text-${person.color})` }} /> }] : []),
       ...kinds.map((one) => ({ id: '', label: name, make: true, makeKind: one.id, group, makeSaid: `New ${one.label.toLowerCase()} “${name}”`, icon: <one.icon className="size-4 shrink-0" style={{ color: one.tint }} /> })),
       ...own.slice(0, 6).map((tag) => ({ id: '', label: name, make: true, makeKind: `#${tag}`, group, makeSaid: `New #${tag} “${name}”`, icon: <Hash className="size-4 shrink-0 text-muted-foreground" /> }))
     ]
   },
   makeOf: async (name, kind) => {
+    // A person is a page in People, made now (Sources lists them), the link pointing at it.
+    if (kind === 'person') {
+      if (!(await sources.page('attribution', name).catch(() => null)) && !(await sources.set('attribution', name).catch(() => false))) {
+        refuse(`Could not make “${name}”: the book did not take it`)
+        return null
+      }
+      chime('pop')
+      toast(`Made a person “${name}”, linked here`, undefined, 'info')
+      return { id: `person:${name}`, kind: 'person' }
+    }
     const tag = kind.startsWith('#') ? kind.slice(1) : ''
     const body = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: name }] }, { type: 'paragraph', content: tag ? [{ type: 'text', text: `#${tag}` }] : [] }] }
     try {
@@ -405,7 +419,9 @@ if (typeof window !== 'undefined' && !(window as { linksRenamedHeard?: boolean }
  */
 const fresh = (typed: boolean) => Promise.all([
   haligtree.tasks().catch(() => []),
-  typed ? haligtree.values('attribution').catch(() => []) : [],
+  // Everyone and everything Sources lists, a person named with nothing kept from them yet too ("Andrew Ng", 13 Dec: @
+  // in the Week's People field never found him), never only the names on notes.
+  typed ? sources.list().catch(() => []) : [],
   typed ? sources.characters().catch(() => []) : [],
   typed ? readTags().catch(() => []) : []
 ])
@@ -465,8 +481,11 @@ export async function findCaptures(query: string, { exact = false }: { exact?: b
       .map((task) => row('task', { id: `task:${task.id}`, label: shownName(task.title ?? '') || 'New note', key: `T-${task.number}` })),
     // A PDF by its address alone (search's id adds the name it came under after a bar, which a link cannot hold); an article by its link.
     ...files.slice(0, 4).map((file) => row(file.type, { id: `${file.type}:${file.type === 'pdf' ? file.id.split('|')[0] : file.id}`, label: file.label || 'New note' })),
-    // Who your quotes are from: a link opens every note by them.
-    ...people.filter((name) => !cast.some((one) => one.name.toLowerCase() === name.toLowerCase()) && name.toLowerCase().includes(words)).slice(0, 3).map((name) => ({ ...row('person', { id: `person:${name}`, label: name }), icon: <Avatar name={name} size={16} /> })),
+    // Who your quotes are from, and the people you named: a link opens their page, by any part of their name.
+    ...people.filter((one) => one.field === 'attribution' && !one.work && !cast.some((them) => them.name.toLowerCase() === one.name.toLowerCase()) && one.name.toLowerCase().includes(words)).slice(0, 3)
+      .map(({ name }) => ({ ...row('person', { id: `person:${name}`, label: name }), icon: <Avatar name={name} size={16} /> })),
+    // The works they come from (a book, a film): a link opens its page among the sources.
+    ...people.filter((one) => one.field === 'medium' && one.name.toLowerCase().includes(words)).slice(0, 3).map(({ name }) => row('work', { id: `work:${name}`, label: name })),
     // Someone in a work, the work beside their name ("Paul Atreides · Dune"): a link opens their page.
     ...cast.filter((one) => one.name.toLowerCase().includes(words) || one.work.toLowerCase().includes(words)).slice(0, 3)
       .map((one) => ({ ...row('character', { id: `character:${one.name}`, label: one.name, detail: one.work }), icon: <Avatar name={one.name} size={16} /> })),
@@ -510,7 +529,8 @@ export const follow = (link: string, open: (type: string, id: string) => void, h
   if (type === 'person' || type === 'character') void sources.page('attribution', id).then((page) => void (page || sources.set('attribution', id)))
   // A person or a tag is a place in the main window, not a note: their page in People, or the tag's page.
   // A PDF or a kept article opens in the reader there, wherever the link is.
-  if (type === 'person' || type === 'character' || type === 'tag' || type === 'pdf' || type === 'web') return side ? aside(type, id) : how === 'tab' ? openNewTab(type, id) : openReader(type, id)
+  if (type === 'work') void sources.page('medium', id).then((page) => void (page || sources.set('medium', id)))
+  if (type === 'person' || type === 'character' || type === 'work' || type === 'tag' || type === 'pdf' || type === 'web') return side ? aside(type, id) : how === 'tab' ? openNewTab(type, id) : openReader(type, id)
   if (type === 'capture') return void keptAs(id).then((to) => {
     go(to.type, to.id)
     if (heading) headingIn(to.type, to.id, heading)
