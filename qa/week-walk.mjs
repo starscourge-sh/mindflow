@@ -30,6 +30,8 @@ process.env.HALIGTREE_QA_CAPS ??= 'ai'
 const { check, done } = checks()
 // Sunday evening: the day and the week are both offered for closing (close-day.tsx, close-week.tsx weekDue).
 const s = await sandbox({ width: 1300, height: 900, at: '19:30', weekday: 0 })
+// This week's summary as the person last left it: Close the week writes one, the Week's page a longer one after it.
+let summary = 'Started the move'
 const { h, close, electron } = s
 const shots = process.env.QA_SHOTS
 h.setDefaultTimeout(8000)
@@ -450,7 +452,7 @@ try {
     await field('Theme').scrollIntoViewIfNeeded(); await field('Theme').click(); await wait(200)
     await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
     await field('Summary').click(); await wait(200)
-    await h.keyboard.press('Meta+a'); await h.keyboard.type('A week of fixing how the menu opens and closes, and of packing every last book into boxes for the van')
+    await h.keyboard.press('Meta+a'); summary = 'A week of fixing how the menu opens and closes, and of packing every last book into boxes for the van'; await h.keyboard.type(summary)
     await field('People').click(); await wait(1200)
     const banner = await h.evaluate(() => {
       const box = document.querySelector('[data-banner-title]')
@@ -515,7 +517,7 @@ try {
     const all = await lines()
     const mine = all.find((one) => one.monday === monday)
     const read = all.find((one) => !one.kept)
-    check('Calendar › Month: this week carries its summary, "Started the move", in the person’s own ink', !!mine && mine.kept && mine.text === 'Started the move' && mine.style !== 'italic', JSON.stringify(mine))
+    check('Calendar › Month: this week carries its summary as last kept, in the person’s own ink', !!mine && mine.kept && mine.text === summary && mine.style !== 'italic', JSON.stringify(mine))
     // Kept or not, the line runs across its whole week with a rule after its words, so it never reads as an event on the Monday.
     check('Calendar › Month: each week’s line, kept or Hal AI’s, spans its week with a rule after its words', all.length > 1 && all.every((one) => one.rule && one.width > 0.8 * one.weekWidth), JSON.stringify(all.map(({ monday, kept, width, weekWidth, rule }) => ({ monday, kept, width, weekWidth, rule }))))
     check('Calendar › Month: a week with no summary kept carries Hal AI’s read, labelled and in italic', !!read && /^Hal AI /.test(read.text) && read.style === 'italic' && read.color !== mine?.color, JSON.stringify(read))
@@ -536,7 +538,7 @@ try {
     }
     await tab('Week'); await wait(1200)
     const head = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.innerText ?? '')
-    check('Calendar › Week: the week’s summary on the line under its title', head === 'Started the move', head)
+    check('Calendar › Week: the week’s summary on the line under its title', head === summary, head)
     // Narrow, the Week shows three days, which can cross into the next week: no one week's line, the days said whole.
     await s.size(820, 900); await wait(900)
     const narrow = await h.evaluate(() => { const first = document.querySelector('[data-cal-subtitle] [data-unfaded]'); return { first: first ? first.scrollWidth <= first.clientWidth + 1 : false, line: !!document.querySelector('[data-cal-subtitle] [data-week-said]'), said: first?.textContent ?? '' } })
