@@ -9,9 +9,9 @@ import tabletUrl from '@/assets/sandbox/cuneiform-tablet.webp'
 import plaqueUrl from '@/assets/sandbox/odysseus-plaque.webp'
 import tabletStickerUrl from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
 import plaqueStickerUrl from '@/assets/sandbox/odysseus-plaque-sticker.webp'
-// The owner's own pixel stickers (~/Documents/img/captures), for this example book only: see assets/sandbox/SOURCES.txt.
-import bulbasaurUrl from '@/assets/sandbox/sticker-bulbasaur.webp'
-import sonicUrl from '@/assets/sandbox/sticker-sonic.webp'
+// Two pixel stickers drawn for the app, cell by cell: see assets/sandbox/SOURCES.txt.
+import sproutUrl from '@/assets/sandbox/sticker-sprout.webp'
+import rocketUrl from '@/assets/sandbox/sticker-rocket.webp'
 import headUrl from '@/assets/sandbox/marble-head.webp'
 import champollionUrl from '@/assets/sandbox/champollion.webp'
 import dotUrl from '@/assets/sandbox/pale-blue-dot.webp'
@@ -193,8 +193,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
   await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', goalsNearest: 2, bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
-  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, bulbasaur, sonic] = await Promise.all(
-    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, bulbasaurUrl, sonicUrl].map(picture))
+  const [tablet, plaque, head, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket] = await Promise.all(
+    [tabletUrl, plaqueUrl, headUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
   const start = await capture({}, earlier(2))
@@ -509,7 +509,7 @@ This is someone else's book: their reading, films, questions, tasks and goals. L
 
 *A student's practice tablet, Babylon, about 3,800 years old. The Met, open access.*
 
-![sticker-right:A small green creature, drawn in pixels](${bulbasaur})
+![sticker-right:A sprout in a clay pot, drawn in pixels](${sprout})
 
 Five thousand years ago, scribes in Sumer pressed lists into clay: grain, beer, debts, and later the first stories. In Sumerian, *an-ki*, heaven and earth, meant everything there is. ${APP_NAME}'s aim is smaller: everything you noticed.
 
@@ -643,7 +643,7 @@ royale = 4.50 EUR
 4 * royale in USD =
 
 A Royale with Cheese, four times, in dollars. Still cheaper than the cinema.
-`, 'Checking the boasts', { src: sonic, x: 300, y: -30, w: 84, r: -4 })
+`, 'Checking the boasts', { src: rocket, x: 300, y: -30, w: 84, r: -4 })
 
   await write(napoleon, `
 Never interrupt your enemy when he is making a mistake.

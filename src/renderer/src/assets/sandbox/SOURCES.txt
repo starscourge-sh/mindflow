@@ -294,11 +294,9 @@ Characters, each from an edition of their own book:
                             still, cover or fan drawing is bundled. Dorian Gray: the only public-domain drawings found (Thiriat's
                             two plates of 1908) show him as a small painted figure, or dead on the floor, never his face.
 
-  The owner's own pixel stickers (sandbox only, 11 Dec 2026): sticker-bulbasaur.webp and
-                            sticker-sonic.webp come from the owner's ~/Documents/img/captures, resized
-                            and kept lossless. Bulbasaur and Sonic are characters in copyright: they are the owner's pictures, put in
-                            the example book at the owner's ask (7 Dec, "spruce things up with stickers") and must be swapped for
-                            drawn or public-domain art before Haligtree is sold.
+  Pixel stickers (sandbox only, 13 Dec 2026): sticker-sprout.webp and sticker-rocket.webp were drawn for Haligtree,
+                            cell by cell in code (no source picture), 12 pixels a cell, saved lossless. Ours to sell.
+                            They replace the two pixel stickers of 11 Dec, of game characters that were not ours to sell.
 
 The Books page's twelve books (sandbox only, 11 Dec 2026; src/renderer/src/lib/sandbox-reading.ts, sandbox-reading-text.ts).
   Covers: books/<name>.jpg, scans from Wikimedia Commons, each tagged public domain there, resized to 420px wide
