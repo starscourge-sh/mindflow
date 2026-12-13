@@ -5514,7 +5514,8 @@ async function importFiles(dropped?: string[]): Promise<void> {
         if (filedHere.length) (filedTo = into), (inFolders += added)
         else if (anki) gems += added
         else inbox += added
-        lines.push(`${name}: ${num(added)} new`)
+        // Said per file only when there were several: one file's count is the card's own headline.
+        if (filePaths.length > 1) lines.push(`${plural(added, 'new note', 'new notes')} from ${name}`)
       } catch (error) {
         if (error instanceof Stopped) {
           stoppedAt = name
@@ -5536,9 +5537,10 @@ async function importFiles(dropped?: string[]): Promise<void> {
   // Where they went, said first, and the card's button opens it.
   // Some of them: "1 is", "4 are".
   const some = (n: number): string => (n === total ? (total === 1 ? 'It is' : 'They are') : `${plural(n, 'is', 'are')}`)
-  const went = [inFolders ? `${some(inFolders)} in Folders, under “${filedTo}”.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
+  // The folder as the sidebar shows it: under Writing (there is no place called Folders).
+  const went = [inFolders ? `${some(inFolders)} kept in “${filedTo}”, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
     decked ? `${some(decked)} on Review’s Decks shelf, out of Gems: start a topic when you study it.` : ''].filter(Boolean)
-  if (lines.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? basename(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: filedTo ? importFolder(filedTo) : null, notes: [...went, ...lines] })
+  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? basename(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: filedTo ? importFolder(filedTo) : null, notes: [...went, ...lines] })
 }
 
 /**
