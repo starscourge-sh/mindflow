@@ -284,7 +284,23 @@ try {
     if (n) {
       sent = await open.first().getAttribute('data-close-task')
       await open.first().hover(); await wait(300)
-      await h.keyboard.press('t'); await wait(900)
+      // Every frame for a second after T: the row's three choices and the words saying where it went never stand
+      // together, half faded over each other ("Tomorrow T Next weekTo tomorrow", 13 Dec sheets).
+      const both = h.evaluate((id) => new Promise((done) => {
+        const row = document.querySelector(`[data-close-task="${id}"]`)
+        let worst = 0
+        const end = performance.now() + 1000
+        const look = () => {
+          const shown = (el) => (el ? parseFloat(getComputedStyle(el).opacity) : 0)
+          worst = Math.max(worst, Math.min(shown(row?.querySelector('[data-close-choices]')), shown(row?.querySelector('[data-close-sent]'))))
+          if (performance.now() < end) requestAnimationFrame(look); else done(worst)
+        }
+        requestAnimationFrame(look)
+      }), sent)
+      await h.keyboard.press('t')
+      const overlap = await both
+      check('Close the day: after T, the row\'s choices fade out before "To tomorrow" fades in, never over each other', overlap < 0.1, `both shown at once up to ${overlap.toFixed(2)}`)
+      await wait(300)
     }
     const frog = h.locator('[data-close-frog] [role=radio]').first()
     const frogName = await frog.innerText().catch(() => '')
