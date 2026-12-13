@@ -180,6 +180,33 @@ try {
       await page.keyboard.press('Escape').catch(() => {})
     }
   }
+  // ">" at a line's start is a quote, as the slash menu's tip says ("Type > and a space"); after words it files the note in
+  // a folder (the owner, 13 Dec: ">" on an empty line opened the Folders list). Typed as a person types, into the box.
+  await typed('')
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  await page.keyboard.type('>', { delay: 30 }); await page.waitForTimeout(500)
+  // The box's window has no sidebar, so a "Folders" or "Projects" heading on show is the list of places.
+  const folderList = () => page.evaluate(() => /(^|\n)(Folders|Projects)\s*\n/.test(document.body.innerText))
+  const early = await folderList()
+  await page.keyboard.type(' A quote worth keeping', { delay: 30 }); await page.waitForTimeout(500)
+  const quoted = await page.evaluate((sel) => !!document.querySelector(sel)?.querySelector('blockquote'), EDITOR)
+  check('quick capture: ">" and a space on an empty line makes a quote, with no folder list in the way', !early && quoted, JSON.stringify({ early, quoted }))
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  await page.keyboard.type('buy stamps >', { delay: 30 }); await page.waitForTimeout(500)
+  check('…and after words, ">" still opens the list of places to file it', await folderList())
+  await page.keyboard.press('Escape'); await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  // "/quote" on the empty line under a thought quotes that line only (the owner, 13 Dec: "why????, i wasnt on that line",
+  // the whole note had gone into the quote), typed as the owner typed it: a tag, words, a new line, then the menu.
+  await typed('')
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+  await page.keyboard.type('#idea progress when claude is doing its work', { delay: 20 }); await page.keyboard.press('Escape').catch(() => {})
+  // A new line as the owner made it: ⇧↵ keeps one paragraph (a line break inside it), ↵ starts another; both are tried.
+  await page.keyboard.press(process.env.QA_QUOTE_ENTER ?? 'Shift+Enter'); await page.keyboard.type('/quote', { delay: 30 }); await page.waitForTimeout(500)
+  await page.keyboard.press('Enter'); await page.waitForTimeout(500)
+  const blocks = await page.evaluate((sel) => (document.querySelector(sel)?.editor?.getJSON()?.content ?? []).map((one) => ({ type: one.type, text: JSON.stringify(one).replace(/.*?"text":"([^"]*)".*/, '$1').slice(0, 30) })), EDITOR)
+  console.log('(/quote under a thought: ' + JSON.stringify(blocks) + ')')
+  check('quick capture: “Quote” from the / menu on an empty line quotes that line, never the thought above it', blocks[0]?.type === 'paragraph' && /progress/.test(blocks[0]?.text ?? '') && blocks.some((one) => one.type === 'blockquote'), JSON.stringify(blocks))
+  await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

@@ -1,3 +1,4 @@
+import type { Transaction } from "@tiptap/pm/state"
 import { IN_WINDOW } from "@/components/suggestion/suggestion-renderer"
 import { Extension, type Editor } from "@tiptap/core"
 import type { ReactNode } from "react"
@@ -88,7 +89,10 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
           // a command takes back what the command made and never brings "/code" back into the words. (Recorded, a
           // pick made more than half a second after the last letter, as most are, needed two ⌘Z, the first one
           // leaving the search text in the note.)
-          editor.chain().focus().deleteRange(range).setMeta("addToHistory", false).run()
+          // A line made with ⇧↵ shares its paragraph with the lines around it: a heading, list or quote picked there
+          // turns that line alone, split off at its line breaks first (the owner, 13 Dec: "/quote" on the empty line
+          // under a thought put the whole thought in the quote, "why????, i wasnt on that line").
+          editor.chain().focus().deleteRange(range).command(({ tr }) => (props.turnInto ? ownLine(tr) : true)).setMeta("addToHistory", false).run()
           props.run(editor, props.value ?? "")
         },
         render,
@@ -96,3 +100,22 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
     ]
   },
 })
+
+/** Splits the caret's paragraph at the line breaks either side of the caret, so the caret's line is a paragraph alone. */
+function ownLine(tr: Transaction): true {
+  const { $from } = tr.selection
+  if ($from.parent.type.name !== "paragraph") return true
+  const start = $from.start()
+  let before = -1
+  let after = -1
+  $from.parent.forEach((child, offset) => {
+    if (child.type.name !== "hardBreak") return
+    const at = start + offset
+    if (at < $from.pos) before = at
+    else if (after < 0) after = at
+  })
+  // The later break first, so the earlier one's place has not moved.
+  if (after >= 0) tr.delete(after, after + 1).split(after)
+  if (before >= 0) tr.delete(before, before + 1).split(before)
+  return true
+}

@@ -83,7 +83,10 @@ export function placeSuggestion({ editor, allow, places, render }: { editor: Edi
     char: '>',
     pluginKey: placePluginKey,
     shouldShow: typedOnly(),
-    allow: ({ state, range }) => allow() && !/[\p{L}\p{N}_-]/u.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), '', '')),
+    // At a line's start, ">" and a space is a quote (the slash menu's tip says so, the owner 13 Dec: typed ">" opened the
+    // folders instead): the list waits there for a letter after the mark. After words, ">" opens it at once.
+    allow: ({ state, range }) => allow() && !/[\p{L}\p{N}_-]/u.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), '', '')) &&
+      (state.doc.resolve(range.from).parentOffset > 0 || range.to - range.from > 1),
     items: ({ query }) => {
       const { all, task, folders } = places()
       return placeRows(all, query, task, folders)
