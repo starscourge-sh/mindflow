@@ -16,6 +16,10 @@ export function audit() {
   const inWords = (one) => !!one.closest('.tiptap, .ProseMirror, [contenteditable="true"], input, textarea')
   // Leaving things are on their way out: what fades away is not judged mid-fade.
   const leaving = (one) => { for (let at = one; at && at !== document.body; at = at.parentElement) if (Number(getComputedStyle(at).opacity) < 0.95) return true; return false }
+  // An open menu, popover, dialog, tip or sheet is meant to lie over the page: what it covers is not a fault, and nothing
+  // is judged while one is open over the rows. A drag or a hover light is the same.
+  const over = '[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"], [data-radix-popper-content-wrapper], [data-state="open"][data-side], [data-tip], [data-dragging], .mf-hover-light'
+  if ([...document.querySelectorAll(over)].some(shown)) return out
 
   // Covered: a control whose middle is under something else (a switch over the capture bar, a ↓ over a row's words).
   const controls = [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="menuitem"], input, textarea')].filter(shown)
