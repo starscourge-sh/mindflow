@@ -43,3 +43,13 @@ test('a chapter set all in capitals reads as a contents page sets it', () => {
   assert.equal(chapterTitle('(71)'), '(71)')
   assert.equal(chapterTitle('To which are added,'), 'To which are added,')
 })
+// The owner (2 Dec, "Ten Caesars"): an EPUB's title bar showed the ISBN the publisher put in its dc:title. The reader,
+// the Books page and an import read dc:title through cleanTitle, so the ISBN is never the book's name.
+test('an ISBN in a book\'s own title comes off, and a title that is only an ISBN is no title', () => {
+  assert.equal(cleanTitle('Ten Caesars 9781501193095'), 'Ten Caesars')
+  assert.equal(cleanTitle('Ten Caesars (ISBN 978-1-5011-9309-5)'), 'Ten Caesars')
+  assert.equal(cleanTitle('Frankenstein; ISBN: 0-14-143951-3'), 'Frankenstein')
+  assert.equal(cleanTitle('978-1-5011-9309-5'), '')
+  assert.equal(cleanTitle('urn:isbn:0141439513'), '')
+  assert.equal(cleanTitle('Nineteen Eighty-Four'), 'Nineteen Eighty-Four')
+})

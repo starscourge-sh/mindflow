@@ -9,6 +9,7 @@ import { alreadyImported, changed, database } from './captures'
 import { keepPicture } from './apple-notes'
 import { dataPictures, notesMarkdown } from './notes-html'
 import { keepWork, type Work } from './cite'
+import { cleanTitle } from './clean-title'
 
 /**
  * A Word document (.docx, also .doc, .rtf, .odt), an EPUB book and a BibTeX file (.bib), imported from Import…:
@@ -97,7 +98,7 @@ export async function epubFacts(path: string): Promise<{ title: string; author: 
   const file = item ? posix.normalize(`${root}${decodeURIComponent(item.href)}`) : ''
   const mime = mimeOf(file)
   return {
-    title: unescape(tagText(opf, 'title')),
+    title: cleanTitle(unescape(tagText(opf, 'title'))),
     author: [...opf.matchAll(/<(?:dc:)?creator\b[^>]*>([\s\S]*?)<\/(?:dc:)?creator>/gi)].map((one) => unescape(one[1])).filter(Boolean).join(', '),
     cover: mime && zip[file] ? { bytes: zip[file], mime } : null
   }
@@ -108,7 +109,7 @@ export async function importEpub(path: string): Promise<Made> {
   const source = (at: number): string => `epub:${path}#${at}`
   if (alreadyImported(source(0))) return { ids: [], path: [], pictures: 0, missing: 0, already: true }
   const { zip, text, opf, root } = await openEpub(path)
-  const book = unescape(tagText(opf, 'title')) || basename(path).replace(/\.epub$/i, '')
+  const book = cleanTitle(unescape(tagText(opf, 'title'))) || basename(path).replace(/\.epub$/i, '')
   const items = new Map([...opf.matchAll(/<item\b[^>]*>/gi)].map((one) => [attrOf(one[0], 'id'), { href: attrOf(one[0], 'href'), type: attrOf(one[0], 'media-type') }]))
   const spine = [...opf.matchAll(/<itemref\b[^>]*>/gi)].map((one) => items.get(attrOf(one[0], 'idref'))).filter((one) => !!one && /html/i.test(one.type))
   const write = add()

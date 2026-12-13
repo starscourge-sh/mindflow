@@ -20,6 +20,9 @@ const asTitle = (title: string): string =>
 export const chapterTitle = (title: string): string =>
   title === title.toUpperCase() && /\p{Lu}{2,}\s+\p{Lu}{2,}|\p{Lu}{5,}/u.test(title) ? cased(title) : title
 
+/** An ISBN, 10 or 13 figures with or without dashes, with its "ISBN" or "urn:isbn:" and any brackets round it. */
+const ISBN = /[\s([{]*\b(?:urn:)?(?:e?isbn(?:-?1[03])?\s*[:#]?\s*)?(?:97[89][-\s]?)?(?:\d[-\s]?){9}[\dX]\b[\s)\]}]*/gi
+
 /** A title without what download sites and word processors stamp on it ("Cosmos - PDFDrive.com",
  *  "Algebra (z-lib.org)", "Microsoft Word - essay.docx", "The Project Gutenberg eBook #38769: "); a title that is only
  *  such a stamp, a file name or a long number is no title at all. A file name loses a leading "18 - " and its
@@ -27,6 +30,10 @@ export const chapterTitle = (title: string): string =>
 export function cleanTitle(raw: string): string {
   const title = raw
     .replace(/\s*[-–|:]?\s*\(?\s*(pdf\s*drive(\.com)?|z-?lib(rary)?(\.(org|sk))?([,\s]*(1lib|z-lib)\.sk)*|libgen(\.\w+)?|www\.\S+|\S+\.(com|org|net))\s*\)?\s*/gi, " ")
+    // An ISBN a publisher put in the book's own title ("Ten Caesars 9781501193095", "ISBN 978-1-5011-9309-5"): the
+    // reader's title bar showed it as the name (the owner, 2 Dec, work list "Carried from before").
+    .replace(ISBN, " ")
+    .replace(/^[\s\-–|:,;]+|[\s\-–|:,;]+$/g, "")
     .replace(/^microsoft (word|powerpoint) - /i, "")
     .replace(/^\s*(the )?project gutenberg('s)? e-?book( #\d+)?\s*(of\b|[:,.-])?\s*/i, "")
     .replace(/\.(docx?|pptx?|indd|pdf|epub)$/i, "")

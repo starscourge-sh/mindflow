@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { FitActions, Island, POP_ISLANDS, PanelRow, listEnd } from "@/components/haligtree/ui"
 import { Orb } from "@/components/haligtree/orb"
 import { BLANK } from "@/lib/blanks"
-import { chapterTitle, sameName } from "@/lib/clean-title"
+import { chapterTitle, cleanTitle, sameName } from "@/lib/clean-title"
 import { call, haligtree, useLive, type Settings } from "@/lib/haligtree"
 import { named, useStudyAi } from "@/lib/study-ai"
 import { said } from "@/lib/host"
@@ -413,7 +413,8 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
         if (!live) return
         view.current = made
         const book = made.book
-        const named = titleOf(book.metadata?.title)
+        // The package's dc:title, without an ISBN a publisher put in it (cleanTitle): never the ISBN as the name.
+        const named = cleanTitle(titleOf(book.metadata?.title))
         if (named) (setTitle(named), learnTitle(src, named))
         setAuthor([book.metadata?.author].flat().map(nameOf).filter(Boolean).join(", "))
         setToc(flatten(book.toc))
