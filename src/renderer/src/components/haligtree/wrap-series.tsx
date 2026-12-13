@@ -562,7 +562,7 @@ export function MonthSheet({ from, days }: { from: string; /** Days written on, 
             <span className="w-[16%] shrink-0" style={{ background: cloth }} />
             <span className="flex min-w-0 flex-1 flex-col justify-between p-[6cqw_7cqw]">
               <span style={caps('max(11cqw, var(--wp-floor, 0px))', { fontWeight: 800 })}>{m.format('MMM')}</span>
-              {n > 0 && <span className="flex items-baseline gap-[4cqw]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '30cqw', lineHeight: 0.8, color: cloth }}>{num(n)}</span><span style={caps('max(8cqw, var(--wp-floor, 0px))', { color: PRINT.quiet, letterSpacing: '0.06em' })}>{n === 1 ? 'day' : 'days'}</span></span>}
+              {n > 0 && <span className="flex items-baseline gap-[4cqw]"><span className="tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '30cqw', lineHeight: 0.8, color: cloth }}>{num(n)}</span><span style={caps('max(10.5cqw, var(--wp-floor, 0px))', { color: PRINT.quiet, letterSpacing: '0.06em' })}>{n === 1 ? 'day' : 'days'}</span></span>}
             </span>
           </div>
         )
