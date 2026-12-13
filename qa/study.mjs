@@ -177,6 +177,14 @@ try {
   await h.keyboard.press('3')
   for (let i = 0; i < 20 && (await v('item', lagrange)).suspended !== 1; i++) await wait(150)
   check('3 sets it aside', (await v('item', lagrange)).suspended === 1)
+  // Its notice stands clear of the Decks / All cards / Stats switch under it, with air between, never pressed onto it.
+  await wait(500)
+  const gap = await h.evaluate(() => {
+    const note = [...document.querySelectorAll('[data-sonner-toast]')].find((one) => /Paused/.test(one.textContent ?? ''))?.getBoundingClientRect()
+    const under = document.querySelector('[data-float-switch]')?.getBoundingClientRect()
+    return note && under ? Math.round(under.top - note.bottom) : null
+  })
+  check('the "Paused" notice keeps 12px or more above the switch under it', gap !== null && gap >= 12, String(gap))
   await go('home')
   await go('review', ':today')
   await wait(1200)

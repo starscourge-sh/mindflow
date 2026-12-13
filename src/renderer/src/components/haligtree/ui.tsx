@@ -1683,6 +1683,8 @@ const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="s
  */
 /** The toast stepping aside for a celebration: a glide on a transform, not a jump. */
 const STEP_ASIDE = 'transform 220ms var(--mf-ease)'
+/** The room a notice keeps from a box it steps round, above or below it. */
+const AIR = 16
 
 function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>): { spot: React.CSSProperties | undefined; style: React.CSSProperties | undefined } {
   const [spot, setSpot] = useState<React.CSSProperties>()
@@ -1748,7 +1750,9 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // in its way. Read as "over the highest box in the lane", a word count or the Vim chip far up the page, under a
       // line being written, pulled a notice standing over the floating switch at the foot up onto the words (the owner,
       // 6 Dec).
-      const spots = hit.flatMap((at) => [height - at.bottom - tall - 10, height - at.top + 10]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
+      // With air between, 16px either side: at 10 a notice over Review's Decks / All cards / Stats switch read as pressed
+      // onto it once the switch's own shadow took its share (13 Dec frames).
+      const spots = hit.flatMap((at) => [height - at.bottom - tall - AIR, height - at.top + AIR]).filter(free).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual) || a - b)
       const clear: React.CSSProperties | undefined = free(usual) ? undefined
         : spots.length ? { bottom: spots[0] }
         : { top: 12, bottom: 'auto' }
