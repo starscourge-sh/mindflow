@@ -11,6 +11,7 @@
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/editor-walk.mjs
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { paste as pasteAs } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -290,15 +291,24 @@ try {
   }
   check('a spreadsheet range pastes as a table', (await outline()).some((one) => one.startsWith('table:SourceYearPages')), JSON.stringify(await outline()))
 
-  // Columns with pictures.
-  // A picture the sandbox already keeps (a list row's cover), wide enough to overflow a column.
-  // The widest one there is: the first picture on the page was a sidebar icon a few pixels across, and the columns were
-  // drawn as two dots under their captions (13 Dec sheets), proving nothing about a picture that overflows.
-  // With none that wide on the page, one drawn here, 900 by 600, as a pasted photo would be.
-  const pic = await h.evaluate(() => [...document.querySelectorAll('img')].filter((one) => one.src && !one.src.startsWith('data:') && one.naturalWidth >= 300).sort((a, b) => b.naturalWidth - a.naturalWidth)[0]?.src
-    ?? (() => { const c = Object.assign(document.createElement('canvas'), { width: 900, height: 600 }); const g = c.getContext('2d'); const fill = g.createLinearGradient(0, 0, 900, 600); fill.addColorStop(0, '#c96'); fill.addColorStop(1, '#369'); g.fillStyle = fill; g.fillRect(0, 0, 900, 600); return c.toDataURL('image/png') })())
-  console.log('PICTURE', pic.slice(0, 80))
-  await h.evaluate(([sel, pic]) => document.querySelector(sel).editor.commands.setContent(`<p>Two pictures side by side.</p><div data-columns><div class="mf-columns-row"><div data-column><img src="${pic}"><p>Left caption words.</p></div><div data-column><img src="${pic}"><p>Right caption words.</p></div></div></div><p>After.</p>`), [sel, pic]); await wait(800)
+  // Columns with pictures, made as a person makes them: "Two columns" from the slash menu, then a photo copied in
+  // another app pasted into each column (a paste event carrying the picture, qa/pasteboard.mjs). The picture is 900 by
+  // 600, wide enough to overflow a column. Set straight into the editor as HTML with a data: picture, it was dropped by
+  // the picture block (it takes no data: pictures; a pasted one is saved as a file first), so no column had a picture
+  // and the check read inside:null on every build (13 Dec).
+  await fresh('Two pictures side by side.')
+  await slash('two columns'); await wait(200)
+  const bytes = await h.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 900, height: 600 }); const g = c.getContext('2d')
+    const fill = g.createLinearGradient(0, 0, 900, 600); fill.addColorStop(0, '#c96'); fill.addColorStop(1, '#369'); g.fillStyle = fill; g.fillRect(0, 0, 900, 600)
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const photo = { files: [{ name: 'Forum.png', type: 'image/png', bytes }] }
+  await pasteAs(h, photo); await wait(1000)
+  await h.locator(`${sel} .mf-column`).nth(1).click(); await wait(200)
+  await pasteAs(h, photo); await wait(1000)
+  await h.evaluate(() => Promise.all([...document.querySelectorAll('.mf-column img')].map((one) => one.decode().catch(() => null)))); await wait(200)
   const cols = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column`)].map((col) => { const img = col.querySelector('img')?.getBoundingClientRect(); const box = col.getBoundingClientRect(); return { img: img && Math.round(img.width), col: Math.round(box.width), inside: img ? img.right <= box.right + 1 : null } }), sel)
   check('columns with pictures: each picture fits its column', cols.length === 2 && cols.every((one) => one.img > 0 && one.inside), JSON.stringify(cols))
   await shot('columns-pictures')
