@@ -38,6 +38,9 @@ const shot = (name) => h.screenshot({ path: join(dir, `${name}.png`) })
 const look = async (theme, brutal = false) => {
   await h.evaluate((on) => (on ? localStorage.setItem('style', 'brutal') : localStorage.removeItem('style')), brutal)
   await c.theme(theme)
+  // Each look on a fresh page, nothing left open from the last one: away to Home, as a person goes, before the next
+  // place is opened (the look used to come with a reload, which no person does).
+  await go("home")
   await c.size(1280, 860)
 }
 /** A gem with a question, graded as given, made due now. */
