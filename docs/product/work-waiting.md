@@ -5,6 +5,21 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 13 Dec (the owner's words)
+
+- "includingn the digest is also good because it is rife with visual bugs": every digest page walked, light and dark, wide and narrow, fixed. **queued** (G5)
+- Hal AI week drafts: "i do want the ali drafts in digest. we can have a switch to turn it off in the settings ... digests should trigger a macos notification so i know its ready even if i was not on the app"; also the Calendar's week line. **done** 13 Dec (f6c1da947, d537f7180)
+- Week page: Hal AI's draft shown twice after keep, @andrew missing Andrew Ng, five cards all "yesterday", banner overflow with a long summary. **done** 13 Dec (1df180d82)
+- Sources: "why not show thesed options/buttons OVER the text on hover. its stupid that they disappear when off , yet text does not take full width". **done** 13 Dec (1df180d82, ed1422f41)
+- "bug , i moved the last tab that was on the split on the right, now there just an open space there". **working** (F12, unproven)
+- "dragging is still glitchy and does not feel premium: e.g in the screenshot, the actual grab cursor was way above where the drag item popped in"; "the drag to favoristes, just looks like... a label now a place"; "weird that whole sidebar highlights if i drag over an open folder ... it actits like you are dragging at the first level". **working** (F15)
+- Task page, "inconsistencies buddy": a subtask drawn and right-clicked two ways in the list and on its page; done subtask not struck on the page; "Carried 32x" gone after ticking one subtask; "dev" on every subtask; the empty gap above Subtasks. **working** (F16)
+- "something about the time looks like jsust text vomit? thoughts?" (Focus so far card), then "queue". **working** (F16)
+- "Not counted until dragged up" is vague. **working** (F16)
+- The pink tint on "Claude" in a subtask: a tip naming it, with "Open" and "Not a name" ("yes", "queue"). **working** (F16)
+- "this needs to be that kind of things your visual checks check too": kinds 16 to 18 in qa/reading-sheets.md and the "What the Pictures Check" page. **done** 13 Dec (ebd37d8f8, 3afe24554)
+- Gems lose "Rename…" in the sidebar menu ("yes"). **done** 13 Dec (6856df74f)
+
 ## 12 Dec, hardening (the owner's words: "begin the hardening work : and a i want proof and restuls that it was all done including the results of the skills runs. take wheel")
 **Merged into main 12 Dec (81a9db2c8)**: the hardening branch with the owner-setup gate. Gate: 53 checks (44 standing, 8 on a copy of the owner's book, 1 dev), 51 green on the first pass; the 2 red were one check (search) that stopped early on a misnamed save field in the probe, green on rerun (70 of 70, and 70 of 70 on the owner's book). Unit tests 1,133 of 1,133. Test turns now go in the order asked (qa/solo.sh).
 
