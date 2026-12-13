@@ -453,6 +453,9 @@ try {
   await h.click('[role="menuitem"]:has-text("In a gem: Open")'); await wait(1200)
   const gemShown = await h.evaluate((gemId) => ({ open: !!document.querySelector(`[data-open="${gemId}"]`), reader: !!document.querySelector('.pdf-reader'), words: document.querySelector(`[data-open="${gemId}"]`)?.textContent.includes('quiet sentence worth keeping') ?? false }), marks[0]?.gemId)
   check('"In a gem: Open" opens the gem with its quote', gemShown.open && gemShown.words && !gemShown.reader, JSON.stringify(gemShown))
+  // Its page under the quote says the page its link names, never an empty "Page number" over "The Probe Book, p. 3".
+  const gemPage = await h.evaluate((gemId) => [...document.querySelectorAll(`[data-open="${gemId}"] [data-page-number] input`)].map((one) => one.value), marks[0]?.gemId)
+  check('the gem\'s page under its quote is the page it was kept from', gemPage.length > 0 && gemPage.every((one) => one === '3'), JSON.stringify(gemPage))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-open-gem.png` })
   await h.keyboard.press('Meta+BracketLeft')
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="3"] canvas', { timeout: 10000 }).catch(() => {})
