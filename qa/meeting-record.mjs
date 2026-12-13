@@ -150,6 +150,9 @@ try {
   const thandi = voiceOf('thandi')[0]
   await h.click(`[data-meeting-line][data-who="${thandi}"] [data-speaker]`)
   await h.waitForSelector('[data-meeting-naming] input')
+  // A person reads the question before typing: the popover's 150 ms entrance is over (typed at once, a frame caught it
+  // half faded in, the transcript's words showing through it).
+  await wait(250)
   if (FRAMES) await h.screenshot({ path: join(FRAMES, 'naming.png') })
   await h.keyboard.type('Thandi')
   await h.keyboard.press('Enter')
