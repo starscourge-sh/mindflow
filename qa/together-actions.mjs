@@ -265,8 +265,10 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
         const page = [...document.querySelectorAll('[data-open]')].find((el) => el.checkVisibility())
         const box = page?.querySelector('.haligtree-editor-content:has(> .tiptap:not(.is-line):not(.is-plain))')
         if (box) box.scrollTop = box.scrollHeight
-        await new Promise((done) => setTimeout(done, 500))
-        return document.querySelector('[data-top-title]')?.textContent?.trim() ?? ''
+        // Given a beat for the title to be saved and read back (at most 3 s): until then the first line is still its name.
+        const said = () => document.querySelector('[data-top-title]')?.textContent?.trim() ?? ''
+        for (let n = 0; n < 30 && said() && said() !== 'A title'; n++) await new Promise((done) => setTimeout(done, 100))
+        return said()
       })
       if (bar && bar !== 'A title') throw new Error(`the bar beside the tabs says “${bar}”`)
     }
