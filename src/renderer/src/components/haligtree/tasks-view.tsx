@@ -1270,7 +1270,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * subtasks hang open on the tree line, as before, and its light ones (what steps were) stay tucked under the count,
    * as steps did, unless grouped by note or getting ready for its due-by day.
    */
-  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved): a task left alone shows its subtasks folded.
+  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved): a task left alone shows its subtasks open under it.
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map(Object.entries(kidFoldsSaved())))
   useEffect(() => saveKidFolds(kidFolds), [kidFolds])
   /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */

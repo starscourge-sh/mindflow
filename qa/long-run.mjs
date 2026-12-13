@@ -569,6 +569,10 @@ chapters.tasks = async () => {
     const all = await tasks()
     const under = kids.map((kid) => all.find((one) => one.title === kid)?.stepOf === parent?.id)
     see('the task has its four subtasks under it', !!parent && under.every(Boolean), JSON.stringify({ parent: parent?.id, under, titles: all.map((one) => `${one.title}<${one.stepOf ?? ''}`) }))
+    // Never folded by hand, its subtasks show under it, open (the owner, 13 Dec: "default should be the non-collapsed
+    // version"; folded by default they sat behind "0/4 >").
+    const shown = await h.locator(`[data-task-row][data-subtask-of="${parent?.id}"]`).count()
+    see('left alone, Today shows the four subtasks open under their task', shown === 4, String(shown))
   }, { types: false })
   const parentId = async () => (await taskBy('Plan the spring walk'))?.id
   const backUnder = async (kid, how) => {

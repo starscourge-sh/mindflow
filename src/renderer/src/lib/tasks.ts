@@ -842,8 +842,8 @@ export const kidFoldsSaved = (): Record<string, boolean> => {
 export const saveKidFolds = (folds: ReadonlyMap<string, boolean>): void => {
   try { localStorage.setItem(KID_FOLDS, JSON.stringify({ ...kidFoldsSaved(), ...Object.fromEntries(folds) })) } catch { /* kept for this look only */ }
 }
-/** Left alone, a task's subtasks stay folded under its count; only a fold you turned by hand opens them (the owner, 9 Dec: "make sure that 'fold' is the default, unless i manually change it"). */
-export const kidsOpen = (task: Task, _kids: Task[]): boolean => kidFoldsSaved()[task.id] ?? false
+/** Left alone, a task's subtasks hang open under it; only a fold you turned by hand shuts them (the owner, 13 Dec: "default should be the non-collapsed version", over 9 Dec's "make sure that 'fold' is the default"). */
+export const kidsOpen = (task: Task, _kids: Task[]): boolean => kidFoldsSaved()[task.id] ?? true
 
 /**
  * Today's tasks in Tasks › Today's order, for every other place that lists them: the frog, the day's three, then what
