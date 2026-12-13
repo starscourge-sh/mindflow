@@ -3889,7 +3889,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     </div>
   )
   return (
-    <section className="page-narrow mx-auto w-full px-12 pb-10">
+    <section className="page-narrow mx-auto w-full px-12 pt-3 pb-10">
       {/* A task made from a subtask arrives here as the list closes over its place: grown in, never pushed in. */}
       <AnimatePresence initial={false}>
       {task.linked.length > 0 && (

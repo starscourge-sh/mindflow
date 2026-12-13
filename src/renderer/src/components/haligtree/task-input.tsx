@@ -387,7 +387,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
             <TooltipTrigger asChild>
               <span aria-hidden className="pointer-events-none absolute top-0 bottom-0" style={{ left: pointed.left, width: pointed.width }} />
             </TooltipTrigger>
-            <TooltipContent side="bottom" data-name-tip={pointed.name} onPointerEnter={hold} onPointerLeave={release} onMouseDown={(event) => event.preventDefault()}>
+            <TooltipContent side="bottom" className="max-w-none whitespace-nowrap [overflow-wrap:normal]" data-name-tip={pointed.name} onPointerEnter={hold} onPointerLeave={release} onMouseDown={(event) => event.preventDefault()}>
               <span>{pointed.name}, {pointed.field === 'attribution' ? 'a person in your book' : 'a source in your book'}</span>
               <button type="button" data-name-open className="cursor-pointer rounded px-1.5 py-0.5 font-medium hover:bg-foreground/10"
                 onClick={() => (chime('page'), setPointed(null), openSource(pointed.field, pointed.name))}>Open</button>
