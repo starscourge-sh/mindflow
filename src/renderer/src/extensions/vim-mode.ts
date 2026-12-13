@@ -2247,6 +2247,8 @@ export const VimMode = Extension.create<VimModeOptions>({
           const { count, keys, from } = inserting
           lastChange = { count, keys, text: end >= from ? doc.textBetween(from, end, "\n", "\n") : "" }
           inserting = null
+          // And closed at Escape, so nothing after it joins the words just written.
+          view.dispatch(closeHistory(view.state.tr))
         }
         return result
       }
@@ -2269,6 +2271,10 @@ export const VimMode = Extension.create<VimModeOptions>({
         if (!typed.keys.length && (/[1-9]/.test(key) || (key === "0" && typed.count))) typed.count += key
         else typed.keys.push(key)
       }
+      // Each command its own Undo step from its first key, as in Vim (i, A or o and the words after them are one): left
+      // open, the first letter of an insert joined the change just before it (a PDF put in by "/PDF" a moment earlier),
+      // and u took the PDF away with the word (13 Dec).
+      if (!isPending(before)) view.dispatch(closeHistory(view.state.tr))
       const doc = view.state.doc
       const result = run(event)
       const after = vimPluginKey.getState(view.state)
