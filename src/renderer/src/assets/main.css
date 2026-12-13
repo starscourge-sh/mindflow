@@ -5495,3 +5495,9 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
    (min-h-7, the control text size), not the toolbar button's 2rem: the owner, 11 Dec, asked why it had "way more spacing
    and padding than needed". */
 [data-bar-column] > .tiptap-button { height: 1.75rem; padding-inline: 0.5rem; font-size: var(--text-control); line-height: var(--text-control--line-height); }
+
+/* Favorites' heading while a note is carried: the well laid over it says the name (home.tsx `mf-pin-head`), so the words
+   under it fade, never showing through its tint, and "Favorites" is said once. */
+.mf-pin-head [data-side-heading] { transition: opacity 150ms ease-out; }
+html[data-split-pin] .mf-pin-head [data-side-heading] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .mf-pin-head [data-side-heading] { transition: none; } }

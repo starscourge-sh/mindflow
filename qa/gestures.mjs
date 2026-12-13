@@ -9,6 +9,7 @@
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/gestures.mjs
 // SURVEY=1 only says what each gesture does, for a build from before.
 import { sandbox } from './sandbox-lib.mjs'
+import { carryWalk } from './drag-seen.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SURVEY = !!process.env.SURVEY
@@ -183,6 +184,12 @@ try {
     if (before) { moves++; const after = await toastNow(); if (after && after === before) stale.push(`“${before}” still up on ${id}`) }
     if (id === 'archived') { await h.locator('[data-archive-fold-all="open"]').click({ timeout: 3000 }).catch(() => {}); await h.waitForTimeout(500) }
   }
+  // ---------- An everyday user carries things with the mouse: a page in the sidebar's tree, a row of a list, a tab ----------
+  // The card is born on the hand, stays on it every frame and says what letting go right there does. The owner, 13 Dec:
+  // "the actual grab cursor was way above where the drag item popped in" (it rested at the sidebar's foot), over a row
+  // in an open folder the whole of Writing lit with "Move to the top of Writing", and Favorites' place was bare grey words.
+  await carryWalk(h, go, check)
+
   const MAIN = [
     ['Inbox, dealt with too', 'all'], ['Inbox', 'inbox'], ['Archived', 'archived'], ['Gems', 'nuggets'], ['Writing', 'articles'],
     ['Questions', 'questions'], ['Goals', 'goals'], ['Tasks', 'today'], ['Upcoming', 'upcoming'], ['Routines', 'routines'], ['Later', 'later'], ['Home', 'home']
