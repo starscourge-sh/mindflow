@@ -923,7 +923,7 @@ export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; a
           )
         })}
       </div>
-      <div className="mt-[0.6em] flex justify-between border-t pt-[0.4em]" style={{ ...caps('0.6em', { color: MONO.grey, letterSpacing: '0.1em' }), borderColor: MONO.dim }}>
+      <div className="mt-[0.6em] flex justify-between border-t pt-[0.4em]" style={{ ...caps('max(0.6em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.1em' }), borderColor: MONO.dim }}>
         <span>Midnight</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>11 pm</span>
       </div>
     </div>

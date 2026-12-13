@@ -150,7 +150,8 @@ const read = () => h.evaluate(() => {
   if (stage) for (const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); walker.nextNode();) {
     const el = walker.currentNode.parentElement
     const said = walker.currentNode.textContent.trim()
-    if (!said || !el || el.closest('[aria-hidden="true"]')) continue
+    // Print on a drawn object (the year's cassette, the book) is part of one picture named by its label, not words to read.
+    if (!said || !el || el.closest('[aria-hidden="true"], [role="img"]')) continue
     // As seen: a thing drawn scaled (the book on the figures page) shows its print at its scale, not its set size.
     const box = el.getBoundingClientRect()
     const scale = el.offsetHeight > 0 && box.height > 0 ? box.height / el.offsetHeight : 1
