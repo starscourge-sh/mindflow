@@ -78,7 +78,8 @@ const faults = () => h.evaluate(() => {
       // A line a clamp hides (a receipt row's third line under its "line-clamp-2") is not on the page: never over anything.
       let clip = null
       for (let up = el; up && up !== area && !clip; up = up.parentElement) if (getComputedStyle(up).overflow !== 'visible') clip = up.getBoundingClientRect()
-      const hidden = clip && (r.top >= clip.bottom - 1 || r.bottom <= clip.top + 1 || r.left >= clip.right - 1 || r.right <= clip.left + 1)
+      // Hidden when less than half of the line shows inside its clip (a clamped line can start a pixel above the clip's foot).
+      const hidden = clip && (Math.min(r.bottom, clip.bottom) - Math.max(r.top, clip.top) < r.height / 2 || Math.min(r.right, clip.right) - Math.max(r.left, clip.left) < r.width / 2)
       if (!turned && !hidden) texts.push({ text: text.slice(0, 30), r: { left: r.left, right: r.right, top: r.top + (r.height - band) / 2, bottom: r.bottom - (r.height - band) / 2, height: band }, el })
     }
     // Cut by a box that clips it, with no "…" said.

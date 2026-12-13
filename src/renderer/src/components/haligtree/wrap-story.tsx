@@ -1727,7 +1727,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               <div className="mt-[0.7em] flex items-start gap-[1.2em]">
                 <div className="min-w-0 flex-1 pt-[0.2em]">
                   <p className="m-0 text-pretty italic" style={ROLE.small}>{cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90)}</p>
-                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.62em', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
+                  <p className="m-0 mt-[0.3em]" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 'max(0.62em, var(--wp-floor, 0px))', color: 'var(--wp-quiet)' }}>YOUR PICTURE · {dayjs(picture.at ?? f.from).format('D MMM').toUpperCase()}</p>
                 </div>
               </div>
             </div>
@@ -2483,6 +2483,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const line = first && whole ? { ...first, text: whole } : null
       return sheet({
         grid: 'quad',
+        // The stamps take the wider half: at 820 wide their small print ("in your own notes") was cut to "in your ow…".
+        ratio: '1.3fr 1fr',
         a: <>
           <Heading title={`The ${f.period} in figures`} wash={WASH.sienna} />
           {/* A sheet of stamps, one a figure (GK.DSN's nine), each fading up into its place after the one before: no
