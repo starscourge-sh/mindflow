@@ -235,7 +235,10 @@ try {
   await c.go('sources'); await wait(300)
   await h.click('[data-add-work]'); await wait(300); await h.click('[data-add-work-doi]'); await wait(300)
   await answer('not a number')
-  check('words that are neither say what a DOI and an ISBN look like', /not a DOI or an ISBN/.test(await toastText()), await toastText())
+  // Said in the sheet itself, asked again with the words in its field to mend: a notice saying it stayed on the next
+  // page after the person had gone on (13 Dec sheets).
+  const again = await h.waitForFunction(() => /not a DOI or an ISBN/.test(document.querySelector('[data-ask] [data-ask-title]')?.textContent ?? '') && document.querySelector('[data-ask] input')?.value === 'not a number', null, { timeout: 4000 }).then(() => true, () => false)
+  check('words that are neither: the sheet asks again, saying what a DOI and an ISBN look like, the words kept to mend', again, await h.evaluate(() => document.querySelector('[data-ask]')?.textContent ?? 'no sheet'))
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`sources-${name}`) }
   await c.look('light')
 
