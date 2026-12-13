@@ -2185,7 +2185,7 @@ export const VimMode = Extension.create<VimModeOptions>({
     /** The command being typed from rest, or null when it cannot be repeated (begun on picked words, or not in normal mode). */
     let typed: { count: string; keys: string[] } | null = null
     /** An insert a command opened: its keys, and where its words begin, carried through each edit (state.apply). */
-    let inserting: { count: string; keys: string[]; from: number } | null = null
+    let inserting: { count: string; keys: string[]; from: number; changed?: boolean } | null = null
     let replaying = false
 
     /** A key pressed by `.` itself: plain, with no modifier. */
@@ -2288,6 +2288,15 @@ export const VimMode = Extension.create<VimModeOptions>({
     return [
       new Plugin<VimState>({
         key: vimPluginKey,
+
+        // One insert, from i, a, A or o to Escape, is one change: u takes the whole of it back, as Vim does, however
+        // long a pause came between two keys (a word typed on a busy Mac left "zeb" behind after u, 13 Dec).
+        filterTransaction: (tr, state) => {
+          if (!inserting || !tr.docChanged || tr.getMeta("addToHistory") === false || tr.getMeta("appendedTransaction")) return true
+          if (inserting.changed) tr.setMeta("appendedTransaction", state.tr)
+          inserting.changed = true
+          return true
+        },
 
         view: () => ({
           update: () => {
