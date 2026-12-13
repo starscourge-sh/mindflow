@@ -9,8 +9,10 @@ import {
 import { saveImage, saveLinkedImage } from "@/extensions/image-drop"
 import { pickFiles } from "@/lib/pick-files"
 import { Orb } from "@/components/haligtree/orb"
+import { TabChips } from "@/components/haligtree/tab-chips"
 
 type Tab = "add" | "link"
+const IMAGE_TABS = [{ value: "add", label: "Add" }, { value: "link", label: "Link" }] as const
 
 /**
  * The empty image block: a row that opens a small panel.
@@ -117,18 +119,8 @@ export function ImagePlaceholderView({ editor, node, getPos }: NodeViewProps) {
             }
           }}
         >
-          <div className="tiptap-image-panel-tabs">
-            {(["add", "link"] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                data-active={tab === name ? "" : undefined}
-                onClick={() => setTab(name)}
-              >
-                {name === "add" ? "Add" : "Link"}
-              </button>
-            ))}
-          </div>
+          {/* The app's one switch (tab-chips.tsx), as every page and panel has it: underlined tabs here were a look of their own (13 Dec frames). */}
+          <TabChips name="image-panel" tabs={IMAGE_TABS} value={tab} onChange={setTab} />
 
           {tab === "add" ? (
             <button

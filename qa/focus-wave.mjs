@@ -165,6 +165,14 @@ try {
   await h.waitForTimeout(800)
   const renamed = (await v('session-log:day', new Date().toLocaleDateString('en-CA'))).find((one) => one.id === now.id)
   check('25: named after, in its line', renamed?.title === 'Draft the conference talk', renamed?.title)
+  // The same page shows the session twice, in Today by the hour and under Sessions: one name, one length, never
+  // "Draft the talk · Done" over "Draft the conference talk · 1 min" (13 Dec frames).
+  const twice = await h.evaluate((id) => ({
+    hour: document.querySelector(`[data-line-session="${id}"]`)?.textContent?.trim() ?? '',
+    list: document.querySelector(`[data-day-session="${id}"] button`)?.textContent?.trim() ?? ''
+  }), now.id)
+  const length = (text) => text.match(/· (\d+ (?:min|h)[^·]*)$/)?.[1]?.trim()
+  check('25: Today by the hour and Sessions give the session one name and one length', twice.hour.includes('Draft the conference talk') && !!length(twice.list) && length(twice.hour) === length(twice.list), JSON.stringify(twice))
   check('25: Go again after it is another bare session', (await v('session:last'))?.taskId === '', JSON.stringify(await v('session:last')))
 
   // --- 25: ⌃⌥⌘S from anywhere, pressed by its own path in main, with quick capture put away and with it up: ⌘K opens

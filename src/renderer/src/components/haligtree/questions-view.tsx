@@ -411,7 +411,8 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, o
       ...keep
     ] },
     { island: 'Turn it into', rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
-    { island: 'Open', rows: [
+    // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
+    { island: 'Elsewhere', rows: [
       ...(one ? openItems('question', item.id, true) : []),
       ...queueItems(ids)
     ] },

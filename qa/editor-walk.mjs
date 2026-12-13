@@ -106,6 +106,7 @@ try {
   await fresh('A picture of the Forum:')
   const picked = await slash('image')
   await wait(300)
+  await shot('image-panel')
   await type('Actually, words instead.')
   await wait(300)
   made = await outline()
@@ -157,7 +158,7 @@ try {
   // "editor menu looking different to rest of app, especially that delete option", "honestly im doubting the rest too").
   // "Copy" is only seen, never pressed: a probe never touches the clipboard.
   const cells = (words, kind = 'tableCell') => ({ type: 'tableRow', content: words.map((one) => ({ type: kind, content: [p(one)] })) })
-  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Alpha line.'), p('Beta line.'), { type: 'table', content: [cells(['Source', 'Year']), cells(['Gibbon', '1776'])] }, p('')]])
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Alpha line.'), p('Beta line.'), { type: 'bulletList', content: [{ type: 'listItem', content: [p('Gamma point.')] }] }, { type: 'table', content: [cells(['Source', 'Year']), cells(['Gibbon', '1776'])] }, p('')]])
   await wait(400)
   const openGrip = async (words) => {
     const at = await h.evaluate(([sel, words]) => { const one = [...document.querySelector(sel).children].find((el) => el.textContent.includes(words)); const r = one.getBoundingClientRect(); return { x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) } }, [sel, words])
@@ -184,6 +185,13 @@ try {
   if (shots) await shot('grip-menu-line')
   check('everyday: a line\'s grip menu groups its rows in "Change" and "Copy and move" islands, Copy, Duplicate and Move to… among them, and Delete alone at the foot, last, in red',
     onLine.islands.includes('Change') && onLine.islands.includes('Copy and move') && ['Copy', 'Duplicate', 'Move to…', 'Turn into', 'Color'].every((one) => onLine.rows.includes(one)) && onLine.foot.join() === 'Delete' && onLine.lastIsFoot && onLine.red, JSON.stringify(onLine))
+  await h.keyboard.press('Escape'); await wait(200)
+  // A bullet's menu copies as a line's does: "Copy link to block" and "Copy and sync" there too (13 Dec frames: missing on a list item).
+  const onItem = await openGrip('Gamma point.')
+  const copies = ['Copy link to block', 'Copy and sync']
+  check('everyday: a list item\'s grip menu has the same Copy rows as a line\'s', copies.every((one) => onLine.rows.includes(one) && onItem.rows.includes(one)), JSON.stringify({ line: onLine.rows, item: onItem.rows }))
+  await h.keyboard.press('Escape'); await wait(200)
+  await openGrip('Alpha line.')
   await choose('Duplicate'); await wait(300)
   made = await outline()
   check('everyday: "Duplicate" puts a second copy of the line right under it', made.filter((one) => one === 'paragraph:Alpha line.').length === 2 && made.indexOf('paragraph:Alpha line.') + 1 === made.lastIndexOf('paragraph:Alpha line.'), JSON.stringify(made))
@@ -209,7 +217,7 @@ try {
   const gone = !(await outline()).some((one) => one.startsWith('table:'))
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(500)
   made = await outline()
-  check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 3, JSON.stringify({ gone, made }))
+  check('everyday: "Delete" takes the table out of the note, and its notice\'s Undo puts it back where it was', gone && made.some((one) => one.startsWith('table:SourceYearGibbon1776')) && made.indexOf(made.find((one) => one.startsWith('table:'))) === 4, JSON.stringify({ gone, made }))
   // The table put back by Undo comes back with its cells picked, and their count shows ("4 words · 20 characters
   // selected"): above the "A thought for later…" bar, never over its foot (13 Dec frames).
   await wait(300)

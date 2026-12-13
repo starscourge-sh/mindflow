@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { chime } from '@/lib/sound'
-import { useLive, haligtree, type SpanSession } from '@/lib/haligtree'
+import { useLive, haligtree, type Overrun, type SpanSession } from '@/lib/haligtree'
 import { TIME_COLUMN, clock } from '@/lib/clock'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, toast } from './ui'
@@ -58,10 +58,20 @@ const sessionMenu = (one: SpanSession): RowItem[] => [
   }
 ]
 
+/**
+ * Time worked in an ended session, the way you would say it (25 min, 1 h 20 min): its start to its end less its pauses,
+ * plus the minutes past its end once counted (main/counts.ts sessionMs). The one wording for it: Today by the hour said
+ * "Done" where the Sessions list under it said "1 min" for the same session (13 Dec frames).
+ */
+export const sessionSpent = (one: { startedAt: string; endedAt: string; pausedMs: number } & Overrun, counted = one.overState === 'counted'): string => {
+  const minutes = Math.max(1, Math.round((Date.parse(one.endedAt) - Date.parse(one.startedAt) - one.pausedMs + (counted ? one.overMs ?? 0 : 0)) / 60000))
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+}
+
 /** What a block says under its name: from and to, and how it stands. */
 const standing = (one: SpanSession, end: number | null, now: number): string => {
   const to = end === null ? 'no end set' : clock(end)
-  if (one.endedAt) return `${clock(one.startedAt)} to ${to} · Done`
+  if (one.endedAt) return `${clock(one.startedAt)} to ${to} · ${sessionSpent({ ...one, endedAt: one.endedAt })}`
   if (one.pausedAt) return `${clock(one.startedAt)} to ${to} · Paused`
   // Past its end and still running: said as it is, never “14:10 to 14:11 · Now” at 14:35.
   if (end !== null && end <= now) return `${clock(one.startedAt)} to ${to} · Still going, ${howLong(Math.floor((now - end) / 60_000))} past its time`

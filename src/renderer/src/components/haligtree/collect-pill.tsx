@@ -64,7 +64,11 @@ export function CollectPill(): React.JSX.Element | null {
       if (button?.width) {
         // Lifted with New over a note's bar, by the same amount and on the same curve (blur-edge.tsx liftOnto).
         const lift = fab?.style.getPropertyValue('--mf-new-lift') || '0px'
-        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms' })
+        // On New's own line, read from where New stands in its page (before its lift), not the window's foot: a hint
+        // line under the page put New above it, and the pill, 20px off the window's foot, sat on the hint's words (13 Dec frames).
+        const holder = (fab?.offsetParent as HTMLElement | null)?.getBoundingClientRect()
+        const bottom = holder ? Math.round(window.innerHeight - holder.bottom + (parseFloat(getComputedStyle(fab!).bottom) || 0)) : undefined
+        return setBeside({ right: Math.round(window.innerWidth - button.left + 10), bottom, translate: `0 calc(-1 * ${lift})`, transition: 'translate 200ms cubic-bezier(0.42, 0, 0.58, 1), opacity 200ms' })
       }
       // No New (a note's own window): in the corner, lifted over the note's thought bar as New would be (blur-edge.tsx).
       const lift = newLiftNow()

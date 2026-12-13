@@ -31,7 +31,18 @@ export function nameBlock(editor: Editor, pos: number): string | null {
   for (let depth = $pos.depth; depth > 0; depth--) if (BLOCK_TYPES.includes($pos.node(depth).type.name)) (at = $pos.before(depth), (depth = 0))
   const node = at >= 0 ? state.doc.nodeAt(at) : state.doc.nodeAt(pos)
   if (at < 0 && node && BLOCK_TYPES.includes(node.type.name)) at = pos
+  // A list item's own line: the paragraph it opens with, which is what a link to it finds (LIST_ITEMS).
+  const line = at < 0 && node && LIST_ITEMS.includes(node.type.name) && node.firstChild && BLOCK_TYPES.includes(node.firstChild.type.name) ? node.firstChild : null
+  if (line) return named(editor, pos + 1, line)
   if (at < 0 || !node || !BLOCK_TYPES.includes(node.type.name)) return null
+  return named(editor, at, node)
+}
+
+/** A list's items, whose first line is linked to as any paragraph is: the block menu on a list item offered no "Copy link to block" (13 Dec frames). */
+export const LIST_ITEMS = ["listItem", "taskItem"]
+
+function named(editor: Editor, at: number, node: NonNullable<ReturnType<Editor["state"]["doc"]["nodeAt"]>>): string {
+  const { state } = editor
   if (node.attrs.blockId) return node.attrs.blockId
   const id = newBlockId()
   editor.view.dispatch(state.tr.setNodeMarkup(at, undefined, { ...node.attrs, blockId: id }).setMeta("addToHistory", false))
