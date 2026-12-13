@@ -94,6 +94,13 @@ try {
     for (let y = pill.top + 3; y < pill.bottom - 2; y += 6) for (let x = pill.left + 3; x < pill.right - 2; x += 10) {
       const under = document.elementsFromPoint(x, y).find((one) => !el.contains(one) && !fab.contains(one))
       const control = under?.closest('button, a[href], input, textarea, [role="button"], [role="tab"], [role="radio"], [contenteditable="true"]')
+      // A row of a list that scrolls on under New is not lost: it can scroll up clear of the pill, as it does from under
+      // New itself (13 Dec, the owner's Today list: the pill over "Today 1"'s row, which scrolls up past it). Only a
+      // control that cannot get out from under counts: a tab bar, a switch, a row at its list's very end.
+      let scroller = control?.parentElement
+      while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement
+      const left = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight : 0
+      if (control && scroller && left >= control.getBoundingClientRect().bottom - pill.top) continue
       if (control && control.getBoundingClientRect().height <= 96) over.add((control.getAttribute('aria-label') || control.textContent || control.tagName).trim().slice(0, 30))
     }
     return { beside: Math.abs(pill.bottom - fresh.bottom) <= 2 && pill.right <= fresh.left, above: pill.bottom <= fresh.top && Math.abs(pill.right - fresh.right) <= 2, over: [...over] }
