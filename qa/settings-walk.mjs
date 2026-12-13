@@ -101,6 +101,16 @@ try {
   await h.keyboard.press('Escape'); await wait(500)
   const emptied = await search.inputValue()
   check('Line numbers turned off from the search; Esc empties the search', wasLines && turnedOff && emptied === '', JSON.stringify({ wasLines, turnedOff, emptied }))
+  // A search that finds one setting has no contents beside it: "Settings on this page" stood alone mid-page beside
+  // the one row (13 Dec long run).
+  await search.click()
+  await h.keyboard.type('Dim all but', { delay: 40 }); await wait(900)
+  const one = await h.evaluate(() => ({
+    found: [...document.querySelectorAll('[data-setting-title]')].filter((row) => row.getBoundingClientRect().height > 0).map((row) => row.getAttribute('data-setting-title')),
+    contents: [...document.querySelectorAll('[aria-label="Settings on this page"]')].some((nav) => nav.getBoundingClientRect().height > 0),
+  }))
+  check('Settings search with one setting found: no “Settings on this page” beside it', one.found.length === 1 && !one.contents, JSON.stringify(one))
+  await h.keyboard.press('Escape'); await wait(500)
   await openNote()
   const offLines = await noteLines()
   check('…and the note has no line numbers', offLines === 0, `${offLines} numbers`)

@@ -180,7 +180,10 @@ export function PageContents({ page, scroller, label }: { page: HTMLElement | nu
     if (keyed !== null && document.activeElement !== navRef.current) navRef.current?.focus()
   }, [keyed])
 
-  if (!scroller || entries.length < 2) return null
+  // Two places to go, or no contents: a search that leaves one setting under its group ("Appearance", "Text font") is
+  // one place, and its contents stood alone mid-page beside it (13 Dec long run).
+  const places = Math.max(entries.filter((one) => one.level === 1).length, entries.filter((one) => one.level === 2).length)
+  if (!scroller || places < 2) return null
   const wide = room.width >= OPEN_WIDE
   const folded = !wide && room.width >= FOLDED
   if (!wide && !folded && keyed === null) return null
