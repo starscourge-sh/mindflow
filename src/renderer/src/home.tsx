@@ -566,7 +566,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
           const shown = splitRef.current.panes.find((one) => one.key === key)
           const before = (shown ? activeTab(shown).trail.at : 0) > 0
           return (
-        <Search inPane={{ title: 'Open anything here', lead: <>A page, a list, a note, a task, a day, or a place like the Inbox or the Calendar. <Kbd>↵</Kbd> opens it in this pane, <Kbd>esc</Kbd> {before ? 'goes back' : 'closes the tab'}.</> }}
+        <Search inPane={{ title: 'Open anything here', lead: <>A page, a list, a note, a task, a day, or a place like the Inbox or the Calendar. <Kbd>↵</Kbd> opens it in this pane, <Kbd>esc</Kbd> {before ? 'goes back' : 'closes the tab'}.</>, esc: before ? 'go back' : 'close the tab' }}
           actions={places} placeholder="Type a name, or a place to go…"
           onClose={() => (before ? does.setTrail(key, (trail) => ({ ...trail, views: trail.views.slice(0, trail.at), at: trail.at - 1 })) : does.closeTabIn(key, tab))}
           onOpen={(type, id) => (via('search'), go(type, id))} onAside={(type, id) => (via('search'), does.aside(stepOf(type, id), key))} onTab={(type, id) => (via('search'), does.openTab(stepOf(type, id), key))} />
