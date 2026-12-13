@@ -92,7 +92,8 @@ export function audit() {
   // text vomit"): inside one small box (a card, a panel, a row) the same amount said twice ("1 h 4 min", then "1 h 4 min
   // of ~30 min planned"), or a panel that reads as a paragraph, over about 45 words of running text. Each told on the
   // smallest box it is true of, so a row inside a panel is not told again as the panel.
-  const boxSel = 'section[data-group], [data-task-row], [role="listitem"], li, [data-card], [data-slot="card"], [data-island]'
+  // An island is a section, with or without its group's name (ui.tsx Island).
+  const boxSel = 'section, [data-task-row], [role="listitem"], li, [data-card], [data-slot="card"], [data-island]'
   const boxesOf = [...document.querySelectorAll(boxSel)].filter((one) => !inWords(one) && shown(one) && !leaving(one)).slice(0, 600)
   const small = (one) => { const r = one.getBoundingClientRect(); return r.height < 420 && r.width < 760 }
   const named = (one) => (one.querySelector('h2, h3, [data-island-head], [data-title], [data-task-title]')?.innerText || one.getAttribute('data-group') || one.innerText).replace(/\s+/g, ' ').trim().slice(0, 40)
