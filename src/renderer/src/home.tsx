@@ -3366,8 +3366,10 @@ export function Home(): React.JSX.Element {
               const favoritesDrawn = pinsDrawn && !quiet && (pins.length > 0 || layouts.length > 0 || powersPin)
               // Favorites' place while a note is carried and Favorites shows nothing yet (split-drop.tsx sets data-split-pin for
               // what it takes): a row's room opening, the well in it. Closed, it takes no room. Shown, Favorites' heading is the well.
+              // Not carrying, both wells are hidden outright, not only faded: a faded well still sat over the heading as a tinted
+              // see-through layer and was read out as "Add to Favorites" (see-through probe, 13 Dec).
               const pinWell = (
-                <div className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none [html[data-split-pin]_&]:grid-rows-[1fr] [html[data-split-pin]_&]:opacity-100">
+                <div className="invisible grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity,visibility] duration-200 ease-out motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:grid-rows-[1fr] [html[data-split-pin]_&]:opacity-100">
                   <div className="min-h-0 overflow-hidden px-0.5"><DropWell icon={<Bookmark />} words="Add to Favorites" /></div>
                 </div>
               )
@@ -3385,7 +3387,7 @@ export function Home(): React.JSX.Element {
                 {!tab && (
                   <div className="mf-pin-head relative">
                     {heading(pinsGroup, pinsOpen, setPinsOpen)}
-                    {!narrow && <div className="pointer-events-none absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-opacity duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
+                    {!narrow && <div className="pointer-events-none invisible absolute inset-x-0 -top-0.5 bottom-0 opacity-0 transition-[opacity,visibility] duration-150 motion-reduce:transition-none [html[data-split-pin]_&]:visible [html[data-split-pin]_&]:opacity-100"><DropWell icon={<Bookmark />} words="Add to Favorites" className="my-0 h-full" /></div>}
                   </div>
                 )}
                 <Unfold open={pinsOpen || narrow}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[

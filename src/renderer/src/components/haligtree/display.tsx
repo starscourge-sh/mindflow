@@ -199,6 +199,25 @@ const ageRank = (name: string): number => { const at = RECENT_AGES.indexOf(name)
  * while there is more past it (a sideways swipe moves it along; up and down
  * always scroll the page), and the chosen chip is brought wholly into view, never left cut mid-word.
  */
+/**
+ * A sideways row's fade, written on the row itself: it lies over a piece partly scrolled out and ends where the first
+ * whole one starts (the last whole one, at the right), so it never covers the words of a piece in full view. A set fade
+ * lay over "Books 7" and read "ooks 7" (13 Dec), and over the words of a task's length chips. `pieces` picks what the row
+ * holds; says which edges have more past them.
+ */
+export function fadeSides(row: HTMLElement, pieces = '[role=tab], button'): { left: boolean; right: boolean } {
+  const box = row.getBoundingClientRect()
+  const tabs = [...row.querySelectorAll<HTMLElement>(pieces)].filter((one) => { const host = one.parentElement?.closest('[role=tab], button'); return one.offsetWidth && !(host && row.contains(host)) }).map((one) => one.getBoundingClientRect())
+  const firstWhole = tabs.find((one) => one.left >= box.left - 0.5)
+  const lastWhole = [...tabs].reverse().find((one) => one.right <= box.right + 0.5)
+  const left = row.scrollLeft > 2 ? Math.round(firstWhole ? firstWhole.left - box.left : FADE) : 0
+  const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2 ? Math.round(lastWhole ? box.right - lastWhole.right : FADE) : 0
+  const fade = `linear-gradient(to right, ${left ? `transparent, black ${left}px` : 'black, black'}, ${right ? `black calc(100% - ${right}px), transparent` : 'black, black'})`
+  row.style.maskImage = fade
+  row.style.setProperty('-webkit-mask-image', fade)
+  return { left: left > 0, right: right > 0 }
+}
+
 export function useSideways(): { ref: (node: HTMLElement | null) => void; style: React.CSSProperties; className: string; /** Whether there is more past each edge. */ edges: { left: boolean; right: boolean } } {
   const [row, setRow] = useState<HTMLElement | null>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
@@ -208,16 +227,8 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
     // "Books 7" once the tabs before it had scrolled out, and it read "ooks 7" (reading-everyday, 13 Dec). Written on the
     // row itself as it scrolls, never as state, so a glide redraws no chip.
     const measure = (): void => {
-      const box = row.getBoundingClientRect()
-      const tabs = [...row.querySelectorAll<HTMLElement>('[role=tab], button')].filter((one) => one.offsetWidth && !one.parentElement?.closest('[role=tab], button')).map((one) => one.getBoundingClientRect())
-      const firstWhole = tabs.find((one) => one.left >= box.left - 0.5)
-      const lastWhole = [...tabs].reverse().find((one) => one.right <= box.right + 0.5)
-      const left = row.scrollLeft > 2 ? Math.round(firstWhole ? firstWhole.left - box.left : FADE) : 0
-      const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2 ? Math.round(lastWhole ? box.right - lastWhole.right : FADE) : 0
-      const fade = `linear-gradient(to right, ${left ? `transparent, black ${left}px` : 'black, black'}, ${right ? `black calc(100% - ${right}px), transparent` : 'black, black'})`
-      row.style.maskImage = fade
-      row.style.setProperty('-webkit-mask-image', fade)
-      setEdges((was) => (was.left === left > 0 && was.right === right > 0 ? was : { left: left > 0, right: right > 0 }))
+      const now = fadeSides(row)
+      setEdges((was) => (was.left === now.left && was.right === now.right ? was : now))
     }
     // Clear of the fade, so the chosen one reads whole.
     const reveal = (): void => {

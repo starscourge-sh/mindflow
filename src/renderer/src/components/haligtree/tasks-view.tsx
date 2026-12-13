@@ -50,7 +50,7 @@ import { TagRow } from './pass'
 import { Empty, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
-import { Display, arrange, useView, type Facet } from './display'
+import { Display, arrange, fadeSides, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
 import { DayLine, type LineHandle } from './day-line'
@@ -347,12 +347,9 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
   const parts = (minutes: number): { n: string; unit: string } => (minutes < 60 ? { n: String(minutes), unit: 'min' } : { n: `${Math.floor(minutes / 60)}${minutes % 60 === 30 ? '½' : ''}`, unit: 'h' })
   const tiles: { word: string; n: string; unit: string; on: boolean; run: () => void }[] = PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), ...parts(minutes), on: task.estimate === minutes, run: () => pick(minutes) }))
   if (task.estimate) tiles.unshift({ word: 'None', n: 'None', unit: '', on: false, run: () => pick(null) })
-  // Which ends of the track have more to scroll to: that end fades (a scroll shadow), the other stays crisp.
-  const [edges, setEdges] = useState({ left: false, right: true })
-  const readEdges = (track: HTMLElement): void => {
-    const next = { left: track.scrollLeft > 2, right: track.scrollLeft + track.clientWidth < track.scrollWidth - 2 }
-    setEdges((was) => (was.left === next.left && was.right === next.right ? was : next))
-  }
+  // Which ends of the track have more to scroll to: that end fades (a scroll shadow) over only the length partly out of
+  // view, never over the words of a whole one (fadeSides); the other stays crisp.
+  const readEdges = (track: HTMLElement): void => void fadeSides(track, ':scope > *')
   const trackSeen = useRef(false)
   // Which length sat in the track's middle last: a tick as the next one passes it.
   const passed = useRef(-1)
@@ -402,8 +399,7 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
                 }
               }}
               onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY }}
-              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain scroll-smooth p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              style={{ maskImage: `linear-gradient(to right, ${edges.left ? 'transparent, black 1.25rem' : 'black, black'}, ${edges.right ? 'black calc(100% - 1.25rem), transparent' : 'black, black'})` }}>
+              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-contain scroll-smooth p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {tiles.map((one) => (
                 <button key={one.word} type="button" aria-pressed={one.on} aria-label={one.word} onClick={() => (chime('tap'), one.run())}
                   className="group/len relative flex h-6 shrink-0 cursor-pointer items-baseline gap-0.5 rounded-md px-2 text-xs whitespace-nowrap">
@@ -2658,8 +2654,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                     <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer flex-wrap items-center gap-1 text-left">
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
-                      {/* Short enough for a list beside a note (about 330px); under the heading, whole, where even that is too long. */}
-                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one above this line to bring it back' : 'Left out of this list’s count · drag one above this line to count it again'}</SideHint>
+                      {/* Short enough for a list beside an open task (its heading about 268px wide): beside the heading, or whole on
+                          a line of its own under it. The longer words ran past the heading's edge there (13 Dec); they still say what is left out and where to drag. */}
+                      <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one above this line' : 'Left out of the count · drag above this line'}</SideHint>
                     </button>
                   </h2>
                   </RowMenu>
