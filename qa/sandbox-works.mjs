@@ -42,18 +42,26 @@ const wait = (ms) => h.waitForTimeout(ms)
 // A work's own row on Sources, by the id it is listed under. The list draws only the rows in view, so its page is
 // scrolled down until the row is drawn (`reveal`), as a person scrolls to find it.
 const rowOf = (name) => h.locator(`[data-row][data-id=${JSON.stringify(`medium:${name}`)}]`).first()
-const reveal = (name) => h.evaluate(async (id) => {
-  const sel = `[data-row][data-id="${CSS.escape(id)}"]`
+// With the pointer over the list and the wheel, as a person does: up to its top, then down until the row is in view.
+// (It set the scroller's scrollTop once: sent to the top from a place where the row was drawn, the row was still in the
+// page for that frame and taken as found, then the list drew its top and the press waited on a row that had gone.)
+const placeOf = (id) => h.evaluate((id) => {
   let box = document.querySelector('[data-row]')?.parentElement
   while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
-  if (!box) return !!document.querySelector(sel)
-  box.scrollTop = 0
-  for (let n = 0; n < 200 && !document.querySelector(sel) && box.scrollTop < box.scrollHeight - box.clientHeight - 1; n++) {
-    box.scrollTop += Math.max(100, box.clientHeight / 2)
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  }
-  return !!document.querySelector(sel)
-}, `medium:${name}`)
+  if (!box) return null
+  const at = box.getBoundingClientRect()
+  const row = document.querySelector(`[data-row][data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect()
+  return { x: at.left + at.width / 2, y: at.top + Math.min(200, at.height / 2), top: box.scrollTop, room: box.clientHeight, end: box.scrollTop >= box.scrollHeight - box.clientHeight - 1, shown: !!row && row.top >= at.top && row.bottom <= at.bottom - 48 }
+}, id)
+const reveal = async (name) => {
+  const id = `medium:${name}`
+  let at = await placeOf(id)
+  if (!at) return false
+  await h.mouse.move(at.x, at.y)
+  for (let n = 0; n < 20 && at.top > 1; n++) (await h.mouse.wheel(0, -Math.max(at.top, 400)), await wait(200), (at = await placeOf(id)))
+  for (let n = 0; n < 60 && at && !at.shown && !at.end; n++) (await h.mouse.wheel(0, at.room * 0.6), await wait(250), (at = await placeOf(id)))
+  return !!at?.shown
+}
 // One work's page from just before it is asked for: the first frame it can be seen, its line (words, the wait for
 // Wikipedia, or the ask for one), its kind and year as typed in its line, and who wrote it; whether any of it changes
 // in the half second after. `open` is how it is asked for: the app's own event, or a press on something.
@@ -266,7 +274,11 @@ try {
     // Frames every 50ms through one opening: the press, then the page coming in.
     await c.send('view', 'sources')
     await wait(900)
-    await reveal('Pride and Prejudice, chapter 34')
+    // Wheeled to as a person scrolls, a moment after the page opened: the list keeps that place, never thrown back to its top.
+    const wheeled = await reveal('Pride and Prejudice, chapter 34')
+    await wait(1000)
+    const stays = (await placeOf('medium:Pride and Prejudice, chapter 34'))?.shown
+    check('Sources: the wheel brings “Pride and Prejudice, chapter 34” into view, and a second later it is still there', wheeled && stays, `wheeled ${wheeled}, after a second ${stays}`)
     const row = rowOf('Pride and Prejudice, chapter 34')
     if (await row.count()) {
       // A press, as a person makes it: the click finds the row again if the list draws it anew while it settles (a
