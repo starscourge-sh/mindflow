@@ -545,7 +545,7 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded
           )}
           <span className="mf-seg flex">{menu(expanded, toggle)}</span>
 {onPanel && (
-          <Tip label={`${panel ? 'Hide' : 'Show'} Inbox, Tasks, Review, Saved and Recent  ⌘\\`}>
+          <Tip label={`${panel ? 'Hide' : 'Show'} Inbox, Tasks, Review, Saved and Newest  ⌘\\`}>
             <button type="button" tabIndex={-1} data-lesson="hide" aria-label={panel ? 'Hide the side panel' : 'Show the side panel'} aria-pressed={panel}
               className="mf-seg relative flex size-[1.2941rem] after:absolute after:-inset-0.5 after:rounded-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-pressed:text-foreground"
               onMouseDown={(event) => event.preventDefault()} onClick={onPanel}>
@@ -2545,7 +2545,7 @@ export default function App(): React.JSX.Element {
             { label: 'New question', hint: 'Something you want to find out, kept in Questions until it is answered', first: true, cue: null, run: () => void startQuestion(openAny) },
             // Not offered in "One line to start", which has no side panel to show, nor in a small window, which has none.
             ...(SMALL ? [] : [{ label: panel ? 'Hide the side panel' : 'Show the side panel', hint: panel ? 'The box alone, without the lists beside it' : 'The Inbox, Tasks and Review beside the box', keys: '⌘\\', cue: null, run: () => (setPanel(!panel), quietly(() => setPanel(panel))) }]),
-            ...(SMALL ? [] : TABS.map((one, index) => ({ label: `Go to ${({ inbox: 'Inbox', today: 'Tasks', review: 'Review', kept: 'Saved', recent: 'Recent' } as Record<string, string>)[one] ?? one}`, hint: 'In the side panel beside the box', keys: `⌃${index + 1}`, run: () => {
+            ...(SMALL ? [] : TABS.map((one, index) => ({ label: `Go to ${({ inbox: 'Inbox', today: 'Tasks', review: 'Review', kept: 'Saved', recent: 'Newest' } as Record<string, string>)[one] ?? one}`, hint: 'In the side panel beside the box', keys: `⌃${index + 1}`, run: () => {
               setTab(one)
               if (!panel) setPanel(true, false, true)
             } }))),
