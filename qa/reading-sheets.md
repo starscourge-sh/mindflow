@@ -2,7 +2,7 @@
 
 Every qa/run-one.sh run and every gate leaves contact sheets (qa/frame-sheets.sh). A check only asks what someone
 thought to ask; the sheets are read the way the owner reads the app. Read every frame of every sheet, the whole window,
-not only the part the change touched, and write down everything in these six kinds (the owner, 13 Dec: "look for
+not only the part the change touched, and write down everything in these sixteen kinds (the owner, 13 Dec: "look for
 everything that would fall in the category of visual bugs and general inconsistencies or lack of synergy and
 duplication"):
 
@@ -41,6 +41,12 @@ Beyond the six, every frame is also held to the app's standing rules (AGENTS.md,
 14. Both looks: a fault in the light look is looked for in the dark one too, and the other way round.
 15. Dead ends and stale things: a page with no way back or on, a count or date that no longer matches what is shown, a
     notice about something already done.
+16. Too many words (the owner, 13 Dec, on a task's "Focus so far" card: "looks like jsust text vomit"): a box that
+    reads as a paragraph where a number, a bar or one line would do. Signs: the same number said twice ("1 h 4 min",
+    then "1 h 4 min of ~30 min planned"); a sentence explaining a feature not yet shown ("From the next one, each
+    session shows here as a bar"); words that contradict the number beside them ("ran its full length" on a session
+    34 min over); a symbol in place of a plain word ("~30"). Say it once, show it as a mark if it can be one, and
+    cut the rest.
 
 The run also writes "<frames>.seen.txt" (named on its last line): what qa/page-audit.mjs found plainly wrong in each
 frame (a control under something else, two controls overlapping, words cut off without "…", "undefined" or an em dash
