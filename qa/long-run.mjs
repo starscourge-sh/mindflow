@@ -573,20 +573,14 @@ chapters.tasks = async () => {
     await undoNotice()
     await backUnder(kids[0], '⌫ then Undo')
   }, { types: false })
-  await step('the subtask’s menu, “Delete”, then Undo', async () => {
+  // Its menu is its row's menu in the list, the same words (the owner, 13 Dec: "inconsistencies buddy"): "Move to the
+  // Bin", where the page once had its own "Delete" and a hover ✕ the list never had.
+  await step('the subtask’s menu, “Move to the Bin”, then Undo', async () => {
     await h.locator('[data-subtasks] [data-subtask-row]').nth(1).click({ button: 'right' }); await settle(500)
-    await h.getByRole('menuitem', { name: /^Delete/ }).first().click(); await settle(900)
-    see('“Delete” closes it', (await taskBy(kids[1]))?.status === 'dropped', JSON.stringify(await taskBy(kids[1])))
+    await h.getByRole('menuitem', { name: /^Move to the Bin/ }).first().click(); await settle(900)
+    see('“Move to the Bin” closes it', (await taskBy(kids[1]))?.status === 'dropped', JSON.stringify(await taskBy(kids[1])))
     await undoNotice()
-    await backUnder(kids[1], '“Delete” then Undo')
-  }, { types: false })
-  await step('the subtask’s “Remove”, then Undo', async () => {
-    const row = h.locator('[data-subtasks] [data-subtask-row]').nth(2)
-    await row.hover(); await settle(300)
-    await row.locator('button[aria-label^="Remove"]').first().click(); await settle(900)
-    see('“Remove” closes it', (await taskBy(kids[2]))?.status === 'dropped', JSON.stringify(await taskBy(kids[2])))
-    await undoNotice()
-    await backUnder(kids[2], '“Remove” then Undo')
+    await backUnder(kids[1], '“Move to the Bin” then Undo')
   }, { types: false })
   await step('in the Tasks list: right-click, “Move to the Bin”, then the Bin’s “Restore”', async () => {
     await sideRow('Tasks').click(); await settle(1200)
