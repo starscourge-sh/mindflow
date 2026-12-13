@@ -1681,7 +1681,10 @@ html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
   /* A paragraph after a paragraph, or after a heading, as the editor marks it (extensions/block-room.ts), unless the
      property strip or a caption sits between them. Asked as ".mf-p + p", every line put in (Enter, a paste, ⌘Z) had
      Chromium restyle every paragraph in the note, 3,472 in the largest: a sibling rule is asked of the whole parent. */
-  > p.mf-after-p:where(:not(.mf-under-widget)) {
+  /* No gap between two plain lines (the owner, 13 Dec, choosing "No gap" for every line, plain or bullet): before,
+     a line typed into a new note sat flush and the same line opened later stood 0.7em off, as the mark came late.
+     A web article in the reader keeps its paragraphs apart: those are long paragraphs of someone else's prose. */
+  .web-reader & > p.mf-after-p:where(:not(.mf-under-widget)) {
     margin-top: 0.7em;
   }
   > p.mf-after-h:where(:not(.mf-under-widget)) {
