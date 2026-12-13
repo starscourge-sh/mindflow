@@ -111,3 +111,17 @@ test('reading time: about 238 words a minute, at least a minute for any words, n
   assert.equal(minutesToRead(4212), 18)
   assert.equal(minutesToRead(135_753), 570)
 })
+
+// 13 Dec frames: the same note said "4 lines" opened one way and "5 lines" another. A note that ends in a list (or a
+// heading, a quote, a picture) gets an empty line after it from the editor on the first change after it opens
+// (trailingNode); a click in it came first or did not. That line is the editor's, not the person's: never counted.
+test('the empty line the editor keeps after a closing list is not one of the note\'s lines', async () => {
+  const { sizeShown } = await import('../src/renderer/src/lib/note-size.ts')
+  const opened = schema.node('doc', null, [p('Packing'), list([p('books')], [p('plates')], [p('lamp')])])
+  const clicked = schema.node('doc', null, [p('Packing'), list([p('books')], [p('plates')], [p('lamp')]), p()])
+  assert.equal(sizeShown(opened, sizeOf(opened)).lines, 4)
+  assert.equal(sizeShown(clicked, sizeOf(clicked)).lines, 4)
+  // An empty line the person left after a line of their own is theirs, and counted.
+  const theirs = schema.node('doc', null, [p('Packing'), p()])
+  assert.equal(sizeShown(theirs, sizeOf(theirs)).lines, 2)
+})

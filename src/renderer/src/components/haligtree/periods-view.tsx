@@ -147,11 +147,17 @@ export function PeriodSteps({ scale, onScale, atNow, go, unit, scales = ['day', 
       <Tip label={`The ${name} after  →`}>
         <Button variant="ghost" size="icon-sm" data-period-step="after" data-cal-next={calendar || undefined} aria-label={`The ${name} after`} onClick={() => go(1)}><ArrowRight className="size-3.5" /></Button>
       </Tip>
-      {/* Always here, greyed on the present one: nothing in the bar comes or goes as you step. */}
+      {/* Always here, last in the group, so nothing before it moves as you step. On the present one it says where you are,
+          in full ink; stepped away, what it does ("Back to today"). A greyed "Today" beside the arrows read as neither a
+          place nor a button (13 Dec frames). The Calendar keeps its "Today" button, as every calendar does. */}
       {/* Its key said on pointing, as the arrows' are: a lone "T" in a box beside "Today" read as a stray mark (the user, 23 Nov). */}
-      <Tip label={`${now}  T`}>
-        <Button variant="ghost" size="sm" data-period-now data-cal-today={calendar || undefined} disabled={atNow} onClick={() => go(0)}>{now}</Button>
-      </Tip>
+      {!calendar && atNow ? (
+        <span data-period-now data-at-now className="flex h-6 items-center border border-transparent px-2 text-control font-medium text-foreground">{now}</span>
+      ) : (
+        <Tip label={`${calendar ? now : `Back to ${now.toLowerCase()}`}  T`}>
+          <Button variant="ghost" size="sm" data-period-now data-cal-today={calendar || undefined} disabled={atNow} onClick={() => go(0)}>{calendar ? now : `Back to ${now.toLowerCase()}`}</Button>
+        </Tip>
+      )}
     </span>
   )
 }

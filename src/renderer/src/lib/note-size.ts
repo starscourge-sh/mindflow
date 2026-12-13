@@ -143,6 +143,25 @@ export function sizeOf(doc: ProseMirrorNode, before?: ProseMirrorNode | null): S
   return size
 }
 
+/**
+ * Whether a note's last block is the empty line the editor keeps after a closing list, heading, quote or picture
+ * (haligtree-editor.tsx trailingNode): made on the first change after the note opens, not by the person. Counted, the
+ * same note said "4 lines" opened one way and "5 lines" opened another (13 Dec frames), as a click in it came first or not.
+ */
+export const keptLineAtEnd = (last: { type: string; empty: boolean } | null, before: { type: string } | null): boolean =>
+  !!last && !!before && last.type === "paragraph" && last.empty && before.type !== "paragraph" && before.type !== "footnotes"
+
+const shownSizes = new WeakMap<ProseMirrorNode, Size>()
+/** A note's size as its bar says it: its lines without the editor's own empty line at its end (`keptLineAtEnd`). */
+export function sizeShown(doc: ProseMirrorNode, size: Size): Size {
+  const last = doc.lastChild
+  const before = doc.childCount > 1 ? doc.child(doc.childCount - 2) : null
+  if (!keptLineAtEnd(last && { type: last.type.name, empty: last.content.size === 0 }, before && { type: before.type.name })) return size
+  let shown = shownSizes.get(doc)
+  if (!shown || shown.words !== size.words) shownSizes.set(doc, (shown = { ...size, lines: size.lines - 1 }))
+  return shown
+}
+
 /** Minutes to read so many words, at the app's one pace (the Feed's “min read” too): a minute at least for any. */
 export const minutesToRead = (words: number): number => (words ? Math.max(1, Math.round(words / READING_PACE)) : 0)
 
