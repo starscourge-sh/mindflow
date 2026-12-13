@@ -178,8 +178,8 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // The things the picked rows are: a row's own, and every one in a picked folder, each once.
   const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? list.things.filter((one) => thingKey(one) === key) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
   // Said as the things they are, as the page's count and the Bin's notice say them: ⌘A with two folders shut read
-  // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). A picked empty folder is one.
-  const countOf = (picked: string[]): number => thingsOf(picked).length + picked.filter((key) => !key.startsWith('t:') && !under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group).length).length
+  // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). Only empty folders: the folders.
+  const countOf = (picked: string[]): number => thingsOf(picked).length || picked.length
   const toBin = (picked: string[]): void => {
     const things = thingsOf(picked)
     // Only a folder that is itself archived goes: one still in Writing (it holds some archived things) stays there.
