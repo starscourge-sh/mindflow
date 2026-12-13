@@ -318,7 +318,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // Actions answer the words that mean something: "the" alone offered three theme switches above every note, as it
   // starts "Theme" (3 Dec pass). The small words still find notes; they never call up an action on their own.
   const meant = settledWords.filter((word) => !SMALL_WORDS.has(word))
-  const named = (one: Action): number => rank({ title: one.label, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8
+  // A place is ranked by its own name too, not only by "Go to …": "goals" ↵ went to “Goals on Home…”, whose name starts
+  // with the word, instead of the Goals page (week-walk, 13 Dec).
+  const named = (one: Action): number => Math.min(...[one.label, one.label.replace(/^Go to /, '')].map((title) => rank({ title, group: '', hint: one.hint, keywords: one.words?.split(' ') }, settledWords.join(' ')) ?? 8))
   // How much each action is picked, and picked after these words (main/picks.ts).
   const learnedNow = weighed?.learned(settled) ?? {}
   const usedOf = (one: Action): number => weighed?.used[`action:${one.label}`] ?? 0
