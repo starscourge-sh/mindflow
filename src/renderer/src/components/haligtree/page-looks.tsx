@@ -177,6 +177,9 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
   // nothing (13 Dec sheets). Asked of the title's own place on each scroll, whichever box scrolls (the words' own, or
   // the whole pane in a narrow window, where the words' box has nothing to scroll and a scroll timeline faded the label
   // at the very top).
+  // The note's own words, the first editor after the head, never another in the pane: with the window narrow, the
+  // details drawn in it bring their own (“Type @ and a name…”), and its first line, out of sight, read as the title gone.
+  const NOTE_WORDS = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain):not([data-first-screen])'
   const head = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = head.current
@@ -186,13 +189,16 @@ export function FormHead({ begun }: { begun: string }): React.JSX.Element {
     const look = (): void => {
       frame = 0
       // The title: the first line of words, never a widget the page puts before it. A page with a title of its own (its field over the words, which does not scroll) keeps the label over it.
-      const title = pane.querySelector('[data-page-title]') ? null : [...(pane.querySelector(WORDS)?.children ?? [])].find((one) => one.textContent?.trim())
+      const title = pane.querySelector('[data-page-title]') ? null : [...([...pane.querySelectorAll(NOTE_WORDS)].find((one) => el.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)?.children ?? [])].find((one) => /^(P|H[1-6])$/.test(one.tagName) && one.textContent?.trim())
       el.toggleAttribute('data-gone', !!title && title.getBoundingClientRect().bottom < el.getBoundingClientRect().bottom)
     }
     const ask = (): void => void (frame ||= requestAnimationFrame(look))
     look()
     pane.addEventListener('scroll', ask, { capture: true, passive: true })
-    return () => (pane.removeEventListener('scroll', ask, { capture: true }), cancelAnimationFrame(frame))
+    // And when the pane changes size: a window made narrow can put the words back at the top with no scroll to say so.
+    const sized = new ResizeObserver(ask)
+    sized.observe(pane)
+    return () => (pane.removeEventListener('scroll', ask, { capture: true }), sized.disconnect(), cancelAnimationFrame(frame))
   }, [])
   // Ends where the words' page begins: pulled 4px into it, the words scrolled up under the stamp (together-looks, 12 Dec).
   return (
