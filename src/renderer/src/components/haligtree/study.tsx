@@ -401,7 +401,7 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
         <p className="text-sm text-muted-foreground">
           {!total ? `No gems carry #${tag} yet, so there is nothing to check your blurt against.`
             : !checked.missed.length ? 'Nothing left out, by the words you used.'
-              : <><strong className="font-semibold text-foreground">The {num(checked.missed.length)} you left out are lit.</strong> {checked.sooner ? `${num(checked.sooner)} of them now come up in Review today.` : 'Any with a question were due already; the rest need a question to be asked.'}</>}
+              : <><strong className="font-semibold text-foreground">{checked.missed.length === 1 ? 'The one you left out is lit.' : `The ${num(checked.missed.length)} you left out are lit.`}</strong> {checked.sooner ? (checked.missed.length === 1 ? 'It now comes up in Review today.' : `${checked.sooner === 1 ? '1 of them now comes' : `${num(checked.sooner)} of them now come`} up in Review today.`) : checked.missed.length === 1 ? 'It was due already, or needs a question to be asked.' : 'Any with a question were due already; the rest need a question to be asked.'}</>}
           {' '}A match is by shared words, so it is a nudge, not a mark.
         </p>
         <ul className="flex flex-col gap-1">

@@ -34,7 +34,7 @@ const HINTS: Record<string, string> = {
   goals: '**A day you are aiming for, and the road of days to it.** Log what you did, and a small card on your screen keeps it in sight.',
   nuggets: `**Gems are the notes you chose to keep.** ${LIFECYCLE} They come back as hints, and as Review cards once you give one a question. Right-click “Gems” in the sidebar and “Start a list” for ready ones: Overheard, Scents, Interesting names.`,
   queue: '**What you mean to read next, in order.** Add a note from its menu or drag it onto “Queue” in the sidebar; “Start reading” goes through them one after another.',
-  reading: '**The books and papers you read: in hand, next, and finished.** Right-click a spine or a cover to pin it, put it on your Want to Read list or mark it finished; Browse slides the shelf past you.',
+  reading: '**The books and papers you read: in hand, next, and finished.** Right-click a spine or a cover to pin it, put it on your Want to Read list or mark it finished; “Shelf” slides the shelf past you.',
   tags: '**Every #tag has a page.** Give it a colour, or a date to be ready by.',
   home: '**What is coming back to you today.** Under it, shelves of what you kept.',
   matrix: '**Your tasks by urgent and important.** Drag one to another square to change it.',
