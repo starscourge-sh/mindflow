@@ -675,6 +675,8 @@ chapters['off-again'] = async () => {
   const between = async (words) => { await openNote('Field notes'); see(`“${words}” goes in`, await writeMore([words]), (await noteText()).slice(-120)) }
   await step('Look › Margin off', async () => {
     await openNote('Field notes')
+    // Still on from customising: whatever turned it off on the way is its own fault, named here.
+    see('the margin is still on from customising', (await looks()).margin, JSON.stringify(await looks()))
     await noteMenu('Look', 'Margin')
     see('the margin is put away', !(await looks()).margin, JSON.stringify(await looks()))
     await between('Margin put away, still writing.')

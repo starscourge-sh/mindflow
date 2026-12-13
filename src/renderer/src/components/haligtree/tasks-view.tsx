@@ -1620,7 +1620,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const mostCarried = shown.reduce<Task | null>((most, one) => (!one.recurrence && !one.heldAt && !threeIds.includes(one.id) && carried(one) >= carryAsk && carried(one) > (most ? carried(most) : 0) ? one : most), null)?.id
   const asks = (id: string): boolean => id === mostCarried || id === (coming ?? open?.id)
   // Back from the Bin by Undo: open again if a task was open, else the keyboard on its row.
-  useCameBack(shown.map((one) => one.id), (id) => (open ? pick(id) : setCursor(shown.findIndex((one) => one.id === id))))
+  // A subtask brought back under the task open beside the list stays in that task's “Subtasks”: the task stays open.
+  // With subtasks drawn open in the list, Undo on one took the page off its own task (13 Dec, the long run).
+  useCameBack(shown.map((one) => one.id), (id) => (open && shown.find((one) => one.id === id)?.stepOf === open.id ? undefined : open ? pick(id) : setCursor(shown.findIndex((one) => one.id === id))))
   // “Show in list” (⌥⌘L): every group here is open, so its row is only scrolled to and lit.
   const showOpen = useShowInList(open?.id, () => undefined)
   const addRef = useRef<HTMLInputElement>(null)
