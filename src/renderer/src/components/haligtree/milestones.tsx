@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { GAP, LOW, STEP, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, evenStep, placeNames, strokeAt, textWidth } from './time-strokes'
+import { GAP, LOW, STEP, STROKE, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, evenStep, placeNames, strokeAt, textWidth } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
 import { useStill } from '@/lib/motion'
 import { useReading } from '@/lib/reads-in'
@@ -481,7 +481,10 @@ const ROOM = LOW + SWELL + 2
  * three or four bands of months, never squeezing a day. Pointed at, a day
  * says which it is; clicked, it opens or is marked; right-clicked, it can be marked.
  */
-export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day: string) => void }): React.JSX.Element {
+/** A year's months as the Journal's Year knows them: each one's season of life and focus, and the way into its page. */
+export type YearMonths = { said: Record<string, { season?: string; focus?: string }>; onOpen: (month: string) => void }
+
+export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay?: (day: string) => void; /** Given, each month's word under the strokes opens its page and says its name (the Journal's Year). */ months?: YearMonths }): React.JSX.Element {
   const all = useMilestones(`${year}-01-01`, `${year}-12-31`)
   useReading(unloaded(all))
   const box = useRef<HTMLDivElement>(null)
@@ -605,7 +608,8 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
             // A plain day's ink: dark once gone, faint ahead, every other month a shade lighter so the months part.
             const plainInk = (d: number): string => (monthOf(d) % 2 ? (d < at ? SOFT_INK.gone : SOFT_INK.ahead) : d < at ? STROKE_INK.gone : STROKE_INK.ahead)
             const ticks = [
-              ...Array.from({ length: band.months }, (_, m) => ({ x: xOf(monthStart(band.firstMonth + m)), text: start.add(band.firstMonth + m, 'month').format('MMM'), rank: 0 })),
+              // The months as words in the axis, unless each is its own way in, in the row of months under the strokes.
+              ...(months ? [] : Array.from({ length: band.months }, (_, m) => ({ x: xOf(monthStart(band.firstMonth + m)), text: start.add(band.firstMonth + m, 'month').format('MMM'), rank: 0 }))),
               ...(weeks > 0 ? said.slice(band.from, band.to).flatMap((day, i) => (day.monday ? [{ x: xOf(band.from + i), text: day.date, rank: 1, fade: weeks }] : [])) : [])
             ]
             const sight = { from: pan - 90, to: pan + clip + 10 }
@@ -629,10 +633,23 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
                       tall={(i) => { const d = dayIn[i] ?? -1; const row = rowOf.get(d); return row !== undefined ? (row === null ? true : row * NAME_LINE + NAME_LINE / 2 + ROOM - TALL) : d === at || (calm && hover === d) }}
                       attrs={(i) => { const d = dayIn[i] ?? -1; const one = markOn.get(d); return { 'data-year-day': dayAt(d), 'data-year-marked': one?.title, 'data-stroke-mark': one ? dayAt(d) : undefined } }}
                       onPointerMove={(event) => { const px = event.clientX - event.currentTarget.getBoundingClientRect().left; setAim((was) => (was && was.band === b && was.px === px ? was : { band: b, px })) }} onPointerLeave={() => setAim(null)} onClick={open} />
-                    <div data-year-months className="relative" style={{ width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
-                      <StrokeAxis ticks={daily < 1 ? ticks : []} width={width} from={sight.from} to={sight.to} style={daily ? { opacity: 1 - daily } : undefined} />
-                      {daily > 0 && <StrokeAxis ticks={dayTicks} width={width} className="!absolute inset-x-0 top-0" style={{ opacity: daily }} />}
-                    </div>
+                    {months && <MonthWays year={year} first={band.firstMonth} count={band.months} xOf={(m) => xOf(monthStart(m))} endOf={(m) => xOf(monthStart(m + 1) - 1) + STROKE} width={width} pan={pan} months={months} />}
+                    {/* With the months their own row, the axis is only the weeks' and days' words as a pinch spreads the year: it grows in under them. */}
+                    {months ? (
+                      <Grows>
+                        {(weeks > 0 || daily > 0) && (
+                          <div data-year-months className="relative" style={{ width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
+                            <StrokeAxis ticks={daily < 1 ? ticks : []} width={width} from={sight.from} to={sight.to} style={daily ? { opacity: 1 - daily } : undefined} />
+                            {daily > 0 && <StrokeAxis ticks={dayTicks} width={width} className="!absolute inset-x-0 top-0" style={{ opacity: daily }} />}
+                          </div>
+                        )}
+                      </Grows>
+                    ) : (
+                      <div data-year-months className="relative" style={{ width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
+                        <StrokeAxis ticks={daily < 1 ? ticks : []} width={width} from={sight.from} to={sight.to} style={daily ? { opacity: 1 - daily } : undefined} />
+                        {daily > 0 && <StrokeAxis ticks={dayTicks} width={width} className="!absolute inset-x-0 top-0" style={{ opacity: daily }} />}
+                      </div>
+                    )}
                   </div>
                 </div>
                 {hover !== null && hover >= band.from && hover < band.to && (
@@ -656,6 +673,52 @@ export function YearMarks({ year, onOpenDay }: { year: string; onOpenDay?: (day:
         </div>
       </figure>
     </DayMarkMenu>
+  )
+}
+
+/**
+ * A band's months under its strokes, each the way into its page: its word at its first stroke, and under it the name
+ * the person gave it ("The month of the move"), cut to the month's own width, the whole of it in the tip. The month you
+ * are in stands apart: a step larger, in full ink, the accent's dot, and "Name it" while it has no name. Months not
+ * come yet are words only. This row took the place of a list of twelve rows under the year that said each month again.
+ */
+function MonthWays({ year, first, count, xOf, endOf, width, pan, months }: {
+  year: string; first: number; count: number; xOf: (m: number) => number; endOf: (m: number) => number; width: number; pan: number; months: YearMonths
+}): React.JSX.Element {
+  const thisMonth = dayjs().format('YYYY-MM')
+  return (
+    <div data-year-month-row className="relative mt-1 h-9" style={{ width, transform: pan ? `translateX(${-pan}px)` : undefined }}>
+      {Array.from({ length: count }, (_, k) => {
+        const m = first + k
+        const month = `${year}-${String(m + 1).padStart(2, '0')}`
+        const left = xOf(m)
+        const room = Math.max(24, endOf(m) - left)
+        const full = dayjs(`${month}-01`).format('MMMM')
+        const short = dayjs(`${month}-01`).format('MMM')
+        const said = months.said[month]
+        const now = month === thisMonth
+        if (month > thisMonth) {
+          return <span key={month} data-year-month={month} data-year-month-ahead className="absolute top-0 text-[0.6471rem] leading-4 text-muted-foreground/70" style={{ left }}>{short}</span>
+        }
+        const tip = `${said?.season ? `${full}: ${said.season}` : now ? `${full}: open it to give it a name` : `Open ${full}'s page`}${said?.focus ? `. Focus: ${said.focus}` : ''}`
+        return (
+          <Tip key={month} label={tip}>
+            <button type="button" data-year-month={month} data-year-month-named={said?.season ? '' : undefined} aria-current={now ? 'date' : undefined}
+              onClick={() => months.onOpen(month)}
+              className="group/month absolute top-0 flex cursor-pointer flex-col items-start rounded-sm text-left outline-none transition-colors duration-150 focus-visible:bg-accent/60"
+              style={{ left, width: room }}>
+              <span className={`flex items-center gap-1 leading-4 transition-colors duration-150 group-hover/month:text-foreground ${now ? 'text-meta font-medium text-foreground' : 'text-[0.6471rem] text-muted-foreground'}`}>
+                {short}
+                {now && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--tt-brand-color-400)]" />}
+              </span>
+              {said?.season
+                ? <span className="block max-w-full truncate text-meta text-foreground/85 transition-colors duration-150 group-hover/month:text-foreground">{said.season}</span>
+                : now && <span className="block text-meta text-muted-foreground transition-colors duration-150 group-hover/month:text-foreground">Name it</span>}
+            </button>
+          </Tip>
+        )
+      })}
+    </div>
   )
 }
 

@@ -646,9 +646,9 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
   const last = current ? dayjs().month() + 1 : 12
   const all = Array.from({ length: last }, (_, at) => `${year}-${String(at + 1).padStart(2, '0')}`)
   const named = real.filter((one) => one.season).length
-  // No season named yet: the real months, each "Not named", and the line above saying how one gets its name. A made-up
-  // year ("The month I read Frankenstein in two nights") stood in a person's own diary as if it were theirs (3 Dec pass).
-  const months = real
+  // Only the person's own names: a made-up year ("The month I read Frankenstein in two nights") stood in a person's own
+  // diary as if it were theirs (3 Dec pass).
+  const said = Object.fromEntries(real.map((one) => [one.month, { season: one.season, focus: one.focus }]))
   return (
     <Page
       waiting={unloaded(real)}
@@ -660,37 +660,13 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
             its own, so not the picture of its first day): it was the one Journal page with none (UI pass, 3 Dec). */}
         <DayBanner day={`${year}-01-01`} seed={`year:${year}`} className="list-out" title={String(year)} line={current ? 'This year' : undefined}
           fallback={<h1 className={`${HEADLINE} text-foreground tabular-nums`}><Rolling text={year} /></h1>} />
-        <p className="mt-1 text-meta text-muted-foreground">
-          {!unloaded(months) && <Typed key={`${year}-${named}`} text={named ? `${num(named)} of ${plural(all.length, 'month')} named so far.` : 'No month has a name yet. Looking back, give one a name on its month\'s page and it lines up here.'} step={28} />}
-        </p>
-        {/* The year as a ruler, the marked days standing tall and named: right-click a day to mark it. */}
-        {/* Its boxes (the ruler's card, the example line, a month's lit row) on the page's box edge, pulled out of the
-            sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
-        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} /></div>
-        <ol className="mt-6 flex flex-col list-out">
-          {all.map((month) => {
-            const page = months.find((one) => one.month === month)
-            // The month you are in, marked quietly: a soft fill, its name in full ink and a dot.
-            const now = month === dayjs().format('YYYY-MM')
-            return (
-              <li key={month}>
-                <button type="button" onClick={() => (chime('season'), onMonth(month))} aria-current={now ? 'date' : undefined}
-                  className={`grid w-full grid-cols-[6.5rem_1fr] items-baseline gap-4 rounded-lg list-ink py-3 text-left transition-colors hover:bg-accent/50 ${now ? 'bg-accent/30' : ''}`}>
-                  <span className={`flex items-baseline gap-1.5 text-control ${now ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
-                    {monthName(month, false)}
-                    {now && <span aria-hidden className="size-1.5 shrink-0 self-center rounded-full bg-[var(--tt-brand-color-400)]" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={`block text-body text-pretty ${page?.season ? 'text-foreground' : 'text-muted-foreground'}`}>{/* An unnamed month past says nothing: eleven rows of "Not named" read as a wall (13 Dec sheets); the line over
-                        the list says how one gets a name, and the month you are in says it once. */}
-                      {page?.season || (now ? 'Not named yet: open it to name it' : '')}</span>
-                    {page?.focus && <span className="mt-0.5 block truncate text-xs text-muted-foreground">Focus: {page.focus}</span>}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
+        {/* How many months have a name, once one has: no line before then, the month you are in says "Name it" in place. */}
+        {named > 0 && <p className="mt-1 text-meta text-muted-foreground"><Typed key={`${year}-${named}`} text={`${num(named)} of ${plural(all.length, 'month')} named so far.`} step={28} /></p>}
+        {/* The year as a ruler, the marked days standing tall and named: right-click a day to mark it. Under its strokes each
+            month is the way into its page, with the name you gave it; a list of twelve rows under it said every month
+            again (the owner, 13 Dec: "mostly unjustified duplication"). */}
+        {/* Its boxes on the page's box edge, pulled out of the sheet's word edge (list-out): they sat 8px further in than every other page's boxes. */}
+        <div className="mt-6 list-out"><YearMarks key={year} year={year} onOpenDay={onDay} months={{ said, onOpen: (month) => (chime('season'), onMonth(month)) }} /></div>
         {/* The yearly look back: forty questions, ten at a time, answered on the year's own page. */}
         <YearQuestions key={year} year={year} />
       </div>

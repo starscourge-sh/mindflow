@@ -584,8 +584,17 @@ try {
     const year = await pageText()
     const month = await h.evaluate(() => new Date().toLocaleDateString('en-GB', { month: 'long' }))
     check("Journal › Year: this month's row reads its new name", (await pageId()) === 'yearpage' && year.includes('The month of the move') && /1 of \d+ months? named/.test(year), year.slice(0, 400))
-    await h.locator('[data-page] button[aria-current="date"]').first().click(); await wait(1300)
-    check("Journal › Year: this month's row opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
+    // Each month once: the strokes' own month words are the way in, with the month's name under its word; no list of
+    // twelve rows under the year saying every month again (the owner, 13 Dec: "mostly unjustified duplication").
+    const once = await h.evaluate(() => {
+      const now = [...document.querySelectorAll('[data-page] button[aria-current="date"]')]
+      const strokes = document.querySelector('[data-year-marks]')
+      return { now: now.length, inStrokes: now.every((one) => one.closest('[data-year-marks]')), months: strokes?.querySelectorAll('[data-year-month]').length ?? 0, list: document.querySelectorAll('[data-page] ol > li > button').length, named: strokes?.querySelector('button[aria-current="date"]')?.innerText ?? '' }
+    })
+    check("Journal › Year: each month once, as the strokes' own words, this month's carrying its name; no list of months under the year",
+      once.now === 1 && once.inStrokes && once.months === 12 && once.list === 0 && once.named.includes('The month of the move'), JSON.stringify(once))
+    await h.locator('[data-year-marks] button[aria-current="date"]').click(); await wait(1300)
+    check("Journal › Year: this month's word under the strokes opens its page", (await pageId()) === 'monthpage' && (await pageText()).includes(month), await pageId())
   })
 
   // ---- Stats, three tabs: the day's ticks counted.
