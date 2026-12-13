@@ -171,7 +171,7 @@ try {
     hour: document.querySelector(`[data-line-session="${id}"]`)?.textContent?.trim() ?? '',
     list: document.querySelector(`[data-day-session="${id}"] button`)?.textContent?.trim() ?? ''
   }), now.id)
-  const length = (text) => text.match(/· (\d+ (?:min|h)[^·]*)$/)?.[1]?.trim()
+  const length = (text) => text.match(/· ((?:\d+ (?:min|h)|under a minute)[^·]*)$/)?.[1]?.trim()
   check('25: Today by the hour and Sessions give the session one name and one length', twice.hour.includes('Draft the conference talk') && !!length(twice.list) && length(twice.hour) === length(twice.list), JSON.stringify(twice))
   check('25: Go again after it is another bare session', (await v('session:last'))?.taskId === '', JSON.stringify(await v('session:last')))
 
