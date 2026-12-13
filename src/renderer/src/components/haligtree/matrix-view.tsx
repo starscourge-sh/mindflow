@@ -339,7 +339,9 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
                     <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => push(null)}>Cancel <Pressed keys="Esc" /></Button>
                   </div>
                 )}
-                <BoxList className="mf-fade-end mf-fade-tall -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5">
+                {/* Fades at both edges while there is more past them: scrolled, its first card stood cut under the head with
+                    nothing saying more was above (13 Dec sheets, see-through). */}
+                <BoxList className="mf-more -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1 pb-0.5">
                   {boxes[q].slice(0, capOf(q)).map((task) => (
                     <motion.div key={task.id} className="relative"
                       // Just dropped here: it settles in from the chip's tilt. Sent by a key (1 to 4) it is simply there: the ring and the chime answer.
