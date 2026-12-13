@@ -174,14 +174,37 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       clearOfFoot(el, now, 8)
     }
     // Nothing of the page's under a box: no words, no picture, no control, no line number or contents rail.
-    const WORDS = 'p, h1, h2, h3, h4, li, img, figure, button, a, input, textarea, [role="button"], [data-row], .mf-line, .mf-rail, nav'
+    // What a pill may never lie on: a letter of the note (its text, never the empty rest of a paragraph's box or a
+    // picture, which "Top" floats over as well), the caret, a control, or a line number's figures.
+    const CONTROLS = 'button, a, input, textarea, [role="button"], [data-row], nav'
     // Drawn things a pointer passes through (the line numbers, the contents rail): asked by their boxes, not the point.
     const QUIET = '.mf-line, .mf-rail, nav'
+    const letters = (top: number, bottom: number): DOMRect[] => {
+      const found: DOMRect[] = []
+      const range = document.createRange()
+      for (const block of dom.children) {
+        const box = block.getBoundingClientRect()
+        if (box.bottom < top || box.top > bottom) continue
+        const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          if (!node.textContent?.trim()) continue
+          range.selectNodeContents(node)
+          for (const line of range.getClientRects()) if (line.width && line.bottom > top && line.top < bottom) found.push(line)
+        }
+      }
+      const caret = window.getSelection()
+      if (caret?.rangeCount && dom.contains(caret.anchorNode)) {
+        const r = caret.getRangeAt(0).getBoundingClientRect()
+        if (r.height && r.bottom > top && r.top < bottom) found.push(new DOMRect(r.left - 1, r.top, Math.max(r.width, 2), r.height))
+      }
+      return found
+    }
     const bareAt = (left: number, top: number, width: number, height: number): boolean =>
       [left + 2, left + width / 2, left + width - 2].every((x) => {
         const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
-        return !under?.closest(WORDS)
-      }) && ![...(scroller()?.querySelectorAll(QUIET) ?? [])].some((one) => {
+        return !under?.closest(CONTROLS)
+      }) && !letters(top - 2, top + height + 2).some((r) => r.left < left + width + 4 && r.right > left - 4) &&
+      ![...(scroller()?.querySelectorAll(QUIET) ?? [])].some((one) => {
         // A line number's row may run the column's width: its figures are what must stay clear.
         const range = document.createRange()
         range.selectNodeContents(one)
@@ -230,20 +253,15 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // left), and with no free margin either it steps aside, the caret's own shape saying the mode. With no pill drawn
       // round it (Paper, Brutal: plain words), it steps aside as the count does.
       if (!modeNow.current || /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(el).backgroundColor)) return (side(null), tell(false))
+      // Its own place first, when no letter lies under it there (a picture may: "Top" floats over one too).
+      if (bareAt(middle, at.top, at.width, at.height)) return (side(null), tell(true))
       const view = (scroller() ?? dom).getBoundingClientRect()
       const right = column.right + 16
       const left = column.left - 16 - at.width
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
       if (left >= view.left + 8 && bareAt(left, at.top, at.width, at.height)) return (side("left"), tell(true))
       // No free margin (line numbers on the left, the contents on the right): the free end of the line it would lie on.
-      let reach = column.left
-      for (const block of dom.children) {
-        const box = block.getBoundingClientRect()
-        if (box.bottom < at.top - 2 || box.top > at.bottom + 2) continue
-        const range = document.createRange()
-        range.selectNodeContents(block)
-        for (const line of range.getClientRects()) if (line.width && line.bottom > at.top - 2 && line.top < at.bottom + 2) reach = Math.max(reach, line.right)
-      }
+      const reach = Math.max(column.left, ...letters(at.top - 2, at.bottom + 2).map((line) => line.right))
       const after = reach + 16
       if (after + at.width <= column.right && bareAt(after, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(after - column.left)}px`), side("line"), tell(true))
       return (side(null), tell(false))
