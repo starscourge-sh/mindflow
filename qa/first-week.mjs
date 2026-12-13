@@ -48,6 +48,14 @@ try {
   // of empty squares ("0 days, 0 cards, 0%") sits under them (the user, 22 Nov).
   // A brand-new book plays its intro and welcome over everything: skipped, as a person in a hurry would.
   for (const words of ['Skip intro', 'Skip the welcome', 'Start without the tour']) if (await h.getByText(words).count()) { await h.getByText(words).first().click(); await wait(1500) }
+  // One guide, in one place: Getting started is Home's, not the Journal's day too ("Getting started 0 of 6" on both, 13 Dec).
+  await c.go('day'); await wait(1200)
+  const onDay = await h.locator('[aria-label="Getting started"]:visible').count()
+  await c.go('home'); await wait(1200)
+  const onHome = await h.locator('[aria-label="Getting started"]:visible').count()
+  check('Getting started is on Home and not again on the Journal\'s day', onHome >= 1 && onDay === 0, `Home ${onHome}, day ${onDay}`)
+  // Nothing was updated on a first day: Home says nothing about "What's new" (13 Dec, shown to a first-timer).
+  check('a first-timer\'s Home shows no "What\'s new"', (await h.locator('[data-whats-new-card]').count()) === 0)
   for (const width of [900, 1500]) {
     await c.size(width, 900); await c.go('review'); await wait(1200)
     const r = await h.evaluate(() => ({

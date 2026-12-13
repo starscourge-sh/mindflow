@@ -42,6 +42,26 @@ try {
     const rows = await h.evaluate(() => document.querySelectorAll('[data-action-label]').length)
     await walk(rows)
   }
+  // One letter typed, as the first key of any word: a note's preview lights it where words start, never inside every
+  // word ("note[s], task[s]", 13 Dec, read in a test's frames).
+  await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type('s'); await wait(800)
+  let midWord = null
+  for (let i = 0; i < 14 && midWord === null; i++) {
+    await h.keyboard.press('ArrowDown'); await wait(250)
+    midWord = await h.evaluate(() => {
+      const lit = [...document.querySelectorAll('[role=dialog][aria-label=Search] .find-and-replace-result')]
+      if (!lit.length) return null
+      return lit.filter((one) => { const block = one.closest('p, h1, h2, h3, li') ?? one.parentElement; const r = document.createRange(); r.setStart(block, 0); r.setEndBefore(one); return /[\p{L}\p{N}]$/u.test(r.toString()) }).map((one) => one.closest('p, h1, h2, h3, li')?.textContent?.slice(0, 40))
+    })
+  }
+  check('"s" typed lights a note\'s words only where they start, never mid-word', midWord !== null && midWord.length === 0, JSON.stringify(midWord))
+  // The line under each row's name marks them the same way ("Giorgio Va[s]ari" was marked mid-word).
+  const rowMarks = await h.evaluate(() => [...document.querySelectorAll('[role=dialog][aria-label=Search] mark')].map((one) => {
+    const before = one.previousSibling?.textContent ?? ''
+    return { mark: one.textContent, before: before.slice(-12) }
+  }))
+  const inside = rowMarks.filter((one) => /[\p{L}\p{N}]$/u.test(one.before))
+  check('"s" typed marks the rows\' lines only where a word starts', rowMarks.length > 0 && inside.length === 0, JSON.stringify({ marks: rowMarks.length, inside: inside.slice(0, 4) }))
   const all = [...seen.values()]
   console.log(`  ${all.length} actions walked`)
   const bare = all.filter((one) => !one.said.trim())

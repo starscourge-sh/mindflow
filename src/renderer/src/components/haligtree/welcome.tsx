@@ -721,9 +721,12 @@ export function Welcome(): React.JSX.Element | null {
             <motion.section key={at} custom={turning} variants={PAGE}
               className="mf-more absolute inset-0 flex origin-left flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-[clamp(1.5rem,5vw,4rem)] pt-2"
               // One book: the page lifts away from its spine as the next settles in under it (back, the other way).
-              initial={play ? 'enter' : false} animate={closing ? 'leave' : 'rest'}
+              // A page already read (going back) turns in too, after the one in front has faded: drawn at once, its words
+              // lay on the leaving page's for its fade ("Bring your notes in." over "Your commonplace book is ready", 13 Dec).
+              // With motion off, both are simply swapped.
+              initial={quiet ? false : 'enter'} animate={closing ? 'leave' : 'rest'}
               // The dial's page goes at once: its ring, light and dots must never show over the next one.
-              exit={at === DIAL ? 'gone' : 'leave'}
+              exit={at === DIAL || quiet ? 'gone' : 'leave'}
               // A click on the picture while it plays: its end, as a key does.
               onPointerDown={(event) => void (event.isTrusted && veiled ? rush() : event.isTrusted && !(event.target as HTMLElement).closest('button, a, [role="slider"]') && !reel.current.done && !reel.current.waiting && settled())}>
               {at === WHY && !veiled && <ThesisChapter play={play} report={report} />}

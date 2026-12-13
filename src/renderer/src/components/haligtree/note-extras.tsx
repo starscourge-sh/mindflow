@@ -270,7 +270,10 @@ export function KindFields({ table, id, kind, onOpen }: { table: NoteTable; id: 
             </Does>
           )
         if (field.type === 'long') return longField(field, value)
-        return <PropInput key={`${id}-${field.key}-${value ?? ''}`} icon={Type} value={String(value ?? '')} placeholder={field.placeholder ?? field.label} ghost={field.ghost} does={field.does} onSave={(text) => save(field.key, text)} />
+        // An example alone ("e.g. 1818") never says what the field is: its name comes first, and stays before what is
+        // typed (13 Dec, read in a test's frames: "Quote details" showed only "e.g. p. 42, chapter 3" and "e.g. 1818").
+        const example = field.placeholder?.startsWith('e.g.')
+        return <PropInput key={`${id}-${field.key}-${value ?? ''}`} icon={Type} value={String(value ?? '')} placeholder={example ? `${field.label}, ${field.placeholder}` : field.placeholder ?? field.label} lead={example ? field.label : undefined} ghost={field.ghost} does={field.does} onSave={(text) => save(field.key, text)} />
       })}
     </Island>
   )

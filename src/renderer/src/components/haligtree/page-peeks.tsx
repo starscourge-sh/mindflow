@@ -121,7 +121,7 @@ const PEEKS: Record<string, PagePeek> = {
     </>)
   },
   calendar: {
-    text: '**Calendar: your tasks and events on their days.** Double-click a day to add to it, or drag a task from “Unscheduled” onto a day or an hour.',
+    text: '**Calendar: your tasks and events on their days.** Double-click a day to add to it, or drag a task from “Unscheduled”, in the left panel, onto a day or an hour.',
     art: () => (
       <div className="grid grid-cols-4 gap-1">
         {[['Mon', 4], ['Tue', 0], ['Wed', 9], ['Thu', 5]].map(([day, id]) => (

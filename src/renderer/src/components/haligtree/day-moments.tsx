@@ -2,7 +2,6 @@ import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { TimeGone } from './time-gone'
 import { NowSlot } from './now-slot'
 import { StillWondering } from './questions-view'
-import { GettingStarted } from './getting-started'
 import { PowersLine } from './powers-view'
 
 /**
@@ -19,12 +18,11 @@ export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: str
   const view = onView ?? ((): void => undefined)
   return (
     <div data-day-moments className="flex flex-col">
-      {/* Home's own cards (what to read next, what is new in the app) stay on Home: the day showed them again in a second
-          look (3 Dec pass). */}
+      {/* Home's own cards (what to read next, what is new in the app, Getting started) stay on Home: the day showed them
+          again in a second look (3 Dec pass; Getting started 13 Dec, "0 of 6" on both pages). */}
       <NowSlot>
         {/* A box on the day's ink column: pulled out to the box edge, as the day's picture and "On this day" are. */}
         <div data-now={4.5} className="pt-2 empty:hidden"><StillWondering onOpen={open} className="list-out" /></div>
-        <div className="pt-4 empty:hidden"><GettingStarted onOpen={open} onView={view} /></div>
         <div data-now={6} className="pt-3 empty:hidden"><PowersLine onView={view} /></div>
         {/* "It is evening. Close the day" is Home's, as are Tasks › Today's button, ⌘K and the menu (the owner, 5 Dec: the
             day page made lean). */}
