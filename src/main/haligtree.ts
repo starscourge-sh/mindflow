@@ -4714,7 +4714,8 @@ export function registerHaligtree(): void {
     const notes = db.prepare("select count(*) n, min(captured_at) first from captures where status != 'discarded'").get() as { n: number; first: string | null }
     // A note that links to another, by @ in the editor or [[@…]] from an import.
     const linked = !!db.prepare(`select 1 from captures where status != 'discarded' and (body like '%"noteLink"%' or body like '%[[@%') limit 1`).get()
-    const journal = (db.prepare("select count(distinct day) n from journal where answer != ''").get() as { n: number }).n
+    // A day counts once written in, in its day page or its questions: the questions alone said "0 of 30" over a Journal of pages (13 Dec).
+    const journal = (db.prepare("select count(*) n from (select day from journal where answer != '' union select day from day_pages where body like '%\"text\":%')").get() as { n: number }).n
     const reviewed = !!db.prepare('select 1 from review_log limit 1').get()
     return { notes: notes.n, since: notes.first, linked, journal, reviewed }
   })

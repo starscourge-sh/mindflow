@@ -391,7 +391,7 @@ function cardOf(id: BookId): Card | null {
         notes: notes.n,
         since: notes.first,
         linked: one(`select 1 from captures where status != 'discarded' and (body like '%"noteLink"%' or body like '%[[@%') limit 1`, false, (row) => !!row),
-        journal: one("select count(distinct day) n from journal where answer != ''", 0, (row) => Number(row?.n ?? 0)),
+        journal: one("select count(*) n from (select day from journal where answer != '' union select day from day_pages where body like '%\"text\":%')", 0, (row) => Number(row?.n ?? 0)),
         reviewed: one('select 1 from review_log limit 1', false, (row) => !!row)
       }
     }
