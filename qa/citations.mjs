@@ -149,6 +149,10 @@ try {
   await c.electron.evaluate(({ net }) => { globalThis.__wasOnline = net.isOnline; net.isOnline = () => false })
   await cite('10.1000/offline'); await wait(900)
   check('with the Mac offline, it says the Mac is offline', /this Mac is offline/.test(await toastText()), await toastText())
+  // The same DOI cited a second time: its own chip says it was not found too, never "Looking up…" for good beside
+  // "Could not look up" (13 Dec: only the first chip waiting for it was given the answer).
+  const stuck = await h.evaluate(() => [...document.querySelectorAll('.mf-citation')].map((one) => one.textContent).filter((text) => /Looking up/.test(text)))
+  check('both chips for the DOI cited twice say it was not found, neither still "Looking up…"', !stuck.length && (await chipTexts()).filter((one) => one === '(10.1000/offline)').length === 2, JSON.stringify({ stuck, chips: await chipTexts() }))
   await c.electron.evaluate(({ net }) => { net.isOnline = globalThis.__wasOnline })
 
   // 6. A DOI pasted alone on a line: "Make it a citation?".

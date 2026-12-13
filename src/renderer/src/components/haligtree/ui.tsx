@@ -3774,7 +3774,8 @@ function FoldingIsland({ title, name, filled, actions, className, children }: { 
         <button type="button" aria-expanded={open} onClick={toggle}
           className="-mx-1 flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-foreground hover:bg-accent/60">
           <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--mf-ease)] motion-reduce:transition-none group-hover/fold:text-foreground', open && 'rotate-90')} />
-          <h2 className="min-w-0 truncate text-meta font-semibold"><TermPlain.Provider value>{title}</TermPlain.Provider></h2>
+          {/* Wraps rather than cut: in a narrow Details, in the wide letters of the terminal look, "Where it g..." named nothing (13 Dec sheets). */}
+          <h2 className="min-w-0 text-pretty break-words text-meta font-semibold"><TermPlain.Provider value>{title}</TermPlain.Provider></h2>
         </button>
         {/* The words fold it; what the name means sits apart, at the end. */}
         {(actions || wordFor(name)) && (

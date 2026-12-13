@@ -60,6 +60,10 @@ try {
   await shot('backup-ok')
 
   // --- A save the database refuses ------------------------------------------------------------
+  // Another day's trouble: begun once "Backups are running again" has gone, as it would for a person. Staged in the
+  // same second, its "Not saved yet… disk is full" stood over the good news of a backup just written (13 Dec, read in a
+  // test's frames: the probe's doing, two troubles no person meets together).
+  await waitFor(async () => !(await h.evaluate(() => !!document.querySelector('[data-toast]'))))
   const id = await h.evaluate(() => window.api.captures.create({ body: 'A note to write in' }))
   await c.send('capture', id)
   await h.waitForTimeout(1200)

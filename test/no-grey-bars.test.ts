@@ -42,3 +42,19 @@ test('no grey placeholder bars in the stylesheets either', () => {
   }
   assert.deepEqual(found, [], `use <Orb label="…" /> for a wait: ${found.join(', ')}`)
 })
+
+test('nothing set down on a page comes in blurred, as a grey box standing in for it', () => {
+  // Files' "Recent" rose in from blur(6px): caught mid-way, a row of faded, blurred tiles read as grey placeholders
+  // for pictures still loading (13 Dec, read in a test's frames). Words may arrive from a soft blur, as a hint sentence
+  // types in (.mf-typed, 4px); anything blurred more heavily at its first frame is a box, not a word.
+  const found: string[] = []
+  for (const file of files('src/renderer/src', /\.(css|scss)$/)) {
+    const text = readFileSync(file, 'utf8')
+    for (const frames of text.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/g)) {
+      const first = frames[2].match(/(?:from|0%)\s*\{([^{}]*)\}/)?.[1] ?? ''
+      const blur = Number(first.match(/filter\s*:[^;]*blur\(\s*([\d.]+)px/)?.[1] ?? 0)
+      if (blur > 4) found.push(`${file}: @keyframes ${frames[1]} starts at blur(${blur}px)`)
+    }
+  }
+  assert.deepEqual(found, [], `let it rise or fade in, never out of a blur: ${found.join(', ')}`)
+})

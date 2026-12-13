@@ -70,24 +70,28 @@ export async function fillByHand(guess: Partial<Work> = {}): Promise<Work | null
   return cite.save({ ...EMPTY, ...guess, title, authors: authors.trim(), year: year.trim(), publisher: publisher.trim() })
 }
 
-/** Where a citation sits, found by what it is waiting for. */
-function chipAt(editor: Editor, pending: string): { pos: number; node: PMNode } | null {
-  let hit: { pos: number; node: PMNode } | null = null
+/** Where the citations waiting for `pending` sit: every one, as the same DOI or ISBN may be cited twice before it is found. */
+function chipsAt(editor: Editor, pending: string): { pos: number; node: PMNode }[] {
+  const hits: { pos: number; node: PMNode }[] = []
   editor.state.doc.descendants((node, pos) => {
-    if (hit) return false
-    if (node.type.name === 'citation' && node.attrs.pending === pending && !node.attrs.work) hit = { pos, node }
-    return true
+    if (node.type.name === 'citation' && node.attrs.pending === pending && !node.attrs.work) hits.push({ pos, node })
+    return node.type.name !== 'citation'
   })
-  return hit
+  return hits
 }
 
 /** Lookups on their way, by DOI or ISBN: their chips show the orb. */
 export const looking = new Set<string>()
 
-function setChip(editor: Editor, pending: string, attrs: Partial<CiteAttrs>): void {
-  const at = chipAt(editor, pending)
-  if (!at || editor.isDestroyed) return
-  editor.view.dispatch(editor.state.tr.setNodeMarkup(at.pos, undefined, { ...at.node.attrs, ...attrs }))
+/**
+ * Every chip waiting for `pending` given its answer, each keeping its own page. Only the first was given it: a DOI
+ * cited again after it was not found kept "Looking up…" for good beside "Could not look up" (13 Dec, read in a test's frames).
+ */
+function setChip(editor: Editor, pending: string, attrs: (was: CiteAttrs) => Partial<CiteAttrs>): void {
+  if (editor.isDestroyed) return
+  const tr = editor.state.tr
+  for (const at of chipsAt(editor, pending)) tr.setNodeMarkup(at.pos, undefined, { ...at.node.attrs, ...attrs(at.node.attrs as CiteAttrs) })
+  if (tr.docChanged) editor.view.dispatch(tr)
 }
 
 /** A citation's details asked by hand, in place of one that was not found. */
@@ -95,7 +99,7 @@ export async function fillChip(editor: Editor, pending: string): Promise<void> {
   const id = doiIn(pending) ? { doi: doiIn(pending)! } : { isbn: isbnIn(pending) ?? '' }
   const work = await fillByHand(id)
   if (!work) return
-  setChip(editor, pending, attrsOf(work, chipAt(editor, pending)?.node.attrs.page ?? ''))
+  setChip(editor, pending, (was) => attrsOf(work, was.page ?? ''))
   chime('done')
 }
 
@@ -106,10 +110,10 @@ async function lookUp(editor: Editor, id: string): Promise<void> {
   looking.delete(id)
   if ('work' in found) {
     const kept = (await cite.save(found.work)) ?? found.work
-    setChip(editor, id, attrsOf(kept, chipAt(editor, id)?.node.attrs.page ?? ''))
+    setChip(editor, id, (was) => attrsOf(kept, was.page ?? ''))
     return
   }
-  setChip(editor, id, { failed: found.error })
+  setChip(editor, id, () => ({ failed: found.error }))
   chime('nope')
   toast(whyNot(found.error, id), undefined, 'warning', { label: 'Fill it in by hand', key: 'F', run: () => void fillChip(editor, id) })
 }

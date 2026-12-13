@@ -12,17 +12,17 @@ const useIdeas = (folder: Folder): Ideas | null => useLive(() => folders.gemIdea
 const readBy = (by: string): string => (by === 'ai' ? 'Read by Hal AI, on this Mac' : 'Read by the capture box’s own word rules')
 
 /**
- * A folder's gem offer (main/folder-gems.ts): "2 lines here could be gems", said once per folder and never again once
+ * A folder's gem offer (main/folder-gems.ts): "See 2 lines that could be gems" (it says what a click shows: "2 lines here could be gems" named neither, 13 Dec), said once per folder and never again once
  * answered, set in the head's own row among its actions (folder-view.tsx `FolderPath`), so arriving it moves nothing
  * under it (the user, 21 Nov: a line stacked over the list, and the page shifting between folders as it came in).
  * "See them" opens the lines under the head (FolderGems); × puts the offer away. Labelled with what read them.
  */
-/** The same offer as a line of the head's "…" in a narrow list: "1 line here could be gems", or nothing. */
+/** The same offer as a line of the head's "…" in a narrow list: "See 1 line that could be gems", or nothing. */
 export function useGemsOfferItem(folder: Folder | undefined, onSee: () => void): { label: string; hint: string; run: () => void } | null {
   const ideas = useLive(() => (folder ? folders.gemIdeas(folder.id) : Promise.resolve(null)), null as Ideas | null, [folder?.id], undefined, folder ? `folders:gem-ideas:${folder.id}` : undefined)
   const n = ideas?.lines.length ?? 0
   if (!folder || !ideas || ideas.offered || !n) return null
-  return { label: `${plural(n, 'line')} here could be gems`, hint: readBy(ideas.by), run: () => (chime('open'), void folders.gemsOffered(folder.id), onSee()) }
+  return { label: `See ${plural(n, 'line')} that could be gems`, hint: readBy(ideas.by), run: () => (chime('open'), void folders.gemsOffered(folder.id), onSee()) }
 }
 
 export function FolderGemsOffer({ folder, onSee }: { folder: Folder; onSee: () => void }): React.JSX.Element | null {
@@ -35,9 +35,9 @@ export function FolderGemsOffer({ folder, onSee }: { folder: Folder; onSee: () =
   const by = readBy(ideas.by)
   return (
     <span data-folder-gems-line="" className="mr-1 flex items-center gap-1 animate-in fade-in-0 duration-300">
-      <Tip label={`See them. ${by}`}>
+      <Tip label={by}>
         <button type="button" data-folder-gems-see="" onClick={() => (chime('open'), answer(), onSee())} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-foreground hover:bg-accent">
-          <Gem aria-hidden className="size-3.5 shrink-0" />{plural(n, 'line')} here could be gems<span className="sr-only"> ({by.replace('Read by ', '')})</span>
+          <Gem aria-hidden className="size-3.5 shrink-0" />See {plural(n, 'line')} that could be gems<span className="sr-only"> ({by.replace('Read by ', '')})</span>
         </button>
       </Tip>
       <Tip label="Not now"><button type="button" aria-label="Not now" data-folder-gems-off="" onClick={() => (chime('tuck'), answer())} className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button></Tip>

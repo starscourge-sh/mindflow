@@ -358,11 +358,13 @@
 .pdf-book.files-recent:hover .files-recent-stage > * {
   transform: translateY(-2px);
 }
-/* Each rises in, a beat after the one before it (its delay set inline). */
+/* Each rises in, a beat after the one before it (its delay set inline). Never blurred on the way: a row of blurred,
+   faded tiles read as grey boxes standing in for pictures still loading (13 Dec, read in a test's frames), and the one
+   wait the app shows is the orb (test/no-grey-bars.test.ts). */
 .pdf-book.files-recent { display: block; animation: files-masonry-in 520ms cubic-bezier(0.42, 0, 0.58, 1) both; }
 @keyframes files-masonry-in {
-  from { opacity: 0; translate: 0 14px; filter: blur(6px); }
-  to { opacity: 1; translate: 0 0; filter: blur(0); }
+  from { opacity: 0; translate: 0 14px; }
+  to { opacity: 1; translate: 0 0; }
 }
 :root[data-motion='off'] .pdf-book.files-recent { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pdf-book.files-recent { animation: none; } }
