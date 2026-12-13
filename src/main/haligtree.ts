@@ -1058,6 +1058,21 @@ function weekSubjectUsed(): boolean {
   return used
 }
 
+/** Back after a long gap (`return:quiet`), set once the book is open. */
+let quietNow: () => boolean = () => false
+/**
+ * What the main window opens on, handed to it as it is made (index.ts makeHome): the page chosen in Settings and the
+ * sidebar it is picked from, and whether this start is a return after a long gap (then Today). Read only once the book
+ * is open; null before. The window drew the Day page under a tab already named "Home" until its settings came back.
+ */
+export const startLook = (): { startPage: string; sidebarShown: string[]; sidebarOrder: string[]; quiet: boolean } | null => {
+  try {
+    const { startPage, sidebarShown, sidebarOrder } = settings()
+    return { startPage, sidebarShown, sidebarOrder, quiet: quietNow() }
+  } catch {
+    return null
+  }
+}
 function settings(): Settings {
   const rows = database().prepare('select key, value from settings').all() as { key: string; value: string }[]
   // A row that no longer reads (a damaged file) falls back to its default,
@@ -2620,6 +2635,7 @@ export function registerHaligtree(): void {
     const days = lastSeen ? Math.floor((Date.now() - Date.parse(lastSeen)) / 86_400_000) : 0
     return { days, quiet: !showAll && days >= Math.max(1, Number(settings().gapDays ?? 7)) }
   })
+  quietNow = () => !showAll && (lastSeen ? Math.floor((Date.now() - Date.parse(lastSeen)) / 86_400_000) : 0) >= Math.max(1, Number(settings().gapDays ?? 7))
   handle('return:show-all', () => write((showAll = true)))
 
   // --- old captures put away on their own, once at the start of each day:

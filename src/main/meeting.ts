@@ -7,6 +7,7 @@ import { basename, join } from 'node:path'
 import { app, ipcMain, shell, systemPreferences } from 'electron'
 import helper from '../../resources/meeting?asset&asarUnpack'
 import { database, keepMeeting, setting } from './captures'
+import { num } from './dates'
 import { assetsDir } from './pictures'
 import { caps, shaped, type Shape } from './understand'
 import { meets } from './needs'
@@ -427,7 +428,7 @@ async function keep(from: string, noted: Noted, saved: Saved, found: Record<stri
   const actions = read?.standIn ? foundActions(said, dated).map((one) => ({ ...one, by: 'ai' as const })) : read ? writtenActions(read.actions, said) : foundActions(said, dated)
   // The stand-in's summary counts the items the page lists (made here, above), not the program's own guess at them: it said
   // "4 of them sound like something to do" over five action items (gate 13 Dec, meeting-record frames 14 to 16).
-  if (read?.standIn && take) take = { ...take, summary: `A stand-in summary for testing: ${said.length} lines were said, and ${actions.length} of them sound like something to do.` }
+  if (read?.standIn && take) take = { ...take, summary: `A stand-in summary for testing: ${num(said.length)} lines were said, and ${num(actions.length)} of them sound like something to do.` }
   const meeting = {
     type: 'meeting',
     attrs: {

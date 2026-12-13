@@ -422,9 +422,18 @@ function loadSplit(): SplitState {
   } catch {
     // Nothing kept, or nothing readable: one pane on the Day page.
   }
-  const one = fresh()
+  const one = fresh([{ id: firstPage }])
   return { panes: [one], front: one.key, sizes: [1] }
 }
+/**
+ * The page a window with nothing kept opens on, from its first frame: the start page main handed it (main haligtree.ts
+ * startLook), Today after a long gap. It drew the Day page under a tab already named "Home" until settings came back.
+ */
+const firstPage: string = ((look) => {
+  if (!look || look.quiet) return 'day'
+  const to = startPageOf(look as unknown as Settings)
+  return SECTIONS.some((one) => one.id === to) ? to : 'day'
+})(typeof window !== 'undefined' ? window.api?.startLook : null)
 function saveSplit(split: SplitState): void {
   try {
     localStorage.setItem(SPLIT, JSON.stringify(bareSplit(split)))
@@ -1612,11 +1621,12 @@ export function Home(): React.JSX.Element {
     if (!settings || started.current || quiet) return
     started.current = true
     // Chosen, then hidden from the sidebar: the first page it shows, never a page you put away.
-    const to = startPageOf(settings)
-    if (to === 'day'|| !SECTIONS.some((one) => one.id === to)) return
+    const to = SECTIONS.some((one) => one.id === startPageOf(settings)) ? startPageOf(settings) : 'day'
+    // Opened on it already (firstPage, above), or back after a long gap, when Today wins: nothing moves.
+    if (to === firstPage || window.api.startLook?.quiet) return
     setSplit((now) => {
       const tab = now.panes.length === 1 && now.panes[0].tabs.length === 1 ? now.panes[0].tabs[0] : null
-      return tab && tab.trail.views.length === 1 && tab.trail.views[0].id === 'day'
+      return tab && tab.trail.views.length === 1 && tab.trail.views[0].id === firstPage
         ? { ...now, panes: [{ ...now.panes[0], tabs: [{ ...tab, trail: { views: [{ id: to }], at: 0 } }] }] }
         : now
     })

@@ -267,7 +267,7 @@ function markupShare(doc: Document, node: Node, offset: number): number {
  * reads page lists, finds text and draws highlights by CFI. epub.js (BSD) was the other choice; it has not had a
  * release since 2020 and counts its locations by laying out every chapter, which is slow on a long book.
  */
-export function EpubReader({ src, name, at, page: asked, onPlace }: { src: string; name: string; at?: string; /** A page asked for ("Continue at p. 12", a ribbon), when it is not the place kept. */ page?: number; onPlace?: (cfi: string) => void }): React.JSX.Element {
+export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: string; name: string; at?: string; /** A page asked for ("Continue at p. 12", a ribbon), when it is not the place kept. */ page?: number; onPlace?: (cfi: string) => void }): React.JSX.Element {
   // The page to put the book at once its pages are counted (below), or null when the place kept (its words) is the one.
   const byPage = useRef<number | null>(null)
   const pane = usePane()
@@ -437,7 +437,7 @@ export function EpubReader({ src, name, at, page: asked, onPlace }: { src: strin
         const kept = at && at.startsWith("epubcfi(") ? at : placed?.cfi
         // By its page: one asked for that is not the place kept (a ribbon), or a place kept with no words to find it by.
         // "Continue at p. 388" opened an EPUB on its first page: the page asked was never handed to this reader.
-        byPage.current = asked && asked > 1 && !(at && at.startsWith("epubcfi(")) && (!kept || asked !== placed?.page) ? asked : !kept && placed?.page && placed.page > 1 ? placed.page : null
+        byPage.current = pageAsked && pageAsked > 1 && !(at && at.startsWith("epubcfi(")) && (!kept || pageAsked !== placed?.page) ? pageAsked : !kept && placed?.page && placed.page > 1 ? placed.page : null
         // Counted before at this size and type: packed from the first spread drawn, never re-laid under the reader.
         const counted = sheetNow.current ? keptCount(countKey(src, sheetNow.current, readingNow())) : null
         if (counted) (made.renderer.setLeads(leadsOf(counted)), setCount(counted))
