@@ -174,9 +174,14 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // ⌫, as on every list: to the Bin, said in the same moment the rows leave, with Undo that puts them back in
   // Archive. A folder, deck or Older captures picked sends the archived things in it, and the folder itself goes
   // (folders.remove), an empty one too.
+  const under = (group: Group): Thing[] => [...group.things, ...group.subs.flatMap(under)]
+  // The things the picked rows are: a row's own, and every one in a picked folder, each once.
+  const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? list.things.filter((one) => thingKey(one) === key) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
+  // Said as the things they are, as the page's count and the Bin's notice say them: ⌘A with two folders shut read
+  // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). A picked empty folder is one.
+  const countOf = (picked: string[]): number => thingsOf(picked).length + picked.filter((key) => !key.startsWith('t:') && !under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group).length).length
   const toBin = (picked: string[]): void => {
-    const under = (group: Group): Thing[] => [...group.things, ...group.subs.flatMap(under)]
-    const things = [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? list.things.filter((one) => thingKey(one) === key) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
+    const things = thingsOf(picked)
     // Only a folder that is itself archived goes: one still in Writing (it holds some archived things) stays there.
     const folderIds = picked.filter((key) => key.startsWith('f:') && groupOf(key)?.folder?.archived).map((key) => key.slice(2))
     if (!things.length && !folderIds.length) return
@@ -202,7 +207,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   const [cursor, setCursor] = useListKeys(order.length, { onOpen: (index) => openRow(order[index]), opened: openAt, onExtend: (from, to) => picking.extend(order[from], order[to]) })
   const picking = usePicking(order, chosen, setPicked)
   const clear = (): void => (chime('off'), setPicked([]))
-  const selectAll = useSelectAll(() => order, chosen, setPicked, { here, onDelete: toBin, current: () => order[cursor] ?? null, titleOf: (key) => titles.get(key) })
+  const selectAll = useSelectAll(() => order, chosen, setPicked, { here, onDelete: toBin, current: () => order[cursor] ?? null, titleOf: (key) => titles.get(key), countOf })
   const allPicked = order.length > 0 && order.every((key) => chosen.includes(key))
   // A press as Writing's rows take one: ⌘ or ⇧ with it picks, a plain one lets the picked go and opens the row.
   const press = (key: string, event: { metaKey: boolean; shiftKey: boolean; altKey: boolean }): boolean => {
@@ -233,11 +238,11 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const on = actsOn(key, chosen)
     const one = on.length === 1
     return [
-      ...(one ? own : [{ label: `Bring back ${num(on.length)}`, hint: 'Each where it came from', run: () => back(on) }]),
+      ...(one ? own : [{ label: `Bring back ${num(countOf(on))}`, hint: 'Each where it came from', run: () => back(on) }]),
       'separator',
       ...pickLines(on.length, { picked: chosen.includes(key), all: allPicked, toggle: () => picking.toggle(key), selectAll, clear }),
       'separator',
-      { label: one ? 'Move to the Bin' : `Move ${num(on.length)} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
+      { label: one ? 'Move to the Bin' : `Move ${num(countOf(on))} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
     ]
   }
   // "Bring back", shown on the row under the pointer or the keys, left of a folder row's own "…" (FolderRow).
@@ -335,17 +340,17 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     <Page aside={!!opened} waiting={unloaded(list)} title="Archive" lead={empty && !chosen.length ? (
       // Nothing archived yet: said once, where the line opens on the left, as the Bin's count does (the shared column).
       <span data-archive-empty className="whitespace-nowrap">Nothing archived yet</span>
-    ) : undefined} count={unloaded(list) || empty ? undefined : chosen.length || total} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
+    ) : undefined} count={unloaded(list) || empty ? undefined : (chosen.length && countOf(chosen)) || total} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
       search={!unloaded(list) && total > 0 && !chosen.length && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in Archive" />}
       actions={chosen.length ? (
         <span className="flex items-center gap-1">
-          <Tip label="Each back where it came from"><Button size="sm" variant="secondary" className="cursor-pointer" data-archive-back-picked onClick={() => back(chosen)}>{chosen.length === 1 ? 'Bring back' : `Bring back ${num(chosen.length)}`}</Button></Tip>
+          <Tip label="Each back where it came from"><Button size="sm" variant="secondary" className="cursor-pointer" data-archive-back-picked onClick={() => back(chosen)}>{countOf(chosen) === 1 ? 'Bring back' : `Bring back ${num(countOf(chosen))}`}</Button></Tip>
           <Tip label={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}><Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => toBin(chosen)}>Move to the Bin</Button></Tip>
           {!allPicked && <Tip label="Everything on show  ⌘A"><Button size="sm" variant="ghost" className="cursor-pointer" onClick={selectAll}>Select all</Button></Tip>}
           <Tip label="Clear the selection  Esc"><Button variant="ghost" size="icon-sm" className="cursor-pointer" aria-label="Clear the selection" onClick={clear}><X className="size-3.5" /></Button></Tip>
           <MenuRows>
-            <FoldItem icon={ArchiveRestore} label={chosen.length === 1 ? 'Bring back' : `Bring back ${num(chosen.length)}`} onSelect={() => back(chosen)} />
-            <FoldItem icon={Trash2} label={chosen.length === 1 ? 'Move to the Bin' : `Move ${num(chosen.length)} to the Bin`} keys="⌫" onSelect={() => toBin(chosen)} />
+            <FoldItem icon={ArchiveRestore} label={countOf(chosen) === 1 ? 'Bring back' : `Bring back ${num(countOf(chosen))}`} onSelect={() => back(chosen)} />
+            <FoldItem icon={Trash2} label={countOf(chosen) === 1 ? 'Move to the Bin' : `Move ${num(countOf(chosen))} to the Bin`} keys="⌫" onSelect={() => toBin(chosen)} />
           </MenuRows>
           <MenuRows group="select">
             {!allPicked && <FoldItem icon={ListChecks} label="Select all" keys="⌘A" onSelect={selectAll} />}

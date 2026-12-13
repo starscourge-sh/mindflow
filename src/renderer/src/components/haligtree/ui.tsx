@@ -1312,8 +1312,9 @@ addEventListener('haligtree:said', (event) => {
   toast(text, undo, ok ? 'success' : 'error', undefined, made)
 })
 
-/** The toast up now goes: what it offered to take back was taken back another way. */
-export const untoast = (): void => void window.dispatchEvent(new CustomEvent('haligtree:untoast'))
+/** The toast up now goes: what it offered to take back was taken back another way. Given its words, only while those
+ *  are the words shown (a newer notice that took its place stays). */
+export const untoast = (text?: string): void => void window.dispatchEvent(new CustomEvent('haligtree:untoast', { detail: text ? { text } : null }))
 
 /**
  * A real wait said in words: an orb chip where toasts come up, for as long as

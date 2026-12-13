@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { chime } from './sound'
-import { ownKeys, refuse, toast, typing } from '@/components/haligtree/ui'
+import { ownKeys, refuse, toast, typing, untoast } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
 import { listInFront } from './list-front'
 import { menuOpen } from './menu-keys'
@@ -58,7 +58,7 @@ export function useSelectAll(
   shown: () => string[],
   chosen: string[],
   setChosen: (ids: string[]) => void,
-  { enabled = true, here = () => true, onDelete, current, titleOf, deleteSaid = '⌫ moves them to the Bin', scoped = false }: {
+  { enabled = true, here = () => true, onDelete, current, titleOf, deleteSaid = '⌫ moves them to the Bin', scoped = false, countOf = (ids) => ids.length }: {
     enabled?: boolean
     here?: () => boolean
     /**
@@ -80,10 +80,18 @@ export function useSelectAll(
     deleteSaid?: string
     /** A row's words, for ⌘C on what is picked: one line each. */
     titleOf?: (id: string) => string | undefined
+    /** How many things the picked rows are, where a row can hold several (Archive's folders): said as "N selected". */
+    countOf?: (ids: string[]) => number
   } = {}
 ): () => void {
   const now = useRef({ shown, chosen, setChosen, here: () => here() && (scoped || !listInFront()), onDelete, current, titleOf, deleteSaid })
   now.current = { shown, chosen, setChosen, here: () => here() && (scoped || !listInFront()), onDelete, current, titleOf, deleteSaid }
+  // The "N selected" notice goes with the selection: let go of (Esc, a click, ⌫), or the list left for another page.
+  // Left up, it followed the person to a page where nothing was picked, saying ⌫ would bin what they could not see.
+  const said = useRef<string | null>(null)
+  const letGo = (): void => void (said.current && (untoast(said.current), (said.current = null)))
+  useEffect(() => void (!chosen.length && letGo()), [chosen.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (enabled ? letGo : (letGo(), undefined)), [enabled]) // eslint-disable-line react-hooks/exhaustive-deps
   const selectAll = (): void => {
     const { shown, chosen, setChosen, onDelete, deleteSaid } = now.current
     const ids = shown()
@@ -93,7 +101,8 @@ export function useSelectAll(
     const all = [...new Set([...chosen, ...ids])]
     setChosen(all)
     // How many, and what the next keys do with them.
-    toast(`${num(all.length)} selected${onDelete ? `: ${deleteSaid}, Esc clears` : ': Esc clears'}`, undefined, 'info')
+    said.current = `${num(countOf(all))} selected${onDelete ? `: ${deleteSaid}, Esc clears` : ': Esc clears'}`
+    toast(said.current, undefined, 'info')
   }
   const run = useRef(selectAll)
   run.current = selectAll
