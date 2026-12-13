@@ -6,6 +6,7 @@ import { ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive
 import { HaligtreeEditor, type HaligtreeEditorProps } from "@/components/haligtree/haligtree-editor"
 import { vimPluginKey } from "@/extensions/vim-mode"
 import { useFocusWhenShown } from "@/lib/reads-in"
+import { findCaptures, findHeadings, follow } from "@/lib/capture-links"
 
 /**
  * The editor, dressed for a few common jobs.
@@ -197,6 +198,12 @@ export function PlainField({ value, placeholder, label, line = false, className 
       <HaligtreeEditor
         // A field, not a page (lib/editor-kinds.ts): no numbers, no word count, no page furniture at its foot.
         kind="plain"
+        // `@` in a field finds what `@` in a note finds: the book's notes, people and works. With no finder it found
+        // nothing of the book at all, only loose files (the owner, 13 Dec: "@andrew" in the Week's People field never
+        // offered Andrew Ng). A link in a field opens as one in a note does.
+        findNotes={findCaptures}
+        findHeadings={findHeadings}
+        onOpenNote={(link, heading) => follow(link, (type, id) => window.api.openInHome(type, id), heading)}
         slash={false}
         vimStart={vimStart}
         plain

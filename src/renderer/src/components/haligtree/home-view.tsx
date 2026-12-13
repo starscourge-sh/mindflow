@@ -297,11 +297,11 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 pb-2">
                 <span className="private-text line-clamp-2 text-control leading-snug font-medium hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
-                {card.sub && (
-                  <span className="mt-auto flex min-w-0 items-center gap-2 pt-1 text-xs text-muted-foreground">
-                    <span className="truncate">{card.sub}</span>
-                  </span>
-                )}
+                {/* What it is, then when: a picture says neither, and a row of them each saying only "yesterday" told
+                    nothing apart (the owner, 13 Dec, the Week's "Caught this week"). */}
+                <span data-card-foot className="mt-auto flex min-w-0 items-center gap-2 pt-1 text-xs text-muted-foreground">
+                  <span className="truncate">{[kindLabel(card), card.sub].filter(Boolean).join(' · ')}</span>
+                </span>
               </span>
             </>
           ) : (
@@ -767,7 +767,8 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
       setReading({ items: items.map((one) => ({ type: one.type, id: one.id })), start: Math.max(0, items.indexOf(list[at])) })
     }
   }
-  const week = data.week.map((card) => ({ ...card, sub: card.sub ?? whenInLine(card.at) }))
+  // On the Week's page each says its day of the week, as the days under it are named, never "today" on every card.
+  const week = data.week.map((card) => ({ ...card, sub: card.sub ?? (card.at ? new Date(card.at).toLocaleDateString('en-GB', { weekday: 'long' }) : undefined) }))
   if (!week.length) return null
   return (
     // On the Week's page the sheet's words stand on the ink edge: the cards are pulled out to its box edge, as the

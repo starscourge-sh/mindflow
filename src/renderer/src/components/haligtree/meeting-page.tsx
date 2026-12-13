@@ -452,7 +452,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
           const task = taskOf(item.task)
           const done = task ? task.status === 'done' : item.done
           return (
-            <li key={item.id} data-meeting-item={item.id} data-done={done || undefined} className="group flex items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-accent/60">
+            <li key={item.id} data-meeting-item={item.id} data-done={done || undefined} className="group relative flex items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors [--ways:15rem] hover:bg-accent/60">
               <button type="button" role="checkbox" aria-checked={done} aria-label={item.text} data-meeting-tick disabled={!editable} onClick={() => void tick(item)}
                 className="relative mt-[0.1875rem] grid size-[1.125rem] shrink-0 cursor-pointer place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-in-out outline-none before:absolute before:-inset-1.5 before:content-[''] active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                 style={{ borderColor: done ? 'var(--tt-color-text-green)' : 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)', background: done ? 'var(--tt-color-text-green)' : undefined }}>
@@ -465,7 +465,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
                     onBlur={(event) => { const text = event.currentTarget.value.trim(); setEditing(null); if (text && text !== item.text) set(item.id, { text }) }}
                     className="w-full bg-transparent text-body outline-none" />
                 ) : (
-                  <div data-meeting-item-text onDoubleClick={() => editable && setEditing(item.id)} className={cn('text-body text-pretty', done && 'text-muted-foreground line-through decoration-muted-foreground/50')}>{item.text}</div>
+                  <div data-meeting-item-text onDoubleClick={() => editable && setEditing(item.id)} className={cn('text-body text-pretty', editable && 'mf-ways-under group-hover:[mask-position:100%_0] group-focus-within:[mask-position:100%_0]', done && 'text-muted-foreground line-through decoration-muted-foreground/50')}>{item.text}</div>
                 )}
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-meta text-muted-foreground">
                   <span data-meeting-owner className="inline-flex items-center gap-1 font-medium text-(--mf-muted-strong)"><UserRound className="size-3" />{owner(item)}</span>
@@ -475,7 +475,9 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
                 </div>
               </div>
               {editable && (
-                <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                // Over the words' right end as they fade there (mf-ways-under), never room kept blank beside them: the action's
+                // words take the whole row (the owner, 13 Dec, on rows that keep room for hover-only buttons).
+                <div className="pointer-events-none absolute top-1 right-2 flex max-w-(--ways) items-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                   {!task && <button type="button" data-meeting-task onClick={() => void toTask(item)} className={QUIET_BUTTON}><ListTodo className="size-3.5" />Make it a task</button>}
                   <button type="button" data-meeting-not onClick={() => notOne(item)} className={QUIET_BUTTON}><X className="size-3.5" />Not an action</button>
                 </div>

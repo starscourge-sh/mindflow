@@ -243,19 +243,24 @@ export function GlossLine({ id, className, placeholder = 'A thought on it, in yo
             transition={{ duration: 0.12, ease: [0.42, 0, 0.58, 1] as const }}
             onClick={() => (onRead && last ? onRead() : (chime('tap'), setWriting(true)))}
             data-gloss-read={onRead && last ? '' : undefined}
-            className="group/gloss flex w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
+            className="group/gloss relative flex w-full min-w-0 items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground transition-colors [--ways:9rem] hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
           >
             <MessageSquareText className="size-3.5 shrink-0" />
             {last ? (
-              <span className={cn('min-w-0 flex-1', onRead ? 'line-clamp-2' : 'truncate')}>
+              // The last thought keeps the whole line; pointed at, "Add a thought" and its keys come over its right end as
+              // its words there fade out (mf-ways-under), never room kept blank beside a cut thought (the owner, 13 Dec).
+              <span className={cn('min-w-0 flex-1', onRead ? 'line-clamp-2' : 'mf-ways-under truncate group-hover/gloss:[mask-position:100%_0] group-focus-visible/gloss:[mask-position:100%_0]')}>
                 <span className="text-muted-foreground">{said(last)} </span>
                 <span className={cn('private-text', onRead && 'group-hover/gloss:underline')}>{onRead ? cutWords(last.body, 140) : last.body}</span>
               </span>
             ) : (
               <span className="min-w-0 flex-1 truncate">Add a thought…</span>
             )}
-            {last && !onRead && <span className="shrink-0 opacity-0 transition-opacity group-hover/gloss:opacity-100 group-focus-visible/gloss:opacity-100">Add a thought</span>}
-            {!onRead && <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/gloss:opacity-100 group-focus-visible/gloss:opacity-100"><Pressed keys={keys} each /></span>}
+            {!onRead && (
+              <span className={cn('flex shrink-0 items-center gap-1.5 opacity-0 transition-opacity group-hover/gloss:opacity-100 group-focus-visible/gloss:opacity-100', last && 'pointer-events-none absolute inset-y-0 right-0 max-w-(--ways)')}>
+                {last && 'Add a thought'}<span className="flex gap-0.5"><Pressed keys={keys} each /></span>
+              </span>
+            )}
           </motion.button>
         )}
       </AnimatePresence>
