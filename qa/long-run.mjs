@@ -410,8 +410,18 @@ chapters.customising = async () => {
     see('the margin is drawn', (await looks()).margin, JSON.stringify(await looks()))
   })
   await step('Look › Book furniture', async () => {
+    // Turned on while reading at the foot of the note, as a person who meets the menu there does.
+    await h.locator(NOTE).first().hover(); await h.mouse.wheel(0, 20000); await settle(700)
     await noteMenu('Look', 'Book furniture')
     see('the book furniture is on', (await looks()).furniture, JSON.stringify(await looks()))
+    // Each section's tab stands level with its heading, wherever the note was scrolled when it was turned on: measured
+    // from the scrolled box's top as seen, "Day 7" stood beside "Birds" at the top of the note (13 Dec, the long run).
+    const tabs = await h.evaluate(() => [...document.querySelectorAll('[data-open] [data-fore-tab]')].filter((one) => one.getClientRects().length).map((tab) => {
+      const label = tab.textContent.trim()
+      const head = [...tab.closest('[data-open]').querySelectorAll('.tiptap :is(h1, h2)')].find((one) => one.textContent.replace(/\s+/g, ' ').trim().includes(label))
+      return { label, off: head ? Math.round(tab.getBoundingClientRect().top - head.getBoundingClientRect().top) : null }
+    }))
+    see('Book furniture: every section tab stands level with its heading', tabs.length >= 2 && tabs.every((one) => one.off !== null && Math.abs(one.off) <= 6), JSON.stringify(tabs))
   })
   await step('Look › Contents always open', async () => {
     await noteMenu('Look', 'Contents always open')
