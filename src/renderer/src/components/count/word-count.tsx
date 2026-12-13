@@ -202,9 +202,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
     const bareAt = (left: number, top: number, width: number, height: number): boolean =>
       [left + 2, left + width / 2, left + width - 2].every((x) => {
         const under = document.elementsFromPoint(x, top + height / 2).find((el) => el !== pill.current && !pill.current?.contains(el))
-        // Nor on a picture: "Normal" stood on a painting, and a notice stepping round it stacked over it too (13 Dec,
-        // the long run).
-        return !under?.closest(CONTROLS) && !under?.closest('img, video, canvas, figure')
+        return !under?.closest(CONTROLS)
       }) && !letters(top - 2, top + height + 2).some((r) => r.left < left + width + 4 && r.right > left - 4) &&
       ![...(scroller()?.querySelectorAll(QUIET) ?? [])].some((one) => {
         // A line number's row may run the column's width: its figures are what must stay clear.
