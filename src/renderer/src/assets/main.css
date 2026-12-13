@@ -3838,6 +3838,18 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
   height: auto;
   overflow: clip visible;
 }
+/* A task's description takes only its words and a line more, its Subtasks right under it: grown to fill the column it
+   left a third of the page empty between "Add a description…" and "Subtasks" (the owner, 13 Dec). */
+html:root [data-grow] .haligtree-editor-wrapper[data-editor-kind='description']:not(.is-line, .is-plain),
+html:root [data-grow] .haligtree-editor-wrapper[data-editor-kind='description']:not(.is-line, .is-plain) > .haligtree-editor-content {
+  flex: none;
+}
+/* Nor the five lines of room a note keeps under its words (the spacer below, "--mf-short-by"): a description is part of
+   its task's page, with Subtasks under it, not a page to write a note on. Important: that spacer's selector is longer
+   than any written for one kind of editor. */
+html:root .haligtree-editor-wrapper[data-editor-kind='description'] > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor::after {
+  display: none !important;
+}
 
 /* The calendar's task set down on a new time: it comes off the lift it was
    carried on and settles into the slot, a ring of the accent spreading and

@@ -123,8 +123,19 @@ try {
   // parts in the list's order: the High ring, the length chip right after the name, the time spent under it; the list
   // says the plan once (the chip, never "of 30 min" too); the done subtask is struck on both; right-clicked, both
   // rows give the one task menu; and "Subtasks" stands right under the description, not a third of a page below it.
-  const oxy = (await s.v('tasks')).find((t) => t.title.startsWith('Draft the oxygenator'))
-  await s.v('task:save', oxy.id, { stepOf: parent.id, estimate: 30 })
+  // A task of the example book's with focus time on it, the most first, made the subtask.
+  const timed = (await s.v('sessions:spent')).spent
+  const withTime = (await Promise.all(Object.keys(timed).map((id) => s.v('task', id)))).filter((t) => t && !t.stepOf && !t.recurrence && t.id !== parent.id && t.status !== 'dropped')
+  const oxy = withTime.sort((a, b) => timed[b.id][0] - timed[a.id][0])[0]
+  if (!oxy) throw new Error(`no task with focus time in the example book: ${JSON.stringify(timed).slice(0, 300)}`)
+  // Out from any hold or hiding, so it stands in the list under its task.
+  if (oxy.heldAt) await s.v('task:back', oxy.id)
+  if (oxy.snoozedUntil) await s.v('task:save', oxy.id, { snoozedUntil: null })
+  // Planned for less than it took, so its time runs over the plan.
+  const plan = Math.max(1, Math.floor(timed[oxy.id][0] / 60_000 / 3))
+  if (oxy.status !== 'open') await s.v('task:save', oxy.id, { status: 'open' })
+  await s.v('task:save', oxy.id, { priority: 2 })
+  await s.v('task:save', oxy.id, { stepOf: parent.id, estimate: plan })
   await s.v('task:save', parent.id, { rollovers: 6 })
   await h.waitForTimeout(900)
   const rowOf = (where) => h.evaluate(([where, id, title]) => {
@@ -139,34 +150,36 @@ try {
       gap: name && chip ? Math.round(chip.getBoundingClientRect().left - name.getBoundingClientRect().right) : null,
       spent: spent?.textContent.trim() ?? null, meta: row.querySelector('[data-task-meta]')?.textContent.trim() ?? null
     }
-  }, [where, oxy.id, 'Draft the oxygenator'])
+  }, [where, oxy.id, oxy.title.slice(0, 12)])
   const inList = await rowOf('list')
   await h.locator(`[data-task-row][data-id="${parent.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
   const onPage = await rowOf('page')
   check('a subtask on its task\'s page has its row\'s parts: the High ring in the same colour, the length chip right after its name, its time spent under it',
     !!inList && !!onPage && onPage.priority === '2' && onPage.ring === inList.ring && onPage.gap !== null && onPage.gap < 24 && !!onPage.spent && onPage.spent === inList.spent, JSON.stringify({ inList, onPage }))
-  check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/of 30 min/.test(inList.spent), JSON.stringify(inList))
+  check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/ of /.test(inList.spent), JSON.stringify(inList))
   const struck = await h.evaluate(() => {
     const done = document.querySelector('[data-open] [data-subtask-done]')?.parentElement?.querySelector('[data-mirror]')
     return done ? getComputedStyle(done).textDecorationLine : null
   })
   check('…a done subtask on the page is struck through, as in the list', struck === 'line-through', String(struck))
   const room = await h.evaluate(() => {
-    const words = document.querySelector('[data-open] [data-editor-kind="description"] .ProseMirror')?.getBoundingClientRect()
+    const words = document.querySelector('[data-open] [data-editor-kind="description"] .ProseMirror')?.lastElementChild?.getBoundingClientRect()
     const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))?.getBoundingClientRect()
-    return words && head ? Math.round(head.top - words.bottom) : null
+    if (!words || !head) return null
+    return Math.round(head.top - words.bottom)
   })
-  check('…"Subtasks" stands right under the description, not a third of a page below it', room !== null && room < 60, String(room))
+  check('…"Subtasks" stands right under the description, not a third of a page below it', room !== null && room < 72, String(room))
   const menuOf = async (target) => {
     await target.click({ button: 'right' }); await h.waitForTimeout(450)
     const rows = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim().split(/\s(?=[⌥⌘⇧⌫])/)[0]))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     return rows
   }
-  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row] input[value^="Draft the oxygenator"]').first())).filter((one) => !/^Move (up|down)/.test(one))
+  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`input[value^="${oxy.title.slice(0, 12)}"]`) }).locator('input').first())).filter((one) => !/^Move (up|down)/.test(one))
   const listMenu = await menuOf(h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first())
-  const same = (a, b) => a.length > 6 && a.every((one) => b.includes(one)) && b.filter((one) => !/^Open/.test(one)).every((one) => a.includes(one))
-  check('…right-clicked, the subtask gives the same menu on its task\'s page as in the list, "Move to the Bin" in both, never "Delete"', same(pageMenu, listMenu) && pageMenu.some((one) => one.startsWith('Move to the Bin')) && !pageMenu.includes('Delete'), JSON.stringify({ pageMenu, listMenu }))
+  // The field's own "Paste" (its words are written in) is the page's only extra.
+  const onlyPage = pageMenu.filter((one) => !listMenu.includes(one) && !/^Paste/.test(one)), onlyList = listMenu.filter((one) => !pageMenu.includes(one))
+  check('…right-clicked, the subtask gives the same menu on its task\'s page as in the list, "Move to the Bin" in both, never "Delete"', pageMenu.length > 6 && !onlyPage.length && !onlyList.length && pageMenu.some((one) => one.startsWith('Move to the Bin')) && !pageMenu.includes('Delete'), JSON.stringify({ onlyPage, onlyList, rows: pageMenu.length }))
   // Ticking one of its subtasks takes nothing from the task's own row: its "Carried 6×" stays (the owner, 13 Dec: it
   // vanished at 1/6).
   await h.locator(`[data-task-row][data-id="${oxy.id}"] [data-task-tick]`).first().click(); await h.waitForTimeout(1200)

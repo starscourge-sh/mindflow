@@ -3762,6 +3762,8 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   const time = useTaskTime()
   const now = useTaskNow()
   const newKept = useKept()
+  // A thought being written on one of them, under its row, as the list writes one under its row (GlossLine).
+  const [glossing, setGlossing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   // Where the new row stands: after the row ↵ was pressed in, or at the end (null).
   const [at, setAt] = useState<number | null>(null)
@@ -3933,7 +3935,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     // Under its name, the small line its row in the list wears (TaskSmallLine): its priority, its time, its project where it differs.
                     meta={<TaskSmallLine task={kid} time={time} project={kid.projectId === task.projectId} />}
                     priority={kid.priority}
-                    menuOf={(order) => taskMenu(kid, { open: onOpen && (() => onOpen('task', kid.id)), complete: () => tick(index), now, order })}
+                    menuOf={(order) => taskMenu(kid, { open: onOpen && (() => onOpen('task', kid.id)), complete: () => tick(index), now, order, thought: () => setGlossing(kid.id) })}
                     onTick={() => tick(index)}
                     onMove={(to, follow) => move(index, to, follow)}
                     onRemove={() => remove(index)}
@@ -3960,6 +3962,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                       remove(index)
                     }} />
                 </SortableRow>
+                {glossing === kid.id && <GlossLine id={kid.id} open onDone={() => setGlossing(null)} placeholder="A thought on it, kept with its logs" className="ml-7.5 w-[calc(100%-1.875rem)]" />}
               </Fragment>
             )
           })}
