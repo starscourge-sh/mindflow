@@ -7,7 +7,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { Node as PMNode } from "@tiptap/pm/model"
 import { num } from '../../../../main/dates'
 import { useFormatBarShown } from '@/components/selection/selection-menu'
-import { shown, sizeOf, wordsIn, type Size } from '@/lib/note-size'
+import { shown, sizeOf, sizeShown, wordsIn, type Size } from '@/lib/note-size'
 import { vimPluginKey } from '@/extensions/vim-mode'
 import { clearOfFoot } from '@/components/haligtree/blur-edge'
 
@@ -23,12 +23,12 @@ export function useCounts(editor: Editor | null): Size | null {
   // An editor not counted yet (the note's own as it arrives, or the next note's in its place) is counted in this
   // same draw, so its size comes with it: never a frame of the note before's count, nor of none.
   let now = counts
-  if (now.of !== editor) setCounts((now = { of: editor, size: editor && !editor.isDestroyed ? sizeOf(editor.state.doc) : null }))
+  if (now.of !== editor) setCounts((now = { of: editor, size: editor && !editor.isDestroyed ? sizeShown(editor.state.doc, sizeOf(editor.state.doc)) : null }))
   useEffect(() => {
     if (!editor) return
     const count = (before?: Transaction["before"]): void => {
       if (editor.isDestroyed) return
-      const size = sizeOf(editor.state.doc, before)
+      const size = sizeShown(editor.state.doc, sizeOf(editor.state.doc, before))
       setCounts((now) => (now.of === editor && now.size === size ? now : { of: editor, size }))
     }
     const transaction = ({ transaction }: { transaction: Transaction }): void => {
