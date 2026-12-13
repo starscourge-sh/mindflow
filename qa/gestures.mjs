@@ -15,7 +15,7 @@ const SURVEY = !!process.env.SURVEY
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${SURVEY ? 'SEEN' : ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
 const c = await sandbox({ width: 1300, height: 900 })
-const { h, page: box, go, v, boxUp, boxShown, mainUp } = c
+const { h, page: box, go, v, send, boxUp, boxShown, mainUp } = c
 const table = []
 // The Inbox groups by date to start; ⌘A past "Show N more" is about its kind islands, a choice in Display.
 await h.evaluate(() => localStorage.setItem('view:captures:Inbox', JSON.stringify({ sort: 'newest', group: 'kind', filter: {} })))
@@ -121,6 +121,16 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   if (!gone) console.log(`  ${name}: still shown after ⌫: ${first}`)
   row.push(`⌫:${gone ? 'gone' : 'stayed'}${s.toast ? ` “${s.toast.slice(0, 60)}”` : ''}`)
   check(`${name}: ⌫ moves them to the Bin with a notice that says so`, gone && /to the Bin/.test(s.toast) && /Undo/.test(s.toast), s.toast)
+  // The notice stands at the page's foot, never up on the tab bar over its names and ✕ (13 Dec gate, 17 walks: with a
+  // page tip at the foot, every place it could step to was refused and it flew to the window's top).
+  if (w !== box) {
+    const lane = await w.evaluate(() => {
+      const note = document.querySelector('[data-toast]')?.getBoundingClientRect()
+      const bar = Math.max(0, ...[...document.querySelectorAll('[data-tabs]')].map((one) => one.getBoundingClientRect().bottom))
+      return note ? { top: Math.round(note.top), bottom: Math.round(note.bottom), bar: Math.round(bar), height: innerHeight } : null
+    })
+    check(`${name}: the notice stands at the foot, not on the tab bar`, !!lane && lane.top > lane.bar && lane.bottom > lane.height / 2, JSON.stringify(lane))
+  }
   // The count ⌘A said is the count ⌫ moved (13 Dec, Archive: "850 selected", then "Moved 846 to the Bin").
   const said = Number((/(\d[\d,]*) selected/.exec(picks) ?? [])[1]?.replace(/,/g, '') ?? NaN), moved = Number((/Moved (\d[\d,]*) to the Bin/.exec(s.toast) ?? [])[1]?.replace(/,/g, '') ?? NaN)
   if (said && moved) check(`${name}: ⌘A's count is the count ⌫ moved`, said === moved, `${said} selected, ${moved} moved`)
@@ -129,6 +139,14 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
     await w.waitForTimeout(600)
     const seen = await w.evaluate((root) => ({ zero: !!document.querySelector('[data-inbox-zero]') || /Everything you caught has a place/.test(document.body.innerText), said: /The last ones are in the Bin/.test(document.body.innerText), page: (document.querySelector(root) ?? document.body).innerText.replace(/\s+/g, ' ').slice(0, 300) }), root)
     check(`${name}: emptied into the Bin, no “Inbox zero”, it says they are in the Bin`, !seen.zero && seen.said, seen.zero || !seen.said ? JSON.stringify(seen) : '')
+    // Said once: while the notice offers "Open the Bin" and Undo, the emptied page's own pair waits (13 Dec gate: the two
+    // pairs one above the other), and shows once the notice has gone.
+    const twice = await w.evaluate(() => {
+      const own = [...document.querySelectorAll('[data-empty] button')].filter((one) => /Open the Bin|Undo/.test(one.textContent) && one.getBoundingClientRect().height && getComputedStyle(one).visibility !== 'hidden')
+      const note = [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' ')
+      return { own: own.length > 0, notice: /Open the Bin/.test(note) && /Undo/.test(note) }
+    })
+    if (w !== box) check(`${name}: emptied, its "Undo / Open the Bin" is said once, by the notice while it is up`, twice.notice && !twice.own, JSON.stringify(twice))
   }
   // ⌘Z brings them back.
   await w.keyboard.press('Meta+z')
@@ -189,7 +207,47 @@ try {
   ]
   // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
+  // The week's digest in the sidebar's corner goes as Home comes (Home has it as its hero) and comes back as Home goes:
+  // at no frame of either is it drawn over the foot row under it, "Sandbox" and the Bin (13 Dec gate, 8 walks).
+  const footWatch = () => h.evaluate(() => new Promise((done) => {
+    const dock = document.querySelector('[data-corner-dock]')
+    const foot = dock?.nextElementSibling
+    const seen = { frames: 0, over: 0, card: 0 }
+    const until = performance.now() + 900
+    const step = () => {
+      seen.frames++
+      if (dock?.querySelector('[data-corner-card]')) seen.card++
+      const at = foot?.getBoundingClientRect()
+      if (at) for (let n = 1; n < 6; n++) if (document.elementFromPoint(at.left + (at.width * n) / 6, at.top + at.height / 2)?.closest('[data-corner-dock]')) { seen.over++; break }
+      if (performance.now() < until) requestAnimationFrame(step); else done(seen)
+    }
+    requestAnimationFrame(step)
+  }))
+  await main('nuggets'); await h.waitForTimeout(2200)
+  const homeIn = footWatch()
+  await send('view', 'home')
+  const goingHome = await homeIn
+  await h.waitForTimeout(400)
+  const leaving = footWatch()
+  await send('view', 'nuggets')
+  const leftHome = await leaving
+  check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
   for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
+  // The same in the dark look and a small window, as a person on a laptop has it: one gem to the Bin, its notice at
+  // the foot under the page's words, never on the tab bar.
+  await c.size(980, 700); await c.look('dark')
+  await main('nuggets')
+  const darkFirst = (await readAt(h, page('nuggets'))).rows[0]
+  await rowAt(h, page('nuggets'), darkFirst).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } }).catch(() => {})
+  await h.waitForTimeout(300); await h.keyboard.press('Backspace'); await h.waitForTimeout(900)
+  const darkLane = await h.evaluate(() => {
+    const note = document.querySelector('[data-toast]')?.getBoundingClientRect()
+    const bar = Math.max(0, ...[...document.querySelectorAll('[data-tabs]')].map((one) => one.getBoundingClientRect().bottom))
+    return note ? { top: Math.round(note.top), bottom: Math.round(note.bottom), bar: Math.round(bar), height: innerHeight } : null
+  })
+  check('Dark look, small window: the notice stands at the foot, not on the tab bar', !!darkLane && darkLane.top > darkLane.bar && darkLane.bottom > darkLane.height / 2, JSON.stringify(darkLane))
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(600)
+  await c.look('light'); await c.size(1300, 900)
   // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
   await main('today')
   const wallSpent = await h.evaluate(() => [...document.querySelectorAll('[data-page="today"] [data-task-spent]')].map((one) => one.textContent.trim()).filter((text) => / of 10 min$/.test(text)))
@@ -232,6 +290,16 @@ try {
   let q = await readAt(h, Q)
   const queued = q.rows.length
   check('Queue: has rows to try', queued >= 3, `${queued} rows`)
+  // Reached by keys, a row's words fill with the row, never a square box drawn inside it (13 Dec gate, gestures f42).
+  const ring = await h.evaluate((Q) => {
+    const open = document.querySelector(`${Q} [data-queue-row] button`)
+    open?.focus({ focusVisible: true })
+    const css = open && getComputedStyle(open)
+    const said = css ? { outline: `${css.outlineStyle} ${css.outlineWidth}`, focused: open.matches(':focus-visible') } : null
+    open?.blur()
+    return said
+  }, Q)
+  check('Queue: a row\'s words reached by keys wear no box inside the row', !!ring && ring.focused && /^none/.test(ring.outline), JSON.stringify(ring))
   await h.locator(`${Q} [data-queue-row] button`).first().click({ modifiers: ['Meta'] })
   await h.waitForTimeout(300)
   q = await readAt(h, Q)

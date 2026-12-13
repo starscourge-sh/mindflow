@@ -1423,8 +1423,10 @@ body > :not(#root, [data-paper-stage]),
 /* Never on a row (below): the ring outweighed the row's own rule, so a sidebar heading or row reached by keys, or
    handed the focus back after a menu or a drag, wore a blue box (the Tags heading, 20 Nov). Nor on a heading that
    folds (Tasks' "On hold", 23 Nov): a square box across the whole list. Nor on a menu line drawn as a button (the
-   editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec). */
-:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [role='option'], :is(h1, h2, h3, h4) > *)) {
+   editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec).
+   Nor on a button inside a row or a menu line, which fills instead (below): out-ranked by this rule, the "outline: none"
+   for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). */
+:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
      overflow cut the ring off wherever a control met the panel's edge. */
@@ -2217,6 +2219,10 @@ html[data-card-focus] [data-cursor] {
 [data-corner-dock]:has(> [data-celebration]) > :is([data-sandbox-arrival], [data-corner-card]),
 [data-corner-dock]:has(> [data-sandbox-arrival]) > [data-corner-card='digest'] { display: none; }
 [data-corner-dock] > * { animation: mf-corner-turn 240ms var(--mf-ease) both; }
+/* Nothing in the corner is ever drawn over the foot row under it: as the digest's room opened and closed, its ticket
+   and its words ran on below it, over "Sandbox" and the Bin (8 walks, 13 Dec gate). Cut at its own foot only; above and
+   to the sides a card may rise, tilt and cast its shadow as before. */
+[data-corner-dock] { clip-path: inset(-100vh -100vw 0 -100vw); }
 @keyframes mf-corner-turn { from { opacity: 0; } to { opacity: 1; } }
 [data-motion='off'] [data-corner-dock] > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { [data-corner-dock] > * { animation: none; } }
