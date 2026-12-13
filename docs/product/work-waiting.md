@@ -9,8 +9,12 @@ work) · **needs your OK** · **on ice**.
 
 - "yiw then putting cursor over another word then viw -> p does not work in vim mode?": visual p and P added. **done** 13 Dec (line-vim FAIL then PASS)
 - "padding and margin of the line seems to change if its a raw line versus a bullet ... they are both just lines?", then "No gap" for every line. **done** 13 Dec (editor-walk FAIL [41,41,31,39])
-- Code block: "what if i want line breaking ?", then "make it one of the tool bar tolable options when it applies": a "Wrap lines" button in the block's header, shown while a line runs past the edge. **working**
-- "when a line overflows horizontally, the code snippet loses padding": the caret scrolled the code flush to the edge. **working**
+- Code block: "what if i want line breaking ?", then "make it one of the tool bar tolable options when it applies": a "Wrap lines" button in the block's header, shown while a line runs past the edge. **done** 13 Dec (editor-walk)
+- "when a line overflows horizontally, the code snippet loses padding": the caret scrolled the code flush to the edge. **done** 13 Dec (editor-walk FAIL right:1, then PASS)
+- "excessive line margin/padding" round a divider and a heading: about a line each now. **done** 13 Dec (editor-walk FAIL belowRule 54, then PASS)
+- "nags": "That reads as a list of 3 terms, Make 3 cards" after pasting Go notes. Only a real word list (short terms, short meanings) is offered now. **done** 13 Dec (test/study.test.ts FAIL then PASS)
+- Vim's "Insert" word drawn on top of the line being written ("capa Insert f the slice", screenshot 13 Dec 21:16). **to fix**
+- Known reds left at the 13 Dec build, written down rather than fixed: the long run's every-grip and every-slash chapters cannot open their note by id after together-actions (the app looks right in the frames); organising's "subject :" stands 154px from the title it names. **to fix**
 - "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
 - Long run 13 Dec, faults read on its pictures (part 1, 29 sheets), **to fix**:
   - The Undo notice lands on the capture bar, cutting "A thought for later..." to "A though", then jumps onto the picture.
