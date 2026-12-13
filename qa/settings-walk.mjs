@@ -1,0 +1,290 @@
+// A power user on keys making the app theirs, through Settings, one section after another, each change seen where it
+// shows and then put back (the owner, 13 Dec: "id hate to find out you are barely testing much of them"):
+//   Search: "line num" finds the Line numbers row out of Writing; letters nothing has say so; Esc empties it.
+//   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them.
+//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back.
+//   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
+//   Review: Grades "2", and a turned card offers two grades; "4" again.
+//   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
+//   Calendar: a second time zone, Tokyo, and the Calendar's week has its column; off, and it goes.
+//   Scenery: Focus (⇧⌘F) has its painting behind it; "Focus" under Where they show off, and it has none.
+//   Sound: Sounds off, Volume says it needs Sounds and a click plays nothing; "Turn on" from that row, and a click plays.
+//   Keys: Go to Inbox moved from G I to G X: G X goes there, the shortcut sheet (?) says G X, G I no longer does; Reset.
+//   Help: "Show me around" walks the tour by →, Esc ends it. Unused files: "Find them" opens its sheet, Esc closes it.
+// Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
+//   qa/run-one.sh out-x settings-walk
+import { checks } from './harness.mjs'
+import { sandbox } from './sandbox-lib.mjs'
+process.env.QA_ARGS ??= '--sandbox'
+
+const { check, done } = checks()
+const c = await sandbox({ width: 1300, height: 860 })
+const { h, electron, close } = c
+h.setDefaultTimeout(8000)
+const wait = (ms) => h.waitForTimeout(ms)
+const until = async (test, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await test().catch(() => false)) return true; return false }
+const pageId = () => h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? '')
+const row = (title) => h.locator(`[data-setting-title="${title}"]`).first()
+const switchOf = (title) => row(title).locator('[role="switch"]').first()
+const on = (title) => switchOf(title).getAttribute('aria-checked').then((one) => one === 'true')
+const shown = (selector) => h.evaluate((s) => [...document.querySelectorAll(s)].some((one) => one.getBoundingClientRect().height > 0), selector)
+const said = (selector) => h.evaluate((s) => document.querySelector(s)?.textContent?.replace(/\s+/g, ' ').trim() ?? '', selector)
+const heard = () => h.evaluate(() => [...(window.haligtreeHeard ?? [])])
+
+// ⌘, is the app menu's "Settings…": Playwright's key presses never reach the Mac's menu bar, so the menu's own line is
+// clicked, as the key does (the one seam).
+const openSettings = async () => {
+  await h.keyboard.press('Escape')
+  await electron.evaluate(({ Menu }) => {
+    const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
+    const item = find(Menu.getApplicationMenu()?.items ?? [])
+    item?.click()
+  })
+  await until(async () => (await pageId()) === 'settings')
+  await wait(500)
+}
+const section = async (title) => { await h.locator(`[data-section="${title}"]`).first().click(); await wait(700) }
+// ⌘K and an action by its words, picked with ↵.
+const command = async (words) => {
+  await h.keyboard.press('Escape')
+  await h.keyboard.press('Meta+k')
+  await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
+  await h.keyboard.type(words, { delay: 25 })
+  await wait(700)
+}
+const commandRows = () => h.evaluate(() => [...document.querySelectorAll('[role="dialog"] [role="option"], [role="dialog"] [data-row]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean))
+const goKeys = async (keys) => { await h.evaluate(() => document.activeElement?.blur?.()); for (const key of keys) (await h.keyboard.press(key), await wait(80)); await wait(900) }
+
+// A note to look at, opened by name with ⌘P, as a power user does. Which one is read from the book (reading is fine).
+const note = (await h.evaluate(() => window.api.captures.list()))
+  .filter((one) => one.kind === 'note' && !one.private && (one.label ?? '').trim().length > 14 && (one.label ?? '').trim().length < 50 && !/[#@[]/.test(one.label))
+  .map((one) => one.label.trim())
+  .find((label, _, all) => all.filter((other) => other === label).length === 1)
+const openNote = async () => {
+  await h.keyboard.press('Escape')
+  await h.keyboard.press('Meta+p')
+  await h.waitForSelector('[role="dialog"] input', { timeout: 5000 })
+  await h.keyboard.type(note, { delay: 15 })
+  await wait(700)
+  await h.keyboard.press('Enter')
+  await until(() => shown('.note-pane .tiptap.ProseMirror'))
+  await wait(900)
+}
+const noteLines = () => h.evaluate(() => document.querySelectorAll('.note-pane .mf-lines .mf-line').length)
+
+try {
+  check('a note to look at, found by name', !!note, String(note))
+
+  // ── Settings search, then Writing's Line numbers from it ──
+  await openSettings()
+  check('⌘, (the menu\'s "Settings…") opens Settings on "Your book"', (await pageId()) === 'settings' && (await h.locator('[data-section][aria-current="page"]').first().getAttribute('data-section')) === 'Your book')
+  const search = h.locator('[data-sections] ~ * input[placeholder="Search…"], input[placeholder="Search…"]').first()
+  await search.click()
+  await h.keyboard.type('line num', { delay: 40 }); await wait(900)
+  const found = await h.evaluate(() => [...document.querySelectorAll('[data-setting-title]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-setting-title')))
+  check('Settings search "line num": the Line numbers row out of Writing, and not Appearance\'s Theme', found.includes('Line numbers') && !found.includes('Theme'), found.join(', '))
+  await h.keyboard.type('zzq', { delay: 40 }); await wait(700)
+  const none = await h.evaluate(() => { const one = document.querySelector('[data-none]'); return one && one.getBoundingClientRect().height > 0 ? one.textContent.trim() : '' })
+  check('…letters nothing has: "Nothing here matches", saying what to try', /Nothing here matches/.test(none) && /Try/.test(none), none)
+  for (let i = 0; i < 3; i++) await h.keyboard.press('Backspace')
+  await wait(700)
+  const wasLines = await on('Line numbers')
+  await switchOf('Line numbers').click(); await wait(600)
+  const turnedOff = !(await on('Line numbers'))
+  await search.click()
+  await h.keyboard.press('Escape'); await wait(500)
+  const emptied = await search.inputValue()
+  check('Line numbers turned off from the search; Esc empties the search', wasLines && turnedOff && emptied === '', JSON.stringify({ wasLines, turnedOff, emptied }))
+  await openNote()
+  const offLines = await noteLines()
+  check('…and the note has no line numbers', offLines === 0, `${offLines} numbers`)
+  await openSettings()
+  await section('Writing')
+  await switchOf('Line numbers').click(); await wait(600)
+  check('Writing: Line numbers on again', await on('Line numbers'))
+  await openNote()
+  const onLines = await noteLines()
+  check('…and the note numbers its lines', onLines > 0, `${onLines} numbers`)
+
+  // ── Appearance: a theme, seen on the note ──
+  const ink = () => h.evaluate(() => { const pane = document.querySelector('.note-pane'); let el = pane; while (el && getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)') el = el.parentElement; return { bg: el ? getComputedStyle(el).backgroundColor : '', text: getComputedStyle(document.querySelector('.note-pane .tiptap.ProseMirror')).color } })
+  const before = await ink()
+  await openSettings()
+  await section('Appearance')
+  const first = await h.locator('[data-theme-tile][aria-pressed="true"]').first().getAttribute('data-theme-tile')
+  const other = await h.evaluate((was) => [...document.querySelectorAll('[data-theme-tile]')].map((one) => one.getAttribute('data-theme-tile')).find((one) => one !== was && /night|dark|forest|ink|midnight/i.test(one)) ?? [...document.querySelectorAll('[data-theme-tile]')].map((one) => one.getAttribute('data-theme-tile')).find((one) => one !== was), first)
+  await h.locator(`[data-theme-tile="${other}"]`).first().click(); await wait(900)
+  check(`Appearance: the "${other}" tile is the chosen one`, (await h.locator(`[data-theme-tile="${other}"]`).first().getAttribute('aria-pressed')) === 'true')
+  await openNote()
+  const after = await ink()
+  check('…and the note wears it: its page or its ink changed', after.bg !== before.bg || after.text !== before.text, JSON.stringify({ before, after }))
+  await openSettings()
+  await section('Appearance')
+  await h.locator(`[data-theme-tile="${first}"]`).first().click(); await wait(900)
+  await openNote()
+  const back = await ink()
+  check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))
+
+  // ── What comes back to you: goals on Home ──
+  await openSettings()
+  await section('What comes back to you')
+  await row('Goals on Home').locator('button', { hasText: /^Nearest$/ }).first().click(); await wait(700)
+  await goKeys(['g', 'y'])
+  const strip = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), mode: document.querySelector('[data-goals-home]')?.getAttribute('data-goals-home'), goals: document.querySelectorAll('[data-strip-goal]').length }))
+  check('What comes back: Goals on Home "Nearest", and G Y\'s Home shows the goals strip', strip.page === 'home' && strip.mode === 'nearest' && strip.goals > 0, JSON.stringify(strip))
+  await openSettings()
+  await section('What comes back to you')
+  await row('Goals on Home').locator('button', { hasText: /^Off$/ }).first().click(); await wait(700)
+  await goKeys(['g', 'y'])
+  check('…"Off", and Home has no goals strip', !(await shown('[data-goals-home]')))
+
+  // ── Review: two grades ──
+  await openSettings()
+  await section('Review')
+  await h.locator('[data-choices="Grades"] [data-choice="2"]').first().click(); await wait(600)
+  await goKeys(['g', 'r'])
+  await h.locator('[data-study-now]').first().click(); await wait(1500)
+  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.keyboard.press('Space'); await wait(900)
+  const grades = await h.evaluate(() => document.querySelector('[data-grades]')?.getAttribute('data-grades') ?? '')
+  check('Review: Grades "2", and a turned card offers two grades', grades === '2', grades || 'no grades shown')
+  await openSettings()
+  await section('Review')
+  await h.locator('[data-choices="Grades"] [data-choice="4"]').first().click(); await wait(600)
+  check('…put back to four', (await h.locator('[data-choices="Grades"] [data-choice="4"]').first().getAttribute('aria-checked')) === 'true')
+
+  // ── Tasks: the focus tools, and Fits from ⌘K ──
+  await section('Tasks')
+  const hadFocus = await on('Focus timer and site blocking')
+  if (!hadFocus) await switchOf('Focus timer and site blocking').click()
+  await wait(700)
+  await command('I have 15')
+  const offered = await commandRows()
+  check('Tasks: Focus timer on, and ⌘K offers "I have 15 minutes"', offered.some((one) => /I have 15 minutes/.test(one)), offered.slice(0, 4).join(' | '))
+  await h.keyboard.press('Enter'); await wait(1200)
+  const fits = await h.evaluate(() => {
+    const sheet = document.querySelector('[data-fits]')
+    if (!sheet) return null
+    return { minutes: sheet.querySelector('[data-fits-minutes]')?.textContent?.trim() ?? '', rows: sheet.querySelectorAll('[data-fit-row]').length, empty: sheet.querySelector('[data-fits-empty]')?.textContent?.trim() ?? '' }
+  })
+  check('…the sheet of what fits in 15 minutes: rows, or words saying what to do', !!fits && (fits.rows > 0 || fits.empty.length > 10), JSON.stringify(fits))
+  await h.keyboard.press('Escape'); await wait(700)
+  check('…Esc puts the sheet away', !(await shown('[data-fits]')))
+  await openSettings()
+  await section('Tasks')
+  await switchOf('Focus timer and site blocking').click(); await wait(700)
+  await command('I have 15')
+  const gone = await commandRows()
+  check('…Focus timer off, and ⌘K no longer offers it', !gone.some((one) => /I have 15 minutes/.test(one)), gone.slice(0, 4).join(' | '))
+  await h.keyboard.press('Escape'); await wait(400)
+  if (hadFocus) (await openSettings(), await section('Tasks'), await switchOf('Focus timer and site blocking').click(), await wait(500))
+
+  // ── Calendar: a second time zone ──
+  await openSettings()
+  await section('Calendar')
+  await h.locator('[data-zone-switch]').first().click(); await wait(700)
+  await h.locator('[data-zone-pick]').first().click(); await wait(500)
+  await h.keyboard.type('Tokyo', { delay: 30 }); await wait(400)
+  await h.keyboard.press('Enter'); await wait(700)
+  const preview = await said('[data-zone-preview]')
+  check('Calendar: a second time zone picked by city, Tokyo, said in the setting', /Tokyo/.test(preview), preview)
+  await goKeys(['g', 'c'])
+  await h.keyboard.press('w'); await wait(1000)
+  const zone = await said('[data-cal-zone-name]')
+  check('…and the Calendar\'s week has Tokyo\'s column of hours', !!zone && (await pageId()) === 'calendar', zone || 'no second zone')
+  await openSettings()
+  await section('Calendar')
+  await h.locator('[data-zone-switch]').first().click(); await wait(600)
+  await goKeys(['g', 'c'])
+  check('…off, and the week has one column of hours', !(await shown('[data-cal-zone-name]')))
+
+  // ── Scenery: the painting behind Focus ──
+  const focusOn = () => h.evaluate(() => document.documentElement.dataset.focus === 'on')
+  const focusKey = async () => { await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+Shift+f'); await wait(1500) }
+  await openNote()
+  await focusKey()
+  const painted = await until(() => shown('[data-scene="focus"]'), 4000)
+  check('Scenery: ⇧⌘F Focus has its painting behind the note', (await focusOn()) && painted)
+  await focusKey()
+  check('…⇧⌘F again leaves Focus, and the painting goes', !(await focusOn()) && !(await shown('[data-scene="focus"]')))
+  await openSettings()
+  await section('Scenery')
+  await switchOf('Focus').click(); await wait(600)
+  await openNote()
+  await focusKey()
+  check('…"Focus" under Where they show off: Focus with no painting', (await focusOn()) && !(await shown('[data-scene="focus"]')))
+  await focusKey()
+  await openSettings()
+  await section('Scenery')
+  await switchOf('Focus').click(); await wait(600)
+  check('…and on again', await on('Focus'))
+
+  // ── Sound ──
+  await section('Sound')
+  await switchOf('Sounds').click(); await wait(600)
+  const needs = await row('Volume').textContent()
+  await h.evaluate(() => (window.haligtreeHeard.length = 0))
+  await section('Keys'); await section('Sound')
+  const quiet = await heard()
+  check('Sound: Sounds off, Volume says it works with Sounds, now off, and changing section plays nothing', /Works with .Sounds., now off/.test(needs ?? '') && quiet.length === 0, JSON.stringify({ needs: needs?.slice(0, 120), quiet }))
+  await row('Volume').locator('[data-needs-on]').first().click(); await wait(600)
+  await h.evaluate(() => (window.haligtreeHeard.length = 0))
+  await section('Keys'); await section('Sound')
+  const loud = await heard()
+  check('…"Turn on" from the Volume row: Sounds on, and changing section plays again', (await on('Sounds')) && loud.length > 0, JSON.stringify(loud))
+
+  // ── Keys: Go to Inbox on G X ──
+  await section('Keys')
+  const change = h.locator('[aria-label="Change the keys for Go to Inbox"]').first()
+  await change.scrollIntoViewIfNeeded(); await change.click(); await wait(400)
+  await h.keyboard.press('g'); await wait(150); await h.keyboard.press('x'); await wait(900)
+  const keysRow = await change.textContent()
+  check('Keys: Go to Inbox recorded as G X', /G\s*X/.test(keysRow ?? ''), keysRow)
+  await goKeys(['g', 'x'])
+  check('…G X goes to the Inbox', (await pageId()) === 'inbox', await pageId())
+  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.keyboard.press('Shift+Slash'); await wait(900)
+  const sheet = await h.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"][aria-label="Keyboard shortcuts"]')
+    const line = dialog && [...dialog.querySelectorAll('[data-setting]')].find((one) => /Go to Inbox/.test(one.textContent))
+    return dialog ? { line: line?.textContent?.replace(/\s+/g, ' ').trim() ?? '' } : null
+  })
+  check('…the shortcut sheet (?) lists Go to Inbox as G X', !!sheet && /G\s*X/.test(sheet.line) && !/G\s*I\b/.test(sheet.line), JSON.stringify(sheet))
+  await h.keyboard.press('Escape'); await wait(600)
+  check('…Esc puts the sheet away', !(await shown('[role="dialog"][aria-label="Keyboard shortcuts"]')))
+  await goKeys(['g', 'y'])
+  await goKeys(['g', 'i'])
+  check('…and G I no longer does', (await pageId()) !== 'inbox', await pageId())
+  await openSettings()
+  await section('Keys')
+  await h.locator('[data-setting]', { hasText: 'Go to Inbox' }).locator('button', { hasText: /^Reset$/ }).first().click(); await wait(600)
+  await goKeys(['g', 'i'])
+  check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
+
+  // ── Help: the tour; Import and backups: unused files ──
+  await openSettings()
+  await section('Help')
+  await row('Tour').locator('button', { hasText: 'Show me around' }).first().click(); await wait(900)
+  const tour = () => h.evaluate(() => { const one = document.querySelector('[role="dialog"][aria-label="Where things are"]'); return one ? one.textContent.replace(/\s+/g, ' ').trim() : '' })
+  const stop1 = await tour()
+  await h.keyboard.press('ArrowRight'); await wait(700)
+  const stop2 = await tour()
+  check('Help: "Show me around" starts the tour at "1 of N", and → steps to the next place', /1 of \d/.test(stop1) && /2 of \d/.test(stop2) && stop1 !== stop2, JSON.stringify([stop1.slice(0, 80), stop2.slice(0, 80)]))
+  await h.keyboard.press('Escape'); await wait(600)
+  check('…Esc ends it', !(await tour()))
+  await section('Import and backups')
+  await row('Unused pictures and files').locator('button', { hasText: 'Find them' }).first().click()
+  const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
+  await wait(1500)
+  const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
+  check('Unused files: "Find them" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
+  await h.keyboard.press('Escape'); await wait(700)
+  check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
+
+  check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
+} catch (error) {
+  check('the walk ran to the end', false, String(error?.stack ?? error).slice(0, 500))
+} finally {
+  await close()
+}
+done()
