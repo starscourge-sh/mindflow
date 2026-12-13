@@ -960,7 +960,9 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
       : [`For ${dayMonth(`${target}T12:00`, 'always')}`, `set ${dayMonth(`${from}T12:00`)}`, ...(lastLog ? [`last log ${ago(lastLog)}`] : [])]
   return (
     <div data-open={item.id} data-iced={iced || undefined} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
+      {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
+          (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
+      <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
         {/* Where it sits in the list, and on the right its "…", as a task's page has its ✕ there. */}
         <div className="page-column flex min-h-7 w-full items-center gap-2 px-5 @[44rem]/note:px-8">
           {top ?? <span />}

@@ -1,4 +1,5 @@
 import { ArchiveView } from './components/haligtree/archive-view'
+import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
@@ -713,6 +714,8 @@ export function Home(): React.JSX.Element {
   // something said how (a link, a search), so moving down a list is not counted.
   // Where the window opens is not a move.
   const seen = useRef<{ id: string; focus?: string } | null>(null)
+  // Another page in front: an emptied page's "they are in the Bin" is over (lib/to-bin.ts `justEmptied`).
+  useEffect(() => movedOn(), [view.id])
   useEffect(() => {
     const was = seen.current
     seen.current = { id: view.id, focus: view.focus }
@@ -2556,7 +2559,7 @@ export function Home(): React.JSX.Element {
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
     <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
       {/* Centred over the page, not the sidebar beside it. */}
-      <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster /></div>
+      <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster page={view.id} /></div>
       <ExportPreview />
       <WordNetSheet />
       <PutBookPicker />

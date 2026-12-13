@@ -79,6 +79,10 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   row.push(`right-click:${lines.filter((one) => /Bin|Discard|Close|Archive|Resolve/.test(one)).join(' / ') || lines.slice(0, 3).join(' / ')}`)
   check(`${name}: right-click on the picked rows counts them and names the Bin`, lines.some((one) => /^Move \d[\d,]* to the Bin/.test(one) || (all === 1 && /to the Bin/.test(one))), lines.join(' / '))
   check(`${name}: no "Discard" in its menu`, !lines.some((one) => /Discard/.test(one)))
+  // An offer that reaches only some of the picked says which it leaves out, so its count adds up (13 Dec, Home: ⌘A said
+  // "56 selected", then "Make 47 tasks" and "Keep 51 in folder…" with no word of the other 9 and 5).
+  const short = lines.filter((one) => { const got = /^(?:Make (\d[\d,]*) tasks|Keep (\d[\d,]*) in folder)/.exec(one); const n = Number((got?.[1] ?? got?.[2])?.replace(/,/g, '') ?? NaN); return n < all && !/Not the /.test(one) })
+  check(`${name}: an offer for only some of the ${all} picked says which it leaves out`, !short.length, short.join(' / '))
   // One line per act: four picked pages were offered “Keep 4 in folder…” and “Move 4 to book” twice, and both “Archive 4”
   // and “Archive 4 notes” (13 Dec).
   const twice = lines.filter((one, at) => lines.indexOf(one) !== at || (/^Archive\b/.test(one) && lines.findIndex((other) => /^Archive\b/.test(other)) !== at))
@@ -168,9 +172,15 @@ try {
   const page = (id) => `[data-page="${({ all: 'inbox' })[id] ?? id}"]`
   // The Inbox asked for from "Show dealt with too" stays as it is (the page you are on); from elsewhere it opens plain.
   // The Archive starts with every folder shut, so a person presses "Open all" to see its rows before trying anything on them.
+  // A notice up on one page goes as the person moves to the next (13 Dec: "Paragraph deleted Undo" over Settings' rows).
+  const toastNow = () => h.evaluate(() => [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | '))
+  const stale = []
+  let moves = 0
   const main = async (id) => {
+    const before = await toastNow()
     if (id === 'inbox') await go('day')
     await go(id); await h.waitForTimeout(400)
+    if (before) { moves++; const after = await toastNow(); if (after && after === before) stale.push(`“${before}” still up on ${id}`) }
     if (id === 'archived') { await h.locator('[data-archive-fold-all="open"]').click({ timeout: 3000 }).catch(() => {}); await h.waitForTimeout(500) }
   }
   const MAIN = [
@@ -180,6 +190,27 @@ try {
   // Writing's rows are not clicked first: beside the sidebar's tree a click opens the note over the whole page, and the list is gone with it.
   // The Today page is the Journal's day now (writing, not a list of rows), so it is not tried here.
   for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' })
+  check('Moving to another page, the notice from the page before goes with it', moves > 0 && !stale.length, `${moves} moves with a notice up; ${stale.join('; ')}`)
+
+  // An everyday user opens an archived note beside the Archive and points at another row: its name stays readable, never
+  // squeezed to a few letters by a "Bring back" the open one's head already has (13 Dec: "Floren… [Bring back]").
+  await main('archived')
+  const archRows = h.locator('[data-page="archived"] [data-archive-row]')
+  if (await archRows.count() > 1) {
+    await archRows.nth(0).locator('button[data-row]').first().click({ position: { x: 30, y: 10 } }).catch(() => {})
+    await h.waitForTimeout(900)
+    await archRows.nth(1).hover().catch(() => {})
+    await h.waitForTimeout(400)
+    const beside = await h.evaluate(() => {
+      const row = document.querySelectorAll('[data-page="archived"] [data-archive-row]')[1]
+      const back = row?.querySelector('[data-archive-back]')
+      const shown = !!back && Number(getComputedStyle(back.closest('span') ?? back).opacity) > 0.5 && back.getBoundingClientRect().width > 0
+      const name = row?.querySelector('button[data-row]')
+      return { open: !!document.querySelector('[data-archive-open-back]'), shown, room: Math.round(name ? name.clientWidth - parseFloat(getComputedStyle(name).paddingRight) : 0) }
+    })
+    check('Archive: beside an open note, a row pointed at keeps its name, no squeezing "Bring back" on it', beside.open && !beside.shown, JSON.stringify(beside))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(400)
+  } else check('Archive: has two rows to open one beside the other', false)
 
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()
@@ -224,6 +255,21 @@ try {
   await h.keyboard.press('Meta+c'); await h.waitForTimeout(400)
   const copied = await h.evaluate(() => (delete navigator.clipboard.writeText, window.__copied))
   check('Queue: ⌘C copies their names, one to a line', copied.split('\n').length === queued, JSON.stringify(copied.slice(0, 80)))
+  // Every frame from ⌫ to past ⌘Z: Read's rows stay inside Read's own box. Moved as a whole by Up next emptying and
+  // filling above them, they flew over Up next's rows while Read stood empty with "Clear all from Read" over them (13 Dec).
+  await h.evaluate(() => {
+    const watch = (window.__readWatch = { frames: 0, out: '' })
+    const t0 = performance.now()
+    const step = () => {
+      watch.frames++
+      for (const row of document.querySelectorAll('[data-read-row]')) {
+        const box = row.closest('[data-read-box]')?.getBoundingClientRect(), at = row.getBoundingClientRect()
+        if (box && at.height && (at.top < box.top - 2 || at.bottom > box.bottom + 2) && !watch.out) watch.out = `a Read row at ${Math.round(at.top)}, its box ${Math.round(box.top)} to ${Math.round(box.bottom)}`
+      }
+      if (performance.now() - t0 < 4000) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  })
   await h.keyboard.press('Backspace')
   await h.waitForTimeout(900)
   q = await readAt(h, Q)
@@ -232,6 +278,9 @@ try {
   check('Queue: ⌫ takes them out of the queue, said, and the gems stay', !q.rows.some((id) => taken.includes(id)) && /out of the queue/.test(q.toast) && /Undo/.test(q.toast) && still === gems.length, `${q.rows.length} left; “${q.toast}”; ${still} of ${gems.length} gems`)
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(1100)
   check('Queue: ⌘Z puts them back in the queue', (await readAt(h, Q)).rows.length === queued)
+  await h.waitForTimeout(2100)
+  const readWatch = await h.evaluate(() => window.__readWatch)
+  check('Queue: Read\'s rows never leave Read\'s box as Up next empties and fills above them', readWatch.frames > 10 && !readWatch.out, `${readWatch.frames} frames; ${readWatch.out}`)
   table.push(['Queue', `picked ${queued}, menu ${qLines.slice(0, 3).join(' / ')}`])
 
   // Inbox zero is for real exits only. Emptied into the Bin: the quiet page, and its ⌘Z still
