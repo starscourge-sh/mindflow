@@ -3889,7 +3889,9 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     </div>
   )
   return (
-    <section className="page-narrow mx-auto w-full px-12 pt-3 pb-10">
+    // No room of its own above: the description's last line and the line it keeps under it (haligtree-editor.scss) are
+    // the one section gap, the 24px "For this" leaves above "Subtasks".
+    <section className="page-narrow mx-auto w-full px-12 pb-10">
       {/* A task made from a subtask arrives here as the list closes over its place: grown in, never pushed in. */}
       <AnimatePresence initial={false}>
       {task.linked.length > 0 && (
