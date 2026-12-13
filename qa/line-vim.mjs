@@ -139,6 +139,19 @@ try {
   }
   await c.look('light'); await c.size(1300, 860)
 
+  // A word typed with a pause in it (a thought, or a busy Mac: "zeb" was left behind, 13 Dec gate): one u takes the
+  // whole insert back, from A to Escape, as Vim does.
+  const line40 = h.locator(`${LONG} > p`).nth(40)
+  const was = await line40.textContent()
+  await line40.click(); await h.waitForTimeout(200)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+  await h.keyboard.press('Shift+A'); await h.keyboard.type(' zeb', { delay: 20 }); await h.waitForTimeout(800)
+  await h.keyboard.type('ra', { delay: 20 }); await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+  const typedIn = await line40.textContent()
+  await h.keyboard.press('u'); await h.waitForTimeout(400)
+  const afterU = await line40.textContent()
+  check('Vim on: a word typed with a pause in it, one u takes the whole of it back', typedIn === `${was} zebra` && afterU === was, JSON.stringify({ typedIn: typedIn.slice(-20), afterU: afterU.slice(-20) }))
+
   // A power user on keys keeps Go in a code block (the owner, 12 Dec: "vim style indentation feature e.g '=='"):
   // `gg=G` sets the mis-indented function as gofmt lays it out, comments and all, and one `u` puts it back. Then
   // `2dd` takes two of its lines and `cc` empties one, never the block or the words after it.

@@ -69,6 +69,16 @@ try {
   await h.waitForTimeout(500)
   const lengths = await h.$$eval('[role=dialog] button', (all) => all.map((one) => one.textContent.trim()).filter((t) => /^\d+ (min|h)/.test(t)))
   check('25: it asks how long: 25 min, 45 min, 1 h', ['25 min', '45 min', '1 h'].every((one) => lengths.includes(one)), lengths.join(' | '))
+  // Three lengths make a short list: ⌘K fits them, never a tall box with an empty half under them (13 Dec sheets).
+  const under = await h.evaluate(() => {
+    const input = document.querySelector('[role=dialog] input')
+    let panel = input?.parentElement
+    while (panel && !/rounded-xl/.test(String(panel.className))) panel = panel.parentElement
+    const rows = [...document.querySelectorAll('[role=dialog] button')].filter((one) => /^\d+ (min|h)/.test(one.textContent.trim()))
+    if (!panel || !rows.length) return null
+    return Math.round(panel.getBoundingClientRect().bottom - Math.max(...rows.map((one) => one.getBoundingClientRect().bottom)))
+  })
+  check('25: the lengths fill the box, with no empty half under them', under !== null && under <= 96, `${under}px under the last length`)
   await h.focus('[role=dialog] input')
   await h.keyboard.type('40')
   await h.waitForTimeout(300)

@@ -339,9 +339,22 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
           return { text: (block?.textContent ?? ed.lastElementChild?.textContent ?? '').slice(-60), shown: !!box && box.top >= page.top - 2 && box.bottom <= page.bottom + 2 && box.right <= innerWidth }
         }, ED)
         await file()
-        if (await vimMode()) { await h.keyboard.press('Escape'); await wait(100); await h.keyboard.press('u') } else await h.keyboard.press('Meta+z')
+        const usedVim = !!(await vimMode())
+        if (usedVim) { await h.keyboard.press('Escape'); await wait(100); await h.keyboard.press('u') } else await h.keyboard.press('Meta+z')
         await wait(400)
         undone = (await editorJSON()) === before
+        // Vim's u takes the whole insert back however it was typed (vim-mode.ts). ⌘Z takes back what was typed in one
+        // go, and a pause of half a second starts a new step, as in any editor: a busy Mac can pause between two keys
+        // ("zeb" left behind). Then the first ⌘Z leaves a start of the word and a second takes the rest; anything else
+        // (doubled words, a word left whole) is a broken undo.
+        if (!undone && !usedVim) {
+          const left = await h.evaluate((ED) => [...([...document.querySelectorAll(ED)].find((one) => one.checkVisibility())?.children ?? [])].map((one) => one.textContent.match(/ (z(?:e(?:b(?:r)?)?)?)$/)?.[1]).find(Boolean) ?? null, ED)
+          if (left) {
+            await h.keyboard.press('Meta+z'); await wait(400)
+            undone = (await editorJSON()) === before
+            console.log(`NOTE  ${name}: a pause while typing split the word at "${left}"; a second ⌘Z took the rest${undone ? '' : ' (and still not back)'}`)
+          }
+        }
         if (vim) check(`${name}: Vim's word says Insert, in sight on its chip, as the words go in`, vimSaid === null ? !!(await h.locator('[data-room]').count()) : vimSaid?.text === 'Insert' && vimSaid.shown, JSON.stringify(vimSaid))
       }
     }
