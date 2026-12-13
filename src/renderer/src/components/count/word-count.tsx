@@ -271,7 +271,7 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       if (right + at.width <= view.right - 8 && bareAt(right, at.top, at.width, at.height)) return (side("right"), tell(true))
       // The words' own right edge, inside a box wider than they are (a wide window's page): the room past it is margin too.
       const past = column.right - parseFloat(getComputedStyle(dom).paddingRight || "0") + 16
-      if (past + at.width <= Math.min(view.right, column.right) - 8 && bareAt(past, at.top, at.width, at.height) && !onPicture(past, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(past - column.left)}px`), side("inner"), tell(true))
+      if (past + at.width <= view.right - 8 && bareAt(past, at.top, at.width, at.height) && !onPicture(past, at.top, at.width, at.height)) return (el.style.setProperty("--mf-aside-x", `${Math.round(past - column.left)}px`), side("inner"), tell(true))
       const figures = [...(scroller()?.querySelectorAll(".mf-line") ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
       const edge = Math.min(column.left, ...figures.map((r) => r.left))
       const left = edge - 16 - at.width
