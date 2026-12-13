@@ -100,7 +100,7 @@ try {
   check('and it keeps its schedule: due in the future, not new', !!history?.dueAt && Date.parse(history.dueAt) > Date.now() + day, history?.dueAt)
   const notice = await h.evaluate(() => document.querySelector('[data-import-done]')?.textContent ?? '')
   check('the notice counts what came in', /^8 cards are in/.test(notice) && /From Biology: Cells/.test(notice) && /8 cards, 1 picture/.test(notice) && /A card as Review asks it/.test(notice) && !/Biology\.apkg/.test(notice) && /1 picture/.test(notice) && /1 sound/.test(notice), notice)
-  check('the notice says what Anki\'s words are here, and where shared decks are', /Coming from Anki\? A deck sits on Review › Decks/.test(notice) && /Review › All cards/.test(notice) && /ankiweb\.net\/shared\/decks/.test(notice), notice)
+  check('the notice says what Anki\'s words are here, and where shared decks are', /Coming from Anki\? A deck is a #tag here too/.test(notice) && /Review › All cards/.test(notice) && (notice.match(/out of Gems/g) ?? []).length === 1 && /ankiweb\.net\/shared\/decks/.test(notice), notice)
   // Filed with every other import (25 Nov): a folder "Anki", the deck a folder in it listing its cards, none counted as gems.
   const filed = await h.evaluate(async () => {
     const all = await window.api.haligtree('folders')

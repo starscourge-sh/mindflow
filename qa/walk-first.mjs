@@ -167,7 +167,20 @@ try {
     await c.size(1100, 760)
     // Bringing notes in is the chapter before Ready ("Your notes"), with the app named on You already chosen.
     await h.locator('[role="dialog"]').focus()
+    // Watched frame by frame as it turns back: never two pages' words at once (13 Dec: "Bring your notes in." printed over
+    // "Your commonplace book is ready" while the page in front faded).
+    const twoPages = h.evaluate(() => new Promise((done) => {
+      let most = 0
+      const t0 = performance.now()
+      const look = () => {
+        const shown = [...document.querySelectorAll('.mf-welcome main > section')].filter((one) => Number(getComputedStyle(one).opacity) > 0.3).length
+        most = Math.max(most, shown)
+        if (performance.now() - t0 < 700) requestAnimationFrame(look); else done(most)
+      }
+      requestAnimationFrame(look)
+    }))
     await h.keyboard.press('ArrowLeft')
+    check('turning back, one page\'s words show at a time', (await twoPages) <= 1, `${await twoPages} pages showing at once`)
     await wait(1200)
     await shot('07-ready-import')
     check('Your notes offers the app named before, with what each thing becomes', (await chapter()).includes('Your notes') && (await welcome()).includes('Choose your vault'), `${await chapter()} / ${(await welcome()).slice(-300)}`)
@@ -192,6 +205,8 @@ try {
     const done = await h.textContent('[data-import-done]')
     console.log(`  done: ${done}`)
     check('the import says what came in and where', /are in|is in/.test(done), done)
+    // Said as the app it came from, with the vault's own name: "From Garden" alone read as another app (13 Dec frames).
+    check('the import names Obsidian and the vault: "From Obsidian vault “…”"', /From Obsidian vault “[^”]+”/.test(done), done.slice(0, 160))
     await shot('08-vault-done')
   })
 
