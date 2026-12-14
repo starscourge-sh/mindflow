@@ -1,7 +1,7 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, reads Home (the book in hand, flat and large,
 // its details and back), looks along the Shelf (flat spines on one line, one pressed), finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there. Nothing is set up by a direct write; the page's own state is only read to check.
+// finds it there; then opens a PDF and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -115,19 +115,6 @@ try {
   const readerOf = await h.evaluate(() => /p\. \d+ of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[1] ?? '')
   check('"Continue at p." opens at that page, or the last the file has; "Start reading" at the first', wanted ? landed : await h.evaluate(() => /p\. 1 of/.test(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')), await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
   await wait(800)
-  // A reader marks their place with ⌘D, and the page's small picture in the rail shows the ribbon too, small (the
-  // owner, 14 Dec: "why doesnt the thumbnail also indicate the book mark? tiny and subtly though").
-  await h.locator('.pdf-page').first().click({ position: { x: 40, y: 40 } }).catch(() => {})
-  await h.keyboard.press('Meta+d'); await wait(600)
-  const side = h.locator('.pdf-reader-bar button[aria-label="Sidebar"]').first()
-  if ((await side.getAttribute('data-active-state').catch(() => 'on')) === 'off') await side.click()
-  const marked = await waitFor(() => h.evaluate(() => {
-    const thumb = document.querySelector('.pdf-thumb[aria-current="page"]')
-    const one = thumb?.querySelector('[data-thumb-ribbon]')?.getBoundingClientRect()
-    return !!one && one.width > 0 && one.width <= 12 && document.querySelectorAll('[data-thumb-ribbon]').length === 1
-  }), 5000)
-  check('⌘D lays the ribbon, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', marked)
-
   // 5. Comes back with ⌘[: the Books page, on All, as it was left.
   await h.keyboard.press('Meta+[')
   check('Back returns to the Books page', await waitFor(onPage))
@@ -173,6 +160,37 @@ try {
   }))
   await wait(500)
   await shot('collection')
+
+  // 8. Opens a PDF from the shelf's "PDFs" and marks their place with ⌘D: the page's small picture in the rail shows the
+  // ribbon too, small (the owner, 14 Dec: "why doesnt the thumbnail also indicate the book mark? tiny and subtly though").
+  // A PDF, never Moby-Dick: the sandbox's Moby-Dick is an EPUB, whose reader has no ribbon and no thumbnails (round 2,
+  // 14 Dec: the step ran in its reader and could never pass).
+  await h.locator('[data-reading-filters] [data-reading-filter="pdfs"]').click()
+  check('"PDFs" leaves only PDFs, at least one', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)))
+  const pdf = await h.locator('[data-reading-book]').first().getAttribute('data-reading-book')
+  await h.locator(`[data-reading-book="${pdf}"]`).click()
+  await waitFor(() => count(`[data-reading-panel="${pdf}"]`).then((n) => n === 1))
+  await h.locator('[data-reading-read]').click()
+  const opened = await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader .pdf-page')), 15000)
+  await wait(800)
+  // A click on the desk beside the page (never its words), then ⌘D.
+  const desk = await h.locator('.pdf-reader .pdf-reader-scroll').boundingBox()
+  if (desk) await h.mouse.click(desk.x + 6, desk.y + desk.height / 2)
+  await wait(200)
+  await h.keyboard.press('Meta+d')
+  const laid = await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader [data-ribbon="laid"]')), 4000)
+  // The rail opened if shut, on its "Pages" tab, where the thumbnails are.
+  const side = h.locator('.pdf-reader-bar button[aria-label="Sidebar"]').first()
+  if ((await side.getAttribute('data-active-state').catch(() => 'on')) === 'off') await side.click()
+  const pagesTab = h.locator('.pdf-rail [role="tab"]', { hasText: 'Pages' })
+  if ((await pagesTab.count()) && (await pagesTab.getAttribute('aria-selected')) !== 'true') await pagesTab.click()
+  const thumbs = () => h.evaluate(() => {
+    const thumb = document.querySelector('.pdf-thumb[aria-current="page"]')
+    const one = thumb?.querySelector('[data-thumb-ribbon]')?.getBoundingClientRect()
+    return { pdf: !!document.querySelector('.pdf-reader .pdf-page'), here: thumb?.getAttribute('data-thumb-page') ?? null, wide: Math.round(one?.width ?? 0), marks: document.querySelectorAll('[data-thumb-ribbon]').length }
+  })
+  const marked = await waitFor(() => thumbs().then((t) => t.wide > 0 && t.wide <= 12 && t.marks === 1), 5000)
+  check('⌘D lays the ribbon in a PDF, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', opened && laid && marked, JSON.stringify({ opened, laid, ...(await thumbs()) }))
 } catch (error) {
   check('the journey ran to its end', false, String(error?.message ?? error).slice(0, 300))
 } finally {
