@@ -1,6 +1,7 @@
 // A power user on keys in the Calendar, never touching the pointer (27 Nov, items 36 and 37): in Week, G glides the
 // hours to the day's end and g g back to its start; in Month, G picks the month's last day and g g its first; then at
 // 560 by 400, N in Month and in Week opens a new event on a day, whole inside the window, its line taking the keys.
+// In Month, the run moved to its top by the browser (no hand on it) goes back, never naming January 1900.
 // Last, quick capture: picking the kind “Check back” opens its day box at once, its words field taking the keys (item 38).
 //
 //   qa/run-one.sh out-gate calendar-keys            (QA_SHOTS=dir keeps a picture of each step)
@@ -60,6 +61,15 @@ try {
   const first = dayKey(new Date(month.getFullYear(), month.getMonth(), 1))
   check(`…g g: its first day (${first})`, (await picked()) === first, String(await picked()))
   await shot('month-gg')
+  // The browser moving the month's run with no hand on it (laid out again, a place put back) leaves it at its top,
+  // January 1900: the run puts itself back and the heading keeps this month (the owner, 14 Dec: the Calendar opened on
+  // January 1900). Done in the page, as only the browser does it; no person can.
+  const named = () => h.evaluate(() => document.querySelector('[data-cal-title]')?.textContent ?? '')
+  await h.evaluate(() => { const run = document.querySelector('[data-month-run]'); if (run) { run.scrollTop = 0; run.dispatchEvent(new Event('scrollend')) } })
+  await wait(600)
+  const thisMonth = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month.getMonth()]
+  const reset = await h.evaluate(() => ({ top: Math.round(document.querySelector('[data-month-run]')?.scrollTop ?? -1) }))
+  check(`Month, its run reset by the browser: it goes back, the heading keeps ${thisMonth}`, reset.top > 0 && (await named()).includes(thisMonth) && !(await named()).includes('1900'), JSON.stringify({ ...reset, named: await named() }))
   await h.keyboard.press('Escape')
   await wait(300)
 

@@ -476,7 +476,11 @@ export function MonthPlan({ tasks, onDay, onSide, onTask, onAddDay, onOpen, onWe
 const EPOCH = dayjs('1900-01-01').startOf('week')
 const WEEKS = 15_650
 const weekAt = (index: number): Dayjs => EPOCH.add(index * 7, 'day')
-const indexOf = (day: Dayjs): number => Math.round(day.startOf('week').hour(12).diff(EPOCH.hour(12), 'hour') / (7 * 24))
+// A day that is no day (an unreadable date) is this week: its place would be NaN, which the browser takes as the run's
+// top, January 1900, and the page above was told that month.
+const indexOf = (day: Dayjs): number => Math.round((day.isValid() ? day : dayjs()).startOf('week').hour(12).diff(EPOCH.hour(12), 'hour') / (7 * 24))
+/** How long after a hand last moved the run (the wheel, a key, a press) a scroll still counts as the hand's. */
+const HAND = 1000
 const RUN_RULES = '[data-month-run] [data-outside] [data-day-number]:not([aria-current]) { color: var(--muted-foreground); font-weight: 400 } [data-month-run] [data-outside] :is([data-plan-more], [data-plan-task]) { --foreground: var(--muted-foreground); color: var(--foreground) } [data-month-run] [data-outside] :is([data-plan-more], [data-plan-task], [data-mark-flag]) :is(svg, img) { opacity: 0.5 }'
 /** How long the wheel stays quiet before a gesture counts as over: longer than the gap between a fast wheel's notches. */
 const IDLE = 140
@@ -550,9 +554,14 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
   const drawn = useRef<[number, number]>([0, -1])
   const inSight = (place: number): boolean => Math.floor(place / row) >= drawn.current[0] && Math.floor(place / row) + SCREEN <= drawn.current[1]
   const where = (el: HTMLElement): number => Math.floor(el.scrollTop / row + 0.02)
+  // The week the run last came to rest on, or was sent to: where it is put back when something other than a hand moves it.
+  const rest = useRef(top)
+  // When a key or a press last went to the run (the wheel's own time is `wheeled`, below).
+  const handled = useRef(-Infinity)
   const settle = (el: HTMLElement, tap: boolean): void => {
     const at = where(el)
     const month = monthAt(at)
+    rest.current = at
     kept = { month: month.format('YYYY-MM'), index: at }
     setTop(at)
     if (month.format('YYYY-MM') === named.current) return
@@ -571,6 +580,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     const el = body.current
     if (!el || !row) return
     el.scrollTop = top * row
+    rest.current = top
     placed.current = true
   }, [row]) // eslint-disable-line react-hooks/exhaustive-deps
   // When the wheel last moved (a trackpad's glide sends wheel events too), and the frame that waits for it to go quiet.
@@ -603,6 +613,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     setDim(heldKey)
     passing.set(held.startOf('month'))
     const to = indexOf(held.startOf('month')) * row
+    rest.current = to / row
     if (Math.abs(el.scrollTop - to) < 1) return
     const instant = still || byKeys() || glideWay() === 'instant'
     const near = Math.abs(el.scrollTop - to) <= FAR * row
@@ -632,6 +643,11 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     if (!el) return
     // While the weeks move, the shield is up: the days passing under the pointer neither light up nor tip.
     const scrolled = (event: Event): void => {
+      // Only a hand, or the run's own glide, moves it. The browser can move it too (a box laid out again, a place it
+      // puts back), and its top is January 1900: read as a place, that told the page above it was 1900 (the owner,
+      // 14 Dec). Such a move is undone, and names nothing.
+      const own = gliding.current || landing.current || touching.current || 'edgeHeld' in el.dataset || event.timeStamp - Math.max(wheeled.current, handled.current) <= HAND
+      if (row && placed.current && !own && Math.abs(el.scrollTop - rest.current * row) > 0.5) return void (el.scrollTop = rest.current * row)
       moved.current = event.timeStamp
       moving.current = true
       if (shield.current?.hidden) shield.current.hidden = false
@@ -755,11 +771,14 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     }
     end.current = ended
     const scrollEnded = (): void => ended()
+    const hand = (event: Event): void => void (handled.current = event.timeStamp)
     el.addEventListener('scroll', scrolled, { passive: true })
     el.addEventListener('scrollend', scrollEnded)
+    el.addEventListener('keydown', hand)
+    el.addEventListener('pointerdown', hand)
     el.addEventListener('wheel', wheel, { passive: true })
     return () => (el.removeEventListener('scroll', scrolled), el.removeEventListener('scrollend', scrollEnded), el.removeEventListener('wheel', wheel),
-      window.removeEventListener('haligtree:swipe-phase', probed), unhear?.())
+      el.removeEventListener('keydown', hand), el.removeEventListener('pointerdown', hand), window.removeEventListener('haligtree:swipe-phase', probed), unhear?.())
     // Heard once for the run's week height: put back on every draw (each week the run passed), the scroll, the wheel
     // and the Mac's touch word were let go of and heard again mid-fling. What changes between draws is read from refs.
   }, [row]) // eslint-disable-line react-hooks/exhaustive-deps
