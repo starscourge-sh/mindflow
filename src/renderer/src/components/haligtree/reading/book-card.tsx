@@ -4,14 +4,12 @@ import { RowMenu } from '../row-menu'
 import { BookCover } from './cover'
 import { BookMenuContext, openBook, type Shelved } from './use-reading'
 
-/** The word after a card's author: what is new about the book, or how far you are. */
+/** The word after a card's author: what is new about the book. How far you are is not shown (the owner, 14 Dec: "dont need reading progress"). */
 function Tail({ one }: { one: Shelved }): React.JSX.Element | null {
   if (one.status === 'finished') return <span>Finished</span>
   // A book on the Want to Read list is unopened by its nature: NEW on every one of them was a stamp on every card of
   // Home's row. NEW is for what came in and has no place yet.
   if (one.fresh && one.status !== 'want') return <span className="reading-new" data-reading-new>New</span>
-  // A place on the first page is no progress to speak of: "0%" under every unread book said nothing.
-  if (one.percent) return <span className="tabular-nums">{one.percent}%</span>
   return null
 }
 
@@ -26,7 +24,7 @@ export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked
       <button type="button" aria-pressed={picked} data-reading-book={one.book.src} data-id={one.book.src} data-drag-open={`pdf:${one.book.src}|${one.book.name}`} data-drag-title={one.title}
         className="reading-card" onClick={() => onPick(one)} onDoubleClick={(event) => heroOpen(event, () => openBook(one))}
         onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), heroOpen(event.currentTarget, () => openBook(one)))}>
-        <BookCover one={one} progress />
+        <BookCover one={one} />
         <span className="reading-card-name">{picked && <span aria-hidden className="reading-dot" />}<span>{one.title}</span></span>
         <span className="reading-card-meta"><span>{one.book.author || one.format}</span><Tail one={one} /></span>
       </button>

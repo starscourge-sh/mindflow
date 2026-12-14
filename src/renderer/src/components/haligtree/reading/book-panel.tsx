@@ -17,7 +17,7 @@ const V = ({ children }: { children: React.ReactNode }): React.JSX.Element => <s
 
 /** Where the book stands, said over the panel: its format and length are the table's to say, not this line's too. */
 const standing = (one: Shelved): string =>
-  one.status === 'reading' ? `Reading${one.percent !== null ? ` · ${one.percent}%` : ''}` : one.status === 'want' ? 'Want to Read' : one.status === 'finished' ? 'Finished' : one.fresh ? 'New' : 'On your shelf'
+  one.status === 'reading' ? 'Reading' : one.status === 'want' ? 'Want to Read' : one.status === 'finished' ? 'Finished' : one.fresh ? 'New' : 'On your shelf'
 
 /** What the main button says: where it will open the book. */
 const openWords = (one: Shelved): string => {
@@ -71,7 +71,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
         {/* The book itself, the one picture on the panel: centred and large enough to read its cover, its name under it. */}
         <RowMenu items={() => menu(book)}>
           <div ref={menuAt} className="reading-panel-cover">
-            <BookCover one={one} progress />
+            <BookCover one={one} />
           </div>
         </RowMenu>
         <h2 className="reading-hero-title !mt-5 text-center !text-[1.5rem]">{one.title}</h2>

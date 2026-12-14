@@ -115,12 +115,6 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
     color-mix(in oklab, white 12%, transparent) 60%,
     transparent 100%);
 }
-.reading-cover-progress {
-  position: absolute !important;
-  right: 0;
-  bottom: 0;
-  left: 0;
-}
 /* A made cover, as Apple Books makes one for a book with no art: a deep cloth a little lighter at the head, a thin frame
    inset, the title large in a light serif at the top, the author large and dimmer at the foot, both centred. */
 .reading-cover-drawn {

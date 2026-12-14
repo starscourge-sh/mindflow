@@ -31,6 +31,9 @@ try {
   check('⌘K, "Books", Enter opens the Books page', await waitFor(onPage))
   // Covers only: its Home and Shelf tabs are gone (the owner, 14 Dec: "garbage, remove"), and no switch is left for one page.
   check('Books opens on its covers, with no Home or Shelf tab', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)) && (await count('[data-chips="reading"]')) === 0 && (await count('[data-reading-hero], [data-shelf-spine]')) === 0)
+  // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
+  const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
+  check('no cover shows how far it is read, by a bar or a percent', progress.bars === 0 && progress.percents === 0, JSON.stringify(progress))
   await wait(800)
 
   // 2. Finds a book by typing part of its name in the page's search: the page goes to All, and only it is left.

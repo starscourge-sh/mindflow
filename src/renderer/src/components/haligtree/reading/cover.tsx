@@ -1,5 +1,4 @@
 import { usePdfCover } from '@/components/pdf/pdf-cover'
-import { ProgressBar } from '../progress-bar'
 import { clothOf } from '../book-box'
 import { plainHue } from './spine'
 import type { Shelved } from './use-reading'
@@ -11,7 +10,7 @@ import type { Shelved } from './use-reading'
  * and the author large and dimmer at the foot. The room is held from the first frame, so nothing moves as the picture
  * arrives.
  */
-export function BookCover({ one, progress = false, className = '' }: { one: Shelved; /** A thin bar along the foot while a book is part way through. */ progress?: boolean; className?: string }): React.JSX.Element {
+export function BookCover({ one, className = '' }: { one: Shelved; className?: string }): React.JSX.Element {
   const cover = usePdfCover(one.book.src, one.book.name)
   const cloth = plainHue(one.title)
   return (
@@ -25,9 +24,6 @@ export function BookCover({ one, progress = false, className = '' }: { one: Shel
         </span>
       ) : null}
       <span aria-hidden className="reading-cover-hinge" />
-      {progress && one.percent !== null && one.percent < 100 ? (
-        <ProgressBar edge square value={one.percent / 100} label={`Read ${one.percent}%`} thick={3} silent fill="var(--tt-brand-color-500)" className="reading-cover-progress" />
-      ) : null}
     </span>
   )
 }
