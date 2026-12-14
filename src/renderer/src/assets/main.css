@@ -5101,7 +5101,8 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
    frame and arrives by a transform only (wrap-story.tsx launchFrom), so the light in it is never resized. On a small
    window the slider is the whole window, as on a phone. */
 .wrap-slider { --wrap-w: 100vw; --wrap-h: 100vh; --wrap-r: 0px; position: absolute; left: calc((100vw - var(--wrap-w)) / 2); top: calc((100vh - var(--wrap-h)) / 2); width: var(--wrap-w); height: var(--wrap-h); overflow: hidden; border-radius: var(--wrap-r); box-shadow: 0 40px 120px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06); }
-.wrap-card { position: absolute; inset: 0 0 64px; border-radius: 0; }
+/* On a small window the page leaves a 28px band at its top, where the background's name is said (wrap-backdrop.tsx). */
+.wrap-card { position: absolute; inset: 28px 0 64px; border-radius: 0; }
 .wrap-foot { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 48px; border-radius: 12px; }
 @media (min-width: 640px) and (min-height: 560px) {
   .wrap-slider { --wrap-w: min(1040px, 92vw); --wrap-h: min(700px, 90vh); --wrap-r: 22px; }

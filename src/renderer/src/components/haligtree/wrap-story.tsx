@@ -1585,9 +1585,19 @@ function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number
       <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
         <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
       </svg>
-      <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
-        <Gull beat={at} play={play} color={color} rest={rest} />
-      </motion.span>
+      <svg data-wrap-thread-done viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible"
+        style={{ clipPath: `inset(-4px calc(100% - 11px - ${to} * (100% - 22px)) -4px 0)`, transition: play ? 'clip-path 0.35s cubic-bezier(0.42, 0, 0.58, 1)' : 'none' }}>
+        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="1.1" vectorEffect="non-scaling-stroke" opacity={0.9} />
+      </svg>
+      {/* The way come so far is drawn in full ink up to the gull, so the gull reads as the head of the run's progress and
+          never as a stray mark at the line's start (item 19, the owner, 7 Dec: "a small squiggle at the progress line's
+          start reads as a stray mark"). The gull rides inside the line, never past its ends, so on the last page it keeps
+          clear of the copy button beside it. */}
+      <span className="absolute inset-y-0 right-[11px] left-[11px]">
+        <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
+          <Gull beat={at} play={play} color={color} rest={rest} />
+        </motion.span>
+      </span>
     </span>
   )
 }
@@ -1773,7 +1783,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <span className="relative block min-h-[8em] flex-1 overflow-hidden rounded-[4px]" style={{ boxShadow: '0 12px 26px -16px rgb(20 12 4 / 0.6)' }}>
               <img src={art.src} alt={art.title} draggable={false} decoding="async" className="absolute inset-0 block size-full object-cover" />
             </span>
-            <figcaption className="mt-[0.5em] truncate italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
+            {/* Two lines at most, the painter and year whole ("Thomas Moran, 1..." was cut on the week's Lines page, 13 Dec). */}
+            <figcaption data-wrap-credit className="mt-[0.5em] line-clamp-2 text-pretty italic" style={ROLE.small}>{art.credit ?? art.title}</figcaption>
           </figure>
         </>,
         // The first line starts level with the painting's top (the owner, 3 Dec: "the misalignment at the top start of
@@ -1809,7 +1820,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {heading}
           <figure data-wrap-margin-papers className="m-0 my-auto">
             <p className="m-0 mb-[0.7em]" style={ROLE.label}>{t.from ? cut(t.from, 48) : t.who ?? 'The passage'}</p>
-            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: '1.9em', lineHeight: 1.35 }}>{quoted(t.passage, 260)}</blockquote>
+            {/* A short passage is set larger, so it fills the page instead of floating in a wide empty band above and
+                below it (item 19: "the pages' wide empty bands (Margins)"); the useFitted step down still guards a long one. */}
+            <blockquote data-wrap-passage className="m-0 text-pretty" style={{ ...ROLE.lead, fontSize: t.passage.length <= 140 ? '2.5em' : t.passage.length <= 200 ? '2.15em' : '1.9em', lineHeight: 1.3 }}>{quoted(t.passage, 260)}</blockquote>
             {t.who && !sameName(t.who, t.from) && <figcaption className="mt-[0.6em]" style={{ ...ROLE.small, fontStyle: 'italic' }}>{t.who}</figcaption>}
           </figure>
           {b.margins > 1 && <Note>One of {plural(b.margins, 'note')} you wrote beside a passage {spanWord(f)}.</Note>}
@@ -2410,8 +2423,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         ratio: '1fr 0.9fr',
         a: <>
-          <Label>Your kind of curious</Label>
-          <h2 data-wrap-curious-name className="m-0 mt-[0.35em] text-balance" style={{ ...ROLE.headLead, fontSize: '3.1em' }}>{yours.name}</h2>
+          {/* The running head already says "Your kind of curious"; a label under it said it a second time (13 Dec frames). */}
+          <h2 data-wrap-curious-name className="m-0 text-balance" style={{ ...ROLE.headLead, fontSize: '3.1em' }}>{yours.name}</h2>
           <p className="m-0 mt-[0.6em] max-w-[28em] text-pretty" style={ROLE.lead}>{yours.means}</p>
           <ul data-wrap-curious-figures className="m-0 mt-[1.3em] list-none space-y-[0.55em] p-0">
             {yours.figures.map((one) => (

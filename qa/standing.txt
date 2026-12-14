@@ -38,9 +38,12 @@ meeting-record
 line-tasks
 tasks-tabs-walk
 week-walk
-# every digest read page by page on a Sunday evening; two parts so each stays well inside a job's time
+# every digest read page by page on a Sunday evening; parts so each stays well inside a job's time: light and wide,
+# then dark on a narrower window (side arrows gone) and dark on a small one (the slider the whole window)
 digests QA_ONLY=week
 digests QA_ONLY=month,year
+digests QA_ONLY=year QA_LOOK=dark QA_WIDTH=1000
+digests QA_ONLY=week QA_LOOK=dark QA_WIDTH=620
 labels-whole
 export-trust
 db-quit

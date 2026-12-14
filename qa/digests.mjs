@@ -4,6 +4,10 @@
 // and each page read as it stands: nothing cut off or spilling out of the card, nothing over anything else. The opening,
 // one turn and the close are read frame by frame for anything that jumps.
 //   qa/run-one.sh out-x digests [QA_ONLY=week|month|year] [QA_SHOTS=/some/folder] [QA_LOOKS=light,dark] [QA_FIRST=1]
+//     [QA_LOOK=dark] [QA_WIDTH=620]
+// QA_LOOK: the look the whole walk is read in (the owner, 13 Dec: every digest page "light and dark, wide and narrow");
+// QA_WIDTH: the window's width (under 1151 the foot's ‹ › take over from the side arrows, under 640 the slider is the
+// whole window). The standing set walks light at 1300, and dark at 1000 and at 620.
 // QA_FIRST=1: a brand-new book with a first week in it (four notes), not the sandbox: pages with almost nothing to say.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -21,7 +25,8 @@ if (FIRST) {
 const SHOTS = process.env.QA_SHOTS ?? ''
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const ONLY = (process.env.QA_ONLY ?? 'week,month,year').split(',')
-const LOOKS = (process.env.QA_LOOKS ?? 'light').split(',')
+const LOOK = process.env.QA_LOOK ?? 'light'
+const LOOKS = (process.env.QA_LOOKS ?? LOOK).split(',')
 const WIDTH = Number(process.env.QA_WIDTH) || 1300
 const { check, done } = checks()
 const s = await sandbox({ width: WIDTH, height: 860, at: '19:30', weekday: 0, seeded: !FIRST })
@@ -31,10 +36,10 @@ const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => {
   if (!SHOTS) return
   for (const look of LOOKS) {
-    if (LOOKS.length > 1 || look !== 'light') (await s.look(look), await wait(1500))
+    if (LOOKS.length > 1 || look !== LOOK) (await s.look(look), await wait(1500))
     await h.screenshot({ path: join(SHOTS, `${name}-${look}.png`), timeout: 10000 }).catch((error) => console.log(`shot ${name} not taken: ${error.message.split('\n')[0]}`))
   }
-  if (LOOKS.at(-1) !== 'light') (await s.look('light'), await wait(1200))
+  if (LOOKS.at(-1) !== LOOK) (await s.look(LOOK), await wait(1200))
 }
 // A quick frame for a run of them, named by its time since `t0`.
 const frames = async (name, ms, every = 50) => {
@@ -177,7 +182,54 @@ const read = () => h.evaluate(() => {
     }
   }
   const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
-  return { paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  // The 14 Dec walk of the frames (G5). The background's name sits in the band above the page, never on its corner.
+  const room = document.querySelector('[data-wrap-room]')?.getBoundingClientRect()
+  const tag = document.querySelector('[data-wrap-backdrop-name]')?.getBoundingClientRect()
+  const tagOver = room && tag ? Math.max(0, Math.min(tag.bottom, room.bottom) - Math.max(tag.top, room.top)) * (Math.min(tag.right, room.right) - Math.max(tag.left, room.left) > 0 ? 1 : 0) : 0
+  // A page's name said once: the running head names the section; no other small-caps line on the page says it again
+  // ("YOUR KIND OF CURIOUS · 2026" over "YOUR KIND OF CURIOUS").
+  const section = (stage?.querySelector('[data-wrap-section]')?.textContent ?? '').trim().toLowerCase()
+  const again = section ? [...(stage?.querySelectorAll('p, span, h2, h3') ?? [])].filter((one) => !one.matches('[data-wrap-section]') && !one.querySelector('[data-wrap-section]') && !one.closest('[aria-hidden="true"]') && one.textContent.trim().toLowerCase() === section).map((one) => one.textContent.trim()) : []
+  // A painting's credit shown whole: the painter and the year, never cut ("Thomas Moran, 1…").
+  const creditCut = [...(stage?.querySelectorAll('[data-wrap-credit]') ?? [])].filter((one) => one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent.slice(0, 50))
+  // Words faint on the paper, in this look: each run of words lying on the paper itself (no fill of its own under it),
+  // its ink with every parent's opacity, against the paper. Under 3 to 1 is unreadable (the dark look's grey on brown).
+  const rgba = (said) => {
+    const m = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+))?\)/.exec(said) ?? /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(said)
+    if (!m) return null
+    const unit = said.startsWith('color(')
+    return [Number(m[1]) * (unit ? 255 : 1), Number(m[2]) * (unit ? 255 : 1), Number(m[3]) * (unit ? 255 : 1), m[4] === undefined ? 1 : Number(m[4])]
+  }
+  const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const paperEl = document.querySelector('[data-wrap-room] [data-wrap-paper]')
+  const ground = paperEl ? rgba(getComputedStyle(paperEl).backgroundColor) : null
+  const faint = []
+  if (stage && ground) for (const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT); walker.nextNode() && faint.length < 6;) {
+    const el = walker.currentNode.parentElement
+    const said = walker.currentNode.textContent.trim()
+    if (!said || !el || el.closest('[aria-hidden="true"], [role="img"], svg') || el.getClientRects().length === 0) continue
+    let alpha = 1, onPaper = true
+    for (let up = el; up && up !== paperEl; up = up.parentElement) {
+      const st = getComputedStyle(up)
+      alpha *= Number(st.opacity)
+      const fill = rgba(st.backgroundColor)
+      if ((fill && fill[3] > 0.05) || st.backgroundImage.includes('url(')) { onPaper = false; break }
+    }
+    const ink = rgba(getComputedStyle(el).color)
+    // Words set over a painting carry a shadow to lift them off it (the intro's banner title): not on the paper.
+    if (!onPaper || !ink || alpha < 0.95 || getComputedStyle(el).textShadow !== 'none') continue
+    const a = ink[3]
+    const seen = [0, 1, 2].map((i) => ink[i] * a + ground[i] * (1 - a))
+    const [hi, lo] = [lum(seen), lum(ground)].sort((x, y) => y - x)
+    const ratio = (hi + 0.05) / (lo + 0.05)
+    if (ratio < 3) faint.push(`"${said.slice(0, 24)}" ${ratio.toFixed(2)}:1`)
+  }
+  // The Margins page: the passage not floating far under its heading, a wide empty band between them.
+  let band = null
+  const passage = stage?.querySelector('[data-wrap-margin-papers]')?.getBoundingClientRect()
+  const heading = stage?.querySelector('h2')?.getBoundingClientRect()
+  if (passage && heading && box) band = (passage.top - heading.bottom) / box.height
+  return { tagOver, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
@@ -290,6 +342,8 @@ try {
   }
   await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {})
   await wait(2500)
+  // The look the walk is read in, switched as a person switches it.
+  if (LOOK !== 'light') (await s.look(LOOK), await wait(1200))
   console.log('window:', JSON.stringify(await h.evaluate(() => [innerWidth, innerHeight])))
   await shot('home')
   const corner = await h.evaluate(() => ({ ticket: document.querySelectorAll('[data-wrap-open]').length, corner: document.querySelectorAll('[data-wrap-corner]').length }))
@@ -320,6 +374,7 @@ try {
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
     await watchTurns()
     const seen = []
+    const tagOn = [], saidAgain = [], creditCut = [], faint = [], bands = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
@@ -362,6 +417,11 @@ try {
       if (page.seenShort) seenShort.push(page.seenShort)
       split.push(...page.split.map((w) => `${kind}: ${w}`))
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
+      if (page.tagOver > 0.5) tagOn.push(`${kind} ${page.tagOver.toFixed(1)}px`)
+      saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
+      creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
+      faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
+      if (page.band !== null && page.band > 0.24) bands.push(`${kind} ${Math.round(page.band * 100)}%`)
       if (kind === 'letter') letter = page.text
       if (kind === 'hours') hours = await hoursChart()
       console.log(`${period} ${at} ${kind}: ${found.length ? found.join(' | ') : 'clean'}  sizes ${JSON.stringify(await sizes())}`)
@@ -406,7 +466,23 @@ try {
     check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))
     check(`${period}: "This time last year" is said on one page, not two`, lastYear.length <= 1, JSON.stringify(lastYear))
     if (hours) hoursRead(period, hours)
+    const said = `${period} (${LOOK}, ${WIDTH}px)`
+    check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
+    check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
+    check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
+    check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))
+    check(`${said}: the Margins passage sits near its heading, no wide empty band between them`, !bands.length, JSON.stringify(bands))
     if (period === 'year' && letter) check('year: the note to next year says the year it arrives', new RegExp(`${new Date().getFullYear() + 1}`).test(letter), letter.slice(0, 300))
+    // On the last page the gull is at the end of its line: inside the line, clear of the copy button beside it, and
+    // the way come so far drawn in ink up to it (item 19: the gull alone on a faint line read as a stray mark).
+    const gull = await h.evaluate(() => {
+      const line = document.querySelector('[data-wrap-thread]')?.getBoundingClientRect()
+      const bird = document.querySelector('[data-wrap-gull]')?.getBoundingClientRect()
+      const copy = document.querySelector('[data-wrap-copy]')?.getBoundingClientRect()
+      if (!line || !bird) return null
+      return { inLine: bird.left >= line.left - 3 && bird.right <= line.right + 3, gap: copy ? Math.round(copy.left - bird.right) : null, inked: !!document.querySelector('[data-wrap-thread-done]') }
+    })
+    check(`${said}: on the last page the gull stays inside its line, clear of the copy button, the way so far inked to it`, !!gull && gull.inLine && (gull.gap === null || gull.gap >= 8) && gull.inked, JSON.stringify(gull))
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
     await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))

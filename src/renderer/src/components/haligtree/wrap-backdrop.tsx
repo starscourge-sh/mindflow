@@ -130,8 +130,10 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
         </motion.div>
       </AnimatePresence>
       {/* Which background this is, by React Bits' own name, so the owner can name the ones to cut (13 Dec: "show a label
-          from now on, so i can tell you"). For the audit: take out with it. */}
-      <span data-wrap-backdrop-name className="absolute top-3 left-4 rounded-full bg-neutral-900 px-2 py-0.5 font-mono text-[11px] text-neutral-200">Background: {BACKDROP_NAME[look]}</span>
+          from now on, so i can tell you"). For the audit: take out with it. It sits in the band above the page (the page is
+          28px down at every size, main.css .wrap-card), never on the page's corner: at top-3 with its padding it ran 4px
+          onto the paper, and on a small window, where the page filled the slider, over the page's spine (13 Dec frames). */}
+      <span data-wrap-backdrop-name className="absolute top-[7px] left-4 rounded-full bg-neutral-900 px-2 font-mono text-[11px] leading-[14px] text-neutral-200">Background: {BACKDROP_NAME[look]}</span>
     </div>
   )
 }

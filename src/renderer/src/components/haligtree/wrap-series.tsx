@@ -279,7 +279,7 @@ function CoilStamp({ name, count, unit, picture, at, className, postDay }: { nam
         {/* The cancel over the picture's top corner, rings only (no lines over the value or the name). */}
         <Postmark at={at === undefined ? undefined : at + 0.75} ink="var(--wp-red)" label={postDay} waves="left" seed={hashOf(name) % 50} className="top-[-11.7%] left-[-15%] w-full" />
       </motion.div>
-      {painting?.credit && <figcaption className="mt-[0.9em] text-center" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
+      {painting?.credit && <figcaption className="mt-[0.9em] text-center text-balance" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.08em', fontWeight: 600 })}>After {painting.credit}</figcaption>}
     </figure>
   )
 }
@@ -610,7 +610,7 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
       <span className="absolute top-0 left-0 flex justify-center pt-[0.7em]" style={{ width: `${D}em`, height: `${H}em`, transformOrigin: 'left center', transform: `translateZ(-${D / 2}em) rotateY(-90deg)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.08) 40%, rgb(0 0 0 / 0.25)), ${BOOK.cloth}`, color: BOOK.ink }}>
         <SpineTitle title={top.title} along={H - 1.4} />
       </span>
-      <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset' }}>
+      <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
         <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
         <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
         {top.by && <span className="relative mt-[0.5em]" style={caps('max(0.62em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
@@ -624,8 +624,10 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
   )
   const row = spines.map((one, i) => {
     const look = SPINES[i % SPINES.length]
+    // A hairline in the page's ink round each spine and the cover: in the dark look the dark cloths (#2b2927, #242220)
+    // sat on the dark paper (#27231e) with no edge at all, the book gone but for its title.
     return (
-      <motion.div key={one.title} data-series-spine className="flex shrink-0 justify-center pt-[0.8em]" style={{ width: '2.3em', height: '12.6em', background: look.cloth, color: look.ink, boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 10px -6px rgb(20 12 4 / 0.45)' }}
+      <motion.div key={one.title} data-series-spine className="flex shrink-0 justify-center pt-[0.8em]" style={{ width: '2.3em', height: '12.6em', background: look.cloth, color: look.ink, boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent), 0 6px 10px -6px rgb(20 12 4 / 0.45)' }}
         initial={at === undefined || still() ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE, delay: (at ?? 0) + 0.06 * i }}>
         <SpineTitle title={one.title} along={11} />
       </motion.div>
