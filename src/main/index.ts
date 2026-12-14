@@ -4560,7 +4560,13 @@ if (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_AWAY) {
   // Where it was asked to be is kept for the checks to read too (qa/welcome-intro.mjs).
   const asked = (win: BrowserWindow, next: Partial<Electron.Rectangle>): void => {
     const kept = win as { qaBounds?: Partial<Electron.Rectangle>; qaBoundsSeen?: Partial<Electron.Rectangle>[] }
-    kept.qaBounds = { ...kept.qaBounds, ...next }
+    // A place read back from the window and handed in again (`{ ...win.getBounds(), height }`, as the focus pill's
+    // change of size does) is where it is parked, not a place the app chose: left out, so the place it was last put
+    // at stays kept. Kept, it wrote the parked place over the pill's own (14 Dec, the pill-gap step read x 1914, y 40).
+    const [x, y] = proto.getPosition.call(win)
+    const chosen = { ...next }
+    if (chosen.x === x && chosen.y === y) (delete chosen.x, delete chosen.y)
+    kept.qaBounds = { ...kept.qaBounds, ...chosen }
     ;(kept.qaBoundsSeen ??= []).push(kept.qaBounds)
   }
   // Its size taken, never its place, not even for a moment. Set where it was asked and parked after, a window was

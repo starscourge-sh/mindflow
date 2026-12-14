@@ -146,7 +146,7 @@ try {
   for (let i = 0; i < 10 && (await farthest()) <= over.right + 40; i++) (await h.locator('[data-tabs] [data-tab-add]').first().click(), await wait(400))
   await wait(600)
   const crosses = await h.evaluate((o) => { const bar = document.querySelector('[data-tabs]')?.getBoundingClientRect(); return !!bar && o.top < bar.bottom && o.bottom > bar.top && o.left < bar.right && o.right > bar.left }, over)
-  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, height: hung.height }))
+  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, hung, tiled }))
   const under = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [role="tab"], [data-tabs] button')].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top }).map((one) => one.getAttribute('aria-label') || one.textContent.trim()), over)
   const beyond = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [data-tab]')].some((one) => one.getBoundingClientRect().left >= o.right), over)
   check('no tab or button of the row is under the pill: a gap is left there and the tabs carry on after it', crosses && under.length === 0 && beyond, `under: ${under.join(' | ') || 'none'}; a tab after the pill: ${beyond}`)
