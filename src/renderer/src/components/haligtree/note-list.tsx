@@ -38,8 +38,6 @@ import type { Picking } from '@/lib/pick-range'
 import { Fit as Maximize2, PanelLeftClose, PanelLeftOpen, Search as SearchIcon, X } from '@/components/ui/icons'
 import { LinkedWords, unlinked } from './linked-words'
 
-/** How a done thing's words look in every list: struck through, faintly. */
-
 /**
  * A row's menu as RowMenu takes it: a menu made only when first read (items-view.tsx `itemEntry`) is handed on as
  * that reading, so it is built as the menu opens, never as the row is drawn. Read while drawing, every row a fling
@@ -51,6 +49,7 @@ const menuOf = (entry: Entry): Entry['menu'] | (() => NonNullable<Entry['menu']>
   return lazy ? () => entry.menu ?? [] : entry.menu
 }
 
+/** How a done thing's words look in every list: struck through, faintly. */
 export const DONE_WORDS = 'line-through decoration-foreground/40'
 
 /**
@@ -693,10 +692,6 @@ export const tileClass = (at: boolean, open: boolean, picked: boolean): string =
   `group/row relative flex h-full w-full flex-col overflow-hidden rounded-lg text-left after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:ring-inset after:transition-[box-shadow] ${picked ? `${PICKED} after:ring-2 after:ring-[var(--tt-brand-color-400)]` : at ? 'after:ring-2 after:ring-ring' : open ? 'after:ring-2 after:ring-foreground/40' : 'after:ring-1 after:ring-border hover:after:ring-foreground/25 active:after:ring-2 active:after:ring-foreground/40'}`
 
 /**
- * Split, a row whose note is open in a pane says which: a small L, M or R
- * just before its title, in its own room, so it never covers the picture.
- */
-/**
  * Which pane a note is open in: L, middle or R. Never in the title's line, where a letter pushed that one row's title
  * right of every other (the owner, 7 Dec: "your button and content looks shitty with uneven spacing"): on the corner of
  * the row's tile (`badge`), or at a one-line row's end.
@@ -706,7 +701,7 @@ function PaneMark({ id, badge = false }: { id: string; badge?: boolean }): React
   if (!mark) return null
   const side = mark === 'L' ? 'left' : mark === 'R' ? 'right' : 'middle'
   return (
-    <span data-pane-mark={mark} role="img" aria-label={`Open in the ${side} pane`} title={`Open in the ${side} pane`}
+    <span data-pane-mark={mark} role="img" aria-label={`Open in the ${side} pane`}
       className={`pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--tt-brand-color-400)] text-[0.5882rem] leading-none font-semibold mf-on-accent ${badge ? 'absolute -right-1 -bottom-1 z-10 ring-2 ring-background' : ''}`}>
       {mark}
     </span>
@@ -1204,7 +1199,6 @@ export function ListSearch({
   )
 }
 
-/** Whether a note's title holds every word searched for, in any order. */
 /**
  * Whether a row's name has every word typed; `author:le guin` (a property's
  * name, a colon, its value) asks the row's properties instead (property-words.ts).
@@ -1217,14 +1211,14 @@ export const matches = (title: string, query: string, fields?: string | Record<s
   return rest.every((word) => said.includes(word)) && passes(own, filters)
 }
 
-/**
- * The top of the panel beside the spread-out list: the note's picture (or its
- * tile), its name and its line, and the way into it.
- */
 /** An entry's name; with none of its own, its first line in muted ink, never a bare “Untitled” when there are words. */
 const Named = ({ entry }: { entry: Entry }): React.JSX.Element =>
   entry.title ? <AppNamed id={entry.id} text={entry.title} /> : entry.line ? <span data-untitled className="text-muted-foreground">{entry.line}</span> : <span className="text-muted-foreground">New note</span>
 
+/**
+ * The top of the panel beside the spread-out list: the note's picture (or its
+ * tile), its name and its line, and the way into it.
+ */
 export function Peek({
   entry,
   table,
