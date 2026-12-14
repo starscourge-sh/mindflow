@@ -318,7 +318,8 @@ try {
     check('Close the day: ⌘↵ closes it, said with what goes to tomorrow', !(await sheet.count()) && /Day closed/.test(said), said.slice(0, 200))
     const tomorrow = (await tasks()).find((t) => t.id === sent)
     const due = tomorrow?.dueAt ? new Date(tomorrow.dueAt) : null
-    const next = new Date(); next.setDate(next.getDate() + 1)
+    // Tomorrow by the app's clock (set to Sunday evening for this walk), never the test's own.
+    const next = new Date(await h.evaluate(() => Date.now())); next.setDate(next.getDate() + 1)
     check('Close the day: the task sent on is due tomorrow', !!due && due.toDateString() === next.toDateString(), JSON.stringify({ due: tomorrow?.dueAt }))
     await side('Journal'); await wait(600)
     check("Close the day: the day's line is on today's Journal page", (await pageText()).includes('Packed half the books'), (await pageText()).slice(0, 300))
@@ -432,7 +433,7 @@ try {
     const said = await toastText()
     check('Close the week: ⌘↵ closes it, "Week closed. Next week: Finish the move"', !(await sheet.count()) && said.includes('Week closed. Next week: Finish the move'), said.slice(0, 200))
     const t = (await tasks()).find((one) => one.id === moved)
-    check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(), JSON.stringify({ due: t?.dueAt }))
+    check('Close the week: the task moved on is due next week', !!t?.dueAt && new Date(t.dueAt) > new Date(await h.evaluate(() => Date.now())), JSON.stringify({ due: t?.dueAt }))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
   })
@@ -467,6 +468,8 @@ try {
     check("Week's page: switched to from the day, its banner and writing are on show within 600 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 600, JSON.stringify(switched))
     await cmdk("Week's page", "Week's page")
     // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
+    // "Caught this week" comes in on its own after the page (14 Dec: it no longer holds the banner and tasks back).
+    await h.waitForSelector('[data-week-caught] button[data-nav]', { timeout: 6000 }).catch(() => {})
     const feet = await h.evaluate(() => [...document.querySelectorAll('[data-week-caught] button[data-nav]')].map((one) => one.innerText.trim().split('\n').at(-1)))
     check("Week's page: each card caught this week says what it is and its day, not only \"today\"", feet.length > 0 && feet.every((one) => / · /.test(one) && !/^(today|yesterday)$/i.test(one)), JSON.stringify(feet.slice(0, 6)))
     // Hal AI's draft (a stand-in, HALIGTREE_QA_CAPS=ai), kept into the summary: then on the page once, never twice.
