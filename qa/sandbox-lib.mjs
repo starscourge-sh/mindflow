@@ -73,7 +73,7 @@ async function untilSeeded(read, h) {
   throw new Error('The sandbox was not seeded after 3 minutes: not testing a half-made book')
 }
 
-/** `weekday` (0 is Sunday) with `at`: that time on the coming such day, today if it is one (the Sunday week card). */
+/** `weekday` (0 is Sunday) with `at`: that time on the nearest such day, today if it is one (the Sunday week card). */
 export async function sandbox({ width = 1000, height = 700, seeded = true, at, weekday } = {}) {
   // The owner's own window, whatever size the probe asked for: the layout they see is the one tested.
   if (OWNER?.size) ({ width, height } = OWNER.size)
@@ -93,7 +93,9 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     const [hour, minute] = at.split(':').map(Number)
     const target = new Date()
     target.setHours(hour, minute, 0, 0)
-    if (weekday !== undefined) target.setDate(target.getDate() + ((weekday - target.getDay() + 7) % 7))
+    // The nearest such day, back or ahead: always the coming one put a Monday's run six days on, past everything the
+    // sandbox had just laid down for today (and, in December's last week, into the year's digest), 14 Dec.
+    if (weekday !== undefined) { const ahead = (weekday - target.getDay() + 7) % 7; target.setDate(target.getDate() + (ahead > 3 ? ahead - 7 : ahead)) }
     offset = target.getTime() - Date.now()
     await electron.evaluate((_, [code, by]) => new Function(`(${code})(${by})`)(), [shiftClock.toString(), offset])
     await electron.context().addInitScript(`(${shiftClock.toString()})(${offset})`)
