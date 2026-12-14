@@ -223,6 +223,11 @@ try {
     await row.locator('[data-task-tick]').first().click(); await wait(1500)
     ticked = (await tasks()).find((t) => t.title === 'Return the library books')
     check('Tasks › Today: a task written in and ticked is done', ticked?.status === 'done', JSON.stringify(ticked && { status: ticked.status }))
+    // And one left open, for Close the day and Close the week to decide on. The seed's own tasks for "today" are its
+    // day's: made on a Monday, they fall on tomorrow by this walk's Sunday clock, and Today held one task, which Close
+    // the day sent on, leaving "What moves on" empty (the 14 Dec run).
+    await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type('Finish packing the kitchen'); await h.keyboard.press('Enter'); await wait(1000)
+    await h.keyboard.press('Escape'); await wait(300)
   })
 
   // ---- A gem rated, then found in "Everything rated".
@@ -428,7 +433,9 @@ try {
     }
     const decided = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
     check('Close the week: "Next week" on one task counts it decided', n > 0 && new RegExp(`1 of ${n} decided`).test(decided), JSON.stringify({ n, head, decided }))
-    await h.getByLabel('The one thing for next week').click(); await h.keyboard.type('Finish the move')
+    // The field holds next week's theme when next week's page already has one (the seed's own week, made on a Monday,
+    // is next week by this Sunday clock): replaced as a person replaces it, all of it selected and typed over.
+    await h.getByLabel('The one thing for next week').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Finish the move')
     await h.keyboard.press('Meta+Enter'); await wait(2500)
     const said = await toastText()
     check('Close the week: ⌘↵ closes it, "Week closed. Next week: Finish the move"', !(await sheet.count()) && said.includes('Week closed. Next week: Finish the move'), said.slice(0, 200))
