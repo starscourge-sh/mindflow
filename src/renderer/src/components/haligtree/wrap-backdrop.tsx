@@ -125,7 +125,7 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
                 : look === 'iris'
                     // React Bits' own settings; its colour (a multiplier on its own rainbow) the page's red deepened toward its
                     // brown, where the red alone lit it pink around a dark page (the owner, 14 Dec: "premium?"). Swirls off.
-                    ? <Iridescence color={hexOf(mix(BROWN, w, 0.6))} speed={calm ? 0 : 1} mouseReact={false} clickSwirl={false} paused={calm} resolution={0.5} />
+                    ? <Iridescence color={hexOf(mix(BROWN, w, 0.6))} saturation={0.4} speed={calm ? 0 : 1} mouseReact={false} clickSwirl={false} paused={calm} resolution={0.5} />
                     : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
                               : // Its highlights in the page's light tones (React Bits' own are three whites at full brightness): given the
