@@ -812,7 +812,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const onMove = (event: PointerEvent): void => {
       if (!down || home || backing) return
       if (!(event.buttons & 1)) return reset()
-      if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < START) return
+      // The few pixels a press may wander before it is a carry count only before it has become one: once carried, a hand
+      // coming back past where it pressed is still a move. Dropped there, a page carried down beside the Bin and quickly
+      // back up its tree kept its card a whole move (45px) under the hand as it passed its own starting row (14 Dec).
+      if (!down.travelled && Math.hypot(event.clientX - down.x, event.clientY - down.y) < START) return
       down.travelled = true
       // Every move places the card, whoever has the carry. Handed back to the list (`hide`, below), the card fades out over
       // a tenth of a second; left where the last move put it, it sat a whole move behind the hand for those frames, wordless,
