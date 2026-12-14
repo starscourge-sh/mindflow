@@ -2,13 +2,19 @@
    soft contact shadow, as a commonplace book's cut-out skulls, bats and eyes of Horus sit over the writing. Paper, not
    a UI card: no box, no ring; picked, it glows on its own outline. */
 
+:root {
+  /* How a sticker lands: let go, it settles with a little spring. On the page's root, so a block carried by its grip
+     lands on the same curve and time (lib/block-carry.tsx reads both). */
+  --hg-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --hg-settle: 460ms;
+}
+
 .hg-has-stickers { position: relative; }
 .hg-sticker-host { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 
 .hg-sticker {
   --hg-edge: #fffdf7;
   --hg-ink: 0 0 0;
-  --hg-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
   position: absolute;
   cursor: grab;
   touch-action: none;
@@ -30,7 +36,7 @@
   rotate: calc(var(--r) + var(--lean));
   scale: 1;
   /* Let go, it settles with a little spring; carried, it rises quickly. */
-  transition: rotate 460ms var(--hg-spring), scale 460ms var(--hg-spring), opacity 220ms ease-out;
+  transition: rotate var(--hg-settle) var(--hg-spring), scale var(--hg-settle) var(--hg-spring), opacity 220ms ease-out;
 }
 /* The paper under the picture: its outer outline with every hole and inner gap filled (stickers.tsx Cut), grown by a
    thin rim, with the shadow where it touches the page. One edge, round the outside, as a die-cut sticker has. */

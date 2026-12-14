@@ -3,7 +3,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { NodeSelection } from '@tiptap/pm/state'
 import { Fragment, type Node as Block } from '@tiptap/pm/model'
 import { Bookmark, Code, Columns2, Heading, Image, List, ListOrdered, ListTodo, Minus, Quote, Table, Type } from 'lucide-react'
-import { CardAt, CarriedCard, CarriedCount, DropLine, RoomAt, clearWay, makeWay, rester, restBox, roomWait, sideOf, swallowClick, swallowRelease, type Spot } from '@/components/haligtree/carry'
+import { CardAt, CarriedCard, CarriedCount, DropLine, OUT, RoomAt, clearWay, makeWay, rester, restBox, roomWait, sideOf, swallowClick, swallowRelease, type Spot } from '@/components/haligtree/carry'
 import { LISTS, MOST, columnFor, dropBeside, moveBlocks, takeOut, type Beside } from '@/extensions/columns'
 import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
@@ -449,6 +449,9 @@ function end(drop: boolean, heard = true): void {
   let moved = false
   one.rest.undwell()
   light(view, null)
+  // Where everything stood as it was let go, read before the note changes: what it lands from.
+  const first = view.isDestroyed || still() ? null : standing(one, !!(drop && aim))
+  let range: [number, number] | null = null
   if (drop && aim && !view.isDestroyed) {
     if (aim.kind === 'beside' && !aim.refused) moved = dropBeside(view, true, aim.beside, { from, to, node: nodes.length === 1 ? nodes[0] : null })
     else if (aim.kind === 'into') moved = nestInto(one, aim.into)
@@ -461,7 +464,8 @@ function end(drop: boolean, heard = true): void {
       else if (dragged && nodes[0].type.name === 'column') moved = !!(tr.insert(aim.at, nodes[0].content), takeOut(tr, dragged), true)
       else moved = moveBlocks(tr, { from, to }, dragged, aim.at, content)
       // Carried from a pick, they are still picked where they landed, as Notion leaves them.
-      if (moved && one.picked) tr.setSelection(pickBetween(tr.doc, tr.mapping.map(aim.at, -1), tr.mapping.map(aim.at, 1)))
+      if (moved) range = [tr.mapping.map(aim.at, -1), tr.mapping.map(aim.at, 1)]
+      if (range && one.picked) tr.setSelection(pickBetween(tr.doc, ...range))
       // The handle forgets the block it was on: left alone it keeps a position from before the move.
       if (moved) view.dispatch(tr.setMeta('hideDragHandle', true))
     }
@@ -477,6 +481,95 @@ function end(drop: boolean, heard = true): void {
   draw()
   if (heard) chime(moved ? 'gather' : 'stay')
   if (moved) view.focus()
+  // After the writes above (each one quietly, a microtask): the blocks are where the move put them, not yet painted.
+  // Put back (Esc, nowhere, a refusal), it lands at home the same way while the blocks round it glide back there.
+  if (first) queueMicrotask(() => land(view, first, moved ? nodes : null, range, moved || one.copy || one.away ? [] : sources))
+}
+
+/* The landing ------------------------------------------------------------------------------------------------------ */
+
+/**
+ * Let go, the block lands as a sticker does (stickers.css): from where it was let go it glides to its new place on the
+ * sticker's own curve and time, settling with the same little spring, and the blocks around it glide to where they now
+ * stand, so text that makes room beside or under it moves there instead of jumping (the owner, 14 Dec: "i like how
+ * graceful setting down a sticker is ... its just a abrupt glitchy drop"). Motion off or Reduce motion: it is simply
+ * there. Read as a FLIP: where each stood, where each now stands, and each drawn back to where it was, then let go.
+ */
+type Standing = { from: { left: number; top: number } | null; at: { x: number; y: number }; blocks: Map<Block, { left: number; top: number }> }
+
+/** The note's blocks a landing moves among: each block of the note, and for a row of columns each column's blocks. */
+function blocksOf(view: EditorView): [Block, HTMLElement][] {
+  const all: [Block, HTMLElement][] = []
+  const walk = (parent: Block, start: number): void =>
+    parent.forEach((node, offset) => {
+      const pos = start + offset
+      if (node.type.name === 'columns') return void node.forEach((column, at) => walk(column, pos + 2 + at))
+      const el = view.nodeDOM(pos)
+      if (el instanceof HTMLElement) all.push([node, el])
+    })
+  walk(view.state.doc, 0)
+  return all
+}
+
+function standing(one: Held, dropped: boolean): Standing {
+  const page = one.view.dom.getBoundingClientRect()
+  // The carried card, where the pointer let it go; carried by the browser's own drag, the pointer itself.
+  const card = one.away ? null : document.querySelector<HTMLElement>('[data-block-carry-layer] [data-block-card]')?.getBoundingClientRect()
+  const blocks = new Map<Block, { left: number; top: number }>()
+  if (dropped) for (const [node, el] of blocksOf(one.view)) {
+    if (one.nodes.includes(node)) continue
+    const box = el.getBoundingClientRect()
+    blocks.set(node, { left: box.left - page.left, top: box.top - page.top })
+  }
+  return { from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks }
+}
+
+const cssTime = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+
+function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [number, number] | null, home: HTMLElement[]): void {
+  if (view.isDestroyed) return
+  const easing = cssTime('--hg-spring')
+  const duration = parseFloat(cssTime('--hg-settle'))
+  if (!easing || !duration) return
+  // What landed: the blocks now in the range the move put them in, or (beside a block, into an item) the same blocks
+  // wherever the note now holds them (the very blocks, else ones the same, as a plugin may have redrawn one since).
+  const find = (is: (node: Block, pos: number) => boolean): HTMLElement[] => {
+    const found: HTMLElement[] = []
+    view.state.doc.descendants((node, pos) => {
+      if (range && (pos >= range[1] || pos + node.nodeSize <= range[0])) return false
+      if (!is(node, pos)) return true
+      const el = view.nodeDOM(pos)
+      if (el instanceof HTMLElement) found.push(el)
+      return false
+    })
+    return found
+  }
+  const very = !nodes ? home.filter((el) => el.isConnected) : range ? find((node, pos) => pos >= range[0] && pos + node.nodeSize <= range[1]) : find((node) => nodes.includes(node))
+  const landed = very.length || range || !nodes ? very : find((node) => nodes.some((one) => one.eq(node)))
+  const page = view.dom.getBoundingClientRect()
+  const seen = (top: number, bottom: number): boolean => bottom > 0 && top < window.innerHeight
+  const glide = (el: HTMLElement, dx: number, dy: number, curve: string): void => {
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration, easing: curve })
+  }
+  const lead = landed[0]?.getBoundingClientRect()
+  if (lead) {
+    // From the card's corner; carried by the browser's drag, from its middle under the pointer.
+    const from = first.from ?? { left: first.at.x - lead.width / 2, top: first.at.y - lead.height / 2 }
+    for (const el of landed) glide(el, from.left - lead.left, from.top - lead.top, easing)
+  }
+  // The rest glide from where they stood on the carry's own curve: words that make room move, never bounce. (Put back,
+  // they are already gliding home: carry.tsx clearWay.)
+  if (nodes) for (const [node, el] of blocksOf(view)) {
+    if (landed.includes(el)) continue
+    const was = first.blocks.get(node)
+    if (!was) continue
+    const box = el.getBoundingClientRect()
+    const dx = was.left - (box.left - page.left)
+    const dy = was.top - (box.top - page.top)
+    if (!seen(box.top, box.bottom) && !seen(box.top + dy, box.bottom + dy)) continue
+    glide(el, dx, dy, OUT)
+  }
 }
 
 /* The card and the room, drawn by carry.tsx's own pieces ------------------------------------------------------------ */

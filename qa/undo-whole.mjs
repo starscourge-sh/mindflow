@@ -313,7 +313,28 @@ try {
       const target = await spot('A quote', 0, false)
       await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await h.mouse.down()
       for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (target.y - 6 - grip.y) * i / 14); await frame() }
-      await h.mouse.up(); await changed()
+      await h.mouse.up()
+      // Let go, it lands as a sticker does: it glides from where it was let go to its new place, never one jump
+      // there (the owner, 14 Dec: "its just a abrupt glitchy drop"). Its top read every frame for 420 ms (at most 60
+      // frames), then once more when its landing has run out: by the last frame it is nearer there than it began.
+      const path = await h.evaluate((ED) => new Promise((done) => {
+        const block = () => [...document.querySelector(ED).children].find((one) => one.textContent.includes('The last line'))
+        const tops = []
+        const start = performance.now()
+        const tick = () => {
+          const one = block()
+          if (one) tops.push(Math.round(one.getBoundingClientRect().top))
+          if (performance.now() - start < 420 && tops.length < 60) return void requestAnimationFrame(tick)
+          const last = block()
+          Promise.all((last?.getAnimations() ?? []).map((one) => one.finished.catch(() => {}))).then(() => done({ tops, rest: last ? Math.round(last.getBoundingClientRect().top) : null }))
+        }
+        requestAnimationFrame(tick)
+      }), ED)
+      const steps = new Set(path.tops).size
+      check('everyday: a block carried by its grip glides to its new place as it is let go (more than 3 steps, ending there), never one jump',
+        steps > 3 && path.rest != null && Math.abs(path.tops.at(-1) - path.rest) < Math.abs(path.tops[0] - path.rest),
+        JSON.stringify({ steps, ...path }))
+      await changed()
     })
     await both(NOTE, '“Replace all”', async () => {
       await h.evaluate((ED) => document.querySelector(ED).editor.commands.focus('start'), ED)
