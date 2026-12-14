@@ -1,9 +1,11 @@
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Check, Ellipsis, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { labelFor } from '@/components/pdf/pdf-labels'
+import { PageBar, useCitedRead } from '@/components/pdf/book-links'
+import { call } from '@/lib/haligtree'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu, openFromGrip } from '../row-menu'
 import { num } from '../../../../../main/dates'
@@ -41,6 +43,15 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
   useEffect(() => void scroll.current?.scrollTo({ top: 0 }), [book.src])
   const finished = one.status === 'finished'
   const menu = useContext(BookMenuContext)
+  // The page strip Files' book panel had before the books left it (5c062eb80): the book's length as thin strokes, taller
+  // where your highlights and notes are, the one you are on lit; pointed at it shows a page, pressed it opens there.
+  const cited = useCitedRead(book.src, book.highlights) ?? []
+  const [marks, setMarks] = useState<{ page: number; color?: string | null }[]>([])
+  useEffect(() => {
+    let live = true
+    void call<{ page: number; color?: string | null }[]>('pdf:highlights', book.src).then((rows) => live && setMarks(rows ?? []))
+    return () => void (live = false)
+  }, [book.src, book.highlights])
   return (
     <aside aria-label="About this book" data-reading-panel={book.src} className="reading-panel">
       <div ref={scroll} className="reading-panel-scroll" key={book.src}>
@@ -87,6 +98,8 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
             </span>
           </Tip>
         </div>
+
+        {book.pages ? <div className="mt-5"><PageBar src={book.src} name={book.name} pages={book.pages} page={book.page} cited={cited} marks={marks} /></div> : null}
 
         <Island compact title="About it">
           <PanelRow label="Format"><V>{one.format === 'EPUB' ? 'Book (EPUB)' : 'PDF'}</V></PanelRow>

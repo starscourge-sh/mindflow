@@ -1,6 +1,6 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there; reads a PDF's panel (a full-width cover), opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
+// finds it there; reads a PDF's panel (a full-width cover, the page strip), opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -160,6 +160,11 @@ try {
     return { inner: Math.round(scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)), cover: Math.round(cover.width), tall: Math.round(cover.height) }
   })
   check('the panel\'s cover fills its width, keeping its shape', !!room && room.cover >= room.inner - 1 && Math.abs(room.tall - (room.cover * 4) / 3) <= 2, JSON.stringify(room))
+  const strip = h.locator('[data-reading-panel] [data-page-bar] .book-bar-strip')
+  const stripBox = (await strip.count()) ? await strip.boundingBox() : null
+  if (stripBox) await h.mouse.move(stripBox.x + stripBox.width / 3, stripBox.y + stripBox.height / 2)
+  const named = stripBox ? await waitFor(() => h.evaluate(() => /p\. \d+/.test(document.querySelector('[data-reading-panel] [data-page-bar] .book-bar-strip')?.textContent ?? '')), 3000) : false
+  check('the panel has the page strip, and pointing along it names a page', !!stripBox && stripBox.width > 100 && named, JSON.stringify({ stripBox, named }))
   await shot('panel')
   await h.mouse.move(10, 10)
   await h.locator('[data-reading-read]').click()
