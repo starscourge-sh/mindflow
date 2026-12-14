@@ -229,8 +229,9 @@ try {
       const both = await menuRows()
       await h.keyboard.press('Escape'); await wait(300)
       await h.keyboard.press('Escape'); await wait(400)
-      // Each row by the shared line it is, counted or not; the Bin left out (a picture a note holds has none, alone).
-      const shared = [[/^Put (2 )?in a note…/, 'put'], [/^Keep (2 )?in Files/, 'keep'], [/^Select all/, 'select all']]
+      // Each row by the shared line it is, counted or not; the Bin left out (a picture a note holds has none, alone), and
+      // Select all too: it is the list's own line, on the menu of the page's empty space, never on a picture's.
+      const shared = [[/^Put (2 )?in a note…/, 'put'], [/^Keep (2 )?in Files/, 'keep']]
       const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
       const counted = both.some((row) => /^Put 2 in a note…/.test(row)) && both.some((row) => /^Keep 2 in Files/.test(row))
       check('Pictures: two picked and right-clicked, the same shared lines as one picture\'s, in the same order, with the count',
