@@ -4540,11 +4540,15 @@ app.on('browser-window-created', (_, win) => {
 // Test runs only: every window sits past the screen's right edge, unseen,
 // unclickable and never focused, so a run never lands on top of anyone's work.
 if (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_AWAY) {
-  const away = (win: BrowserWindow): void => {
+  /** Where every window is parked: just past the main screen's right edge. */
+  const parkedAt = (): Electron.Point => {
     const { bounds } = screen.getPrimaryDisplay()
+    return { x: bounds.x + bounds.width - 6, y: bounds.y + 40 }
+  }
+  const away = (win: BrowserWindow): void => {
     // The window's own size, not a card's inside it (overhang).
     const [width, height] = proto.getSize.call(win)
-    setBounds.call(win, { x: bounds.x + bounds.width - 6, y: bounds.y + 40, width, height })
+    setBounds.call(win, { ...parkedAt(), width, height })
     // Where the screen will not let it go past the edge, unseen and unclickable all the same.
     win.setOpacity(0)
     win.setIgnoreMouseEvents(true)
@@ -4561,9 +4565,11 @@ if (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_AWAY) {
   const asked = (win: BrowserWindow, next: Partial<Electron.Rectangle>): void => {
     const kept = win as { qaBounds?: Partial<Electron.Rectangle>; qaBoundsSeen?: Partial<Electron.Rectangle>[] }
     // A place read back from the window and handed in again (`{ ...win.getBounds(), height }`, as the focus pill's
-    // change of size does) is where it is parked, not a place the app chose: left out, so the place it was last put
-    // at stays kept. Kept, it wrote the parked place over the pill's own (14 Dec, the pill-gap step read x 1914, y 40).
-    const [x, y] = proto.getPosition.call(win)
+    // change of size does) is the parking spot, not a place the app chose: left out, so the place it was last put at
+    // stays kept. Kept, it wrote the parked place over the pill's own (14 Dec, the pill-gap step read x 1914, y 40).
+    // Told apart from the parking spot itself, never from where the window stands now: a window just made may not be
+    // parked yet and still stand where it was asked to be, and that place, the pill's own, was thrown away as an echo.
+    const { x, y } = parkedAt()
     const chosen = { ...next }
     if (chosen.x === x && chosen.y === y) (delete chosen.x, delete chosen.y)
     kept.qaBounds = { ...kept.qaBounds, ...chosen }

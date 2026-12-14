@@ -132,12 +132,13 @@ try {
   // Windows are parked off screen in a run: where the app put each one (`qaBounds`, kept by the parking) is read.
   const places = () => electron.evaluate(({ BrowserWindow }) => {
     const at = (part) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes(part)); return win && { ...win.getBounds(), ...win.qaBounds } }
-    return { pill: at('view=focus'), home: at('view=home') }
+    const pill = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=focus'))
+    return { pill: at('view=focus'), home: at('view=home'), seen: pill?.qaBoundsSeen ?? null }
   })
   const untiled = await places()
   await electron.evaluate(({ BrowserWindow, screen }, pill) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds(screen.getDisplayMatching(pill).workArea), untiled.pill)
   await wait(600)
-  const { pill: hung, home: tiled } = await places()
+  const { pill: hung, home: tiled, seen: pillSeen } = await places()
   const over = { left: hung.x - tiled.x, right: hung.x + hung.width - tiled.x, top: hung.y - tiled.y, bottom: hung.y + hung.height - tiled.y }
   const tabKeys = () => h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.getAttribute('data-tab')))
   const had = await tabKeys()
@@ -146,7 +147,7 @@ try {
   for (let i = 0; i < 10 && (await farthest()) <= over.right + 40; i++) (await h.locator('[data-tabs] [data-tab-add]').first().click(), await wait(400))
   await wait(600)
   const crosses = await h.evaluate((o) => { const bar = document.querySelector('[data-tabs]')?.getBoundingClientRect(); return !!bar && o.top < bar.bottom && o.bottom > bar.top && o.left < bar.right && o.right > bar.left }, over)
-  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, hung, tiled }))
+  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, hung, tiled, pillSeen }))
   const under = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [role="tab"], [data-tabs] button')].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top }).map((one) => one.getAttribute('aria-label') || one.textContent.trim()), over)
   const beyond = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [data-tab]')].some((one) => one.getBoundingClientRect().left >= o.right), over)
   check('no tab or button of the row is under the pill: a gap is left there and the tabs carry on after it', crosses && under.length === 0 && beyond, `under: ${under.join(' | ') || 'none'}; a tab after the pill: ${beyond}`)
