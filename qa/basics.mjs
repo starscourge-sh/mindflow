@@ -145,7 +145,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       }
       return { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9, picture }
     })()
-    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, mode, behind: [...new Set(behind)], page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
   }, ED)
 
   /**
