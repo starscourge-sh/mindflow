@@ -1916,7 +1916,8 @@ export function GoalStrip({ onOpen, className = '' }: { onOpen?: (type: string, 
             onClick={() => (chime('open'), onOpen?.('goal', goal.id))}
             onKeyDown={(event) => {
               if (event.target !== event.currentTarget) return
-              if (event.key === 'Enter') return void onOpen?.('goal', goal.id)
+              // ↵ opens it as a click does, with the same sound.
+              if (event.key === 'Enter') return void (chime('open'), onOpen?.('goal', goal.id))
               // Among the chosen, ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move it, as they move a row in any list of your own order.
               const by = !chosen || !event.altKey || event.metaKey || event.ctrlKey ? 0 : event.code === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.code === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
               if (!by) return
