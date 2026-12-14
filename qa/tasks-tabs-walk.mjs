@@ -31,15 +31,39 @@ try {
     const said = document.querySelector('[data-page] header')?.textContent?.match(/(\d+) to go/)?.[1]
     // A full subtask drawn under its task is a task to go and counts (item 113: folding never changes a number); a row
     // drawn there that is not this tab's own (light, done, on another list: data-guest) does not, nor one on hold.
-    const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside') && !r.hasAttribute('data-guest') && !r.hasAttribute('data-done-today')).length
     const held = document.querySelector('[data-on-hold]')
     const last = [...document.querySelectorAll('[data-task-row], [data-on-hold]')].at(-1)
-    return { display: box('[data-display]'), search: box('input'), said: said ? Number(said) : null, rows, heldOpen: held?.getAttribute('aria-expanded'), heldLast: !!held && last === held }
+    return { display: box('[data-display]'), search: box('input'), said: said ? Number(said) : null, heldOpen: held?.getAttribute('aria-expanded'), heldLast: !!held && last === held }
   })
+  // The rows counted, read down the whole list as a person scrolls it with the wheel: the list draws only the rows near
+  // the window (VirtualList), so read where it stood Upcoming's 12 tasks were 8 rows, the rest still below (round 4, 14 Dec).
+  const rowsDown = async () => {
+    const ids = new Set()
+    const read = () => h.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-task-row]')]
+      let at = rows[0]?.parentElement
+      while (at && !(at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement
+      const box = rows[0]?.getBoundingClientRect()
+      return { ids: rows.filter((r) => !r.hasAttribute('data-set-aside') && !r.hasAttribute('data-guest') && !r.hasAttribute('data-done-today')).map((r) => r.dataset.id), end: !at || at.scrollTop + at.clientHeight >= at.scrollHeight - 2, top: at?.scrollTop ?? 0, x: box ? box.left + 40 : 0, y: box ? Math.max(box.top, at?.getBoundingClientRect().top ?? 0) + 60 : 0 }
+    })
+    let now = await read()
+    now.ids.forEach((id) => ids.add(id))
+    const spot = { x: now.x, y: now.y }
+    for (let i = 0; i < 25 && !now.end; i++) {
+      await h.mouse.move(spot.x, spot.y); await h.mouse.wheel(0, 400); await h.waitForTimeout(250)
+      const was = now.top
+      now = await read()
+      now.ids.forEach((id) => ids.add(id))
+      if (now.top === was) break
+    }
+    for (let i = 0; i < 25 && now.top > 0; i++) { await h.mouse.wheel(0, -800); await h.waitForTimeout(200); now = await read() }
+    return ids.size
+  }
   const seen = {}
   for (const tab of ['Today', 'Upcoming', 'Later', 'Routines', 'All']) {
     await h.getByRole('tab', { name: tab }).first().click(); await h.waitForTimeout(900)
     seen[tab] = await bar()
+    if (tab !== 'All') seen[tab].rows = await rowsDown()
   }
   const lefts = new Set(Object.values(seen).map((one) => `${one.display}`))
   check('the bar\'s Sort button stands in one place on every tab, Today included', lefts.size === 1 && !lefts.has('null'), JSON.stringify(seen))

@@ -39,7 +39,8 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
         const b = card.box
         // How far the pointer is outside the card (0: on it).
         const off = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))
-        seen.frames.push({ x, y, dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '' })
+        // `nx`, `ny`: the pointer as the card is read, should a move have come in since the frame began.
+        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '' })
       }
       if (seen.on && ++n < 900) requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
       else window.removeEventListener('pointermove', move, true)
@@ -70,9 +71,14 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
   // past what the pointer moved in it (a jump: resting by a place while the hand moves on is none), and where it ended
   // against where it was born.
   const strayX = Math.max(...frames.map((one) => Math.abs(one.dx - first.dx)))
-  const jump = Math.max(0, ...frames.slice(1).map((one, i) => Math.hypot(one.x + one.dx - frames[i].x - frames[i].dx, one.y + one.dy - frames[i].y - frames[i].dy) - Math.hypot(one.x - frames[i].x, one.y - frames[i].y)))
+  const jumps = frames.slice(1).map((one, i) => Math.hypot(one.x + one.dx - frames[i].x - frames[i].dx, one.y + one.dy - frames[i].y - frames[i].dy) - Math.hypot(one.x - frames[i].x, one.y - frames[i].y))
+  const jump = Math.max(0, ...jumps)
   const final = frames.at(-1)
-  return { left: true, frames: frames.length, born: Math.round(first.off), stray: Math.round(stray), strayX: Math.round(strayX), jump: Math.round(jump), end: Math.round(Math.hypot(final.dx - first.dx, final.dy - first.dy)), words: final.words }
+  // The frames round the worst one, as read: when, the pointer as the frame began and as the card was read, the card's
+  // offset from the first, its words. Says whether the card missed a move, ran ahead of one, or was pulled.
+  const worstAt = jumps.indexOf(jump) + 1
+  const worst = jump > 0 ? frames.slice(Math.max(0, worstAt - 2), worstAt + 2).map((one) => `${one.t}ms ptr ${Math.round(one.x)},${Math.round(one.y)} read ${Math.round(one.nx)},${Math.round(one.ny)} off ${Math.round(one.dx - first.dx)},${Math.round(one.dy - first.dy)} “${one.words}”`).join(' | ') : ''
+  return { left: true, frames: frames.length, born: Math.round(first.off), stray: Math.round(stray), strayX: Math.round(strayX), jump: Math.round(jump), end: Math.round(Math.hypot(final.dx - first.dx, final.dy - first.dy)), words: final.words, worst }
 }
 
 /**
@@ -163,7 +169,7 @@ export async function carryWalk(h, go, check) {
         const near = bin.y - 70 - (from.y + 14)
         const r3 = await dragSeen(h, carried2, [[0, 8], [0, near], [0, near - 360]], { up: false, settle: 300 })
         check('Everyday user: a page carried down beside the Bin and quickly away from it keeps up with the hand: off its pace by at most 14px in a frame and 30px in all (the pull alone, never a lag)',
-          r3.left && r3.frames >= 10 && r3.jump <= 14 && r3.stray <= 30, said(r3))
+          r3.left && r3.frames >= 10 && r3.jump <= 14 && r3.stray <= 30, `${said(r3)}; round the worst frame: ${r3.worst}`)
         await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
       }
     }
