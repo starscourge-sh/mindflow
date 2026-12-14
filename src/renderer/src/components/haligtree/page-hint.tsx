@@ -10,7 +10,6 @@ import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { useAnyNoteOpen } from '@/lib/notes'
 import { splitLead } from './lead'
 import { Tip, Typed, toast } from './ui'
-import { Button } from '@/components/ui/button'
 import { useCornerDock } from '@/lib/layer-watch'
 import { useBeforePaint } from '@/lib/before-paint'
 import { APP_NAME } from '../../../../main/name'
@@ -143,7 +142,9 @@ export function PageHint({ page: shown }: { page: string }): React.JSX.Element |
     return createPortal(
       <div role="note" data-sandbox-arrival className="mb-3 flex flex-col gap-2 rounded-lg bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] px-3 py-2.5 text-control leading-snug animate-in fade-in-0 duration-300">
         <p className="text-(--mf-muted-strong)"><b className="font-medium text-foreground">You’re in the sandbox:</b> a peek into someone else’s book. Try anything; your own notes are safe. “Back to my notes” is in the Sandbox menu below.</p>
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => (chime('tap'), setArrival(null))}>Got it</Button>
+        {/* The tips' own "Got it", in the ink around it: the stock button took the page's colours and drew an empty
+            box on the sidebar's cloth (the owner, 14 Dec). */}
+        <button type="button" data-arrival-done onClick={() => (chime('tap'), setArrival(null))} className="-ml-2 flex h-7 cursor-pointer items-center self-start rounded-lg px-2 font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground">Got it</button>
       </div>,
       dock
     )

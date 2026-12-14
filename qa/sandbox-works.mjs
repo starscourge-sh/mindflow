@@ -106,10 +106,14 @@ try {
     let under = note
     while (under && rgba(getComputedStyle(under).backgroundColor)[3] < 128) under = under.parentElement
     const words = note?.querySelector('p')
-    return { corner: !!note, foot: !!document.querySelector('[data-hint-line="sandbox-arrival"]'),
-      apart: words && under ? Math.round(Math.abs(light(rgba(getComputedStyle(words).color)) - light(rgba(getComputedStyle(under).backgroundColor))) * 100) : 0 }
+    const apart = (el) => (el && under ? Math.round(Math.abs(light(rgba(getComputedStyle(el).color)) - light(rgba(getComputedStyle(under).backgroundColor))) * 100) : 0)
+    const done = note?.querySelector('button')
+    return { corner: !!note, foot: !!document.querySelector('[data-hint-line="sandbox-arrival"]'), apart: apart(words), done: done?.textContent, doneApart: apart(done),
+      // No box drawn round it: the stock button drew an empty outline on the sidebar's cloth (14 Dec).
+      doneBox: done ? getComputedStyle(done).borderTopWidth !== '0px' || rgba(getComputedStyle(done).backgroundColor)[3] > 0 : null }
   })
   check('arriving: "You’re in the sandbox" is said, readable, in the sidebar over its Sandbox menu, not as a bar at the page foot', arrival.corner && !arrival.foot && arrival.apart >= 40, JSON.stringify(arrival))
+  check('its “Got it” is as readable as its words, a word in their ink, not an empty box', arrival.done === 'Got it' && arrival.doneApart >= 40 && arrival.doneBox === false, JSON.stringify(arrival))
   // A week's digest in the corner says what it is in words of the sidebar's size, not only in the ticket's 6-point print.
   const corner = await h.evaluate(() => {
     const said = document.querySelector('[data-wrap-corner-said]')
