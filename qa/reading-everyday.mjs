@@ -1,6 +1,6 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there; reads a PDF's panel (a full-width cover, the page strip), opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
+// finds it there; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width cover, the page strip), then opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ const { check, done } = checks()
 const SHOTS = process.env.QA_SHOTS
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const c = await sandbox({ width: 1300, height: 860 })
-const { h, close } = c
+const { h, close, electron } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => SHOTS && h.screenshot({ path: join(SHOTS, `reading-everyday-${name}.png`) })
 // Every wait is capped: a step that never comes fails, it never hangs the run.
@@ -146,6 +146,22 @@ try {
   await h.locator('[data-reading-filters] [data-reading-filter="pdfs"]').click()
   check('"PDFs" leaves only PDFs, at least one', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)))
   const pdf = await h.locator('[data-reading-book]').first().getAttribute('data-reading-book')
+  // A force click on the cover (the trackpad's hard press) opens it over the page, as it does on any card (the owner,
+  // 14 Dec: "why dsnt force click open little hali"): it only picked the book, its click being the cover's plain one.
+  // The page never hears a force click; main tells it (native/glass.mm), so the probe says it as main does, mid-press.
+  const cover = await h.locator(`[data-reading-book="${pdf}"] [data-reading-cover]`).boundingBox()
+  if (cover) {
+    await h.mouse.move(cover.x + cover.width / 2, cover.y + cover.height / 2)
+    await h.mouse.down()
+    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.webContents.send('force:click'))
+    await wait(120)
+    await h.mouse.up()
+  }
+  const over = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-over-page] .pdf-reader')), 8000)
+  check('a force click on a cover opens the book over the page, not only its details', !!cover && over, JSON.stringify({ cover: !!cover, over, picked: await count(`[data-reading-panel="${pdf}"]`) }))
+  await h.keyboard.press('Escape')
+  await waitFor(() => count('[data-over-page]').then((n) => n === 0), 4000)
+  await wait(400)
   await h.locator(`[data-reading-book="${pdf}"]`).click()
   await waitFor(() => count(`[data-reading-panel="${pdf}"]`).then((n) => n === 1))
   await wait(500)
