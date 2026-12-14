@@ -57,17 +57,30 @@ try {
 
   // The owner, 7 Dec: "why the heck cant i right click on the side bar". A right-click on the sidebar's empty space,
   // under its last row, gives the sidebar's own menu in this look too (not only the writing-focused one).
+  // A full sidebar (the sandbox's, the owner's ~1,000 notes) has its empty space only at its foot: scrolled there by the
+  // wheel as a person would, then a right-click under the last row.
+  const sideList = h.locator('aside [data-menu-room][data-row-drop="sidebar"]').first()
+  const sideBox = await sideList.boundingBox().catch(() => null)
+  if (sideBox) {
+    await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
+    for (let i = 0; i < 40 && (await sideList.evaluate((one) => one.scrollTop + one.clientHeight < one.scrollHeight - 1)); i++) {
+      await h.mouse.wheel(0, 600)
+      await wait(120)
+    }
+    await wait(400)
+  }
   const space = await h.evaluate(() => {
     const list = document.querySelector('aside [data-menu-room][data-row-drop="sidebar"]')
     if (!list) return { why: 'no sidebar list' }
     const box = list.getBoundingClientRect()
     const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
     const below = Math.max(box.top, ...rows.map((one) => one.bottom))
-    if (box.bottom - below < 24) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    // At least a row's gap of room: the list's own foot under its last row (12px, more at a larger app size).
+    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
     const x = box.left + box.width / 2
     const y = below + (box.bottom - below) / 2
     const hit = document.elementFromPoint(x, y)
-    return hit?.closest('[data-side-row], [data-side-section]') ? { why: 'the empty space is under a row' } : { x, y }
+    return !hit || !list.contains(hit) ? { why: `the foot is covered by ${hit?.tagName ?? 'nothing'}` } : hit.closest('[data-side-row], [data-side-section]') ? { why: 'the empty space is under a row' } : { x, y }
   })
   if (space.x === undefined) check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', false, space.why)
   else {
@@ -77,6 +90,15 @@ try {
     check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New page/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
     await h.keyboard.press('Escape')
     await wait(250)
+  }
+  // Back to the sidebar's top, by the wheel, for Writing's rows below.
+  if (sideBox) {
+    await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
+    for (let i = 0; i < 40 && (await sideList.evaluate((one) => one.scrollTop > 0)); i++) {
+      await h.mouse.wheel(0, -600)
+      await wait(120)
+    }
+    await wait(400)
   }
 
   // Make one from Writing's right-click, named in place under Writing.

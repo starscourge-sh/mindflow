@@ -203,19 +203,25 @@ try {
     check("Today's sticky: a tick marks the task done in the book", ticked, await status())
     await sticky.locator(`[data-sticky-row="${id}"] [data-task-tick]`).first().click({ force: true }).catch(() => {})
     const reopened = await until(async () => (await status()) === 'open', 4000)
-    check('…another tick on it undoes it', reopened, await status())
+    // Undone on the sticky too, as the person sees it: its name back as the open task's (struck, it is a plain line with
+    // no menu of its own, and a right-click there gets the sticky's own menu).
+    const unstruck = await until(async () => (await sticky.locator(`[data-sticky-row="${id}"] [data-sticky-task]`).count()) > 0, 4000)
+    check('…another tick on it undoes it', reopened && unstruck, JSON.stringify({ book: await status(), sticky: unstruck ? 'open' : 'still struck' }))
     // Put back for what follows if the tick did not (never before the check above: that would hide the fault).
     if (!reopened) await h.evaluate((one) => window.api.haligtree('task:undone', one), id).catch(() => {})
 
-    await sticky.waitForSelector(`[data-sticky-row="${id}"] [data-task-title]`, { timeout: 6000 }).catch(() => {})
-    await sticky.locator(`[data-sticky-row="${id}"] [data-task-title]`).first().click({ button: 'right' }); await wait(1200)
+    // The open task's name (a done one's struck name is a plain line, the sticky's own).
+    await sticky.waitForSelector(`[data-sticky-row="${id}"] [data-sticky-task]`, { timeout: 6000 }).catch(() => {})
+    await sticky.locator(`[data-sticky-row="${id}"] [data-sticky-task]`).first().click({ button: 'right' }); await wait(1200)
     const menu = await windowOf((url) => url.searchParams.get('view') === 'menu')
     const items = menu ? await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim())) : []
     const heads = menu ? await menu.evaluate(() => [...document.querySelectorAll('[data-slot="context-menu-label"]')].map((one) => one.textContent.trim())) : []
     // Its groups named as in the main window's task menu (When, Do, Elsewhere), and no blank line among them.
     check("…a right-click on a task opens the stickies' menu window, with the task's lines in named groups", (await visible({ view: 'menu' })) > 0 && items.some((one) => /Mark it done/.test(one)) && !items.some((one) => !one) && heads.includes('When') && heads.includes('Do'), `${heads.join(', ')} :: ${items.slice(0, 6).join(' | ')}`)
     await shot(menu ?? h, 'sticky-menu')
-    if (menu) await menu.getByRole('menuitem', { name: /Mark it done/ }).first().click()
+    // Only with the line there: the wrong menu is the red above, never a 30-second wait that ends the walk.
+    if (menu && items.some((one) => /Mark it done/.test(one))) await menu.getByRole('menuitem', { name: /Mark it done/ }).first().click()
+    else await menu?.keyboard.press('Escape').catch(() => {})
     const viaMenu = await until(async () => (await status()) === 'done', 4000)
     check('…its "Mark it done" does so', viaMenu, await status())
     // Put back as it was, after the check (a put-back, never setup): its tick again, else the book's own door.
