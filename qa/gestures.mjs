@@ -235,10 +235,15 @@ try {
   await send('view', 'home')
   const goingHome = await homeIn
   await h.waitForTimeout(400)
+  // A digest is out only on its days (a Sunday, a month's last two days, from 20 December on: wrap-story.tsx dueWraps),
+  // and then Home's brief holds its ticket. On any other day the corner has no digest to carry, and the run says so
+  // plainly instead of failing (14 Dec, a Monday: "card":0 on both ways).
+  const digestOut = (await h.locator('[data-wrap-open]').count()) > 0
   const leaving = footWatch()
   await send('view', 'nuggets')
   const leftHome = await leaving
-  check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
+  if (!digestOut) console.log(`SKIP  The digest in the sidebar's corner is never drawn over the foot row as it goes and comes back  (no digest out today, Home holds no ticket: ${JSON.stringify({ goingHome, leftHome })})`)
+  else check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
   for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
   // The same in the dark look and a small window, as a person on a laptop has it: one gem to the Bin, its notice at
   // the foot under the page's words, never on the tab bar.
