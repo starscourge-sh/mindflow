@@ -88,7 +88,9 @@ export async function carryWalk(h, go, check) {
   // Carried across places it may glide by (the edges' cards pulling it): born on the hand, sideways always on it, never a jump.
   const heldClear = onHand
   const tree = () => h.evaluate(() => ({
-    rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null })),
+    rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null,
+      // Every open folder it hangs under, nearest first, by name.
+      within: (() => { const names = []; for (let at = one.closest('[data-folder-group]'); at; at = at.parentElement?.closest('[data-folder-group]')) names.push(at.dataset.folderName); return names })() })),
     folders: [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder]')].map((one) => ({ id: one.dataset.sideFolder, name: one.dataset.folderName, y: one.getBoundingClientRect().top }))
   }))
   const lit = () => h.evaluate(() => [...document.querySelectorAll('[data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.sideDrop ? `${one.dataset.sideDrop}` : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
@@ -140,9 +142,14 @@ export async function carryWalk(h, go, check) {
     // page in sight is taken then; the Bin's own pull is the next step's.
     const bin = await h.evaluate(() => { const b = document.querySelector('[data-bin-drop]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null })
     const clear = (one) => !bin || Math.abs(bin.y - one.y) > 240
-    const from = [t.rows.find((one) => one.open === loose.open), ...t.rows.filter((one) => !one.folder && one.open)].find((one) => one && inView(one) && clear(one) && one.open !== held?.open)
+    // A loose page first; else a page in another folder, as a person moves a page from one folder to another. On the
+    // owner's book the loose pages lie under all eleven folders, pushed past the Bin's reach once a folder opens, and the
+    // run failed as if no folder had opened (round 4, 14 Dec: "from" was none, "app ideas" open with its pages in sight).
+    const elsewhere = (one) => one.open && one.folder && !(one.within ?? []).includes(held?.name)
+    const from = [t.rows.find((one) => one.open === loose.open), ...t.rows.filter((one) => !one.folder && one.open), ...t.rows.filter(elsewhere)].find((one) => one && inView(one) && clear(one) && one.open !== held?.open)
     const carried2 = from && `[data-side-tab-tree] [data-drag-open="${from.open}"]`
-    if (!held || !from || !inView(held)) check('Everyday user: a folder in the sidebar opens onto its pages', false, JSON.stringify({ folders: t.folders, from, bin }))
+    if (!held || !inView(held)) check('Everyday user: a folder in the sidebar opens onto its pages', false, JSON.stringify({ folders: t.folders, held }))
+    else if (!from) check('Everyday user: a page to carry is in sight beside the open folder, clear of the Bin', false, JSON.stringify({ held, rows: t.rows.filter(inView).map((one) => ({ text: one.text, y: Math.round(one.y), folder: one.folder })), bin }))
     else {
       const r2 = await dragSeen(h, carried2, [[0, -8], [12, held.y - from.y]], { up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/into-folder` })
       const hot = await lit(), say = await words()
@@ -226,7 +233,14 @@ export async function carryWalk(h, go, check) {
     if (!spots || spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: a folder and a page inside another open folder are both in sight in the sidebar', false, JSON.stringify({ pair, spots }))
     else {
       await dragSeen(h, folderRow(mover), [[0, -8], [10, spots.page - spots.ren]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
-      const hot = await h.evaluate(() => [...document.querySelectorAll('[data-drop-hot], [data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
+      // Lit three ways: a place (the folder's group, data-drop-hot or data-queue-hot), or, carried among its own level's
+      // folders, the row that would take it in (sortable's data-nest-hot, round the folder's group). The owner's "youtube"
+      // and "app ideas" are both at the top, so the second lit "app ideas" with its rows, and the run read "nothing"
+      // (round 4, 14 Dec, frame 9: the ring round "app ideas" and its pages, the card saying “Move into “app ideas””).
+      const hot = await h.evaluate(() => [...document.querySelectorAll('[data-drop-hot], [data-queue-hot], [data-nest-hot]')].map((one) => {
+        const group = one.dataset.folderGroup ? one : one.dataset.nestHot !== undefined ? one.querySelector('[data-folder-group]') : null
+        return group ? `folder “${group.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName
+      }))
       const say = await h.evaluate(() => [...document.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '')
       await h.mouse.up(); await h.waitForTimeout(900)
       const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-folder][data-folder-name="${mover}"]`).count()

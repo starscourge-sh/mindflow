@@ -263,10 +263,15 @@ try {
       await h.locator(`${page('goals')} [data-row][data-id], ${page('goals')} [data-pick]`).first().click({ position: { x: 30, y: 10 }, timeout: 3000 }).catch(() => {})
       await h.waitForTimeout(600)
       const goalOpen = await h.evaluate(() => !!document.querySelector('[data-page="goals"]'))
-      await h.locator('[data-side-row][aria-label="Tasks"]').first().click({ timeout: 3000 }).catch(() => {})
+      // Tasks where this look keeps it: a row of the sidebar, or an icon on its outer edge (the ribbon). The owner's look
+      // has it on the ribbon, where a click on a sidebar row named Tasks found nothing to press and waited out, silently,
+      // so the goal stayed and the app was blamed (round 4, 14 Dec: frames 37 to 39 hold the goal for 6 s).
+      const tasksAt = h.locator('[data-side-row][aria-label="Tasks"]:visible, [data-ribbon-place="today"]:visible').first()
+      const way = await tasksAt.evaluate((one) => (one.hasAttribute('data-ribbon-place') ? 'ribbon' : 'sidebar row')).catch(() => 'none on show')
+      const pressed = await tasksAt.click({ timeout: 3000 }).then(() => true, () => false)
       const came = await h.waitForSelector('[data-page="today"]', { timeout: 4000 }).then(() => true, () => false)
       const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(', '))
-      check('Tasks: from a goal open on the Goals page, Tasks in the sidebar opens Tasks', goalOpen && came, `goal open: ${goalOpen}; on show: ${shown}`)
+      check('Tasks: from a goal open on the Goals page, Tasks in the sidebar opens Tasks', goalOpen && pressed && came, `goal open: ${goalOpen}; pressed Tasks (${way}): ${pressed}; on show: ${shown}`)
       await h.waitForTimeout(400)
     }
     await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
