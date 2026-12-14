@@ -553,30 +553,6 @@
   cursor: pointer;
 }
 
-/* The colours beside "Highlight": small rounds, the one in use ticked. */
-.pdf-swatches {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding-inline: 0.125rem;
-}
-
-.pdf-swatch-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 120ms ease-in-out;
-}
-
-.pdf-swatch-button:hover,
-.pdf-swatch-button:focus-visible {
-  background: var(--tt-button-hover-bg-color, color-mix(in srgb, currentColor 8%, transparent));
-}
-
 .pdf-swatch {
   display: inline-flex;
   align-items: center;
@@ -1288,12 +1264,6 @@
 .pdf-rail .pdf-outline-row {
   font-size: 0.875rem;
   padding: 0.375rem 0.5rem;
-}
-
-.pdf-rail-empty {
-  padding: 0.5rem;
-  color: var(--mf-muted);
-  font-size: 0.875rem;
 }
 
 /* The right edge, dragged to make the rail wider or narrower. */

@@ -99,7 +99,7 @@ function AddBox({ onShow, onClose }: { onShow: (src: string) => void; onClose: (
         <Button size="sm" className="h-8 cursor-pointer gap-1.5 px-3" data-media-choose onClick={() => void addFromPicker(done)}><Plus className="size-4" />Choose files…</Button>
         <span>or drop them on this box, or paste with <Kbd>⌘V</Kbd></span>
       </span>
-      <span className="text-xs text-muted-foreground">Pictures, videos, audio, Word, Pages and spreadsheets, ZIPs. Pick as many as you like.</span>
+      <span className="text-xs text-muted-foreground">Pictures, videos, audio, Word, Pages and spreadsheets, ZIPs.</span>
     </div>
   )
 }

@@ -165,20 +165,6 @@
   }
 }
 
-/* Books, as they stood before the redesign (restored 27 Nov): a cover stands on its foot behind the glass, leans out
-   from it, and leans a little further when the pile is pointed at. */
-.files-pile-cover {
-  left: calc(50% + var(--x));
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
-  transition: transform 260ms var(--mf-ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(calc(var(--y) * -1 - 7%)) rotate(calc(var(--r) * 1.35));
-  }
-}
-
 /* Documents: a small sheaf of paper filed in the glass tray, the newest page on top (no clip: the owner, 27 Nov,
    "why are documents shown clipped AND filed in the glass file"). */
 .files-sheaf {
@@ -216,12 +202,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .files-print, .files-sheet { transition: none; }
-}
-.files-press {
-  transition: transform 120ms var(--mf-ease);
-}
-.files-press:active {
-  transform: scale(0.97);
 }
 .files-square:active {
   transform: scale(0.97);
@@ -275,16 +255,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .files-pile-box,
-  .files-pile-cover,
-  .files-press,
   .files-square {
     transition: none;
   }
   .files-pile:hover .files-pile-box {
     transform: none;
-  }
-  .files-pile:hover .files-pile-cover {
-    transform: translateX(-50%) translateY(calc(var(--y) * -1)) rotate(var(--r));
   }
 }
 
