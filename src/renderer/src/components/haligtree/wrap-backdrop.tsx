@@ -107,7 +107,6 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
   // match the page colors"; on 3 Dec they were the book's cloth, the week's blue under cream paper and red ink).
   const tint: string = PAGES[surface].red
   const w = rgbOf(tint)
-  const deep = hexOf(mix(BROWN, w, 0.35))
   const bright = hexOf(mix(w, CREAM, 0.45))
   const own = look === 'grain' || look === 'silk'
   return (
@@ -128,7 +127,9 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
                     ? <Iridescence color={hexOf(w)} speed={calm ? 0 : 1} mouseReact={false} clickSwirl={false} paused={calm} resolution={0.5} />
                     : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
-                              : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
+                              : // Its highlights in the page's light tones (React Bits' own are three whites at full brightness): given the
+                                // page's dark browns, it shaded almost nothing and the Kept chapter's room read black.
+                                <Ferrofluid colors={[bright, hexOf(CREAM), hexOf(mix(w, CREAM, 0.2))]} speed={0.3} clickPulse={false} intro={false} dpr={1} />}
         </motion.div>
       </AnimatePresence>
       {/* Which background this is, by React Bits' own name, so the owner can name the ones to cut (13 Dec: "show a label
