@@ -2614,7 +2614,9 @@ export function registerHaligtree(): void {
   // Counted by the one count of a span (counts.ts, work list 303), so Home's week card, Close the week, Stats and the
   // digest say the same numbers: caught = captures, kept = gems and pages, reviewed = reviews, finished = tasks done.
   type Week = { caught: number; kept: number; pages: number; reviewed: number; finished: number; lifted: { passages: number; notes: number }; from: string }
-  const digest = (from = dayjs().startOf('week').toISOString(), to = dayjs().toISOString()): Week => {
+  // Bounded as Stats bounds "This week" (counts.ts spanBounds), so the two never count the same week differently: to now,
+  // a stamp later in the week (a clock moved, a test set to Sunday evening) was in Stats and not here (week walk, 14 Dec).
+  const digest = (from = spanBounds('week').from, to = spanBounds('week').to): Week => {
     const counted = countSpan(db, from, to)
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
     // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
