@@ -28,7 +28,7 @@ const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
   { id: 'duotone', label: 'Two inks', hint: 'Each picture in the page’s ink and paper' },
-  { id: 'mono', label: 'Black and white', hint: 'Many sources made one set' }
+  { id: 'mono', label: 'Black and white', hint: 'Grey, so pictures from many places match' }
 ]
 
 export const usePageLooks = (table: NoteTable | undefined, id: string): PageLooks => {
@@ -68,8 +68,8 @@ export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, ha
   // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
   const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: click beside a line to write in it') : 'The margin is on: it shows when the page is wider')
   return [
-    line('form', 'Subject and date', 'Its head as a printed form, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
-    line('margin', 'Margin', 'A column beside the words for your own notes and where it came from', marginSaid, 'The margin is put away'),
+    line('form', 'Subject and date', 'A printed head, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
+    line('margin', 'Margin', 'A column for your own notes and its source', marginSaid, 'The margin is put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
       label: 'Pictures’ palette',
