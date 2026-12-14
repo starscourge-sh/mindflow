@@ -125,6 +125,38 @@ try {
   check('“Start” double-clicked starts one session, not one ended at once and a second', rows.length === 1 && !rows[0].endedAt, JSON.stringify(rows.map((one) => ({ id: one.id.slice(0, 8), ended: one.endedAt }))))
   const first = (await v('focus:now'))?.id
 
+  // A power user who tiles windows (AeroSpace): the main window fills the screen's work area, so its tab row sits right
+  // under the pill hanging at the top middle (the owner, 14 Dec: the pill covered tabs). Tiled from outside the app, as
+  // the tiling manager does it; tabs opened with “+” until the row runs past the pill. With the session running and the
+  // pill at rest, no tab or button of the row may be under it: the row leaves it a gap and the tabs flow on after it.
+  // Windows are parked off screen in a run: where the app put each one (`qaBounds`, kept by the parking) is read.
+  const places = () => electron.evaluate(({ BrowserWindow }) => {
+    const at = (part) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes(part)); return win && { ...win.getBounds(), ...win.qaBounds } }
+    return { pill: at('view=focus'), home: at('view=home') }
+  })
+  const untiled = await places()
+  await electron.evaluate(({ BrowserWindow, screen }, pill) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds(screen.getDisplayMatching(pill).workArea), untiled.pill)
+  await wait(600)
+  const { pill: hung, home: tiled } = await places()
+  const over = { left: hung.x - tiled.x, right: hung.x + hung.width - tiled.x, top: hung.y - tiled.y, bottom: hung.y + hung.height - tiled.y }
+  const tabKeys = () => h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.getAttribute('data-tab')))
+  const had = await tabKeys()
+  const wasOn = await h.evaluate(() => document.querySelector('[data-tabs] [data-tab-on]')?.getAttribute('data-tab'))
+  const farthest = () => h.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => one.getBoundingClientRect().right)))
+  for (let i = 0; i < 10 && (await farthest()) <= over.right + 40; i++) (await h.locator('[data-tabs] [data-tab-add]').first().click(), await wait(400))
+  await wait(600)
+  const crosses = await h.evaluate((o) => { const bar = document.querySelector('[data-tabs]')?.getBoundingClientRect(); return !!bar && o.top < bar.bottom && o.bottom > bar.top && o.left < bar.right && o.right > bar.left }, over)
+  check('tiled to fill the screen, the window’s tab row is under the pill at rest', crosses && hung.height <= 110, JSON.stringify({ over, height: hung.height }))
+  const under = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [role="tab"], [data-tabs] button')].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top }).map((one) => one.getAttribute('aria-label') || one.textContent.trim()), over)
+  const beyond = await h.evaluate((o) => [...document.querySelectorAll('[data-tabs] [data-tab]')].some((one) => one.getBoundingClientRect().left >= o.right), over)
+  check('no tab or button of the row is under the pill: a gap is left there and the tabs carry on after it', crosses && under.length === 0 && beyond, `under: ${under.join(' | ') || 'none'}; a tab after the pill: ${beyond}`)
+  if (SHOTS) await h.screenshot({ path: `${SHOTS}/0-pill-gap.png`, clip: { x: 0, y: 0, width: Math.max(over.right + 200, 800), height: 80 } })
+  // Put back as it was: the tabs opened for this closed, the one open before open again, the window its old size.
+  for (const key of (await tabKeys()).filter((one) => !had.includes(one))) (await h.locator(`[data-tabs] [data-tab="${key}"] [data-tab-close]`).first().click({ force: true }).catch(() => {}), await wait(300))
+  if (wasOn) await h.locator(`[data-tabs] [data-tab="${wasOn}"] [role="tab"]`).first().click().catch(() => {})
+  await electron.evaluate(({ BrowserWindow }, back) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds(back), { x: untiled.home.x, y: untiled.home.y, width: untiled.home.width, height: untiled.home.height })
+  await wait(600)
+
   // The Journal open beside it, as many keep it: the session's block in Today by the hour, Now after its start.
   await side(/^Journal/)
   await until(async () => (await dayLine())?.blocks > 0, 24)

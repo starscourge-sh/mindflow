@@ -1148,7 +1148,39 @@ function placeFocus(): { notch: number } {
   const placed = placeFocusOn(focusPill)
   // Test runs park windows out of sight: where the pill was put is kept for them to read.
   if (process.env.HALIGTREE_QA_NOTCH) (globalThis as { pillPlaced?: unknown }).pillPlaced = { ...placed, at: focusPillAt }
+  tellPillGap()
   return { notch: placed.notch }
+}
+/**
+ * Where a window is. A test run parks every window off screen, so there it is the place the app last asked for
+ * (kept as `qaBounds` by the parking below), the place a person's screen would show it at.
+ */
+const parkedForTests = !!process.env.HALIGTREE_USER_DATA && !!process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_ONSCREEN
+const placeOf = (win: BrowserWindow): Electron.Rectangle =>
+  parkedForTests ? { ...win.getBounds(), ...(win as { qaBounds?: Partial<Electron.Rectangle> }).qaBounds } : win.getContentBounds()
+/** The last gap told to the main window, so a pill gliding past does not tell it the same thing every frame. */
+let pillGapSaid = ''
+/**
+ * Where the pill hangs over the main window, in the page's own pixels, told to the page so its tab row leaves a gap
+ * there and no tab or button is ever under the pill (14 Dec: a window tiled to fill the screen had the pill over its
+ * tabs). None while the pill is down, opened into its island, or tucked under the notch, where it sits in the menu bar.
+ * Told again whenever either window moves or changes size, and as the pill comes up or goes away.
+ */
+function tellPillGap(): void {
+  const win = home
+  if (!win || win.isDestroyed()) return
+  const pill = focusPill && !focusPill.isDestroyed() && focusPill.isVisible() && !focusTucked ? placeOf(focusPill) : null
+  const page = placeOf(win)
+  let gap: { left: number; top: number; right: number; bottom: number } | null = null
+  if (pill && pill.height <= PILL_OPEN) {
+    const [left, right] = [Math.max(pill.x, page.x), Math.min(pill.x + pill.width, page.x + page.width)]
+    const [top, bottom] = [Math.max(pill.y, page.y), Math.min(pill.y + pill.height, page.y + page.height)]
+    if (right > left && bottom > top) gap = { left: left - page.x, top: top - page.y, right: right - page.x, bottom: bottom - page.y }
+  }
+  const said = JSON.stringify(gap)
+  if (said === pillGapSaid) return
+  pillGapSaid = said
+  win.webContents.send('pill:gap', gap)
 }
 let focusPillAt: Electron.Rectangle | null = null
 function placeFocusOn(focusPill: BrowserWindow): { notch: number } {
@@ -1271,9 +1303,12 @@ function showFocus(on: boolean): void {
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
   focusPill.setAlwaysOnTop(true, 'floating')
-  // Its place said again once made, as a sticky's is: a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL),
-  // and the place such a window is first given is the middle of the screen, not the one asked for.
-  if (process.env.HALIGTREE_QA_VIRTUAL) focusPill.setBounds({ x: Math.round(workArea.x + workArea.width / 2 - 170), y: workArea.y + 6, width: 340, height: PILL_REST })
+  // Its place said again once made, as a sticky's is: a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL,
+  // and `qaBounds`, where the main window's tab row reads it from: tellPillGap), and the place such a window is first
+  // given is the middle of the screen, not the one asked for. Anywhere else it is already there, and nothing moves.
+  focusPill.setBounds({ x: Math.round(workArea.x + workArea.width / 2 - 170), y: workArea.y + 6, width: 340, height: PILL_REST })
+  // Moved, opened, brought up or put away: the main window's tab row is told where the pill now hangs over it.
+  for (const change of ['move', 'resize', 'show', 'hide'] as const) focusPill.on(change as 'move', tellPillGap)
   // The window is wider and taller than the pill: the room round it lets clicks through to the app behind.
   passThrough(focusPill, true)
   focusTucked = false
@@ -2896,6 +2931,10 @@ function makeHome(): BrowserWindow {
   // the green button, a drag, a tiling manager. Not while it glides.
   for (const change of ['maximize', 'unmaximize', 'resized', 'moved', 'enter-full-screen', 'leave-full-screen'] as const)
     home.on(change as 'resized', () => void (home === made && pending?.win !== home && (tellFilled(home), keepHomePlace(home))))
+  // Moved or resized, however (a tiling manager too): its tab row is told where the focus pill hangs over it now.
+  // A page loaded afresh is told again: it remembers nothing from before.
+  for (const change of ['move', 'resize', 'show', 'enter-full-screen', 'leave-full-screen'] as const) home.on(change as 'move', tellPillGap)
+  home.webContents.on('did-finish-load', () => ((pillGapSaid = ''), tellPillGap()))
   guard(home)
   load(home, '?view=home')
   // A freeze in a development run says where it was stuck (src/main/freeze-catch.ts).

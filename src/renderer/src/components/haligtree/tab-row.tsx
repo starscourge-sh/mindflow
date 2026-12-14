@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
@@ -72,6 +72,43 @@ export const carriedPinned = (from: string | null): boolean => {
   return pinnedCarried?.key === from && pinnedCarried.pinned
 }
 
+/** Where the focus pill hangs over this window, in the page's pixels, as main tells it (index.ts tellPillGap); null: nowhere. */
+type PillOver = { left: number; top: number; right: number; bottom: number } | null
+function usePillOver(): PillOver {
+  const [over, setOver] = useState<PillOver>(null)
+  useEffect(() => window.api.onPillGap(setOver), [])
+  return over
+}
+/** The span of the pill across one row, left to right on the page, once it hangs over that row. */
+type Hole = { left: number; right: number } | null
+/** The gap opening or closing under the pill glides, on the tabs' own clock. */
+const GAP_GLIDE = 'width 180ms cubic-bezier(0.42, 0, 0.58, 1)'
+/**
+ * Where the pill splits a pane's tabs: the first `at` tabs before it, each `widths` wide, then `room` left clear for the
+ * pill, then the rest. Fitted from each tab's least width, so a tab before the pill is never cut and none runs under it.
+ */
+type Split = { at: number; widths: number[]; room: number }
+function splitFor(row: HTMLElement, hole: NonNullable<Hole>): Split | null {
+  const box = row.getBoundingClientRect()
+  const style = getComputedStyle(row)
+  const start = box.left + parseFloat(style.paddingLeft) - row.scrollLeft
+  if (hole.right <= box.left || hole.left >= box.right) return null
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const tabs = [...row.querySelectorAll<HTMLElement>('[data-tab]')]
+  // Each tab's least and most: its name's room (minWidth) up to the cap its class sets; a pinned one is its icon alone.
+  const least = tabs.map((one) => (one.hasAttribute('data-tab-pinned') ? one.offsetWidth : parseFloat(getComputedStyle(one).minWidth) || one.offsetWidth))
+  const most = tabs.map((one, i) => (one.hasAttribute('data-tab-pinned') ? least[i] : Math.max(least[i], (one.hasAttribute('data-tab-on') ? 18 : 13) * rem)))
+  const before = hole.left - start
+  let at = 0
+  let used = 0
+  while (at < tabs.length && used + least[at] + TAB_AIR <= before) used += least[at++] + TAB_AIR
+  // The ones before share the room up to the pill, each within its least and most.
+  const share = at ? (before - at * TAB_AIR) / at : 0
+  const widths = least.slice(0, at).map((low, i) => Math.round(Math.min(most[i], Math.max(low, share))))
+  const taken = widths.reduce((sum, one) => sum + one + TAB_AIR, 0)
+  return { at, widths, room: Math.max(0, Math.ceil(hole.right - start - taken) + TAB_AIR) }
+}
+
 const ROUND = 'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-[120ms] hover:bg-accent/60 hover:text-foreground active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5'
 
 /**
@@ -106,7 +143,7 @@ export const TabShape = (): React.JSX.Element => (
  * while a tab is carried, how far this one slides aside to open its gap, on one clock with the rest of the row;
  * undefined otherwise, so a drop lands with no second slide.
  */
-function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: TabGroup; actions: TabActions; lifted: boolean; shift?: number }): React.JSX.Element {
+function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; group: TabGroup; actions: TabActions; lifted: boolean; shift?: number; /** Before the focus pill's gap: its width, fixed (Tabs `split`). */ width?: number }): React.JSX.Element {
   const on = tab.key === group.active
   const strong = on && group.front
   const Icon = tab.icon
@@ -151,7 +188,7 @@ function OneTab({ tab, group, actions, lifted, shift }: { tab: TabShown; group: 
         // Opening another tab, the room passes from one to the other in a glide, never a jump.
         // The open one may also grow past the others' cap, to 18rem, where the row has room: a book's name read
         // "Computer Systems: A Pr" with the bar half empty (1 Dec, item 295).
-        style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? 'min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1)' : undefined }}
+        style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, transition: shift === undefined && !still() ? `min-width 180ms cubic-bezier(0.42, 0, 0.58, 1), max-width 180ms cubic-bezier(0.42, 0, 0.58, 1), ${GAP_GLIDE}` : undefined, ...(width === undefined || pinned ? {} : { flex: '0 0 auto', width }) }}
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
         className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[0.1765rem]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
@@ -203,9 +240,26 @@ function TitleRoom({ open, children }: { open: string; children: ReactNode }): R
 }
 
 /** One pane's tabs: they share the room evenly down to a least width, then the row scrolls, the open one kept in view. */
-function Tabs({ group, actions, title }: { group: TabGroup; actions: TabActions; title?: ReactNode }): React.JSX.Element {
+function Tabs({ group, actions, title, hole }: { group: TabGroup; actions: TabActions; title?: ReactNode; /** The focus pill over the row (TabRow): the tabs flow round it. */ hole: Hole }): React.JSX.Element {
   const now = useSyncExternalStore(follow, () => carry)
   const box = useRef<HTMLDivElement>(null)
+  // The focus pill hanging over this row: the tabs that fit before it stay there, a gap opens under it, and the rest
+  // carry on after it, so no tab is ever under the pill (14 Dec). Fitted again as the row, a tab or the pill changes.
+  const [split, setSplit] = useState<Split | null>(null)
+  useLayoutEffect(() => {
+    const row = box.current
+    if (!row) return
+    const fit = (): void => {
+      const next = hole ? splitFor(row, hole) : null
+      setSplit((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next))
+    }
+    fit()
+    if (!hole) return
+    const watch = new ResizeObserver(fit)
+    watch.observe(row)
+    for (const tab of row.querySelectorAll('[data-tab]')) watch.observe(tab)
+    return () => watch.disconnect()
+  }, [hole, group.active, group.tabs.length])
   // Read once the row is laid out, before it is painted, never in the middle of a pane mounting (lib/after-layout.ts),
   // and again whenever the row or a tab in it changes size: a tab's name arrives after the row is first laid out (a
   // note's title is read from the book), each widening the tabs before the open one, and read only at the first
@@ -233,8 +287,10 @@ function Tabs({ group, actions, title }: { group: TabGroup; actions: TabActions;
   const parts = group.tabs.map((tab, index) => {
     const counted = own >= 0 && index > own ? index - 1 : index
     const shift = index === own ? 0 : (own >= 0 && index > own ? -now.width : 0) + (gap && counted >= gap.at ? now.width : 0)
-    return <OneTab key={tab.key} tab={tab} group={group} actions={actions} lifted={index === own} shift={carrying ? shift : undefined} />
+    return <OneTab key={tab.key} tab={tab} group={group} actions={actions} lifted={index === own} shift={carrying ? shift : undefined} width={split && index < split.at ? split.widths[index] : undefined} />
   })
+  // The room under the focus pill: always here, nothing wide when there is no pill, so it glides open and shut.
+  parts.splice(split ? split.at : parts.length, 0, <span key="pill-gap" aria-hidden data-pill-gap={split ? '' : undefined} className="shrink-0" style={{ width: split?.room ?? 0, transition: still() ? undefined : GAP_GLIDE }} />)
   // The gap it would land in: the app's one room and drop line (carry.tsx), in this row or another pane's.
   if (gap?.left !== undefined) parts.push(<span key="gap" data-tab-gap={gap.at} aria-hidden className="pointer-events-none absolute inset-y-1" style={{ left: gap.left + TAB_AIR / 2, width: now.width - TAB_AIR }}><RoomAcross how={`${gap.pane}:${gap.at}`} /></span>)
   return (
@@ -337,10 +393,36 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
     ...group.tabs.map((tab): RowItem => ({ label: tab.label, icon: <tab.icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />, hint: tab.key === group.active ? 'Open now' : undefined, run: () => actions.select(group.pane, tab.key) }))
   ])
   const count = groups.reduce((sum, group) => sum + group.tabs.length, 0)
+  // The focus pill over this row (the window filling the screen puts the row right under it): where it crosses the
+  // row, the tabs leave it a gap, and where it is over the row's last buttons (“+”, “⌄”, sound, New) they move out
+  // from under it to its left. What is before the tabs (the sidebar's button, Back and Forward) stays put.
+  const pill = usePillOver()
+  const bar = useRef<HTMLDivElement>(null)
+  const endsAt = useRef<HTMLSpanElement>(null)
+  const spare = useRef<HTMLSpanElement>(null)
+  const [hole, setHole] = useState<Hole>(null)
+  const [after, setAfter] = useState(0)
+  useLayoutEffect(() => {
+    const row = bar.current
+    if (!row) return
+    const measure = (): void => {
+      const box = row.getBoundingClientRect()
+      const over = pill && pill.top < box.bottom && pill.bottom > box.top && pill.left < box.right && pill.right > box.left ? pill : null
+      setHole((was) => (was?.left === over?.left && was?.right === over?.right ? was : over && { left: over.left, right: over.right }))
+      // The last buttons' width, from the first of them to the room after them, wherever that room has them now.
+      const ends = endsAt.current?.getBoundingClientRect()
+      const width = ends && spare.current ? spare.current.getBoundingClientRect().left - ends.left : 0
+      setAfter(over && !corner && over.right > box.right - width ? Math.max(0, Math.ceil(box.right - over.left) + TAB_AIR) : 0)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(row)
+    return () => watch.disconnect()
+  }, [pill, corner])
   return (
     // The window's top row: its empty parts move the window (the tab row is the title bar now, as Dia's is), what is in
     // it is pressed as ever.
-    <div data-tabs={pane} data-drag-strip="" className="mf-tab-bar relative z-[1] -mb-px flex h-[34px] shrink-0 items-end gap-0.5" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
+    <div ref={bar} data-tabs={pane} data-drag-strip="" className="mf-tab-bar relative z-[1] -mb-px flex h-[34px] shrink-0 items-end gap-0.5" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
       {lead}
       <span data-tab-arrows className="mf-segs ml-1 flex h-6 self-center shrink-0 items-center overflow-hidden rounded-lg border">
         {([[-1, 'Back', '⌘[', ArrowNarrowLeftIcon], [1, 'Forward', '⌘]', ArrowNarrowRightIcon]] as const).map(([by, label, keys, icon]) => (
@@ -351,13 +433,13 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
         {groups.map((group, at) => (
           <Fragment key={group.pane}>
             {at > 0 && <span aria-hidden className="my-1.5 w-px shrink-0 bg-foreground/15" />}
-            <Tabs group={group} actions={actions} title={title} />
+            <Tabs group={group} actions={actions} title={title} hole={hole} />
           </Fragment>
         ))}
       </div>
       {(() => {
         const ends = (<>
-      <span className="mr-1 flex shrink-0 items-center gap-0.5 self-center" style={corner ? ({ WebkitAppRegion: 'no-drag' } as CSSProperties) : undefined}>
+      <span ref={endsAt} className="mr-1 flex shrink-0 items-center gap-0.5 self-center" style={corner ? ({ WebkitAppRegion: 'no-drag' } as CSSProperties) : undefined}>
         <Tip label={<span className="flex items-center gap-1.5">New tab <Pressed keys="⌘T" /></span>}>
           <button type="button" data-tab-add aria-label="New tab" onClick={() => actions.add(pane)} className={ROUND}><Plus /></button>
         </Tip>
@@ -373,6 +455,9 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
         </>)
         return corner ? <><CornerRoom corner={corner} />{createPortal(ends, corner)}</> : ends
       })()}
+      {/* Room after the last buttons for the focus pill hanging over them: they move out from under it. Nothing wide
+          otherwise, its margin taking back the row's gap, so it moves nothing. */}
+      {!corner && <span ref={spare} aria-hidden data-pill-room className="-ml-0.5 shrink-0" style={{ width: after, transition: still() ? undefined : GAP_GLIDE }} />}
     </div>
   )
 }

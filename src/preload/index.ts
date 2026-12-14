@@ -26,6 +26,10 @@ contextBridge.executeInMainWorld({ func: sayOwnCopies, args: [(said: string) => 
 // (each looping picture, the beam, the glide, the box's notices) never pile
 // up on IpcRenderer itself.
 const heard = channels(ipcRenderer)
+/** Where the focus pill hangs over this window (main's tellPillGap), kept from the page's first moment: told before the tab row is made, it is not lost. */
+type PillGap = { left: number; top: number; right: number; bottom: number } | null
+let pillGap: PillGap = null
+heard.on('pill:gap', (_event, gap: PillGap) => void (pillGap = gap))
 
 const changes = new Map<(what: Change[] | null) => void, Change['kind'][] | undefined>()
 // A burst of changes, an import or several saves in a row, is told once,
@@ -303,6 +307,16 @@ const api = {
     const relay = (_event: unknown, filled: boolean): void => listen(filled)
     heard.on('home:filled', relay)
     return () => heard.off('home:filled', relay)
+  },
+  /**
+   * Where the focus pill hangs over this window, in the page's own pixels (null: nowhere): heard at once with the last
+   * place told, then at every change, so a tab row made after the pill came up still leaves its gap.
+   */
+  onPillGap: (listen: (gap: PillGap) => void): (() => void) => {
+    const relay = (_event: unknown, gap: PillGap): void => listen(gap)
+    listen(pillGap)
+    heard.on('pill:gap', relay)
+    return () => heard.off('pill:gap', relay)
   },
   /** The floating focus timer, shown or put away. */
   showFocus: (on: boolean): void => ipcRenderer.send('focus:show', on),
