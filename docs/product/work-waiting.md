@@ -5,6 +5,147 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## Audit, 14 Dec: the true state of every item not marked done below
+
+Read-only check of docs/product/work-waiting.md items not marked done. Verdicts: FIXED (code evidence), PARTLY, OPEN (with size), OWNER (quoted).
+
+| section | item | verdict | evidence | size |
+|---|---|---|---|---|
+| 12 Dec (owner) | 2. deletions of books | FIXED | c4c3f3c03 (Bin lists a book by title); merging two files of one book closed by the owner: "no" | |
+| 12 Dec hardening | H3, tests that see what the owner sees | FIXED | qa/gate.sh three parts (gate.sh:7,45-50), qa/standing-owner.txt, qa/fix-guard.sh, docs/testing-plan.md, "This window stopped" fails a run (qa/sandbox-lib.mjs:176) | |
+| 12 Dec evening | 1. / pdf slash command | FIXED | 9372079e2; src/main/pick-files.ts, test/pick-files.test.ts | |
+| 12 Dec evening | 4. multi-line comments lose colour | FIXED | 0579cdf30; code-colours.ts:166 (painted.delete), lowlight.ts:55-56 (comment lines count) | |
+| 12 Dec evening | 7. editor menu looks different | FIXED | c3235a620; row-menu.tsx:32 MenuIsland, block-menu.tsx:1171 "Out of this note; Undo puts it back" | |
+| 12 Dec evening | 8. 'from iphone' does not work | FIXED | b0e08b640 (native/services.mm), block-menu.tsx:1052-1056 in /. Never tried with a real iPhone | |
+| 12 Dec evening | 9. 3 scrollers | FIXED | 54d94e032; toc-rail.tsx:27, main.css:4255. Gliding dot inside one long section is "ask first", not built | |
+| 12 Dec evening | 10. margin feature | FIXED | 8a1c452d5; margin-notes.ts:178-184 click in the margin starts a note | |
+| 12 Dec evening | 11. numbers over words after margin off | FIXED | cf6636bff; line-numbers.ts:39,602 PAGE_LOOK | |
+| 12 Dec evening | 12. one run on one book, set up as a person | FIXED | 849a7e43e qa/long-run.mjs (48 chapter refs; together-looks/actions as chapters, line 22). Not in qa/gate.sh or standing.txt, only via run-one.sh | |
+| 12 Dec evening | 13. TOC cut short | FIXED | 72d1a55d0 (contents use the note's full height) | |
+| 12 Dec evening | 14. rate my own notes | FIXED | a1b90e7c8; rate-it.tsx shows only on gems / sourced notes. Cutting it outright = 7 Dec 15a, waits on owner | |
+| 12 Dec evening | 15. quick capture Vim ate letters | FIXED | 8ac1c302b; App.tsx:3504 vimStart="insert" | |
+| 12 Dec evening | 16. tests with all features together | FIXED | qa/together-looks.mjs in qa/standing.txt:61, together-actions lines 49-52 | |
+| 12 Dec evening | 17. books page looks bad | PARTLY | Round 3 rebuild in code (7cad6da19, 15d57f394; reading/all-tab.tsx etc). Missing: never seen on a build, never shown to the owner, which the entry makes the condition ("pictures shown to the owner before any merge") | |
+| 12 Dec evening | 18. Embed a note finds only quick notes | FIXED | 8cc9cde87; note-link.ts:509 hasPage | |
+| 12 Dec evening | 19. colour pick left menu open | FIXED | 8bd099917; block-menu.tsx:421-423 paint closes | |
+| 12 Dec evening | 20. Make tasks linked only top line | FIXED | 8bd099917; lib/line-tasks.ts:133 makeLineTasks | |
+| 12 Dec evening | 21. Esc then ⌫ did nothing | FIXED | 8bd099917; block-menu.tsx:652 onCloseAutoFocus | |
+| 12 Dec evening | 22. Give it a title vanished | FIXED | 87394f35b; lib/quiet-focus.ts quietClose | |
+| 12 Dec evening | 23. Mark mistakes said nothing | FIXED | 87394f35b; writer-tools.tsx:168 | |
+| 12 Dec evening | 24. Reading queue three deep | FIXED | 70f9df2bc; note-extras.tsx:738. Other three-deep menus (Pictures' palette, link › Block › Turn into) listed, not changed | |
+| 12 Dec evening | 25. Vim Normal chip over last line | FIXED | 6fe0f41ef; count/word-count.tsx:142-149 | |
+| 12 Dec evening | 26. Book furniture ribbon in words | FIXED | moot: b243ea570 (13 Dec) removed Book furniture outright (owner: "its ugly, i dont want it") | |
+| 12 Dec hardening | 1. / pdf slash command (H8) | FIXED | same as evening 1: 9372079e2, src/main/pick-files.ts | |
+| 12 Dec line breaks | 3. labels-whole probe | FIXED | qa/labels-whole.mjs in qa/standing.txt:44 | |
+| 12 Dec line breaks | 4. collect stop notice on two lines | FIXED | 57c37607a; collect-pill.tsx:169-171 | |
+| 12 Dec line breaks | 5. Goals hint cut with … | FIXED | 44332e415; goals-view.tsx:566-568 phrases kept whole | |
+| 12 Dec line breaks | 1. "why the inconsistency" (Tasks menus) | FIXED | c5c61dc4d; task-pick.tsx:134-136 uses taskMenu; no "Reschedule ›" menu left in src | |
+| 12 Dec hardening | 1. One menu for one thing or many (H6) | PARTLY | 543cb7931 lib/one-or-many.ts actsOn used by captures, items, goals, bin, kept-panel, App. Missing (entry says so, grep confirms): Media page, sidebar's projects and folders, kept groups still build two menus | |
+| 12 Dec h6 | 1. sub item has no collapse | FIXED | 442f8c508; lib/tasks.ts:364 countedKid | |
+| 12 Dec h6 | 2. low effort error screen | FIXED | ef8875db9; main.tsx:177 BrokenScreen, "Show the log" :209 | |
+| 12 Dec h6 | 3. undo brought subtask back as own task | FIXED | dd87158a8; main/before-bin.ts:52. Owner's "Add whisper" must be put back by hand | |
+| 12 Dec h6 | 4. new subtask line under card edge | FIXED | 442f8c508 (Today's three paper holds every row) | |
+| 12 Dec h6 | 5. double click to rename | FIXED | d77ad1356; tasks-view.tsx:2906 TaskRename, :2944 useTaskNaming; today-panel.tsx:369, today-sticky.tsx:27 | |
+| 12 Dec h6 | 6. renamed subtask row kept old name | FIXED | 442f8c508; lib/tasks.ts:346 typeName | |
+| 12 Dec h6 | 7. High priority hid subtasks | FIXED | 442f8c508 (count opens every subtask). Leftover listed: a subtask held by a fresh start stays in On hold, uncounted (small) | |
+| 12 Dec h6 | 8. add a task into Today's three directly | FIXED | 442f8c508; tasks-view.tsx:4264 | |
+| 12 Dec h9 | 1. + beside the number for subtasks | FIXED | 4474f87f8; tasks-view.tsx:1812 addSubtaskHere | |
+| 11 Dec | 1. Apple Books inspired reader page | PARTLY | Steps 1-4 of docs/product/reader-plan.md:110-119 built (reading/*.tsx, 5c062eb80 PDFs/EPUBs out of Files). Missing: step 5 author page and finished-this-year spread (no code), step 6 on-Mac genre suggestions (main/reading-words.ts:41 "Nothing fills it yet") | |
+| 11 Dec | 2. force click slider keeps dragging | FIXED | 713c1af64. Not yet seen working | |
+| 11 Dec | 3. duplicating the file system | FIXED | 6c904c76b (no Pages tab beside the tree) | |
+| 11 Dec | 4. everything requested was ignored (41 items) | OPEN | The list audit itself; this audit is that work; then mark items in the file | medium |
+| 11 Dec | 6. dragging glitchy in sidebar tree | FIXED | 820478605 (carried note card from first move), 6c20e1797, c70e9bcfb (card stays under the hand) | |
+| 11 Dec | 8. very confusing behaviour (Pages/Recent) | FIXED | 6c904c76b; folder menu left as is by decision | |
+| New 7 Dec | 1. ask first: dedicated reader | PARTLY | The owner gave the go 11 Dec ("begin work on the apple books inspired reader page"); same state as 11 Dec item 1: steps 5 and 6 (author page, finished-this-year, AI genre) not built | |
+| New 7 Dec | 3. ask first: journal paint text input | OWNER | "ask me for a plan for this before you work as well - i will want to get references from pinterest". Note 51c950b12 already matched the Journal sheet to the Tasks box | |
+| Caught while paused | 1. Install window (.dmg) tacky, spacing | FIXED | ba13bef93; build/dmg/background.png is 660x360 (@2x 1320x720); electron-builder.yml:126-130 window 660x360. Never seen in a real Finder: no .dmg built since beta.231 | |
+| Caught while paused | 4. Quick capture mic picks make mute recordings | PARTLY | Silent recordings refused with a notice: ui.tsx:1384 `refuseSilence`, voice-note.tsx:52. Missing: the owner's real mute recordings never reproduced or explained (likely dev-terminal mic permission); Dictate (native/listen.swift) not looked at | |
+| Caught while paused | 5. Quick capture out of every window manager's reach (A fixed frame, B panel) | OPEN | B mostly there (`type: 'panel'`). A not built: src/main/index.ts:556 `reshape` still moves the box, 28 setBounds calls; AeroSpace code still in (`boxToWorkspaceHere` :647, `seeBoxFiling` :428). b356414ab is a work-list commit only. Needs option 1: one fixed click-through window, the card moves inside it, then remove the AeroSpace code | large |
+| Caught while paused | 6. Hunt verbose and hacky areas with impeccable skills, page by page | OPEN | Only the work-list entry (9654f02d8); no page-by-page audit/distill/clarify/harden run since 7 Dec | large |
+| Caught while paused | 7. "why 'quote'?" Hal AI calls own thought a quote | FIXED | 90df38ebc (13 Dec); src/main/import.ts:207 `MODEL_KINDS = ['task', 'note']`, src/main/write.ts:169-170 model offered task or note only | |
+| Caught while paused | 8. Haligtree docs page on the website | PARTLY | Built in the site repo on branch docs-h13 (56d816b), not merged into site-v3 or master. Missing: merge; `services`, `finder`, `spotlight` held off | |
+| Caught while paused | 9. Journal and task insights about yourself | PARTLY | "What you keep returning to" page: src/main/wrap-book.ts:254 `aboutYou`, wrap-story.tsx kind `about`, Settings switch (c3ddbca42). Missing: mood-by-topic insight; entry says "Nothing queued until the owner asks for it" | |
+| Caught while paused | 10. Dinosaur jump moves awkwardly (choreograph) | FIXED | 24558f790 ("the dinosaur's jump on one clock"); progress-bar.tsx:123 `syncRun`, :223. 50 ms frames never read by eye | |
+| Caught while paused | 11. Mine Claude Code sessions for how I understand things | PARTLY | scripts/mine-confusion.mjs and docs/product/how-i-understand.md exist (8325f72ae). Missing: never run on the real logs; findings not folded into how-i-understand.md | |
+| Caught while paused | 12. Stricter site blocking: allow-only and work hours | FIXED | 8325f72ae; src/main/site-hosts.ts:102,130 `ONLY`, `hoursEnd`; settings rows "Only allow some sites", "Work hours". test/site-allow-only.test.ts never run | |
+| Caught while paused | 13. App crashes switching to the sandbox | FIXED | Both found causes fixed: src/main/index.ts:509 `wearIcon` returns when `!bookOpen()` (186edb45a); src/main/captures.ts:242 `atomically` joins an open write (8d4ddd3e6). Original crash never reproduced | |
+| Caught while paused | 16. Cut the fat (list candidates, defend each cut) | OWNER | "Nothing cut without the owner's yes." Candidates still in code (kept-why.tsx exists) | |
+| Caught while paused | 17. GIF in a note: white shapes or not moving | OWNER | "**Question, 9 Dec**: is the bug the white shapes round the GIF, or that it does not move?" Nothing changed | |
+| Caught while paused | 19. Countless UI bugs in the digest pages | PARTLY | Most fixed (h4 10 Dec; later 805983807, d3900e899, ebcb763bd, 5c4785ffc). Still listed open and not checked by eye since: the gull at the progress line's start (wrap-art.tsx:571-631, still there), the "Figures" page's empty lower left, wide empty bands. Needs one walk of every page in both themes | small |
+| Caught while paused | 23. Dress the sandbox's pages as real commonplace pages | PARTLY | One floated sticker in src/renderer/src/lib/sandbox-seed.ts:516 (`sticker-right`), stamp, margin note. Missing: the references-driven layouts (picture beside words, paper, columns, card rows), the pink creature sticker; stickers are owner art to swap before selling | medium |
+| Caught while paused | 28. Apple's continuous corners | FIXED | 9c3c484ce; src/renderer/src/assets/main.css:5523 `:where(*, ::before, ::after) { corner-shape: superellipse(1.4); }` (entry says "Already done", lacks a done tag) | |
+| Caught while paused | 34. Settings scroll snaps up at the foot | OWNER | Mid-glide fix in 50c0503f5, probe 758113c30. "The one question: is the 'snap' the page stretching past its foot and springing back, or a jump in the content itself?" | |
+| Caught while paused | 35. Two sidebars in the writing-focused look | OWNER | Tree no longer opens the list pane (item 85, h3 10 Dec). Rest "Not built, waiting for the owner's yes (a cut)": remove the list pane in that look, move dates/tags/sort/multi-pick into the tree | |
+| Caught while paused | 36. Update the taste files | OPEN | Not in code. 7 Dec lessons missing from ~/.claude/skills/app-playbook/taste.md and playbook/reference/look.md (no continuous corners, no "one clear way out", no multi-day tasks rule; only cut-the-fat.md has "why i kept this"). Claude's job, not a helper's | small |
+| Caught while paused | 47. "Send to Haligtree" does not work from any app | FIXED | ba13bef93: electron-builder.yml:53 "Send to Haligtree", :63 "Send files to Haligtree" (different names); words keep page address f64aac68a; qa/services-send.mjs. Still owner's hand check in Dia on an installed build | |
+| Caught while paused | 48. A task's notes become their own note when done | FIXED | 9e1cbd5d0; src/main/task-notes.ts; tasks-view.tsx:557-565 "Keep what you wrote as a note" | |
+| Caught while paused | 50. "Position N out of range" on Home | OPEN | Logging only: src/renderer/src/main.tsx:107 "Uncaught, thrown at" (fa2567d04). main-errors.log has 7 "out of range" lines, all 7 Dec, no "thrown at" for it since. Needs the next occurrence, then clamp the position and add the shorten-and-return probe | medium |
+| Caught while paused | 52. "Like this note": why is it like | FIXED | 9e1cbd5d0; similar-notes.tsx:75 `data-similar-why` "Both say ..." | |
+| Caught while paused | 54. A quote from a video keeps the moment | FIXED | 9e1cbd5d0; src/main/page-address.ts:46 `momentIn`, :66 `withMoment` (YouTube, Vimeo, Twitch). Never run against a real browser | |
+| Caught while paused | 55 Who said it / Where from, digest and statistics | FIXED | Chip: App.tsx:961 `box:said-from`, src/main/page-said.ts:84 (YouTube/Vimeo oEmbed). Digest: wrap-story.tsx:1394 `keptSaid`. Statistics line (the 12 Dec "not built" part): 160961e3f, stats-view.tsx:146. Entry's "half built" is out of date. Only video sites give a name; other pages offer nothing. | |
+| Caught while paused | 56 Wrapped pages the audience would love | FIXED | 4c1f13730, d4767c098: kinds idea/back/known in wrap-story.tsx:416-438; share card lib/share-card.tsx. Not seen in the running app. | |
+| Caught while paused | 57 "Your kind of curious" | FIXED | wrap-curious.ts; wrap-story.tsx:2405 `case 'curious'` (4c1f13730). "Saved, and why" waits on use, by design. | |
+| Caught while paused | 60 Music dims on last page | FIXED | wrap-music.ts:39 (8 dB over 3 s), 4c1f13730. | |
+| Caught while paused | 61 Song button with marquee, one mute | FIXED | wrap-song.tsx (4c1f13730), one `wrapMusic` setting. | |
+| Caught while paused | 62 Book from its barcode | FIXED | 104c13623; source-page.tsx:1158-1159 both menu rows. Never tried with a real iPhone. | |
+| Caught while paused | 63 Where you wrote it | FIXED | c3ddbca42; settings-view.tsx:1483, native/where.swift. macOS permission box never seen. | |
+| Caught while paused | 64 Mac's own dictionary/thesaurus offline | FIXED | ee0d6b0c4; native/thesaurus.swift, src/main/mac-thesaurus.ts, word-define.tsx. | |
+| Caught while paused | 65 Touch ID for private notes | FIXED | ee0d6b0c4; settings-view.tsx:812, src/main/private-lock.ts, native/unlock.swift. Real Touch ID box never seen; previews/search/Reader not locked (by design). | |
+| Caught while paused | 66 Links land on the exact sentence | FIXED | src/main/page-address.ts:87 `withWords` adds `#:~:text=` (9e1cbd5d0). Not opened in a real browser. | |
+| Caught while paused | 67 Mood of writing on any Mac | PARTLY | Journal days: src/main/day-moods.ts:102 `sentiments` (104c13623). Missing: the asked mood for passages (a note, a quote), skipped on purpose as nothing shows it. | small (if wanted) |
+| Caught while paused | 68 Scanning from your iPhone | FIXED | 104c13623; slash-items.tsx:430 "From your iPhone…". Never tried with a phone. | |
+| Caught while paused | 69 Share › Haligtree | FIXED | 104c13623; src/main/share.ts, native/share, build/share/HaligtreeShare.appex. Never opened in a real Share sheet. | |
+| Caught while paused | 70 Dock badge | FIXED | ee0d6b0c4; src/main/index.ts:5815 `wearBadge`, settings-view.tsx:792. | |
+| Caught while paused | 71 Message to future you, by paper plane | FIXED | d4767c098; postcard.tsx, home-letter.tsx, src/main/future-notes.ts. Extras not asked: no page to reread put-away postcards, no plane sound. "Looks exactly like the reference" is the owner's call, no side-by-side sheet on record. | |
+| Caught while paused | 72 Every feature written down + site docs page | PARTLY | docs/FEATURES.md (scripts/features-doc.mjs); site repo haligtree-site e67cf49 "a docs page with every feature". Missing: each feature tried by hand on a real Mac (FEATURES.md:23 "Tried by a person on a real Mac: none"); items 58-70 have no card. | medium |
+| Caught while paused | 94 Matrix cards lag the task row | FIXED | 24558f790; matrix-view.tsx:435 uses TaskLine. Not seen in dark. | |
+| Caught while paused | 98 Design language file | PARTLY | docs/DESIGN-LANGUAGE.md (30042613c). Missing: the hidden in-app page rendering the real parts, and the artifact copy (no gallery page in src). | medium |
+| Caught while paused | 99 Hunt every bug like the three of 9 Dec | FIXED | 929711179 (Tasks), 0924189d5 (Inbox folded match, shared NoMatch ui.tsx:658, used in tasks/captures/items/source-page). "Written 13 Dec, not seen working": the lead's run is pending. | |
+| Caught while paused | 102 Tag suggestions miss | FIXED | 9e1cbd5d0; note-offers.tsx:57 `earned`, :316 filter. Never run with Hal AI. | |
+| Caught while paused | 104 A ruler for "How long" | OWNER | "Asked, not yet decided"; helper g: "needs the owner". Nothing built. | |
+| Caught while paused | 105 New table of contents | FIXED | ff713edfd (components/toc/toc-rail.tsx), 7cc549749 (Look: always open / when pointed at); settings-view.tsx:843 "Contents style". | |
+| Caught while paused | 107 App at 150% looks low effort | FIXED | 23e17c55b (446 px sizes made rem in 87 screens). | |
+| Caught while paused | 108 Page width from the note | FIXED | 24558f790; lib/page-look-keys.ts:7 `width: '_width'`. Gap: note-to-note switch glides on arrival, not as its own animation. | |
+| Caught while paused | 109 Margin for annotations | FIXED | 24558f790; extensions/margin-notes.ts, block-menu.tsx:1026 "Margin note", slash-items.tsx:406. Stickers "later" (owner); margin notes not in Markdown export; line numbers hidden under the margin look, not moved to the outer edge as decided. | |
+| Caught while paused | 119 "Customize sidebar…" names cut | FIXED | 6291bfd60; places.tsx:447-453 count column w-9, popover wider. Not re-seen in a screenshot. | |
+| From the other session | Hardening 1. Stop new features for one round | FIXED (superseded) | Proposed "waiting on the owner's go"; the owner then said "begin the hardening work" (12 Dec) and the hardening branch merged 81a9db2c8 (work-waiting.md:61). Process, not code. | |
+| From the other session | Hardening 2. Baseline all green | FIXED | ed664b92d "A clean test baseline: 42 standing journey probes all pass, the other 472 are archived"; qa/gate.sh + qa/standing.txt; 12 Dec gate 70 of 70 (work-waiting.md:61) | |
+| From the other session | Hardening 3. Rule tests that hammer timing and keys ("kept once" at 0/100/500 ms, "every modifier on every click", "every archived thing leaves every list") | OPEN | No probe or unit test sends at 0/100/500 ms after typing, none clicks with every modifier, none walks every list after archiving (grep of qa/*.mjs and test/ finds none; week-walk's "kept once" is a Hal AI draft, unrelated). Would be one or two standing-probe chapters. | medium |
+| From the other session | Hardening 4. The owner tries each fix before it is marked done | OWNER | Process rule for the owner; "proposed, waiting on the owner's go" | |
+| From the other session | Sources: people whose notes are all archived vanish | FIXED | b5ef16849 Archive shows "People and works" with “Bring back” (keep-walk chapter "A person archived with their notes"); marked in 2f213fd00 elsewhere but this loose end not ticked | |
+| From the other session | The box's draft check never run without the fix | OPEN | No commit shows box-parity's draft step run against a build without the fix (git log on qa/box-parity.mjs). Needs one run of the step on a pre-fix build to prove it goes red. | small |
+| From the other session | Citations probe times out on "Who said it?" | FIXED (by passing, not traced) | qa/citations.mjs is in qa/standing.txt:20 and the 12 Dec gate was 70 of 70 (work-waiting.md:61); line 76 still waits 4 s (HANDOVER:476 put the timeouts on load over 18). Cause never traced. | |
+| From the other session | "Keep as a quote · Hal AI" took the owner's thought for a quote | FIXED | 90df38ebc (13 Dec) src/main/write.ts + src/main/import.ts modelKind: model offered task or note only; test/kind-of.test.ts | |
+| From the other session | Identical words say "Similar to …" | FIXED | a1c43840f src/renderer/src/App.tsx:3039 `sameWords(boxText, like.title) ? 'You kept this already'`; box-parity step "the same words again". Entry says built but not seen on a build. | |
+| Carried from before | A pass over every menu and popover for relevance | OWNER | Section heading: "never given a go"; "Who can take what": "Needs Claude ... the menu pass" | |
+| Carried from before | Prove backup and export on copies of the owner's real books | OWNER | "never given a go"; "Needs Claude (... the owner's real books)" | |
+| Carried from before | Each book as a real folder | OWNER | "sync between Macs on hold: the owner is still thinking about it" | |
+| Carried from before | The Feed's Stretch and Surprise me; journal and task insights | PARTLY | Stretch and Surprise me built: src/renderer/src/components/haligtree/feed-view.tsx:1031 (and :1037). Journal and task insights about yourself = Caught item 9 (see fork B row). Rest "never given a go". | |
+| Carried from before | Continuity pass | OWNER | "never given a go"; "Needs Claude ... the continuity pass" | |
+| Carried from before | Wrapped as a commonplace book, and its pulp voice | OWNER | "never given a go"; "Needs Claude ... Wrapped" | |
+| Carried from before | Calendars that earn their place | OWNER | "never given a go" | |
+| Carried from before | Part 3 ideas (last tab wins, apps-you-capture-from stat, dim all but the current line, two-page PDF zoom, Read mode's kept thoughts) | OWNER (one part built) | "the part 3, 4 and 5 ideas once the owner gives the go". "Dim all but the current line" is already built: settings-view.tsx:1112. Apps-you-capture-from stat: no code found. | |
+| Carried from before | Part 4 ideas (Feed's 7-day rest, "More below" arrow, article ribbon) | OWNER (one part built) | Same "once the owner gives the go". "More below" arrow built: ui.tsx:2726-2772. | |
+| Carried from before | Part 5 of the archive: fixes found while working | OWNER | Same "once the owner gives the go"; no single list to check against | |
+| Carried from before | Known failure: progress-one-style, a reading bar at 0.8 not 0.35 | OPEN | The probe was deleted (786daa304, "tests that checked nothing a person would notice"); no commit says the bar's ink was fixed. Needs a look at a reading bar beside a goal's. | small |
+| Carried from before | Small: EPUB title bar shows the ISBN | FIXED | 5b80c3316 (13 Dec) src/main/clean-title.ts, epub-reader.tsx, doc-imports.ts; test/clean-title.test.ts | |
+| Carried from before | Small: gem page's empty gap above "said by" | FIXED | 5f8aaf453 (2 Dec, after the list entry 5ca2857d1 the same day) "A gem's page reads as one card ... said by ... follow right under its properties" | |
+| Carried from before | Small: the panel's "Confirm" check failed twice under heavy load | OPEN | Cause never found; bca67629b/7de9a9775 touched Confirm's look and ⌘W, not the flake. Rerun on a quiet Mac, trace if it recurs. | small |
+| Quick capture h3 | 2. Screenshot says "open a note" | OWNER | Not reproduced (qa/box-shot-copy.mjs 13/13, 14/14); refusal at src/renderer/src/App.tsx:1625 `refuse('Open a note first')`. Entry: "to ask: was anything typed, was the box just sent, which build". Caret-after-first-shot side bug fixed per entry. | |
+| Quick capture h3 | 3. "where is it?" (Copied note) | OWNER (rest built) | Notice now names the Inbox: src/renderer/src/components/haligtree/collect-pill.tsx:171. "Still open: whether a collect note should live in Writing instead." | |
+| Helper h7 notes | 48 built | FIXED | src/main/task-notes.ts; tasks-view.tsx:557-565 "Keep what you wrote as a note" | |
+| Helper h7 notes | 51 mostly built (grouping by page) | FIXED | Second pass 7dd562d56 "the Sources page groups a person's or site's notes by the page each was met on" | |
+| Helper h7 notes | 52 built | FIXED | similar-notes.tsx:75 "Both say …" | |
+| Helper h7 notes | 53 built | FIXED | src/renderer/src/components/haligtree/source-page.tsx (page row "Open at …") | |
+| Helper h7 notes | 54 built, one part unproven (`?t=` from a real browser) | PARTLY | src/main/page-address.ts:45-70; Settings note settings-view.tsx:1554. Never run against a real browser with "Allow JavaScript from Apple Events". | small (owner check) |
+| Helper h7 notes | 55 half built (Digest + statistics lines) | FIXED | Digest line 7dd562d56 (keptFrom); statistics line 160961e3f stats-view.tsx:144-146 keptSaid "You kept 4 quotes from Sol Hyde this month". Digest card's look not seen. | |
+| Helper h7 notes | 66 built | FIXED | src/main/page-address.ts:3 `#:~:text=`; source-page.tsx:91 | |
+| Helper h7 notes | 102 built | FIXED | src/main/write.ts:158-160 tags kept only when in `own` | |
+| Helper h7 notes | h7 second pass | FIXED except as noted | 7dd562d56; "Still not built: 55's statistics line" is now built (160961e3f) | |
+
+
+Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
+
 ## 13 Dec (the owner's words)
 
 - Digest: "wtf" (grey slab beside the stamp, contents cut off at the right), handwriting "on every line at the same time", "remove the starry animated react bits background", the hours chart "ive never quite understand this graph", "show a label from now on" on each background, music "should tapper in and out longer". **done** 13 Dec (805983807 and after; digests probe in batch 8)
