@@ -2,6 +2,7 @@ import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
+import { whenDrawn } from '@/lib/when-drawn'
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
 import { CalendarClock, CalendarX2, Check, ChevronDown, Hourglass, PanelLeft, Plus, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -552,7 +553,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       setAnchor(dayjs(task.dueAt ?? task.deadline!).startOf('day'))
       openTask(task.id)
       // Brought into sight once it is drawn there.
-      setTimeout(() => document.querySelector(`[data-cal-block="${task.id}"], [data-cal-untimed="${task.id}"], [data-plan-task="${task.id}"]`)?.scrollIntoView({ block: 'center' }), 120)
+      whenDrawn(() => document.querySelector(`[data-cal-block="${task.id}"], [data-cal-untimed="${task.id}"], [data-plan-task="${task.id}"]`), (one) => one.scrollIntoView({ block: 'center', behavior: 'smooth' }))
     },
     side: () => live.current.side,
     setSide: (on) => setSide(on),
