@@ -163,7 +163,9 @@ const lifts = new Map<HTMLElement, number>()
 /** The lift in force, from the bars on show now. */
 const liftNow = (): string => {
   for (const [bar] of lifts) if (!bar.isConnected) lifts.delete(bar)
-  const shown = [...lifts].filter(([bar]) => bar.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && bar.getBoundingClientRect().width > 0).map(([, tall]) => tall)
+  // Shown, not necessarily seen yet: a bar still fading in as its note opens (opacity 0 for a moment) counts, or it was
+  // read once as hidden and never again, and "New" stood on its “Keep thought” (14 Dec, read in two walks' frames).
+  const shown = [...lifts].filter(([bar]) => bar.checkVisibility({ visibilityProperty: true }) && bar.getBoundingClientRect().width > 0).map(([, tall]) => tall)
   return shown.length ? `${Math.max(...shown)}px` : ''
 }
 const setOn = (one: HTMLElement): void => {

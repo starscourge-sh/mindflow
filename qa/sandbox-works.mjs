@@ -150,6 +150,15 @@ try {
   await wait(1200)
   await size(620, 900)
   await wait(900)
+  // "New" stands above the note's thought bar, never on its “Keep thought” (14 Dec, this walk's frames).
+  const foot = await h.evaluate(() => {
+    const keep = [...document.querySelectorAll('[aria-label="Keep thought"]')].find((one) => one.checkVisibility())
+    const fresh = document.querySelector('[data-new]')
+    if (!keep || !fresh) return { missing: !keep ? 'keep' : 'new' }
+    const a = keep.getBoundingClientRect(); const b = fresh.getBoundingClientRect()
+    return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top)], fresh: [Math.round(b.left), Math.round(b.top)] }
+  })
+  check('a narrow window: “New” stands above the note’s thought bar, never on its “Keep thought”', foot.over === false, JSON.stringify(foot))
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Archive'); await wait(800); await h.keyboard.press('Enter')
   await h.locator('[data-toast]').first().waitFor({ timeout: 4000 }).catch(() => {})
   await wait(900)
