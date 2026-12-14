@@ -1086,6 +1086,8 @@ try {
   const pagesBox = async () => h.locator('.pdf-reader .pdf-reader-scroll').boundingBox()
   await h.fill('.pdf-reader-page-field', '1'); await h.keyboard.press('Enter'); await wait(900)
   let box = await pagesBox()
+  // Before it is laid, no ribbon shows at all: a tab hanging from the top read as one already in the book (the owner, 14 Dec).
+  check('before it is laid, no ribbon hangs over the pages', (await h.locator('.pdf-reader [data-ribbon]').count()) === 0, String(await h.locator('.pdf-reader [data-ribbon]').count()))
   // A click on the desk beside the page (never its words), then ⌘D.
   await h.mouse.click(box.x + 6, box.y + box.height / 2); await wait(200)
   await h.keyboard.press('Meta+d')

@@ -1439,7 +1439,9 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       )}
       {/* The pages' own column: find floats over its top right, over the pages and never over Details. */}
       <div ref={main} className="pdf-reader-main">
-      {doc && (
+      {/* Only once it is laid (⌘D, or “Lay the ribbon here” on a page): hanging from the top before then, it read as a
+          ribbon already in the book (the owner, 14 Dec: "having the ribbon there before its placed is confusing"). */}
+      {doc && ribbon && (
         <Ribbon
           frame={main}
           scroller={scroller}
