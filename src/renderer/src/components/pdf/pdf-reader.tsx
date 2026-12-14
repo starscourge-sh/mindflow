@@ -919,6 +919,10 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   useEffect(() => {
     if (!doc) return
     if (start) {
+      // The page this reader handed up itself as you read (the pane keeps it): no opening, so nothing is held, reset or
+      // kept. Taken as one, reading into p. 2 round a ribbon on p. 1 kept p. 2 over the p. 3 you had read on to, and
+      // "You read on to p. 3" said p. 2 next time (round 2, 14 Dec).
+      if (placed.current && start === told.current) return
       // Opened at its ribbon's page (Continue reading, the library): the page read on to beyond it is offered as from a
       // plain open, and kept until you read on by hand. Held until the ribbon is read, so the landing never overwrites it.
       holdPlace.current = true
