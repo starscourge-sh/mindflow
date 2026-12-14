@@ -676,6 +676,17 @@ try {
     check('Recent: names are shown without their #tags', named.length > 0 && !named.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(named))
     await h.locator('[data-recent-page] button[data-row]').first().click(); await wait(1400)
     check('Recent: a row opens what it names', (await pageId()) !== 'recent' || (await h.locator('[data-open]').count()) > 0, await pageId())
+    // The note's thought bar at the foot, after the window was made narrow and wide again earlier in this walk: "New"
+    // stands above the bar, never on its “Keep thought” (14 Dec, read in this walk's frames).
+    const foot = await h.evaluate(() => {
+      const keep = [...document.querySelectorAll('[aria-label="Keep thought"]')].find((one) => one.checkVisibility())
+      const fresh = document.querySelector('[data-new]')
+      if (!keep || !fresh) return null
+      const a = keep.getBoundingClientRect(); const b = fresh.getBoundingClientRect()
+      return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top)], fresh: [Math.round(b.left), Math.round(b.top)] }
+    })
+    if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
+    else console.log('NOTE  no thought bar and “New” on show together here')
     await h.keyboard.press('Meta+Alt+y'); await wait(1000)
     const panel = h.locator('[data-history-panel]')
     const listed = await panel.locator('[data-history-row]').count()

@@ -202,19 +202,28 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     // frame is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser
     // lay the whole page out there and then: 176 ms as the largest note opened, its every block not yet put away.
     // A bar at the window's right edge also lifts the floating "New" over it (home.tsx [data-new-float]), never on it.
-    const watch = new ResizeObserver(([one]) => {
-      const tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
-      if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
+    let tall = 0
+    // Whether it reaches under "New": asked as its size changes and as the window's does, since a bar at its widest
+    // keeps its size while a narrower window slides it under "New" (14 Dec, read in a test's frames: "New" stood on
+    // the bar's “Keep thought”).
+    const reach = (): void => {
       // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
       const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
       if (now ? lifts.get(el) === tall : !lifts.has(el)) return
       if (now) lifts.set(el, tall)
       else lifts.delete(el)
       liftNew()
+    }
+    const watch = new ResizeObserver(([one]) => {
+      tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
+      if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
+      reach()
     })
     room.setAttribute('data-docked', '')
     watch.observe(el, { box: 'border-box' })
+    window.addEventListener('resize', reach)
     return () => {
+      window.removeEventListener('resize', reach)
       watch.disconnect()
       room.style.removeProperty('--mf-dock-h')
       room.removeAttribute('data-docked')
