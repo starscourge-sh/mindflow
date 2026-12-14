@@ -817,8 +817,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Every move places the card, whoever has the carry. Handed back to the list (`hide`, below), the card fades out over
       // a tenth of a second; left where the last move put it, it sat a whole move behind the hand for those frames, wordless,
       // while the list's own card came up on the hand (round 6, 14 Dec: a page taken off quickly from beside the Bin up the
-      // sidebar's Writing tree, 45px behind at the move it left the Bin's reach).
-      const onHand = (): void => aimCard(event.clientX - grab.x, event.clientY - grab.y, event.clientX, event.clientY)
+      // sidebar's Writing tree, 45px behind at the move it left the Bin's reach). Placed at once, never glided: a glide set off
+      // from its last place kept it that same move behind (round 8).
+      const onHand = (): void => aimCard(event.clientX - grab.x, event.clientY - grab.y, event.clientX, event.clientY, true)
       if (!active) onHand()
       if (down.source.column) {
         // A list's own drag first: the places only while the pointer is at the page's edge.
