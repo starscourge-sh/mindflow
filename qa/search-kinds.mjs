@@ -143,12 +143,11 @@ try {
   for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
   check('on Home, the floating "New" stands in its own place, lifted by no page left behind', lifted.length === 0, lifted.join(' | '))
-  // A person on a narrow window (820 wide): Home's "New" sits on no words at rest, and every list under it scrolls its
-  // last line clear of it ("New must never sit on words at any width", the owner via the digest helper, 13 Dec).
-  for (const tall of [800, 600]) {
-  await c.size(820, tall)
-  await go('home')
-  await h.waitForTimeout(800)
+  // A person on a narrow window (820 wide): on every page "New" floats over, it sits on no words at rest, and scrolled
+  // to its end the page's last line ends above it ("New must never sit on words at any width", the owner via the digest
+  // helper, 13 Dec). Every page's own scroller ends above New's room (main.css [data-page-scroll]): before, only Home
+  // and Settings did, and the other pages made room only once scrolled, so a full page's last rows sat under it at rest.
+  // Not the Calendar or the PDF reader: "New" never floats there.
   const under = () => h.evaluate(() => {
     const fab = document.querySelector('div[data-new-float]:not(:root)')
     const at = fab?.firstElementChild?.getBoundingClientRect() ?? fab?.getBoundingClientRect()
@@ -169,16 +168,33 @@ try {
     }
     return [...words]
   })
-  const atRest = await under()
-  check(`at 820 by ${tall}, Home\'s floating "New" sits on no words at rest`, atRest.length === 0, atRest.join(' | '))
-  await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
-  await h.mouse.move(400, 500); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
-  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
-  await h.waitForTimeout(700)
-  const atEnd = await under()
-  if (shots) await h.screenshot({ path: `${shots}/home-820-end.png` })
-  check(`at 820 by ${tall}, scrolled to the end, Home\'s last line ends above "New"`, atEnd.length === 0, atEnd.join(' | '))
-  await h.evaluate(() => { for (const one of document.querySelectorAll('*')) if (one.scrollTop) one.scrollTop = 0 })
+  const NEW_PAGES = [['home', 'Home'], ['articles', 'Writing'], ['nuggets', 'Gems'], ['inbox', 'Inbox'], ['questions', 'Questions'],
+    ['today', 'Tasks › Today'], ['upcoming', 'Tasks › Upcoming'], ['alltasks', 'Tasks › All'], ['projects', 'Projects'], ['sources', 'Sources'],
+    ['day', 'Journal'], ['weekpage', 'Journal › Week'], ['monthpage', 'Journal › Month'], ['feed', 'Feed'], ['tags', 'Tags'],
+    ['goals', 'Goals'], ['media', 'Media'], ['recent', 'Recent'], ['archived', 'Archived'], ['discarded', 'Bin'],
+    ['powers', 'Powers'], ['settings', 'Settings']]
+  for (const tall of [800, 600]) {
+    await c.size(820, tall)
+    const restOn = []
+    const endOn = []
+    // At 800 tall Home alone, as before; at 600 every page.
+    for (const [id, name] of tall === 600 ? NEW_PAGES : NEW_PAGES.slice(0, 1)) {
+      await go(id)
+      await h.waitForTimeout(300)
+      const atRest = await under()
+      if (atRest.length) restOn.push(`${name}: ${atRest.join(', ')}`)
+      await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
+      await h.mouse.move(400, tall - 120); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
+      await h.evaluate(() => { for (const one of document.querySelectorAll('main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
+      await h.waitForTimeout(500)
+      const atEnd = await under()
+      if (atEnd.length) endOn.push(`${name}: ${atEnd.join(', ')}`)
+      if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-end-${id}.png` })
+      await h.evaluate(() => { for (const one of document.querySelectorAll('main *')) if (one.scrollTop) one.scrollTop = 0 })
+    }
+    const which = tall === 600 ? `every page with "New" (${NEW_PAGES.length})` : 'Home'
+    check(`at 820 by ${tall}, on ${which}, the floating "New" sits on no words at rest`, restOn.length === 0, restOn.join(' | '))
+    check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
   }
   await c.size(1200, 800)
   // An everyday reader: a PDF added, a sentence highlighted in it, then looked for by its words in ⌘K.

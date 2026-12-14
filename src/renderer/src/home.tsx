@@ -217,6 +217,8 @@ const FLOATING = '[data-radix-popper-content-wrapper], [role="menu"], [role="lis
 const markRoom = (box: HTMLElement): void => {
   if (box.closest(FLOATING)) return void box.setAttribute('data-new-room', 'no')
   const style = getComputedStyle(box)
+  // A page's own scroller already ends above "New" (main.css, [data-page-scroll]): a spacer too would be its room twice.
+  if (parseFloat(style.marginBottom) > 0 && box.matches('[data-page-scroll]')) return void box.setAttribute('data-new-room', 'no')
   const column = style.display === 'block' || (style.display === 'flex' && style.flexDirection === 'column')
   // One with a foot of its own drawn by ::after keeps it.
   const free = getComputedStyle(box, '::after').content === 'none'
@@ -1450,7 +1452,9 @@ export function Home(): React.JSX.Element {
   // A calm sidebar: what serves capturing and coming back. One switched off is not there at all, a G or ⌘K away.
   const settings = useLive(haligtree.settings, null as Settings | null)
   // The floating "New" up: lists keep room under their last row for it, and a page's "Top" stands over it (main.css).
-  const newFloat = !!settings && settings.newButton !== false
+  // Said on the root only while it is really there: every page's scroller ends above its room (main.css), and the PDF
+  // reader and the Calendar, which it never floats over, keep their foot.
+  const newFloat = !!settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar'
   useEffect(() => {
     document.documentElement.toggleAttribute('data-new-float', newFloat)
   }, [newFloat])
@@ -3887,7 +3891,7 @@ export function Home(): React.JSX.Element {
         {/* Not over the PDF reader: its side panel runs to the window's foot, and a new page has no place in a book being read.
             Not over the Calendar either: its days run to the window's foot, and "New" stood on Sunday's events and the
             last week's days, a second "New" beside the page's own "New event" (13 Dec, read in a test's frames). */}
-        {settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar' && (
+        {newFloat && (
           <motion.div key="new" ref={liftOnto} data-new-float data-floating="" className="pointer-events-none absolute right-5 bottom-5 z-30 flex"
             {...keyedMotion({ opacity: 0, transform: shift('translateY(10px) scale(0.96)') }, { opacity: 1, transform: shift('translateY(0px) scale(1)') }, { duration: 0.24, ease: EASE },
               { opacity: 0, transform: shift('translateY(10px) scale(0.96)'), transition: { duration: 0.14, ease: EASE } })}

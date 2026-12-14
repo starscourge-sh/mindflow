@@ -5034,11 +5034,13 @@ textarea[data-talking]::selection {
    bar keeps at least it (above, [data-docked]), New standing over the bar. */
 :root[data-new-float] { --mf-new-room: calc(var(--spacing) * 14); }
 :root[data-new-float] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: var(--mf-new-room); pointer-events: none; }
-/* Settings' column runs to the window's right side once the text is larger, under "New": its scroller ends above New's
-   room instead, so no row ever stands under the button (settings-view.tsx; "New" on "+ New book" at 110%, 13 Dec). */
-:root[data-new-float] [data-settings-scroll] { margin-bottom: var(--mf-new-room); }
-/* Home's too: at 820 by 600 its goals' "days left" stood under New at rest (home-view.tsx, data-home-scroll). */
-:root[data-new-float] [data-home-scroll] { margin-bottom: var(--mf-new-room); }
+/* Every page's own scroller ([data-page-scroll]: ui.tsx SmoothScroll, which every Page has, and Home's, Settings' and
+   Powers' own) ends above New's room, from the first frame, so no line ever stands under the button, at rest or
+   scrolled ("New must never sit on words at any width", 13 Dec: Home's goals at 820 by 600, Settings' "+ New book" at
+   110%, and every list's last rows before its first scroll). Only the pane New floats over: the right-hand one in a
+   split (a pane with a shown pane after it is clear of it), and not a list beside an open note (Page's `aside`, its
+   section marked data-chrome), which stands on the left while the note holds New's corner. */
+:root[data-new-float] [data-pane]:not(:has(~ [data-pane]:not(.hidden))) [data-page-scroll]:not(section[data-chrome] > * > *) { margin-bottom: var(--mf-new-room); }
 /* Collecting what you copy (collect-pill.tsx): its pill sits on New's line, in New's room. A window with no New (a
    note's own, or New turned off) keeps the same room while the pill shows, so a note's last line scrolls clear of it. */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }
