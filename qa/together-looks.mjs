@@ -222,6 +222,8 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.locator('button[aria-label="Black and white"]').first().click(); await wait(500)
     const grey = await h.evaluate((ED) => { const pic = document.querySelector(`${ED} > img[data-mono]`); return pic ? getComputedStyle(pic).filter : 'not marked black and white' }, ED)
     check('a picture turned black and white is drawn grey, with the sepia palette on too', /grayscale\(1\)/.test(grey) && /sepia/.test(grey), grey)
+    // Back to colour, from the picture's own bar, opened again as a person would (it closes once used).
+    await h.locator(`${ED} > img`).first().click(); await wait(400)
     await h.locator('button[aria-label="Black and white"]').first().click(); await wait(400)
     await h.locator(ED).getByText('The last line of the note.').click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
