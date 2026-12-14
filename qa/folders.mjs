@@ -333,6 +333,11 @@ try {
   await h.locator(`aside [data-folder-add="${thesis.id}"]`).click()
   check('"+" makes a page inside it and opens it', await until(async () => Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length === before2 + 1))
   await wait(600)
+  // The same from its right-click menu, where a first-timer looks for it: "+" shows only under the pointer (the owner,
+  // 14 Dec: "so i cant create a new page from here?").
+  await menu(fRow, 'New page inside')
+  check('its menu’s “New page inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'nuggets')).filter((one) => one === thesis.id).length === before2 + 2))
+  await wait(600)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
   await wait(300)

@@ -317,6 +317,13 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
       alone && { label: 'Move to…', run: () => askFolderFor(folder) },
       alone && folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
+      // A blank page made in it and opened, as “New” does on the folder's own page (home.tsx makeNew): asked for from
+      // the folder's menu, there was no way (the owner, 14 Dec: "so i cant create a new page from here?").
+      alone && { label: 'New page inside', run: () => void haligtree.newArticle().then(async (id) => {
+        await folders.file([{ type: 'article', id }], folder.id)
+        chime('promote')
+        window.api.openInHome('article', id)
+      }) },
       alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
       alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
