@@ -25,7 +25,7 @@ import { num } from '../../../../main/dates'
 import { useTaskTime, type TaskTime } from './task-time'
 import { RowMenu } from './row-menu'
 import { MORE_STEP, ShowMore } from './show-more'
-import { CarriedCard, Clear, DropLine, HELD, OwnRoom } from './carry'
+import { CarriedCard, DropLine, HELD, OwnRoom } from './carry'
 import { Overlay, SETTLE, underPointer, useLetGoOnUndo } from './sortable'
 import { Button } from '@/components/ui/button'
 import { useHere } from '@/lib/split'
@@ -370,11 +370,11 @@ export function MatrixView({ focus, onOpen, today }: { focus?: string; onOpen?: 
               // The card every list carries (carry.tsx), clear of the line as theirs rides. It stands straight in the hand, as a
               // paper sticky straightens when lifted: turned a little, its corner reached onto the line it must stay clear of.
               // It says what letting go does: into another box, or beside a card in its own.
-              <div className="w-fit"><Clear>
+              <div className="w-fit">
                 <CarriedCard title={taskName(carried.task.title).text}
                   words={over && over !== boxOf(carried.task) ? `Move to ${quoted(QUADS.find((quad) => quad.id === over)!.title, 40)}` : between ? 'Move here' : null}
                   icon={<span aria-hidden className="size-2 shrink-0 rounded-[2px]" style={{ background: `var(--tt-color-text-${QUADS.find((quad) => quad.id === quadrantOf(carried.task))!.tint})` }} />} />
-              </Clear></div>
+              </div>
             ) : null}
           </Overlay>
         </DndContext>

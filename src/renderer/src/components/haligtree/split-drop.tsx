@@ -615,19 +615,17 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       for (const zone of inSidebar ? [] : shown) {
         const far = distance(zone, px, py)
         const pull = Math.max(0, 1 - far / REACH)
-        const middle = { x: zone.left + zone.width / 2, y: Math.max(zone.top + 40, Math.min(zone.top + zone.height - 40, py)) }
-        let leant = 0
         const within = px >= zone.reach.left && px <= zone.reach.right && py >= zone.reach.top && py <= zone.reach.bottom
         if ((far === 0 || within) && !binHas) target = zone
-        // The place leans out toward the pointer and grows a touch; the card is drawn in.
+        // The place leans out toward the pointer and grows a touch.
         if (zone.side !== 'between') {
-          leant = quiet ? 0 : Math.max(-14, Math.min(14, (px - middle.x) * 0.1 * pull))
-          lean[zone.side].set(leant)
+          lean[zone.side].set(quiet ? 0 : Math.max(-14, Math.min(14, (px - (zone.left + zone.width / 2)) * 0.1 * pull)))
           grow[zone.side].set(quiet ? 1 : 1 + 0.035 * pull)
         }
-        // In the place: the card rests just under its words, never over them.
-        if (far === 0 || within) (toX = zone.left + zone.width / 2 + leant), (toY = zone.top + zone.height / 2 + 64)
-        else if (pull > 0 && !quiet) (toX = px - grab.x + (middle.x - px) * 0.32 * pull), (toY = py - grab.y + (middle.y - py) * 0.32 * pull)
+        // The card stays on the hand, where it was taken hold of: the place leans and lights, the card never leaves the
+        // pointer for it. It rested under the place's words and was drawn a third of the way toward it as the hand neared,
+        // so it was seen far from the pointer (the owner, 13 Dec: "the actual grab cursor was way above where the drag item
+        // popped in").
       }
       // A place right under the pointer (a project, a folder, a tab row) wins over a card's reach, which runs well past the
       // card itself: a project row at the pane's edge sat inside it, and letting go there opened a split instead, so a
@@ -686,8 +684,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // sidebar's very foot, some 500px from the pointer, and which, carried across a column of folders, left the card
       // trailing row by row behind the hand (the owner, 13 Dec: "the actual grab cursor was way above where the drag
       // item popped in").
-      // Over a row of tabs, the card rides just under it, so the room opening there is never under the card.
-      if (row) toY = row.getBoundingClientRect().bottom + 6 + (document.querySelector<HTMLElement>('[data-split-card]')?.offsetHeight ?? 32) * 0.43
       // The Bin draws the card in as the hand nears: up to a third of the way toward it, and smaller, as if pulled.
       // The Bin draws the card in as the hand nears, harder the closer (t²), and on it takes it in whole: the card shrinks
       // into the Bin as a window goes into the Dock.
@@ -709,7 +705,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const box = take.getBoundingClientRect()
         setTakeBox((was) => (was && Math.abs(was.left - box.left) < 1 && Math.abs(was.width - box.width) < 1 && Math.abs(was.top - box.top) < 1 ? was : box))
       }
-      shrink.set(queue?.dataset.binDrop !== undefined ? 0.16 : target || queue || take ? 0.86 : 1 - binT.get() * 0.45)
+      // Only the Bin takes it in smaller: over any other place it keeps its size, so where it was taken hold of stays under the pointer.
+      shrink.set(queue?.dataset.binDrop !== undefined ? 0.16 : 1 - binT.get() * 0.45)
       // Read by key: a tab's half is worked out afresh on each move.
       const was = (over as Zone | null)?.key ?? null
       over = target

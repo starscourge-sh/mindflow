@@ -10,7 +10,6 @@ import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 
 /** dnd-kit moves no row itself: where each one slides is worked out once, for rows and panels alike (Shaped). */
 const unmoved: SortingStrategy = () => null
-import type { MotionValue } from 'motion/react'
 import { ChevronRight, Folder as FolderLine, FolderOpen as FolderOpenLine, ImagePlus, Layers, Plus, X as Cross } from 'lucide-react'
 import closedFull from '@/assets/folders/closed-full.png'
 import closedEmpty from '@/assets/folders/closed-empty.png'
@@ -33,7 +32,7 @@ import { GROUP_COLORS, groups, tintOf } from '@/lib/groups'
 import { KEY, groupOf, groupsAround, isGroup, type How, type Layout } from '@/lib/group-layout'
 import { cn } from '@/lib/cn'
 import { DROP_LIT, OWN_SCROLL, Overlay, SETTLE, upDown } from './sortable'
-import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, useCardPlace, INDENT, OUT, OUTDENT, PanelParts, REST, Shaped, pointerAt, pointerNow, rowAt, sideOf, useAim, useCarriedLeft, useRest, useTall, useTargets, headRow, offWindow, Slid, type Aim, type Parts, type Places } from './carry'
+import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, INDENT, OUT, OUTDENT, PanelParts, REST, Shaped, pointerAt, pointerNow, rowAt, sideOf, useAim, useCarriedLeft, useRest, useTall, useTargets, headRow, offWindow, Slid, type Aim, type Parts, type Places } from './carry'
 import { Hinted, Swatch, copy } from './row-menu'
 import { AppNamed, Count, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
 import type { Entry } from './note-list'
@@ -215,7 +214,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   insetRef.current = inset
   // Each new place ticks and taps once, and crossing a group's edge the firmer way.
   const { aim, aimed, start: startAim, point } = useAim()
-  const card = useCardPlace(aim, (now) => !!now.make)
   // The groups the pointer last read as inside, for their edges' dead band.
   const inside = useRef(new Set<string>())
   // The pane the row was lifted in: its headings are read there alone (two panes can hold lists with the same parts).
@@ -231,7 +229,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     setSnap(false)
     chime('lift')
     startAim(id, homeOf(id))
-    card.lift()
     setCarried(id)
     const all = bundles.flatMap((one) => one.entries.map((entry) => entry.id))
     if (!isGroup(id) && picked.includes(id) && picked.length > 1) setMany(all.filter((one) => picked.includes(one)))
@@ -283,10 +280,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   const onDragMove = (event: DragMoveEvent): void => {
     lastMove.current = event
     const { active, activatorEvent } = event
-    const held = active.rect.current.initial
-    // Where the card's middle is by the pointer alone, read from the pointer: the drag's own delta takes in the list's
-    // scroll too, so after a scroll the card rested that far from the new group's place it was meant to sit on.
-    if (held && activatorEvent instanceof PointerEvent) card.follow(pointerAt().y - (activatorEvent.clientY - held.top) + held.height / 2)
     const id = String(active.id)
     // A group's room is its block folded, measured once it has folded.
     if (isGroup(id)) {
@@ -575,7 +568,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
         </Shaped>
       </SortableContext>
       <Overlay dropAnimation={still() ? null : SETTLE}>
-        {carried && <Ghost carried={carried} bundles={bundles} many={many} aim={aim} grab={grab} from={from} rest={card.rest} />}
+        {carried && <Ghost carried={carried} bundles={bundles} many={many} aim={aim} grab={grab} from={from} />}
       </Overlay>
       {/* What carrying a row does here, said once at the list's foot in the app's quiet line (as Goals says it), never a
           row of its own between a folder and the dated rows (the owner, 26 Nov). A tip about moving rows needs rows to move. */}
@@ -592,11 +585,11 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
  * letting go would do nothing, it says why. A group shows by its icon and name;
  * several notes, the one in hand on a small pile with their count (CarriedCount).
  */
-function Ghost({ carried, bundles, many, aim, grab, from, rest }: { carried: string; bundles: Bundle[]; many: string[]; aim: Aim | null; grab: number; from: number | null; rest: MotionValue<number> }): React.JSX.Element {
+function Ghost({ carried, bundles, many, aim, grab, from }: { carried: string; bundles: Bundle[]; many: string[]; aim: Aim | null; grab: number; from: number | null }): React.JSX.Element {
   const group = isGroup(carried) ? bundles.flatMap((one) => (one.group ? [one.group, ...(one.parts ?? []).flatMap((part) => ('group' in part ? [part.group] : []))] : [])).find((one) => KEY + one.id === carried) : undefined
   const entry = group ? undefined : bundles.flatMap((one) => one.entries).find((one) => one.id === carried)
   return (
-    <Hand grab={grab} from={from} rest={rest}>
+    <Hand grab={grab} from={from}>
       <CarriedCard attrs={{ 'data-ghost': '' }} icon={group ? <GroupIcon icon={group.icon} color={group.color} /> : entry ? <entry.icon className="size-4 shrink-0" style={{ color: entry.tint }} /> : null}
         title={group?.name ?? (entry?.title || 'New note')} strong={!!group} words={aim?.label ?? (aim ? 'Move here' : null)} tint={aim?.tint} refused={!!aim?.refused} />
       {/* How many this card is talking about. A new group takes the row it rests on as well, so the badge names that group, the same number as the sentence. */}

@@ -82,9 +82,11 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
  */
 export async function carryWalk(h, go, check) {
   const said = (r) => (r.left ? `born ${r.born}px from the pointer, strayed ${r.stray}px (${r.strayX}px sideways, at most ${r.jump}px in one frame, ${r.end}px at the end) over ${r.frames} frames, said “${r.words}”` : 'no card came up')
-  const onHand = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.stray <= 4
+  // On the hand: the card keeps the offset it was taken hold of at, within 2px, every frame (the owner, 13 Dec: "the actual
+  // grab cursor was way above where the drag item popped in").
+  const onHand = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.stray <= 2
   // Carried across places it may glide by (the edges' cards pulling it): born on the hand, sideways always on it, never a jump.
-  const heldClear = (r) => r.left && r.frames >= 10 && r.born <= 4 && r.strayX <= 4 && r.jump <= 6
+  const heldClear = onHand
   const tree = () => h.evaluate(() => ({
     rows: [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')].map((one) => ({ open: one.dataset.dragOpen, text: one.textContent.trim().slice(0, 40), y: one.getBoundingClientRect().top, folder: one.closest('[data-no-twig]')?.previousElementSibling?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? one.closest('[data-no-twig]')?.parentElement?.querySelector('[data-side-folder]')?.dataset.sideFolder ?? null })),
     folders: [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder]')].map((one) => ({ id: one.dataset.sideFolder, name: one.dataset.folderName, y: one.getBoundingClientRect().top }))
@@ -165,10 +167,13 @@ export async function carryWalk(h, go, check) {
       await h.mouse.move(fav.box.x, fav.box.y, { steps: 10 }); await h.waitForTimeout(450)
       over = { words: await words(), hot: await lit(), grown: await h.evaluate(() => { const well = document.querySelector('[data-side-drop="pinned"][data-queue-hot] [data-drop-well]'); return well ? parseFloat(getComputedStyle(well).scale) || 1 : 1 }) }
     }
-    check('Everyday user: carrying a page, Favorites shows a row-sized place with "Add to Favorites" in it, named once; over it, it lights and grows and the card says "Add to Favorites"',
-      fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.includes('pinned') && over.grown > 1,
-      `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}`)
-    await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+    check('Everyday user: carrying a page, Favorites shows a row-sized place with "Add to Favorites" in it, named once; over it, Favorites alone lights (never the sidebar round it), grows, and the card says "Add to Favorites" on the hand',
+      fav.well === 'Add to Favorites' && fav.names <= 1 && !fav.bare && over.words === 'Add to Favorites' && over.hot.length === 1 && over.hot[0] === 'pinned' && over.grown > 1 && onHand(r5),
+      `${JSON.stringify(fav)}; over it: ${JSON.stringify(over)}; ${said(r5)}`)
+    // Let go there: the page is in Favorites' list (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place").
+    await h.mouse.up(); await h.waitForTimeout(1200)
+    const pinnedNow = await h.evaluate((open) => [...document.querySelectorAll('[data-side-drop="pinned"] [data-drag-open], [data-side-drop="pinned"] [data-side-thing]')].some((one) => (one.dataset.dragOpen ?? one.closest('[data-drag-open]')?.dataset.dragOpen) === open), near?.open)
+    check('Everyday user: a page let go on Favorites lands in Favorites\' list', pinnedNow, `carried ${near?.open}; in Favorites: ${pinnedNow}`)
     // A folder inside another (Renaissance, in History) carried with the mouse over a page inside another open folder
     // (Films and books): that folder alone lights, its rows with it, the card says "Move into" it, and letting go puts
     // it there. Writing's tree had no place but its top, so the whole sidebar lit with "Move to the top of Writing"
@@ -200,8 +205,7 @@ export async function carryWalk(h, go, check) {
   // A row of Writing's own list, carried down it and put back with Esc; then the page's tab carried down onto the page.
   await go('articles'); await h.waitForTimeout(600)
   const r3 = await dragSeen(h, '[data-page="articles"] [data-row][data-id]', [[0, 20], [6, 60], [12, 110], [4, 150]], { up: false })
-  // (Up and down a list's card steps clear of the line that opens where it lands: born under the hand and sideways on it.)
-  check('Everyday user: a row carried down Writing\'s list is born under the hand, stays on it sideways every frame and says what letting go does', r3.left && r3.frames >= 10 && r3.born <= 4 && r3.strayX <= 4 && !!r3.words, said(r3))
+  check('Everyday user: a row carried down Writing\'s list is born under the hand, keeps where it was taken hold of within 2px every frame, past the lines that open, and says what letting go does', onHand(r3) && !!r3.words, said(r3))
   await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
   const r4 = await dragSeen(h, '[data-tab-row] [data-tab]', [[0, 30], [20, 140], [60, 260], [90, 320]], { up: false })
   check('Everyday user: a tab carried down off its row onto the page rides on the hand as a card from its first frame', onHand(r4), said(r4))

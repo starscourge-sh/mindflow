@@ -3376,11 +3376,13 @@ export function Home(): React.JSX.Element {
               return (<>
               {/* Favorites, as Notion's: only there while something is, or while a note is carried to it: then a row-sized well
                   that says what letting go there does (pinWell), opening and closing as a glide. Its words were bare grey
-                  text, "Favorites" twice over with the list's own heading under it (the owner, 13 Dec). */}
+                  text, "Favorites" twice over with the list's own heading under it (the owner, 13 Dec). Carried over, the whole of
+                  Favorites, its heading and rows, lights as one place, as a folder and its rows do: only the well lit, it read as a
+                  label (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"). */}
               {pinsDrawn && !narrow && !favoritesDrawn && pins.length === 0 && layouts.length === 0 && (
-                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md">{pinWell}</div>
+                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{pinWell}</div>
               )}
-              {favoritesDrawn && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md">
+              {favoritesDrawn && (<div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">
                 {/* While a note is carried, the heading itself becomes the place, a well where its row was: nothing under the
                     pointer moves and the name is said once (a well added under the list pushed the sidebar down a row as the
                     carry began, and the rows aimed at moved away). */}

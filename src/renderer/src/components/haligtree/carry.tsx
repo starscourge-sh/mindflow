@@ -2,7 +2,7 @@ import { Fragment, createContext, memo, useCallback, useContext, useEffect, useL
 import { createPortal } from 'react-dom'
 import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
-import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, useFollowValue, useTransform, type MotionValue } from 'motion/react'
+import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, type MotionValue } from 'motion/react'
 
 import { EASING, spring as springs, still } from '@/lib/motion'
 import { slotTicker } from '@/lib/proximity'
@@ -201,9 +201,6 @@ function useGlide(y: number, scaleY: number, instant: boolean, kick = 0, over: [
       my.jump(y)
       ms.jump(scaleY)
       if (el.current) el.current.style.transform = y || scaleY !== 1 ? `translateY(${y}px) scaleY(${scaleY})` : 'none'
-      // The row in hand holds the room's line, drawn (and heard of) a moment before the row is moved here: the card riding
-      // clear of it reads it again now, or it stayed on the line until the pointer next moved.
-      if (moves && lineNow && el.current?.contains(lineNow)) for (const tell of lineHeard) tell()
       return
     }
     if (kicks) (one.over = over, kickGive())
@@ -376,104 +373,8 @@ export const RoomAcross = ({ how }: { how: string }): React.JSX.Element => (
  * place read off it, for rows that stay where they are (the sidebar's trees).
  */
 export function DropLine({ how, style, fixed = false, upright = false }: { how: string; style: CSSProperties; fixed?: boolean; /** Standing beside what it lands by (a note's block going beside another), its dot at its top. */ upright?: boolean }): React.JSX.Element {
-  const line = useRef<HTMLSpanElement>(null)
-  // Said to the card each time it is drawn at a place, and when it goes: the card rides clear of it (useClear).
-  useLayoutEffect(() => {
-    lineNow = line.current
-    for (const tell of lineHeard) tell()
-    return () => {
-      lineNow = null
-      for (const tell of lineHeard) tell()
-    }
-  })
-  return <span ref={line} aria-hidden data-drop-line={how} style={style} className={cn('pointer-events-none rounded-full shrink-0 bg-(--tt-brand-color-400) before:absolute before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background', upright ? 'w-0.5 -translate-x-1/2 before:-top-2 before:-left-[3px]' : 'h-0.5 -translate-y-1/2 before:-top-[3px] before:-left-2', fixed ? 'fixed z-[70]' : 'absolute right-2')} />
+  return <span aria-hidden data-drop-line={how} style={style} className={cn('pointer-events-none rounded-full shrink-0 bg-(--tt-brand-color-400) before:absolute before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background', upright ? 'w-0.5 -translate-x-1/2 before:-top-2 before:-left-[3px]' : 'h-0.5 -translate-y-1/2 before:-top-[3px] before:-left-2', fixed ? 'fixed z-[70]' : 'absolute right-2')} />
 }
-/** The line drawn just now, if any, and who hears of it moving. */
-let lineNow: HTMLElement | null = null
-/** The place on the page lit for the carried row just now (useTargets): the card rides clear of that too. */
-let litNow: HTMLElement | null = null
-const lineHeard = new Set<() => void>()
-/** How far the card stays from the line it is about. */
-const CLEAR = 6
-
-/**
- * The card never covers the line it is about (in a narrow list it hid nearly all
- * of it): where it would, it rides just clear of it, on the side of the line the
- * pointer is on, so the pointer stays on the card, and crosses over as the pointer
- * does. Heard from the pointer, the card's own holder being moved, a list scrolling
- * and the line itself, never read on a clock. A spring there; with Reduce motion or
- * Motion off it is simply there.
- */
-function useClear(base?: () => number): { ref: (node: HTMLElement | null) => void; y: MotionValue<number> } {
-  const to = useMotionValue(0)
-  const y = useFollowValue(to, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  const card = useRef<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    let side: 'under' | 'over' | null = null
-    const look = (): void => {
-      const own = card.current?.getBoundingClientRect()
-      // As it is drawn: a card turned a little in the hand (the Matrix's) reaches past the box that holds it, and the pile
-      // and count under several carried hang below it (CarriedCount): all of it rides clear of the line.
-      const turned = card.current?.firstElementChild?.getBoundingClientRect()
-      const hung = [...(card.current?.querySelectorAll('[data-fanned], [data-carried]') ?? [])].map((one) => one.getBoundingClientRect())
-      const box = own && { top: Math.min(own.top, turned?.top ?? own.top, ...hung.map((one) => one.top)), bottom: Math.max(own.bottom, turned?.bottom ?? own.bottom, ...hung.map((one) => one.bottom)) }
-      // How far all of it reaches above and below the card's own middle.
-      const [up, down] = own && box ? [(own.top + own.bottom) / 2 - box.top, box.bottom - (own.top + own.bottom) / 2] : [0, 0]
-      const alone = (): number => (own ? (own.top + own.bottom) / 2 - y.get() : 0)
-      // A line standing upright beside a block (a note's block going beside another): the card rides under its foot
-      // where it would cover it, as it rides clear of a flat line.
-      const drawn = lineNow?.isConnected ? lineNow.getBoundingClientRect() : null
-      const line = drawn && drawn.width > drawn.height ? drawn : null
-      const upright = drawn && !line ? drawn : null
-      // A small place the card is carried onto (a tab): it rides just under it, so the place's own name stays in sight.
-      // Lit, the place is under the pointer, so the card is on it or about to be (sideways it follows a touch late).
-      const place = !line?.width && litNow?.isConnected && litNow.dataset.rowDrop !== undefined ? litNow.getBoundingClientRect() : null
-      let next = 0
-      const flat = card.current?.getBoundingClientRect()
-      if (box && upright && flat && flat.left < upright.right + CLEAR && flat.right > upright.left - CLEAR) {
-        side = null
-        const home = card.current?.parentElement?.getBoundingClientRect()
-        const middle = home ? (home.top + home.bottom) / 2 + (base?.() ?? 0) : alone()
-        next = Math.max(0, upright.bottom + CLEAR + up - middle)
-      } else if (box && box.bottom > box.top && line?.width) {
-        const at = line.top + line.height / 2
-        // The side the pointer is on, kept through a few pixels round the line so the card never flutters across it.
-        side = side === 'under' ? (pointerY < at - 4 ? 'over' : 'under') : side === 'over' ? (pointerY > at + 4 ? 'under' : 'over') : pointerY >= at ? 'under' : 'over'
-        // Where its middle would be by the pointer alone, and how far that is from clear of the line. Read off the box that
-        // holds it, which its own spring never moves: read off the card itself mid-spring, it came to rest a little short.
-        const home = card.current?.parentElement?.getBoundingClientRect()
-        const middle = home ? (home.top + home.bottom) / 2 + (base?.() ?? 0) : alone()
-        next = side === 'under' ? Math.max(0, at + up + CLEAR - middle) : Math.min(0, at - down - CLEAR - middle)
-      } else {
-        side = null
-        if (box && place && place.height <= 48) {
-          const home = card.current?.parentElement?.getBoundingClientRect()
-          const middle = home ? (home.top + home.bottom) / 2 + (base?.() ?? 0) : alone()
-          next = Math.max(0, place.bottom + CLEAR + up - middle)
-        }
-      }
-      if (still()) (to.jump(next), y.jump(next))
-      else to.set(next)
-    }
-    lineHeard.add(look)
-    window.addEventListener('pointermove', look, true)
-    window.addEventListener('scroll', look, true)
-    // Read again once what holds the card has itself been moved (a list's lifted place, or the page's own box for it):
-    // the pointer's move comes a step before that. Where nothing else read it again (the Matrix, whose line sits on
-    // another card), the card stopped one step short of clear and touched its line.
-    const holder = card.current?.closest('.mf-drag-picture') ?? card.current?.parentElement ?? null
-    const moved = new MutationObserver(look)
-    if (holder) moved.observe(holder, { attributes: true, attributeFilter: ['style'] })
-    return () => {
-      moved.disconnect()
-      lineHeard.delete(look)
-      window.removeEventListener('pointermove', look, true)
-      window.removeEventListener('scroll', look, true)
-    }
-  }, [to, y])
-  return { ref: useCallback((node: HTMLElement | null) => void (card.current = node), []), y }
-}
-
 /**
  * The room among pieces that stay where the page lays them (makeWay): the same quiet band with the one line through its
  * middle, laid over the page where they open it. Over the carried piece's own place, the band alone. It waits for the
@@ -490,12 +391,6 @@ export function RoomAt({ at, how, indent = 0, place, now = false }: { at: Spot; 
     </Fragment>,
     document.body
   )
-}
-
-/** A card drawn by the page itself, not in a list's lifted place (the sidebar's folders): it rides clear of the line too. */
-export function Clear({ children }: { children: ReactNode }): React.JSX.Element {
-  const clear = useClear()
-  return <motion.div ref={clear.ref} style={{ y: clear.y }}>{children}</motion.div>
 }
 
 /** Where a card at the pointer goes: just past it, level with it, never past the window's edges. */
@@ -534,7 +429,7 @@ export function CardAt({ x, y, children }: { x?: number; y?: number; children: R
   }, [given])
   return createPortal(
     <div ref={box} aria-hidden className="pointer-events-none fixed z-[80]" style={given ? cardPlace(x!, y!) : undefined}>
-      <Clear>{children}</Clear>
+      {children}
     </div>,
     document.body
   )
@@ -1038,8 +933,7 @@ export function useTargets(places: Places | undefined, parts: Parts | undefined,
     if (lit.current === next) return
     if (lit.current) delete lit.current.dataset.dropHot
     if (next) next.dataset.dropHot = ''
-    lit.current = litNow = next
-    for (const tell of lineHeard) tell()
+    lit.current = next
   }
   // Sideways the list's own drag says nothing (it goes up and down only): along a row of tabs the pointer itself is followed.
   // Only a move that is sideways alone: up or down the drag itself says, and reading twice a move cost frames in a long list.
@@ -1179,7 +1073,7 @@ export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foregroun
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
   return (
     <motion.div {...attrs} data-carried-card="" className={cn('relative flex max-w-[min(26rem,calc(100vw-18rem))] cursor-grabbing items-center gap-2', refused && 'flex-wrap', words !== undefined ? 'w-[min(26rem,calc(100vw-18rem))]' : 'w-fit', CARD, className)}
-      initial={settled ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
+      initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {icon}
       <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
       {marks}
@@ -1226,70 +1120,30 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
 }
 
 /**
- * Where the card rides in a list's lifted place: just past the point it was
- * taken hold of. `from`, the pointer's x at the lift: sideways it moves with the hand
- * and leans into the way it is moving, as a card held loosely does (the
- * list itself reads only up and down). Null: a list that already moves it sideways.
+ * Where the card rides in a list's lifted place: on the point it was taken hold of, the pointer a little way into it.
+ * `from`, the pointer's x at the lift: sideways it moves with the hand (the list itself reads only up and down). Null: a
+ * list that already moves it sideways. It stays where it was taken hold of for the whole carry, moved in the very move
+ * the pointer makes: it used to ride clear of the drop line, rest on a group forming and lean into the move, each of
+ * which put it away from the hand (the owner, 13 Dec: "the actual grab cursor was way above where the drag item popped
+ * in"). The place it would land says itself by its lit room and line, never by the card leaving the hand.
  */
-export function Hand({ grab, from, rest, at, children }: { grab: number; from: number | null; /** How far up or down of the pointer it rests just now (useCardPlace). */ rest?: MotionValue<number>; /** How far down the lifted place the card rides, where that place is taller than the row in hand (a task lifted with its steps open): its middle otherwise. */ at?: number; children: ReactNode }): React.JSX.Element {
-  const dragX = useMotionValue(0)
+export function Hand({ grab, from, at, children }: { grab: number; from: number | null; /** How far down the lifted place the card rides, where that place is taller than the row in hand (a task lifted with its steps open): its middle otherwise. */ at?: number; children: ReactNode }): React.JSX.Element {
+  const x = useMotionValue(0)
   useLayoutEffect(() => {
     if (from === null) return
-    const follow = (event: PointerEvent): void => dragX.set(event.clientX - from)
+    const follow = (event: PointerEvent): void => x.set(event.clientX - from)
     window.addEventListener('pointermove', follow, true)
     return () => window.removeEventListener('pointermove', follow, true)
-  }, [from, dragX])
-  const calm = still()
-  // Sideways it stays on the hand, moved in the very move the pointer makes: it followed on a 0.3 s tween started afresh
-  // at every move, a card's width behind a quick hand (the owner, 13 Dec: "dragging ... does not feel premium"). Only
-  // its lean says which way it is going: it tilts a little into the move and settles upright as the hand stops.
-  const x = dragX
-  const trail = useFollowValue(dragX, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  const lean = useFollowValue(useTransform(() => (calm ? 0 : Math.max(-3, Math.min(3, (dragX.get() - trail.get()) * 0.12)))), { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  // Up or down it rests where a list says (useCardPlace), and always clear of the line.
-  const clear = useClear(() => rest?.get() ?? 0)
-  const y = useTransform(() => (rest?.get() ?? 0) + clear.y.get())
+  }, [from, x])
   return (
     <div className="relative h-full w-full">
       {/* Never past the window's right edge: in a narrow window a row taken hold of far along it carried its card partly out of
-          sight. Where the row starts is the pointer at the lift less how far along the row that was: nothing is read off the page.
-          Under the hand, the pointer a little way into the card where the row was taken hold of: it sat 18px past the
-          pointer (and no further along the row than 40% of it), so it read as something beside the hand, not held. */}
+          sight. Where the row starts is the pointer at the lift less how far along the row that was: nothing is read off the page. */}
       <div className="absolute" style={{ top: at ?? '50%', left: from === null ? `${Math.max(0, grab - GRIP_IN)}px` : `max(0px, min(${Math.max(0, grab - GRIP_IN)}px, calc(100vw - ${Math.round(from - grab)}px - min(20rem, calc(100vw - 9rem)) - 8px)))`, translate: '0 -50%' }}>
-        <motion.div ref={clear.ref} className="relative w-fit" style={{ x, y, rotate: lean }}>{children}</motion.div>
+        <motion.div data-hand="" className="relative w-fit" style={{ x }}>{children}</motion.div>
       </div>
     </div>
   )
-}
-
-/**
- * Where something would be taken in (a step, a new group), the card rests on the
- * very place it will land, as a split's card rests under its words, so the name of
- * what takes it stays readable. A spring there and back; with Reduce motion or
- * Motion off it is simply there. `follow`: where the card would be by the pointer alone.
- */
-export function useCardPlace(aim: Aim | null, takes: (aim: Aim) => boolean): { rest: MotionValue<number>; follow: (by: number) => void; lift: () => void } {
-  const y = useMotionValue(0)
-  const rest = useFollowValue(y, { type: 'tween', duration: 0.3, ease: [0.42, 0, 0.58, 1] as const })
-  const by = useRef(0)
-  const place = useRef<number | null>(null)
-  const go = (): void => {
-    const to = place.current === null ? 0 : place.current - by.current
-    if (still()) (y.jump(to), rest.jump(to))
-    else y.set(to)
-  }
-  useLayoutEffect(() => {
-    // The row a new group forms on may still be gliding: its dashed place is read from where that row's slide ends (it
-    // moves up a row when the row in hand came from above it, that row's place closing).
-    const dashed = aim && takes(aim) ? document.querySelector<HTMLElement>('[data-preview] > span') : null
-    const row = dashed?.closest<HTMLElement>('[data-sortable-id]')
-    const room = aim && takes(aim) ? document.querySelector('[data-drop-room]')?.getBoundingClientRect() : null
-    place.current = dashed && row
-      ? row.getBoundingClientRect().bottom - new DOMMatrixReadOnly(getComputedStyle(row).transform).m42 + Number(row.dataset.slid ?? 0) + dashed.offsetHeight / 2 + 5
-      : room ? room.top + room.height / 2 : null
-    go()
-  }, [aim]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { rest, follow: (at) => ((by.current = at), go()), lift: () => ((place.current = null), y.jump(0), rest.jump(0)) }
 }
 
 /**
