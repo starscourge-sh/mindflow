@@ -448,10 +448,15 @@ try {
     const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
     if (right) for (let i = 1; i <= 8; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 8, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 8), await wait(40))
     await wait(250); await h.mouse.up(); await wait(1500)
-    const opened = await h.evaluate(() => { const all = [...document.querySelectorAll('[data-split-area] [data-pane]')]; const last = all[all.length - 1]; return { panes: all.length, folderPage: !!last?.querySelector('[data-folder-head]'), tidy: /Today’s tidy|Today's tidy/.test(last?.textContent ?? '') } })
-    check('a page carried from under its folder in the sidebar to "Open on the right" opens in its folder, never in Everything', !!right && opened.panes === 2 && opened.folderPage && !opened.tidy, JSON.stringify({ zone: !!right, ...opened }))
+    const opened = await h.evaluate(() => { const all = [...document.querySelectorAll('[data-split-area] [data-pane]')]; const last = all[all.length - 1]; return { panes: all.length, chip: last?.querySelector('[data-place-chip]')?.textContent?.trim() ?? null, rows: last?.querySelectorAll('[data-row]').length ?? 0, tidy: /Today’s tidy|Today's tidy/.test(last?.textContent ?? '') } })
+    // In its folder: the note's place names the folder, and no list of everything stands beside it (with the folders in
+    // the sidebar, a folder's page draws no list of its own; Everything listed every note and the Inbox's tidy).
+    check('a page carried from under its folder in the sidebar to "Open on the right" opens in its folder, never in Everything', !!right && opened.panes === 2 && /To read/.test(opened.chip ?? '') && opened.rows <= 2 && !opened.tidy, JSON.stringify({ zone: !!right, ...opened }))
     // Back to one pane, for the rest of the walk.
-    if (opened.panes === 2) (await h.keyboard.press('Meta+w'), await wait(400), await h.keyboard.press('Meta+w'), await wait(800))
+    // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
+    for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
+      await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await wait(700)
+    }
   }
   // The folder's "Copy link": a link to its page, as a note's Copy link makes one.
   await menu(h.locator(`[data-side-folder="${thesis.id}"]`), 'Copy link')

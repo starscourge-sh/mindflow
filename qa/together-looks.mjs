@@ -218,6 +218,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     // The picture turned black and white from its own toolbar, with the palette in sepia: it reads grey, the palette's
     // filter kept with it. A look that brings its own filter (the palette, a painted copy's torn shadow) wiped the grey
     // out, and the notice said “In black and white” over a picture still in colour (the owner, 14 Dec).
+    const wordsBefore = await h.evaluate((ED) => ({ text: document.querySelector(ED)?.textContent ?? '', pictures: document.querySelectorAll(`${ED} img`).length }), ED)
     await h.locator(`${ED} > img`).first().click(); await wait(400)
     await h.locator('button[aria-label="Black and white"]').first().click(); await wait(500)
     const grey = await h.evaluate((ED) => { const pic = document.querySelector(`${ED} > img[data-mono]`); return pic ? getComputedStyle(pic).filter : 'not marked black and white' }, ED)
@@ -225,6 +226,10 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     // ⌘Z gives its colours back.
     await h.keyboard.press('Meta+z'); await wait(400)
     check('⌘Z gives the picture its colours back', await h.evaluate((ED) => !document.querySelector(`${ED} > img[data-mono]`), ED))
+    // One ⌘Z, one step back: the words and pictures are as they were before black and white, nothing more taken.
+    const wordsAfter = await h.evaluate((ED) => ({ text: document.querySelector(ED)?.textContent ?? '', pictures: document.querySelectorAll(`${ED} img`).length }), ED)
+    check('that ⌘Z takes back only the black and white: every word and picture still there', wordsAfter.text === wordsBefore.text && wordsAfter.pictures === wordsBefore.pictures,
+      JSON.stringify({ before: [wordsBefore.text.length, wordsBefore.pictures], after: [wordsAfter.text.length, wordsAfter.pictures], lost: wordsBefore.text.replace(wordsAfter.text, '').slice(0, 80) }))
     await h.locator(ED).getByText('The last line of the note.').click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
