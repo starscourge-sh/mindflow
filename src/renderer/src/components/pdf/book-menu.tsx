@@ -1,5 +1,4 @@
 import { labelFor } from "./pdf-labels"
-import { call } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
 import { isEpub, openPdf, pdfFocus } from "./pdf-reader"
 import type { Book } from "./book-head"
@@ -7,7 +6,7 @@ import type { RowItem } from "@/components/haligtree/row-menu"
 import { canSplit, openNewTab } from "@/lib/split"
 import { openOver } from "@/lib/over-page"
 import { binFiles } from "@/lib/media-files"
-import { showBook } from "@/lib/reading-shelf"
+import { readingActions, showBook } from "@/lib/reading-shelf"
 import { refuse, toast } from "@/components/haligtree/ui"
 import { plural } from "../../../../main/dates"
 import { quoted } from '../../../../main/clip'
@@ -31,12 +30,13 @@ function copyBookLink(one: Book): void {
     .then(() => (chime("copy"), toast("Copied a link to the book: paste it into any note")), () => refuse("Could not copy the link", "error"))
 }
 
-/** "Mark as finished": its place on its last page, so it leaves Continue reading; Undo puts it back where it was. */
+/** "Mark as finished", as the Books page marks it (reading/use-reading.ts): finished whether or not it was opened
+ *  yet; Undo puts its status and its place back. Here it once asked "Open it first" of a book never opened. */
 function markFinished(one: Book): void {
-  void call<number | null>("pdf:finished", one.src).then((was) => {
-    if (was == null) return refuse(`${quoted(titleOf(one), 41)} has no place kept yet. Open it first`)
+  void readingActions.setStatus(one.src, "finished").then((was) => {
+    if (!was) return
     chime("done")
-    toast(`Marked ${quoted(titleOf(one), 41)} as finished`, () => void call("pdf:finished", one.src, was).then(() => chime("undo")))
+    toast(`Marked ${quoted(titleOf(one), 41)} as finished`, () => void readingActions.setStatus(one.src, was.status, { page: was.page }).then(() => chime("undo")))
   })
 }
 
