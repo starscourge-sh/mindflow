@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { still } from '@/lib/motion'
 import { SONGS, type Track } from '@/lib/digest-track'
 import { Marquee } from './marquee'
@@ -51,8 +52,12 @@ export function SongButton({ track, on, disabled, onToggle }: { track: Track; on
   const words = on
     ? <><i>{song.title}</i>, {song.by}</>
     : <>Music off. Press to turn it on</>
-  return (
-    <div data-wrap-song className="group/song absolute top-[8px] right-[10px] z-[4] flex items-center justify-end gap-1" style={{ fontFamily: TYPE.serif }}
+  // At the window's top right, over the dim, not on the page's corner (the owner, 14 Dec: "move it to the window top
+  // right, not the digest top right"): in light ink, as it stands on the dark room, the strike's gap in the room's colour.
+  // In a layer of its own, so the page's turns and tilts never carry it; its clicks still reach the page's React tree.
+  return createPortal(
+    <div data-wrap-song className="group/song fixed top-3 right-4 z-[60] flex items-center justify-end gap-1 [-webkit-app-region:no-drag]"
+      style={{ fontFamily: TYPE.serif, '--wp-ink': '#f4ece0', '--wp-quiet': 'rgb(244 236 224 / 0.72)', '--wp-page': '#1b1512' } as CSSProperties}
       onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>
       {/* The name's room: shut, nothing; open, as wide as the name, up to MOST, and a longer one glides inside it. */}
       <span aria-hidden data-wrap-song-name onClick={disabled ? undefined : onToggle} className="block h-7 cursor-pointer overflow-hidden rounded-full" style={{
@@ -77,6 +82,7 @@ export function SongButton({ track, on, disabled, onToggle }: { track: Track; on
           <path d="M3 3l18 18" stroke="currentColor" pathLength={1} strokeDasharray={1} strokeDashoffset={on ? 1 : 0} style={{ opacity: on ? 0 : 1, transition: strike(on) }} />
         </svg>
       </button>
-    </div>
+    </div>,
+    document.body
   )
 }

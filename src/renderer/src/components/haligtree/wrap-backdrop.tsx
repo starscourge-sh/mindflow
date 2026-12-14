@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import Grainient from '@/components/ui/grainient-rb'
 import Silk from '@/components/ui/silk'
 import Ferrofluid from '@/components/ui/ferrofluid-rb'
-import Beams from '@/components/ui/beams-rb'
+import Iridescence from '@/components/ui/iridescence-rb'
 import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
 import { SPAN_INK } from '@/lib/share-card'
@@ -39,7 +39,7 @@ const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] 
 const BROWN: Rgb = [58, 40, 28]
 const CREAM: Rgb = [247, 236, 214]
 
-type Look = 'grain' | 'silk' | 'beams' | 'ferro' | 'waves'
+type Look = 'grain' | 'silk' | 'iris' | 'ferro' | 'waves'
 /**
  * The one background each span is lit by. No blinds, hatching or tiles any more (the 3 Dec critique: the week's blinds
  * and the magnet lines' hatching "read as a building site or a window blind", the mosaic's tiles "as a bathroom
@@ -49,7 +49,7 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
 /**
  * Each chapter's own light, so it changes only where the story does and a reader can see why (the 3 Dec critique:
  * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
- * - Who and what you read: Beams, a reading lamp.
+ * - Who and what you read: Iridescence (Beams was cut, the owner, 14 Dec: "get rid of teh beams background on digest").
  * - The journal and the days (journal, learned, well, habits, days): Silk.
  * - Your time (hours, focus, sites kept off, plans, your goals): Line Waves (a starry Galaxy sky was cut, the
  *   owner, 13 Dec: "remove the starry animated react bits background, does not fit in").
@@ -61,7 +61,7 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  */
 export const KIND_LOOK: Record<string, Look> = {
   lines: 'ferro', thought: 'ferro', idea: 'ferro', back: 'ferro', curious: 'ferro', own: 'ferro', themes: 'ferro', tag: 'ferro', words: 'ferro', pictures: 'ferro',
-  reading: 'beams', met: 'beams',
+  reading: 'iris', met: 'iris',
   journal: 'silk', known: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
   hours: 'waves', focus: 'waves', sites: 'waves', plan: 'waves', goals: 'waves'
 }
@@ -121,8 +121,9 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
             ? <Grainient colors={grainFor(tint)} speed={calm ? 0 : 1} clickSwirl={false} intro={false} />
             : look === 'silk'
               ? <Silk color={hexOf(mix(BROWN, w, 0.55))} sheenColor={hexOf(CREAM)} speed={calm ? 0 : 3} noiseIntensity={1.4} sheen={0.4} glow={0.25} clickRipple={false} intro={false} paused={calm} dpr={1} />
-                : look === 'beams'
-                    ? <Beams color={bright} speed={0.6} brightness={1.1} glow={0.4} grain={0.3} mouseInteraction={false} intro={false} dpr={1} />
+                : look === 'iris'
+                    // React Bits' own settings, in the book's colour; its pointer and click swirls off (a click on the dim closes Wrapped).
+                    ? <Iridescence color={hexOf(w)} speed={calm ? 0 : 1} mouseReact={false} clickSwirl={false} paused={calm} resolution={0.5} />
                     : look === 'waves'
                               ? <LineWaves color1={bright} color2={hexOf(w)} color3={hexOf(CREAM)} speed={0.18} lineCount={56} glow={0.45} brightness={0.8} enableMouseInteraction={false} clickRipple={false} intro={false} maxDevicePixelRatio={1} />
                               : <Ferrofluid colors={[deep, hexOf(w), bright]} speed={0.3} brightness={0.85} clickPulse={false} intro={false} dpr={1} />}
@@ -138,4 +139,4 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
 }
 
 /** React Bits' own names for the digest's backgrounds, for the label above. */
-const BACKDROP_NAME: Record<Look, string> = { grain: 'Grainient', silk: 'Silk', beams: 'Beams', ferro: 'Ferrofluid', waves: 'Line Waves' }
+const BACKDROP_NAME: Record<Look, string> = { grain: 'Grainient', silk: 'Silk', iris: 'Iridescence', ferro: 'Ferrofluid', waves: 'Line Waves' }
