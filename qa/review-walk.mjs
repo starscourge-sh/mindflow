@@ -172,8 +172,8 @@ try {
     check('Stats says the same number due today as the sidebar', dueSaid === dueCounted, `Stats ${dueSaid}, sidebar ${dueCounted}`)
     // The sentence under “Remembering” says no number a card below says (the owner, 13 Dec: “text vomit”): not what is
     // due, not what is known, not how long a card takes.
-    const said = await h.evaluate(() => document.querySelector('[data-study-said]')?.textContent ?? '')
-    check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !document.querySelector('[data-study-honest]'), said)
+    const { said, honest } = await h.evaluate(() => ({ said: document.querySelector('[data-study-said]')?.textContent ?? '', honest: !!document.querySelector('[data-study-honest]') }))
+    check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !honest, said)
 
     // ── Study now ──
     await h.locator('[data-study-now]').click()

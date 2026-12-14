@@ -160,9 +160,13 @@ try {
   for (let at = 0; at < 160 && !frames.some((one) => one.flag); at++) (frames.push(await frame()), await wait(50))
   const sat = frames.findIndex((one) => one.flag)
   const last = frames[sat]
+  // Where it rests, read a few frames on: seated, it is already there (the slide's last fraction of a pixel aside).
+  const later = []
+  for (let at = 0; at < 4; at++) (later.push(await frame()), await wait(50))
+  const rest = later[later.length - 1]?.x ?? null
   const stepped = frames.slice(1, sat + 1).some((one, i) => one.x !== null && frames[i].x !== null && one.x < frames[i].x - 2)
   check('Appearance: the "Dino run" sample sits by its flag only once it has arrived and landed, never stepping back',
-    sat > 2 && Math.abs(last.up) < 0.5 && frames[sat - 1].x === last.x && !stepped, JSON.stringify({ sat, last, before: frames.slice(Math.max(0, sat - 4), sat), stepped }))
+    sat > 2 && Math.abs(last.up) < 0.5 && rest !== null && Math.abs(last.x - rest) <= 0.5 && !stepped, JSON.stringify({ sat, last, rest, before: frames.slice(Math.max(0, sat - 4), sat), stepped }))
 
   // ── What comes back to you: goals on Home ──
   await openSettings()
