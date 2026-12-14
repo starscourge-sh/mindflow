@@ -297,6 +297,18 @@ try {
     await drawing.mouse.move(area.w * 0.55, area.h * 0.6, { steps: 8 }); await drawing.mouse.up()
     await wait(1500)
     await shot(drawing, 'drawing-window')
+    // Made small, as the owner keeps one beside their notes: its name never runs under the tools (14 Dec, "Drawing"
+    // under the tools' pill at about 400 wide): beside them when it fits, or not shown.
+    await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('drawing'))?.setSize(420, 260))
+    await wait(800)
+    const head = await drawing.evaluate(() => {
+      const name = [...document.querySelectorAll('.drawing-surface header h1')].find((one) => one.checkVisibility())
+      const tools = document.querySelector('.drawing-surface header [role="toolbar"][aria-label="Tools"]')
+      if (!tools) return { tools: false }
+      const t = tools.getBoundingClientRect(); const n = name?.getBoundingClientRect()
+      return { width: innerWidth, name: !!n, under: !!n && n.right > t.left && n.left < t.right }
+    })
+    check('a small drawing window: its name never runs under the tools', head.tools !== false && !head.under, JSON.stringify(head))
     // The window's red button, as a person closes it (the window's frame is the Mac's, not the page's).
     await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('drawing='))?.close())
     await wait(1500)

@@ -322,7 +322,9 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
         className={`flex shrink-0 items-center gap-1 overflow-x-auto px-2 @max-[36rem]:gap-0.5 [scrollbar-width:none] ${header ? 'h-11 pl-[84px] [:root[data-fullscreen]_&]:pl-2' : 'h-10 border-b'}`}
         style={header ? ({ WebkitAppRegion: 'drag' } as CSSProperties) : undefined}
       >
-        {start}
+        {/* What the bar starts with ("Drawing, in …") goes in a window too narrow to hold it beside the tools, rather than
+            running under them (the owner, 14 Dec, a small drawing window: "Drawing" under the tools' pill). */}
+        {start && <span data-canvas-start className="flex min-w-0 shrink overflow-hidden @max-[44rem]:hidden">{start}</span>}
         <span className="min-w-2 flex-1" />
 
         <span className={`${PILL} mf-segs relative`} style={NO_DRAG} role="toolbar" aria-label="Tools">
