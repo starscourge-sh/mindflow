@@ -9,7 +9,7 @@ import { askTaskLinks, splitTags, taskSaid, haligtree, type Made, type Task, typ
 import { flying } from './capture-links'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
-import { ago, dated, dayjs, dayKey, daysSince, num, startOfDay, whenInLine, plural } from '../../../main/dates'
+import { ago, dated, dayjs, dayKey, daysSince, num, spelled, startOfDay, whenInLine, plural } from '../../../main/dates'
 import { tasksSaid, type ListTask } from '../../../main/day-lines'
 import { openSort } from './sort-out'
 import { quoted } from '../../../main/clip'
@@ -721,9 +721,8 @@ export const waitsOnTask = (task: Pick<Task, 'status' | 'blockedBy' | 'blockedBy
 const threeKey = (): string => `three:${dayKey()}`
 /** How many the day's top tasks are: 1 to 5, three unless Settings says (the owner, 9 Dec: "i might want a top 5"). */
 export const topCount = (settings: { topTasks?: number } | null | undefined): number => Math.min(5, Math.max(1, Math.round(settings?.topTasks ?? 3)))
-const TOP_WORDS = ['', 'one', 'two', 'three', 'four', 'five']
-/** The day's top tasks in words: "three", "five". */
-export const topWord = (n: number): string => TOP_WORDS[n] ?? String(n)
+/** The day's top tasks in words: "three", "five" (dates.ts spelled, the one list of number words). */
+export const topWord = (n: number): string => spelled(n)
 /** Their heading: "Today's three", "Today's five"; one is "Today's one thing". */
 export const topName = (n: number): string => (n === 1 ? 'Today’s one thing' : `Today’s ${topWord(n)}`)
 /** The same inside a sentence: "One of today’s five". */

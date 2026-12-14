@@ -312,9 +312,10 @@ function RelatedCard({ card, onOpen }: { card: Related[number]; onOpen?: (type: 
         type="button"
         data-row
         onClick={(event) => (event.metaKey && !canSplit() ? openApart(card.type, card.id) : onOpen?.(card.type, card.id))}
-        className="block w-full rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] transition-transform duration-150 ease-in-out"
+        className="block w-full rounded-lg text-left outline-none active:scale-[0.98] transition-transform duration-150 ease-in-out"
       >
-        <Frame className="block h-24 overflow-hidden rounded-lg border bg-muted/50 transition-colors group-hover/card:border-foreground/20">
+        {/* Focus shows on the card's own picture, never as a ring round the button with its title under it. */}
+        <Frame className="block h-24 overflow-hidden rounded-lg border bg-muted/50 transition-colors group-hover/card:border-foreground/20 group-has-[:focus-visible]/card:border-ring group-has-[:focus-visible]/card:ring-2 group-has-[:focus-visible]/card:ring-ring/40">
           {picture ? (
             <Thumb id={card.id} className="size-full rounded-none border-0" />
           ) : (

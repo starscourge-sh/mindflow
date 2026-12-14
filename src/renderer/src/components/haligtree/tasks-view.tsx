@@ -83,7 +83,7 @@ import { FileText, Globe } from 'lucide-react'
 import { siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
-import { dated, dayjs, dayKey, num, plural, startOfDay } from '../../../../main/dates'
+import { dated, dayjs, dayKey, num, plural, spelled, startOfDay } from '../../../../main/dates'
 import { AnimatePresence, motion } from 'motion/react'
 import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
@@ -1065,9 +1065,6 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     ...leaving
   ]
 }
-
-/** Small counts said in words: "All five done". */
-const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 /** On Today's list, as every list counts it: open, not waiting on anyone, and today's or late. */
 export { onToday }
@@ -2818,7 +2815,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           // typed: words that match nothing say "Nothing matches", never "All four done" over the day's tasks.
           <Rest seed="today">
             <motion.div data-day-cleared initial={cleared ? { opacity: 0, transform: shift('translateY(8px)') } : false} animate={{ opacity: 1, transform: shift('translateY(0px)') }} transition={{ duration: 0.3, ease: EASE, delay: 0.12 }}>
-              <Empty shaped title={dayDone === 1 ? 'The one task, done' : dayDone === 2 ? 'Both done' : `All ${dayDone < WORDS.length ? WORDS[dayDone] : num(dayDone)} done`}
+              <Empty shaped title={dayDone === 1 ? 'The one task, done' : dayDone === 2 ? 'Both done' : `All ${spelled(dayDone)} done`}
                 action={dayClosed()
                   ? <Button variant="secondary" size="sm" onClick={() => (chime('open'), onOpen?.('view', 'upcoming'))}>See what is next</Button>
                   : <Button variant="secondary" size="sm" onClick={() => openCloseDay()}>Close the day</Button>}>
