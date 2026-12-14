@@ -202,6 +202,28 @@ try {
   check('and the task’s time grows by the 23 active minutes, not the 25 since', Math.round((await spentMs(task)) / MIN) === 24, `${(await spentMs(task)) / MIN} min`)
   const stats = await v('focus:task', task)
   check('the task’s focus numbers say the same', stats.minutes === 24, JSON.stringify(stats.minutes))
+
+  // The next one, on another task, the way the evening goes on (the owner, 14 Dec: the day page showed the ended
+  // session as running and missed the new one). Typed on Today's line, started from its page; then the Journal,
+  // where the first reads as ended and only the new one is running.
+  await h.getByRole('tab', { name: 'Today' }).first().click()
+  await h.locator('[data-write-here]').first().click()
+  await h.waitForTimeout(600)
+  await h.keyboard.type(`${TASK} next`, { delay: 20 })
+  await h.keyboard.press('Enter')
+  await h.waitForTimeout(900)
+  await h.keyboard.press('Escape')
+  const next = (await v('tasks')).find((one) => one.title === `${TASK} next` && one.status === 'open')?.id
+  await h.locator(`[data-task-row][data-id="${next}"] [data-title]`).first().click()
+  await h.locator('[data-task-sessions] button', { hasText: /^Start a focus session$/ }).first().click()
+  await h.locator('[data-start-focus] input[aria-label="How long"]').fill('25 min')
+  await h.locator('[data-start-focus] button[type=submit]').click()
+  await until(async () => (await v('focus:now'))?.taskId === next, 60)
+  const second = (await v('focus:now'))?.id
+  await side(/^Journal/)
+  const caught = await until(() => h.evaluate((sid) => !!document.querySelector(`[data-day-timeline] [data-line-session="${sid}"][data-running]`), second), 24)
+  const runningRows = await h.evaluate(() => [...document.querySelectorAll('[data-day-timeline] [data-running]')].map((one) => one.getAttribute('data-line-session')))
+  check('a second session on another task: the Journal shows it running, and the first as ended, not running', caught && runningRows.length === 1 && runningRows[0] === second && first !== second, JSON.stringify({ runningRows, second, first }))
   check('no errors on the page', !errors.length, errors.join(' | '))
 } finally {
   await c.close()
