@@ -211,11 +211,17 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     const reach = (): void => {
       // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
       const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
-      if (now ? lifts.get(el) === tall : !lifts.has(el)) return
       if (now) lifts.set(el, tall)
       else lifts.delete(el)
-      liftNew()
+      // The lift worked out afresh each time, not skipped because the bar was already counted: counted while its page
+      // was still out of sight, it lifted nothing, and every later check was skipped (15 Dec, the sandbox walk: no
+      // lift at any width, "New" on “Keep thought”).
+      if (liftNow() !== newLift) liftNew()
     }
+    // And as it comes into sight, which changes neither its size nor the window's (the browser tells it so at most
+    // every 100 ms, trackVisibility).
+    const seen = new IntersectionObserver(reach, { trackVisibility: true, delay: 100 } as IntersectionObserverInit)
+    seen.observe(el)
     const watch = new ResizeObserver((all) => {
       const one = all.find((entry) => entry.target === el)
       if (one) {
@@ -233,6 +239,7 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     return () => {
       window.removeEventListener('resize', reach)
       watch.disconnect()
+      seen.disconnect()
       room.style.removeProperty('--mf-dock-h')
       room.removeAttribute('data-docked')
       if (lifts.delete(el)) liftNew()

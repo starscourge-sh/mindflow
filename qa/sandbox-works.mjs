@@ -156,7 +156,11 @@ try {
     const fresh = document.querySelector('[data-new]')
     if (!keep || !fresh) return { missing: !keep ? 'keep' : 'new' }
     const a = keep.getBoundingClientRect(); const b = fresh.getBoundingClientRect()
-    return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top)], fresh: [Math.round(b.left), Math.round(b.top)] }
+    const docked = [...document.querySelectorAll('[data-docked]')].map((room) => { const bar = room.lastElementChild?.getBoundingClientRect(); return { kids: room.children.length, h: room.style.getPropertyValue('--mf-dock-h'), right: bar && Math.round(bar.right), shown: room.checkVisibility() } })
+    const float = fresh.closest('[data-new-float]:not(:root)')
+    const docks = [...document.querySelectorAll('[data-thought-dock]')].map((one) => { const r = one.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), seen: one.checkVisibility({ visibilityProperty: true }) } })
+    const floats = document.querySelectorAll('[data-new-float]:not(:root)').length
+    return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top), Math.round(a.right)], fresh: [Math.round(b.left), Math.round(b.top)], width: innerWidth, lift: float?.style.getPropertyValue('--mf-new-lift') ?? 'no float', docked, docks, floats }
   })
   check('a narrow window: “New” stands above the note’s thought bar, never on its “Keep thought”', foot.over === false, JSON.stringify(foot))
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Archive'); await wait(800); await h.keyboard.press('Enter')

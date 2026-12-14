@@ -149,8 +149,12 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
 - [x] "subject : / date :" head: "this is ugly, remove it" (#5812): the Subject and date look removed (14 Dec).
-- [ ] "i like how graceful setting down a sticker is. but why is dragging and dropping other elements e.g an image right next to a paragraph the opposite of that. its just a abprut glitchy drop" (#5811): a glide written, its test step being run.
-- [ ] Focus pill over the tab row (#5809): the row leaves a gap under the pill; its test step still failing on the test's window places.
+- [x] "i like how graceful setting down a sticker is. but why is dragging and dropping other elements e.g an image right next to a paragraph the opposite of that. its just a abprut glitchy drop" (#5811): a dropped block and the lines it lands among glide into place, as a sticker does (15 Dec).
+- [x] Focus pill over the tab row (#5809): the row leaves a gap under the pill (15 Dec).
+- [x] Drawing window made small: "Drawing" ran under the tools (#5813): left out when there is no room (15 Dec).
+- [x] "so i cant create a new page from here?" (#5814, a folder's right-click menu): “New page inside” added, the folder's own “+” (15 Dec).
+- [x] “New” stood on a note's “Keep thought” in a narrow window (frames): it rises above the bar after the window narrows (15 Dec).
+- [ ] Switching from Day to Week takes 780 to 940 ms where the test allows 600 (week-walk): slower than on 14 Dec at 19:43, and already slow before that evening's Close the week change. Not yet traced.
 - [ ] Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec).
 - [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.
 
