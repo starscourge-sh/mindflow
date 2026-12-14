@@ -179,9 +179,18 @@ try {
   await wait(200)
   await h.keyboard.press('Meta+d')
   const laid = await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader [data-ribbon="laid"]')), 4000)
-  // The rail opened if shut, on its "Pages" tab, where the thumbnails are.
-  const side = h.locator('.pdf-reader-bar button[aria-label="Sidebar"]').first()
-  if ((await side.getAttribute('data-active-state').catch(() => 'on')) === 'off') await side.click()
+  // The rail opened if shut, on its "Pages" tab, where the thumbnails are: by the bar's button, or in a window too
+  // narrow for the bar's tools, by "Pages and outline" behind its "More" (round 3, 14 Dec: the button was folded away).
+  const railOpen = () => h.evaluate(() => !!document.querySelector('.pdf-rail'))
+  if (!(await railOpen())) {
+    const side = h.locator('.pdf-reader-bar button[aria-label="Sidebar"]:visible').first()
+    if (await side.count()) await side.click()
+    else {
+      await h.locator('.pdf-reader .pdf-reader-bar button[aria-label="More"]').first().click(); await wait(300)
+      await h.locator('[data-fit-menu] [data-tool="Sidebar"]').first().click()
+    }
+    await waitFor(railOpen, 3000)
+  }
   const pagesTab = h.locator('.pdf-rail [role="tab"]', { hasText: 'Pages' })
   if ((await pagesTab.count()) && (await pagesTab.getAttribute('aria-selected')) !== 'true') await pagesTab.click()
   const thumbs = () => h.evaluate(() => {
