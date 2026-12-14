@@ -1,6 +1,6 @@
 // Books, as an everyday reader meets it, all through the screen: in by ⌘K, finds a book by typing part of its name, picks
 // it, opens it where they left off, comes back, makes a collection, puts the book in it from its right-click menu and
-// finds it there; then opens a PDF and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
+// finds it there; reads a PDF's panel (a full-width cover), opens it and marks their place with ⌘D. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -148,6 +148,20 @@ try {
   const pdf = await h.locator('[data-reading-book]').first().getAttribute('data-reading-book')
   await h.locator(`[data-reading-book="${pdf}"]`).click()
   await waitFor(() => count(`[data-reading-panel="${pdf}"]`).then((n) => n === 1))
+  await wait(500)
+  // Its panel: the cover fills the panel's width (the owner, 14 Dec: "whly doesnt it fill the width"), and the page strip
+  // is back under the buttons, thin strokes for its pages, as Files' book panel had it (the owner, 14 Dec: "why did you
+  // lose the seek"); pointed at, it names a page.
+  const room = await h.evaluate(() => {
+    const scroll = document.querySelector('[data-reading-panel] .reading-panel-scroll')
+    const cover = document.querySelector('[data-reading-panel] [data-reading-cover]')?.getBoundingClientRect()
+    if (!scroll || !cover) return null
+    const style = getComputedStyle(scroll)
+    return { inner: Math.round(scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)), cover: Math.round(cover.width), tall: Math.round(cover.height) }
+  })
+  check('the panel\'s cover fills its width, keeping its shape', !!room && room.cover >= room.inner - 1 && Math.abs(room.tall - (room.cover * 4) / 3) <= 2, JSON.stringify(room))
+  await shot('panel')
+  await h.mouse.move(10, 10)
   await h.locator('[data-reading-read]').click()
   const opened = await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader .pdf-page')), 15000)
   await wait(800)
