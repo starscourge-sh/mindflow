@@ -344,8 +344,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       })
     }
     /** The card toward `to`, the pointer at `px`, `py`; `atOnce`: put there with no glide (lifted, or Motion off). */
-    const aimCard = (toX: number, toY: number, px: number, py: number, atOnce = false): void => {
-      const next = { x: toX - px, y: toY - py }
+    const aimCard = (toX: number, toY: number, px: number, py: number, atOnce = false, pulled = { x: 0, y: 0 }): void => {
+      // A pull that grows and fades smoothly with the hand's distance (the Bin drawing the card in) is no change of course:
+      // counted as one, a hand moving fast away from the Bin set off a glide on every move and the card trailed it by
+      // up to 92px (the owner's book, 14 Dec: a page taken from beside the Bin up to a folder).
+      const next = { x: toX - pulled.x - px, y: toY - pulled.y - py }
       // A change of course is one that neither keeps its place by the hand nor its place on the page (a tab row's card
       // riding under the row while the hand moves along it): only then does it glide.
       const turned = Math.hypot(next.x - rel.x, next.y - rel.y) > 2 && Math.hypot(toX - aim.x, toY - aim.y) > 2
@@ -692,8 +695,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const into = queue?.dataset.binDrop !== undefined ? 0.92 : t * t * 0.6
       // Taken in, it goes into the open lid, just over the Bin, small: the Bin itself stays in sight under it.
       const mouth = binBox ? binBox.top + binBox.height / 2 - (queue?.dataset.binDrop !== undefined ? binBox.height * 0.9 : 0) : 0
-      if (binBox) (toX += (binBox.left + binBox.width / 2 - toX) * into), (toY += (mouth - toY) * into)
-      aimCard(toX, toY, px, py)
+      const pull = binBox ? { x: (binBox.left + binBox.width / 2 - toX) * into, y: (mouth - toY) * into } : { x: 0, y: 0 }
+      // Taken in by the Bin is a change of course, glided to; its pull as the hand nears or leaves moves with the hand.
+      const smooth = queue?.dataset.binDrop === undefined ? pull : { x: 0, y: 0 }
+      aimCard(toX + pull.x, toY + pull.y, px, py, false, smooth)
       const take = target || queue ? null : takeAt(px, py)
       if (take !== taking) {
         letTake()

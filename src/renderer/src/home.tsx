@@ -1613,7 +1613,9 @@ export function Home(): React.JSX.Element {
       const at = carried.indexOf(':')
       const [type, id] = [carried.slice(0, at), carried.slice(at + 1)]
       if (type === 'task' || !id) return void chime('nope')
-      if (to === 'pinned') void pinFromSide(type, id)
+      // Folded, Favorites opens to show it there: let go on a folded Favorites, the page went in out of sight and nothing
+      // seemed to happen (the owner's book, 14 Dec), as opening a favourite unfolds it too.
+      if (to === 'pinned') (setPinsOpen(true), void pinFromSide(type, id))
     }
     window.addEventListener('haligtree:side-drop', onDrop)
     return () => window.removeEventListener('haligtree:side-drop', onDrop)

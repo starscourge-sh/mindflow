@@ -135,14 +135,30 @@ export async function carryWalk(h, go, check) {
     await h.locator(carried).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400)
     t = await tree()
     if (held) held = { ...held, ...t.rows.find((one) => one.open === held.open) }
-    const from = t.rows.find((one) => one.open === loose.open)
-    if (!held || !from || !inView(held)) check('Everyday user: a folder in the sidebar opens onto its pages', false, JSON.stringify(t.folders))
+    // Out of the Bin's reach (it draws a card in from 200px, split-drop.tsx NEAR): the folder opened above pushed the
+    // page down beside the Bin on the owner's long sidebar, and its pull, not the folder, moved the card. Another loose
+    // page in sight is taken then; the Bin's own pull is the next step's.
+    const bin = await h.evaluate(() => { const b = document.querySelector('[data-bin-drop]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null })
+    const clear = (one) => !bin || Math.abs(bin.y - one.y) > 240
+    const from = [t.rows.find((one) => one.open === loose.open), ...t.rows.filter((one) => !one.folder && one.open)].find((one) => one && inView(one) && clear(one) && one.open !== held?.open)
+    const carried2 = from && `[data-side-tab-tree] [data-drag-open="${from.open}"]`
+    if (!held || !from || !inView(held)) check('Everyday user: a folder in the sidebar opens onto its pages', false, JSON.stringify({ folders: t.folders, from, bin }))
     else {
-      const r2 = await dragSeen(h, carried, [[0, -8], [12, held.y - from.y]], { up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/into-folder` })
+      const r2 = await dragSeen(h, carried2, [[0, -8], [12, held.y - from.y]], { up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/into-folder` })
       const hot = await lit(), say = await words()
       check(`Everyday user: held over a page inside an open folder, the folder and its rows light as one and the card says “Move into “${held.name}””`,
         hot.length === 1 && hot[0] === `folder “${held.name}” with its rows` && say === `Move into “${held.name}”` && heldClear(r2) && r2.end <= 4, `lit: ${hot.join(', ') || 'nothing'}; ${said({ ...r2, words: say })}`)
       await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+      // Taken down beside the Bin, then off quickly up the sidebar: the Bin's pull fades as the hand leaves and the card
+      // moves with the hand all the way, never trailing it. Each fading step of the pull set off a glide, and the card fell
+      // up to 92px behind a quick hand (the owner's book, 14 Dec), then caught up.
+      if (bin) {
+        const near = bin.y - 70 - (from.y + 14)
+        const r3 = await dragSeen(h, carried2, [[0, 8], [0, near], [0, near - 360]], { up: false, settle: 300 })
+        check('Everyday user: a page carried down beside the Bin and quickly away from it keeps up with the hand: off its pace by at most 14px in a frame and 30px in all (the pull alone, never a lag)',
+          r3.left && r3.frames >= 10 && r3.jump <= 14 && r3.stray <= 30, said(r3))
+        await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
+      }
     }
     // Favorites while a page is carried: a place a row tall with its words in it, the name said once, never bare words.
     // The sidebar wheeled back to its top first, and a page in the open folder carried, so Favorites is in sight.
@@ -184,21 +200,37 @@ export async function carryWalk(h, go, check) {
       const row = h.locator(folderRow(name)).first()
       if ((await row.count()) && (await row.getAttribute('aria-expanded')) === 'false') { await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click(); await h.waitForTimeout(800) }
     }
-    const inFilms = '[data-side-tab-tree] [data-folder-group][data-folder-name="Films and books"] [data-side-thing]'
-    await h.locator(folderRow('Renaissance')).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400)
-    const spots = await h.evaluate(([ren, page]) => {
+    // The sandbox's pair (Renaissance, inside History, into Films and books); on any other book, what it holds: an open
+    // folder with a page in sight (the one opened above, on the owner's), and a folder in sight that is neither inside it
+    // nor round it, one inside another first.
+    const pair = await h.evaluate(([inView]) => {
+      const seen = (one) => { const y = one.getBoundingClientRect().top; return y > inView[0] && y < inView[1] }
+      const rows = [...document.querySelectorAll('[data-side-tab-tree] [data-side-folder][data-folder-name]')].filter(seen)
+      const groups = [...document.querySelectorAll('[data-side-tab-tree] [data-folder-group][data-folder-name]')]
+      const named = (name) => groups.find((one) => one.dataset.folderName === name)
+      const intoOk = (one) => [...one.querySelectorAll('[data-side-thing]')].some(seen)
+      const into = (named('Films and books') && intoOk(named('Films and books')) && named('Films and books')) || groups.find(intoOk)
+      if (!into) return null
+      const free = rows.filter((row) => !into.contains(row) && !row.closest('[data-folder-group]')?.contains(into) && row.dataset.folderName !== into.dataset.folderName)
+      const mover = free.find((row) => row.dataset.folderName === 'Renaissance') ?? free.find((row) => row.closest('[data-folder-group]')?.parentElement?.closest('[data-folder-group]')) ?? free[0]
+      return mover ? { mover: mover.dataset.folderName, into: into.dataset.folderName } : { into: into.dataset.folderName }
+    }, [[60, 840]])
+    const mover = pair?.mover, into = pair?.into
+    const inInto = `[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-thing]`
+    if (mover) { await h.locator(folderRow(mover)).first().scrollIntoViewIfNeeded().catch(() => {}); await h.waitForTimeout(400) }
+    const spots = mover && await h.evaluate(([ren, page]) => {
       const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null
       return { ren: top(ren), page: top(page) }
-    }, [folderRow('Renaissance'), inFilms])
-    if (spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: Renaissance and a page inside the open “Films and books” are both in sight in the sidebar', false, JSON.stringify(spots))
+    }, [folderRow(mover), inInto])
+    if (!spots || spots.ren === null || spots.page === null || !inView({ y: spots.ren }) || !inView({ y: spots.page })) check('Everyday user: a folder and a page inside another open folder are both in sight in the sidebar', false, JSON.stringify({ pair, spots }))
     else {
-      await dragSeen(h, folderRow('Renaissance'), [[0, -8], [10, spots.page - spots.ren]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
+      await dragSeen(h, folderRow(mover), [[0, -8], [10, spots.page - spots.ren]], { at: { x: 100, y: 12 }, up: false, hold: 450, shot: process.env.QA_SHOTS && `${process.env.QA_SHOTS}/folder-into-folder` })
       const hot = await h.evaluate(() => [...document.querySelectorAll('[data-drop-hot], [data-queue-hot]')].map((one) => one.dataset.folderGroup ? `folder “${one.dataset.folderName}” with its rows` : one.dataset.sideTabTree ? 'all of Writing' : one.dataset.folderName ? `row “${one.dataset.folderName}”` : one.tagName))
       const say = await h.evaluate(() => [...document.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '')
       await h.mouse.up(); await h.waitForTimeout(900)
-      const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="Films and books"] [data-side-folder][data-folder-name="Renaissance"]`).count()
-      check('Everyday user: a folder inside another, carried over a page inside another open folder, lights only that folder and its rows, says “Move into “Films and books””, and let go there lands inside it',
-        hot.length === 1 && hot[0] === 'folder “Films and books” with its rows' && say === 'Move into “Films and books”' && landed > 0,
+      const landed = await h.locator(`[data-side-tab-tree] [data-folder-group][data-folder-name="${into}"] [data-side-folder][data-folder-name="${mover}"]`).count()
+      check(`Everyday user: a folder (“${mover}”), carried over a page inside another open folder, lights only that folder and its rows, says “Move into “${into}””, and let go there lands inside it`,
+        hot.length === 1 && hot[0] === `folder “${into}” with its rows` && say === `Move into “${into}”` && landed > 0,
         `lit: ${hot.join(', ') || 'nothing'}; said “${say}”; landed inside: ${landed > 0}`)
     }
   }
