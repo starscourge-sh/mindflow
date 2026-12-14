@@ -167,8 +167,8 @@ const read = () => h.evaluate(() => {
   const ai = /Hal AI\s*([\s\S]{0,400})/i.exec(text)?.[1] ?? ''
   const before = text.slice(0, text.search(/Hal AI/i))
   const aiCounts = [...ai.matchAll(/\b(\d+) (?:notes?|things?)\b/gi)].map((m) => m[1]).filter((n) => !new RegExp(`\\b${n}\\b`).test(before))
-  // The Seen page's list adds up to its count: "6 of the pictures" over 5 names and "and 1 more".
-  const seenN = Number(/(\d+) of the pictures/.exec(text)?.[1] ?? 0)
+  // The Seen page's list adds up to its count: "6 pictures of your own" over 5 names and "and 1 more".
+  const seenN = Number(/(\d+) pictures of your own/.exec(text)?.[1] ?? 0)
   const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more on the film/.exec(text)?.[1] ?? 0)
   const seenShort = seenN && document.querySelector('[data-wrap-print-names]') && seenListed !== seenN ? `${seenN} said, ${seenListed} listed` : null
   // A film label never splits a word over two lines ("ANNUNCIATIO / N", 13 Dec): each word sits on one line box.
@@ -193,7 +193,7 @@ const read = () => h.evaluate(() => {
   // A painting's credit shown whole: the painter and the year, never cut ("Thomas Moran, 1…").
   const creditCut = [...(stage?.querySelectorAll('[data-wrap-credit]') ?? [])].filter((one) => one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent.slice(0, 50))
   // Words faint on the paper, in this look: each run of words lying on the paper itself (no fill of its own under it),
-  // its ink with every parent's opacity, against the paper. Under 3 to 1 is unreadable (the dark look's grey on brown).
+  // its ink with every parent's opacity, against what lies under it. Under 3 to 1 is unreadable (the dark look's grey on brown).
   const rgba = (said) => {
     const m = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+))?\)/.exec(said) ?? /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(said)
     if (!m) return null
@@ -218,9 +218,32 @@ const read = () => h.evaluate(() => {
     const ink = rgba(getComputedStyle(el).color)
     // Words set over a painting carry a shadow to lift them off it (the intro's banner title): not on the paper.
     if (!onPaper || !ink || alpha < 0.95 || getComputedStyle(el).textShadow !== 'none') continue
+    // What lies under the words as seen, read at their middle: a fill drawn beside them rather than round them (the
+    // figures page's stamps are a perforated shape drawn under the words, "4,345" in paper ink on the week's cloth) is
+    // their ground, not the paper (the 14 Dec run read that figure against the paper at 1.01:1). A texture laid over
+    // in a blend (the stamp's grain) or a ruled gradient is seen through; a picture under them is not the paper.
+    let under = ground
+    const range = document.createRange(); range.selectNodeContents(walker.currentNode)
+    const r = range.getBoundingClientRect()
+    for (const one of document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)) {
+      if (one === paperEl) break
+      if (one === el || one.contains(el)) continue
+      const st = getComputedStyle(one)
+      if (st.mixBlendMode !== 'normal' || Number(st.opacity) < 0.5) continue
+      if (one instanceof SVGGeometryElement) {
+        const fill = st.fill === 'none' ? null : rgba(st.fill)
+        if (st.fill !== 'none') { under = fill && fill[3] * Number(st.fillOpacity) >= 0.95 ? fill : null; break }
+        continue
+      }
+      if (st.backgroundImage.includes('url(')) { under = null; break }
+      const fill = rgba(st.backgroundColor)
+      if (fill && fill[3] > 0.05) { under = fill[3] >= 0.95 ? fill : null; break }
+    }
+    // A ground the check cannot read as one colour (a see-through fill, a picture) is left to the frames.
+    if (!under) continue
     const a = ink[3]
-    const seen = [0, 1, 2].map((i) => ink[i] * a + ground[i] * (1 - a))
-    const [hi, lo] = [lum(seen), lum(ground)].sort((x, y) => y - x)
+    const seen = [0, 1, 2].map((i) => ink[i] * a + under[i] * (1 - a))
+    const [hi, lo] = [lum(seen), lum(under)].sort((x, y) => y - x)
     const ratio = (hi + 0.05) / (lo + 0.05)
     if (ratio < 3) faint.push(`"${said.slice(0, 24)}" ${ratio.toFixed(2)}:1`)
   }
