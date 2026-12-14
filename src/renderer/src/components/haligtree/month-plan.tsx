@@ -481,6 +481,8 @@ const weekAt = (index: number): Dayjs => EPOCH.add(index * 7, 'day')
 const indexOf = (day: Dayjs): number => Math.round((day.isValid() ? day : dayjs()).startOf('week').hour(12).diff(EPOCH.hour(12), 'hour') / (7 * 24))
 /** How long after a hand last moved the run (the wheel, a key, a press) a scroll still counts as the hand's. */
 const HAND = 1000
+/** The keys that scroll a box the browser's own way. */
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', ' ', 'ArrowUp', 'ArrowDown'])
 const RUN_RULES = '[data-month-run] [data-outside] [data-day-number]:not([aria-current]) { color: var(--muted-foreground); font-weight: 400 } [data-month-run] [data-outside] :is([data-plan-more], [data-plan-task]) { --foreground: var(--muted-foreground); color: var(--foreground) } [data-month-run] [data-outside] :is([data-plan-more], [data-plan-task], [data-mark-flag]) :is(svg, img) { opacity: 0.5 }'
 /** How long the wheel stays quiet before a gesture counts as over: longer than the gap between a fast wheel's notches. */
 const IDLE = 140
@@ -642,12 +644,12 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     const el = body.current
     if (!el) return
     // While the weeks move, the shield is up: the days passing under the pointer neither light up nor tip.
+    // Only a hand, or the run's own glide, moves it. The browser can move it too (a box laid out again, a place it puts
+    // back), and its top is January 1900: read as a place, that told the page above it was 1900 (the owner, 14 Dec).
+    // Such a move is undone, and names nothing: heard as a scroll, and as the scroll's end, which can come first.
+    const strayed = (now: number): boolean => !!row && placed.current && !(gliding.current || landing.current || touching.current || 'edgeHeld' in el.dataset || now - Math.max(wheeled.current, handled.current) <= HAND) && Math.abs(el.scrollTop - rest.current * row) > 0.5
     const scrolled = (event: Event): void => {
-      // Only a hand, or the run's own glide, moves it. The browser can move it too (a box laid out again, a place it
-      // puts back), and its top is January 1900: read as a place, that told the page above it was 1900 (the owner,
-      // 14 Dec). Such a move is undone, and names nothing.
-      const own = gliding.current || landing.current || touching.current || 'edgeHeld' in el.dataset || event.timeStamp - Math.max(wheeled.current, handled.current) <= HAND
-      if (row && placed.current && !own && Math.abs(el.scrollTop - rest.current * row) > 0.5) return void (el.scrollTop = rest.current * row)
+      if (strayed(event.timeStamp)) return void (el.scrollTop = rest.current * row)
       moved.current = event.timeStamp
       moving.current = true
       if (shield.current?.hidden) shield.current.hidden = false
@@ -748,6 +750,7 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     // Nor while something carried holds it at an edge (lib/edge-scroll.ts): it rests once let go of.
     const ended = (landed = false, tap = landed): void => {
       if (!row || landing.current || touching.current || 'edgeHeld' in el.dataset) return
+      if (!landed && strayed(performance.now())) return void (el.scrollTop = rest.current * row)
       if (performance.now() - wheeled.current < IDLE && !landed) {
         if (quiet.current) return
         // Read from the events' own times, never the scroll's place: read each frame, that made the page lay itself out again.
@@ -771,7 +774,8 @@ function WeekRun({ body, row, held, still, bars, lines, sign, onShown, week }: {
     }
     end.current = ended
     const scrollEnded = (): void => ended()
-    const hand = (event: Event): void => void (handled.current = event.timeStamp)
+    // A key counts only when it scrolls the run itself: the Calendar's own keys (G, g g, a day picked) move nothing here.
+    const hand = (event: Event): void => void ((!(event instanceof KeyboardEvent) || SCROLL_KEYS.has(event.key)) && (handled.current = event.timeStamp))
     el.addEventListener('scroll', scrolled, { passive: true })
     el.addEventListener('scrollend', scrollEnded)
     el.addEventListener('keydown', hand)
