@@ -87,16 +87,6 @@ export function markUnfinished(one: Shelved): void {
   })
 }
 
-/** On or off the Shelf's top row; Undo puts back what it was. */
-export function setPinned(one: Shelved, on: boolean): void {
-  const src = one.book.src
-  void readingActions.setPinned(src, on).then((was) => {
-    if (was === null) return
-    chime(on ? 'on' : 'off')
-    toast(on ? `${quoted(one.title, 41)} is pinned to your shelf` : `${quoted(one.title, 41)} is off the top of your shelf`, () => void readingActions.setPinned(src, was).then(() => chime('undo')))
-  })
-}
-
 /** On or off the Want to Read list; Undo puts back what it was. */
 export function setWant(one: Shelved, on: boolean): void {
   const was = { status: one.status, page: one.book.page }
@@ -138,9 +128,7 @@ const FOLDER_ICON = { 'aria-hidden': true, 'data-menu-icon': '', className: 'siz
  */
 export function shelfMenu(one: Shelved, collections: Collection[]): RowItem[] {
   const finished = one.status === 'finished'
-  const pinned = one.entry.pinned
   return [
-    { label: pinned ? 'Unpin from shelf' : 'Pin to shelf', hint: pinned ? undefined : 'Stands first on your Shelf', run: () => setPinned(one, !pinned) },
     !finished && { label: one.status === 'want' ? 'Take off Want to Read' : 'Want to Read', run: () => setWant(one, one.status !== 'want') },
     { label: finished ? 'Read again' : 'Mark as finished', hint: one.status === 'reading' || (one.status !== 'want' && (one.book.page ?? 0) > 0) ? 'Off Continue reading' : undefined, run: () => (finished ? markUnfinished(one) : markFinished(one)) },
     {

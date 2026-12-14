@@ -680,7 +680,6 @@ async function layReading(lay: SandboxLay[]): Promise<number> {
     else if (one.said) keeping.setStatus(one.src, one.said)
     keeping.setGenre(one.src, one.genre)
     keeping.setDetails(one.src, { year: one.year, originalTitle: one.originalTitle })
-    if (one.spine !== undefined) keeping.setSpine(one.src, one.spine ?? '')
     for (const name of one.collections) {
       const id = collections.get(name) ?? keeping.createCollection(name)
       if (!id) continue

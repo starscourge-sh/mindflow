@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef } from 'react'
-import { Check, Ellipsis, Pin, Plus } from 'lucide-react'
+import { Check, Ellipsis, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
@@ -8,7 +8,7 @@ import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu } from '../row-menu'
 import { num } from '../../../../../main/dates'
 import { PlainCover } from './book-card'
-import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setPinned, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
+import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
 
@@ -53,12 +53,6 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
         <div className="flex items-start justify-between">
           <p className="reading-kicker" data-reading-standing>{standing(one)}</p>
           <div className="-mt-1.5 -mr-1.5 flex items-center gap-0.5">
-            <Tip label={one.entry.pinned ? 'Take it off the top of your shelf' : 'Pin it to the top of your shelf'}>
-              <button type="button" aria-label={one.entry.pinned ? 'Unpin from shelf' : 'Pin to shelf'} aria-pressed={one.entry.pinned} data-reading-pin onClick={() => setPinned(one, !one.entry.pinned)}
-                className={`flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-foreground/[0.07] ${one.entry.pinned ? 'text-(--tt-brand-color-500)' : 'text-muted-foreground hover:text-foreground'}`}>
-                <Pin className="size-3.5" style={{ fill: one.entry.pinned ? 'currentColor' : 'none' }} />
-              </button>
-            </Tip>
             <Tip label="More">
               <button type="button" aria-label="More" data-reading-more onClick={openMenu}
                 className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">

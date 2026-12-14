@@ -5,7 +5,7 @@ import type { LibraryRow, ReadingEntry, ReadingShelf, ReadingStatus } from './re
 
 /**
  * What the Books page keeps about each PDF and EPUB: the person's own word on it (want to read, reading, finished),
- * its genre, year and original title, which collections it stands in, and its spine's colour. Nothing here knows
+ * its genre, year and original title, and which collections it stands in. Nothing here knows
  * about Electron, so every rule is run on a plain database in test/reading-store.test.ts.
  *
  * "Reading" is this feature's word; "book" in the rest of the app means a notebook (books.ts), so nothing here says it.
@@ -31,8 +31,6 @@ export type SandboxLay = {
   originalTitle: string | null
   /** The cover picture's bytes (a JPEG); null for a book with no cover. */
   cover: Uint8Array | null
-  /** "#rrggbb" read from the cover's pixels; null with no cover. */
-  spine: string | null
   /** Names of the collections it stands in. */
   collections: string[]
 }
@@ -52,11 +50,11 @@ export function readingStore(db: DatabaseSync) {
   const place = (src: string): { page: number; pages: number } | undefined => (hasPlace() ? (db.prepare('select page, pages from pdf_reading where src = ?').get(src) as { page: number; pages: number } | undefined) : undefined)
   const keptOf = (src: string): Kept | undefined => db.prepare('select * from reading_kept where src = ?').get(src) as Kept | undefined
   /** One field of what is kept for a book, the row made when there is none. */
-  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'year' | 'original_title' | 'spine' | 'pinned_at', value: string | number | null): void => {
+  const keep = (src: string, field: 'status' | 'status_at' | 'finished_at' | 'genre' | 'year' | 'original_title' | 'pinned_at', value: string | number | null): void => {
     db.prepare('insert or ignore into reading_kept (src) values (?)').run(src)
     db.prepare(`update reading_kept set ${field} = ? where src = ?`).run(value, src)
     // A row with nothing left in it is not kept.
-    db.prepare('delete from reading_kept where src = ? and status is null and finished_at is null and genre is null and suggested_genre is null and year is null and original_title is null and spine is null and pinned_at is null').run(src)
+    db.prepare('delete from reading_kept where src = ? and status is null and finished_at is null and genre is null and suggested_genre is null and year is null and original_title is null and pinned_at is null').run(src)
   }
   const knownGenres = (): string[] => (db.prepare('select distinct genre from reading_kept where genre is not null').all() as { genre: string }[]).map((one) => one.genre)
 
@@ -85,9 +83,6 @@ export function readingStore(db: DatabaseSync) {
           year: mine?.year ?? null,
           decade: decadeOf(mine?.year ?? null),
           originalTitle: mine?.original_title ?? null,
-          pinned: !!mine?.pinned_at,
-          spine: mine?.spine || null,
-          spineChecked: mine?.spine != null,
           collections: ids
         }
       })
@@ -138,21 +133,6 @@ export function readingStore(db: DatabaseSync) {
       if (!asSrcs(src).length) return false
       if ('year' in details) keep(src, 'year', details.year === null ? null : yearOf(details.year))
       if ('originalTitle' in details) keep(src, 'original_title', tidy(details.originalTitle, 120))
-      return true
-    },
-
-    /** Pins a book to the Shelf's top row, or takes it off. Answers whether it was pinned, which is all Undo needs: setPinned(src, was). Null for what is not a book. */
-    setPinned(src: string, on: boolean): boolean | null {
-      if (!asSrcs(src).length) return null
-      const was = !!keptOf(src)?.pinned_at
-      keep(src, 'pinned_at', on ? new Date().toISOString() : null)
-      return was
-    },
-
-    /** The spine's colour from its cover, "#rrggbb"; the empty string says the cover was looked at and there is none. */
-    setSpine(src: string, colour: string): boolean {
-      if (!asSrcs(src).length || !(colour === '' || /^#[0-9a-f]{6}$/i.test(colour))) return false
-      keep(src, 'spine', colour.toLowerCase())
       return true
     },
 

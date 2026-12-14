@@ -642,30 +642,28 @@ const QueueDemo: Demo = ({ live }) => {
   )
 }
 
-/** Books: a right click on a spine pins it, and it stands first on the shelf, its place under "Pinned". */
-const SPINES: { title: string; tone: string; high: number }[] = [
-  { title: 'Emma', tone: 'oklch(0.42 0.1 25)', high: 62 },
-  { title: 'Walden', tone: 'oklch(0.4 0.07 150)', high: 56 },
-  { title: 'Dracula', tone: 'oklch(0.32 0.06 280)', high: 66 }
+/** Books: a right click on a cover, "Want to Read" chosen, and the list beside the covers counts it. */
+const COVERS: { title: string; tone: string }[] = [
+  { title: 'Emma', tone: 'oklch(0.42 0.1 25)' },
+  { title: 'Walden', tone: 'oklch(0.4 0.07 150)' },
+  { title: 'Dracula', tone: 'oklch(0.32 0.06 280)' }
 ]
-const ShelfDemo: Demo = ({ live }) => {
-  // The menu opens on the last spine, "Pin to shelf" is chosen, and the spine moves to the front, under its heading.
-  const at = useSteps([1200, 1300, 1000, 2000], live, 3)
-  const order = at >= 2 ? [SPINES[2], SPINES[0], SPINES[1]] : SPINES
+const CoversDemo: Demo = ({ live }) => {
+  const at = useSteps([1200, 1300, 2200], live, 2)
   return (
     <Col>
-      <div className="flex items-center gap-1.5 px-1 text-meta text-muted-foreground"><span>{at >= 2 ? 'Pinned' : 'In hand'}</span></div>
-      <LayoutGroup>
-        <div className="flex items-end gap-1 px-1 pb-1">
-          {order.map((one) => (
-            <motion.div key={one.title} layout transition={spring.moderate} className="relative flex w-6 items-start justify-center rounded-[3px] pt-1.5 text-[9px] font-medium text-white/90" style={{ background: one.tone, height: one.high }}>
-              <span style={{ writingMode: 'vertical-rl' }}>{one.title}</span>
-            </motion.div>
-          ))}
-          {at === 1 && <Chip className="ml-2 self-center">Pin to shelf</Chip>}
+      <div className="flex items-start gap-3 px-1">
+        <div className="flex w-20 shrink-0 flex-col gap-1 text-meta text-muted-foreground">
+          <span className="text-foreground">All 3</span>
+          <span className={`transition-colors duration-300 ${at >= 2 ? 'text-foreground' : ''}`}>Want to Read {at >= 2 ? 1 : 0}</span>
         </div>
-      </LayoutGroup>
-      <div className="h-1.5 rounded-full bg-border" />
+        <div className="relative flex items-end gap-1.5">
+          {COVERS.map((one, n) => (
+            <div key={one.title} className={`flex h-14 w-10 items-end rounded-[3px] p-1 text-[8px] font-medium text-white/90 transition-transform duration-300 ${n === 2 && at === 1 ? '-translate-y-0.5' : ''}`} style={{ background: one.tone }}>{one.title}</div>
+          ))}
+          {at === 1 && <Chip className="absolute -right-2 top-full mt-1">Want to Read</Chip>}
+        </div>
+      </div>
     </Col>
   )
 }
@@ -2720,6 +2718,6 @@ export const DEMOS: Record<string, Demo> = {
   learnmode: LearnModeDemo, typed: MeaningDemo, practisetag: PractiseDemo, star: StarDemo, howitdecides: HowDemo, tagpriority: PriorityDemo, listcards: ListDemo, strength: StrengthDemo, fit: FitDemo, daysinarow: DaysDemo,
   rounds: RoundsDemo, lengths: LengthsDemo, writeday: WriteDayDemo, linetasks: LineTasksDemo, closeday: CloseDayDemo, frog: FrogDemo, '135': OneThreeFiveDemo, pickup: PickupDemo, countin: CountInDemo,
   drawings: DrawingsDemo, collect: CollectDemo, videotext: VideoTextDemo, pinch: PinchDemo, gempicks: GemPicksDemo, letgo: LetGoDemo, projectpicker: ProjectPickerDemo, prioritytick: PriorityTickDemo, projectboard: ProjectBoardDemo,
-  books: ShelfDemo,
+  books: CoversDemo,
   calendar: MonthDemo, maccalendar: MacCalendarDemo, digest: DigestDemo, notch: NotchDemo, news: NewsDemo, bin: BinDemo
 }

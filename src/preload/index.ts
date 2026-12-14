@@ -54,8 +54,8 @@ let listed: { rows: CaptureMeta[]; version: number } | null = null
 heard.on('collect:state', (_event, state: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-state', { detail: state })))
 // Back from System Settings (main/permissions.ts): the Permissions rows read again.
 heard.on('permissions:recheck', () => window.dispatchEvent(new Event('haligtree:permissions-recheck')))
-// Spines coloured in the background (main/reading-shelf.ts): the Books page reads its shelf again.
-heard.on('reading:spines', () => window.dispatchEvent(new Event('haligtree:reading-spines')))
+// A book read (main/reading-shelf.ts): the Books page reads its shelf again.
+heard.on('reading:read', () => window.dispatchEvent(new Event('haligtree:reading-read')))
 heard.on('collect:cue', () => window.dispatchEvent(new CustomEvent('haligtree:collect-cue')))
 heard.on('collect:stopped', (_event, stopped: unknown) => window.dispatchEvent(new CustomEvent('haligtree:collect-stopped', { detail: stopped })))
 heard.on('notes:opened-apart', (_event, id: string) => window.dispatchEvent(new CustomEvent('haligtree:opened-apart', { detail: id })))

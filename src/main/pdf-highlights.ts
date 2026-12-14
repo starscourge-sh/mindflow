@@ -204,7 +204,6 @@ export function registerPdfHighlights(): void {
     const bytes = Buffer.from(data, 'base64')
     await writeFile(join(assetsDir(), file), bytes)
     db.prepare('insert or replace into pdf_covers (src, file, author, pages) values (?, ?, ?, ?)').run(String(src), file, String(author ?? ''), Number.isInteger(pages) ? pages! : null)
-    for (const tell of whenCoverKept) tell(String(src), bytes)
     return true
   })
   // The library: every PDF kept, once each, with what its card and inspector say: title, author,
@@ -286,12 +285,9 @@ export async function libraryRows(): Promise<LibraryRow[]> {
 /** How many books there are, for the sidebar's count: the same list as `libraryRows`, without its stats and counts. */
 export const libraryCount = async (): Promise<number> => (await ask('pdfs', [bookStamp()])).length
 
-/** Told each time a PDF's first page is drawn and kept as its cover, with the picture's bytes: the Books page takes its spine's colour from it (reading-shelf.ts). */
-const whenCoverKept: ((src: string, bytes: Buffer) => void)[] = []
 const whenPlaceKept: (() => void)[] = []
 /** Told each time a book's place is kept as it is read. */
 export const onPlaceKept = (tell: () => void): void => void whenPlaceKept.push(tell)
-export const onCoverKept = (tell: (src: string, bytes: Buffer) => void): void => void whenCoverKept.push(tell)
 
 /**
  * An EPUB's cover, as a PDF's is kept: the book's own cover picture, read out of the file once (doc-imports.ts) and

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { readingStore } from '../src/main/reading-store.ts'
-import { spineColour, type LibraryRow } from '../src/main/reading-words.ts'
+import { type LibraryRow } from '../src/main/reading-words.ts'
 
 const file = (name: string): string => `haligtree://assets/${name.padEnd(64, '0')}.${name.startsWith('e') ? 'epub' : 'pdf'}`
 const row = (name: string, more: Partial<LibraryRow> = {}): LibraryRow => ({ src: file(name), name: `${name}.pdf`, title: name, author: '', pages: null, page: null, ribbon: null, readAt: null, addedAt: '2026-12-01T09:00:00.000Z', highlights: 0, gems: 0, bytes: null, finishBy: null, held: 0, ...more })
@@ -136,62 +136,5 @@ test('power user types genres, years and titles: one spelling, one chip, a decad
   assert.equal(entry(dune).genre, null)
   assert.equal(entry(dune).suggestedGenre, null)
   assert.deepEqual(shelf().genres.map((one) => one.name), ['Novel'])
-
-  // A spine's colour is kept; "" says the cover was looked at and there is none (a plain spine), not "not looked at yet".
-  assert.equal(entry(emma).spineChecked, false)
-  store.setSpine(emma, '#8B1A1A')
-  store.setSpine(walden, '')
-  assert.deepEqual([entry(emma).spine, entry(emma).spineChecked], ['#8b1a1a', true])
-  assert.deepEqual([entry(walden).spine, entry(walden).spineChecked], [null, true])
-  assert.equal(store.setSpine(emma, 'red'), false)
 })
 
-test('a spine takes the cover\'s main colour, not its paper or its frame', () => {
-  const picture = (paint: (x: number, y: number) => number[]): number[] => {
-    const out: number[] = []
-    for (let y = 0; y < 36; y++) for (let x = 0; x < 24; x++) out.push(...paint(x, y))
-    return out
-  }
-  const hex = (colour: string | null): [number, number, number] => [1, 3, 5].map((at) => parseInt(colour!.slice(at, at + 2), 16)) as [number, number, number]
-  // Cream paper with a red band across a third of it: the red.
-  const [r, g, b] = hex(spineColour(picture((_, y) => (y >= 12 && y < 24 ? [170, 30, 30, 255] : [245, 238, 220, 255]))))
-  assert.ok(r > 140 && g < 60 && b < 60, `red band expected, got ${r},${g},${b}`)
-  // Plain cream with nothing else: cream (the colour it is), not nothing.
-  const cream = hex(spineColour(picture(() => [240, 232, 210, 255])))
-  assert.ok(cream[0] > 220 && cream[2] > 180)
-  // A black frame round a blue cover is the cover's blue.
-  const blue = hex(spineColour(picture((x, y) => (x < 3 || y < 3 || x > 20 || y > 32 ? [10, 10, 10, 255] : [30, 60, 150, 255]))))
-  assert.ok(blue[2] > 120 && blue[0] < 60)
-  // No pixels, or all see-through: no colour.
-  assert.equal(spineColour([]), null)
-  assert.equal(spineColour(picture(() => [200, 20, 20, 0])), null)
-})
-
-test('everyday reader pins a book to the top of the shelf, takes it off, and Undo puts it back as it was', () => {
-  const store = readingStore(shelfDb())
-  const library = [row('emma'), row('walden'), row('dune')]
-  const [emma, walden] = library.map((one) => one.src)
-  const pinned = () => store.shelf(library).entries.filter((one) => one.pinned).map((one) => one.src)
-
-  // Nothing is pinned until they say so; a pin does not touch what they said about the book.
-  assert.deepEqual(pinned(), [])
-  store.setStatus(emma, 'want')
-  const was = store.setPinned(emma, true)
-  assert.equal(was, false)
-  assert.deepEqual(pinned(), [emma])
-  assert.equal(store.shelf(library).entries.find((one) => one.src === emma)!.status, 'want')
-
-  // Pinned twice is pinned once. Undo is setPinned(src, was): what it answered is all it needs.
-  assert.equal(store.setPinned(emma, true), true)
-  const before = store.setPinned(walden, true)
-  assert.deepEqual(pinned().sort(), [emma, walden].sort())
-  store.setPinned(walden, before as boolean)
-  assert.deepEqual(pinned(), [emma])
-
-  // Taking the status away does not take the pin with it (a book kept for its pin alone stays kept), and a file that is not a book cannot be pinned.
-  store.setStatus(emma, null)
-  assert.deepEqual(pinned(), [emma])
-  assert.equal(store.setPinned('haligtree://assets/photo.png', true), null)
-  store.setPinned(emma, false)
-  assert.deepEqual(pinned(), [])
-})

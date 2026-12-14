@@ -26,8 +26,6 @@ export const readingActions = {
   setStatus: (src: string, status: ReadingStatus | null, options?: { page?: number | null }) => call<{ status: ReadingStatus | null; page: number | null } | null>('reading:status', src, status, options),
   /** As typed; a genre already in use under other capitals is that genre. Null or empty takes it away. Answers the genre kept. */
   setGenre: (src: string, genre: string | null) => call<string | null | false>('reading:genre', src, genre),
-  /** Pins a book to the Shelf's top row, or takes it off. Answers whether it was pinned, so Undo is setPinned(src, was); null for what is not a book. */
-  setPinned: (src: string, on: boolean) => call<boolean | null>('reading:pinned', src, on),
   /** Year and original title, as typed; a field left out stays as it is. */
   setDetails: (src: string, details: { year?: number | string | null; originalTitle?: string | null }) => call<boolean>('reading:details', src, details),
   /** Puts books in a collection (one already in is not put in twice). Answers how many were added. */
@@ -55,8 +53,8 @@ export function useReadingShelf(): ReadingShelfNow {
   const [coloured, setColoured] = useState(0)
   useEffect(() => {
     const on = (): void => setColoured((n) => n + 1)
-    window.addEventListener('haligtree:reading-spines', on)
-    return () => window.removeEventListener('haligtree:reading-spines', on)
+    window.addEventListener('haligtree:reading-read', on)
+    return () => window.removeEventListener('haligtree:reading-read', on)
   }, [])
   const shelf = useLive(() => call<ReadingShelf>('reading:shelf'), EMPTY, [coloured], undefined, 'reading-shelf')
   return { ...shelf, loaded: !unloaded(shelf), ...readingActions }

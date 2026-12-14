@@ -44,12 +44,6 @@ export type ReadingEntry = LibraryRow & {
   /** The year's decade: 1850 for 1857; null with no year. */
   decade: number | null
   originalTitle: string | null
-  /** Kept on the Shelf's top row by the person. */
-  pinned: boolean
-  /** The cover's main colour as "#rrggbb", for its spine; null for a book with no cover or while its cover is not read yet (see `spineChecked`). */
-  spine: string | null
-  /** True once the cover was looked at: a null `spine` then means "no cover", a plain spine. */
-  spineChecked: boolean
   /** The ids of the collections it stands in, in the order the collections are listed. A book in a collection is not hidden elsewhere. */
   collections: string[]
 }
@@ -94,34 +88,3 @@ export function yearOf(value: unknown): number | null {
   return typeof n === 'number' && Number.isInteger(n) && n !== 0 && n >= -3000 && n <= 2100 ? n : null
 }
 
-/**
- * A cover's main colour for its spine, from its pixels (RGBA, a small picture is enough). The colour that most of
- * the picture's strength sits in: colourful pixels count for more than grey ones, and the white of a page or the
- * black of a frame count for little, so a cream cover with a red band gives the red, and a plain cream cover gives cream.
- * Null for no pixels.
- */
-export function spineColour(rgba: ArrayLike<number>): string | null {
-  const buckets = new Map<number, { weight: number; r: number; g: number; b: number }>()
-  for (let at = 0; at + 3 < rgba.length; at += 4) {
-    const [r, g, b, a] = [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
-    if (a < 128) continue
-    const high = Math.max(r, g, b)
-    const low = Math.min(r, g, b)
-    const saturation = high === 0 ? 0 : (high - low) / high
-    // Paper white and frame black are the cover's edges, not its colour.
-    const edge = low >= 235 || high <= 30
-    const weight = (edge ? 0.05 : 1) + (edge ? 0 : saturation * 3)
-    const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
-    const bucket = buckets.get(key) ?? { weight: 0, r: 0, g: 0, b: 0 }
-    bucket.weight += weight
-    bucket.r += r * weight
-    bucket.g += g * weight
-    bucket.b += b * weight
-    buckets.set(key, bucket)
-  }
-  let best: { weight: number; r: number; g: number; b: number } | null = null
-  for (const one of buckets.values()) if (!best || one.weight > best.weight) best = one
-  if (!best || best.weight === 0) return null
-  const hex = (n: number): string => Math.round(n / best!.weight).toString(16).padStart(2, '0')
-  return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`
-}

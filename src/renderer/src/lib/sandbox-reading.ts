@@ -2,13 +2,12 @@ import { zipSync } from 'fflate'
 import { call } from '@/lib/haligtree'
 import type { SandboxLay } from '../../../main/reading-store'
 import { EXCERPTS } from './sandbox-reading-text'
-import { spineOf } from './spine-of'
 
 /**
  * The sandbox's reading shelf: twelve public-domain books, each a small real file (an EPUB or a PDF holding the opening
  * pages of the book, from Project Gutenberg), with its real public-domain cover from Wikimedia Commons
  * (assets/sandbox/books, named in assets/sandbox/SOURCES.txt). They are spread over every status, several genres and
- * two collections, so the Books page shows a lived-in library. One book has no cover on purpose, to show a plain spine.
+ * two collections, so the Books page shows a lived-in library. One book has no cover on purpose, to show the plain one.
  *
  * The file holds only the book's opening pages, and its details say what the file has: a PDF its own page count from
  * the start, at the same share of the way through; an EPUB, whose pages the reader counts as it lays the book out, "Not
@@ -165,17 +164,6 @@ export function pdfOf(book: Pick<Book, 'title' | 'author'>, paragraphs: string[]
   return { bytes: Uint8Array.from(out, (one) => one.charCodeAt(0)), pages: pages.length }
 }
 
-/** The spine's colour from the cover's own bytes, as the Books page reads it from a cover on screen; null with no cover. */
-async function spineFrom(cover: Uint8Array | null): Promise<string | null> {
-  if (!cover) return null
-  const url = URL.createObjectURL(new Blob([new Uint8Array(cover)], { type: 'image/jpeg' }))
-  try {
-    return await spineOf(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
-
 /** Lays the twelve books into the sandbox: the files into the book's store, then what the person keeps about each. */
 export async function layReadingShelf(): Promise<void> {
   const files = await Promise.all(BOOKS.map(async (book) => {
@@ -196,7 +184,7 @@ export async function layReadingShelf(): Promise<void> {
       src, title: book.title, author: book.author, pages,
       page: !pages || !book.page ? null : book.page >= book.pages ? pages : pages < 2 ? null : Math.max(1, Math.min(pages - 1, Math.round((book.page / book.pages) * pages))),
       said: !book.page ? null : book.page >= book.pages ? (pages ? null : 'finished') : pages && pages >= 2 ? null : 'reading', ago: book.ago ?? null, want: book.status === 'want',
-      genre: book.genre, year: book.year, originalTitle: book.original ?? null, cover, spine: await spineFrom(cover), collections: COLLECTIONS.filter(([, slugs]) => slugs.includes(book.slug)).map(([collection]) => collection)
+      genre: book.genre, year: book.year, originalTitle: book.original ?? null, cover, collections: COLLECTIONS.filter(([, slugs]) => slugs.includes(book.slug)).map(([collection]) => collection)
     })
   }
   await call('sandbox:reading', lay)
