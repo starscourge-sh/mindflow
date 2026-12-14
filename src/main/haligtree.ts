@@ -2627,7 +2627,9 @@ export function registerHaligtree(): void {
   // A week's figures, Monday to Sunday: this week's to now, or a past one's whole.
   const weekOf = (monday = dayKey(dayjs().startOf('week'))): Week => {
     const end = dayjs(monday).add(1, 'week')
-    return digest(dayjs(monday).toISOString(), (end.isBefore(dayjs()) ? end.subtract(1, 'millisecond') : dayjs()).toISOString())
+    // The whole week to its last moment, as Stats bounds "This week" (counts.ts spanBounds): ended at now, a stamp later
+    // in the week (a clock moved) counted in Stats and not in Close the week (week walk, 14 Dec: 15 closed against 11).
+    return digest(dayjs(monday).toISOString(), end.subtract(1, 'millisecond').toISOString())
   }
   handle('digest:week', (monday?: string) => weekOf(monday))
 
