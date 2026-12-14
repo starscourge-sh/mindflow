@@ -5,7 +5,7 @@ import { taskName } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { haligtree, type Task } from '@/lib/haligtree'
 import { looksLikeAddress, hrefFor } from '@/extensions/link-tidy'
-import { isReadable, openArticle } from '@/components/pdf/pdf-reader'
+import { followLink, isReadable, openArticle } from '@/components/pdf/pdf-reader'
 import { canSplit } from '@/lib/split'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, refuse, toast } from './ui'
@@ -45,10 +45,15 @@ export const pageName = (task: Linked): string => {
   return title && !(task.title && same(taskName(task.title).text) === same(title)) ? title : siteName(task.link)
 }
 
-/** A link opened as a click asks: in the reader when it can read the page, else the browser; ⌘ a new tab, ⌥ to the side. */
+/**
+ * A link pressed opens in the browser, as a link in a note does (pdf-reader.tsx `followLink`); the reader only when asked:
+ * ⌥-click (to the side) or the menu's "Open in the reader". A plain press read X posts in the reader, which is never signed
+ * in, and kept X's sign-in page as the post (the owner, 14 Dec: "links should open in the browser unless i explicitly ask
+ * for the reader").
+ */
 const follow = (href: string, event: { metaKey: boolean; altKey: boolean }, from?: Element | null): void => {
   chime('tap')
-  openArticle(href, undefined, event.metaKey ? 'tab' : event.altKey ? 'aside' : undefined, from?.closest('[data-pane]')?.getAttribute('data-pane'))
+  followLink(href, event, from?.closest('[data-pane]')?.getAttribute('data-pane'))
 }
 
 /**
@@ -109,10 +114,10 @@ export const linkMenu = (task: Pick<Task, 'id' | 'link' | 'linkTitle' | 'linkIco
   if (!href) return []
   const pane = (): string | null | undefined => from()?.closest('[data-pane]')?.getAttribute('data-pane')
   return [
-    { label: isReadable(href) ? 'Open in the reader' : 'Open', run: () => follow(href, { metaKey: false, altKey: false }, from()) },
-    { label: 'Open in the browser', can: () => isReadable(href), run: () => (chime('tap'), void window.open(href, '_blank', 'noopener')) },
-    { label: 'Open in a new tab', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'tab', pane())) },
-    { label: 'Open to the side', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'aside', pane())) },
+    { label: 'Open', run: () => follow(href, { metaKey: false, altKey: false }, from()) },
+    { label: 'Open in the reader', can: () => isReadable(href), run: () => (chime('tap'), openArticle(href, undefined, undefined, pane())) },
+    { label: 'Open in the reader in a new tab', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'tab', pane())) },
+    { label: 'Open in the reader to the side', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'aside', pane())) },
     'separator',
     { label: 'Copy link', run: () => void navigator.clipboard.writeText(href).then(() => (chime('copy'), toast('Link copied', undefined, 'info')), () => refuse('Could not copy the link')) },
     { label: 'Paste a new link', hint: 'The link you copied, in place of this one', run: () => void navigator.clipboard.readText().then((text) => relinkTask(task, text), () => refuse('Could not read the copied link')) },
