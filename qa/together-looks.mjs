@@ -247,6 +247,24 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Text size', slide('ArrowRight', 3)); await look('text bigger')
     await setting('Text and controls size', slide('ArrowRight', 2)); await look('everything bigger')
     await setting('Theme', (row) => row.locator('[data-theme-tile="dark"]').click()); await look('dark')
+    // The sidebar's Recent in the dark look: its rows wear the ink Favorites' rows wear, and none repeats a row drawn
+    // above it (13 Dec long run: Recent much fainter than the rest, and the same notes as Writing's pages over it).
+    const recent = await h.evaluate(() => {
+      const shown = (one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && one.getBoundingClientRect().height > 0
+      const rows = [...document.querySelectorAll('[data-side-recent-row]')].filter(shown)
+      if (!rows.length) return { rows: 0 }
+      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const rgb = (color) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(',') }
+      const sample = document.createElement('span'); sample.style.color = 'var(--mf-muted-strong)'; rows[0].parentElement.append(sample)
+      const favorites = rgb(getComputedStyle(sample).color); sample.remove()
+      const quiet = rows.filter((one) => one.getAttribute('aria-current') !== 'page').map((one) => [one.textContent.trim().slice(0, 24), rgb(getComputedStyle(one).color)])
+      const above = new Set([...document.querySelectorAll('[data-side-thing]')].filter(shown).map((one) => one.getAttribute('data-side-thing')))
+      return { rows: rows.length, favorites, faint: quiet.filter(([, ink]) => ink !== favorites), twice: rows.map((one) => one.getAttribute('data-side-recent-row')).filter((id) => above.has(id)) }
+    })
+    if (recent.rows) {
+      check('dark look: Recent\'s rows are as readable as Favorites\' rows', !recent.faint.length, JSON.stringify(recent))
+      check('Recent lists no note already drawn as a row above it in the sidebar', !recent.twice.length, JSON.stringify(recent))
+    } else console.log('  (Recent is not drawn in the sidebar here: its two checks not taken)')
     await c.size(720, 900); await look('narrow window, everything on')
     await c.size(2000, 1000); await look('wide window, everything on')
     await c.size(...size)

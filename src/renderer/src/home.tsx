@@ -3457,12 +3457,16 @@ export function Home(): React.JSX.Element {
                 // Not one already pinned above it, four at most. The note open now is first if it is new here, and
                 // stays where it is if not: a row pressed never jumps out from under the pointer.
                 const open1 = inRecent && noteNow ? { id: noteNow.id, type: noteNow.type, title: noteNow.name.title, kind: known.get(noteNow.id)?.capture?.kind ?? known.get(noteNow.id)?.item?.kind ?? null, private: noteNow.name.private ? 1 : 0 } : null
-                const fresh = recents.filter((one) => !pins.some((pin) => pin.id === one.id))
+                // Not one drawn above it either: with Writing unfolded in the sidebar its loose pages are rows there, and
+                // Recent listed the same notes again under them (13 Dec long run).
+                const writingRows = !tab && !narrow && !quiet && shown.includes('articles') && articleKept && foldersOn('article')
+                const above = (one: { id: string; type: string }): boolean => pins.some((pin) => pin.id === one.id) || (writingRows && one.type === 'article' && articles.some((page) => page.id === one.id && !page.archivedAt && !keptGems[page.id]))
+                const fresh = recents.filter((one) => !above(one))
                 // Held in their places, each by its newest name: a web page read for the first time is named by its
                 // site until its article is kept, then by its title ("Roman Empire", not "en.wikipedia.org"). One no
                 // longer in the book (a page a link made, dropped for being left empty) goes: its row would open nothing.
                 const held = recentShown.current.flatMap((one) => recents.find((each) => each.id === one.id) ?? (one.id === view.focus ? [one] : []))
-                const rows = (view.focus && held.some((one) => one.id === view.focus) ? held : [...(open1 && !pins.some((pin) => pin.id === open1.id) ? [open1] : []), ...fresh.filter((one) => one.id !== open1?.id)].slice(0, 4))
+                const rows = (view.focus && held.some((one) => one.id === view.focus) ? held : [...(open1 && !above(open1) ? [open1] : []), ...fresh.filter((one) => one.id !== open1?.id)].slice(0, 4))
                 recentShown.current = rows
                 if (tab === recentGroup.id && !rows.length) return <p data-side-tab-empty className="px-2 py-1.5 text-control text-muted-foreground">Notes, books and pages you open show here.</p>
                 if (!recentDrawn || quiet || narrow || !rows.length) return null
@@ -3473,9 +3477,11 @@ export function Home(): React.JSX.Element {
                       return (
                         <button key={one.id} type="button" data-side-row data-private={one.private ? '' : undefined} title={one.private ? undefined : one.title || undefined} data-side-recent-row={one.id} aria-current={light === `recent:${one.id}` ? 'page' : undefined}
                           onClick={() => (open(one.type, one.id), (openedFrom.current = { id: one.id, where: 'recent' }))}
-                          // Past, so quieter than the places above: the muted ink (never see-through), the row's full ink when pointed at or open.
-                          className="group/recent flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-1.5 text-[color-mix(in_oklab,var(--muted-foreground)_70%,var(--background))] transition-colors duration-80 hover:text-foreground aria-[current=page]:text-foreground">
-                          <span className="flex h-[1lh] shrink-0 items-center"><OpenedIcon one={one} className="size-4 shrink-0 opacity-60 group-hover/recent:opacity-100" /></span>
+                          // The same ink as Favorites' rows over it, the row's full ink when pointed at or open: mixed toward the
+                          // background to read as "past", it all but vanished in the dark look (13 Dec long run).
+                          data-recent-ink=""
+                          className="group/recent flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-1.5 text-(--mf-muted-strong) transition-colors duration-80 hover:text-foreground aria-[current=page]:text-foreground">
+                          <span className="flex h-[1lh] shrink-0 items-center"><OpenedIcon one={one} className="size-4 shrink-0" /></span>
                           <span className="private-text min-w-0 flex-1 truncate text-left">{one.title || 'New note'}</span>
                         </button>
                       )
