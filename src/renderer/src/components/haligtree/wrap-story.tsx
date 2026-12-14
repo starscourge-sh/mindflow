@@ -433,7 +433,14 @@ const LABEL: Record<Kind, string> = {
  */
 const MOST = 17
 /** The order pages are read in. */
-const ORDER: Kind[] = ['intro', 'lines', 'thought', 'idea', 'own', 'reading', 'met', 'themes', 'tag', 'back', 'words', 'pictures', 'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about', 'hours', 'focus', 'sites', 'plan', 'curious', 'goals', 'figures', 'next', 'letter']
+// One chapter's pages together, as wrap-backdrop.tsx KIND_LOOK groups them (Kept, Read, Days, Time), so each chapter is
+// one stretch of the foot's line: mixed, the line read "Kept, Read, Kept, Days, Time, Kept, Time" (the owner, 14 Dec).
+const ORDER: Kind[] = ['intro',
+  'lines', 'thought', 'idea', 'own', 'themes', 'tag', 'back', 'curious', 'words', 'pictures',
+  'reading', 'met',
+  'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about',
+  'hours', 'focus', 'sites', 'plan', 'goals',
+  'figures', 'next', 'letter']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
 const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 

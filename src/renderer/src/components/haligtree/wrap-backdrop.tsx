@@ -5,7 +5,8 @@ import Ferrofluid from '@/components/ui/ferrofluid-rb'
 import Iridescence from '@/components/ui/iridescence-rb'
 import LineWaves from '@/components/ui/line-waves-rb'
 import { useStill } from '@/lib/motion'
-import { SPAN_INK } from '@/lib/share-card'
+import { useSurface } from '@/lib/use-alive'
+import { PAGES } from './wrap-look'
 
 /**
  * The light behind Wrapped's card, one React Bits background per span (components/ui, each copied as published, with
@@ -98,12 +99,13 @@ const grainFor = (cloth: string): string[] => {
 
 export function WrapBackdrop({ period, first, kind, last }: { period: keyof typeof LOOK_OF; /** The title page: the span's own light. */ first: boolean; /** The page at rest, for its own light. */ kind?: string; /** The last page: the span's own light comes back. */ last?: boolean }): React.JSX.Element {
   const calm = useStill()
+  const surface = useSurface()
   // With Reduce motion or Motion off, only the span's own, held still: one light that never changes under still pages.
   const look: Look = calm || first || last || !kind ? LOOK_OF[period] : KIND_LOOK[kind] ?? LOOK_OF[period]
-  // Every light is in the colour of the book the digest is bound in (the book on its last page: SPAN_INK, the week's
-  // blue, the month's red, the year's purple), never a fixed orange or a chapter's own (the owner, 3 Dec: "the color
-  // of the background animation should match the book color for that occasion or digest cadence").
-  const tint: string = SPAN_INK[period]
+  // Every light is in the page's own colours: its red (the date, the drop cap, the margin's rule) over its brown ink,
+  // lit with its cream, so the room and the paper read as one set (the owner, 14 Dec: "make the backgrounds better
+  // match the page colors"; on 3 Dec they were the book's cloth, the week's blue under cream paper and red ink).
+  const tint: string = PAGES[surface].red
   const w = rgbOf(tint)
   const deep = hexOf(mix(BROWN, w, 0.35))
   const bright = hexOf(mix(w, CREAM, 0.45))

@@ -507,6 +507,10 @@ try {
       return { inLine: bird.left >= line.left - 3 && bird.right <= line.right + 3, gap: copy ? Math.round(copy.left - bird.right) : null, inked: !!document.querySelector('[data-wrap-thread-done]') }
     })
     check(`${said}: on the last page the gull stays inside its line, clear of the copy button, the way so far inked to it`, !!gull && gull.inLine && (gull.gap === null || gull.gap >= 8) && gull.inked, JSON.stringify(gull))
+    // Each chapter is named once on the foot's line, where it begins, and the last is the one you are in (the owner,
+    // 14 Dec: "why arent chapters obvious?"; mixed pages read "Kept, Read, Kept, Days, Time, Kept, Time").
+    const chapters = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-chapter]')].map((one) => (one.hasAttribute('data-here') ? '*' : '') + one.getAttribute('data-wrap-chapter')))
+    check(`${said}: the foot's line names each chapter once, the one on show marked`, chapters.length > 0 && new Set(chapters.map((one) => one.replace('*', ''))).size === chapters.length && chapters.filter((one) => one.startsWith('*')).length === 1, JSON.stringify(chapters))
     // The close: × on the foot, framed.
     const closeJumps = paintedFrames(h, 60, 'body')
     await h.locator('[data-wrap-close]').first().click().catch(() => h.keyboard.press('Escape'))
