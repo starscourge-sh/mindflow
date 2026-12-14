@@ -494,7 +494,7 @@ have not been seen in the running app.
     **Checked 12 Dec**: not built, and nothing can be until the owner answers. The code keeps a GIF whole and moving (lib/small-picture.ts:3), so a still
     frame is not the cause. The one question: in that note, is the fault the white shapes round the figure, or that it does not move?
 
-18. "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
+18. DONE (found fixed on 14 Dec, 10 Dec h3; folders probe step a400dfd2c). "why the heck cant i right click on the side bar" (the owner, 07:47; the sidebar with Home to Goals, then Library,
     Favorites, Recent and Tags folded). Not yet found. The page rows and section headings do have their menus in the code
     (home.tsx, RowMenu on each). A first test build run (07:50) was not clear: a right-click on the sidebar's empty space
     opened a note's menu ("Open, Open in…, Keep in folder…, Move to book, Move to the Bin"), not the sidebar's own, and
@@ -597,7 +597,7 @@ have not been seen in the running app.
     pane (the note split beside a folder) and wider. The arrows and the count must each keep their own room at every
     width; sweep every top bar that has the arrows (notes, gems, words, the Inbox).
 
-26. "your button and content looks shitty with uneven spacing: this is common" (the owner, 7 Dec, 15:11, a folder's
+26. DONE (found fixed on 14 Dec, 10 Dec h2). "your button and content looks shitty with uneven spacing: this is common" (the owner, 7 Dec, 15:11, a folder's
     list, agentic-work, and a close-up of one row). The row's square kind tile (the page icon) and its words sit out of
     line: the title and its meta line are not centred on the tile, the gap from tile to words differs from row to row,
     and a person's letter (the "R" before "Claude Learning Note") pushes that row's title right of the others. "This is
@@ -887,7 +887,7 @@ have not been seen in the running app.
     or a likeness too faint, rather than four weak guesses.
     **Checked 11 Dec (helper g):** was already done (7dd562d56). Seen in the app: "Like this note" gives each likeness its reason ("Both say temptation, rid, and yield"), two rows on a short quote that shares those words, and none on a 1,300-word page with nothing close (probe check passed on 3 notes with the panel open).
 
-53. The "Page" row is hard to find and often absent (the owner, 8 Dec, 14:11: "where exactly is this page's attribute
+53. DONE (found fixed on 14 Dec, 9e1cbd5d0). The "Page" row is hard to find and often absent (the owner, 8 Dec, 14:11: "where exactly is this page's attribute
     you speak", after I said a capture's address opens from "Page" in its details). It is one row in the "Details"
     island near the foot of the side panel, and only on notes the quick capture made over a web page; gems and imports
     have none. Put where a note came from (the page, openable) beside its source line under the words, where the eye
@@ -1153,7 +1153,7 @@ have not been seen in the running app.
     (an outline folder as Obsidian draws one, open when unfolded), Drawn (Haligtree's own). A folder with its own icon
     keeps it. Open: before selling, the Mac pictures are a community copy of Apple's folder; check they may be shipped.
 
-78. "when opening a book with a bookmark, you see the [bookmark pill] fly to the bottom right from somewhere (jankily)" (the
+78. DONE (found fixed on 14 Dec, 06f6939e8). "when opening a book with a bookmark, you see the [bookmark pill] fly to the bottom right from somewhere (jankily)" (the
     owner, 8 Dec, 23:15, the PDF "bwb P8-BJB-092", page 34 of 448). The pill at the page's bottom right (a red bookmark,
     "87", ↓: jump to the bookmarked page) does not appear in place: it flies in from elsewhere as the book opens. It
     should be in its place from the first frame, or fade in there; never travel. Read 50 ms frames of a PDF opening with
@@ -1164,7 +1164,7 @@ have not been seen in the running app.
     (pdf-pages.tsx:931, commit 06f6939e8); frames read light and dark by h8. The sweep the owner's words ask for (the page pill and the up-to-top pill) was not looked at.
     Queued: read 50 ms frames of the page pill and the up-to-top pill opening a book.
 
-79. "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
+79. DONE (found fixed on 14 Dec, 10 Dec h3). "why doesnt force click continue working when row transforms into this (including on home page)" (the owner, 8 Dec).
     Files › Reading's "Continue reading", and Home's: once the row turns into the curved cover carousel, a force click on
     a cover no longer does what a force click does on the plain row (Look Up / quick look). Make force click work the same
     on every carousel cover, on both pages.
@@ -1499,7 +1499,7 @@ was repeated 2 of 2; screenshots and scripts are in qa/local.noindex/hunt/ (not 
 119. **Fixed 9 Dec by 6291bfd60**, read in the code: the popover went from w-72 to w-80 and the count column from w-14 to w-9, about 55px more for a name at 100% (12 and 17px were missing), all in rem so it holds at 150%. "Customize sidebar…" › More: "Week's p…" and "Month's …" cut (82 and 87px needed, 70 given). Likely fixed 9 Dec by
     item 82's wider popover (6291bfd60); check. (shots/bug-week-name.png)
 
-123. "col bug" (the owner, 10 Dec 23:17, screenshot kept at ~/Documents/haligtree/Studio/bug-shots/2026-12-10-col-bug.png): a note in the
+123. DONE (found fixed on 14 Dec, 10 Dec). "col bug" (the owner, 10 Dec 23:17, screenshot kept at ~/Documents/haligtree/Studio/bug-shots/2026-12-10-col-bug.png): a note in the
     dark look, "AI Apps for Mac Utilities" in the folder "app ideas", has a columns block that draws three empty dark
     cards (two stacked on the left, one on the right, a divider between) under its first paragraph, while the words that
     belong in the columns, "lksadfjadkjsadf" and "fadfasd", sit lower down in two plain columns on line 4 with no cards,
