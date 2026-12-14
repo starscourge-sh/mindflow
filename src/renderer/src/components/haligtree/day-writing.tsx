@@ -12,7 +12,7 @@ import { scapeStop } from '@/lib/sound'
 import { EASING, still, useStill } from '@/lib/motion'
 import { useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { read as aimOf } from '@/components/count/word-aim'
-import { Rolling } from './ui'
+import { Kbd, Rolling } from './ui'
 import { clock, num } from '../../../../main/dates'
 import { useEditorDom } from '@/lib/editor-dom'
 import { BlurEdge } from './blur-edge'
@@ -486,14 +486,15 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
               <span data-writer-aim className="w-10"><ProgressBar edge value={share} label={`${num(words)} of ${num(aim.words)} words`} thick={4} silent fill={share >= 0.9 ? 'var(--primary)' : 'color-mix(in oklab, var(--foreground) 40%, transparent)'} /></span>
             )}
           </span>,
-          minutes > 0 && <span key="minutes"><Rolling text={num(minutes)} /> {minutes === 1 ? 'minute' : 'minutes'}</span>,
+          // Said as the Quiet room's bar says it (writing-room.tsx RoomFoot): the two ways of writing alone read alike.
+          minutes > 0 && <span key="minutes">writing for <Rolling text={num(minutes)} /> {minutes === 1 ? 'minute' : 'minutes'}</span>,
           today && <span key="time" data-writer-time>{clock(Date.now())}</span>,
           // Its two controls only once writing mode has begun (the page faded): before that there is nothing for them to do.
           // A sound chosen stays reachable whenever the line shows, so whatever is playing can always be turned off here.
           today && (writingNow || (settings?.writingSound ?? 'off') !== 'off') && <WritingSound key="sound" className="pointer-events-auto -mx-1.5" />,
           // Quietly here: the rest of the page stays gone till Esc, not just till a pause.
           // How to leave, said once writing mode has begun: nothing else ends it.
-          writingNow && <span key="leave" data-writing-leave>Esc to leave</span>
+          writingNow && <span key="leave" data-writing-leave className="inline-flex items-center gap-1.5"><Kbd>Esc</Kbd> to leave</span>
         ].filter(Boolean).flatMap((one, i) => (i ? [<span key={`dot-${i}`} aria-hidden>·</span>, one] : [one]))}
       </span>
     </div>,
