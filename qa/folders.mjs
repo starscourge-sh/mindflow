@@ -55,6 +55,30 @@ try {
   check('no "Not in a folder" or "All folders…" row in the sidebar', await h.evaluate(() => ![...document.querySelectorAll('aside [data-side-row]')].some((one) => /Not in a folder|All folders/.test(one.textContent ?? ''))))
   check('every sidebar name is one line, cut with an ellipsis', await h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-row]')].every((one) => one.getBoundingClientRect().height <= 40)))
 
+  // The owner, 7 Dec: "why the heck cant i right click on the side bar". A right-click on the sidebar's empty space,
+  // under its last row, gives the sidebar's own menu in this look too (not only the writing-focused one).
+  const space = await h.evaluate(() => {
+    const list = document.querySelector('aside [data-menu-room][data-row-drop="sidebar"]')
+    if (!list) return { why: 'no sidebar list' }
+    const box = list.getBoundingClientRect()
+    const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
+    const below = Math.max(box.top, ...rows.map((one) => one.bottom))
+    if (box.bottom - below < 24) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    const x = box.left + box.width / 2
+    const y = below + (box.bottom - below) / 2
+    const hit = document.elementFromPoint(x, y)
+    return hit?.closest('[data-side-row], [data-side-section]') ? { why: 'the empty space is under a row' } : { x, y }
+  })
+  if (space.x === undefined) check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', false, space.why)
+  else {
+    await h.mouse.click(space.x, space.y, { button: 'right' })
+    await wait(300)
+    const offered = await h.locator('[data-slot="context-menu-content"]').first().textContent().catch(() => '')
+    check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New page/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
+    await h.keyboard.press('Escape')
+    await wait(250)
+  }
+
   // Make one from Writing's right-click, named in place under Writing.
   await menu(writingRow(), 'New folder')
   await wait(500)
