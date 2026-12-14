@@ -170,7 +170,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
     { label: folder ? 'Link another folder…' : 'Link a folder…', items: allFolders.filter((one) => !one.archived && one.id !== folder?.id).map((one): RowItem => ({ label: pathSaid(allFolders, one.id), run: () => linkFolder(project, one) })) },
     !!folder && { label: `Unlink ${folder.name}`, hint: 'Its notes stay in the folder', run: () => linkFolder(project, null) }
   ]
-  const menu = (): RowItem[] => [...projectMenu(project, all, { onOpen: () => undefined, onRename: () => setNaming(true), onIcon: () => setPicking(true) }), 'separator', ...folderItems()]
+  const menu = (): RowItem[] => [...projectMenu([project], all, { onOpen: () => undefined, onRename: () => setNaming(true), onIcon: () => setPicking(true) }), 'separator', ...folderItems()]
   // What it holds, said as Things says it under a project's name: open now, and done since Monday.
   const monday = new Date()
   monday.setHours(0, 0, 0, 0)
@@ -296,7 +296,7 @@ function SubProjects({ id, onOpen }: { id: string; onOpen: (id: string) => void 
               className="min-w-0 flex-1 rounded-[4px] bg-background px-1 text-control text-foreground outline-none ring-2 ring-ring/45" />
           </div>
         ) : (
-          <RowMenu key={one.id} items={() => projectMenu(one, all, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), onIcon: () => onOpen(one.id) })}>
+          <RowMenu key={one.id} items={() => projectMenu([one], all, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), onIcon: () => onOpen(one.id) })}>
             <button type="button" data-sub-project={one.id} data-project-drop={one.id} data-folder-name={one.name} onClick={() => (chime('page'), onOpen(one.id))}
               className="group/sub flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left transition-colors duration-80 hover:bg-accent/60 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)]">
               <ProjectMark project={one} className="size-4" />

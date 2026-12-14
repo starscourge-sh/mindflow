@@ -195,14 +195,20 @@ if (typeof window !== 'undefined' && window.api) {
   window.api.captures?.onChange?.(() => void refreshKept(), [])
 }
 
-/** "Keep in Files", on or off: on, the file stays in Files when no note holds it; off, it is an attachment again. */
-export async function keepInFiles(src: string, on: boolean): Promise<void> {
-  await call('media:keep', src, on)
-  if (on) kept.add(src)
-  else kept.delete(src)
+/**
+ * "Keep in Files", on or off, for one file or every one picked: on, a file stays in Files when no note holds it; off,
+ * it is an attachment again. Several are said once, with one Undo for them all.
+ */
+export async function keepInFiles(src: string | string[], on: boolean): Promise<void> {
+  const srcs = typeof src === 'string' ? [src] : src
+  if (!srcs.length) return
+  const set = (to: boolean): Promise<void> => Promise.all(srcs.map((one) => call('media:keep', one, to))).then(() => srcs.forEach((one) => (to ? kept.add(one) : kept.delete(one))))
+  await set(on)
   chime(on ? 'on' : 'off')
-  toast(on ? 'Kept in Files. It stays there without a note' : 'Not kept. Once no note holds it, it waits in Files › Unlinked',
-    () => void call('media:keep', src, !on).then(() => (on ? kept.delete(src) : kept.add(src), chime('undo'))))
+  const n = srcs.length
+  toast(on ? (n === 1 ? 'Kept in Files. It stays there without a note' : `Kept ${num(n)} in Files. They stay there without a note`)
+    : n === 1 ? 'Not kept. Once no note holds it, it waits in Files › Unlinked' : `${num(n)} not kept. Once no note holds them, they wait in Files › Unlinked`,
+  () => void set(!on).then(() => chime('undo')))
 }
 
 let nextUnlinked = false

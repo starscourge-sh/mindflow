@@ -19,6 +19,7 @@ import { Count, Tip, quietly, refuse, toast, typing } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
+import { actsOn } from '@/lib/one-or-many'
 import { haligtree, splitTags, useLive } from '@/lib/haligtree'
 import { EntryRow, type Entry } from './note-list'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
@@ -267,8 +268,28 @@ export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOp
   )
 }
 
-/** One folder's lines in a menu, the same in the sidebar and on the All folders page. */
-export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open'): RowItem[] {
+/** Folders deleted together, what each held moving up a level, said once with one Undo for all (the folder menu's own delete). */
+const removeFolders = (ids: string[], all: Folder[], after?: () => void): void => {
+  if (!ids.length) return
+  after?.()
+  void Promise.all(ids.map((id) => folders.remove(id))).then((done) => {
+    const was = done.filter((one): one is NonNullable<typeof one> => !!one)
+    if (!was.length) return
+    chime('separate')
+    const one = all.find((f) => f.id === ids[0])
+    toast(was.length === 1 ? `Deleted “${one?.name ?? 'the folder'}”: what it held stays` : `Deleted ${num(was.length)} folders: what they held stays`, () => void Promise.all(was.map((row) => folders.restore(row))).then(() => chime('undo')))
+  })
+}
+
+/**
+ * A folder's lines in a menu, the same in the sidebar and on the All folders page, for one folder or for every one picked
+ * with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the inconsistency").
+ * A line about one folder (opening it, naming it, moving it, working from it) is left out for several here.
+ */
+export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void): RowItem[] {
+  const folder = these[0]
+  const alone = these.length === 1
+  const n = num(these.length)
   const level = pathOf(all, folder.id).length
   const tied = cals.filter((one) => one.folder === folder.id)
   // A calendar's event notes kept here, and its events on this folder's page: the calendar's own menu ties it too.
@@ -277,30 +298,31 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
   return [
     // Its colour first, a row of swatches at the menu's top, as Arc's group menu has them (the user, 24 Nov): one press,
     // the one in use pressed again takes it off.
-    { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: folder.color === color, run: () => {
-      const was = folder.color ?? null
-      const next = folder.color === color ? null : color
+    { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: these.every((one) => one.color === color), run: () => {
+      const was = these.map((one) => [one.id, one.color ?? null] as const)
+      const next = these.every((one) => one.color === color) ? null : color
       chime('tap')
-      void folders.set(folder.id, { color: next }).then(() => quietly(() => void folders.set(folder.id, { color: was })))
+      void Promise.all(these.map((one) => folders.set(one.id, { color: next }))).then(() => quietly(() => void Promise.all(was.map(([id, color]) => folders.set(id, { color })))))
     } })) },
     // Then in islands by what the person is doing (item 183), as a note's menu has them: opening it, arranging it,
     // working from it; deleting it last, alone.
-    { island: 'Open', rows: [
+    alone && { island: 'Open', rows: [
       { label: openLabel, run: onOpen },
       ...openItems('folder', `folders:${folder.id}`),
       copyLinkItem(`folder:${folder.id}`, folder.name)
     ] },
     { island: 'Arrange', rows: [
-      { label: 'Rename…', run: onRename },
-      onIcon && { label: 'Change icon…', run: onIcon },
+      alone && { label: 'Rename…', run: onRename },
+      alone && onIcon && { label: 'Change icon…', run: onIcon },
       // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
-      { label: 'Move to…', run: () => askFolderFor(folder) },
-      folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
-      level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
+      alone && { label: 'Move to…', run: () => askFolderFor(folder) },
+      alone && folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
+      alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
-      { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
+      alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
+        : { label: `Archive ${n} folders`, hint: 'With all they hold, only in Archive', run: () => (after?.(), void archiveFolders(these.map((one) => one.id), '')) }
     ] },
-    { island: 'Work from it', rows: [
+    alone && { island: 'Work from it', rows: [
       // A page in Writing with the folder's gems and highlights beside it; the folder stays a folder.
       { label: 'Write from this folder', run: () => void writeFrom(folder) },
       // The project that works from this folder, as the folder's own page offers it (lib/projects.ts folderProjectItem).
@@ -313,8 +335,9 @@ export function folderMenu(folder: Folder, all: Folder[], onOpen: () => void, on
         run: () => cal.folder === folder.id ? tie(cal, null, `Notes for ${cal.name}'s events stay in the Inbox`) : tie(cal, folder.id, `A note for an event on ${cal.name} now goes to ${folder.name}, and ${folder.name} shows its events`)
       })) }
     ] },
-    { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void folders.remove(folder.id).then((was) => was && (chime('separate'), toast(`Deleted ${folder.name}: what it held stays`, () => void folders.restore(was)))) },
-    folder.edited ? { heading: age(folder.edited) === 'now' ? 'Edited just now' : `Edited ${age(folder.edited)} ago` } : null
+    alone ? { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void folders.remove(folder.id).then((was) => was && (chime('separate'), toast(`Deleted ${folder.name}: what it held stays`, () => void folders.restore(was)))) }
+      : { label: `Delete ${n} folders, keep what’s in them`, hint: 'What they hold moves up a level', danger: true, run: () => removeFolders(these.map((one) => one.id), all, after) },
+    alone && folder.edited ? { heading: age(folder.edited) === 'now' ? 'Edited just now' : `Edited ${age(folder.edited)} ago` } : null
   ]
 }
 
@@ -390,15 +413,15 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, inner = false, picked = false, onPick, many, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, inner = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
   /** In the sidebar's notes tree, a press on the row folds it open or shut, as a file tree's does, and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. */
   foldsOnClick?: boolean
   /** On a page, a folder unfolded under another: its fold sits with its "…" and "+", clear of the tree's lines. */
   inner?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
   picked?: boolean; onPick?: (event: React.MouseEvent) => boolean
-  /** Right-clicked while picked with others: the menu for all of them. */
-  many?: () => RowItem[]
+  /** What its menu acts on: it, or every folder picked with it (lib/one-or-many.ts `actsOn`); `after` lets the picks go. */
+  acts?: Folder[]; after?: () => void
   /** Another kind of thing in a tree drawn the same way: a project (side-projects.tsx). */
   kind?: TreeKind }): React.JSX.Element {
   const [picking, setPicking] = useState(false)
@@ -430,7 +453,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     chime('tap')
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
-  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(folder, all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open'))
+  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(acts ?? [folder], all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open', after))
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
@@ -445,7 +468,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     <Popover open={picking} onOpenChange={setPicking}>
       <PopoverAnchor asChild>
         <div>
-    <RowMenu items={many ?? menu}>
+    <RowMenu items={menu}>
       <div className="group/fold relative flex flex-col" style={{ '--tools': toolsRoom } as React.CSSProperties}
         onPointerEnter={() => kind?.spring && document.documentElement.dataset.dragging !== undefined && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
@@ -569,7 +592,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
         // Unfolded, what it holds glides from under it into its own page (fold-glide.ts); folded, it simply opens.
         onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
-        inner={!top} picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} many={top ? many(one.id) : undefined} />,
+        inner={!top} picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
       // the folder's tile and each twig runs on to its row's tile, meeting its middle. Its own presses (lib/own-press.ts):
@@ -600,22 +623,7 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit }: { paren
     last.current = id
     return true
   }
-  // Deleted together, what each held moving up a level, said once with one Undo for all (the folder menu's own delete).
-  const removeAll = (ids: string[]): void => {
-    if (!ids.length) return
-    setPicked([])
-    void Promise.all(ids.map((id) => folders.remove(id))).then((done) => {
-      const was = done.filter((one): one is NonNullable<typeof one> => !!one)
-      if (!was.length) return
-      chime('separate')
-      const one = live.find((f) => f.id === ids[0])
-      toast(was.length === 1 ? `Deleted “${one?.name ?? 'the folder'}”: what it held stays` : `Deleted ${num(was.length)} folders: what they held stays`, () => void Promise.all(was.map((row) => folders.restore(row))).then(() => chime('undo')))
-    })
-  }
-  const many = (id: string): (() => RowItem[]) | undefined => (picked.length > 1 && picked.includes(id) ? () => [
-    { label: `Delete ${num(picked.length)} folders, keep what’s in them`, hint: 'What they hold moves up a level', danger: true, run: () => removeAll(picked) },
-    { label: `Archive ${num(picked.length)} folders`, hint: 'With all they hold, only in Archive', run: () => { const ids = picked; setPicked([]); void archiveFolders(ids, '') } }
-  ] : undefined)
+  const removeAll = (ids: string[]): void => removeFolders(ids, live, () => setPicked([]))
   // Keys on the rows, as on every list: ⌘A picks them all, ⌫ deletes what is picked (or the row with the keys), Esc lets go.
   const keys = (event: React.KeyboardEvent): void => {
     if (typing()) return

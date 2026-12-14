@@ -215,6 +215,25 @@ try {
     const one = await menuRows()
     check('Pictures: a picture\'s right-click menu, its own actions first', one.length > 3 && /^(Open note|Look at it)/.test(one[0] ?? ''), one.join(' | '))
     await h.keyboard.press('Escape'); await wait(300)
+    // An everyday user ⌘-clicks two pictures and right-clicks the first again: the same menu as the one picture's (the
+    // owner, 12 Dec: "why the inconsistency"), the lines that act on both in the same order, said with the count; only
+    // the one picture's own lines (open it, copy it) are left out.
+    {
+      const second = h.locator('[data-media-grid] [data-media][data-src]').nth(1)
+      for (const tile of [first, second]) await tile.click({ modifiers: ['Meta'] })
+      await wait(400)
+      await first.click({ button: 'right' })
+      await wait(400)
+      const both = await menuRows()
+      await h.keyboard.press('Escape'); await wait(300)
+      await h.keyboard.press('Escape'); await wait(400)
+      // Each row by the shared line it is, counted or not; the Bin left out (a picture a note holds has none, alone).
+      const shared = [[/^Put (2 )?in a note…/, 'put'], [/^Keep (2 )?in Files/, 'keep'], [/^Select all/, 'select all']]
+      const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
+      const counted = both.some((row) => /^Put 2 in a note…/.test(row)) && both.some((row) => /^Keep 2 in Files/.test(row))
+      check('Pictures: two picked and right-clicked, the same shared lines as one picture\'s, in the same order, with the count',
+        counted && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one, both }))
+    }
     await h.mouse.move(5, 400)
     await h.keyboard.press('Meta+a'); await wait(400)
     check(`Pictures: ⌘A picks all ${by.picture}, said on the line`, new RegExp(`^${by.picture} selected`).test((await countSaid()).replace(/,/g, '')), await countSaid())

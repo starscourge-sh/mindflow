@@ -35,6 +35,7 @@ import { openedHere } from '@/lib/media-opened'
 import { ListSearch, tileClass } from './note-list'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { RowMenu, type RowItem } from './row-menu'
+import { actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
 import { num, whenInLine } from '../../../../main/dates'
 import type { Media, MediaKind, MediaUse } from '../../../../main/media'
 import { quoted } from '../../../../main/clip'
@@ -262,11 +263,18 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const [cursor, setCursor] = useListKeys(shown.length, { across, upDown: spans ? (at, by) => stepLine(spans, at, by) : undefined, enabled: !piles && !putting, onOpen: (at) => shown[at] && (table ? openAsFile(shown[at]) : open(shown[at])), onExtend: (from, to) => shown[to] && picking.extend(shown[from] && keyOf(shown[from]), keyOf(shown[to])) })
   useSelectAll(() => order, chosen, setChosen, { enabled: !piles && !putting, here, onDelete: toBin, current: () => (shown[cursor] ? keyOf(shown[cursor]) : null), titleOf: (key) => { const one = all.find((each) => keyOf(each) === key); return one ? bare(one.name || one.title) : undefined } })
   const clear = (): void => setChosen([])
-  // Esc lets the picked ones go, before it does anything else.
+  // Esc lets the picked ones go, before it does anything else. X picks the tile the keys are on, or lets it go, as on
+  // every list (the menu's "Select" says so).
   const pickedNow = useRef(0)
   pickedNow.current = chosen.length
+  const keyed = useRef<string | null>(null)
+  keyed.current = !piles && !putting && shown[cursor] ? keyOf(shown[cursor]) : null
+  const toggleNow = useRef(picking.toggle)
+  toggleNow.current = picking.toggle
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'x' && keyed.current && !event.metaKey && !event.ctrlKey && !event.altKey && here() && !typing() && !menuOpen() && !event.defaultPrevented)
+        return void (event.preventDefault(), toggleNow.current(keyed.current))
       if (event.key !== 'Escape' || !pickedNow.current || !here() || typing() || menuOpen() || event.defaultPrevented) return
       event.preventDefault()
       event.stopPropagation()
@@ -309,18 +317,24 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
 
   // "Put in a note…": the picker over the page, for one file or everything picked. While it is up, the page's keys are its own.
   const pickedFiles = shown.filter((one) => chosen.includes(keyOf(one)))
-  /** The right-click on a tile: for what is picked when it is among them, else for it alone. */
+  /**
+   * The right-click on a tile: one builder for one file and for several picked (the owner, 12 Dec: "why the
+   * inconsistency"), handed every picked file when the one right-clicked is among two or more picked, else it alone
+   * (lib/one-or-many.ts `actsOn`), so the lines, their words and their order agree, said with the count for several.
+   */
   const menuFor = (one: Media): RowItem[] => {
-    const several = chosen.includes(keyOf(one)) && chosen.length > 1
-    if (!several) return mediaMenu(one, () => open(one), () => setPutting([one]), () => toBin([keyOf(one)]), table ? () => openAsFile(one) : undefined, sight.labels[one.src] ? () => showLike(one) : undefined)
-    const free = pickedFiles.filter((each) => !each.uses.length).length
-    return [
-      { label: `Put ${num(chosen.length)} in a note…`, run: () => setPutting(pickedFiles) },
-      'separator',
-      free > 0 && { label: `Move ${num(free)} to the Bin`, keys: '⌫', danger: true, run: () => toBin(chosen) },
-      'separator',
-      { label: 'Clear the selection', about: 'list', keys: 'esc', run: clear }
-    ]
+    const keys = actsOn(keyOf(one), chosen)
+    const these = keys.length > 1 ? pickedFiles.filter((each) => keys.includes(keyOf(each))) : [one]
+    const listed = order.includes(keyOf(one))
+    return mediaMenu(these, {
+      open: () => open(one),
+      put: () => setPutting(these),
+      bin: () => toBin(keys),
+      asFile: table ? () => openAsFile(one) : undefined,
+      moreLike: sight.labels[one.src] ? () => showLike(one) : undefined,
+      // Only on a tile of the page's own list ("Recent pictures" stands outside it).
+      pick: listed ? { picked: chosen.includes(keyOf(one)), all: order.length > 0 && chosen.length === order.length, toggle: () => picking.toggle(keyOf(one)), selectAll: () => (chime('tick'), setChosen(order)), clear: () => (chime('off'), clear()) } : undefined
+    })
   }
   // Clicked as Finder has it: ⌘ and ⇧ pick; plain opens.
   const clickTile = (one: Media, event: React.MouseEvent): void => {
@@ -536,34 +550,56 @@ function openUse(use: MediaUse, src: string, onOpen: (type: string, id: string) 
 const isUnlinked = (one: Media): boolean => !one.deck && !one.uses.length && one.how === 'attachment'
 
 
-/** A picture's or a file's right-click menu, on its tile and in the "Recent pictures" row. */
-export function mediaMenu(one: Media, onOpen: () => void, onPut: () => void, onBin: () => void, /** In Table, where ↵ opens the file itself and its note is the second way. */ asFile?: () => void, /** Files only, once the Mac has looked at it: the pictures most like it. */ moreLike?: () => void): RowItem[] {
+/**
+ * A picture's or a file's right-click menu, on its tile and in the "Recent pictures" row: for one file, or for every
+ * one picked (`these`), the same lines in the same order, said with the count for several. A line about one file
+ * (opening it, copying it, its words) is left out for several here, never by each place that asks.
+ */
+export function mediaMenu(these: Media[], { open: onOpen, put: onPut, bin: onBin, asFile, moreLike, pick }: {
+  open: () => void
+  put: () => void
+  bin: () => void
+  /** In Table, where ↵ opens the file itself and its note is the second way. */
+  asFile?: () => void
+  /** Files only, once the Mac has looked at it: the pictures most like it. */
+  moreLike?: () => void
+  /** Picking in the page's list: Select, Select all, Clear the selection. */
+  pick?: Selecting
+}): RowItem[] {
+  const one = these[0]
+  const n = these.length
+  const alone = n === 1
   const picture = one.kind === 'picture' || one.kind === 'gif'
   const used = one.uses.length > 0
   const fileWord = picture ? 'Look at it' : one.kind === 'document' ? 'Preview it' : 'Play it'
   // A video or a document opens in its own app too, as Finder's double-click would.
   const ownApp = (one.kind === 'video' || one.kind === 'document') && !one.gone
+  // On, it stays in Files when no note holds it; off, the last note to let it go leaves it under Unlinked.
+  const keepable = these.filter((each) => !each.gone)
+  const allKept = keepable.length > 0 && keepable.every((each) => each.how === 'library')
+  // What a note holds stays with that note: only a file used nowhere goes.
+  const free = these.filter((each) => !each.uses.length).length
   return [
-    asFile && { label: fileWord, keys: '↵', run: asFile },
-    asFile && used && { label: 'Open note', run: onOpen },
-    !asFile && (used
+    alone && asFile && { label: fileWord, keys: '↵', run: asFile },
+    alone && asFile && used && { label: 'Open note', run: onOpen },
+    alone && !asFile && (used
       ? { label: 'Open note', keys: '↵', run: onOpen }
       : { label: fileWord, keys: '↵', run: onOpen }),
-    used && canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => (openAside(one.type, one.id), headingIn(one.type, one.id, one.src)) },
-    one.uses.length > 1 && { label: 'Used in', items: one.uses.map((use) => ({ label: use.title || 'New note', icon: <FileText className="size-3.5" />, run: () => (window.api.openInHome(use.type, use.id), headingIn(use.type, use.id, one.src)) })) },
-    { label: 'Put in a note…', run: onPut },
+    alone && used && canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => (openAside(one.type, one.id), headingIn(one.type, one.id, one.src)) },
+    alone && one.uses.length > 1 && { label: 'Used in', items: one.uses.map((use) => ({ label: use.title || 'New note', icon: <FileText className="size-3.5" />, run: () => (window.api.openInHome(use.type, use.id), headingIn(use.type, use.id, one.src)) })) },
+    { label: alone ? 'Put in a note…' : `Put ${num(n)} in a note…`, run: onPut },
     'separator',
-    { label: 'Copy link', hint: 'Paste it into any note to show it there too', run: () => void copyMedia(one) },
-    picture && { label: 'Copy image', run: () => void window.api.copyImage(one.src).then((done) => (done ? (chime('copy'), toast('Copied the picture')) : refuse('Could not copy it', 'error'))) },
+    alone && { label: 'Copy link', hint: 'Paste it into any note to show it there too', run: () => void copyMedia(one) },
+    alone && picture && { label: 'Copy image', run: () => void window.api.copyImage(one.src).then((done) => (done ? (chime('copy'), toast('Copied the picture')) : refuse('Could not copy it', 'error'))) },
     // Its words' lines under one, as on a picture in a note.
-    picture && pictureLines(one.src).length > 0 && { label: 'Text in it', items: pictureLines(one.src) },
-    picture && moreLike && { label: 'More like this', hint: 'The pictures that look most like it', run: moreLike },
-    ownApp && { label: 'Open in its app', run: () => void window.api.openFile(one.src, one.name).then((done) => (done ? chime('open') : refuse('No app on this Mac opens it'))) },
+    alone && picture && pictureLines(one.src).length > 0 && { label: 'Text in it', items: pictureLines(one.src) },
+    alone && picture && moreLike && { label: 'More like this', hint: 'The pictures that look most like it', run: moreLike },
+    alone && ownApp && { label: 'Open in its app', run: () => void window.api.openFile(one.src, one.name).then((done) => (done ? chime('open') : refuse('No app on this Mac opens it'))) },
     'separator',
-    // On, it stays in Files when no note holds it; off, the last note to let it go leaves it under Unlinked.
-    !one.gone && { label: 'Keep in Files', hint: one.how === 'library' ? 'On: stays here without a note' : 'Off: waits under Unlinked without a note', trail: one.how === 'library' ? <Check className="size-3.5" /> : undefined, run: () => void keepInFiles(one.src, one.how !== 'library') },
-    // What a note holds stays with that note: only a file used nowhere goes.
-    !used && { label: 'Move to the Bin', keys: '⌫', danger: true, run: onBin }
+    keepable.length > 0 && { label: keepable.length === 1 ? 'Keep in Files' : `Keep ${num(keepable.length)} in Files`, hint: allKept ? 'On: stays here without a note' : 'Off: waits under Unlinked without a note', trail: allKept ? <Check className="size-3.5" /> : undefined, run: () => void keepInFiles(keepable.map((each) => each.src), !allKept) },
+    ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
+    'separator',
+    free > 0 && { label: alone ? 'Move to the Bin' : `Move ${num(free)} to the Bin`, keys: '⌫', danger: true, run: onBin }
   ]
 }
 

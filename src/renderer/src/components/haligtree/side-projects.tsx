@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
 import { openItems } from '@/lib/open-ways'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
+import { actsOn } from '@/lib/one-or-many'
 import { projectSaid, PROJECT_DEPTH, TOO_DEEP, asFolders, askMergeFor, askProjectFor, gatherTag, newProjectHere, stopGathering, openIn, projectPath, projects, useProjects, type Project } from '@/lib/projects'
 
 /**
@@ -160,27 +161,6 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
     last.current = id
     return true
   }
-  // Several at once, said once with one Undo for them all, as the one project's menu says it for one.
-  const setAll = (ids: string[], patch: Parameters<typeof projects.set>[1], said: string, cue: Parameters<typeof chime>[0]): void => {
-    const was = ids.map((id) => byId.get(id)).filter((one): one is Project => !!one)
-    setPicked([])
-    chime(cue)
-    sayNow(Promise.all(ids.map((id) => projects.set(id, patch))), said, () => void Promise.all(was.map((one) => projects.set(one.id, {
-      color: one.color ?? null, starred: !!one.starred, archived: !!one.archived
-    }))).then(() => chime('undo')))
-  }
-  const many = (id: string): (() => RowItem[]) | undefined => (picked.length > 1 && picked.includes(id) ? () => {
-    const ids = picked
-    const n = num(ids.length)
-    return [
-      { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: ids.every((one) => byId.get(one)?.color === color),
-        run: () => setAll(ids, { color }, `Coloured ${n} projects ${color}`, 'tap') })) },
-      'separator',
-      { label: `Show ${n} projects in the sidebar`, run: () => setAll(ids, { starred: true }, `Starred ${n} projects`, 'on') },
-      { label: archived ? `Bring back ${n} projects` : `Archive ${n} projects`, hint: archived ? undefined : 'Kept with their tasks, out of sight',
-        run: () => setAll(ids, { archived: !archived }, archived ? `Brought back ${n} projects` : `Archived ${n} projects: kept, out of sight`, 'tuck') }
-    ]
-  } : undefined)
   // Keys on the rows, as on every list: ⌘A picks them all, Esc lets go.
   const keysOn = (event: React.KeyboardEvent): void => {
     if (typing()) return
@@ -198,8 +178,10 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
       const row = (
         <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
           onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => (setPicked([]), onOpen(one.id))} onAdd={() => undefined}
-          picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)} many={many(one.id)}
-          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined })} />
+          picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)}
+          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined,
+            // One menu for one project and for several picked (lib/one-or-many.ts `actsOn`).
+            acts: () => actsOn(one.id, picked).flatMap((id) => byId.get(id) ?? []), after: () => setPicked([]) })} />
       )
       return (
         <SortableRow key={one.id} id={one.id} grip={!!page} glide={`${page ? 'page' : under ? 'sub' : 'side'}-project-${one.id}`} className={depth ? 'mf-sub-row' : undefined}>
@@ -217,51 +199,76 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
 }
 
 /** What makes the shared tree row (side-folder-section.tsx `FolderRow`) a project's. */
-const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename, spring }: { onOpen: () => void; onRename: () => void; spring?: () => void }): TreeKind => ({
+const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename, spring, acts, after }: { onOpen: () => void; onRename: () => void; spring?: () => void
+  /** What its menu acts on: it, or every project picked with it. */
+  acts: () => Project[]; after: () => void }): TreeKind => ({
   set: projects.set,
-  menu: (onIcon) => projectMenu(project, all, { onOpen, onRename, onIcon }),
+  menu: (onIcon) => projectMenu(acts(), all, { onOpen, onRename, onIcon, after }),
   held: projectSaid({ ...project, open: n }),
   marks: { 'data-project-row': project.id, 'data-project-drop': project.id },
   add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New sub-project', run: () => void newProjectHere(project.id) } : null,
   spring
 })
 
-/** One project's lines in a menu: the same in the sidebar, on the Projects tab and on its own page. */
-export function projectMenu(project: Project, all: Project[], { onOpen, onRename, onIcon }: { onOpen: () => void; onRename: () => void; onIcon: () => void }): RowItem[] {
+/**
+ * A project's lines in a menu: the same in the sidebar, on the Projects tab and on its own page, for one project or for
+ * every one picked with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the
+ * inconsistency"). A line about one project (opening it, naming it, moving it) is left out for several here.
+ */
+export function projectMenu(these: Project[], all: Project[], { onOpen, onRename, onIcon, after }: { onOpen: () => void; onRename: () => void; onIcon: () => void
+  /** Several acted on: the picks are let go. */
+  after?: () => void }): RowItem[] {
+  const project = these[0]
+  const alone = these.length === 1
+  const n = num(these.length)
   const level = projectPath(all, project.id).length
   const parent = all.find((one) => one.id === project.parent)
-  const set = (patch: Parameters<typeof projects.set>[1], was: Parameters<typeof projects.set>[1], said: string, cue: Parameters<typeof chime>[0]): void =>
-    (chime(cue), sayNow(projects.set(project.id, patch), said, () => void projects.set(project.id, was)))
+  // One or several, said once with one Undo for them all; Undo puts back what each had.
+  const set = (patch: Parameters<typeof projects.set>[1], said: string, cue: Parameters<typeof chime>[0]): void => {
+    const was = these.map((one) => ({ id: one.id, color: one.color ?? null, starred: !!one.starred, archived: !!one.archived }))
+    if (!alone) after?.()
+    chime(cue)
+    sayNow(Promise.all(these.map((one) => projects.set(one.id, patch))), said, () => void Promise.all(was.map(({ id, ...back }) => projects.set(id, back))).then(() => chime('undo')))
+  }
+  const starred = these.every((one) => !!one.starred)
+  const archived = these.every((one) => !!one.archived)
+  const colored = (color: string): boolean => these.every((one) => one.color === color)
+  const Color = (color: string): string => color[0].toUpperCase() + color.slice(1)
   return [
     // Its colour first, as a folder's menu and Arc's group menu have it.
-    { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: color[0].toUpperCase() + color.slice(1), on: project.color === color, run: () =>
-      set({ color: project.color === color ? null : color }, { color: project.color ?? null }, project.color === color ? 'No colour' : `${color[0].toUpperCase() + color.slice(1)}`, 'tap') })) },
+    { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: Color(color), on: colored(color), run: () =>
+      set({ color: colored(color) ? null : color }, colored(color) ? 'No colour' : alone ? Color(color) : `Coloured ${n} projects ${color}`, 'tap') })) },
     // In the islands a folder's menu has (side-folder-section.tsx `folderMenu`, item 183): opening it, arranging it;
     // deleting it last, alone.
-    { island: 'Open', rows: [
+    alone && { island: 'Open', rows: [
       { label: 'Open', keys: '↵', run: onOpen },
       ...openItems('project', project.id),
       copyLinkItem(`project:${project.id}`, project.name)
     ] },
     { island: 'Arrange', rows: [
-      { label: 'Rename…', keys: 'F2', run: onRename },
-      { label: 'Change icon…', run: onIcon },
+      alone && { label: 'Rename…', keys: 'F2', run: onRename },
+      alone && { label: 'Change icon…', run: onIcon },
       // A favorite, in the words Folders' menu uses for the same star (side-folder-section.tsx `folderMenu`).
-      { label: project.starred ? 'Remove from the sidebar' : 'Show in the sidebar', hint: project.starred ? 'Unstar it' : 'Star it',
-        run: () => set({ starred: !project.starred }, { starred: !!project.starred }, project.starred ? `Took ${project.name} off the sidebar` : `Starred ${project.name}`, project.starred ? 'off' : 'on') },
-      { label: 'Move to…', run: () => askProjectFor(project) },
-      !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
-      level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
+      { label: starred ? (alone ? 'Remove from the sidebar' : `Remove ${n} projects from the sidebar`) : alone ? 'Show in the sidebar' : `Show ${n} projects in the sidebar`, hint: starred ? 'Unstar it' : 'Star it',
+        run: () => set({ starred: !starred }, starred ? (alone ? `Took ${project.name} off the sidebar` : `Took ${n} projects off the sidebar`) : alone ? `Starred ${project.name}` : `Starred ${n} projects`, starred ? 'off' : 'on') },
+      alone && { label: 'Move to…', run: () => askProjectFor(project) },
+      alone && !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },
+      alone && level < PROJECT_DEPTH && { label: 'New sub-project', run: () => void newProjectHere(project.id) },
       // Two projects that are one: its tasks, groups, sections and sub-projects into the one picked, with Undo.
-      all.some((one) => one.id !== project.id && !one.archived) && { label: 'Merge into…', hint: 'Its tasks go with it', run: () => askMergeFor(project) },
-      { label: project.archived ? 'Bring back from the archive' : 'Archive project', hint: project.archived ? undefined : 'Kept with its tasks, out of sight',
-        run: () => set({ archived: !project.archived }, { archived: !!project.archived }, project.archived ? `Brought back ${project.name}` : `Archived ${project.name}: kept, out of sight`, 'tuck') },
+      alone && all.some((one) => one.id !== project.id && !one.archived) && { label: 'Merge into…', hint: 'Its tasks go with it', run: () => askMergeFor(project) },
+      { label: archived ? (alone ? 'Bring back from the archive' : `Bring back ${n} projects`) : alone ? 'Archive project' : `Archive ${n} projects`, hint: archived ? undefined : alone ? 'Kept with its tasks, out of sight' : 'Kept with their tasks, out of sight',
+        run: () => set({ archived: !archived }, archived ? (alone ? `Brought back ${project.name}` : `Brought back ${n} projects`) : alone ? `Archived ${project.name}: kept, out of sight` : `Archived ${n} projects: kept, out of sight`, 'tuck') },
       // A tag it gathers (work list 278): every open task in no project carrying it files itself here, now and later.
-      project.gathers
+      alone && (project.gathers
         ? { label: `Stop gathering #${project.gathers}`, hint: 'Its tasks stay', run: () => stopGathering(project) }
-        : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) }
+        : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) })
     ] },
-    { label: 'Delete project, keep its tasks', hint: parent ? `They move to ${parent.name}` : 'They stay in Tasks', danger: true,
+    alone ? { label: 'Delete project, keep its tasks', hint: parent ? `They move to ${parent.name}` : 'They stay in Tasks', danger: true,
       run: () => void projects.remove(project.id).then((was) => was && (chime('separate'), toast(`Deleted ${project.name}: its tasks stay`, () => void projects.restore(was)))) }
+      : { label: `Delete ${n} projects, keep their tasks`, hint: 'Their tasks stay', danger: true,
+        run: () => (after?.(), void Promise.all(these.map((one) => projects.remove(one.id))).then((done) => {
+          const was = done.filter((one): one is NonNullable<typeof one> => !!one)
+          if (was.length) (chime('separate'), toast(`Deleted ${num(was.length)} projects: their tasks stay`, () => void Promise.all(was.map((one) => projects.restore(one))).then(() => chime('undo'))))
+        })) }
   ]
 }
