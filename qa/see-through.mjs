@@ -45,7 +45,11 @@ await h.getByRole('button', { name: 'Not now' }).click().catch(() => {})
     const tip = await h.evaluate(() => (document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? '').replace(/\s+/g, ' ').trim())
     console.log(`${tip.includes(whole.slice(-24)) ? 'PASS' : 'FAIL'}  a tip cut to two lines gives its whole sentence when pointed at  (${JSON.stringify(tip.slice(-60))})`)
     await h.mouse.move(5, 5)
-  } else console.log(`${(await h.locator('[data-hint-line]').count()) ? 'FAIL' : 'PASS'}  a tip cut to two lines gives its whole sentence when pointed at  (no tip marked as cut)`)
+  } else {
+    // No tip is cut on this page: then none may run past its two lines unmarked (a short tip needs no cutting).
+    const over = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line] p')].filter((one) => one.checkVisibility() && one.scrollHeight > one.clientHeight + 1).map((one) => one.textContent.slice(0, 40)))
+    console.log(`${over.length ? 'FAIL' : 'PASS'}  a tip cut to two lines gives its whole sentence when pointed at  (none cut here; running over unmarked: ${JSON.stringify(over)})`)
+  }
 }
 
 /** Floating things whose own background (or a see-through parent's, up to the floating one) lets the page show through. */
@@ -102,6 +106,8 @@ for (const p of pages) {
   // "Hand off or batch" scrolled, its first card cut under the square's head with no fade).
   // A day's count of what was caught, past seven dots, never reads as a second date beside the day's own ("8 •9").
   if (p === 'weekpage') {
+    // The days' counts come in after the page (14 Dec: the week's page shows first, what was caught a moment later).
+    await h.waitForSelector('[data-caught-dots]', { timeout: 6000 }).catch(() => {})
     const counts = await h.evaluate(() => [...document.querySelectorAll('[data-caught-dots]')].map((el) => el.textContent.trim()).filter(Boolean))
     console.log(`${counts.length && counts.every((one) => /^×\d/.test(one)) ? 'PASS' : 'FAIL'}  the week's days: a count past seven reads as a count (×9), not a date  (${JSON.stringify(counts)})`)
   }
