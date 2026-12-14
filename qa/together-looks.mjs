@@ -13,7 +13,7 @@
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
 //   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`, scrapbook.tsx):
-//     Subject and date, Margin, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
+//     Margin, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
 //     or on full paper, Contents always open or when pointed at, Reading time left, Show details, Quiet room.
 //   Dictionary entry: only on a word, so a sandbox word is opened with everything above still on.
 //   Window: a narrow one (720) and a wide one (2000).
@@ -22,7 +22,7 @@
 //
 // After EVERY step the same look as every long walk takes (qa/basics.mjs): nothing drawn over the note's words, the
 // floating controls (Vim's chip, the count, “Top”, “New”) never over the line being written on or the word just typed,
-// the form's “subject :” over its title, Vim's word saying Insert while typing, the words inside the page and the
+// Vim's word saying Insert while typing, the words inside the page and the
 // window, one thing on the right edge saying where you are, every menu closed, no errors, and a word typed at the end
 // that ⌘Z (Vim: u) takes back whole. A picture of each step in QA_SHOTS (together-NN-step.png).
 // Set up as a person would, nothing behind the app's back (the owner, 12 Dec: "the fear is that your tests run well
@@ -212,7 +212,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Contents when pointed at'); await look('contents when pointed at')
     await lookMenu('Reading time left'); await look('reading time left off')
     await lookMenu('Links and mentions on full paper'); await look('links on full paper')
-    await lookMenu('Subject and date'); await look('subject and date')
     await lookMenu('Margin'); await look('margin')
     // The empty margin says, in few words, what a click there does, beside the first line and inside the margin's
     // column (margin-notes.ts marginCue, told by the page's look, not a watch on the whole window).
@@ -356,7 +355,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await command('Turn line numbers off'); await look('line numbers off')
     await setting('Text size', slide('ArrowLeft', 3)); await look('text back')
     await setting('Vim keys', flipSwitch(false)); await look('vim off')
-    await lookMenu('Subject and date'); await look('subject and date off')
     await setting('Contents style', choose('rail')); await look('contents as the rail')
     await lookMenu('Contents always open'); await look('contents always open')
     await command('Turn line numbers on'); await look('line numbers on again, margin off')

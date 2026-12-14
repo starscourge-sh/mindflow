@@ -761,8 +761,6 @@ A man fitted to a circle and a square at once, from a rule in Vitruvius. He drew
 painting, about 1472. He was barely twenty, and the angel's wings are a real bird's.
 `), ['painting, ', 'book, 1883', 'What gets me', 'A man fitted']), 'Still to look up', { src: vitruvianPic, x: 600, y: -745, w: 190, r: 6 }), fetched: true })
   await field(leonardo, '_width', 'wide')
-  // The head as a printed form, the day it was begun stamped, as the owner's Cleopatra page in ui references does (item 248).
-  await field(leonardo, '_form', true)
 
   await write(endurance, `
 Mission log, Endurance

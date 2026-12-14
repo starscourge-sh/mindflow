@@ -4,5 +4,5 @@
  * as one to sort by (property-strip.tsx); property-sorts.ts, main/notes.ts and main/book-find.ts name the same keys in their own lists
  * (they are read where this file cannot be imported).
  */
-export const LOOK_FIELD = { form: '_form', margin: '_margin', palette: '_palette', entry: '_entry', width: '_width' } as const
+export const LOOK_FIELD = { margin: '_margin', palette: '_palette', entry: '_entry', width: '_width' } as const
 export const PAGE_LOOK_KEYS: string[] = [...Object.values(LOOK_FIELD), 'phonetic', 'part']

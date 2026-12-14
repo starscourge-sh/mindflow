@@ -43,7 +43,7 @@ let on = true
 /** Whether notes show line numbers now: a long note's first screen leaves their room before its editor is made (first-screen.tsx). */
 /**
  * Where the numbers' extra room is told (`--mf-lines-extra`): the open note's whole pane, so what stands over the words
- * outside the editor (a title of its own, Subject and date's head: main.css .note-column) keeps their edge too. Told
+ * outside the editor (a title of its own: main.css .note-column) keeps their edge too. Told
  * to the editor's box alone, they stood left of the words by the numbers' room in a narrow pane (together-looks, 12 Dec).
  */
 export const linesRoomOf = (holder: HTMLElement): HTMLElement => holder.closest<HTMLElement>("[data-open]") ?? holder

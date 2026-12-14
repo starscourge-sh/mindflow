@@ -253,26 +253,6 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   }
   const asked = (name, one) => async () => {
     const { shown, leave, type } = ASKS[one]
-    // “Subject and date” on, the words scrolled down past the title: “subject :” goes with the title it names, never
-    // left standing over the middle of the note (13 Dec sheets).
-    if (one === 'Give it a title') {
-      const label = await h.evaluate(async () => {
-        const page = [...document.querySelectorAll('[data-open]')].find((el) => el.checkVisibility())
-        const head = page?.closest('[data-look-form]')?.querySelector('[data-form-head] > [data-form-label]')
-        const box = page?.querySelector('.haligtree-editor-content:has(> .tiptap:not(.is-line):not(.is-plain))')
-        if (!head || !box || box.scrollHeight <= box.clientHeight + 80) return null
-        // Read once its fade has run (200ms, page-looks.css): read two frames on, it was caught on its way back in (0.005).
-        const settled = () => new Promise((done) => setTimeout(done, 450))
-        box.scrollTop = box.scrollHeight
-        await settled()
-        const faded = parseFloat(getComputedStyle(head).opacity)
-        box.scrollTop = 0
-        await settled()
-        return { faded, top: parseFloat(getComputedStyle(head).opacity) }
-      })
-      if (label) check('“Subject and date”: scrolled past the title, “subject :” goes with it, and comes back at the top', label.faded < 0.1 && label.top > 0.9, JSON.stringify(label))
-      else console.log('NOTE  “subject :” not checked here: Subject and date off, or the words too short to scroll')
-    }
     await viaMore(name ? [name, one] : [one])(); await wait(700)
     // Board view: the note's words give way to its cards.
     const there = shown ? await h.locator(shown).first().isVisible().catch(() => false)

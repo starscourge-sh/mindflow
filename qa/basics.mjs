@@ -1,7 +1,7 @@
 // The one look every long walk takes after each step (qa/long-run.mjs, qa/together-looks.mjs, qa/together-actions.mjs),
 // so a step is held to the same basics whichever walk it is in (the coordinator, 12 Dec: "one shared basics check").
 // On the open note, measured from the boxes on the screen:
-//   - nothing drawn over the note's words: line numbers, the grip, margin notes and their source, the form head,
+//   - nothing drawn over the note's words: line numbers, the grip, margin notes and their source,
 //     the property strip, the contents rail, the dictionary entry, and anything else found standing on a
 //     line's first letter (boxes compared with what shows of the words' own lines; a line half scrolled out of the
 //     page counts only for the part that shows; in the quiet room, what the page keeps under the room's sheet is noted)
@@ -10,7 +10,6 @@
 //     (`caretClear`)
 //   - the words inside the page and the window, none cut off on the right
 //   - one thing on the right edge says where you are: the scroll bar or the rail, never both, never more
-//   - the form's “subject :” over the title it names
 //   - with Vim on, its word says Insert while typing, in sight on its chip
 //   - every menu, list and sheet closed once the step is over
 //   - no page or console errors
@@ -81,7 +80,6 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       'line number': '.mf-lines > *',
       'margin note': '[data-margin-note] .mf-margin-text, .mf-margin-mark',
       'margin source': '[data-margin-source]',
-      'form head': '[data-form-head]',
       'page number': '[data-page-number]',
       'property strip': '[data-property-strip]',
       'contents rail': '.tiptap-toc',
@@ -118,31 +116,6 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       const cs = getComputedStyle(at)
       if (/(auto|scroll)/.test(cs.overflowY) && at.scrollHeight > at.clientHeight + 2 && cs.scrollbarWidth !== 'none') bars.push(`${at.tagName.toLowerCase()}.${[...at.classList].slice(0, 2).join('.')} ${Math.round(at.getBoundingClientRect().width)}w bar ${at.offsetWidth - at.clientWidth}px`)
     }
-    // The form's “subject :” stands over the title it names.
-    // The quiet room puts the head away with the rest of the page under its sheet (writing-room.tsx, data-room-shut).
-    const label = room && !room.contains(pane.querySelector('[data-form-head]')) ? null : pane.querySelector('[data-form-head] [data-form-label]')
-    // The title: the note's first line of words (never a widget the page puts before it).
-    const title = [...ed.children].find((one) => /^(P|H1|H2|H3)$/.test(one.tagName) && one.textContent.trim())
-    // The title the form names, as drawn under its label: the nearest text of the title's words below “subject :”.
-    const named = (() => {
-      if (!label || !title) return null
-      const under = label.getBoundingClientRect()
-      const text = title.textContent.trim()
-      let best = null
-      const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT)
-      for (let node; (node = walk.nextNode());) {
-        if (node.textContent.trim() !== text || !shown(node.parentElement)) continue
-        const range = document.createRange()
-        range.selectNodeContents(node)
-        const r = range.getClientRects()[0]
-        if (!r || r.top < under.bottom - 2) continue
-        if (!best || r.top < best.top) best = { left: Math.round(r.left), top: Math.round(r.top), in: `${node.parentElement.tagName.toLowerCase()}.${[...node.parentElement.classList].slice(0, 2).join('.')}` }
-      }
-      return best
-    })()
-    const form = label && shown(label) && named ? { label: Math.round(label.getBoundingClientRect().left), title: named.left, in: named.in, top: named.top } : null
-    // A note with no words yet has no subject: “subject :” is not printed over nothing (13 Dec, the long run's sheets).
-    const bare = !!label && !title && !pane.querySelector('[data-page-title]') && shown(label) && Number(getComputedStyle(label).opacity) > 0.1
     // The rail lit down to where you read; “Lines” lists the headings and says nothing of where you are.
     const rail = [...pane.querySelectorAll('.tiptap-toc.mf-rail')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && shown(el) }).length
     // Vim's word, on its chip at the end of the note, stuck to the pane's foot while the words run on: in sight, and
@@ -172,7 +145,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       }
       return { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9, picture }
     })()
-    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, bare, untitled: !title, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
   }, ED)
 
   /**
@@ -293,8 +266,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       check(`${name}: no errors`, fresh.length === 0, fresh.slice(0, 2).join(' | '))
       return
     }
-    // The head, as the note opens: scrolled right to its top (title, form, properties, the first words).
-    // “subject :” fades back in over the title as it comes into sight (page-looks.tsx FormHead).
+    // The head, as the note opens: scrolled right to its top (title, properties, the first words).
     await scrollTo(0); await wait(300)
     const head = await geometry()
     await file('-head')
@@ -391,8 +363,6 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
     const says = mid.bars.length + (mid.rail ? 1 : 0)
     check(`${name}: one thing says where you are (a bar or the rail)`, says <= 1, `bars ${JSON.stringify(mid.bars)}, rail ${mid.rail}`)
-    if (head.label && !head.untitled) check(`${name}: the form's “subject :” stands over the title it names`, !!head.form && Math.abs(head.form.label - head.form.title) <= 3, JSON.stringify(head.form))
-    if (head.label && head.untitled) check(`${name}: no “subject :” printed over a note with no words`, !head.bare, 'the label shows over an empty note')
     const behind = [...new Set([...head.behind, ...mid.behind, ...bottom.behind])]
     if (behind.length) console.log(`NOTE  ${name}: under the quiet room's sheet, out of sight: ${behind.join(', ')}`)
     if (types) check(`${name}: a word typed at the end shows, and ⌘Z takes it back whole`, typed.shown && undone, `${JSON.stringify(typed).slice(0, 160)} undone ${undone}`)

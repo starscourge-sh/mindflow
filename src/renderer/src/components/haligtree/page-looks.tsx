@@ -14,7 +14,6 @@ import './page-looks.css'
 /**
  * How one note's page can look, from the owner's commonplace-book references (29 Nov: the Legacy and Heroine's Journey
  * pages). Each is a choice made on one note, in its ⋯ menu's “Look”, and off until asked for, as “Scrapbook look” is:
- *  - “Subject and date”: the head as a printed form, the date it was begun set as a rubber stamp (item 248).
  *  - “Margin”: a narrow column beside the words: where a quote or gem came from, in a hand, and a quote's opening mark
  *    hung out into it (item 249); and notes of your own beside a block (item 109, extensions/margin-notes.ts).
  *  - “Pictures' palette”: every picture in the note drawn toward one palette, sepia, two inks or black and white (257).
@@ -23,7 +22,7 @@ import './page-looks.css'
  * travels with the note.
  */
 export type Palette = 'sepia' | 'duotone' | 'mono'
-export type PageLooks = { form: boolean; margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
+export type PageLooks = { margin: boolean; palette: Palette | null; entry: boolean; width: PageWidth | null }
 const FIELD = LOOK_FIELD
 const PALETTES: { id: Palette; label: string; hint: string }[] = [
   { id: 'sepia', label: 'Sepia', hint: 'Warm browns, as old prints fade' },
@@ -35,7 +34,6 @@ export const usePageLooks = (table: NoteTable | undefined, id: string): PageLook
   const fields = useLive<Record<string, unknown>>(() => (table ? notes.fields(table, id) : Promise.resolve({})), {}, [table, id], undefined, `pagelooks:${table}:${id}`)
   const palette = fields[FIELD.palette]
   return {
-    form: !!fields[FIELD.form],
     margin: !!fields[FIELD.margin],
     palette: palette === 'sepia' || palette === 'duotone' || palette === 'mono' ? palette : null,
     entry: !!fields[FIELD.entry],
@@ -62,13 +60,12 @@ function flip(table: NoteTable, id: string, key: keyof typeof FIELD, now: unknow
  * source, the dictionary line only on a word: never a choice that would change nothing.
  */
 export function pageLookLines(table: NoteTable, id: string, looks: PageLooks, has: { source: boolean; word: boolean }): (Line | { label: string; items: Line[] })[] {
-  const line = (key: 'form' | 'margin' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
+  const line = (key: 'margin' | 'entry', label: string, hint: string, on: string | (() => string), off: string): Line => ({
     label, hint, on: looks[key], run: () => flip(table, id, key, looks[key] || null, !looks[key] || null, looks[key] ? off : typeof on === 'string' ? on : on())
   })
   // Said only when true: on a page too narrow for the column, the source stays under the words until it is wider.
   const marginSaid = (): string => (marginFits(id) ? (has.source ? 'The margin is on: its source sits in it now' : 'The margin is on: click beside a line to write in it') : 'The margin is on: it shows when the page is wider')
   return [
-    line('form', 'Subject and date', 'A printed head, the day it was begun stamped', 'Subject and date on, for this note only', 'The plain head is back'),
     line('margin', 'Margin', 'A column for your own notes and its source', marginSaid, 'The margin is put away'),
     ...(has.word ? [line('entry', 'Dictionary entry', 'The word as a dictionary prints it', 'Set as a dictionary entry', 'The plain word is back')] : []),
     {
@@ -91,7 +88,7 @@ function marginFits(id: string): boolean {
 }
 
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
-export const PAGE_LOOK_LABELS = /^(Subject and date|Margin|Dictionary entry|Pictures’ palette)$/
+export const PAGE_LOOK_LABELS = /^(Margin|Dictionary entry|Pictures’ palette)$/
 
 /** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window. */
 function useFilters(): void {
@@ -137,7 +134,6 @@ export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table:
   useLayoutEffect(() => {
     const pane = mark.current?.closest<HTMLElement>('[data-open]')
     if (!pane) return
-    pane.toggleAttribute('data-look-form', looks.form)
     pane.toggleAttribute('data-look-margin', looks.margin)
     if (looks.palette) pane.dataset.lookPalette = looks.palette
     else delete pane.dataset.lookPalette
@@ -145,65 +141,11 @@ export function PageLooksMark({ looks, own }: { looks: PageLooks; own?: { table:
     const told = (): void => pane.querySelectorAll('.tiptap').forEach((one) => one.dispatchEvent(new CustomEvent(PAGE_LOOK)))
     told()
     return () => {
-      for (const name of ['data-look-form', 'data-look-margin', 'data-look-palette']) pane.removeAttribute(name)
+      for (const name of ['data-look-margin', 'data-look-palette']) pane.removeAttribute(name)
       told()
     }
-  }, [looks.form, looks.margin, looks.palette])
+  }, [looks.margin, looks.palette])
   return <span ref={mark} hidden />
-}
-
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
-/** "OCT 09 2025", as a date stamp sets it. */
-export const stamped = (iso: string): string => {
-  const at = new Date(iso)
-  return Number.isNaN(at.getTime()) ? '' : `${MONTHS[at.getMonth()]} ${String(at.getDate()).padStart(2, '0')} ${at.getFullYear()}`
-}
-
-/**
- * The head as a form (item 248): “subject :” over the note's own title (the first line of its words, under this), and
- * “date :” with the day it was begun stamped beside it, inked a little unevenly. Printed labels are the app's; the
- * subject is the person's own title, untouched. A note begun the day after the last reads on from it, as stamped
- * pages do.
- */
-export function FormHead({ begun }: { begun: string }): React.JSX.Element {
-  const date = stamped(begun)
-  // “subject :” stands over the title: with the title scrolled up out of sight, the label goes with it, never left over
-  // nothing (13 Dec sheets). Asked of the title's own place on each scroll, whichever box scrolls (the words' own, or
-  // the whole pane in a narrow window, where the words' box has nothing to scroll and a scroll timeline faded the label
-  // at the very top).
-  // The note's own words, the first editor after the head, never another in the pane: with the window narrow, the
-  // details drawn in it bring their own (“Type @ and a name…”), and its first line, out of sight, read as the title gone.
-  const NOTE_WORDS = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain):not([data-first-screen])'
-  const head = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = head.current
-    const pane = el?.closest<HTMLElement>('[data-open]')
-    if (!el || !pane) return
-    let frame = 0
-    const look = (): void => {
-      frame = 0
-      // The title: the first line of words, never a widget the page puts before it. A page with a title of its own (its field over the words, which does not scroll) keeps the label over it.
-      const title = pane.querySelector('[data-page-title]') ? null : [...([...pane.querySelectorAll(NOTE_WORDS)].find((one) => el.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)?.children ?? [])].find((one) => /^(P|H[1-6])$/.test(one.tagName) && one.textContent?.trim())
-      el.toggleAttribute('data-gone', !!title && title.getBoundingClientRect().bottom < el.getBoundingClientRect().bottom)
-    }
-    const ask = (): void => void (frame ||= requestAnimationFrame(look))
-    look()
-    pane.addEventListener('scroll', ask, { capture: true, passive: true })
-    // And when the pane changes size: a window made narrow can put the words back at the top with no scroll to say so.
-    const sized = new ResizeObserver(ask)
-    sized.observe(pane)
-    return () => (pane.removeEventListener('scroll', ask, { capture: true }), sized.disconnect(), cancelAnimationFrame(frame))
-  }, [])
-  // Ends where the words' page begins: pulled 4px into it, the words scrolled up under the stamp (together-looks, 12 Dec).
-  return (
-    <div ref={head} data-form-head aria-label={`Begun ${date}`} className="note-column mt-3 flex items-end justify-between gap-4 select-none">
-      <span data-form-label>subject :</span>
-      <span className="flex items-end gap-2">
-        <span data-form-label>date :</span>
-        <span data-stamp>{date}</span>
-      </span>
-    </div>
-  )
 }
 
 /**

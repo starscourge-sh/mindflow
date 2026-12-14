@@ -4,7 +4,7 @@ import { CameBy } from './came-by'
 import { RateIt } from './rate-it'
 import { dateIt } from './dated-this-day'
 import { ScrapbookMark, scrapbookLine, useScrapbook } from './scrapbook'
-import { DictionaryEntry, FormHead, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
+import { DictionaryEntry, Gutters, MarginSource, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, usePageLooks } from './page-looks'
 import { startCollect, stopCollect, useCollecting } from '@/lib/collect'
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -946,7 +946,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     </div>
     {/* A note you changed your mind on says so under its head, and opens what you think now. */}
     {type !== 'task' && type !== 'goal' && <ChangedLine id={String(versions.id)} className="mx-3 mt-1 @[40rem]/page:mx-[clamp(0.75rem,10%,4.25rem)]" />}
-    {looks.form && <FormHead begun={captured} />}
     {looks.entry && word && <DictionaryEntry {...word} />}
     </>
   )

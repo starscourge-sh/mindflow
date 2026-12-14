@@ -1,31 +1,6 @@
 /* How one note's page can look (page-looks.tsx), each turned on in that note's "Look" alone. From the owner's
    commonplace-book references, 29 Nov: Studio/research/commonplace-refs-29nov (the Legacy and Heroine's Journey pages). */
 
-/* --- Subject and date (item 248): tiny printed labels, the date as a rubber stamp. */
-[data-form-head] {
-  font-family: var(--font-sans);
-  pointer-events: none;
-}
-[data-form-head] [data-form-label] {
-  font-size: 0.6875rem;
-  letter-spacing: 0.02em;
-  color: var(--mf-muted, var(--muted-foreground));
-  line-height: 1;
-  padding-bottom: 0.25rem;
-}
-/* Condensed caps, pressed a little unevenly (the shared #mf-stamp-ink filter), as a date stamp inks. The Mac's own
-   condensed faces: nothing bundled, nothing to license. */
-[data-form-head] [data-stamp] {
-  font-family: 'DIN Condensed', 'Avenir Next Condensed', 'Arial Narrow', var(--font-sans);
-  font-weight: 700;
-  font-size: 1.5rem;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  color: color-mix(in oklab, var(--foreground) 82%, transparent);
-  filter: url(#mf-stamp-ink);
-  rotate: -0.6deg;
-}
-
 /* --- The margin (items 249 and 109): one column on the page's left, for the source of a quote or gem and for notes of
    your own beside a block. Only on a page wide enough for it; narrower, a note folds to a small mark. */
 [data-margin-source] { display: none; }
@@ -118,13 +93,13 @@ html[data-motion='off'] .mf-margin-cue { animation: none; }
   }
   /* The title spans the page above the margin, as a form's head does. In Writing the Properties stand before the first
      line (property-lines.ts, `top`): the line after them is still the title (12 Dec, together-looks: it stayed in the
-     words' column, out from under “subject :”). */
+     words' column). */
   /* Only while the first line is the title: a page given a title of its own (“Give it a title”, its field over the
      words) keeps its first line in the words' column, not 9.5rem out in the margin. */
   [data-look-margin]:not(:has([data-page-title])) .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain) > :is(:first-child, .mf-property-holder:first-child + *):is(p, h1, h2, h3) {
     margin-left: calc(-1 * (var(--mf-margin-col) + var(--mf-margin-gap)));
   }
-  /* What stands over the words in the note's column (Subject and date's head, a title of its own) starts where the
+  /* What stands over the words in the note's column (a title of its own) starts where the
      title does, at the margin column's edge: the line numbers' room is the margin's now. */
   [data-look-margin] .note-column {
     padding-left: var(--mf-margin-start, 3.5rem);
@@ -275,10 +250,3 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 [data-dictionary-entry] [data-entry-meaning] { margin: 0.5rem 0 0; font-family: 'Fraunces Variable', Georgia, serif; font-size: 0.9375rem; line-height: 1.5; }
 [data-dictionary-entry] [data-entry-none] { color: var(--mf-muted, var(--muted-foreground)); font-style: italic; }
 
-/* “subject :” stands over the note's title, its first line: scrolled out of sight, the label fades with it, never left
-   over nothing (13 Dec sheets). FormHead marks it gone from the title's own place. */
-[data-form-head] > [data-form-label] { transition: opacity 200ms var(--mf-ease, ease); }
-[data-form-head][data-gone] > [data-form-label] { opacity: 0; }
-/* A note with no words yet has no subject: “subject :” is not printed over nothing (13 Dec sheets). A page with a title
-   of its own (its field over the words) keeps the label over that field. */
-[data-look-form]:not(:has([data-page-title])):has(.tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain, [data-first-screen]) > .is-editor-empty:only-child) [data-form-head] > [data-form-label]:first-child { opacity: 0; }
