@@ -223,8 +223,7 @@ export function BlockMenu({
 
   // Opening from the grip sets `open` directly, and Radix does not call
   // `onOpenChange` for a change it did not make - so the target has to be read
-  // here or every action lands on nothing. The focus is deferred a task so it
-  // beats Radix's own focus scope, which puts the caret on the first item.
+  // here or every action lands on nothing.
   useEffect(() => {
     if (!open) {
       setBlock(null)
@@ -239,7 +238,8 @@ export function BlockMenu({
     const holds = !!target && !!picked && target.pos >= selection.from && target.pos < selection.to
     setKeyed(holds)
     setMany(holds && picked > 1 ? picked : 0)
-    const id = setTimeout(() => input.current?.focus(), 0)
+    // Opened again while it was still fading out, the field is the same one, so `autoFocus` (below) is not run again.
+    input.current?.focus()
     // A change to the note while the menu is open (a save, a word typed elsewhere) moves the block with it: the menu
     // still acts on the block it was opened for, and on nothing once that block is gone.
     const follow = ({ transaction }: { transaction: Transaction }): void => {
@@ -251,10 +251,7 @@ export function BlockMenu({
       })
     }
     editor.on("transaction", follow)
-    return () => {
-      clearTimeout(id)
-      editor.off("transaction", follow)
-    }
+    return () => void editor.off("transaction", follow)
   }, [open, targetRef, editor])
 
   /**
@@ -666,8 +663,11 @@ export function BlockMenu({
           if (!at || at === document.body || at.closest(".tiptap-block-menu")) editor.commands.focus()
         }}
       >
+        {/* Focused as it is drawn, so Radix's focus scope finds the keys already inside and leaves them here, where it
+            would put them on the menu itself; typed words narrow the rows at once (together-actions, grip). */}
         <input
           ref={input}
+          autoFocus
           type="text"
           placeholder="Search actions…"
           data-quiet={!query ? "" : undefined}

@@ -482,6 +482,17 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
     if (ONLY.includes('grip')) {
       // Each kind of block, its grip's every row.
       const KINDS = [['a heading', 'Lists'], ['a line', 'A first line'], ['a nested bullet', 'Republic'], ['a numbered item', 'One'], ['a task', 'Return the books'], ['a subtask', 'Check the sources'], ['code', 'function'], ['a table', 'Column heading 1'], ['a quote', 'A quote worth'], ['a callout', 'A callout to read']]
+      // Opened from its grip, the menu takes the keys at once: typed words land in its search field and narrow the rows
+      // (block-menu.tsx: the field takes the focus as it is drawn, before Radix gives it to the menu).
+      try {
+        await home(); await gripOn('A first line')
+        const before = await gripRows()
+        await h.keyboard.type('quote', { delay: 15 }); await wait(300)
+        const typed = await h.evaluate(() => ({ field: document.querySelector('.tiptap-block-menu[data-state="open"] input')?.value ?? null, focused: !!document.activeElement?.closest('.tiptap-block-menu') }))
+        const narrowed = await gripRows()
+        check('the grip\'s menu takes the keys as it opens: “quote” typed narrows its rows', typed.field === 'quote' && typed.focused && narrowed.length > 0 && narrowed.length < before.length && narrowed.some((one) => /quote/i.test(one)), JSON.stringify({ ...typed, before: before.length, narrowed }))
+      } catch (error) { check('the grip\'s menu takes the keys as it opens', false, error.message.split('\n')[0]) }
+      await h.keyboard.press('Escape')
       for (const [kind, words] of KINDS) {
         let rows = []
         try { await home(); await gripOn(words); rows = await gripRows() } catch (error) { check(`the grip of ${kind} opens its menu`, false, error.message.split('\n')[0]) }
