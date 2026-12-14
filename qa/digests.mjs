@@ -70,7 +70,8 @@ const faults = () => h.evaluate(() => {
     const el = node.parentElement
     if (!text || !el) continue
     const style = getComputedStyle(el)
-    if (style.visibility === 'hidden' || Number(style.opacity) === 0 || el.closest('[aria-hidden="true"], .sr-only')) continue
+    // Not drawn at all (display: none here or above it, like the days page's key line in a wide window): nothing to cut.
+    if (style.visibility === 'hidden' || Number(style.opacity) === 0 || el.closest('[aria-hidden="true"], .sr-only') || !el.checkVisibility()) continue
     const range = document.createRange(); range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (r.width < 1 || r.height < 1) continue
