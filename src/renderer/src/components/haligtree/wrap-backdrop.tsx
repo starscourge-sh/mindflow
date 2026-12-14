@@ -50,18 +50,20 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  * Each chapter's own light, so it changes only where the story does and a reader can see why (the 3 Dec critique:
  * "the backdrops change per page ... with no reason a reader can see"): four chapters, not eleven lights.
  * - Who and what you read: Beams, a reading lamp.
- * - The journal and the days (journal, learned, well, habits, days): Particles, dust turning in lamplight (Line Waves
- *   read as diagonal hatching at the card's edge on the 3 Dec run).
- * - Your time (hours, focus, sites kept off, plans, your goals): the span's own grain (a starry Galaxy sky was cut, the
+ * - The journal and the days (journal, learned, well, habits, days): Silk.
+ * - Your time (hours, focus, sites kept off, plans, your goals): Line Waves (a starry Galaxy sky was cut, the
  *   owner, 13 Dec: "remove the starry animated react bits background, does not fit in").
- * - What you kept (lines, margins, your words, themes, tag, words, pictures): the span's own (Neon Glyphs was cut, the
+ * - What you kept (lines, margins, your words, themes, tag, words, pictures): Ferrofluid (Neon Glyphs was cut, the
  *   owner, 14 Dec: "get rid of this background").
+ * Every chapter wears a different one of the backgrounds the owner gave, never the span's own again (14 Dec: "i gave
+ * you quite a lot but im unusually seeing the same ones"): a cut one is replaced by another of theirs, not by Grainient.
  * The title page and the last page wear the span's own.
  */
 export const KIND_LOOK: Record<string, Look> = {
+  lines: 'ferro', thought: 'ferro', idea: 'ferro', back: 'ferro', curious: 'ferro', own: 'ferro', themes: 'ferro', tag: 'ferro', words: 'ferro', pictures: 'ferro',
   reading: 'beams', met: 'beams',
   journal: 'silk', known: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
-  hours: 'grain', focus: 'grain', sites: 'grain', plan: 'grain', goals: 'grain'
+  hours: 'waves', focus: 'waves', sites: 'waves', plan: 'waves', goals: 'waves'
 }
 
 /** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
