@@ -43,7 +43,7 @@ export function BookCard({ one, picked, onPick, onShow }: { one: Shelved; picked
   )
 }
 
-/** How many covers a grid draws across, counted from the grid itself, so a row can show exactly one line of them. */
+/** How many covers a grid draws across, counted from the grid itself, so a long shelf can draw only the lines in view. */
 export function useAcross(): [React.RefObject<HTMLDivElement | null>, number] {
   const grid = useRef<HTMLDivElement>(null)
   const [across, setAcross] = useState(6)

@@ -12,7 +12,7 @@ import { RowMenu } from '../row-menu'
 import { NameInPlace } from '../name-in-place'
 import { num, plural } from '../../../../../main/dates'
 import { quoted } from '../../../../../main/clip'
-import { BookCard } from './book-card'
+import { BookCard, useAcross } from './book-card'
 import { createCollection, deleteCollection, type Collection, type Shelved } from './use-reading'
 
 /** The five ways to look at the whole shelf, as Apple Books' sidebar lists them; the person's collections follow. */
@@ -121,18 +121,8 @@ export function AllTab({ books, collections, filter, onFilter, query, picked, on
   const shown = useMemo(() => books.filter((one) => matches(one, filter) && words.every((word) => `${one.title} ${one.book.author} ${one.book.name}`.toLowerCase().includes(word))), [books, filter, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   const collection = collections.find((one) => `c:${one.id}` === filter)
   const name = FILTERS.find((one) => one.id === filter)?.label ?? collection?.name ?? 'All'
-  // How many covers stand across, counted from an empty grid of the same tracks.
-  const probe = useRef<HTMLDivElement>(null)
-  const [across, setAcross] = useState(5)
-  useEffect(() => {
-    const box = probe.current
-    if (!box) return
-    const count = (): void => setAcross(Math.max(1, getComputedStyle(box).gridTemplateColumns.split(' ').length))
-    count()
-    const watch = new ResizeObserver(count)
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [])
+  // How many covers stand across, counted from an empty grid of the same tracks before the first paint.
+  const [probe, across] = useAcross()
   const rows = useMemo(() => lines(shown, across), [shown, across])
   const at = shown.findIndex((one) => one.book.src === picked)
   // Arrows step through the covers; Enter is each card's own (it opens the book).

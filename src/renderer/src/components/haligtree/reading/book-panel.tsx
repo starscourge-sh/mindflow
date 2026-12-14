@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { heroOpen } from '@/lib/hero'
 import { labelFor } from '@/components/pdf/pdf-labels'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
-import { RowMenu } from '../row-menu'
+import { RowMenu, openFromGrip } from '../row-menu'
 import { num } from '../../../../../main/dates'
 import { PlainCover } from './book-card'
 import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
@@ -41,30 +41,29 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
   useEffect(() => void scroll.current?.scrollTo({ top: 0 }), [book.src])
   const finished = one.status === 'finished'
   const menu = useContext(BookMenuContext)
-  // The "…" opens the book's right-click menu, the one the cover has, beside the button.
-  const menuAt = useRef<HTMLDivElement>(null)
-  const openMenu = (event: React.MouseEvent<HTMLElement>): void => {
-    const box = event.currentTarget.getBoundingClientRect()
-    menuAt.current?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom + 4, button: 2 }))
-  }
   return (
     <aside aria-label="About this book" data-reading-panel={book.src} className="reading-panel">
       <div ref={scroll} className="reading-panel-scroll" key={book.src}>
         <div className="flex items-start justify-between">
           <p className="reading-kicker" data-reading-standing>{standing(one)}</p>
           <div className="-mt-1.5 -mr-1.5 flex items-center gap-0.5">
-            <Tip label="More">
-              <button type="button" aria-label="More" data-reading-more onClick={openMenu}
-                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
-                <Ellipsis className="size-4" />
-              </button>
-            </Tip>
+            {/* The "…" opens the book's own right-click menu under it, as every "…" does (row-menu.tsx openFromGrip). */}
+            <RowMenu items={() => menu(book)}>
+              <div className="flex">
+                <Tip label="More">
+                  <button type="button" aria-label="More" data-reading-more onClick={openFromGrip}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground">
+                    <Ellipsis className="size-4" />
+                  </button>
+                </Tip>
+              </div>
+            </RowMenu>
             <CloseBeside onClose={onClose} />
           </div>
         </div>
         {/* The book itself, the one picture on the panel: centred and large enough to read its cover, its name under it. */}
         <RowMenu items={() => menu(book)}>
-          <div ref={menuAt} className="reading-panel-cover">
+          <div className="reading-panel-cover">
             <PlainCover one={one} />
           </div>
         </RowMenu>
@@ -80,7 +79,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
             </Button>
             </span>
           </Tip>
-          <Tip label={finished ? 'Put it back on your shelf' : 'Take it off Continue'}>
+          <Tip label={finished ? 'Put it back on your shelf' : 'Mark it read to the end'}>
             <span className="block [&>button]:w-full">
               <Button variant="outline" size="sm" data-reading-finished aria-pressed={finished} className="cursor-pointer" onClick={() => (finished ? markUnfinished(one) : markFinished(one))}>
                 {finished ? <Check className="size-3.5" /> : null}Finished

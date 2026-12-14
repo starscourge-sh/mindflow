@@ -10,9 +10,9 @@ import type { RowItem } from '../row-menu'
 import { quoted } from '../../../../../main/clip'
 
 /**
- * The Books page's one door to its data. Every part of the page (Home, Shelf, All, the panel) reads and writes through
- * here and nowhere else: what a book is kept as (want to read, reading, finished), its genre, its collections and its
- * spine colour come from `useReadingShelf()` (lib/reading-shelf.ts), which the main process keeps on this Mac.
+ * The Books page's one door to its data. Every part of the page (the covers, the filter list, the panel) reads and writes
+ * through here and nowhere else: what a book is kept as (want to read, reading, finished) and its collections come from
+ * `useReadingShelf()` (lib/reading-shelf.ts), which the main process keeps on this Mac.
  */
 
 /** Where a book is in its life: the person's word, or read from the place it has. */
@@ -20,7 +20,7 @@ export type Status = 'want' | 'reading' | 'finished'
 /** A book as the page draws it: its row, with what the page needs worked out once. */
 export type Shelved = {
   book: Book
-  /** The whole row, with what the person keeps about it (genre, year, spine colour). */
+  /** The whole row, with what the person keeps about it. */
   entry: ReadingEntry
   /** Its name as a person says it (never the file's). */
   title: string
@@ -29,8 +29,6 @@ export type Shelved = {
   status: Status | null
   /** Never opened: the grid says NEW. */
   fresh: boolean
-  /** 0 to 100 once a place is kept, else null. */
-  percent: number | null
   /** The ids of the collections it is in. */
   collections: string[]
 }
@@ -51,7 +49,6 @@ export function useReading(): ReadingShelf {
         format: entry.format === 'epub' ? 'EPUB' : 'PDF',
         status: entry.status,
         fresh: !entry.readAt,
-        percent: entry.progress === null ? null : Math.min(100, Math.round(entry.progress * 100)),
         collections: entry.collections
       }))
     return { books, loaded: shelf.loaded, collections: shelf.collections.map((each) => ({ id: each.id, name: each.name, count: each.count })) }
@@ -116,15 +113,12 @@ export function deleteCollection(id: string): void {
   })
 }
 
-/** "9 Jan", the day a book is on pace to be finished. */
-export const dayWord = (iso: string): string => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-
 /** The drawing on a collection's line, set as the menu sets its own (ui/menu-icon.tsx), so it keeps its place in the icons' column. */
 const FOLDER_ICON = { 'aria-hidden': true, 'data-menu-icon': '', className: 'size-3.5 shrink-0 text-muted-foreground' }
 
 /**
- * A book's lines on the shelf, the island every menu of a book carries: pin it, put it on the Want to Read list, finish or
- * read it again, and its collections. One list, so a spine, a cover, the panel, search, Recent and the sidebar say the same.
+ * A book's lines on the shelf, the island every menu of a book carries: put it on the Want to Read list, finish or read it
+ * again, and its collections. One list, so a cover, the panel, search, Recent and the sidebar say the same.
  */
 export function shelfMenu(one: Shelved, collections: Collection[]): RowItem[] {
   const finished = one.status === 'finished'
