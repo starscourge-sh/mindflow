@@ -5,7 +5,7 @@ import { realMove } from '@/lib/real-move'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
-import { Kbd, Tags, listEnd, toast } from './ui'
+import { CloseBeside, Kbd, Tags, listEnd, toast } from './ui'
 import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
 import { shiftTo } from './tasks-view'
 import { WeekFit } from './week-fit'
@@ -163,7 +163,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           <h2 className="font-heading text-heading font-semibold text-foreground">Close the week</h2>
           <span className="text-meta text-muted-foreground">{dated(monday)} to {dated(dayjs(monday).add(6, 'day'))}</span>
           <span className="flex-1" />
-          <Kbd>Esc</Kbd>
+          <CloseBeside label="Leave, the week still open" onClose={onClose} className="-mr-2" />
         </div>
         <div className="flex flex-col gap-6 overflow-y-auto px-5 py-4">
           {/* Once a quarter: the season's part first. */}

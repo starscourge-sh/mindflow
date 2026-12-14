@@ -4,6 +4,7 @@ import { useReading } from '@/lib/reads-in'
 import { HabitTicks } from './habits'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { useMinute } from '@/lib/clock'
 import { chime, binSound } from '@/lib/sound'
 import { realMove } from '@/lib/real-move'
 import { EASING, glideWay, motionNow, useByKeys } from '@/lib/motion'
@@ -12,7 +13,7 @@ import { unloaded, useLive, haligtree, when, type Settings, type Task } from '@/
 import { placed, taskName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
-import { Kbd, Tags, listEnd, toast } from './ui'
+import { CloseBeside, Kbd, Tags, Tip, listEnd, toast } from './ui'
 import { carried, shiftTo } from './tasks-view'
 import { Sticker } from './home-brief'
 import { paintingCredit } from './scenery'
@@ -71,17 +72,18 @@ export function offerDue(settings: Pick<Settings, 'closeDay' | 'closeDayAt'> | n
 export function CloseDayOffer(): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   useReading(!settings)
+  // Read again as the minute turns (the evening's hour coming), and as the day or the week is closed.
+  const now = useMinute()
   const [, tick] = useState(0)
   useEffect(() => {
-    const every = setInterval(() => tick((n) => n + 1), 60_000)
     const again = (): void => tick((n) => n + 1)
     window.addEventListener('haligtree:day-closed', again)
     window.addEventListener('haligtree:week-closed', again)
-    return () => (clearInterval(every), window.removeEventListener('haligtree:day-closed', again), window.removeEventListener('haligtree:week-closed', again))
+    return () => (window.removeEventListener('haligtree:day-closed', again), window.removeEventListener('haligtree:week-closed', again))
   }, [])
   // Sunday evening, the week's ending too: one offer for both, never a second card.
-  const day = offerDue(settings)
-  const week = !!settings && weekDue(eveningAt(settings)) && read(AWAY_KEY) !== dayKey()
+  const day = offerDue(settings, now)
+  const week = !!settings && weekDue(eveningAt(settings), now) && read(AWAY_KEY) !== dayKey(now)
   if (!day && !week) return null
   const away = (): void => {
     chime('fold')
@@ -92,14 +94,16 @@ export function CloseDayOffer(): React.JSX.Element | null {
     <section data-close-day-offer aria-label="Close the day" className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
       <p className="min-w-0 flex-1 text-body text-muted-foreground">
         {week
-          ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> Close the week: what went well, what moves on, and the one thing for next week.</>
-          : <><strong className="font-semibold text-foreground">It is evening.</strong> Close the day: see what got done, decide where the rest goes and pick the first thing for tomorrow.</>}
+          ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> What went well, what moves on, and next week's one thing.</>
+          : <><strong className="font-semibold text-foreground">It is evening.</strong> See what got done and pick tomorrow's first thing.</>}
       </p>
       {day && <Button size="sm" variant={week ? 'ghost' : 'default'} onClick={() => openCloseDay()}>Close the day</Button>}
       {week && <Button size="sm" onClick={openCloseWeek}>Close the week</Button>}
-      <button type="button" aria-label="Not today" onClick={away} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
-        <X className="size-3.5" />
-      </button>
+      <Tip label="Not today">
+        <button type="button" aria-label="Not today" onClick={away} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
+          <X className="size-3.5" />
+        </button>
+      </Tip>
     </section>
   )
 }
@@ -349,11 +353,12 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     fade.finished.then(gone, () => undefined)
     return () => fade.cancel()
   }, [signed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const close = (): void => {
+  // Its × sounds itself (CloseBeside); Esc sounds here.
+  const close = (sound = true): void => {
     if (signed) return
     // A line typed and not yet kept is kept on the way out, however the page is left.
     if (!lineKept && line.trim()) void keepLine()
-    chime('fold')
+    if (sound) chime('fold')
     onClose()
   }
 
@@ -387,11 +392,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       {/* The window's own top: dragged by, with the way out at its right. */}
       <div className="sticky top-0 z-[5] flex h-12 items-center justify-end gap-2 bg-background px-4 [-webkit-app-region:drag]">
         <span className="text-meta text-muted-foreground">Close the day</span>
-        <Kbd>Esc</Kbd>
-        <button type="button" aria-label="Leave, the day still open" onClick={close}
-          className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors [-webkit-app-region:no-drag] hover:bg-accent hover:text-foreground">
-          <X className="size-4" />
-        </button>
+        <CloseBeside label="Leave, the day still open" onClose={() => close(false)} className="[-webkit-app-region:no-drag]" />
       </div>
 
       <main className="mx-auto w-full max-w-[64rem] px-6 pb-24 sm:px-10">

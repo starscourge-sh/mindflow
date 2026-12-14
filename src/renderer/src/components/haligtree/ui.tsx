@@ -722,10 +722,10 @@ export const startAt = (list: { id: string }[], open: string | null | undefined,
  * details), drawn as a split pane's own ✕: the same size, icon and place at
  * the right of its top row. Esc does the same from the list.
  */
-export function CloseBeside({ onClose, className = '' }: { onClose: () => void; className?: string }): React.JSX.Element {
+export function CloseBeside({ onClose, label = 'Close', className = '' }: { onClose: () => void; /** Where “Close” would read as the sheet's own act (Close the day): what leaving does. */ label?: string; className?: string }): React.JSX.Element {
   return (
-    <Tip label="Close  Esc">
-      <button type="button" data-close-beside aria-label="Close" onClick={() => (chime('fold'), onClose())}
+    <Tip label={`${label}  Esc`}>
+      <button type="button" data-close-beside aria-label={label} onClick={() => (chime('fold'), onClose())}
         className={`flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${className}`}>
         <AliveIcon icon={XIcon} size={14} />
       </button>

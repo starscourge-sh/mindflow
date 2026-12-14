@@ -412,6 +412,16 @@ try {
   // ---- Close the week: the summary, one task moved on, next week's one thing.
   let weekFigures = {}
   await chapter('Close the week', async () => {
+    // A person on the mouse leaves it by its ×, as Close the day's: the week stays open. It had only an Esc keycap to
+    // read, no button (14 Dec skill run).
+    const closedBefore = await h.evaluate(() => localStorage.getItem('close-week:done'))
+    await cmdk('Close the week', 'Close the week')
+    const leave = h.locator('[data-close-week] [data-close-beside]')
+    const hadLeave = (await leave.count()) === 1
+    if (hadLeave) { await leave.click(); await wait(700) }
+    const closedAfter = await h.evaluate(() => localStorage.getItem('close-week:done'))
+    check('Close the week: its × leaves it with the week still open', hadLeave && !(await h.locator('[data-close-week]').count()) && closedAfter === closedBefore, `× ${hadLeave}, closed ${closedBefore} then ${closedAfter}`)
+    if (!hadLeave) { await h.keyboard.press('Escape'); await wait(700) }
     await cmdk('Close the week', 'Close the week')
     const sheet = h.locator('[data-close-week]')
     const well = await h.locator('[data-close-well]').innerText().catch(() => '')
