@@ -176,8 +176,8 @@ export function DayBrief({ day, onOpen, between }: {
       {/* The day's own events, each a tap from a note about it. */}
       <DayEvents day={day} onOpen={onOpen} className="mt-8" />
       {rows.length > 0 && (
-        {/* Its rule on the box edge, as wide as the banner and the boxes above; its words back on the ink edge (list-ink). */}
         <section data-day-back className="@container mf-hand-ruled list-out list-ink relative mt-8 border-t border-border/70 pt-6">
+          {/* Its rule on the box edge, as wide as the banner and the boxes above; its words back on the ink edge (list-ink). */}
           <Rule seed={day} />
           {/* One column, on the page's own left edge as the words above: its heading over its list. */}
           <div className="flex flex-col gap-3">
