@@ -330,8 +330,12 @@
 
 // A picture set to black and white (its toolbar's and its right-click menu's “Black and white”): drawn so, its file
 // untouched (item 246).
+// Black and white is a step every picture filter ends on (painted, sticker, the page's palette each end their own
+// filter with var(--mf-grey,)), so a look that brings its own shadow never wipes the grey out (the owner, 14 Dec: a
+// painted Mona Lisa said "In black and white" and stayed in colour).
 .tiptap.ProseMirror.haligtree-editor img[data-mono] {
-  filter: grayscale(1);
+  --mf-grey: grayscale(1);
+  filter: var(--mf-grey);
 }
 
 // A last line that is only the note's #tags, shown once in Properties above (extensions/tags-twice.ts).

@@ -158,13 +158,13 @@
   transition: filter 240ms ease-in-out;
 }
 [data-look-palette='sepia'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  filter: sepia(0.6) saturate(0.85) contrast(0.97);
+  filter: sepia(0.6) saturate(0.85) contrast(0.97) var(--mf-grey,);
 }
 [data-look-palette='mono'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  filter: grayscale(1) contrast(1.06);
+  filter: grayscale(1) contrast(1.06) var(--mf-grey,);
 }
 [data-look-palette='duotone'] .tiptap.ProseMirror img:not([data-type='emoji'] img, .ProseMirror-separator, .ProseMirror-widget img) {
-  filter: url(#mf-two-inks);
+  filter: url(#mf-two-inks) var(--mf-grey,);
 }
 html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition: none; }
 
@@ -223,7 +223,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 0 !important;
-  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(2px 4px 4px rgb(0 0 0 / 0.22));
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(2px 4px 4px rgb(0 0 0 / 0.22)) var(--mf-grey,);
   rotate: -2deg;
 }
 .tiptap.ProseMirror.haligtree-editor img[data-sticker][data-align='left'] { float: left; margin: 0.25rem 1.25rem 0.5rem 0; }
@@ -232,7 +232,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 /* Picked, it glows on its own shape, never a square ring round it (no outlines on shaped things). */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker].ProseMirror-selectednode {
   outline: none !important;
-  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 0 5px color-mix(in oklab, var(--tt-brand-color-500) 60%, transparent));
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 0 5px color-mix(in oklab, var(--tt-brand-color-500) 60%, transparent)) var(--mf-grey,);
 }
 .tiptap.ProseMirror.haligtree-editor p[data-banner] {
   font-family: var(--mf-hand);

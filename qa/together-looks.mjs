@@ -215,6 +215,15 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Subject and date'); await look('subject and date')
     await lookMenu('Margin'); await look('margin')
     await lookMenu('Pictures’ palette', 'Sepia'); await look('pictures in sepia')
+    // The picture turned black and white from its own toolbar, with the palette in sepia: it reads grey, the palette's
+    // filter kept with it. A look that brings its own filter (the palette, a painted copy's torn shadow) wiped the grey
+    // out, and the notice said “In black and white” over a picture still in colour (the owner, 14 Dec).
+    await h.locator(`${ED} > img`).first().click(); await wait(400)
+    await h.locator('button[aria-label="Black and white"]').first().click(); await wait(500)
+    const grey = await h.evaluate((ED) => { const pic = document.querySelector(`${ED} > img[data-mono]`); return pic ? getComputedStyle(pic).filter : 'not marked black and white' }, ED)
+    check('a picture turned black and white is drawn grey, with the sepia palette on too', /grayscale\(1\)/.test(grey) && /sepia/.test(grey), grey)
+    await h.locator('button[aria-label="Black and white"]').first().click(); await wait(400)
+    await h.locator(ED).getByText('The last line of the note.').click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
