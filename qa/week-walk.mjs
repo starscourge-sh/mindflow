@@ -545,8 +545,16 @@ try {
   await chapter('Sources, a quote with no source', async () => {
     // Made through the week's notes: @ and a name no page has, "New quote".
     await cmdk("Week's page", "Week's page")
+    // Into the week's writing after its last word, as a person clicks: right of the last line, never its middle. A seed
+    // made on a Monday has already written this week (the walk's Sunday) with two links in one line, and its middle is
+    // a link, which opens that note; the letters then landed on the page as keys ("g" "e" went to Goals, 14 Dec).
     const write = h.locator('[data-week-write] [contenteditable="true"]').first()
-    await write.click(); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    await write.scrollIntoViewIfNeeded()
+    const box = await write.boundingBox()
+    await write.click({ position: { x: box.width - 6, y: box.height - 6 } }); await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    const there = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), caret: !!document.activeElement?.closest('[data-week-write]') }))
+    check("Week's page: a click after the week's last word puts the caret in its writing, the page still the week's", there.page === 'weekpage' && there.caret, JSON.stringify(there))
+    if (!there.caret) throw new Error('the caret is not in the week’s writing; typing on would press the page’s keys')
     await h.keyboard.type('@Never-give-in-never-never-never-in-nothing-great-or-small-large-or-petty'); await wait(1500)
     await h.locator('.tiptap-slash-menu button', { hasText: 'New quote' }).first().click(); await wait(1500)
     await cmdk('Sources', 'Sources'); await wait(800)
