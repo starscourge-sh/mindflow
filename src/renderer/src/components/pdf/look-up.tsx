@@ -114,7 +114,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     ]
     await window.api.captures.save(id, { body: { ...body, content: [...(body.content ?? []), ...place] } })
     setKept({ id, asking: true })
-    said(`This place added to ${quoted(known!.title, 80)}`, true, { type: "capture", id, title: known!.title }, { cue: "saved" })
+    said(`Added this place to ${quoted(known!.title, 80)}`, true, { type: "capture", id, title: known!.title }, { cue: "saved" })
   }
 
   /** Kept as one Lookup: the word, its meaning and Wikipedia's summary together, where it was looked up (and the sentence round it). */
@@ -124,7 +124,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     if (!found && !page) {
       const id = await window.api.captures.create({ kind: "word", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: words }] }] }, markdown: words, ...(from.origin ? { origin: from.origin } : {}) })
       setKept({ id, asking: true })
-      return said("Kept in Lookups, asked: write the answer when you find it", true, { type: "capture", id, title: words }, { cue: "saved" })
+      return said(`Kept in Lookups: ${quoted(words, 80)}, to answer later`, true, { type: "capture", id, title: words }, { cue: "saved" })
     }
     const word = found ? words : page!.title
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })

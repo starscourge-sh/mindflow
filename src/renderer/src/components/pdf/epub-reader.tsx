@@ -1059,7 +1059,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
             <Search className="tiptap-button-icon" />
           </Button>
           {ai && (
-            <Button data-style="ghost" aria-label="Five cards from this chapter" title={contents.length ? "Five cards from this chapter, to keep or drop: by Hal AI, on this Mac" : "Five cards from the pages on screen, to keep or drop: by Hal AI, on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
+            <Button data-style="ghost" aria-label="Five cards from this chapter" title={contents.length ? "Five cards from this chapter, by Hal AI on this Mac" : "Five cards from the pages on screen, by Hal AI on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
               <Sparkles className="tiptap-button-icon" />
             </Button>
           )}
@@ -1142,7 +1142,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
   return (
     <Popover open={open} onOpenChange={(to) => (setOpen(to), to && chime("open"))}>
       <PopoverTrigger asChild>
-        <Button data-style="ghost" aria-label="Reading settings" title="Reading settings: the page, the type, one page or two" data-reading-settings data-active-state={open ? "on" : "off"}>
+        <Button data-style="ghost" aria-label="Reading settings" title="Reading settings" data-reading-settings data-active-state={open ? "on" : "off"}>
           <Type className="tiptap-button-icon" />
         </Button>
       </PopoverTrigger>

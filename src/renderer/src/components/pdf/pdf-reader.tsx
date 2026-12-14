@@ -1374,7 +1374,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
         {/* “Read to me” is the least used tool on the bar: in a narrow pane it gives way first, so chapter cards, Find and zoom stay out. */}
         <FitActions room={doc?.numPages} menu={moreMenu} spare={{
           actions: (
-            <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!doc} title={reading ? "Stop reading  Esc" : "Read to me: the book aloud from this page, on and on, in your Mac's voice"} data-active-state={reading ? "on" : "off"} onClick={readAloud}>
+            <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!doc} title={reading ? "Stop reading  Esc" : "Read aloud from this page"} data-active-state={reading ? "on" : "off"} onClick={readAloud}>
               <Headphones className="tiptap-button-icon" />
             </Button>
           ),
@@ -1387,20 +1387,20 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
             <PanelRight className="tiptap-button-icon" />
           </Button>
           {marks.some((one) => one.color === "later") && (
-            <Button data-style="ghost" aria-label="Make your marked cards" title="Make your marked cards: a card from each passage you marked, one after another" data-active-state={walking ? "on" : "off"} onClick={() => (setWalking(1), walkTo(marks.find((one) => one.color === "later"), 0))}>
+            <Button data-style="ghost" aria-label="Make your marked cards" title="Make cards from the passages you marked" data-active-state={walking ? "on" : "off"} onClick={() => (setWalking(1), walkTo(marks.find((one) => one.color === "later"), 0))}>
               <SquareStack className="tiptap-button-icon" />
               <span className="tiptap-button-text" data-card-later-count>{marks.filter((one) => one.color === "later").length}</span>
             </Button>
           )}
           {ai && (
-            <Button data-style="ghost" aria-label="Five cards from this chapter" title={outline.length ? "Five cards from this chapter, to keep or drop: by Hal AI, on this Mac" : "Five cards from the pages on screen, to keep or drop: by Hal AI, on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
+            <Button data-style="ghost" aria-label="Five cards from this chapter" title={outline.length ? "Five cards from this chapter, by Hal AI on this Mac" : "Five cards from the pages on screen, by Hal AI on this Mac"} data-chapter-cards-ask data-mac-needs="ai" data-active-state={chaptering ? "on" : "off"} onClick={chapterCards}>
               <Sparkles className="tiptap-button-icon" />
             </Button>
           )}
           <Button data-style="ghost" aria-label="Keep a figure" title="Keep a figure or an equation as a picture: drag over it" data-active-state={snipping ? "on" : "off"} onClick={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}>
             <Scissors className="tiptap-button-icon" />
           </Button>
-          <Button data-style="ghost" aria-label="Laser pointer" title="Laser pointer, for showing the pages on a shared screen  L" data-laser-toggle data-active-state={laser ? "on" : "off"} onClick={toggleLaser}>
+          <Button data-style="ghost" aria-label="Laser pointer" title="Laser pointer  L" data-laser-toggle data-active-state={laser ? "on" : "off"} onClick={toggleLaser}>
             <Presentation className="tiptap-button-icon" />
           </Button>
           <Button data-style="ghost" aria-label="Find" title={finding ? undefined : "Find  ⌘F"} data-active-state={finding ? "on" : "off"} onClick={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}>
@@ -1418,7 +1418,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
           {/* How the pages lie and how they look, as Preview's View menu has it: kept per book, and "Dark pages" for every book. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button data-style="ghost" aria-label="View" title="View: how the pages lie, and their colour">
+              <Button data-style="ghost" aria-label="View" title="View">
                 <BookOpen className="tiptap-button-icon" />
               </Button>
             </DropdownMenuTrigger>

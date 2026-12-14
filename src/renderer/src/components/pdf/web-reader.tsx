@@ -898,7 +898,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
           <Button
             data-style="ghost"
             aria-label="Fetch the page again"
-            title="Fetch the page again from the site, pictures too  ⌘R"
+            title="Fetch the page again  ⌘R"
             disabled={!article && !failed}
             onClick={readAgain}
           >
@@ -916,7 +916,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
             <LinkIcon className="tiptap-button-icon" />
           </Button>
           <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!article} data-active-state={aloud ? 'on' : 'off'}
-            title={aloud ? 'Stop reading  Esc' : "Read to me: the article aloud from where you are, in your Mac's voice"} onClick={readAloud}>
+            title={aloud ? 'Stop reading  Esc' : 'Read aloud from here'} onClick={readAloud}>
             <Headphones className="tiptap-button-icon" />
           </Button>
           <Button
