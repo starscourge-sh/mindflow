@@ -434,6 +434,25 @@ try {
   check('carried onto Writing\'s row, it leaves every folder', await until(async () => (await folderOfPage()) === null), JSON.stringify(await folderOfPage()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back in its folder', await until(async () => (await folderOfPage()) === reading.id), JSON.stringify(await folderOfPage()))
+  // Carried from under its folder in the sidebar onto "Open on the right", it opens there in its folder's page, as a click
+  // on it does: it opened in Everything, with the Inbox's tidy and tasks beside it (the owner, 14 Dec: "why does it seem
+  // like it was opened through the inbox route").
+  {
+    await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(300)
+    const a = await h.locator(`aside [data-side-folders-section] [data-side-thing="${page}"]`).boundingBox()
+    const area = await h.locator('[data-split-area]').boundingBox()
+    const mid = { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+    await h.mouse.move(a.x + 30, a.y + a.height / 2); await h.mouse.down()
+    for (let i = 1; i <= 12; i++) (await h.mouse.move(a.x + 30 + ((mid.x - a.x - 30) * i) / 12, a.y + a.height / 2 + ((mid.y - a.y - a.height / 2) * i) / 12), await wait(40))
+    await wait(300)
+    const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
+    if (right) for (let i = 1; i <= 8; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 8, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 8), await wait(40))
+    await wait(250); await h.mouse.up(); await wait(1500)
+    const opened = await h.evaluate(() => { const all = [...document.querySelectorAll('[data-split-area] [data-pane]')]; const last = all[all.length - 1]; return { panes: all.length, folderPage: !!last?.querySelector('[data-folder-head]'), tidy: /Today’s tidy|Today's tidy/.test(last?.textContent ?? '') } })
+    check('a page carried from under its folder in the sidebar to "Open on the right" opens in its folder, never in Everything', !!right && opened.panes === 2 && opened.folderPage && !opened.tidy, JSON.stringify({ zone: !!right, ...opened }))
+    // Back to one pane, for the rest of the walk.
+    if (opened.panes === 2) (await h.keyboard.press('Meta+w'), await wait(400), await h.keyboard.press('Meta+w'), await wait(800))
+  }
   // The folder's "Copy link": a link to its page, as a note's Copy link makes one.
   await menu(h.locator(`[data-side-folder="${thesis.id}"]`), 'Copy link')
   const link = await copiedText(c.electron)

@@ -682,7 +682,7 @@ function FolderThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; o
   if (!shown.length) return null
   return (
     <>
-      {shown.map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} from={folder.name} />)}
+      {shown.map((one) => <ThingRow key={one.id} thing={one} lit={lit === one.id} onOpen={onOpen} from={folder.name} inFolder={folder.id} />)}
     </>
   )
 }
@@ -701,7 +701,7 @@ function PageThings({ folder, lit, onOpen }: { folder: Folder; lit?: string; onO
     <>
       {shown.map((one) => (
         <EntryRow key={one.id} entry={thingEntry(one, folder.name, onOpen)} open={lit === one.id} onPick={() => (chime('page'), onOpen(one.type, one.id))}
-          attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type }} />
+          attrs={{ 'data-folder-thing': one.id, 'data-drag-open': `${one.type}:${one.id}`, 'data-drag-kind': one.type, 'data-drag-folder': folder.id }} />
       ))}
     </>
   )
@@ -766,12 +766,12 @@ const thingMenu = (one: { type: FolderKind; id: string }, from: string | undefin
  * pages (side-writing.tsx). Lit while it is the one open; its right click opens it, keeps it in a folder, or (`from`,
  * the folder it is in) takes it out.
  */
-export function ThingRow({ thing: one, lit: here, onOpen, from }: { thing: { type: FolderKind; id: string; title: string; kind?: string; private?: number | boolean }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
+export function ThingRow({ thing: one, lit: here, onOpen, from, inFolder }: { /** The folder's id it sits under, carried with it (split-drop.tsx) so it opens there. */ inFolder?: string; thing: { type: FolderKind; id: string; title: string; kind?: string; private?: number | boolean }; lit: boolean; onOpen: (type: string, id: string) => void; from?: string }): React.JSX.Element {
   const Icon = signFor(one)
   return (
     <RowMenu items={() => thingMenu(one, from, onOpen)}>
       {/* Carried as a pin is (split-drop.tsx `data-drag-open`): onto another folder, into the page beside, the one card. */}
-      <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} data-private={one.private ? '' : undefined} aria-current={here ? 'page' : undefined} title={one.private ? undefined : one.title}
+      <button type="button" data-side-row data-side-thing={one.id} data-type={one.type} data-drag-open={`${one.type}:${one.id}`} data-drag-kind={one.type} data-drag-folder={inFolder} data-private={one.private ? '' : undefined} aria-current={here ? 'page' : undefined} title={one.private ? undefined : one.title}
         onClick={() => (chime('page'), onOpen(one.type, one.id))}
         className={`flex w-full min-w-0 items-center gap-2 rounded-md py-1 pr-2 pl-2 ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'}`}>
         <span className="flex w-4 shrink-0 items-center justify-center"><Icon className="size-3.5 text-muted-foreground" /></span>

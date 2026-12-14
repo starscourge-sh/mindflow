@@ -56,7 +56,7 @@ export const takeLanding = (): DOMRect | null => {
   return was && performance.now() - was.at < 600 ? was.rect : null
 }
 /** What was carried: `type:id` to open, a list row in a pane (its id, and which pane), or a tab (which, and whose). */
-export type Carried = { open?: string; row?: { pane: string; id: string }; tab?: { pane: string; key: string }; title: string; kind?: string }
+export type Carried = { open?: string; row?: { pane: string; id: string }; tab?: { pane: string; key: string }; title: string; kind?: string; /** The folder it was carried from under, in the sidebar: it opens there, as a click on it does. */ folder?: string }
 
 /** How near, in px, the pull begins. */
 const REACH = 120
@@ -96,7 +96,7 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
     // then nothing else carries it, and it was carried only while over a place, its card coming and going between them.
     const row = own.closest('[data-sortable-id]')
     const solo = !!row && !!own.closest('[data-own-press]') && row.contains(own.closest('[data-own-press]'))
-    return { node: own, carried: { open: own.dataset.dragOpen, title: titleOf(own), kind: own.dataset.dragKind }, column: !!row, ...(solo ? { solo } : {}) }
+    return { node: own, carried: { open: own.dataset.dragOpen, title: titleOf(own), kind: own.dataset.dragKind, folder: own.dataset.dragFolder }, column: !!row, ...(solo ? { solo } : {}) }
   }
   const listed = target.closest<HTMLElement>('[data-pane] [data-row][data-id]')
   const pane = listed?.closest('[data-pane]')?.getAttribute('data-pane')

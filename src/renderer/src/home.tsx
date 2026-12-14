@@ -999,7 +999,8 @@ export function Home(): React.JSX.Element {
   const carriedStep = (carried: Carried): View | null => {
     if (carried.open) {
       const at = carried.open.indexOf(':')
-      return stepOf(carried.open.slice(0, at), carried.open.slice(at + 1))
+      const [type, id] = [carried.open.slice(0, at), carried.open.slice(at + 1)]
+      return whereOpens(type, id, carried.folder ?? inPlace(id))
     }
     const pane = splitRef.current.panes.find((one) => one.key === carried.row?.pane)
     const there = pane && onShow(pane)
@@ -2001,6 +2002,18 @@ export function Home(): React.JSX.Element {
     const off = window.api.captures.onChange((what) => void (what === null && read()), ['capture'])
     return () => (window.removeEventListener('haligtree:pdf-title', read), off())
   }, [view.focus])
+  // Where a thing opens: by a click, ⌘K, a link, or carried to a pane of its own (carriedStep), the same place: a note
+  // carried from under its folder in the sidebar opened in Everything, read as come by the Inbox (the owner, 14 Dec).
+  const whereOpens = (type: string, id: string, folder?: string): View => {
+    if (folder) return { id: 'folders', folder, focus: id, tab: tabOfKind(type) }
+    // A page opened from anywhere else (⌘K, a link) opens in Writing where it lives: its folder's page, or the top.
+    // A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
+    const kept = type === 'article' || type === 'nugget' ? keptGems[id] : undefined
+    if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
+    const task = type === 'task' ? peekRead<Task>('task', id) : undefined
+    const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
+    return list ? { id: list, focus: id } : stepOf(type, id)
+  }
   const open = (type: string, id: string, key = frontRef.current, folder?: string): void => {
     // A PDF's or a page's highlight found in ⌘K (item 114): its book in the reader, at its page, the mark shown.
     if (type === 'highlight') return void call<string | null>('feed:highlight', id).then((href) => href && followPdfLink(href))
@@ -2017,16 +2030,7 @@ export function Home(): React.JSX.Element {
     // A task opens in the list that holds it (Today, Routines, Later), so its row is there beside it; Upcoming when it is not known yet.
     // Opened from under its folder in the sidebar: in that folder's page, so ↓↑ step through what it holds, as a press
     // on its row there does (a gem went to Gems and stepped through all 122).
-    const step = (): View => {
-      if (folder) return { id: 'folders', folder, focus: id, tab: tabOfKind(type) }
-      // A page opened from anywhere else (⌘K, a link) opens in Writing where it lives: its folder's page, or the top.
-      // A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
-      const kept = type === 'article' || type === 'nugget' ? keptGems[id] : undefined
-      if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
-      const task = type === 'task' ? peekRead<Task>('task', id) : undefined
-      const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
-      return list ? { id: list, focus: id } : stepOf(type, id)
-    }
+    const step = (): View => whereOpens(type, id, folder)
     const go = (): void => placed(link ? { ...step(), link: true } : step(), how, key)
     // A note's page turns on the click, not once it has loaded (the page then
     // turns no second time), and waits the moment it takes to read its words
