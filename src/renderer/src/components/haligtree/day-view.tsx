@@ -209,7 +209,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {/* Today, only your writing: you were there (the owner, 6 Dec). A past day keeps what happened, folded shut. */}
         {day !== today && <DayLog day={day} given={data} onOpen={onOpen} lengths={lengths} title="What happened" shut className="mt-6" />}
         {/* The focus sessions that ended this day, each with the timeline of what was logged in it. */}
-        {<DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />}
+        <DaySessions sessions={sessions ?? []} onOpen={onOpen} menuFor={(taskId) => { const task = tasks.find((one) => one.id === taskId); return task && onOpen ? taskMenu(task, { open: () => onOpen('task', taskId), now: taskNow }) : [] }} />
       </div>
   )
   return (
@@ -232,46 +232,46 @@ export function DayView({ onOpen, start, onScale, onView }: {
         </span>
       }
     >
-      {/* Today opens as a brief: the day's picture and name, a line on what
-          it holds, and its tasks. The brief and the page under it share one
-          centred column, so they read as one sheet; the margins either side
-          hold the brief's date and time. Other days keep their strip. */}
-      <div className={day === today ? 'page-sheet mx-auto w-full px-5' : undefined}>
-      {/* Today: the day's name, then its writing, then what came back, then what Home kept for the moment. */}
-      {day === today && <DayBrief day={day} onOpen={onOpen} between={
-        <div className="pt-6">
-          <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
+      {/* Today opens as a brief: the day's picture and name, its writing, what came back, then what Home kept for the
+          moment, in one centred column, so they read as one sheet. Other days: their banner, name and weather, their
+          writing, and what they held. */}
+      {day === today ? (
+        <div className="page-sheet mx-auto w-full px-5 pb-16">
+          <DayBrief day={day} onOpen={onOpen} between={
+            <div className="pt-6">
+              <h1 className="sr-only">{`Today, ${named(day)}`}</h1>
+              <DayMarks key={`marks-${day}`} day={day} />
+              {writing}
+              {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
+              <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>
+              {record}
+              {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
+              <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
+            </div>
+          } />
+          <GoalStrip onOpen={onOpen} className="mt-4 -mx-2" />
+          {/* The last two weeks' meetings: what was promised or asked and is still open. */}
+          <MeetingItems since={new Date(Date.now() - 14 * 86400000).toISOString()} onOpen={(type, id) => onOpen?.(type, id)} className="mt-6" />
+          <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>
+        </div>
+      ) : (
+        <div className="page-narrow mx-auto w-full px-5 pt-6 pb-16">
+          <DayBanner day={day} className="list-out" />
+          <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>
+          {/* The day's weather as the name's subtext, as it stands under Today's name in its banner. */}
+          <DaySky day={day} part="sky" className="mt-1 text-body text-(--mf-muted-strong)" />
+          {/* What the day is marked for, if anything: a chip each, to change it. */}
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
-          {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
-          <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>
+          {!ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>}
           {record}
-          {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
-          <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
+          {/* The day's events, each a tap from a note about it (today's are in the brief). */}
+          <DayEvents day={day} onOpen={onOpen} className="mt-8" />
+          {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
+          {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts). */}
+          <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />
         </div>
-      } />}
-      {day === today && <GoalStrip onOpen={onOpen} className="mt-4 -mx-2" />}
-      {/* The last two weeks' meetings: what was promised or asked and is still open. */}
-      {day === today && <MeetingItems since={new Date(Date.now() - 14 * 86400000).toISOString()} onOpen={(type, id) => onOpen?.(type, id)} className="mt-6" />}
-      {day === today && <div className="mt-4"><DayMoments onOpen={onOpen} onView={onView} /></div>}
-      <div className={day === today ? 'pb-16' : 'page-narrow mx-auto w-full px-5 pt-6 pb-16'}>
-        {day !== today && <DayBanner day={day} className="list-out" />}
-        {/* Today, the brief says the date and its marks sit over the writing above. */}
-        {day !== today && <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>}
-        {/* The day's weather as the name's subtext, as it stands under Today's name in its banner. */}
-        {day !== today && <DaySky day={day} part="sky" className="mt-1 text-body text-(--mf-muted-strong)" />}
-        {/* What the day is marked for, if anything: a chip each, to change it. */}
-        {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
-        {day !== today && writing}
-        {day !== today && !ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>}
-        {day !== today && record}
-        {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
-        {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}
-        {ahead && <DayAhead day={day} tasks={tasks} onOpen={onOpen} menuFor={(task) => (onOpen ? taskMenu(task, { open: () => onOpen('task', task.id), now: taskNow }) : [])} />}
-        {/* On this day: earlier pages' words and notes dated to it (main/dated-notes.ts); today's stands under its writing. */}
-        {day !== today && <DatedThisDay day={day} onOpen={onOpen} className="mt-6" />}
-      </div>
-      </div>
+      )}
     </Page>
   )
 }

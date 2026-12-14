@@ -60,16 +60,11 @@ export function SkyMark({ sky, size = 14, ink = SKY_INK[sky], className = '' }: 
 }
 
 /**
- * Under a day's words: the day's weather as the app found it, one mark and its word, and, when Settings › In the Journal
- * has it on, the town the page was written in. Nothing is asked: the weather comes from MET Norway (credited in its tip)
- * or a capture that kept it, and a day with neither shows no weather at all. It was a row of five marks to pick from, with
- * the picked one's word and the credit on their own lines (the owner, 14 Dec: "the app should figure it out instead of
- * asking the user").
- */
-/**
- * The day's weather and where it was written. `part` 'sky' is the weather alone, set as the banner's subtext under the
- * day's name (the owner, 14 Dec: "weather inside banner as subtext"), in the ink it is given; 'place' is the place alone,
- * on the page.
+ * A day's weather as the app found it, or the town its page was written in. Nothing is asked (the owner, 14 Dec: "the
+ * app should figure it out instead of asking the user"): the weather comes from MET Norway (credited in its tip) or a
+ * capture that kept it, and a day with neither shows none. `part` 'sky' is the weather, one mark and its word, set as
+ * the banner's subtext under the day's name (the owner, 14 Dec), in the ink it is given; 'place' is the town, on the
+ * page, when Settings › In the Journal has it on.
  */
 export function DaySky({ day, part, className = '' }: { day: string; part: 'sky' | 'place'; className?: string }): React.JSX.Element | null {
   const read = useLive(() => call<{ sky: Kept | null; place: string | null }>('sky:day', day), { sky: null, place: null } as { sky: Kept | null; place: string | null }, [day])
@@ -91,16 +86,12 @@ export function DaySky({ day, part, className = '' }: { day: string; part: 'sky'
   }
   if (!place) return null
   return (
-    <div className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-(--mf-muted-strong) ${className}`}>
-      {(
-        <div data-day-place className="flex items-center gap-1.5">
-          <MapPin aria-hidden className="size-3.5 shrink-0" />
-          <span>Written in {place}</span>
-          <Tip label="Forget the place">
-            <button type="button" aria-label="Forget the place" onClick={() => (chime('off'), void call('place:clear', day))} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X aria-hidden className="size-3" /></button>
-          </Tip>
-        </div>
-      )}
+    <div data-day-place className={`flex items-center gap-1.5 text-body text-(--mf-muted-strong) ${className}`}>
+      <MapPin aria-hidden className="size-3.5 shrink-0" />
+      <span>Written in {place}</span>
+      <Tip label="Forget the place">
+        <button type="button" aria-label="Forget the place" onClick={() => (chime('off'), void call('place:clear', day))} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X aria-hidden className="size-3" /></button>
+      </Tip>
     </div>
   )
 }
