@@ -118,6 +118,26 @@ try {
   check('the same words again: the box says “You kept this already”, not “Similar to”', again.like.includes('You kept this already') && !again.like.includes('Similar'), JSON.stringify(again))
   await sent('')
 
+  // 5b. A power user sends the moment they stop typing (the owner, 6 Dec: Home offered "A draft in quick capture" of a
+  // note already in the Inbox). The editor waits half a second after the last key before it hands its words on, and
+  // the one let go as the box is made fresh hands them on as it goes; taken, they came back as the box's draft
+  // (7dde78407). typed() above waits out that half second, so only ⌘↵ straight after the last key meets it.
+  const QUICK = 'sent the moment the typing stopped'
+  await boxUp()
+  await page.waitForSelector(EDITOR, { state: 'visible' })
+  await page.click(EDITOR)
+  await page.keyboard.type(QUICK, { delay: 30 })
+  await page.keyboard.press('Meta+Enter')
+  // Kept, and the box made fresh as it hides: its editor let go, which is the moment it hands its last words on.
+  const kept = await h.waitForFunction((w) => window.api.captures.list().then((all) => all.some((one) => (one.label ?? '').includes(w))), QUICK, { timeout: 8000 }).then(() => true, () => false)
+  const freshBox = await page.waitForFunction((sel) => !(document.querySelector(sel)?.textContent ?? '').trim(), EDITOR, { timeout: 8000 }).then(() => true, () => false)
+  // Longer than the editor's half-second pause, so words handed on late would have landed by now.
+  await page.waitForTimeout(800)
+  const draft = await page.evaluate(() => localStorage.getItem('capture-draft') ?? '')
+  await c.go('home')
+  const offered = await h.locator('[data-resume="draft"]').count()
+  check('sent straight after typing: kept once, never back as "A draft in quick capture"', kept && freshBox && !draft.includes('typing stopped') && !offered, JSON.stringify({ kept, freshBox, draft: draft.slice(0, 80), offered }))
+
   // 6. A first-timer types /PDF in the box (the owner, 12 Dec: "the / pdf slash command is buggy"). The browser's own
   // picker went unheard in main: the box lost the keys to it and put itself away behind it, and the PDF picked went to
   // a box no longer there. Now the Mac's own sheet, asked from main on the box and counted as a dialog that is up, so the
