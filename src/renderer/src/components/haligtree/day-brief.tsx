@@ -13,7 +13,6 @@ import { GrainFill, useCover, useCoversRead } from './grain'
 import { openPass } from './pass'
 import { KindBack, backLine, returning, type Returning } from './kind-back'
 import { Branches } from './branches'
-import { useTaskTime } from './task-time'
 import { useMacEvents } from '@/lib/mac-calendar'
 import { EventNotes } from './offers-about'
 import { DayTimeline } from './day-timeline'
@@ -42,7 +41,6 @@ export function DayBrief({ day, onOpen, between }: {
   // Folded by whoever would rather not see what comes back here, kept from day to day.
   const [backFolded, foldBack] = useFolded('journal-tasks')
   const now = useMinute()
-  const taskTime = useTaskTime()
   // Its folders still being looked through ('coming', the first time, a whole folder): never waited for. The painting's
   // room and the title's place are kept, and the painting comes in place when found.
   const found = useDayScene(day)
@@ -164,7 +162,7 @@ export function DayBrief({ day, onOpen, between }: {
       {named && <p data-day-credit className="m-0 mt-1.5 flex justify-end transition-opacity duration-500 [div:has([data-scene]:not([data-shown]))+&]:opacity-0"><PictureCredit className="text-right">{named}</PictureCredit></p>}
       {/* The day's events from your Mac's calendar, read only, and the day's focus sessions, by the hour. */}
       {lined && (
-        <DayTimeline events={mac.events} tasks={[]} sessions={sessions} now={now} done={() => false} pen={() => false} onTick={() => undefined} time={taskTime} />
+        <DayTimeline events={mac.events} sessions={sessions} now={now} />
       )}
       {/* The next event's notes from your book, a line before it. */}
       {day === dayjs(now).format('YYYY-MM-DD') && <EventNotes events={mac.events} now={now} onOpen={(type, id) => onOpen?.(type, id)} />}
