@@ -32,9 +32,12 @@ export function StudySection({ brief = false }: { /** On the Stats page: the num
   return (
     <>
     <Section title="Remembering" big={{ value: retention === null ? '–' : `${retention}%`, label: 'of cards remembered, last 30 days' }}>
+      {/* One sentence under the number. On Review's "Stats" the cards below say what is due, what is known and how long a
+          card takes, so it says none of them again (it said each twice, the owner's "text vomit" kind, 13 Dec). */}
       <p data-study-said data-reviews={reviews}>
-        {retention === null ? 'None of the cards you reviewed in the last 30 days had been seen before, so there is nothing yet to say how well they stay.' : <>Of the cards you had seen before, you remembered {num(studied.recalled)} of {num(studied.checked)} in the last 30 days.</>}{' '}
-        <N>{plural(studied.due[0], 'card is', 'cards are')}</N> due today, and <N>{num(coming)}</N> in all over the next two weeks.
+        {retention === null ? 'Nothing to measure yet: every card you reviewed in the last 30 days was new.' : <>Remembered {num(studied.recalled)} of {num(studied.checked)} cards you had seen before.</>}
+        {brief && <>{' '}<N>{plural(studied.due[0], 'card is', 'cards are')}</N> due today, and <N>{num(coming)}</N> in all over the next two weeks.</>}
+        {!brief && week > 0 && <>{' '}<N>{`${num(week)} of the last 7 days`}</N> reviewed.</>}
       </p>
       {/* One home per chart: the Stats page says the number, Review's "Stats" draws the charts behind it. */}
       {brief && (
@@ -43,14 +46,6 @@ export function StudySection({ brief = false }: { /** On the Stats page: the num
             className="cursor-pointer font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">Every chart of your cards is in Review, under “Stats”</button>
         </p>
       )}
-      {!brief && week > 0 && <p data-study-week={week}><N>{`${num(week)} of the last 7 days`}</N> reviewed: one day off cannot break that.</p>}
-      {/* The honest ones: known means remembered across 15 days, not just seen. */}
-      {!brief && <p data-study-honest>
-        {studied.known ? <><N>{num(studied.known)}</N> of your <N>{plural(studied.cards, 'card', 'cards')}</N> {studied.known === 1 ? 'is' : 'are'} known: remembered after a gap of 15 days or more.</>
-          : <>None of your <N>{plural(studied.cards, 'card', 'cards')}</N> is known yet: a card counts once you remember it after a gap of 15 days or more.</>}
-        {studied.seconds !== null && <> A card takes you about <N>{plural(studied.seconds, 'second', 'seconds')}</N>.</>}
-        {studied.days.of > 0 && <> You reviewed on <N>{`${Math.round((studied.days.reviewed / studied.days.of) * 100)}%`}</N> of days since you began ({num(studied.days.reviewed)} of {num(studied.days.of)}).</>}
-      </p>}
     </Section>
     {/* The cards on the page itself, under the sentences, never a box inside a box. */}
     {!brief && <div className="mt-3"><StudyCards studied={studied} /></div>}

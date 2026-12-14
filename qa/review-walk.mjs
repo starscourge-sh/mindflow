@@ -19,7 +19,7 @@ const { check, done } = checks()
 const SHOTS = process.argv[2]
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const c = await sandbox({ width: 1300, height: 860, seeded: !LINES && !SWAP })
-const { h, go, v, both } = c
+const { h, go, v, both, size } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name) => SHOTS && !process.env.QA_HIDE && both(join(SHOTS, name))
 const waitFor = async (test, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await wait(150) } return false }
@@ -149,6 +149,15 @@ try {
     check(`Decks: the first row of decks is whole on the first screen (${firstRow ? `${firstRow.top} to ${firstRow.bottom} in a window ${firstRow.height} tall` : 'no deck'})`, !!firstRow && firstRow.bottom <= firstRow.height, JSON.stringify(firstRow))
     const page = await h.evaluate(() => document.querySelector('[data-review-page]')?.textContent ?? '')
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
+    // Narrowing the window folds the ways over the decks into “More”, never one alone: a “More” of one row is a menu
+    // of one, wider than the button it stood for.
+    const folds = []
+    for (const width of [1100, 960, 860, 760, 660]) {
+      await size(width, 860); await wait(500)
+      folds.push([width, await h.evaluate(() => [...document.querySelectorAll('[data-review-toolbar] [data-way]')].filter((one) => !one.offsetWidth).length)])
+    }
+    await size(1300, 860); await wait(500)
+    check('Decks: the toolbar folds none or at least two ways into “More”, never one', folds.every(([, folded]) => folded !== 1), JSON.stringify(folds))
     await h.locator('[data-chips="review"] button', { hasText: 'All cards' }).click(); await wait(1200)
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
@@ -157,9 +166,14 @@ try {
     await shot('review-stats')
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
     // Stats said 15 while the sidebar said 23, the day's new cards left out of one of them).
-    const dueSaid = await h.evaluate(() => Number((/([\d,]+) cards? (?:is|are) due today/.exec(document.querySelector('[data-study-said]')?.textContent ?? '')?.[1] ?? 'NaN').replace(/,/g, '')))
+    // Said once, on its card (“Cards coming due”, its “N today”): the sentence over the cards no longer says it again.
+    const dueSaid = await h.evaluate(() => Number((/([\d,]+) today/.exec(document.querySelector('[data-mono-card="due"]')?.textContent ?? '')?.[1] ?? 'NaN').replace(/,/g, '')))
     const dueCounted = await h.evaluate(() => window.api.haligtree('review:counts'))
     check('Stats says the same number due today as the sidebar', dueSaid === dueCounted, `Stats ${dueSaid}, sidebar ${dueCounted}`)
+    // The sentence under “Remembering” says no number a card below says (the owner, 13 Dec: “text vomit”): not what is
+    // due, not what is known, not how long a card takes.
+    const said = await h.evaluate(() => document.querySelector('[data-study-said]')?.textContent ?? '')
+    check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !document.querySelector('[data-study-honest]'), said)
 
     // ── Study now ──
     await h.locator('[data-study-now]').click()

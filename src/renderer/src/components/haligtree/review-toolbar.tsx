@@ -118,8 +118,9 @@ export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompa
       let used = MORE
       let count = 0
       for (const w of widths.current) { if (used + w + GAP > room) break; used += w + GAP; count += 1 }
-      // Import folds first, then From a picture, then Add many; Make a card stays.
-      setFits(Math.max(1, count))
+      // Import folds first, then From a picture, then Add many; Make a card stays. Never one alone: "More" holding a
+      // single row is a menu of one, and wider than the button it stood for.
+      setFits(Math.max(1, Math.min(count, ways.length - 2)))
     }
     measure()
     const watch = new ResizeObserver(measure)
