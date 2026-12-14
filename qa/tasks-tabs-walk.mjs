@@ -29,7 +29,8 @@ try {
   const bar = () => h.evaluate(() => {
     const box = (sel) => { const r = document.querySelector(`[data-page] header ${sel}`)?.getBoundingClientRect(); return r && r.width ? Math.round(r.left) : null }
     const said = document.querySelector('[data-page] header')?.textContent?.match(/(\d+) to go/)?.[1]
-    const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside')).length
+    // Tasks only: subtasks start open under their task (b243ea570) and are not counted in "N to go".
+    const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside') && !r.hasAttribute('data-subtask-of')).length
     const held = document.querySelector('[data-on-hold]')
     const last = [...document.querySelectorAll('[data-task-row], [data-on-hold]')].at(-1)
     return { display: box('[data-display]'), search: box('input'), said: said ? Number(said) : null, rows, heldOpen: held?.getAttribute('aria-expanded'), heldLast: !!held && last === held }
@@ -49,8 +50,8 @@ try {
   check('"Maybe" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))
 
   // A task in Today's three whose one subtask is done (the owner, 12 Dec: "says it has a sub item, but when i click it
-  // there is no collapse"): an everyday user clicks its "1/1" count, sees the done subtask, struck, inside the three's
-  // paper; clicks again and it folds.
+  // there is no collapse"): an everyday user clicks its "1/1" count and it folds; clicks again and sees the done
+  // subtask, struck, inside the three's paper.
   const parent = await s.v('task:add', 'Check the jackhammer run', null, true)
   const first = await s.v('task:light', parent.id, 'Record the first loom')
   await s.v('task:done', first)
@@ -59,6 +60,9 @@ try {
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   const count = h.locator(`[data-kids-fold="${parent.id}"]`).first()
   const said = (await count.textContent())?.replace(/\s+/g, '')
+  // Subtasks start open (b243ea570): the done one already shows under its task; the count folds it, then opens it again.
+  await count.click(); await h.waitForTimeout(700)
+  const folded = !(await h.locator(`[data-task-row][data-id="${first}"]`).count())
   await count.click(); await h.waitForTimeout(700)
   const opened = await h.evaluate(([p, k]) => {
     const kid = document.querySelector(`[data-task-row][data-id="${k}"]`)
@@ -66,9 +70,8 @@ try {
     const r = kid?.getBoundingClientRect()
     return { expanded: document.querySelector(`[data-kids-fold="${p}"]`)?.getAttribute('aria-expanded'), under: kid?.getAttribute('data-subtask-of'), ticked: kid?.querySelector('[data-task-tick]')?.getAttribute('aria-checked'), inBand: !!r && band.some((b) => r.top >= b.top - 1 && r.bottom <= b.bottom + 1) }
   }, [parent.id, first])
-  check('a count of one done subtask ("1/1") opens it under its task, ticked, inside the three\'s paper', said === '1/1' && opened.expanded === 'true' && opened.under === parent.id && opened.ticked === 'true' && opened.inBand, JSON.stringify({ said, ...opened }))
-  await count.click(); await h.waitForTimeout(700)
-  check('…and a second click folds it away', !(await h.locator(`[data-task-row][data-id="${first}"]`).count()), '')
+  check('a count of one done subtask ("1/1") folds it and opens it again under its task, ticked, inside the three\'s paper', said === '1/1' && opened.expanded === 'true' && opened.under === parent.id && opened.ticked === 'true' && opened.inBand, JSON.stringify({ said, ...opened }))
+  check('…and the click before it had folded it away', folded, '')
 
   // A subtask without the right-click menu (the owner, 12 Dec: "a plus sine next to to the number on the left for easy
   // creation of subtasks"): an everyday user points at the first of the three, clicks the + that shows beside its
