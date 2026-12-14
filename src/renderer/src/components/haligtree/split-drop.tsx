@@ -263,10 +263,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const binT = useMotionValue(0)
   // The other pane's page it would open in, drawn as a place like the edges'.
   const [takeBox, setTakeBox] = useState<DOMRect | null>(null)
-  // A tab carried: over a row of tabs the tab itself is in the hand and the card is put away; over a page, the half of
-  // a pane it would open in.
+  // A tab carried: over a row of tabs the tab itself is in the hand and the card is put away; over the page, the card
+  // and the edges' cards, as for anything carried.
   const [inRow, setInRow] = useState(false)
-  const [half, setHalf] = useState<Zone | null>(null)
   const dropRef = useRef({ onDrop, onRow })
   dropRef.current = { onDrop, onRow }
   // The pointer, and where the card is drawn toward.
@@ -427,31 +426,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
       return null
     }
-    /**
-     * Over a page, the half of a pane a carried tab would open in, as a new pane on that side: either half of its own
-     * pane (a one-pane window's whole page is two places), the outer thirds of another pane (its middle third opens it
-     * there as a tab, "Open here"), and the window's very edges always. A pane's only tab offers nothing that would
-     * leave the layout as it is.
-     */
-    const halfAt = (px: number, py: number): Zone | null => {
-      const tab = down?.source.carried.tab
-      const box = area()
-      if (!tab || !box || px < box.left || px > box.right || py < box.top || py > box.bottom) return null
-      const panes = [...document.querySelectorAll<HTMLElement>('[data-split-area] [data-pane]')]
-      const own = panes.findIndex((one) => one.dataset.pane === tab.pane)
-      const alone = own >= 0 && document.querySelectorAll(`[data-tab-row="${CSS.escape(tab.pane)}"] [data-tab]`).length === 1
-      const edge = px < box.left + EDGE ? 0 : px > box.right - EDGE ? panes.length - 1 : -1
-      const at = edge >= 0 ? edge : panes.findIndex((one) => { const its = one.getBoundingClientRect(); return px >= its.left && px <= its.right })
-      if (at < 0) return null
-      const page = (panes[at].querySelector('[data-pane-card]') ?? panes[at]).getBoundingClientRect()
-      const part = (px - page.left) / page.width
-      const side: 'left' | 'right' | null = edge >= 0 ? (edge === 0 && px < box.left + EDGE ? 'left' : 'right') : at === own ? (part < 0.5 ? 'left' : 'right') : part < 1 / 3 ? 'left' : part > 2 / 3 ? 'right' : null
-      if (!side) return null
-      const to = side === 'left' ? at : at + 1
-      if (alone && (to === own || to === own + 1)) return null
-      const left = side === 'left' ? page.left : page.left + page.width / 2
-      return { key: `half${to}`, side, at: to, left, top: page.top, width: page.width / 2, height: page.height, reach: { left, right: left + page.width / 2, top: page.top, bottom: page.bottom } }
-    }
     /** The tab taken up: a copy of it, as it looks on its row, laid over the window to follow the pointer. */
     const liftUp = (node: HTMLElement): void => {
       const rect = node.getBoundingClientRect()
@@ -481,6 +455,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       liftShown = on
       lift.node.style.opacity = on ? '1' : '0'
       setInRow(on)
+      // Off its row, over the page, a tab has the edges' cards every carry has; back on its row, none. It had a look of
+      // its own, the half of a pane outlined, and the owner asked why there were two ways (14 Dec: "cards").
+      const box = area()
+      shown = on || !box ? [] : zonesIn(box, dividers())
+      setZones(shown)
     }
     const unlift = (): void => {
       home?.cancel()
@@ -489,7 +468,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       lift = null
       liftShown = false
       setInRow(false)
-      setHalf(null)
     }
     /** Let go nowhere it can land, or Esc: the tab glides back to its own place, its gap there open until it arrives. */
     const glideHome = (): void => {
@@ -507,7 +485,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       letTake()
       if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo)
       queued = null
-      setHalf(null)
       setHot(null)
       setCarry({ from: tab.key, width: lift.width, gap: { pane: tab.pane, at } })
       showLift(true)
@@ -594,7 +571,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const top = (tabRow.closest('[data-tabs]')?.getBoundingClientRect().top ?? lift.rect.top) + lift.down
         lift.node.style.transform = `translate(${Math.max(box.left - 4, Math.min(box.right - lift.rect.width + 4, px - lift.hold))}px, ${top}px)`
         showLift(true)
-        if (over) (over = null), setHot(null), setHalf(null)
+        if (over) (over = null), setHot(null)
         letTake()
         if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo), (queued = null)
         return
@@ -604,8 +581,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         showLift(false)
         aimCard(px - grab.x, py - grab.y, px, py, true)
       }
-      // A tab over a page: the half of a pane it would open in. Anything else: the places at the page's edges.
-      let target: Zone | null = tab ? halfAt(px, py) : null
+      let target: Zone | null = null
       const binHas = binWins
       let toX = px - grab.x
       let toY = py - grab.y
@@ -713,14 +689,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
       // Only the Bin takes it in smaller: over any other place it keeps its size, so where it was taken hold of stays under the pointer.
       shrink.set(queue?.dataset.binDrop !== undefined ? 0.16 : 1 - binT.get() * 0.45)
-      // Read by key: a tab's half is worked out afresh on each move.
       const was = (over as Zone | null)?.key ?? null
       over = target
       if ((target?.key ?? null) !== was) {
         setHot(target?.key ?? null)
-        if (tab) setHalf(target)
         // A firm tap as the hand comes onto a card, as the Bin's pull ends in one: the place is felt, not only heard.
-        else if (target) (click('tick'), still() || edgeTap())
+        if (target) (click('tick'), still() || edgeTap())
       }
     }
     // The Bin's pull as the hand comes near it (within NEAR px): it swells and reddens, a faint beam reaches out and
@@ -767,8 +741,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       shown = down.source.many || !down.cardsAsked ? [] : zonesIn(box, dividers(), down.source.column ? down.column : undefined, !!down.source.edgeOnly)
       const tabbed = down.source.carried.tab
       if (tabbed) {
-        // A tab is taken up as itself (liftUp); over the page its places are the halves of the panes (halfAt), never
-        // the edges' cards.
+        // A tab is taken up as itself (liftUp), on its row; the edges' cards come up as it leaves the row (showLift).
         shown = []
         liftUp(down.source.node)
         setCarry({ from: tabbed.key, width: lift!.width, gap: null })
@@ -1095,8 +1068,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         >
           <AnimatePresence>
             {takeBox && <PlaceBox key="take" attrs={{ 'data-pane-take-box': '' }} box={takeBox} label="Open here" icon={<AppWindow />} />}
-            {/* A tab over a page: the half of the pane it would open in, outlined, with what letting go there does. */}
-            {half && <PlaceBox key={half.key} attrs={{ 'data-split-half': half.side }} box={half} label={`Open on the ${half.side}`} icon={<SplitMark side={half.side} />} />}
           </AnimatePresence>
           {zones.map((zone) => (
             <ZoneBox key={zone.key} zone={zone} hot={hot === zone.key} lean={zone.side === 'between' ? undefined : leanS[zone.side]} grow={zone.side === 'between' ? undefined : growS[zone.side]} />

@@ -367,6 +367,24 @@ try {
     const one = await panes()
     check('…its only tab dragged onto the left side\'s tabs: one pane, as wide as the page, nothing empty beside it',
       one.length === 1 && one[0].tabs.length === 2 && Math.abs(one[0].left - area.left) <= 1 && Math.abs(one[0].width - area.width) <= 1, JSON.stringify({ area, one }))
+    // A tab carried down off its row onto the page meets the edges' cards every carry has, "Open on the left" and "Open
+    // on the right", and let go on the right one it opens there. It had a look of its own, half the pane outlined, and
+    // the owner asked why there were two ways (14 Dec: "cards").
+    if (one.length === 1 && one[0].tabs.length === 2) {
+      const tab = await h.locator(`[data-tab="${one[0].tabs[1]}"]`).boundingBox()
+      const start = { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 }
+      const mid = { x: area.left + area.width / 2, y: start.y + 300 }
+      await h.mouse.move(start.x, start.y); await h.mouse.down()
+      for (let i = 1; i <= 10; i++) (await h.mouse.move(start.x + ((mid.x - start.x) * i) / 10, start.y + ((mid.y - start.y) * i) / 10), await wait(40))
+      await wait(300)
+      const seen = await h.evaluate(() => ({ cards: [...document.querySelectorAll('[data-split-zone]')].map((one) => one.getAttribute('aria-label')), outlined: document.querySelectorAll('[data-split-drop] [aria-label^="Open on the"]:not([data-split-zone])').length }))
+      const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
+      if (right) for (let i = 1; i <= 8; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 8, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 8), await wait(40))
+      await wait(250); await h.mouse.up(); await wait(1200)
+      const after = await panes()
+      check('a tab carried down onto the page shows the edges\' cards, no outlined half, and let go on "Open on the right" opens there',
+        seen.cards.includes('Open on the left') && seen.cards.includes('Open on the right') && seen.outlined === 0 && after.length === 2 && after[1].tabs.length === 1, JSON.stringify({ seen, after }))
+    }
   }
 
   check('no page errors along the way', c.errors.filter((one) => one.includes('PAGEERROR')).length === 0, c.errors.join(' | ').slice(0, 300))
