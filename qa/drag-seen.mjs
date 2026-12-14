@@ -32,15 +32,19 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
           // Seen: wider than nothing, and not faded out by anything round it.
           let shown = box.width > 0 ? 1 : 0
           for (let at = one; at && at !== document.body && shown > 0.05; at = at.parentElement) shown *= Number(getComputedStyle(at).opacity)
+          one.shown = shown
           return shown > 0.05
         })
       const card = cards.at(-1)
+      // Whose card it is: the split's (split-drop.tsx, the edges, the Bin, the sidebar's places), a list's own (sortable.tsx's
+      // lifted picture), or another; with how faded it was, so a red names the card that left the hand.
+      const owner = (one) => `${one.closest('[data-split-card]') ? 'split' : one.closest('.mf-drag-picture') ? 'list' : one.getAttributeNames().find((name) => name.startsWith('data-') && name !== 'data-carried-card') ?? 'other'}@${Math.round(one.shown * 100) / 100}`
       if (card) {
         const b = card.box
         // How far the pointer is outside the card (0: on it).
         const off = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))
         // `nx`, `ny`: the pointer as the card is read, should a move have come in since the frame began.
-        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '' })
+        seen.frames.push({ x, y, nx: seen.x, ny: seen.y, t: Math.round(performance.now()), dx: b.left + b.width / 2 - x, dy: b.top + b.height / 2 - y, off, w: b.width, h: b.height, words: [...card.one.querySelectorAll('[data-drag-label]')].at(-1)?.textContent ?? '', owner: owner(card.one), all: cards.map(({ one, box: b }) => `${owner(one)} ${Math.round(b.left + b.width / 2 - x)},${Math.round(b.top + b.height / 2 - y)}`).join(' + ') })
       }
       if (seen.on && ++n < 900) requestAnimationFrame(() => { const at = { x: seen.x, y: seen.y }; setTimeout(() => read(at), 0) })
       else window.removeEventListener('pointermove', move, true)
@@ -77,7 +81,7 @@ export async function dragSeen(h, from, path, { at = null, up = true, shot = nul
   // The frames round the worst one, as read: when, the pointer as the frame began and as the card was read, the card's
   // offset from the first, its words. Says whether the card missed a move, ran ahead of one, or was pulled.
   const worstAt = jumps.indexOf(jump) + 1
-  const worst = jump > 0 ? frames.slice(Math.max(0, worstAt - 2), worstAt + 2).map((one) => `${one.t}ms ptr ${Math.round(one.x)},${Math.round(one.y)} read ${Math.round(one.nx)},${Math.round(one.ny)} off ${Math.round(one.dx - first.dx)},${Math.round(one.dy - first.dy)} “${one.words}”`).join(' | ') : ''
+  const worst = jump > 0 ? `first frame's card ${first.owner}; ` + frames.slice(Math.max(0, worstAt - 2), worstAt + 2).map((one) => `${one.t}ms ptr ${Math.round(one.x)},${Math.round(one.y)} read ${Math.round(one.nx)},${Math.round(one.ny)} off ${Math.round(one.dx - first.dx)},${Math.round(one.dy - first.dy)} “${one.words}” card ${one.owner}${one.all.includes(' + ') ? ` (all shown: ${one.all})` : ''}`).join(' | ') : ''
   return { left: true, frames: frames.length, born: Math.round(first.off), stray: Math.round(stray), strayX: Math.round(strayX), jump: Math.round(jump), end: Math.round(Math.hypot(final.dx - first.dx, final.dy - first.dy)), words: final.words, worst }
 }
 
