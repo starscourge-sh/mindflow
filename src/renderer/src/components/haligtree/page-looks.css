@@ -64,6 +64,20 @@
   outline: none;
   cursor: text;
 }
+/* The empty margin's invitation (margin-notes.ts `marginCue`): in the margin's hand, quieter than a note. */
+.mf-margin-cue {
+  position: absolute;
+  z-index: 1;
+  font-family: var(--mf-hand);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--mf-muted, var(--muted-foreground));
+  pointer-events: none;
+  animation: mf-margin-cue-in 240ms ease-out;
+}
+.mf-margin-cue[hidden] { display: none; }
+@keyframes mf-margin-cue-in { from { opacity: 0; } }
+html[data-motion='off'] .mf-margin-cue { animation: none; }
 .mf-margin-text:empty::before { content: attr(data-placeholder); color: var(--mf-muted, var(--muted-foreground)); pointer-events: none; }
 .mf-margin-note[data-open] .mf-margin-text {
   display: block;
