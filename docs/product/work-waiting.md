@@ -197,6 +197,11 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 - The pink tint on "Claude" in a subtask: a tip naming it, with "Open" and "Not a name" ("yes", "queue"). **done** 14 Dec (feae43e37, Undo in c8d8123c8)
 - "this needs to be that kind of things your visual checks check too": kinds 16 to 18 in qa/reading-sheets.md and the "What the Pictures Check" page. **done** 13 Dec (ebd37d8f8, 3afe24554)
 - Gems lose "Rename…" in the sidebar menu ("yes"). **done** 13 Dec (6856df74f)
+- "back to inconsistent content width" (Today: the picture, the writing, Weather and the rule over what comes back). **done** 14 Dec (one edge, 269 to 1078 at the test window; focus-wave step 25)
+- Day writing mode against the Quiet room: the foot says "writing for N minutes" and "Esc to leave" alike. **done** 14 Dec. Waiting on the owner: should day writing drop its box as the Quiet room does?
+- "ive opened little hali on a pdf on the home page. the bookmarking is buggy". **done** 14 Dec: the read-on notice is a strip under the pages, the "↑" pill only off the ribbon's page, and the furthest page read is kept by the app and never lowered (pdf-reader "gone and back after reading near the ribbon")
+- "why doesnt the thumbnail also indicate the book mark? tiny and subtly though". **done** 14 Dec (a small ribbon on the page's thumbnail; reading-everyday)
+- Carrying a page past the Bin and quickly away: the card kept a step behind the hand. **done** 14 Dec (every move places the card; gestures "keeps up with the hand")
 
 ## 12 Dec, hardening (the owner's words: "begin the hardening work : and a i want proof and restuls that it was all done including the results of the skills runs. take wheel")
 **Merged into main 12 Dec (81a9db2c8)**: the hardening branch with the owner-setup gate. Gate: 53 checks (44 standing, 8 on a copy of the owner's book, 1 dev), 51 green on the first pass; the 2 red were one check (search) that stopped early on a misnamed save field in the probe, green on rerun (70 of 70, and 70 of 70 on the owner's book). Unit tests 1,133 of 1,133. Test turns now go in the order asked (qa/solo.sh).
