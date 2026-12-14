@@ -239,7 +239,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const wordsAfter = await h.evaluate((ED) => ({ text: document.querySelector(ED)?.textContent ?? '', pictures: document.querySelectorAll(`${ED} img`).length }), ED)
     check('that ⌘Z takes back only the black and white: every word and picture still there', wordsAfter.text === wordsBefore.text && wordsAfter.pictures === wordsBefore.pictures,
       JSON.stringify({ before: [wordsBefore.text.length, wordsBefore.pictures], after: [wordsAfter.text.length, wordsAfter.pictures], lost: wordsBefore.text.replace(wordsAfter.text, '').slice(0, 80) }))
-    await h.locator(ED).getByText('The last line of the note.').click(); await wait(300)
+    await h.locator(ED).locator('p', { hasText: 'The last line of the note.' }).first().click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
@@ -372,7 +372,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Margin'); await command('Turn line numbers off'); await look('all off')
     console.log(`NOTE  time: the walk took ${Math.round((Date.now() - started) / 1000)}s`)
   } catch (error) {
-    check('the walk ran to its end', false, error.message.split('\n').slice(0, 3).join(' | '))
+    check('the walk ran to its end', false, `${error.message.split('\n').slice(0, 3).join(' | ')} | note editors: ${await h.evaluate((ED) => document.querySelectorAll(ED).length, ED).catch(() => '?')}`)
     await c.size(...size).catch(() => {})
   }
 }

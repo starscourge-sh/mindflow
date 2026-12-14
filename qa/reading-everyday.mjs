@@ -100,7 +100,9 @@ try {
   await h.locator('[data-reading-panel] [data-reading-more]').click()
   const menuBox = await waitFor(() => h.getByRole('menuitem', { name: 'Add to collection' }).count().then((n) => n === 1), 4000)
     ? await h.locator('[role="menu"]').first().boundingBox() : null
-  check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && Math.abs(menuBox.x + menuBox.width - (more.x + more.width)) <= 4, JSON.stringify({ more, menuBox }))
+  // Its right edge ends under the button (the window's margin may stop it a few points short of the button's edge);
+  // before, it ended left of the button, hung from its left edge and flipped back.
+  check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && menuBox.x + menuBox.width >= more.x && menuBox.x + menuBox.width <= more.x + more.width + 1, JSON.stringify({ more, menuBox }))
   await h.keyboard.press('Escape')
   await waitFor(() => h.locator('[role="menu"]').count().then((n) => n === 0), 3000)
   // The search is let go of, as a person would: Esc in the field, else the field emptied.
