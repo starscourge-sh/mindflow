@@ -137,6 +137,9 @@ try {
   await s.v('task:save', oxy.id, { priority: 2 })
   await s.v('task:save', oxy.id, { stepOf: parent.id, estimate: plan })
   await s.v('task:save', parent.id, { rollovers: 6 })
+  // Both tagged #dev, as the owner's six were under their "dev" task.
+  await s.v('task:save', parent.id, { title: 'Check the jackhammer run #dev' })
+  await s.v('task:save', oxy.id, { title: `${oxy.title.replace(/\s*#dev\b/, '')} #dev` })
   await h.waitForTimeout(900)
   const rowOf = (where) => h.evaluate(([where, id, title]) => {
     const row = where === 'list' ? document.querySelector(`[data-task-row][data-id="${id}"]`) : [...document.querySelectorAll('[data-open] [data-subtask-row]')].find((one) => one.querySelector('input')?.value.startsWith(title))
@@ -148,7 +151,8 @@ try {
     return {
       priority: tick?.getAttribute('data-priority') ?? null, ring: tick && getComputedStyle(tick).borderTopColor,
       gap: name && chip ? Math.round(chip.getBoundingClientRect().left - name.getBoundingClientRect().right) : null,
-      spent: spent?.textContent.trim() ?? null, meta: row.querySelector('[data-task-meta]')?.textContent.trim() ?? null
+      spent: spent?.textContent.trim() ?? null, meta: row.querySelector('[data-task-meta]')?.textContent.trim() ?? null,
+      tags: [...(row.querySelector('[data-task-meta]')?.querySelectorAll('[data-tag]') ?? [])].map((one) => one.textContent.replace(/^#/, '').trim())
     }
   }, [where, oxy.id, oxy.title.slice(0, 12)])
   const inList = await rowOf('list')
@@ -156,6 +160,8 @@ try {
   const onPage = await rowOf('page')
   check('a subtask on its task\'s page has its row\'s parts: the High ring in the same colour, the length chip right after its name, its time spent under it',
     !!inList && !!onPage && onPage.priority === '2' && onPage.ring === inList.ring && onPage.gap !== null && onPage.gap < 24 && !!onPage.spent && onPage.spent === inList.spent, JSON.stringify({ inList, onPage }))
+  // Its task's tag is said once, on the task (the owner, 13 Dec: "dev" on every one of six subtasks under a "dev" task).
+  check('…and neither row repeats its task\'s "#dev" under the subtask', !!inList && !!onPage && !inList.tags.includes('dev') && !onPage.tags.includes('dev'), JSON.stringify({ list: inList?.tags, page: onPage?.tags }))
   check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/ of /.test(inList.spent), JSON.stringify(inList))
   const struck = await h.evaluate(() => {
     const done = document.querySelector('[data-open] [data-subtask-done]')?.parentElement?.querySelector('[data-mirror]')
@@ -186,6 +192,11 @@ try {
   const carriedNow = await h.locator(`[data-task-row][data-id="${parent.id}"] [data-carried]`).first().getAttribute('data-carried').catch(() => null)
   check('…and ticking a subtask leaves its task\'s "Carried 6×" on its row', carriedNow === '6', String(carriedNow))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+  // The same tick from the task's page, where the owner ticked it: the count stays on the task's row there too.
+  await h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`input[value^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  const carriedPage = await h.locator(`[data-task-row][data-id="${parent.id}"] [data-carried]`).first().getAttribute('data-carried').catch(() => null)
+  check('…ticked on its task\'s page, its task\'s "Carried 6×" stays on the row too', carriedPage === '6', String(carriedPage))
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
 
   // A name the book knows, lit pink in a subtask (the owner, 13 Dec, "yes" to a tip): pointed at, the tip says what it
   // is; "Not a name" there turns the tint off.
@@ -207,6 +218,10 @@ try {
   if (tipSaid) (await h.locator('[data-name-not]').first().click(), await h.waitForTimeout(700))
   const stillLit = await h.locator('[data-open] [data-subtask-row] mark[data-name-tint]').count()
   check('a known name lit in a subtask says what it is when pointed at, and "Not a name" turns the tint off', !!tint && /Jane Austen, a person in your book/.test(tipSaid ?? '') && stillLit === 0, JSON.stringify({ tint, tipSaid, stillLit }))
+  // A first-timer who pressed "Not a name" by mistake takes it back from the notice: the name is lit again.
+  await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(700)
+  const litAgain = await h.locator('[data-open] [data-subtask-row] mark[data-name-tint]').count()
+  check('…and "Undo" on its notice lights the name again', litAgain > 0, String(litAgain))
   // Its time, on the subtask's own page (the owner, 13 Dec, "Focus so far": "looks like just text vomit"): the time once,
   // large; the 30 min planned and the time over it as one bar; no line saying the time again, no "ran its full length".
   await h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first().click(); await h.waitForTimeout(1500)

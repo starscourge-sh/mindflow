@@ -6,7 +6,7 @@ import type { NoteSuggestion } from '@/extensions/note-link'
 import { asFolders, useProjects } from '@/lib/projects'
 import { FOLDER_MARK } from '@/lib/box-tokens'
 import { makePlace, markOf, placeFor, placeRows, placeTint } from '@/lib/place-rows'
-import { NameChips, turnDown, useTaskNames, type Named } from '@/lib/task-people'
+import { NameChips, turnDown, turnUp, useTaskNames, type Named } from '@/lib/task-people'
 import { openSource } from '@/lib/sources'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -398,7 +398,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
                   chime('off')
                   setPointed(null)
                   turnDown(name)
-                  toast(`“${name}” is plain words in tasks now`)
+                  toast(`“${name}” is plain words in tasks now`, () => (chime('back'), turnUp(name)))
                 }}>Not a name</button>
             </TooltipContent>
           </Tooltip>

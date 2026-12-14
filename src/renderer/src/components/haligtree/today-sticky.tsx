@@ -242,7 +242,7 @@ export function TodaySticky(): React.JSX.Element {
                       {task.link && <span className="flex pt-[0.2rem]"><TaskSite task={task} /></span>}
                       <StickyTaskName task={task} time={time} tick={tick} taskNow={taskNow} />
                       {/* The tag right after the words, as every list has it. */}
-                      <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags} alone /></span>
+                      <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags.filter((one) => !order.nested.has(task.id) || !taskName(all.find((up) => up.id === task.stepOf)?.title ?? '').tags.includes(one))} alone /></span>
                       {/* Its subtasks' count is their fold, the chevron turning, as on Tasks: as small as the paper needs. */}
                       {kids.length > 0 && (
                         <Tip label={`${num(kidsDone)} of ${num(kids.length)} subtasks done. ${order.parents.has(task.id) ? 'Fold them' : 'Show them'}`}>

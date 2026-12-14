@@ -50,6 +50,16 @@ export function turnDown(name: string): void {
   }
   listeners.forEach((listen) => listen())
 }
+/** A name turned down taken back (Undo on “Not a name”): lit and offered again. */
+export function turnUp(name: string): void {
+  off = new Set([...off].filter((one) => one !== personKey(name)))
+  try {
+    localStorage.setItem(OFF, JSON.stringify([...off]))
+  } catch {
+    // Storage refused: taken back for this sitting.
+  }
+  listeners.forEach((listen) => listen())
+}
 
 const known = (): Promise<Known[]> => call<Known[]>('names:known')
 /** Every person and source the book knows by name, read again whenever anything is saved. */

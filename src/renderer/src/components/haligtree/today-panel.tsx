@@ -286,7 +286,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
         const long = due.length > DRAWN_WHOLE
         const row = (task: Task, index: number): React.JSX.Element => (
           <TaskRow key={task.id} task={task} act={act} scope={scope} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
-            twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : kidCounts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : kidCounts.get(task.id)?.all ?? 0}
+            twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} twigTitle={nested.has(task.id) ? real.find((one) => one.id === task.stepOf)?.title : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : kidCounts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : kidCounts.get(task.id)?.all ?? 0}
             open={task.id === open} cursor={index === cursor} picked={several.chosen.includes(task.id)} picking={several.chosen.length}
             ticking={ticking(task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
         )
@@ -331,10 +331,12 @@ type RowActs = {
  * marks (open, cursor, picked, ticking), how many are picked (its menu), the
  * frog or a focus session (its menu too).
  */
-const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, picking, ticking, glossing, long, time, twig, trunk, kidsDone = 0, kidsAll = 0 }: {
+const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, picking, ticking, glossing, long, time, twig, twigTitle, trunk, kidsDone = 0, kidsAll = 0 }: {
   task: Task
   /** Drawn under its task, on the tree line: that task's id. */
   twig?: string
+  /** That task's name: the tags it wears are not said again on each subtask (the owner, 13 Dec: "dev" on each of six). */
+  twigTitle?: string
   /** Its subtasks hang under it now. */
   trunk?: boolean
   /** Its subtasks, light and full, done and all: the count that is their fold, as on Tasks. */
@@ -412,7 +414,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, p
           {naming
             ? <TaskRename task={task} onDone={named} />
             : <span data-task-title className="truncate"><span className={ticking ? 'mf-strike' : done ? 'text-muted-foreground line-through decoration-foreground/40' : undefined}>{taskName(task.title).text}</span></span>}
-          <Tags tags={taskName(task.title).tags} />
+          <Tags tags={taskName(task.title).tags.filter((one) => !twigTitle || !taskName(twigTitle).tags.includes(one))} />
         </p>
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {/* A list with no number column has no room beside the tick (8px): there the dot leads the small line. */}

@@ -2745,6 +2745,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         <TaskLine under={nested.has(task.id)} task={task} rank={three.includes(task.id) ? three.indexOf(task.id) + 1 : 0} going={leaving(task.id)} frog={task.id === frog} time={time}
                           // A subtask under its task says its project only where it differs from its task's (the owner, 13 Dec: "dev" on every one of six under a "dev" task).
                           project={!!project || (nested.has(task.id) && every.find((one) => one.id === task.stepOf)?.projectId === task.projectId)}
+                          // Nor the tags its task wears already: "#dev" said once, on the task.
+                          shared={nested.has(task.id) ? taskName(every.find((one) => one.id === task.stepOf)?.title ?? '').tags : undefined}
                           picked={several.chosen.includes(task.id)}
                           onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
@@ -2951,7 +2953,9 @@ export function useTaskNaming(id: string, renames = true): { naming: boolean; do
   return { naming, done: () => setNaming(false), pressed: () => void (firstPress = id) }
 }
 
-export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, renames = true, children }: {
+export function TaskLine({ task, rank = 0, going = false, frog = false, time, project = false, more = false, extra, onTick, onRow, picked, compact = false, under = false, renames = true, shared, children }: {
+  /** Tags its task already wears, left out of its small line (TaskSmallLine). */
+  shared?: readonly string[]
   /** A double-click on its name renames it in place (TaskRename); off for made-up example rows. */
   renames?: boolean
   /** Drawn under its task: every circle there one size, light step or full subtask (the owner, 7 Dec: "weird inconsistency in circle size"). */
@@ -3031,7 +3035,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskLength task={task} />
           </span>
-          <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} />
+          <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} shared={shared} />
         </RowBox>
         {children}
       </div>
@@ -3044,17 +3048,19 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
  * drawn the same on its row in every list and under its task on the task's page (the owner, 13 Dec: "inconsistencies
  * buddy", a subtask bare on the page that said its priority and time in the list). A light subtask says nothing here.
  */
-export function TaskSmallLine({ task, time, project = false, more = false, extra, compact = false }: {
+export function TaskSmallLine({ task, time, project = false, more = false, extra, compact = false, shared = [] }: {
   task: Task
   time: TaskTime
   /** No project said: on a project's own page, or a subtask in its task's project. */
   project?: boolean
+  /** Tags its task wears already (a subtask under it): not said again on every subtask (the owner, 13 Dec: "dev" on each of six). */
+  shared?: readonly string[]
   more?: boolean
   extra?: React.ReactNode
   compact?: boolean
 }): React.JSX.Element {
   const done = task.status === 'done'
-  const tags = taskName(task.title).tags
+  const tags = taskName(task.title).tags.filter((one) => !shared.includes(one))
   const said = more || !task.light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || tags.length > 0 || (!project && task.projectId))
   return (
           <AnimatePresence initial={false}>
@@ -3944,7 +3950,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                 <SortableRow id={kid.id} glide={`subtask:${task.id}:${kid.id}`} grip>
                   <Step item={item} index={index} count={rows.length}
                     // Under its name, the small line its row in the list wears (TaskSmallLine): its priority, its time, its project where it differs.
-                    meta={<TaskSmallLine task={kid} time={time} project={kid.projectId === task.projectId} />}
+                    meta={<TaskSmallLine task={kid} time={time} project={kid.projectId === task.projectId} shared={taskName(task.title).tags} />}
                     priority={kid.priority}
                     menuOf={(order) => taskMenu(kid, { open: onOpen && (() => onOpen('task', kid.id)), complete: () => tick(index), now, order, thought: () => setGlossing(kid.id) })}
                     onTick={() => tick(index)}
