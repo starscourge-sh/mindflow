@@ -231,11 +231,11 @@ export function ProgressBar({
   // again, back on one clock with the cacti.
   const home = at >= 1
   const [sat, setSat] = useState(home)
+  // Running again, it is no longer seated: set as it is drawn, so the next arrival waits for its own landing.
+  if (!home && sat) setSat(false)
   useEffect(() => {
     const bar = self.current
-    if (kind !== 'dino' || !bar) return
-    if (!home) return setSat(false)
-    if (sat) return
+    if (kind !== 'dino' || !bar || !home || sat) return
     let gone = false
     const asked = performance.now()
     void arrived(bar).then(() => {
