@@ -76,13 +76,18 @@ try {
   const allTasks = await today()
   const of = (id) => allTasks.find((one) => one.id === id)
   const day = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  const late = (task) => !!task?.dueAt && task.dueAt.slice(0, 10) < day
+  // Late by its day, or by its deadline where it has no day, as the sticky counts it (today-sticky.tsx dueDay): a task
+  // made "this week" has a deadline and no day. A subtask goes with its task: under a late task in the panel, open since
+  // b243ea570, it is that late task's, not an extra.
+  const local = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const late = (task) => { const on = task?.dueAt ?? task?.deadline; return !!on && local(on) < day }
+  const lateOrUnder = (task, depth = 0) => !!task && (late(task) || (!!task.stepOf && depth < 8 && boxTasks.includes(task.stepOf) && lateOrUnder(of(task.stepOf), depth + 1)))
   const openOnSticky = stickyRows.filter((id) => of(id)?.status === 'open')
   const notInBox = openOnSticky.filter((id) => !boxTasks.includes(id))
-  const extra = boxTasks.filter((id) => !stickyRows.includes(id) && !late(of(id)))
+  const extra = boxTasks.filter((id) => !stickyRows.includes(id) && !lateOrUnder(of(id)))
   const lateLine = await sticky?.evaluate(() => document.querySelector('[data-sticky-late]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '')
   check("quick capture ⌃2 Tasks: every open task on Today's sticky, and besides them only the late ones the sticky counts apart", tasksTab !== null && openOnSticky.length > 0 && !notInBox.length && !extra.length,
-    JSON.stringify({ sticky: stickyRows.length, open: openOnSticky.length, box: boxTasks.length, lateLine, notInBox: notInBox.map((id) => of(id)?.title), extra: extra.map((id) => `${of(id)?.title} ${of(id)?.dueAt}`) }))
+    JSON.stringify({ sticky: stickyRows.length, open: openOnSticky.length, box: boxTasks.length, lateLine, notInBox: notInBox.map((id) => of(id)?.title), extra: extra.map((id) => `${of(id)?.title} day ${of(id)?.dueAt} deadline ${of(id)?.deadline} under ${of(id)?.stepOf ?? 'none'}`) }))
   await shot(box, 'box-tasks')
   // A task renamed where it stands, in quick capture's Tasks and on Today's sticky, as on Tasks in the main window (the
   // owner, 12 Dec: "if i double click on the titles i should be able to rename in place"; the work list: "Not yet in
