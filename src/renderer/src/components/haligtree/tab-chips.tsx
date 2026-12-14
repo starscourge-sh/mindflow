@@ -175,7 +175,8 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const whole = pane.getBoundingClientRect()
       const r = column && column.width ? column : whole
       const wide = natural()
-      const fresh = document.querySelector('[data-new]')?.getBoundingClientRect()
+      // Its own column's "New": the window's first one was the other pane's in a split, and pushed this pill aside.
+      const fresh = [...document.querySelectorAll<HTMLElement>('[data-new]')].map((one) => one.getBoundingClientRect()).find((one) => one.width && one.left < r.right && one.right > r.left)
       const left = r.left + r.width / 2
       // Over a docked bar at its column's foot, never on it: a question opened from Questions has its "Add a clue…" bar
       // there, and Open / Answered / Looked up / Words stood on the bar's words (13 Dec gate).

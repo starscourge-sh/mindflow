@@ -96,10 +96,11 @@ try {
   check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
   // The panel's "…" opens the book's own menu, the one its cover's right-click gives, hanging under the button with its
   // right edge on the button's (the panel is at the window's right, so the menu opens toward the covers).
-  const more = await h.locator('[data-reading-panel] [data-reading-more]').boundingBox()
   await h.locator('[data-reading-panel] [data-reading-more]').click()
   const menuBox = await waitFor(() => h.getByRole('menuitem', { name: 'Add to collection' }).count().then((n) => n === 1), 4000)
     ? await h.locator('[role="menu"]').first().boundingBox() : null
+  // The button read with its menu open: read before the click, the panel was still gliding in and the button not yet where it stops.
+  const more = await h.locator('[data-reading-panel] [data-reading-more]').boundingBox()
   // Its right edge ends under the button (the window's margin may stop it a few points short of the button's edge);
   // before, it ended left of the button, hung from its left edge and flipped back.
   check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && menuBox.x + menuBox.width >= more.x && menuBox.x + menuBox.width <= more.x + more.width + 1, JSON.stringify({ more, menuBox }))

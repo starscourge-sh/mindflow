@@ -1063,7 +1063,9 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     // One number in sight: where the bar or its "More" menu shows the zoom (and rolls to it), the chip stays away. Both
     // at once said 80% and 67% side by side, the menu's still rolling (13 Dec gate). It speaks only where no readout does:
     // a narrow pane with "More" shut. A pinch's stretch waits for the readout, a moment later, as the pages come to rest.
-    const readout = [...document.querySelectorAll<HTMLElement>("[data-zoom-readout]")].some((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 0)
+    // This reader's own readouts (its bar, and its "More" menu, drawn outside it while open): the window's took the
+    // other PDF's in a split, and kept this one's chip away.
+    const readout = [...(el.closest(".pdf-reader") ?? document).querySelectorAll<HTMLElement>("[data-zoom-readout]"), ...document.querySelectorAll<HTMLElement>('[role="menu"] [data-zoom-readout]')].some((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 0)
     if (readout) return void (window.clearTimeout(chipOff.current), delete el.dataset.shown)
     el.textContent = sayZoom(value)
     el.dataset.shown = ""

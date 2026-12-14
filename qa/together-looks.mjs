@@ -239,7 +239,10 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     const wordsAfter = await h.evaluate((ED) => ({ text: document.querySelector(ED)?.textContent ?? '', pictures: document.querySelectorAll(`${ED} img`).length }), ED)
     check('that ⌘Z takes back only the black and white: every word and picture still there', wordsAfter.text === wordsBefore.text && wordsAfter.pictures === wordsBefore.pictures,
       JSON.stringify({ before: [wordsBefore.text.length, wordsBefore.pictures], after: [wordsAfter.text.length, wordsAfter.pictures], lost: wordsBefore.text.replace(wordsAfter.text, '').slice(0, 80) }))
-    await h.locator(ED).locator('p', { hasText: 'The last line of the note.' }).first().click(); await wait(300)
+    // Back in the words, at the note's last paragraph, as a person clicks back into their writing after the picture.
+    const lastLine = await h.evaluate((ED) => [...document.querySelectorAll(`${ED} > p`)].map((one) => one.textContent).slice(-2), ED)
+    console.log('last paragraphs after black and white:', JSON.stringify(lastLine))
+    await h.locator(`${ED} > p`).last().click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
