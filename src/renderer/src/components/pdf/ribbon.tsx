@@ -7,7 +7,7 @@ import { call } from '@/lib/haligtree'
 import { detent } from '@/lib/haptics'
 import { HUES, hueName, hueVar, type Hue } from '@/lib/books'
 import { Swatch } from '@/components/haligtree/row-menu'
-import { clearOfFoot } from '@/components/haligtree/blur-edge'
+import { useClearOfFootHole } from '@/components/haligtree/blur-edge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 /** The paint for a ribbon in a hue (pdf.css [data-ribbon-hue]): its own deep red when it has none. */
@@ -80,7 +80,7 @@ const GLIDE = { duration: 0.2, ease: EASE } as const
 
 type Point = { x: number; y: number }
 /** A spot's top edge, in the pages' own box (unscaled): its left and right, and its top. */
-export type RibbonEdge = { left: number; right: number; top: number }
+export type RibbonEdge = { left: number; right: number; top: number; /** Its page's foot, where it has one (a PDF's page). */ bottom?: number }
 /** A spot it can be laid on: a page's top edge and its key. */
 export type RibbonSpot = RibbonEdge & { key: string }
 type Side = 'up' | 'down'
@@ -308,7 +308,12 @@ export function Ribbon({
       const v = view.getBoundingClientRect()
       const top = r.top + shown.y * r.scale
       const bottom = top + len.get() * r.scale
-      now = bottom < v.top + 2 ? 'up' : top > v.bottom - 2 ? 'down' : null
+      // Above the view only once its page is no longer the one on show, by the bar's own rule (pdf-reader.tsx
+      // pageInView: a page is on show until the next one's top passes a third of the view, or 120px): with the ribbon's
+      // top just scrolled away, the pill offered "p. 34 ↑" while you read p. 34 (the owner, 14 Dec).
+      const edge = bottom < v.top + 2 && atNow.current ? reads.current.edgeOf?.(atNow.current) : null
+      const pageGone = edge?.bottom === undefined || r.top + edge.bottom * r.scale < v.top + Math.min(view.clientHeight / 3, 120)
+      now = bottom < v.top + 2 && pageGone ? 'up' : top > v.bottom - 2 ? 'down' : null
     }
     if (now !== sideNow.current) {
       sideNow.current = now
@@ -776,67 +781,31 @@ export function RibbonMenuRows({ hue, onPeek, onPick, onOut }: { hue: Hue | null
 }
 
 /**
- * The page kept as you read, when it is further on than the ribbon: one quiet line over the foot of the pages, with
- * a way to go there. It fades in and out; nothing under it moves. `words` null: no line.
+ * The page kept as you read, when it is further on than the ribbon: one quiet strip under the pages, as the reader's bar
+ * is over them, with a way to go there. Over the foot of the pages it lay on their words (a page's own foot line, "34 |
+ * Chapter 1", the owner, 14 Dec), and pages scroll, so no spot over them stays clear: under them it covers nothing. It
+ * opens and closes by gliding its height; the pages' box gives up that room at its foot, so nothing on show moves. A
+ * notice steps round it (ui.tsx PANELS). `words` null: no strip.
  */
 export function ReadOnLine({ words, onGo, onClose }: { words: string | null; onGo: () => void; onClose: () => void }): React.JSX.Element {
-  const fade = motionNow() === 'none' ? { duration: 0 } : { duration: 0.2, ease: EASE }
-  // A notice at the foot of the window ("Ribbon moved to p. 17 · Undo") lay over this line and hid "Go there": while a
-  // notice is up where the line is, the line glides up clear of it, and back down when it goes (one float never over
-  // another). Measured from where the line would be unlifted, against every notice shown, each time one comes or goes.
+  const fade = motionNow() === 'none' ? { duration: 0 } : { duration: 0.22, ease: EASE }
   const line = useRef<HTMLDivElement>(null)
-  const lift = useMotionValue(0)
-  useEffect(() => {
-    if (!words) return void lift.set(0)
-    // Sharp over the pane's soft foot wherever it glides to (blur-edge.tsx clearOfFoot), as Tasks' bar is.
-    const el = line.current
-    const hole = (): void => clearOfFoot(el, true)
-    const moved = lift.on('change', hole)
-    hole()
-    let frame = 0
-    const place = (): void => {
-      frame = 0
-      const me = line.current?.getBoundingClientRect()
-      if (!me) return
-      const top = me.top - lift.get()
-      const bottom = me.bottom - lift.get()
-      let need = 0
-      for (const one of document.querySelectorAll<HTMLElement>('[data-toast]')) {
-        const r = one.getBoundingClientRect()
-        // A notice's own entrance slides it up to 8px: counted in the room kept between them.
-        if (r.width && r.left < me.right && r.right > me.left && r.top < bottom + 8 && r.bottom > top - 8) need = Math.max(need, bottom - r.top + 10)
-      }
-      if (Math.abs(-need - lift.get()) < 1) return
-      if (motionNow() === 'none') lift.set(-need)
-      else animate(lift, -need, { duration: 0.2, ease: EASE })
-    }
-    const soon = (): void => void (frame ||= requestAnimationFrame(place))
-    const notices = new MutationObserver(soon)
-    notices.observe(document.body, { childList: true, subtree: true })
-    window.addEventListener('resize', soon)
-    soon()
-    window.addEventListener('resize', hole)
-    return () => {
-      cancelAnimationFrame(frame)
-      notices.disconnect()
-      window.removeEventListener('resize', soon)
-      window.removeEventListener('resize', hole)
-      moved()
-      clearOfFoot(el, false)
-    }
-  }, [words, lift])
+  // Sharp over the pane's soft foot (blur-edge.tsx), as the read-aloud player is.
+  useClearOfFootHole(line, !!words)
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {words && (
-        <motion.div ref={line} style={{ y: lift }} className="ribbon-read-on" role="status" data-ribbon-read-on initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-          <span className="ribbon-read-on-mark" aria-hidden />
-          <span>{words}</span>
-          <button type="button" className="ribbon-read-on-go" data-ribbon-read-on-go onClick={onGo}>
-            Go there
-          </button>
-          <button type="button" className="ribbon-read-on-close" aria-label="Close" title="Close" onClick={onClose}>
-            <X className="size-3.5" />
-          </button>
+        <motion.div ref={line} className="ribbon-read-on" role="status" data-ribbon-read-on initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={fade}>
+          <div className="ribbon-read-on-row">
+            <span className="ribbon-read-on-mark" aria-hidden />
+            <span className="ribbon-read-on-words">{words}</span>
+            <button type="button" className="ribbon-read-on-go" data-ribbon-read-on-go onClick={onGo}>
+              Go there
+            </button>
+            <button type="button" className="ribbon-read-on-close" aria-label="Close" title="Close" onClick={onClose}>
+              <X className="size-3.5" />
+            </button>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

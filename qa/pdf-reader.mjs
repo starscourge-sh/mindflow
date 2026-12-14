@@ -1074,6 +1074,70 @@ try {
   // a bare "Whole" (13 Dec, read in a test's frames: "Whole box-book.pdf · Note").
   const wholeRows = await h.evaluate(() => [...document.querySelectorAll('.pdf-reader [data-book-cited] [data-cited-page="0"] .book-cited-page')].map((one) => { const words = one.getBoundingClientRect(); const title = one.parentElement?.querySelector(".book-cited-title")?.getBoundingClientRect(); return one.textContent + (title && (one.scrollWidth > one.clientWidth + 1 || (words.right > title.left && words.top < title.bottom && words.bottom > title.top)) ? " (over the title)" : "") }))
   check('a note holding the whole PDF reads "Whole book" in Details, clear of the note’s name', wholeRows.length > 0 && wholeRows.every((one) => one === 'Whole book'), JSON.stringify(wholeRows))
+
+  // The ribbon and the page read on to (the owner, 14 Dec: "the bookmarking is buggy"). A reader lays the ribbon on p. 1
+  // with ⌘D, reads on by hand to p. 3, goes to Books and opens the book again from ⌘K: it opens at the ribbon, and a strip
+  // under the pages offers p. 3, never over the pages' words. Scrolled a little on the ribbon's own page, no "p. 1 ↑"
+  // pill offers to take them where they are. Gone again and back, the page read on to is still p. 3, not p. 1 where
+  // they stopped near the ribbon.
+  // Every wait is capped: a step that never comes fails, it never hangs the run.
+  const waitFor = async (test, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await wait(150) } return false }
+  const pageNow = () => h.evaluate(() => document.querySelector('.pdf-reader-page-field')?.value ?? '')
+  const pagesBox = async () => h.locator('.pdf-reader .pdf-reader-scroll').boundingBox()
+  await h.fill('.pdf-reader-page-field', '1'); await h.keyboard.press('Enter'); await wait(900)
+  let box = await pagesBox()
+  // A click on the desk beside the page (never its words), then ⌘D.
+  await h.mouse.click(box.x + 6, box.y + box.height / 2); await wait(200)
+  await h.keyboard.press('Meta+d')
+  check('⌘D lays the ribbon on p. 1', await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader [data-ribbon="laid"][data-ribbon-at="1"]')), 4000))
+  await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 30 && (await pageNow()) !== '3'; i++) { await h.mouse.wheel(0, 300); await wait(120) }
+  check('read on by hand to p. 3', (await pageNow()) === '3', await pageNow())
+  await wait(1200)
+  const reopen = async () => {
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Books', { delay: 40 }); await wait(400)
+    await h.keyboard.press('Enter')
+    await waitFor(() => h.evaluate(() => !document.querySelector('.pdf-reader')), 8000)
+    await wait(600)
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('The Probe Book', { delay: 30 }); await wait(1200)
+    await h.locator('[data-drag-open^="pdf:"]').first().click()
+    await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader .pdf-page[data-own]')), 10000)
+    await wait(1500)
+  }
+  await reopen()
+  const strip = () => h.evaluate(() => {
+    const line = document.querySelector('[data-ribbon-read-on]')
+    const r = line?.getBoundingClientRect()
+    const pages = document.querySelector('.pdf-reader .pdf-reader-scroll')?.getBoundingClientRect()
+    // Over the pages' words: any part of it inside the pages' box, where pages scroll.
+    const over = !!r && !!pages && r.top < pages.bottom - 1 && r.bottom > pages.top && r.left < pages.right && r.right > pages.left
+    return { words: line?.textContent ?? '', over }
+  })
+  const first = await strip()
+  check('opened again, it opens at the ribbon on p. 1', (await pageNow()) === '1', await pageNow())
+  check('a strip offers the page read on to, p. 3, numbered as the bar numbers pages', /You read on to p\. 3, past your ribbon/.test(first.words), JSON.stringify(first))
+  check('the strip lies under the pages, over none of their words', !first.over, JSON.stringify(first))
+  // A little further down p. 1, the ribbon's top out of sight but p. 1 still the page on show.
+  box = await pagesBox()
+  await h.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 10; i++) {
+    const gone = await h.evaluate(() => { const one = document.querySelector('.pdf-reader [data-ribbon="laid"]')?.getBoundingClientRect(); const view = document.querySelector('.pdf-reader .pdf-reader-scroll')?.getBoundingClientRect(); return !!one && !!view && one.bottom < view.top })
+    if (gone) break
+    await h.mouse.wheel(0, 60); await wait(150)
+  }
+  await wait(700)
+  const onRibbonPage = await h.evaluate(() => ({ page: document.querySelector('.pdf-reader-page-field')?.value, pill: document.querySelector('.pdf-reader [data-ribbon-away][data-shown]')?.textContent ?? null }))
+  check('on the ribbon\'s own page with its top scrolled away, no pill offers to go "up" to it', onRibbonPage.page === '1' && onRibbonPage.pill === null, JSON.stringify(onRibbonPage))
+  // Reads on by hand into p. 2, short of p. 3, and stops there.
+  for (let i = 0; i < 30 && (await pageNow()) !== '2'; i++) { await h.mouse.wheel(0, 200); await wait(120) }
+  check('read on by hand into p. 2', (await pageNow()) === '2', await pageNow())
+  await wait(1200)
+  await reopen()
+  const second = await strip()
+  check('gone and back after reading near the ribbon, the page read on to is still p. 3', /You read on to p\. 3,/.test(second.words), JSON.stringify(second))
+  await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-ribbon-read-on.png` })
 } catch (error) {
   check('ran without throwing', false, String(error?.stack ?? error))
 } finally {

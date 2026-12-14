@@ -2914,30 +2914,34 @@ html[data-motion="off"] :is(.pdf-zoom-chip, .pdf-reader-body > .pdf-rail) {
   pointer-events: none;
 }
 
-/* "You read on to p. 150, past your ribbon": one line over the foot of the pages, fading in, never pushing them. */
-.ribbon-read-on {
-  position: absolute;
-  z-index: 7;
-  bottom: 1rem;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  /* As wide as its words: placed from the middle, it was given only the half to its right and broke its line in two in
-     a split's narrow pane (the owner, 29 Nov). */
-  width: max-content;
-  max-width: calc(100% - 2rem);
-  white-space: nowrap;
-  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--popover-foreground);
-  background: var(--popover);
-  box-shadow: 0 0 0 1px var(--border), 0 4px 14px -6px rgb(0 0 0 / 0.25);
+/* "You read on to p. 150, past your ribbon": a strip under the pages, the bar's twin at their foot, never over their
+   words (over them it lay on a page's foot line, the owner, 14 Dec). While it is up the pages' column stacks it under
+   the pages, which give up that room at their foot; its height glides, so nothing on show moves. */
+.pdf-reader-main:has(> .ribbon-read-on) {
+  flex-direction: column;
 }
 
-.ribbon-read-on > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ribbon-read-on {
+  order: 1;
+  flex: none;
+  overflow: hidden;
+  border-top: 1px solid var(--tt-border-color);
+  font-size: 0.8125rem;
+  color: var(--foreground);
+}
+
+.ribbon-read-on-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+
+/* In a narrow pane the words give way, cut with "…"; "Go there" and the close stay whole. */
+.ribbon-read-on-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .ribbon-read-on-mark {
   flex: none;

@@ -1689,7 +1689,8 @@ function SureAsker(): React.JSX.Element | null {
 // And a list's floating switch (tab-chips.tsx FloatingSwitch): risen above "New", it sat over a notice's Undo (2 Dec).
 // And what floats in the window's corner (the floating "New", "Top" over it, the Collecting pill): in a narrow window the lane reaches it, and a notice stood pressed
 // against it over the thought bar ("The margin is put away · Undo" beside "New", 13 Dec frames).
-const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch],div[data-new-float]:not(:root),[data-back-to-top] button,[data-collecting]'
+// And a PDF's "You read on to p. 40" strip under its pages (pdf/ribbon.tsx ReadOnLine): a notice lay over its "Go there".
+const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="sheet-content"],[data-slot="popover-content"],[data-composer],[data-hint-line],[data-picked-count]:not([data-on-words]),.tiptap-word-count[data-clear],[data-float-switch],div[data-new-float]:not(:root),[data-back-to-top] button,[data-collecting],[data-ribbon-read-on]'
 
 /** What a person presses, picks or types in. */
 const CONTROLS = 'button,a[href],input:not([type="hidden"]),textarea,select,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[contenteditable="true"]'
