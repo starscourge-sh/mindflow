@@ -22,6 +22,9 @@ export function shiftClock(offset) {
     static now() { return Real.now() + offset }
   }
   globalThis.Date = Shifted
+  // In main, the reading thread too (src/main/reader.ts): Home and the Week's page are read there, and by the real
+  // clock a Sunday-evening run read the real Monday's week, nothing caught in it (14 Dec). Absent in a window.
+  globalThis.readerClock?.(offset)
 }
 
 /**

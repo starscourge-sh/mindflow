@@ -45,6 +45,13 @@ const stats = { asked: 0, gaveWay: 0, left: 0, onMain: 0, reads: 0, stopped: '' 
 const keptFile = (): string => join(app.getPath('userData'), 'offer-roots.json')
 const tell = (said: ToThread): void => thread?.postMessage(said)
 
+/**
+ * A test run's moved clock (qa/sandbox-lib.mjs shiftClock calls `readerClock` in main as it moves main's own): the
+ * thread reads "today" and "this week" by the same clock, and a thread started later is told it as it starts.
+ */
+let clock = 0
+if (!app.isPackaged || process.env.HALIGTREE_QA_AWAY) Object.assign(globalThis, { readerClock: (offset: number) => (clock = offset, tell({ clock })) })
+
 /** Ask the reading thread. */
 export function ask<K extends keyof Jobs>(kind: K, args: Asked<K>, slot?: string): Promise<Answered<K>> {
   stats.asked++
@@ -160,7 +167,7 @@ export function forgetWords(): void {
 export function startReader(db: DatabaseSync, file: string): void {
   book = db
   try {
-    thread = new Worker(threadFile, { workerData: { file, keptFile: keptFile() }, name: 'haligtree-reader' })
+    thread = new Worker(threadFile, { workerData: { file, keptFile: keptFile(), clock }, name: 'haligtree-reader' })
   } catch (error) {
     stats.stopped = String(error)
     noted(`the reading thread did not start (${String(error)}): search and link offers are answered on main`)

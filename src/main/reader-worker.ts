@@ -14,7 +14,23 @@ import { warmEmoji } from './lazy/emoji'
  * makes a save wait. Started, asked and ended by reader.ts; no Electron here.
  */
 
-const { file, keptFile } = workerData as { file: string; keptFile: string }
+const { file, keptFile, clock } = workerData as { file: string; keptFile: string; clock: number }
+
+/**
+ * A test's moved clock, followed here as main and every window follow it (qa/sandbox-lib.mjs shiftClock). Without it
+ * a probe set to Sunday evening read Home and the Week's page on this thread by the real Monday: nothing was caught
+ * "this week" (14 Dec). Only ever sent by a test run (reader.ts).
+ */
+function moveClock(offset: number): void {
+  const Real = (globalThis as { realDate?: DateConstructor }).realDate ?? Date
+  Object.assign(globalThis, { realDate: Real })
+  class Moved extends Real {
+    constructor(...args: (string | number | Date)[]) { super(...((args.length ? args : [Real.now() + offset]) as [number])) }
+    static now(): number { return Real.now() + offset }
+  }
+  globalThis.Date = Moved as DateConstructor
+}
+if (clock) moveClock(clock)
 const port = parentPort!
 const say = (said: FromThread): void => port.postMessage(said)
 const db = new DatabaseSync(file, { readOnly: true })
@@ -82,6 +98,8 @@ port.on('message', (said: ToThread) => {
     process.exit(0)
   } else if ('crash' in said) {
     setImmediate(() => { throw new Error('asked to stop, by a test') })
+  } else if ('clock' in said) {
+    moveClock(said.clock)
   } else {
     asked.push(said)
     pump()

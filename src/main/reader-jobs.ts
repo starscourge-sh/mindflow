@@ -166,6 +166,8 @@ export type ToThread =
   | { end: Int32Array }
   /** A test run only: stop as a fault would. */
   | { crash: true }
+  /** A test run only: the clock moved by this many ms, as main's and every window's are (qa/sandbox-lib.mjs shiftClock). */
+  | { clock: number }
 export type FromThread =
   | { id: number; value: unknown; reads: number }
   | { id: number; error: string }
