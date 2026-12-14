@@ -258,9 +258,9 @@ try {
     if (!card) return null
     const big = card.querySelector('.text-2xl')?.textContent.trim() ?? ''
     const text = card.innerText.replace(/\s+/g, ' ')
-    return { big, times: big ? text.split(big).length - 1 : 0, bar: !!card.querySelector('[data-plan-bar][data-over] [data-plan-over]'), full: /full length/.test(text), text: text.slice(0, 160) }
+    return { big, times: big ? text.split(big).length - 1 : 0, bar: !!card.querySelector('[data-plan-bar][data-over] [data-plan-over]'), full: /full length/.test(text), axis: card.querySelector('[data-focus-bars]') ? card.querySelector('[data-bars-axis]')?.textContent.trim() ?? '' : null, text: text.slice(0, 160) }
   })
-  check('a task\'s "Focus so far" says its time once, its plan and the time over it as one bar, and never "ran its full length"', !!focusCard && focusCard.times === 1 && focusCard.bar && !focusCard.full, JSON.stringify(focusCard))
+  check('a task\'s "Focus so far" says its time once, its plan and the time over it as one bar, and never "ran its full length"; its session bars say under them which session each is (the owner, 14 Dec: five bars with no labels)', !!focusCard && focusCard.times === 1 && focusCard.bar && !focusCard.full && (focusCard.axis === null || /^One bar a session, from .+\d/.test(focusCard.axis)), JSON.stringify(focusCard))
   {
     const shut = h.locator('[data-close-beside]').first()
     if (await shut.isVisible().catch(() => false)) (await shut.click(), await h.waitForTimeout(600))

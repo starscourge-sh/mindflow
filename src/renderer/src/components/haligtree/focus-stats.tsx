@@ -6,7 +6,7 @@ import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { streaks, type FocusStats, type Outcome, type TaskFocus } from '../../../../main/focus-numbers'
 import { dated, dayjs, hourWords, howLong, num, plural } from '../../../../main/dates'
-import { moment } from '@/lib/clock'
+import { moment, short } from '@/lib/clock'
 import { Chips } from './display'
 import { Island, Rolling, Tags, Tip } from './ui'
 import { RowMenu } from './row-menu'
@@ -50,7 +50,7 @@ const SAID: Record<Outcome, string> = { finished: 'finished', early: 'ended earl
  * it stands for, so the heights read without pointing at each one; with
  * `every`, each bar that has any wears its own (a short row: weeks, months).
  */
-export function Bars({ values, tips, tint, className, highlight, peak, every }: { values: number[]; tips: string[]; tint?: (index: number) => string; className?: string; highlight?: number; peak?: (value: number) => string; every?: boolean }): React.JSX.Element {
+export function Bars({ values, tips, tint, className, highlight, peak, every, ends }: { values: number[]; tips: string[]; tint?: (index: number) => string; className?: string; highlight?: number; peak?: (value: number) => string; every?: boolean; ends?: [string, string] }): React.JSX.Element {
   const max = Math.max(1, ...values)
   const top = values.indexOf(Math.max(...values))
   const at = ((top + 0.5) / Math.max(1, values.length)) * 100
@@ -82,6 +82,14 @@ export function Bars({ values, tips, tint, className, highlight, peak, every }: 
         </Tip>
       ))}
     </div>
+    {/* Which bar is which, under them: the first and the last named, as a chart's axis is (the owner, 14 Dec: five bars
+        with nothing under them could not be read). */}
+    {ends && (
+      <div data-bars-axis className="mt-1 flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+        <span className="truncate">{ends[0]}</span>
+        <span className="shrink-0">{ends[1]}</span>
+      </div>
+    )}
     </div>
   )
 }
@@ -166,6 +174,7 @@ export function TaskFocusNumbers({ taskId, estimate }: { taskId: string; estimat
               tips={focus.recent.map((one) => `${timeSaid(one.minutes)}, ${SAID[one.outcome]} · ${moment(one.at)}`)}
               tint={(index) => TINT[focus.recent[index].outcome]}
               peak={timeSaid}
+              ends={[`One bar a session, from ${short(focus.recent[0].at, false)}`, short(focus.recent[focus.recent.length - 1].at, false)]}
             />
             <p className="text-control leading-snug text-foreground">
               <strong className="font-semibold">Last session</strong> {when(focus.lastAt!, false)}
