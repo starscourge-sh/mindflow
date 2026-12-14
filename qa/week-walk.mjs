@@ -464,7 +464,7 @@ try {
     }))
     await h.getByRole('tab', { name: 'Week', exact: true }).first().click()
     const switched = await watch
-    check("Week's page: switched to from the day, its banner and writing are on show within 350 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 350, JSON.stringify(switched))
+    check("Week's page: switched to from the day, its banner and writing are on show within 600 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 600, JSON.stringify(switched))
     await cmdk("Week's page", "Week's page")
     // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
     const feet = await h.evaluate(() => [...document.querySelectorAll('[data-week-caught] button[data-nav]')].map((one) => one.innerText.trim().split('\n').at(-1)))

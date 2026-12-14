@@ -150,7 +150,10 @@ const ARRIVE = { duration: 0.35, ease: ENTER, opacity: { duration: 0.4, ease: MO
  * same paper, never a blank page held for a beat. Each page arrives whole: its section's name (the running head and
  * the margin tab), its words and its drawing come as one, with no stagger; its one accent plays after it lands.
  */
-const TURN = { out: 0.12, in: 0.2, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
+// The old page's words drop below a tenth within about 60 ms (an ease-out fade), and the new page starts at 70 ms, mounted
+// at once beside it, so neither two pages' words nor an empty page show (waiting for the exit first left 150 to 370 ms
+// of bare paper while the next page was drawn: the 13 Dec digests run).
+const TURN = { out: 0.12, in: 0.2, after: 0.07, drift: 5, accent: 0.25, rest: 0.25, resolve: 0.45 } as const
 // No lead-in page between pages any more (the 13 Dec audit, "take the wheel"): eighteen sections each behind a page of
 // their own name on crumpled paper doubled the turns, its name was written on letter by letter ("How the days f"), and
 // it faded off over the page's words. The section's name now arrives on the page itself, as its running head.
@@ -1263,12 +1266,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} />
             </div>
           )}
-          {play && <AnimatePresence key={turn.run} mode="wait" initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
+          {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
             {facts && kind && rise && (
               <motion.div key={at} data-wrap-turning className="absolute inset-0"
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
-                variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.4, 0, 1, 1] as const } }) }} exit="gone"
-                transition={{ duration: TURN.in, ease: EASE }}>
+                variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.2, 0, 0, 1] as const } }) }} exit="gone"
+                transition={{ duration: TURN.in, ease: EASE, delay: TURN.after }}>
                 <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} seed={settings?.readerSeed} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
