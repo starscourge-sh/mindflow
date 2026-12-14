@@ -637,7 +637,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         <p className="m-0 mb-[0.5em] text-balance" style={{ ...ROLE.hero, fontSize: '2.9em' }}>Your one {ask} for {next.name}?</p>
         {kept ? (
           <div data-wrap-next-kept>
-            <Hand text={kept.name} className="text-[2em] leading-[1.2] text-pretty" />
+            <Hand text={kept.name} className={`${handSize(kept.name)} leading-[1.2] text-pretty`} />
             <div className="mt-[0.8em]"><Note>{week ? <>Kept in Tasks, across next week, {span}.{kept.part && <> A step on {quoted(kept.part, 60)}.</>}</> : <>Kept in Goals, due {due}. Log a step whenever you take one.</>}</Note></div>
           </div>
         ) : (
@@ -1634,6 +1634,10 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
   )
 }
 
+/** One line of yours in your hand, as large as it is short, so a page is full either way, as the ruled pages write
+ *  fewer lines larger: one word ("skeuomorphism") at the size of a long sentence sat small in an empty page (the
+ *  owner, 14 Dec: "premium?"). */
+const handSize = (text: string): string => (text.length <= 24 ? 'text-[3.6em]' : text.length <= 60 ? 'text-[2.7em]' : 'text-[2em]')
 /** The foot's horizon: a long low swell across the run, as a pen draws a line freehand (in an 8-high box). */
 const HORIZON = 'M0 4 C 25 1.5, 45 1.5, 70 4 S 115 6.5, 140 4 S 180 1.8, 200 3.6'
 /** A chapter's name on the foot's line, by the background its pages share (wrap-backdrop.tsx KIND_LOOK). */
@@ -1898,6 +1902,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {b.finished.slice(0, 3).map((one) => <p key={one.title} className="m-0 mt-[0.4em] text-[1.05em]"><i>{cut(one.title, 48)}</i>{one.by ? <span style={{ color: 'var(--wp-quiet)' }}>, {cut(one.by, 26)}</span> : null}</p>)}
         </div>}
         {total > 0 && <div>
+          {/* With no shelf beside it, the figure leads, large, as the other one-figure pages set theirs: said only in a
+              sentence, the page was a line of type and a picture on bare paper (the owner, 14 Dec: "premium?"). */}
+          {!shelf && <p data-wrap-read-figure className="m-0 mb-[0.25em] tabular-nums" style={{ ...ROLE.hero, fontSize: '5.5em', color: 'var(--wp-red)' }}>{num(finished)}<span style={{ fontSize: '0.4em', color: 'var(--wp-quiet)' }}> of {num(total)}</span></p>}
           <Label>Articles in the reader</Label>
           <p className="m-0 mt-[0.4em] text-[1.05em] leading-[1.4]">You finished {num(finished)} of the {plural(total, 'article')} you opened.</p>
           {left.slice(0, shelf ? 2 : 3).map((one, i) => (
@@ -2443,7 +2450,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           <Heading lead title="It keeps coming back" note={`${parts.charAt(0).toUpperCase()}${parts.slice(1)}, ${spanWord(f)}.`} wash={WASH.sap} />
           <div data-wrap-back-note className="my-auto">
             <Label>Kept {dayjs(c.kept).format('D MMMM YYYY')}</Label>
-            <Hand text={cut(c.title, 120)} className="mt-[0.4em] text-[2em] leading-[1.25] text-pretty" />
+            <Hand text={cut(c.title, 120)} className={`mt-[0.4em] ${handSize(c.title)} leading-[1.25] text-pretty`} />
           </div>
         </>,
         b: <div data-wrap-back-figure className="my-auto">
@@ -2461,7 +2468,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         a: <>
           <Heading lead title={`You still knew it after ${plural(k.card.days, 'day')}`} note={`The card you got right after the longest wait ${spanWord(f)}.`} wash={WASH.sap} />
           <div data-wrap-known-card className="my-auto">
-            <Hand text={cut(k.card.prompt, 160)} className="text-[2em] leading-[1.25] text-pretty" />
+            <Hand text={cut(k.card.prompt, 160)} className={`${handSize(k.card.prompt)} leading-[1.25] text-pretty`} />
           </div>
         </>,
         b: <div data-wrap-known className="my-auto">
