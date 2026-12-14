@@ -11,8 +11,8 @@ work) · **needs your OK** · **on ice**.
 - "the pill remained but started gittering in its position" while scrolling: the notice holds still while the page scrolls. **done** 13 Dec (16dfd0e78)
 - Day page: Weather, Sessions and On this day on three edges, Sessions pressed under Weather ("remember the whole point of the visual checks"). **done** 13 Dec (focus-wave step)
 - Weather: "why cant the app find it out on its own?" Then "are you telling me there is no free weather source?" and "yes go ahead": today's weather from MET Norway (free, NLOD/CC BY, credit shown), using the place's Mac location. **built** (49ad17e0d). Then, on hearing it needed "Where you wrote it" on: "no, needs to be on. this is one of those things no one will turn on, but everyone will love finding out": now on for everyone out of the box, from the time zone's main city when the place is off (Linux too), no permission box. **built** (13 Dec, waiting on the lead's probe run)
-- Week page "was now indicating it was loading ... what on the week page would take that long". **open** (helper)
-- Year page: "i like the view of the months at the top there but feeeling like that bottom is mostly unjustified duplication: maybe we could consolidate". **open** (helper)
+- Week page "was now indicating it was loading ... what on the week page would take that long". **done** 14 Dec (c347e1adf; week-walk: the orb never shown)
+- Year page: "i like the view of the months at the top there but feeeling like that bottom is mostly unjustified duplication: maybe we could consolidate". **done** 14 Dec (3ee990268; week-walk, Month and Year)
 - "yiw then putting cursor over another word then viw -> p does not work in vim mode?": visual p and P added. **done** 13 Dec (line-vim FAIL then PASS)
 - "padding and margin of the line seems to change if its a raw line versus a bullet ... they are both just lines?", then "No gap" for every line. **done** 13 Dec (editor-walk FAIL [41,41,31,39])
 - Code block: "what if i want line breaking ?", then "make it one of the tool bar tolable options when it applies": a "Wrap lines" button in the block's header, shown while a line runs past the edge. **done** 13 Dec (editor-walk)
@@ -27,7 +27,7 @@ work) · **needs your OK** · **on ice**.
 - Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. the owner: "yes show them in the archive". **Built 13 Dec, written, not seen working**: the Archive has a "People and works" group, each row saying how many notes, with “Bring back” (button and right-click) bringing every note back at once, with Undo. Probe: keep-walk, chapter "A person archived with their notes".
 - Known reds left at the 13 Dec build, written down rather than fixed: the long run's every-grip and every-slash chapters cannot open their note by id after together-actions (the app looks right in the frames); organising's "subject :" stands 154px from the title it names. **to fix**
 - "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
-- Long run 13 Dec, faults read on its pictures (part 1, 29 sheets), **to fix**:
+- Long run 13 Dec, faults read on its pictures (part 1, 29 sheets): **done** 14 Dec except the closed contents rail's lone digit (cause not found) and the Vim chip under a notice when no free place exists (not reproduced). Recent in dark fixed in f33e27e1a, "subject :" in 1ecdb68b1; the rest were already fixed:
   - The Undo notice lands on the capture bar, cutting "A thought for later..." to "A though", then jumps onto the picture.
   - Settings at 110%: the floating "New" sits on "+ New book".
   - Vim's chip stacks with the notice on the picture.
@@ -48,12 +48,12 @@ work) · **needs your OK** · **on ice**.
 - Hal AI week drafts: "i do want the ali drafts in digest. we can have a switch to turn it off in the settings ... digests should trigger a macos notification so i know its ready even if i was not on the app"; also the Calendar's week line. **done** 13 Dec (f6c1da947, d537f7180)
 - Week page: Hal AI's draft shown twice after keep, @andrew missing Andrew Ng, five cards all "yesterday", banner overflow with a long summary. **done** 13 Dec (1df180d82)
 - Sources: "why not show thesed options/buttons OVER the text on hover. its stupid that they disappear when off , yet text does not take full width". **done** 13 Dec (1df180d82, ed1422f41)
-- "bug , i moved the last tab that was on the split on the right, now there just an open space there". **working** (F12, unproven)
-- "dragging is still glitchy and does not feel premium: e.g in the screenshot, the actual grab cursor was way above where the drag item popped in"; "the drag to favoristes, just looks like... a label now a place"; "weird that whole sidebar highlights if i drag over an open folder ... it actits like you are dragging at the first level". **working** (F15)
-- Task page, "inconsistencies buddy": a subtask drawn and right-clicked two ways in the list and on its page; done subtask not struck on the page; "Carried 32x" gone after ticking one subtask; "dev" on every subtask; the empty gap above Subtasks. **working** (F16)
-- "something about the time looks like jsust text vomit? thoughts?" (Focus so far card), then "queue". **working** (F16)
-- "Not counted until dragged up" is vague. **working** (F16)
-- The pink tint on "Claude" in a subtask: a tip naming it, with "Open" and "Not a name" ("yes", "queue"). **working** (F16)
+- "bug , i moved the last tab that was on the split on the right, now there just an open space there". **done** (6f49f23e4; windows-walk "the side it left is gone")
+- "dragging is still glitchy and does not feel premium: e.g in the screenshot, the actual grab cursor was way above where the drag item popped in"; "the drag to favoristes, just looks like... a label now a place"; "weird that whole sidebar highlights if i drag over an open folder ... it actits like you are dragging at the first level". **done** 14 Dec (c70e9bcfb: the card stays on the hand, Favorites lights as one place; drag-seen in gestures)
+- Task page, "inconsistencies buddy": a subtask drawn and right-clicked two ways in the list and on its page; done subtask not struck on the page; "Carried 32x" gone after ticking one subtask; "dev" on every subtask; the empty gap above Subtasks. **done** 14 Dec (feae43e37, c8d8123c8; tasks-tabs-walk). "Carried" vanishing: cause not found in code, a page-tick step now watches it
+- "something about the time looks like jsust text vomit? thoughts?" (Focus so far card), then "queue". **done** (feae43e37)
+- "Not counted until dragged up" is vague. **done** (feae43e37)
+- The pink tint on "Claude" in a subtask: a tip naming it, with "Open" and "Not a name" ("yes", "queue"). **done** 14 Dec (feae43e37, Undo in c8d8123c8)
 - "this needs to be that kind of things your visual checks check too": kinds 16 to 18 in qa/reading-sheets.md and the "What the Pictures Check" page. **done** 13 Dec (ebd37d8f8, 3afe24554)
 - Gems lose "Rename…" in the sidebar menu ("yes"). **done** 13 Dec (6856df74f)
 
