@@ -244,7 +244,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}
           {/* How the day felt, as Hal AI read the page or as you set it (mood.tsx): set apart from your words. */}
-          <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} /></div>
+          <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>
           {record}
           {/* After the day's record, what you wrote a week, a month and a year ago on this date (dated-this-day.tsx). */}
           <DatedThisDay day={day} onOpen={onOpen} className="mt-8" />
@@ -258,10 +258,12 @@ export function DayView({ onOpen, start, onScale, onView }: {
         {day !== today && <DayBanner day={day} className="list-out" />}
         {/* Today, the brief says the date and its marks sit over the writing above. */}
         {day !== today && <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>}
+        {/* The day's weather as the name's subtext, as it stands under Today's name in its banner. */}
+        {day !== today && <DaySky day={day} part="sky" className="mt-1 text-body text-(--mf-muted-strong)" />}
         {/* What the day is marked for, if anything: a chip each, to change it. */}
         {day !== today && <DayMarks key={`marks-${day}`} day={day} />}
         {day !== today && writing}
-        {day !== today && !ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} /></div>}
+        {day !== today && !ahead && <div className="mt-6 flex flex-col gap-2"><MoodRead day={day} /><DaySky day={day} part="place" /></div>}
         {day !== today && record}
         {/* The day's events, each a tap from a note about it (today's are in the brief above). */}
         {day !== today && <DayEvents day={day} onOpen={onOpen} className="mt-8" />}

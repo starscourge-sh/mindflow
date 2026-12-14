@@ -213,7 +213,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   const [marked, setMarkedRaw] = useState(() => stored('vigil.calendar.captures', 'off', ['on', 'off'] as const) === 'on')
   const setMarked = (on: boolean): void => (chime('tap'), store('vigil.calendar.captures', on ? 'on' : 'off'), setMarkedRaw(on))
   const captures = useCaptures(true)
-  const [anchor, setAnchor] = useState(() => (focus && dayjs(focus).isValid() ? dayjs(focus) : dayjs()).startOf('day'))
+  // A focus is a day only when it is written as one ("2026-12-14"): a loose read takes "task:5" for May 2001, and an
+  // event's or a task's focus once opened the Calendar on January 1900 (the owner, 14 Dec: "wtf").
+  const focusDay = focus && /^\d{4}-\d{2}-\d{2}/.test(focus) && dayjs(focus).isValid() ? dayjs(focus).startOf('day') : null
+  const [anchor, setAnchor] = useState(() => focusDay ?? dayjs().startOf('day'))
   const setMode = (to: Mode): void => (to !== mode && chime('tap'), setOpened(null), setAdd(null), store('vigil.calendar.mode', to), setModeRaw(to))
   // Back and Forward walk the calendar as you moved through it (the user, 14 Nov: "it only makes sense to also be
   // updating history here"): Day, Week or Month, and each move to other days (the arrows, Today, a day or a week
@@ -443,7 +446,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   }
   const onToday = mode === 'month' ? anchor.isSame(dayjs(), 'month') : days.some((day) => day.isSame(dayjs(), 'day'))
   // Sent to a day again (⌘K's "Go to Friday"), with the page already open.
-  useEffect(() => void (focus && dayjs(focus).isValid() && setAnchor(dayjs(focus).startOf('day'))), [focus])
+  useEffect(() => void (focusDay && setAnchor(focusDay)), [focus]) // eslint-disable-line react-hooks/exhaustive-deps
   // The task picked on the grid (clicked or focused), for ⌘K to be about; marked so it shows.
   const [chosen, setChosen] = useState<string | null>(null)
   const picked = chosen ?? (panel && 'task' in panel ? panel.task : null)

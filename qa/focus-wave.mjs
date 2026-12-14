@@ -185,15 +185,15 @@ try {
   // And the banner, the writing's sheet and the rule over "Coming back to you" have that edge and width too: the writing
   // and the rule stood 8px in from the banner and Weather on both sides (the owner, 14 Dec: "back to inconsistent content
   // width").
-  const sheet = await h.evaluate(() => ['[data-day-title]', '[data-day-write]', '[data-day-sky]', '[data-day-back]']
+  const sheet = await h.evaluate(() => ['[data-day-title]', '[data-day-write]', '[data-day-back]']
     .map((sel) => { const one = document.querySelector(sel); const box = sel === '[data-day-title]' ? one?.closest('.mf-over-host') : one; return box ? `${sel} ${Math.round(box.getBoundingClientRect().left)}-${Math.round(box.getBoundingClientRect().right)}` : null })
     .filter(Boolean))
-  check('25: the banner, the writing, Weather and the rule over what comes back share one left and right edge', sheet.length >= 3 && new Set(sheet.map((one) => one.split(' ')[1])).size === 1, JSON.stringify(sheet))
-  const boxes = await h.evaluate(() => ['[data-day-sky]', '[data-day-session]', '[data-dated-this-day] section > div:last-child']
+  check('25: the banner, the writing and the rule over what comes back share one left and right edge', sheet.length >= 3 && new Set(sheet.map((one) => one.split(' ')[1])).size === 1, JSON.stringify(sheet))
+  const boxes = await h.evaluate(() => ['[data-day-session]', '[data-dated-this-day] section > div:last-child']
     .map((sel) => { const one = document.querySelector(sel); const box = sel === '[data-day-session]' ? one?.parentElement : one; return box ? box.getBoundingClientRect() : null })
     .filter(Boolean).map((at) => ({ left: Math.round(at.left), top: Math.round(at.top), bottom: Math.round(at.bottom) })))
   const gapUnder = boxes.length > 1 ? Math.min(...boxes.slice(1).map((at, i) => at.top - boxes[i].bottom)) : 0
-  check('25: Weather, Sessions and On this day stand on one left edge, at least 32px apart (each box’s heading between)', boxes.length >= 2 && new Set(boxes.map((at) => at.left)).size === 1 && gapUnder >= 32, JSON.stringify(boxes))
+  check('25: Sessions and On this day stand on one left edge, at least 32px apart (each box’s heading between)', boxes.length >= 2 && new Set(boxes.map((at) => at.left)).size === 1 && gapUnder >= 32, JSON.stringify(boxes))
 
   // --- Weather filled in by itself (the owner, 13 Dec: "why cant the app find it out on its own?"): with nothing turned
   // on, today's page asks MET Norway for the time zone's city (here the fake answer, light rain showers; the test Mac's
@@ -203,7 +203,9 @@ try {
   let read = await sky()
   for (let i = 0; i < 20 && read.sky !== 'rain'; i++) (await wait(150), (read = await sky()))
   const placeOff = (await v('settings')).journalPlace === false
-  check('weather: with “Where you wrote it” off, today’s page fills in rainy by itself as one mark and its word, from MET Norway, with nothing to pick and no credit line in the row', placeOff && read.sky === 'rain' && read.from === 'met' && /rain/i.test(read.word) && read.picks === 0 && read.credit === 0, JSON.stringify({ ...read, placeOff }))
+  // It stands in the banner, under the day's name, as its subtext (the owner, 14 Dec: "weather inside banner as subtext").
+  const inBanner = await h.evaluate(() => { const title = document.querySelector('[data-day-title]'); const word = document.querySelector('[data-sky-word]'); if (!title || !word) return false; const [a, b] = [title.getBoundingClientRect(), word.getBoundingClientRect()]; return !!word.closest('.mf-over-host') && b.top >= a.bottom - 2 && (Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) < 4 || Math.abs(a.left - b.left) < 4) })
+  check('weather: with “Where you wrote it” off, today’s page fills in rainy by itself as one mark and its word, from MET Norway, under the day’s name in the banner, with nothing to pick and no credit line', inBanner && placeOff && read.sky === 'rain' && read.from === 'met' && /rain/i.test(read.word) && read.picks === 0 && read.credit === 0, JSON.stringify({ ...read, placeOff }))
   await h.click(`${line} button`)
   await h.waitForTimeout(300)
   await h.fill('[data-day-session-name]', 'Draft the conference talk')

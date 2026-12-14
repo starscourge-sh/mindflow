@@ -66,24 +66,33 @@ export function SkyMark({ sky, size = 14, ink = SKY_INK[sky], className = '' }: 
  * the picked one's word and the credit on their own lines (the owner, 14 Dec: "the app should figure it out instead of
  * asking the user").
  */
-export function DaySky({ day, className = '' }: { day: string; className?: string }): React.JSX.Element | null {
+/**
+ * The day's weather and where it was written. `part` 'sky' is the weather alone, set as the banner's subtext under the
+ * day's name (the owner, 14 Dec: "weather inside banner as subtext"), in the ink it is given; 'place' is the place alone,
+ * on the page.
+ */
+export function DaySky({ day, part, className = '' }: { day: string; part: 'sky' | 'place'; className?: string }): React.JSX.Element | null {
   const read = useLive(() => call<{ sky: Kept | null; place: string | null }>('sky:day', day), { sky: null, place: null } as { sky: Kept | null; place: string | null }, [day])
   // Today's page on screen: main fills in its weather from MET Norway if it may and has none (and decides how often).
   useEffect(() => { if (day === dayOf()) void call('sky:fill') }, [day])
   if (unloaded(read)) return null
   const { sky: kept, place } = read
-  if (!kept && !place) return null
   // A capture's own words for it ("17°C, sunny") say more than the plain word.
   const word = kept ? (!kept.own && !kept.met && kept.said ? kept.said : SKY_WORD[kept.sky]) : null
+  if (part === 'sky') {
+    if (!kept || !word) return null
+    return (
+      <Tip label={kept.met && !kept.own ? 'Weather data from MET Norway' : kept.own ? 'Set by you' : 'Kept with a capture that day'}>
+        <span data-day-sky={kept.sky} data-sky-from={kept.own ? 'you' : kept.met ? 'met' : 'capture'} data-sky-word className={`inline-flex items-center gap-1.5 ${className}`}>
+          <SkyMark sky={kept.sky} size={16} />{word}
+        </span>
+      </Tip>
+    )
+  }
+  if (!place) return null
   return (
-    <div data-day-sky={kept?.sky ?? 'none'} data-sky-from={kept ? (kept.own ? 'you' : kept.met ? 'met' : 'capture') : undefined}
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-(--mf-muted-strong) ${className}`}>
-      {kept && word && (
-        <Tip label={kept.met && !kept.own ? 'Weather data from MET Norway' : kept.own ? 'Set by you' : 'Kept with a capture that day'}>
-          <span data-sky-word className="flex items-center gap-1.5"><SkyMark sky={kept.sky} size={16} />{word}</span>
-        </Tip>
-      )}
-      {place && (
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-(--mf-muted-strong) ${className}`}>
+      {(
         <div data-day-place className="flex items-center gap-1.5">
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span>Written in {place}</span>

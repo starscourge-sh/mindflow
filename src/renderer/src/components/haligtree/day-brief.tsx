@@ -1,4 +1,5 @@
 import { FoldTitle, useFolded } from './fold-title'
+import { DaySky } from './sky'
 import type { ReactNode } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
@@ -156,6 +157,8 @@ export function DayBrief({ day, onOpen, between }: {
             style={{ fontFamily: 'var(--font-heading)' }}>
             {/* The day's own name over its painting, as a diary page is headed: "Sunday, 6 December". */}
             <span data-day-title className="font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance">{dayjs(day).format('dddd, D MMMM')}</span>
+            {/* The day's weather under its name, one calm line, as the Week's dates stand under its (scenery.tsx DayBanner). */}
+            <DaySky day={day} part="sky" className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em]" />
           </h2>
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
           {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}
