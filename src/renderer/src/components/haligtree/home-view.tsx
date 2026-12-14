@@ -997,7 +997,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   const nothing = !loading && !feature && !nextUp.length && !jump.length && !back.length && !questions.length && !tidy.length && !again.length && !tagRows.length && !week.length
 
   return provide(
-    <div ref={root} style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
+    // It ends above the floating "New" (main.css, data-home-scroll), as Settings does, so no line stands under it at rest
+    // either: at 820 by 600 the goals' "11 days left" sat under it ("New must never sit on words at any width", 13 Dec).
+    <div ref={root} data-home-scroll data-new-room="no" style={readsStyle} className={`mf-more mf-sections relative flex min-w-0 flex-1 flex-col overflow-y-auto ${PICKED_CARD} ${fresh ? 'mf-opened' : ''}`}>
       {/* What is picked, and what can be done with it all: held at the top while you scroll. Opaque, never over the cards see-through. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-0 z-30 w-full border-b bg-background">

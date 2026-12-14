@@ -5037,6 +5037,8 @@ textarea[data-talking]::selection {
 /* Settings' column runs to the window's right side once the text is larger, under "New": its scroller ends above New's
    room instead, so no row ever stands under the button (settings-view.tsx; "New" on "+ New book" at 110%, 13 Dec). */
 :root[data-new-float] [data-settings-scroll] { margin-bottom: var(--mf-new-room); }
+/* Home's too: at 820 by 600 its goals' "days left" stood under New at rest (home-view.tsx, data-home-scroll). */
+:root[data-new-float] [data-home-scroll] { margin-bottom: var(--mf-new-room); }
 /* Collecting what you copy (collect-pill.tsx): its pill sits on New's line, in New's room. A window with no New (a
    note's own, or New turned off) keeps the same room while the pill shows, so a note's last line scrolls clear of it. */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }
