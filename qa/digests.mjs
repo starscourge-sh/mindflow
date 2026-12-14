@@ -381,7 +381,16 @@ try {
     // The arrival is watched whole on the first digest only (it is the same on each), or on all when pictures are kept.
     if (SHOTS || period === ONLY[0]) {
       const opening = Date.now() - 1500
-      for (const t of [3000, 6000, 8500, 9500, 11000, 13000, 16000]) { await wait(Math.max(0, t - (Date.now() - opening))); if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-arrival-${t}.jpg`), type: 'jpeg', quality: 60, scale: 'css' }) }
+      for (const t of [3000, 6000, 8000, 8500, 9500, 11000, 13000, 16000]) {
+        await wait(Math.max(0, t - (Date.now() - opening)))
+        if (SHOTS) await h.screenshot({ path: join(SHOTS, `${period}-arrival-${t}.jpg`), type: 'jpeg', quality: 60, scale: 'css' })
+        // While the card fills the window, its issue line, its name and its dates are all inside the window: set to the
+        // card's own corners, the issue line ran off the top of a wide window (the owner, 14 Dec, at 1890 by 1050).
+        if (t === 8000) {
+          const cover = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-prelude] p, [data-wrap-prelude] h2')].map((one) => { const r = one.getBoundingClientRect(); return { words: one.textContent.trim().slice(0, 30), inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, top: Math.round(r.top) } }))
+          check(`${period}: the opening cover's words all stand inside the window (${WIDTH} wide)`, cover.length >= 3 && cover.every((one) => one.inside), JSON.stringify(cover))
+        }
+      }
       // The page comes up at 17 s: framed every 50 ms through it.
       const upJumps = paintedFrames(h, 120, '[data-wrap-story]')
       void frames(`${period}-pageup`, 2500)

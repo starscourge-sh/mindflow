@@ -988,9 +988,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [from] = useState(() => launchFrom(origin))
   const tl = full ? ARRIVAL : SHORT
   // The whole window, as a uniform scale of the card's rest box, for the full arrival to start from.
-  const [cover] = useState(() => {
+  // `crop`: how much of the card, in its own pixels, the window cuts off each side at that scale: on a window of
+  // another shape than the card's, its top and foot (or its sides) run past the window's edges.
+  const [{ cover, crop }] = useState(() => {
     const rest = restBox()
-    return Math.max(innerWidth / rest.w, innerHeight / rest.h) * 1.02
+    const scale = Math.max(innerWidth / rest.w, innerHeight / rest.h) * 1.02
+    return { cover: scale, crop: { x: Math.max(0, (rest.w - innerWidth / scale) / 2), y: Math.max(0, (rest.h - innerHeight / scale) / 2) } }
   })
   // Skipped by any turn (a key, an arrow, ‹ ›) or a click on the card while it plays; `arriving` until the page is up.
   const [skipped, setSkipped] = useState(false)
@@ -1192,7 +1195,13 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           // under it; the dates small at the bottom right, on the word's baseline. No rule, no "Your … digest" twice.
           <motion.div aria-hidden data-wrap-prelude className="pointer-events-none absolute inset-0 text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.35)]"
             initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.titleOut[1] - tl.titleOut[0], ease: MOVE, delay: gap + tl.titleOut[0] }}>
-            <div className="absolute inset-0 flex flex-col justify-between p-[5.5%]">
+            {/* Set to the part of the card the window shows while it fills the window, then out to the card's own corners as
+                it shrinks to rest: set to the card's corners alone, the issue line ran off the top of a wide window (the
+                owner's 1890 by 1050, 14 Dec: "SANDBOX · DIGEST NO. 50" cut in half). */}
+            <motion.div className="absolute flex flex-col justify-between p-[5.5%]"
+              initial={full ? { top: crop.y, bottom: crop.y, left: crop.x, right: crop.x } : { top: 0, bottom: 0, left: 0, right: 0 }}
+              animate={{ top: 0, bottom: 0, left: 0, right: 0 }}
+              transition={{ delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const }}>
               <motion.p className="m-0" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }}>
                 {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? 'The year in full' : `Digest No. ${issueOf(facts.period, facts.from)}`}
@@ -1217,7 +1226,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                   {dayjs(facts.from).format('D MMM')} to {dayjs(facts.to).format('D MMM YYYY')}
                 </motion.p>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
         {facts && rise && prelude > 0 && openingNow && !skipped && (() => {
