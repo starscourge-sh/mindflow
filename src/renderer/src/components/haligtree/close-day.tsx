@@ -17,7 +17,7 @@ import { carried, shiftTo } from './tasks-view'
 import { Sticker } from './home-brief'
 import { paintingCredit } from './scenery'
 import { CloseWeekSheet, openCloseWeek, weekDue } from './close-week'
-import { dayjs, dayKey, num, startOfDay, plural } from '../../../../main/dates'
+import { dayjs, dayKey, num, startOfDay, plural, spelled as say } from '../../../../main/dates'
 import { TomorrowLines, TomorrowWhy, dayAfter, nightOf, readNight, takeBack, useNight } from './tomorrow-lines'
 import { quoted } from '../../../../main/clip'
 import dnieperUrl from '@/assets/scenery/dnieper-moonlight.webp'
@@ -140,8 +140,6 @@ const NIGHTS = [
 ]
 const nightPainting = (day: string): (typeof NIGHTS)[number] => NIGHTS[Math.abs(dayjs(day).diff(dayjs('2026-01-01'), 'day')) % NIGHTS.length]
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
-const say = (n: number): string => WORDS[n] ?? num(n)
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /**

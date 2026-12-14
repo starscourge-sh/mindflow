@@ -10,7 +10,7 @@ import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { onTodayIn, todayInOrder, topCount, topName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
-import { dayjs, dayKey, num } from '../../../../main/dates'
+import { dayjs, dayKey, num, spelled as say } from '../../../../main/dates'
 import { isMorning } from '../../../../main/day-parts'
 import { clock, useMinute } from '@/lib/clock'
 
@@ -19,8 +19,6 @@ import { clock, useMinute } from '@/lib/clock'
  * book; nothing is asked of anyone. The day's painting and its line live on the Journal's page (day-brief.tsx).
  */
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
-const say = (n: number): string => WORDS[n] ?? num(n)
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The day's one thing to do, most pressing first: the cards due, the Inbox, today's tasks, else today's page. */
@@ -77,14 +75,14 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
   const drawnWith = useRef(digest?.id ?? null)
   const swapped = (digest?.id ?? null) !== drawnWith.current
   const call: Call = reviews
-    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}. A few minutes now and they stay with you longer.`, go: 'Start the review', run: () => onView('review', ':today') }
+    ? { title: 'Go through today’s review', text: `${cap(say(reviews))} ${reviews === 1 ? 'card is' : 'cards are'} due, ${fresh ? (fresh === reviews ? (reviews === 1 ? 'a new one' : 'all of them new') : `${say(fresh)} of them new`) : 'no new ones'}.`, go: 'Start the review', run: () => onView('review', ':today') }
     : inbox
       ? morning
-        ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. Sort them in about ten minutes, then get on with the day.`, go: 'Sort them now', run: () => openInboxSort() }
+        ? { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note waits' : 'notes wait'} in the Inbox. About ten minutes to sort.`, go: 'Sort them now', run: () => openInboxSort() }
         : { title: 'Sort what you caught', text: `${cap(say(inbox))} ${inbox === 1 ? 'note is' : 'notes are'} still in the Inbox. Keep, file or let each one go.`, go: 'Open the Inbox', run: () => onView('inbox') }
       : open.length
         ? { title: 'Get on with today', text: `${cap(say(open.length))} ${open.length === 1 ? 'task is' : 'tasks are'} on Today, ${first?.title ? `“${first.title.slice(0, 60)}” first` : 'in your order'}.`, go: 'Open Today', run: () => onView('today') }
-        : { title: 'Write today’s page', text: 'Nothing is waiting on you. A line or two on today is the best way to remember it.', go: 'Open today’s page', run: () => onView('day') }
+        : { title: 'Write today’s page', text: 'Nothing is waiting on you.', go: 'Open today’s page', run: () => onView('day') }
   // Hidden for today with its ×, or for good from its menu or Settings (the owner, 27 Nov: "what if a person wants to remove + maybe option for never show again").
   // A digest out shows even where Start here was put away: it is advertised on Home until it is opened.
   if (!digest && (away || settings?.homeStartHere === false)) return <></>

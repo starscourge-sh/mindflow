@@ -167,6 +167,9 @@ const NUMBER = new Intl.NumberFormat('en')
 export const num = (n: number): string => NUMBER.format(n)
 /** A count with its word: "1 note", "1,204 notes". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n === 1 ? one : many}`
+const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+/** A small count as a sentence says it, "no" and "one" to "twelve", then in figures: "13", "1,204". */
+export const spelled = (n: number): string => SPELLED[n] ?? num(n)
 /** An hour said as a person says it: "midnight", "9 am", "noon", "3 pm" (never "Afternoons, around 12:00", work list 303). */
 export const hourWords = (hour: number): string => (hour === 0 ? 'midnight' : hour === 12 ? 'noon' : hour < 12 ? `${hour} am` : `${hour - 12} pm`)
 // Rounded down, so a badge never says more than there is: 19,999 is "19k".

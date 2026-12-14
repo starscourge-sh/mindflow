@@ -3,7 +3,7 @@
 process.env.TZ = 'Europe/London'
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
-const { ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour } = await import('../src/main/dates.ts')
+const { ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour, spelled } = await import('../src/main/dates.ts')
 
 test('a moment late last night is yesterday, even under 24 hours ago', () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-07T09:00:00+01:00') })
@@ -49,4 +49,14 @@ test('times follow the Mac: 24 hours to start, 12 once it is set so', () => {
   } finally {
     useTwelveHour(false)
   }
+})
+
+// Home's "Start here", the Journal's day and Close the day each kept their own list of number words; the day's stopped at
+// nine and said "several" for ten clues or more.
+test('a count in a sentence is said in words up to twelve, then in figures, never "several"', () => {
+  assert.equal(spelled(0), 'no')
+  assert.equal(spelled(10), 'ten')
+  assert.equal(spelled(12), 'twelve')
+  assert.equal(spelled(13), '13')
+  assert.equal(spelled(1204), '1,204')
 })

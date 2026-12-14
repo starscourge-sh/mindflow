@@ -20,25 +20,19 @@ import { DayTimeline } from './day-timeline'
 import { useSessionsSpan } from './session-span'
 import { CalendarNote } from './week-fit'
 import { DayEvents } from './calendar-events'
-import { ago, dayjs, num } from '../../../../main/dates'
+import { ago, dayjs, num, spelled } from '../../../../main/dates'
 import { useMinute } from '@/lib/clock'
 import { ArrowRight } from '@/components/ui/icons'
-
-/**
- * The top of today's page, as a diary page opens: the day's painting with the day's name across it ("Sunday,
- * 6 December"). Nothing about the app:
- * the time, the days left in the year and what waits to be tidied are Home's (the owner, 6 Dec: the Journal "can no
- * longer be defended as any kind of 'report'"). It scrolls away with the page, so writing below is never covered.
- */
-
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
-const say = (n: number): string => WORDS[n] ?? 'several'
-
 
 /** A row under the tasks: a decision or experiment back, the deciding pass, an idea that keeps coming back, a clue, the review. */
 type Row = { key: string; mark: ReactNode; title: string; text: string; run: () => void; extra?: ReactNode }
 
-
+/**
+ * The top of today's page, as a diary page opens: the day's painting with the day's name across it ("Sunday,
+ * 6 December"). Nothing about the app: the time, the days left in the year and what waits to be tidied are Home's (the
+ * owner, 6 Dec: the Journal "can no longer be defended as any kind of 'report'"). It scrolls away with the page, so
+ * writing below is never covered.
+ */
 export function DayBrief({ day, onOpen, between }: {
   day: string
   /** The day's writing, under the day's name. */
@@ -93,13 +87,13 @@ export function DayBrief({ day, onOpen, between }: {
     key: 'decide',
     mark: <ArrowRight className="size-4" />,
     title: 'Decide what you set aside',
-    text: 'Today is the day you set to decide on the things you put aside. Each one is waiting, with its choices.',
+    text: 'Today is the day you set for it.',
     run: () => openPass('decide')
   } : repeat ? {
     key: 'repeat',
     mark: <ArrowRight className="size-4" />,
     title: repeat[1].ids.find((one) => one.id === repeat[0])?.title ?? 'An idea you keep catching',
-    text: `You noted this ${num(repeat[1].n)} times. Click to gather them into one page that links each one.`,
+    text: `Noted ${spelled(repeat[1].n)} times. Gather them into one page that links each.`,
     // Made, then said with a way to open it and Undo: one click never leaves something you did not mean.
     run: () => void issues.repeatArticle(repeat[1].ids.map((one) => one.id)).then((article) => {
       chime('promote')
@@ -111,7 +105,7 @@ export function DayBrief({ day, onOpen, between }: {
     key: 'clue',
     mark: <ArrowRight className="size-4" />,
     title: clue.title,
-    text: `A new clue came in ${ago(clue.updatedAt!)}. With ${say(clue.clues)} ${clue.clues === 1 ? 'clue' : 'clues'} now, it may be ready for an answer.`,
+    text: `A new clue came in ${ago(clue.updatedAt!)}, ${spelled(clue.clues)} in all. It may be ready for an answer.`,
     run: () => onOpen?.('question', clue.id)
   } : null
   const rows: Row[] = [
