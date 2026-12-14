@@ -75,17 +75,23 @@ const standing = (one: SpanSession, end: number | null, now: number): string => 
   if (one.pausedAt) return `${clock(one.startedAt)} to ${to} · Paused`
   // Past its end and still running: said as it is, never “14:10 to 14:11 · Now” at 14:35.
   if (end !== null && end <= now) return `${clock(one.startedAt)} to ${to} · Still going, ${howLong(Math.floor((now - end) / 60_000))} past its time`
-  return `${clock(one.startedAt)} to ${to} · Now`
+  // Running on time: the red "Now" beside it says so, never the word twice.
+  return `${clock(one.startedAt)} to ${to}`
 }
 
-/** A session in Today's line by the hour: the time on the left, as an event's is, and its block. */
-export function SessionRow({ one, now }: { one: SpanSession; now: number }): React.JSX.Element {
+/**
+ * A session in Today's line by the hour: the time on the left, as an event's is, and its block. `current`: the one
+ * running, which is now: its time column is the Now line's red "Now", in place of a line drawn under it.
+ */
+export function SessionRow({ one, now, current = false }: { one: SpanSession; now: number; current?: boolean }): React.JSX.Element {
   const end = sessionEnd(one, now)
   const running = !one.endedAt
   return (
     <RowMenu items={() => sessionMenu(one)}>
-      <li data-line-session={one.id} data-running={running || undefined} className="flex items-start gap-3 py-1">
-        <span className={`${TIME_COLUMN} shrink-0 pt-1.5 text-right text-sm text-muted-foreground tabular-nums`}>{clock(one.startedAt)}</span>
+      <li data-line-session={one.id} data-running={running || undefined} data-now-line={current || undefined} className="flex items-start gap-3 py-1">
+        {current
+          ? <span aria-label={`Now, ${clock(now)}, running since ${clock(one.startedAt)}`} className={`${TIME_COLUMN} shrink-0 pt-1.5 text-right text-sm font-semibold tabular-nums`} style={{ color: 'var(--tt-color-text-red)' }}>Now</span>
+          : <span className={`${TIME_COLUMN} shrink-0 pt-1.5 text-right text-sm text-muted-foreground tabular-nums`}>{clock(one.startedAt)}</span>}
         <div className="min-w-0 flex-1">
         <button type="button" onClick={() => (chime('open'), window.api.openInHome('task', one.taskId))}
           data-session-block style={running ? STRIPES : FAINT}

@@ -68,11 +68,13 @@ const dayLine = () => h.evaluate(() => {
   const rows = [...line.querySelectorAll(':scope > ul > li')]
   const now = rows.findIndex((one) => one.hasAttribute('data-now-line'))
   const blocks = rows.map((one, at) => ({ at, id: one.getAttribute('data-line-session') })).filter((one) => one.id)
-  // The Now line says its own time ("Now, 14:35"): the clock's minute, not the one the page last heard.
-  const said = rows[now]?.getAttribute('aria-label') ?? ''
+  // The Now line says its own time ("Now, 14:35"): the clock's minute, not the one the page last heard. A session
+  // running is now: its own row carries the red "Now" (the owner, 14 Dec: a block saying "Now" with the line under it).
+  const said = rows[now]?.getAttribute('aria-label') ?? rows[now]?.querySelector('[aria-label]')?.getAttribute('aria-label') ?? ''
+  const running = rows.findIndex((one) => one.hasAttribute('data-running'))
   return {
     blocks: blocks.length,
-    nowBelow: blocks.length > 0 && blocks.every((one) => one.at < now),
+    nowOnRunning: running >= 0 && now === running && rows.filter((one) => one.hasAttribute('data-now-line')).length === 1,
     nowSaid: said,
     nowTrue: Number(said.match(/:(\d\d)/)?.[1]) === new Date().getMinutes(),
     when: [...line.querySelectorAll('[data-session-when]')].map((one) => one.textContent.trim()),
@@ -128,11 +130,11 @@ try {
   await until(async () => (await dayLine())?.blocks > 0, 24)
 
   // Time runs out, and the person works on for 23 minutes of the next 25 (two were away from the Mac). The Journal,
-  // open all along, keeps up: Now is under the session within seconds of the clock moving, and the block says it ran
-  // past its time, never “14:10 to 14:11 · Now” at 14:35.
+  // open all along, keeps up: the running session's own row says Now within seconds of the clock moving, with no
+  // second Now line under it, and the block says it ran past its time, never “14:10 to 14:11 · Now” at 14:35.
   await forward(25 * MIN)
-  const fresh = await until(async () => { const seen = await dayLine(); return seen?.nowBelow && seen.nowTrue }, 24)
-  check('the Journal’s Now line moves to the clock’s minute, below the session, within 6 s of the clock moving', fresh, JSON.stringify(await dayLine()))
+  const fresh = await until(async () => { const seen = await dayLine(); return seen?.nowOnRunning && seen.nowTrue }, 24)
+  check('the Journal’s Now is the running session’s own row, one Now only, at the clock’s minute within 6 s of the clock moving', fresh, JSON.stringify(await dayLine()))
   const running = (await dayLine())?.when.at(-1) ?? ''
   check('the running session says it ran past its time, not “Now”', /Still going, 2\d min past its time$/.test(running), running)
   await until(() => pill.evaluate(() => !!document.querySelector('[data-timeup]')))

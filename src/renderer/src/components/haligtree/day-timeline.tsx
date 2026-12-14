@@ -30,9 +30,13 @@ export function DayTimeline({ events, sessions, now }: {
   const startOf = (one: One): number => (one.kind === 'event' ? (one.one.allDay ? -Infinity : Date.parse(one.one.start)) : Date.parse(one.one.startedAt))
   // Each session at the time it began, after an event that starts at the same minute (the sort keeps ties in order).
   const line: One[] = [...kept.map((one) => ({ kind: 'event' as const, one })), ...sessions.map((one) => ({ kind: 'session' as const, one }))].sort((a, b) => startOf(a) - startOf(b))
-  // The now line goes before the first thing still to start.
+  // A focus session running is now: its row carries the red "Now" in the time column, and no second line is drawn
+  // under it (the owner, 14 Dec: the block said "Now" with the Now line under it). One runs at a time (main's startOne
+  // ends the one before), so it is the newest one not ended. With none running, the now line goes before the first
+  // thing still to start.
+  const current = sessions.filter((one) => !one.endedAt).at(-1)?.id
   const next = line.findIndex((one) => startOf(one) > now.getTime())
-  const nowAt = next < 0 ? line.length : next
+  const nowAt = current ? -1 : next < 0 ? line.length : next
   const nowLine = (
     <li key="now" data-now-line aria-label={`Now, ${clock(now)}`} className="flex items-center gap-3 py-0.5">
       <span className={`${TIME_COLUMN} shrink-0 text-right text-xs font-semibold tabular-nums`} style={{ color: RED }}>Now</span>
@@ -47,7 +51,7 @@ export function DayTimeline({ events, sessions, now }: {
       <ul className="flex flex-col">
         {line.map((one, at) => {
           const row = one.kind === 'session'
-            ? <SessionRow key={`s:${one.one.id}`} one={one.one} now={now.getTime()} />
+            ? <SessionRow key={`s:${one.one.id}`} one={one.one} now={now.getTime()} current={one.one.id === current} />
             : <EventRow key={`e:${one.one.start}:${one.one.title}:${at}`} event={one.one} past={!one.one.allDay && Date.parse(one.one.end) <= now.getTime()} />
           return at === nowAt ? [nowLine, row] : row
         })}
