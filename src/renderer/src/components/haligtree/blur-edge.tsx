@@ -216,13 +216,19 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
       else lifts.delete(el)
       liftNew()
     }
-    const watch = new ResizeObserver(([one]) => {
-      tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
-      if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
+    const watch = new ResizeObserver((all) => {
+      const one = all.find((entry) => entry.target === el)
+      if (one) {
+        tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
+        if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
+      }
       reach()
     })
     room.setAttribute('data-docked', '')
     watch.observe(el, { box: 'border-box' })
+    // The room it stands in too: as the window narrows, the sidebar folds with a glide after the window's own resize,
+    // and that slides a bar at its widest under "New" with no change to the bar's size (14 Dec, sandbox walk, 620 wide).
+    watch.observe(room)
     window.addEventListener('resize', reach)
     return () => {
       window.removeEventListener('resize', reach)
