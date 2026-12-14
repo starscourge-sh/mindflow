@@ -25,10 +25,21 @@ const REST_MS = 110
 /** A hand slower than this (px a second, about two rows) is reading the places, not travelling past them: rooms open at once. */
 const SLOW_PX_S = 140
 
+/**
+ * How far the pointer is now from where it was pressed. dnd-kit counts no move in the one that starts the carry (its
+ * sensor starts the carry on that move and reports nothing more), so the lifted card was drawn where the press was, a
+ * few px off the hand, until the next move came; on a list slow to draw, still off as it was first seen (Writing's
+ * list, 14 Dec: 8px). Read from the pointer itself, the card is under the hand from its first frame.
+ */
+const fromPress = (activatorEvent: Event | null, transform: Parameters<Modifier>[0]['transform']): { x: number; y: number } => {
+  if (!(activatorEvent instanceof PointerEvent)) return transform
+  const now = pointerAt()
+  return { x: now.x - activatorEvent.clientX, y: now.y - activatorEvent.clientY }
+}
 /** Up and down only: a list has no sideways. */
-export const upDown: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+export const upDown: Modifier = ({ transform, activatorEvent }) => ({ ...transform, x: 0, y: fromPress(activatorEvent, transform).y })
 /** Side to side only, for a row of tabs. */
-const sideways: Modifier = ({ transform }) => ({ ...transform, y: 0 })
+const sideways: Modifier = ({ transform, activatorEvent }) => ({ ...transform, x: fromPress(activatorEvent, transform).x, y: 0 })
 
 /** Settles with a small overshoot, a spring's shape in one curve. */
 export const SETTLE: DropAnimation = { duration: 280, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }
