@@ -41,8 +41,12 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
     const pane = box.current?.closest('[data-pane]') ?? document
     return (pane.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor ?? null
   }
-  const linked = (other: string): boolean => JSON.stringify(editor()?.getJSON() ?? {}).includes(`"id":"${other}"`)
-  const shown = like.filter((one) => !linked(one.id))
+  // Every note this one already links to, read in one walk of the note: written out whole once per offered note, a long
+  // note was turned to text five times on each draw.
+  const linked = new Set<string>()
+  // A link's id is the note's own, or its kind and id (`article:…`), as other ways of linking write it.
+  editor()?.state.doc.descendants((node) => void (node.type.name === 'noteLink' && node.attrs.id && linked.add(String(node.attrs.id).replace(/^[a-z]+:/, ''))))
+  const shown = like.filter((one) => !linked.has(one.id))
   if (!shown.length) return null
   const link = (one: Like): void => {
     const ed = editor()
