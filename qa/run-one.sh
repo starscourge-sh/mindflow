@@ -35,16 +35,24 @@ esac; done
 mkdir -p "$L/runs" "$L/logs"
 cd "$root" || exit 1
 
-# The seed: made once, by the built app itself, then copied for every run.
+# The seed: made once a day, by the built app itself, then copied for every run. Its notes are dated from the day it
+# was made, so a seed from an earlier day reads as last week's book ("From this week" empty, 14 Dec): made again.
+# One run remakes it (a lock folder); runs started meanwhile wait for it, at most two minutes.
+if [ $data = sb ] && [ -f "$L/seed/sandbox/haligtree.db" ] && [ "$(date -r "$L/seed/sandbox/haligtree.db" +%F)" != "$(date +%F)" ]; then
+  if mkdir "$L/seed.lock" 2>/dev/null; then echo "The seed is from $(date -r "$L/seed/sandbox/haligtree.db" +%F): making today's"; rm -rf "$L/seed"
+  else for i in {1..120}; do [ -d "$L/seed.lock" ] || break; sleep 1; done; fi
+fi
 if [ $data = sb ] && [ ! -f "$L/seed/sandbox/haligtree.db" ]; then
+  mkdir "$L/seed.lock" 2>/dev/null
   echo "No seed yet: making one in qa/local.noindex/seed (about a minute)"
   rm -rf "$L/seed.making"; mkdir -p "$L/seed.making"
   # One story, always the same (welcome-stories.ts): the sandbox's works and characters follow it, and a probe that
   # reads them (sandbox-works) names the same one. Left to chance, a seed told the Odyssey's and Frankenstein was missing.
   if QA_ARGS=--sandbox QA_DATA="$L/seed.making" QA_ENTRY="$entry" HALIGTREE_QA_AWAY=1 HALIGTREE_QA_STORY=frankenstein \
       "$root/qa/solo.sh" node qa/make-seed.mjs > "$L/logs/make-seed.log" 2>&1 && [ -f "$L/seed.making/sandbox/haligtree.db" ]; then
-    rm -rf "$L/seed"; mv "$L/seed.making" "$L/seed"
+    rm -rf "$L/seed"; mv "$L/seed.making" "$L/seed"; rmdir "$L/seed.lock" 2>/dev/null
   else
+    rmdir "$L/seed.lock" 2>/dev/null
     echo "Could not make the seed; see qa/local.noindex/logs/make-seed.log" >&2
     tail -5 "$L/logs/make-seed.log" >&2
     rm -rf "$L/seed.making"; exit 1
