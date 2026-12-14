@@ -273,6 +273,19 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     await h.keyboard.press('Escape'); await wait(700)
     check('Esc puts it away', !(await h.locator('[data-over-page]').isVisible().catch(() => false)))
+    // Its × asks once first, as Arc's does (the owner, 6 Dec: "i want to be able to confirm, dont just close it"): a red
+    // "Confirm", and the second press closes. Waited on as each happens, never on a clock: peek-panel read the panel a
+    // fixed 300 and 500 ms after each press, and twice on a loaded Mac it had not yet redrawn or finished going.
+    // The ask lets go after 3 s, so it is waited on for at most 2.
+    if (await openIn(gem, 'Open over the page')) {
+      const close = h.locator('[data-over-page] [data-over-close]')
+      await close.click()
+      const asked = await h.locator('[data-over-page] [data-over-close][data-asking]').waitFor({ timeout: 2000 }).then(() => true, () => false)
+      const stays = (await h.locator('[data-over-page]').count()) === 1
+      await close.click()
+      const gone = await h.locator('[data-over-page]').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false)
+      check('its × turns into a red "Confirm" first, and the second press closes it', asked && stays && gone, JSON.stringify({ asked, stays, gone }))
+    } else check('opened over the page again for its ×', false, await said())
     reached.add('over-page')
   })
 
@@ -281,6 +294,21 @@ try {
     await keys('g', 'b')
     check('G B opens the Queue', (await page()) === 'queue', await said())
     const queued = await h.locator('[data-queue-row]').count()
+    // Up next's "N of M read" line is the Goals page's line, as every bar in the book is (the owner, 6 Nov): its read
+    // part in the Goals ink, the page's ink at 35%, never a darker one of its own (it was drawn at 80% till 14 Dec).
+    const line = await h.evaluate(() => {
+      const bar = document.querySelector('[data-queue-progress] [role=progressbar]')
+      const fill = bar?.querySelector('[data-bar-fill]')
+      if (!bar || !fill) return null
+      const ink = document.createElement('span')
+      bar.append(ink)
+      ink.style.background = 'color-mix(in oklab, var(--foreground) 35%, transparent)'
+      const want = getComputedStyle(ink).backgroundColor
+      ink.remove()
+      return { style: bar.getAttribute('data-style'), fill: getComputedStyle(fill).backgroundColor, want }
+    })
+    if (queued && line?.style !== 'line') check('Up next shows its "read" line', line !== null, JSON.stringify(line))
+    else if (queued) check('the Queue\'s "read" line is in the Goals ink', line.fill === line.want, JSON.stringify(line))
     const start = h.locator('[data-page="queue"] button', { hasText: 'Start reading' }).first()
     if (!queued) {
       check('an empty Queue says how to fill it', (await h.locator('[data-queue-empty]').count()) === 1, await said())

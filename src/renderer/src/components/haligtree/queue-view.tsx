@@ -322,8 +322,8 @@ export function QueueView(): React.JSX.Element {
                   // How far through: the ones read since the oldest still waiting was added, out of those and the ones waiting.
                   <span data-queue-progress className="flex items-center gap-2 font-normal">
                     <span className="text-foreground tabular-nums"><span className="font-semibold"><Rolling text={done} /> of <Rolling text={total} /></span> read</span>
-                    {/* In the line look, its read part in full ink: at the Goals page's quiet 35% a hairline 2 of 7 along read as no progress at all (3 Dec critique). */}
-                    <ProgressBar value={total ? done / total : 0} label={`${num(done)} of ${num(total)} read`} thick={3} ink="color-mix(in oklab, var(--foreground) 80%, transparent)" className="w-24" />
+                    {/* The Goals page's line, as every bar in the book is (the owner, 6 Nov); "2 of 7 read" beside it says how far. */}
+                    <ProgressBar value={total ? done / total : 0} label={`${num(done)} of ${num(total)} read`} thick={3} className="w-24" />
                   </span>
                 }>
                 <div ref={nextBox}>
