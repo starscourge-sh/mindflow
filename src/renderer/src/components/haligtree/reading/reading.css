@@ -84,165 +84,21 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   }
 }
 
-/* A cover. One shape for every book; the art carries the difference. Flat: a fine shadow to lift it off the page, never a glow. */
-.reading-cover {
-  position: relative;
-  display: block;
-  aspect-ratio: 2 / 3;
-  overflow: hidden;
-  container-type: inline-size;
-  border-radius: 4px;
-  background-color: color-mix(in oklab, var(--foreground) 7%, var(--background));
-  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 2px 6px -2px color-mix(in oklab, var(--mf-shadow-ink) 30%, transparent);
-  transition: transform 220ms var(--mf-ease), box-shadow 220ms var(--mf-ease);
-}
-.reading-cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-/* The hinge a cover bends at: a narrow shade, a lit ridge, the board. */
-.reading-cover-hinge {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6%;
-  pointer-events: none;
-  background: linear-gradient(90deg,
-    color-mix(in oklab, var(--mf-shadow-ink) 22%, transparent) 0,
-    color-mix(in oklab, var(--mf-shadow-ink) 6%, transparent) 45%,
-    color-mix(in oklab, white 12%, transparent) 60%,
-    transparent 100%);
-}
-/* A made cover, as Apple Books makes one for a book with no art: a deep cloth a little lighter at the head, a thin frame
-   inset, the title large in a light serif at the top, the author large and dimmer at the foot, both centred. */
-.reading-cover-drawn {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16cqw 10cqw 14cqw 12cqw;
-  text-align: center;
-  color: oklch(from var(--cloth) 0.96 0.015 h);
-  background: linear-gradient(180deg, oklch(from var(--cloth) 0.47 calc(c * 0.9) h), oklch(from var(--cloth) 0.27 calc(c * 0.8) h));
-}
-.reading-cover-drawn::before {
-  content: '';
-  position: absolute;
-  inset: 4.5cqw 4.5cqw 4.5cqw 6.5cqw;
-  border: 1px solid oklch(from var(--cloth) 0.96 0.015 h / 0.22);
-  pointer-events: none;
-}
-.reading-cover-title {
-  font-family: var(--mf-display);
-  font-size: clamp(0.75rem, 12.5cqw, 2rem);
-  font-weight: 300;
-  line-height: 1.12;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
-}
-.reading-cover-author {
-  font-family: var(--mf-display);
-  font-size: clamp(0.6rem, 9.5cqw, 1.5rem);
-  font-weight: 300;
-  line-height: 1.15;
-  text-wrap: balance;
-  opacity: 0.62;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-/* A card: a flat cover, its title in bold and its author in grey under it. Pointed at, the cover's shadow deepens; chosen,
-   it rises a little and a dot leads the name. Never a frame. */
-.reading-card {
-  /* Its cover, name and line sit on the row's own three tracks (a subgrid), so a one-line name and a two-line name leave
-     every author in a row on one line across. */
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  align-content: start;
-  min-width: 0;
-  text-align: left;
-  cursor: pointer;
-}
-.reading-card:focus-visible { outline: none !important; }
-.reading-card:is(:hover, :focus-visible) .reading-cover {
-  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 10px 22px -10px color-mix(in oklab, var(--mf-shadow-ink) 45%, transparent);
-}
-.reading-card[aria-pressed='true'] .reading-cover {
-  transform: translateY(-4px);
-  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--mf-shadow-ink) 18%, transparent), 0 14px 26px -10px color-mix(in oklab, var(--mf-shadow-ink) 52%, transparent);
-}
-.reading-card-name {
-  position: relative;
-  min-width: 0;
-  margin-top: 0.75rem;
-  font-size: var(--text-control);
-  line-height: var(--text-control--line-height);
-  font-weight: 600;
-}
-.reading-card-name > span:last-child {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.reading-dot {
-  position: absolute;
-  top: calc(var(--text-control--line-height) / 2 - 0.1875rem);
-  left: -0.75rem;
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 9999px;
-  background-color: var(--tt-brand-color-500);
-  animation: reading-dot-in 180ms var(--mf-ease) both;
-}
-@keyframes reading-dot-in {
-  from { opacity: 0; transform: scale(0.4); }
-}
-.reading-card-meta {
-  display: flex;
-  align-self: start;
-  min-width: 0;
-  align-items: baseline;
-  gap: 0.375rem;
-  overflow: hidden;
-  color: var(--muted-foreground);
-  font-size: var(--text-meta);
-  line-height: var(--text-meta--line-height);
-  white-space: nowrap;
-}
-.reading-card-meta > :first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .reading-new {
   flex: none;
   color: var(--tt-brand-color-500);
   font-weight: 600;
 }
 
-/* The grid of covers: large, even, flat. The Home rows draw one line of it and no more (the page counts how many fit). */
+/* The grid of covers, as Files' Reading shelf laid them: even, flat, the page counting how many fit across. */
 .reading-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
   grid-auto-rows: auto;
-  gap: 0 1.75rem;
+  gap: 1.5rem 1rem;
   min-width: 0;
   padding-top: 1.25rem;
 }
-.reading-row > .reading-card { max-width: 13rem; }
 
 /* A part's heading: the page's serif, bold and large, over a hairline, as Apple Books heads All. */
 .reading-heading {
@@ -324,8 +180,3 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   .reading-filter .reading-collections-list > svg { display: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reading-cover { transition: none; }
-  .reading-card[aria-pressed='true'] .reading-cover { transform: none; }
-  .reading-dot { animation: none; }
-}

@@ -7,7 +7,7 @@ import { labelFor } from '@/components/pdf/pdf-labels'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu } from '../row-menu'
 import { num } from '../../../../../main/dates'
-import { BookCover } from './cover'
+import { PlainCover } from './book-card'
 import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setPinned, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
@@ -71,7 +71,7 @@ export function BookPanel({ one, collections, onClose }: { one: Shelved; collect
         {/* The book itself, the one picture on the panel: centred and large enough to read its cover, its name under it. */}
         <RowMenu items={() => menu(book)}>
           <div ref={menuAt} className="reading-panel-cover">
-            <BookCover one={one} />
+            <PlainCover one={one} />
           </div>
         </RowMenu>
         <h2 className="reading-hero-title !mt-5 text-center !text-[1.5rem]">{one.title}</h2>
