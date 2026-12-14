@@ -94,8 +94,8 @@ export function CloseDayOffer(): React.JSX.Element | null {
     <section data-close-day-offer aria-label="Close the day" className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3">
       <p className="min-w-0 flex-1 text-body text-muted-foreground">
         {week
-          ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> What went well, what moves on, and next week's one thing.</>
-          : <><strong className="font-semibold text-foreground">It is evening.</strong> See what got done and pick tomorrow's first thing.</>}
+          ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> What went well, what moves on, and next week’s one thing.</>
+          : <><strong className="font-semibold text-foreground">It is evening.</strong> See what got done and pick tomorrow’s first thing.</>}
       </p>
       {day && <Button size="sm" variant={week ? 'ghost' : 'default'} onClick={() => openCloseDay()}>Close the day</Button>}
       {week && <Button size="sm" onClick={openCloseWeek}>Close the week</Button>}
