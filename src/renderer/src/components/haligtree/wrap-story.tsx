@@ -2284,7 +2284,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // From the old month slideshow, kept (work list 303): one whole sentence of your own, set large, nothing else.
       return sheet({
         a: <>
-          <Label>In your own words</Label>
+          {/* No label of its own: the running head names the page (it said "In your own words" twice, 14 Dec). */}
           <div className="my-auto max-w-[30em]">
             <Hand text={f.line ?? ''} className="text-[2.4em] leading-[1.2] text-pretty" />
             <div className="mt-[1em]"><Note>Written {spanWord(f)}, as you wrote it.</Note></div>
