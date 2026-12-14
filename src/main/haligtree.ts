@@ -3335,19 +3335,23 @@ export function registerHaligtree(): void {
   // fifty picked are one change to every list, not fifty.
   handle('capture:toWriting', (captureIds: string | string[], folder?: string | null) => {
     const group = folder ? (db.prepare("select id, name from note_groups where id = ? and list = 'article'").get(folder) as { id: string; name: string } | undefined) : undefined
-    const read = db.prepare('select title, named, body, status, private, fields, attribution, medium, aliases, captured_at, pinned_at, remind_at from captures where id = ?')
+    const read = db.prepare('select title, named, body, status, folder_id, private, fields, attribution, medium, aliases, captured_at, pinned_at, remind_at from captures where id = ?')
     // Named by its first line, as every page is, unless it came with a name of its own.
     const add = db.prepare("insert into nuggets (id, tier, kind, title, body, capture_id, private, fields, attribution, medium, aliases, group_id, pinned_at, remind_at, created_at, updated_at) values (?, 'article', 'note', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    const leave = db.prepare("update captures set status = 'promoted', pinned_at = null, remind_at = null where id = ?")
-    const made: { capture: string; id: string; folder: string | null }[] = []
+    // It leaves any folder it was kept in too: the page is where it went, and the folder would list both.
+    const leave = db.prepare("update captures set status = 'promoted', folder_id = null, pinned_at = null, remind_at = null where id = ?")
+    const made: { capture: string; id: string; folder: string | null; from: string | null }[] = []
     atomically(() => {
       for (const captureId of [captureIds].flat()) {
-        const from = read.get(captureId) as { title: string; named: number; body: string | null; status: string; private: number; fields: string | null; attribution: string | null; medium: string | null; aliases: string | null; captured_at: string; pinned_at: string | null; remind_at: string | null } | undefined
-        if (!from || from.status !== 'open') continue
+        const from = read.get(captureId) as { title: string; named: number; body: string | null; status: string; folder_id: string | null; private: number; fields: string | null; attribution: string | null; medium: string | null; aliases: string | null; captured_at: string; pinned_at: string | null; remind_at: string | null } | undefined
+        // A note kept in a folder ('filed') goes as one in the Inbox does: carried from its folder in the sidebar onto
+        // Writing's top, the card said "Move to Writing" and it only left the folder, back to the Inbox and out of
+        // sight (the owner, 14 Dec: "moving pages out of a folder and onto the top level is buggy").
+        if (!from || (from.status !== 'open' && from.status !== 'filed')) continue
         const id = randomUUID()
         add.run(id, from.named && from.title ? from.title : 'Untitled', from.body ?? 'null', captureId, from.private, from.fields, from.attribution, from.medium, from.aliases, group?.id ?? null, from.pinned_at, from.remind_at, from.captured_at, now())
         leave.run(captureId)
-        made.push({ capture: captureId, id, folder: group?.name ?? null })
+        made.push({ capture: captureId, id, folder: group?.name ?? null, from: from.status === 'filed' ? from.folder_id : null })
       }
     })
     // Links written by name before these pages existed now find them (after the write: it makes its own).
@@ -3355,16 +3359,17 @@ export function registerHaligtree(): void {
     return made.length ? write(made) : made
   })
   // Taken back: each page goes and its capture is open again, as it was, its pin and reminder with it.
-  handle('capture:toWriting:undo', (pairs: { capture: string; id: string }[]) => {
+  handle('capture:toWriting:undo', (pairs: { capture: string; id: string; from?: string | null }[]) => {
     const page = db.prepare("select pinned_at, remind_at from nuggets where id = ? and capture_id = ? and tier = 'article'")
     const drop = db.prepare("delete from nuggets where id = ? and capture_id = ? and tier = 'article'")
-    const back = db.prepare("update captures set status = 'open', pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?) where id = ? and status = 'promoted'")
+    // Back where it was: in the Inbox, or kept in its folder again.
+    const back = db.prepare("update captures set status = case when ? is null then 'open' else 'filed' end, folder_id = ?, pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?) where id = ? and status = 'promoted'")
     atomically(() => {
       for (const one of pairs) {
         const was = page.get(one.id, one.capture) as { pinned_at: string | null; remind_at: string | null } | undefined
         if (!was) continue
         drop.run(one.id, one.capture)
-        back.run(was.pinned_at, was.remind_at, one.capture)
+        back.run(one.from ?? null, one.from ?? null, was.pinned_at, was.remind_at, one.capture)
       }
     })
     return write(true)

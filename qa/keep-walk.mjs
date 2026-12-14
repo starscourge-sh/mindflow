@@ -603,6 +603,29 @@ try {
     }
     // ⌘Z puts the question back where it was.
     await h.keyboard.press('Meta+z'); await wait(1200)
+    // Carried from under its folder in the sidebar onto Writing's top, the note does what the card says, "Move to
+    // Writing": a page there. It only left the folder, back to the Inbox and out of the sidebar (the owner, 14 Dec:
+    // "moving pages out of a folder and onto the top level is buggy").
+    const fold = h.locator(`aside [data-side-folder="${folder.id}"]`).first()
+    if ((await fold.getAttribute('aria-expanded').catch(() => null)) === 'false') { await fold.click(); await wait(800) }
+    const held = await h.locator(`aside [data-side-thing="${note.id}"]`).first().boundingBox().catch(() => null)
+    const top = await h.evaluate(() => {
+      const one = [...document.querySelectorAll('aside [data-writing-drop][data-keep-drop="none"]')].find((el) => el.getClientRects().length)
+      if (!one) return null
+      // Writing's row, or the tree's empty space under its last row.
+      const box = one.getBoundingClientRect()
+      return one.matches('button') ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: box.left + 60, y: box.bottom - 12 }
+    })
+    if (!held || !top) check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', false, JSON.stringify({ held, top }))
+    else {
+      await h.mouse.move(held.x + 40, held.y + held.height / 2); await h.mouse.down()
+      for (let i = 1; i <= 12; i++) { await h.mouse.move(held.x + 40 + ((top.x - held.x - 40) * i) / 12, held.y + held.height / 2 + ((top.y - held.y - held.height / 2) * i) / 12); await wait(40) }
+      await wait(300)
+      const card = await h.evaluate(() => document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '')
+      await h.mouse.up(); await wait(1500)
+      const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to Writing' && after.status === 'promoted' && !after.folder && /Moved to Writing/.test(await said()), JSON.stringify({ card, ...after, said: await said() }))
+    }
   })
 
   // ---------- 14. Files: Documents, Audio, Table ----------

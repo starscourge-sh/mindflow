@@ -13,6 +13,7 @@ import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { still } from '@/lib/motion'
 import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
+import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, swallowClick, swallowRelease, titleOf } from './carry'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import '@/lib/carry-cursor'
@@ -678,7 +679,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
-        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Take out of its folder' : 'Move to the top of Writing') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
+        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (down?.source.node.dataset.type === 'article' || down?.source.carried.open?.startsWith('article:') ? 'Move to the top of Writing' : 'Take out of its folder') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
         else setSaid(undefined)
       }
@@ -949,6 +950,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         dropListDrag()
         event.preventDefault()
         window.dispatchEvent(new CustomEvent('haligtree:to-writing', { detail: { ids: [what.row.id], folder: queued?.dataset.folderDrop ?? null } }))
+      } else if (!side && !what.row && what.open?.startsWith('capture:') && queued?.dataset.writingDrop !== undefined) {
+        // A note carried from under its folder in the sidebar onto Writing's top: a page there, as the card said ("Move to
+        // Writing"). It was only taken out of the folder, back to the Inbox, and left the sidebar (the owner, 14 Dec).
+        dropListDrag()
+        event.preventDefault()
+        void toWriting([what.open.slice('capture:'.length)], null)
       } else if (!side && queued?.dataset.binDrop !== undefined) {
         // Into the Bin: the row crumples and flies there, with the Bin's own sound and a notice with Undo (lib/to-bin.ts);
         // a picked task carried takes the others picked with it, as onto a project.
