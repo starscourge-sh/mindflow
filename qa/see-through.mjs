@@ -97,6 +97,23 @@ const scrollAll = (page, to) => page.evaluate((to) => {
   for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = to === 'mid' ? el.scrollHeight / 3 : 0
 }, to)
 
+// A busy day to count past seven: eight lines caught today through quick capture, as a person catches them. The copied
+// seed is a day or more old by the time a probe runs, so the week's days held nothing to count unless one is made here
+// (14 Dec: the check found no day's count at all, "[]").
+if (pages.includes('weekpage')) {
+  const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+  for (let n = 1; n <= 8; n++) {
+    await c.boxUp()
+    await c.page.waitForSelector(EDITOR, { state: 'visible' })
+    await c.page.click(EDITOR)
+    await c.page.keyboard.type(`A busy day, line ${n}`, { delay: 20 })
+    await c.page.keyboard.press('Meta+Enter')
+    await h.waitForFunction((w) => window.api.captures.list().then((all) => all.some((one) => (one.label ?? '').includes(w))), `A busy day, line ${n}`, { timeout: 8000 }).catch(() => {})
+  }
+  await c.boxAway()
+  await c.mainUp()
+}
+
 for (const p of pages) {
   await go(p)
   add(p, await scan(h))
