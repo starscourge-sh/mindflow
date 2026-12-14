@@ -141,6 +141,8 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       return best
     })()
     const form = label && shown(label) && named ? { label: Math.round(label.getBoundingClientRect().left), title: named.left, in: named.in, top: named.top } : null
+    // A note with no words yet has no subject: “subject :” is not printed over nothing (13 Dec, the long run's sheets).
+    const bare = !!label && !title && !pane.querySelector('[data-page-title]') && shown(label) && Number(getComputedStyle(label).opacity) > 0.1
     // The rail lit down to where you read; “Lines” lists the headings and says nothing of where you are.
     const rail = [...pane.querySelectorAll('.tiptap-toc.mf-rail')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && shown(el) }).length
     // Vim's word, on its chip at the end of the note, stuck to the pane's foot while the words run on: in sight, and
@@ -170,7 +172,7 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
       }
       return { text: at.textContent.trim(), shown: shown(chip) && Number(getComputedStyle(chip).opacity) > 0.9, picture }
     })()
-    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
+    return { words: words.length, ornaments: ornaments.map((o) => o.kind).filter((k, i, all) => all.indexOf(k) === i), over, cut, bars, rail, form, bare, untitled: !title, mode, behind: [...new Set(behind)], label: !!label, page: { l: Math.round(sb.left), r: Math.round(sb.right) } }
   }, ED)
 
   /**
@@ -389,7 +391,8 @@ export function basics(c, { check, shots = null, prefix = 'step', middle = null,
     check(`${name}: the words stay inside the page and the window`, cut.length === 0, cut.slice(0, 3).join(' | '))
     const says = mid.bars.length + (mid.rail ? 1 : 0)
     check(`${name}: one thing says where you are (a bar or the rail)`, says <= 1, `bars ${JSON.stringify(mid.bars)}, rail ${mid.rail}`)
-    if (head.label) check(`${name}: the form's “subject :” stands over the title it names`, !!head.form && Math.abs(head.form.label - head.form.title) <= 3, JSON.stringify(head.form))
+    if (head.label && !head.untitled) check(`${name}: the form's “subject :” stands over the title it names`, !!head.form && Math.abs(head.form.label - head.form.title) <= 3, JSON.stringify(head.form))
+    if (head.label && head.untitled) check(`${name}: no “subject :” printed over a note with no words`, !head.bare, 'the label shows over an empty note')
     const behind = [...new Set([...head.behind, ...mid.behind, ...bottom.behind])]
     if (behind.length) console.log(`NOTE  ${name}: under the quiet room's sheet, out of sight: ${behind.join(', ')}`)
     if (types) check(`${name}: a word typed at the end shows, and ⌘Z takes it back whole`, typed.shown && undone, `${JSON.stringify(typed).slice(0, 160)} undone ${undone}`)

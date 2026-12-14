@@ -265,3 +265,6 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
    over nothing (13 Dec sheets). FormHead marks it gone from the title's own place. */
 [data-form-head] > [data-form-label] { transition: opacity 200ms var(--mf-ease, ease); }
 [data-form-head][data-gone] > [data-form-label] { opacity: 0; }
+/* A note with no words yet has no subject: “subject :” is not printed over nothing (13 Dec sheets). A page with a title
+   of its own (its field over the words) keeps the label over that field. */
+[data-look-form]:not(:has([data-page-title])):has(.tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain, [data-first-screen]) > .is-editor-empty:only-child) [data-form-head] > [data-form-label]:first-child { opacity: 0; }
