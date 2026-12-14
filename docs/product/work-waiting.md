@@ -24,7 +24,7 @@ work) · **needs your OK** · **on ice**.
 - "not a fan of how much the toc needs to scroll, surely we could compress the distances a little more": contents rail rows 26px to 20px. **done** 13 Dec (screenshot read)
 - "it says the 'margin' is for my own notes but ive never been able to type in it": a click in the margin beside a line starts a note there. **done** 13 Dec (long run step "a click in the margin beside a line")
 - "what the fuck is all this? 'book furniture'? its ugly, i dont want it": Book furniture removed (ribbon, sideways tabs, page numbers, its Look line). **done** 13 Dec (long run "Look offers no Book furniture")
-- Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. the owner: "yes show them in the archive". **Built 13 Dec, written, not seen working**: the Archive has a "People and works" group, each row saying how many notes, with “Bring back” (button and right-click) bringing every note back at once, with Undo. Probe: keep-walk, chapter "A person archived with their notes".
+- **done** (b5ef16849; keep-walk "A person archived with their notes") Sources: people whose notes are all archived left Sources on 6 Dec ("yes go"), but the Archive lists no people, so they can be found nowhere. the owner: "yes show them in the archive". **Built 13 Dec, written, not seen working**: the Archive has a "People and works" group, each row saying how many notes, with “Bring back” (button and right-click) bringing every note back at once, with Undo. Probe: keep-walk, chapter "A person archived with their notes".
 - Known reds left at the 13 Dec build, written down rather than fixed: the long run's every-grip and every-slash chapters cannot open their note by id after together-actions (the app looks right in the frames); organising's "subject :" stands 154px from the title it names. **to fix**
 - "why arent you batching ... a test thats moving from one piece of functionality to another in the way users will": the long run is the batch before merging. **done** 13 Dec
 - Long run 13 Dec, faults read on its pictures (part 1, 29 sheets): **done** 14 Dec except the closed contents rail's lone digit (cause not found) and the Vim chip under a notice when no free place exists (not reproduced). Recent in dark fixed in f33e27e1a, "subject :" in 1ecdb68b1; the rest were already fixed:
@@ -870,7 +870,7 @@ have not been seen in the running app.
     the error has not been caught since the logging went in. Queued: the next time it comes, the "Uncaught, thrown at:" line names the editor; then clamp
     the place there and add the shorten-a-note-and-return probe.
 
-51. Sources are kept as a site name, not the address (the owner, 8 Dec, 14:07 and 16:11: "it seems you save domains and
+51. DONE (found fixed on 14 Dec, 9e1cbd5d0, f64aac68a, 0989dbff5; test/page-address.test.ts). Sources are kept as a site name, not the address (the owner, 8 Dec, 14:07 and 16:11: "it seems you save domains and
     not also the url so i cant go back to exactly where i captured"; reddit was one example, the note is general). In
     the owner's book (read 8 Dec): of 65 notes with a Where from, 19 hold only a site ("reddit.com") and 2 the page's
     address; of 78 gems with one, 39 hold only a site. Wherever a source is kept (quick capture over a page, its
@@ -1170,7 +1170,7 @@ have not been seen in the running app.
     on every carousel cover, on both pages.
     **Done 10 Dec (h3):** the moving carousel's covers carried no mark a force click could read (the plain row's covers carry `data-drag-open`); the carousel now says which book is under the pointer (`data-force-open`) and answers the force click's own click by opening that book over the page, its release then opening nothing more. Home and Files › Reading both draw it from ReadingRow. Not tried on a trackpad (no way to press hard from a probe).
 
-80. "add a toggle for those that want to disable the pdf seeking func" (the owner, 8 Dec). A book's Details panel shows
+80. DONE (found fixed on 14 Dec, 8325f72ae). "add a toggle for those that want to disable the pdf seeking func" (the owner, 8 Dec). A book's Details panel shows
     the page strip ("Taller strokes hold highlights ... look closer", the strokes under "You are on p. 1"), which seeks
     through the PDF. Add a setting to turn that seeking off, for those who do not want it.
     **h8, 11 Dec:** the reader's View menu has “Page strip in Details › Point to see a page, press to jump” (on by default, kept for every book, `paper.ts usePageStripSeeks`). Off, the strip only shows where you are and where highlights gather: no page picture, no tip, no jump. Typechecked only: no probe or frame of it yet (the strip is on the book's Details page, not in the reader window).
@@ -1182,7 +1182,7 @@ have not been seen in the running app.
     **Checked 11 Dec (helper g):** was already done (h8, h14). Not re-run by me; h14's frames (strip on and off) are the evidence.
 
 
-81. "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
+81. DONE (found fixed on 14 Dec, 61749c67b). "0 typographical hierarchy here" (the owner, 8 Dec, 23:27). Under the "Continue reading" carousel (Files and Home), the
     book in the middle is captioned in two lines that look alike: "Numerical Analysis, 9th ed." and "p. C · 1 of 895 in the
     file", same size, same grey, centred, with a wide gap. The title should lead (larger, darker, the app's title weight)
     and the place in the book follow, smaller and muted, close under it. Also "p. C": the book's own page label (a cover
@@ -1303,7 +1303,7 @@ have not been seen in the running app.
     (15 min, 30 min, 1 h, 2 h, custom), as the When menu sets a day. Same in the task pane and the right-click "How long
     it takes".
 
-97. "i think this could be more compact, padding and spacing is maybe excessive, i like what you did here" (the owner,
+97. DONE (found fixed on 14 Dec, 61749c67b). "i think this could be more compact, padding and spacing is maybe excessive, i like what you did here" (the owner,
     9 Dec, 00:37: a task's date chip pressed, the "When" popover with Today, Tomorrow, Next week, No date and a month's
     calendar; the liked reference is the sidebar menu's one-line "Sidebar" / "Sidebar style" rows with a small switch).
     The popover is about twice the height it needs: tall quick-pick tiles, day cells about 46 px apart, wide margins.
@@ -1424,7 +1424,7 @@ have not been seen in the running app.
     margin notes in the Markdown export. qa/margin-notes.mjs (16 of 17 lines passed; the 17th was a wrong test expectation, fixed).
 
 
-110. A tag's page: no more blurred background made from a picture found in one of its notes (the owner, 9 Dec:
+110. DONE (found fixed on 14 Dec, 06f6939e8). A tag's page: no more blurred background made from a picture found in one of its notes (the owner, 9 Dec:
     "need to remove that tacky looking background built from a found image in one of the notes"). Show the pictures
     found in its notes instead as a row along the bottom of the header, as a TV app's "Continue watching" row
     (reference: Studio/ui references/tag-pictures-9dec/tv-row.jpg; the page as it is: tag-page-now.png): the first
@@ -1455,7 +1455,7 @@ have not been seen in the running app.
     every capture with one page sign (since 34f48e4bd; a sticky note before). Use each kind's own sign there and in every
     other list that shows a capture; plain notes and Writing pages share the page sign. Sweep every list.
 
-122. Any failed call to the database is said as "Not saved: …" (ui.tsx `onFail`, main.tsx's unhandled rejection), even
+122. DONE (found fixed on 14 Dec, 06f6939e8). Any failed call to the database is said as "Not saved: …" (ui.tsx `onFail`, main.tsx's unhandled rejection), even
     a read: on 9 Dec the margin's lookup failed ("no such column: page.fields", fixed in ef2c51bf0) and the owner saw
     "Not saved" while their words were saved. Say "Not saved" only for a write; a failed read names what could not be
     shown, with its real cause (Name the failure rule).
