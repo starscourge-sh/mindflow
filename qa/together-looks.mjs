@@ -214,6 +214,15 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Links and mentions on full paper'); await look('links on full paper')
     await lookMenu('Subject and date'); await look('subject and date')
     await lookMenu('Margin'); await look('margin')
+    // The empty margin says, in few words, what a click there does, beside the first line and inside the margin's
+    // column (margin-notes.ts marginCue, told by the page's look, not a watch on the whole window).
+    const cue = await h.evaluate((ED) => {
+      const one = document.querySelector('[data-open] .mf-margin-cue'), ed = document.querySelector(ED)
+      if (!one || one.hidden || !ed) return { shown: false }
+      const box = one.getBoundingClientRect(), words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
+      return { shown: true, text: one.textContent, right: Math.round(box.right), words: Math.round(words) }
+    }, ED)
+    check('margin on and empty: its cue says “Click to write a note”, in the margin, short of the words', cue.shown && cue.text === 'Click to write a note' && cue.right <= cue.words, JSON.stringify(cue))
     await lookMenu('Pictures’ palette', 'Sepia'); await look('pictures in sepia')
     // The picture turned black and white from its own toolbar, with the palette in sepia: it reads grey, the palette's
     // filter kept with it. A look that brings its own filter (the palette, a painted copy's torn shadow) wiped the grey
@@ -339,6 +348,8 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Hide details'); await look('details put away')
     await lookMenu('Pictures’ palette', 'As taken'); await look('pictures as taken')
     await lookMenu('Margin'); await look('margin off')
+    const cueGone = await h.evaluate(() => [...document.querySelectorAll('[data-open] .mf-margin-cue')].every((one) => one.hidden))
+    check('margin put away: its cue goes with it', cueGone)
     await command('Turn line numbers off'); await look('line numbers off')
     await setting('Text size', slide('ArrowLeft', 3)); await look('text back')
     await setting('Vim keys', flipSwitch(false)); await look('vim off')

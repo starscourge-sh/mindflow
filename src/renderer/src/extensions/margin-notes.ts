@@ -3,6 +3,7 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/s
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
+import { PAGE_LOOK } from "./line-numbers"
 
 /**
  * Notes of your own in the page's margin, as written beside a commonplace book's lines (item 109). A note is an
@@ -128,7 +129,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
   const cue = document.createElement("div")
   cue.className = "mf-margin-cue"
   cue.setAttribute("aria-hidden", "true")
-  cue.textContent = "Click here to write in the margin"
+  cue.textContent = "Click to write a note"
   cue.hidden = true
   let hovered: number | null = null
   const place = (): void => {
@@ -265,11 +266,12 @@ export const MarginNotes = Extension.create({
           const size = new ResizeObserver(() => (stack(view), cue.place()))
           size.observe(view.dom)
           stack(view)
-          // The margin look is turned on and off on the page around the editor (page-looks.tsx), not in it.
-          const looks = new MutationObserver(() => cue.place())
-          // Watched from the top: the editor may not be on its page yet as it is made.
-          looks.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-look-margin"] })
-          requestAnimationFrame(() => cue.place())
+          // The margin look is turned on and off on the page around the editor, which tells its editors (page-looks.tsx
+          // PageLooksMark), as it tells the line numbers; no watch on the whole window for it.
+          const looked = (): void => cue.place()
+          view.dom.addEventListener(PAGE_LOOK, looked)
+          // A frame on: the editor may not be on its page yet as it is made.
+          const first = requestAnimationFrame(looked)
           return {
             update: (now, before) => {
               if (now.state.doc === before.doc && key.getState(now.state) === key.getState(before)) return
@@ -283,7 +285,7 @@ export const MarginNotes = Extension.create({
               const field = fresh?.querySelector<HTMLElement>(".mf-margin-text")
               if (field) requestAnimationFrame(() => (field.focus(), getSelection()?.selectAllChildren(field), getSelection()?.collapseToEnd()))
             },
-            destroy: () => (size.disconnect(), looks.disconnect(), cue.destroy()),
+            destroy: () => (size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
           }
         },
       }),
