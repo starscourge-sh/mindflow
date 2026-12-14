@@ -286,7 +286,7 @@ const removeFolders = (ids: string[], all: Folder[], after?: () => void): void =
  * with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the inconsistency").
  * A line about one folder (opening it, naming it, moving it, working from it) is left out for several here.
  */
-export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void): RowItem[] {
+export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void, onAdd?: () => void): RowItem[] {
   const folder = these[0]
   const alone = these.length === 1
   const n = num(these.length)
@@ -317,13 +317,9 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       // Into another folder, found in the one folder picker (folder-picker.tsx), as things are kept in one.
       alone && { label: 'Move to…', run: () => askFolderFor(folder) },
       alone && folder.parent ? { label: 'Move to the top of Writing', run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of Writing`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
-      // A blank page made in it and opened, as “New” does on the folder's own page (home.tsx makeNew): asked for from
-      // the folder's menu, there was no way (the owner, 14 Dec: "so i cant create a new page from here?").
-      alone && { label: 'New page inside', run: () => void haligtree.newArticle().then(async (id) => {
-        await folders.file([{ type: 'article', id }], folder.id)
-        chime('promote')
-        window.api.openInHome('article', id)
-      }) },
+      // The folder's own “+” (addPageIn), from its menu too: a blank page made in it and opened there. The “+” shows
+      // only under the pointer (the owner, 14 Dec: "so i cant create a new page from here?").
+      alone && onAdd && { label: 'New page inside', run: onAdd },
       alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
       alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
@@ -460,7 +456,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     chime('tap')
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
-  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(acts ?? [folder], all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open', after))
+  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(acts ?? [folder], all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open', after, onAdd))
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
