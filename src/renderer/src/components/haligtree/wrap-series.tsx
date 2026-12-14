@@ -847,7 +847,10 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
   return (
     // Hung from the top of its column, level with the page's figure beside it, not floated to the middle: centred, a
     // week's one row sat low on the right with the page's top half bare (the owner, 13 Dec).
-    <div data-series-calendar>
+    // Its own width decides how a day's count is said: "10 kept" in the square while seven squares have room for it,
+    // the figure alone with one key line under the grid once they do not ("10 kept" ran out of its square, cut, at
+    // 620 wide: the 14 Dec run).
+    <div data-series-calendar className="@container">
       <div className="grid grid-cols-7">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="pb-[0.5em] pl-[0.4em]" style={caps('0.66em', { color: 'var(--wp-quiet)' })}>{one}</span>)}
       </div>
@@ -865,11 +868,12 @@ export function TornCalendar({ from, to, period, written, lines, at, perDay = {}
               <span className="absolute top-[0.25em] left-[0.4em] tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '0.95em', lineHeight: 1.1, color: on ? cloth : 'var(--wp-quiet)', opacity: on ? 1 : 0.6 }}>{dayjs(day).date()}</span>
               {/* What the figure counts, said in it (the owner, 4 Dec, of a bare "4" in a corner: "not really clear"): the
                   things kept that day, on every day written, a picture's day too. */}
-              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)} kept</span>}
+              {on && n > 0 && <span data-day-kept className="absolute right-[0.45em] bottom-[0.3em] whitespace-nowrap tabular-nums" style={{ ...caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' }) }} title={`${num(n)} kept`}>{barCount(n)}<span className="@max-[28em]:hidden"> kept</span></span>}
             </motion.span>
           )
         })}
       </div>
+      {cells.some((day) => day && written.has(day) && (perDay[day] ?? 0) > 0) && <p data-series-calendar-key className="m-0 mt-[0.6em] hidden @max-[28em]:block" style={caps('0.66em', { color: 'var(--wp-quiet)', letterSpacing: '0.02em' })}>The small figure in a day: things kept that day</p>}
       {said.length > 0 && <div className="mt-[1em] space-y-[0.5em]">
         {said.map(([day, line]) => (
           <p key={day} className="m-0 flex items-baseline gap-[0.6em]">
