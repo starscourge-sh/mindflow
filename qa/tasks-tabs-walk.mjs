@@ -29,8 +29,9 @@ try {
   const bar = () => h.evaluate(() => {
     const box = (sel) => { const r = document.querySelector(`[data-page] header ${sel}`)?.getBoundingClientRect(); return r && r.width ? Math.round(r.left) : null }
     const said = document.querySelector('[data-page] header')?.textContent?.match(/(\d+) to go/)?.[1]
-    // Tasks only: subtasks start open under their task (b243ea570) and are not counted in "N to go".
-    const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside') && !r.hasAttribute('data-subtask-of')).length
+    // A full subtask drawn under its task is a task to go and counts (item 113: folding never changes a number); a row
+    // drawn there that is not this tab's own (light, done, on another list: data-guest) does not, nor one on hold.
+    const rows = [...document.querySelectorAll('[data-task-row]')].filter((r) => !r.hasAttribute('data-set-aside') && !r.hasAttribute('data-guest') && !r.hasAttribute('data-done-today')).length
     const held = document.querySelector('[data-on-hold]')
     const last = [...document.querySelectorAll('[data-task-row], [data-on-hold]')].at(-1)
     return { display: box('[data-display]'), search: box('input'), said: said ? Number(said) : null, rows, heldOpen: held?.getAttribute('aria-expanded'), heldLast: !!held && last === held }

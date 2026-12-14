@@ -2727,6 +2727,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-set-aside={task.heldAt ? '' : undefined}
                         data-done-today={task.status === 'done' ? '' : undefined}
                         data-subtask-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
+                        // Drawn under its task but not this list's own (light, done, on another list): left out of "N to go".
+                        data-guest={guests.has(task.id) || undefined}
                         data-twig-id={parents.has(task.id) || stepRow === task.id ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                         className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED_ROW : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay && !nested.has(task.id) ? 'mf-tick-leave' : ''}`}
