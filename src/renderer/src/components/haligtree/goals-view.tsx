@@ -375,7 +375,7 @@ export function GoalAsker(): React.JSX.Element | null {
               <Switch data-goal-someday aria-label="No day: someday" className="justify-self-end" checked={dateless} onCheckedChange={(next) => (chime(next ? 'on' : 'off'), setDateless(next))} />
             </PanelRow>
             <Grows>
-              {dateless && <p data-someday-said className="px-2 pt-0.5 pb-1.5 text-control text-foreground">No countdown and no rush: it waits under “Someday” in Goals, and you log a step whenever you take one.</p>}
+              {dateless && <p data-someday-said className="px-2 pt-0.5 pb-1.5 text-control text-foreground">No countdown: it waits under “Someday”, and you log steps as you take them.</p>}
             </Grows>
           </div>
         </Island>
@@ -849,13 +849,13 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
             <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         ) : show === 'open' ? (
-          <Empty title="No goals yet" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
-            A goal is a day you are working toward. It stays in front of you, in the menu bar and at the top of Home, counts the days down, and keeps a log of the road there.
-            Or pick “No day: someday” for the life list: Visit Hobbiton, Take my parents to Victoria Falls. No countdown, just there until you go.
+          // Goals there are, but none counting down (someday, ended or on ice): never "No goals yet", which was untrue.
+          <Empty title="Nothing counting down" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
+            A goal is a day you are working toward: it counts down at the top of Home and keeps a log of the road there.
           </Empty>
         ) : show === 'someday' ? (
           <Empty title="Nothing on your someday list" action={<Button variant="secondary" size="sm" onClick={() => void startGoal(go)}><Plus className="size-3.5" /> New goal</Button>}>
-            Your life list: places to go, things to do one day, with no date on them. Make a goal and pick “No day: someday”. Log a step whenever you take one; when it draws near, give it a day and it counts down.
+            Places to go and things to do one day, with no date on them: make a goal and turn on “Someday”.
           </Empty>
         ) : show === 'iced' ? (
           <Empty title="No goals on ice">

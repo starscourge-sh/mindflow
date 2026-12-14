@@ -424,7 +424,7 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
         <h2 className="flex-1 font-heading text-title font-semibold tracking-[-0.018em]">Write everything you remember about #{tag}</h2>
         <span role="img" className={`text-lg font-medium tabular-nums ${left < 30000 ? 'text-[var(--tt-color-text-orange)]' : 'text-foreground'}`} aria-label="Time left">{clock(left)}</span>
       </div>
-      <p className="text-sm text-muted-foreground">Without looking. Anything at all: names, numbers, half a sentence. When the time is up, or you are done, it shows what you left out.</p>
+      <p className="text-sm text-muted-foreground">Without looking: names, numbers, half a sentence, anything. When time is up or you are done, it shows what you left out.</p>
       <Textarea ref={box} value={text} onChange={(event) => setText(event.target.value)} placeholder="Start anywhere…"
         onKeyDown={(event) => {
           if (event.key === 'Enter' && event.metaKey) (event.preventDefault(), finish())

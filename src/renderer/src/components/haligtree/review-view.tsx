@@ -921,7 +921,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             <GlossLine id={card.id} latest={!!behindOf(card)} quiet className="-mt-3" />
             {hintsTaken > 0 && (
               <p data-hints-taken={hintsTaken} className="-mb-1 text-body font-medium text-foreground">
-                {hintsTaken === 1 ? 'You took a hint, so it comes back sooner.' : 'You took two hints, so it comes back sooner still.'} The times under the grades already count it.
+                {hintsTaken === 1 ? 'A hint taken: it comes back sooner, as the times below already say.' : 'Two hints taken: it comes back sooner still, as the times below already say.'}
               </p>
             )}
             {/* The key shows where there is room for it; in a narrow panel the time comes first. Under a long answer

@@ -85,7 +85,7 @@ export function CardFormFoot({ deck, onDeck, tags, onTags, both, onBoth, status,
         <input data-card-form-tags value={tags} onChange={(event) => onTags(event.target.value)} placeholder="More tags" aria-label="More tags"
           className={`${INPUT_FRAME} h-8 w-32 text-control text-foreground placeholder:text-muted-foreground max-sm:h-9`} />
         {onBoth && (
-          <Tip label="A second card asks the answer first: for when you meet the answer first, like a word you hear">
+          <Tip label="A second card, asked from the answer: for a word you hear before you read it">
             <label data-new-both-row className="flex h-8 cursor-pointer items-center gap-1.5 px-1 text-control">
               <Switch size="sm" data-new-both checked={!!both} onCheckedChange={onBoth} className="cursor-pointer" /><span className="text-muted-foreground">Both ways</span>
             </label>
