@@ -146,6 +146,14 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 
 Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
 
+## 14 Dec, evening (the owner's words, and what the frames showed)
+- [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
+- [x] "subject : / date :" head: "this is ugly, remove it" (#5812): the Subject and date look removed (14 Dec).
+- [ ] "i like how graceful setting down a sticker is. but why is dragging and dropping other elements e.g an image right next to a paragraph the opposite of that. its just a abprut glitchy drop" (#5811): a glide written, its test step being run.
+- [ ] Focus pill over the tab row (#5809): the row leaves a gap under the pill; its test step still failing on the test's window places.
+- [ ] Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec).
+- [ ] Day page showed an ended session as running and missed the new one: not reproduced by a second session started from a task's page (focus-overrun step passes); how the owner started it is still unknown.
+
 ## 13 Dec (the owner's words)
 
 - Digest: "wtf" (grey slab beside the stamp, contents cut off at the right), handwriting "on every line at the same time", "remove the starry animated react bits background", the hours chart "ive never quite understand this graph", "show a label from now on" on each background, music "should tapper in and out longer". **done** 13 Dec (805983807 and after; digests probe in batch 8)
