@@ -222,9 +222,9 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.locator('button[aria-label="Black and white"]').first().click(); await wait(500)
     const grey = await h.evaluate((ED) => { const pic = document.querySelector(`${ED} > img[data-mono]`); return pic ? getComputedStyle(pic).filter : 'not marked black and white' }, ED)
     check('a picture turned black and white is drawn grey, with the sepia palette on too', /grayscale\(1\)/.test(grey) && /sepia/.test(grey), grey)
-    // Back to colour, from the picture's own bar, opened again as a person would (it closes once used).
-    await h.locator(`${ED} > img`).first().click(); await wait(400)
-    await h.locator('button[aria-label="Black and white"]').first().click(); await wait(400)
+    // ⌘Z gives its colours back.
+    await h.keyboard.press('Meta+z'); await wait(400)
+    check('⌘Z gives the picture its colours back', await h.evaluate((ED) => !document.querySelector(`${ED} > img[data-mono]`), ED))
     await h.locator(ED).getByText('The last line of the note.').click(); await wait(300)
     await lookMenu('Scrapbook look'); await look('scrapbook look')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
@@ -356,7 +356,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await lookMenu('Margin'); await command('Turn line numbers off'); await look('all off')
     console.log(`NOTE  time: the walk took ${Math.round((Date.now() - started) / 1000)}s`)
   } catch (error) {
-    check('the walk ran to its end', false, error.message.split('\n')[0])
+    check('the walk ran to its end', false, error.message.split('\n').slice(0, 3).join(' | '))
     await c.size(...size).catch(() => {})
   }
 }
