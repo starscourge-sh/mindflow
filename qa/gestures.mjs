@@ -24,8 +24,14 @@ await h.reload(); await h.waitForTimeout(1800)
 
 // What a surface's window shows, read the same way everywhere.
 const ROW_ANY = '[data-row][data-id], [data-pick], [data-drag-open]'
-const readAt = (w, root, ROW = ROW_ANY) => w.evaluate(([root, ROW]) => {
-  const scope = document.querySelector(root) ?? document.body
+// Read only inside its page: with the page missing it read the whole window, the sidebar's first page as a "row" of
+// Tasks, and every step after went wrong without saying why (14 Dec, the owner's book). A page not on show is one plain
+// FAIL that names what is on show instead, and nothing to read.
+const unread = new Set()
+const readAt = async (w, root, ROW = ROW_ANY) => {
+  const got = await w.evaluate(([root, ROW]) => {
+  const scope = document.querySelector(root)
+  if (!scope) return { missing: [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(', ') || 'no page' }
   const rows = [...scope.querySelectorAll(ROW)].filter((one) => one.getBoundingClientRect().height > 0)
   return {
     rows: [...new Set(rows.map((one) => one.dataset.id ?? one.dataset.pick ?? one.dataset.dragOpen))].filter(Boolean),
@@ -34,7 +40,12 @@ const readAt = (w, root, ROW = ROW_ANY) => w.evaluate(([root, ROW]) => {
     toast: [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | '),
     focus: document.activeElement?.closest?.('[contenteditable=true]') ? 'editor' : document.activeElement?.tagName ?? ''
   }
-}, [root, ROW])
+  }, [root, ROW])
+  if (got.missing === undefined) return (unread.delete(root), got)
+  // Said once a page, not on every read of a wait loop.
+  if (!unread.has(root)) (unread.add(root), console.log(`FAIL  ${root} is not on show to read; on show instead: ${got.missing}`))
+  return { rows: [], picked: 0, selected: 0, toast: '', focus: '', missing: got.missing }
+}
 const rowAt = (w, root, key) => w.locator(`${root} [data-row][data-id="${key}"], ${root} [data-pick="${key}"], ${root} [data-drag-open="${key}"]`).first()
 const menu = (w) => w.evaluate(() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((one) => one.textContent.trim()))
 const bodyHas = (w, re) => w.evaluate((src) => new RegExp(src).test(document.body.innerText), re.source)
@@ -97,7 +108,8 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   // Watched frame by frame: the first frame the row is gone, was the notice already up?
   await w.evaluate(([root, first]) => {
     const watch = (window.__binWatch = { left: false, said: false })
-    const scope = document.querySelector(root) ?? document.body
+    const scope = document.querySelector(root)
+    if (!scope) return
     const step = () => {
       const row = scope.querySelector(`[data-row][data-id="${first}"], [data-pick="${first}"], [data-drag-open="${first}"]`)
       if (!row || !row.getBoundingClientRect().height) {
@@ -138,7 +150,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   // Emptied into the Bin is not dealt with: no Inbox zero, a line that says where they went.
   if (emptied && !s.rows.length) {
     await w.waitForTimeout(600)
-    const seen = await w.evaluate((root) => ({ zero: !!document.querySelector('[data-inbox-zero]') || /Everything you caught has a place/.test(document.body.innerText), said: /The last ones are in the Bin/.test(document.body.innerText), page: (document.querySelector(root) ?? document.body).innerText.replace(/\s+/g, ' ').slice(0, 300) }), root)
+    const seen = await w.evaluate((root) => ({ zero: !!document.querySelector('[data-inbox-zero]') || /Everything you caught has a place/.test(document.body.innerText), said: /The last ones are in the Bin/.test(document.body.innerText), page: (document.querySelector(root)?.innerText ?? `(${root} not on show)`).replace(/\s+/g, ' ').slice(0, 300) }), root)
     check(`${name}: emptied into the Bin, no “Inbox zero”, it says they are in the Bin`, !seen.zero && seen.said, seen.zero || !seen.said ? JSON.stringify(seen) : '')
     // Said once: while the notice offers "Open the Bin" and Undo, the emptied page's own pair waits (13 Dec gate: the two
     // pairs one above the other), and shows once the notice has gone.
@@ -244,7 +256,21 @@ try {
   const leftHome = await leaving
   if (!digestOut) console.log(`SKIP  The digest in the sidebar's corner is never drawn over the foot row as it goes and comes back  (no digest out today, Home holds no ticket: ${JSON.stringify({ goingHome, leftHome })})`)
   else check('The digest in the sidebar\'s corner is never drawn over the foot row as it goes and comes back', goingHome.card + leftHome.card > 0 && !goingHome.over && !leftHome.over, JSON.stringify({ goingHome, leftHome }))
-  for (const [name, id] of MAIN) await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
+  for (const [name, id] of MAIN) {
+    // An everyday user, a goal open beside the Goals list, clicks Tasks in the sidebar: Tasks comes. On the owner's book
+    // (their Tasks tab pinned) a move to Tasks from an open goal once left the goal on show (14 Dec, "Full electric package").
+    if (id === 'today') {
+      await h.locator(`${page('goals')} [data-row][data-id], ${page('goals')} [data-pick]`).first().click({ position: { x: 30, y: 10 }, timeout: 3000 }).catch(() => {})
+      await h.waitForTimeout(600)
+      const goalOpen = await h.evaluate(() => !!document.querySelector('[data-page="goals"]'))
+      await h.locator('[data-side-row][aria-label="Tasks"]').first().click({ timeout: 3000 }).catch(() => {})
+      const came = await h.waitForSelector('[data-page="today"]', { timeout: 4000 }).then(() => true, () => false)
+      const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(', '))
+      check('Tasks: from a goal open on the Goals page, Tasks in the sidebar opens Tasks', goalOpen && came, `goal open: ${goalOpen}; on show: ${shown}`)
+      await h.waitForTimeout(400)
+    }
+    await surface(name, h, page(id), () => main(id), { click: id !== 'home' && id !== 'articles', emptied: id === 'inbox' || id === 'all' })
+  }
   // The same in the dark look and a small window, as a person on a laptop has it: one gem to the Bin, its notice at
   // the foot under the page's words, never on the tab bar.
   await c.size(980, 700); await c.look('dark')
@@ -262,8 +288,9 @@ try {
   await c.look('light'); await c.size(1300, 900)
   // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
   await main('today')
-  const wallSpent = await h.evaluate(() => [...document.querySelectorAll('[data-page="today"] [data-task-spent]')].map((one) => one.textContent.trim()).filter((text) => / of 10 min$/.test(text)))
-  check('Tasks: a repeating task\'s time is said in all, not against one day\'s length', !wallSpent.length, wallSpent.join(' / '))
+  // Read on Tasks itself: with Tasks not on show the check found no times and passed on nothing.
+  const wallSpent = await h.evaluate(() => document.querySelector('[data-page="today"]') && [...document.querySelectorAll('[data-page="today"] [data-task-spent]')].map((one) => one.textContent.trim()).filter((text) => / of 10 min$/.test(text)))
+  check('Tasks: a repeating task\'s time is said in all, not against one day\'s length', !!wallSpent && !wallSpent.length, wallSpent ? wallSpent.join(' / ') : 'Tasks not on show')
 
   // An everyday user opens an archived note beside the Archive and points at another row: its name stays readable, never
   // squeezed to a few letters by a "Bring back" the open one's head already has (13 Dec: "Floren… [Bring back]").

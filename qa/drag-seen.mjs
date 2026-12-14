@@ -173,8 +173,9 @@ export async function carryWalk(h, go, check) {
     await h.waitForTimeout(400)
     const fav = await h.evaluate(() => {
       const well = [...document.querySelectorAll('[data-side-drop="pinned"] [data-drop-well]')].find((one) => one.getBoundingClientRect().height >= 24)
-      const side = document.querySelector('[data-side-drop="pinned"]')?.closest('nav') ?? document.body
-      const names = [...side.querySelectorAll('*')].filter((one) => one.children.length === 0 && /^Favorites\s*$/.test(one.textContent ?? '') && one.getBoundingClientRect().height > 0).length
+      // Counted in the sidebar only: a sidebar not found counts nothing, never the whole window.
+      const side = document.querySelector('[data-side-drop="pinned"]')?.closest('nav')
+      const names = [...(side?.querySelectorAll('*') ?? [])].filter((one) => one.children.length === 0 && /^Favorites\s*$/.test(one.textContent ?? '') && one.getBoundingClientRect().height > 0).length
       const b = well?.getBoundingClientRect()
       return { well: well?.textContent ?? null, box: b ? { x: b.left + 40, y: b.top + b.height / 2, h: Math.round(b.height) } : null, names, bare: /Drop here to add/.test(document.body.innerText) }
     })

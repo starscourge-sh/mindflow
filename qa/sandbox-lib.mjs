@@ -165,7 +165,20 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   await size(width, height)
   const send = (type, id, heading) => electron.evaluate(({ BrowserWindow }, [type, id, heading]) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=home'))?.webContents.send('home:open', type, id, heading), [type, id, heading])
   // A view, and where in it: go('review', ':today') studies at once (Review itself opens on the decks).
-  const go = async (id, heading) => { await send('view', id, heading); await h.waitForTimeout(900) }
+  // The page has to come: on the owner's book (a Tasks tab pinned) go('today') once stayed on an open goal, and every
+  // step after read the wrong page (14 Dec). A page that never comes is one plain FAIL that names what is on show
+  // instead. The passes (tidy, decide) lay themselves over the page and are not pages of their own.
+  const go = async (id, heading) => {
+    await send('view', id, heading)
+    const want = ({ all: 'inbox', tomorrow: 'upcoming', week: 'upcoming' })[id] ?? id
+    const came = id === 'tidy' || id === 'decide' || await h.waitForSelector(`[data-page="${want}"]`, { timeout: 5000 }).then(() => true, () => false)
+    if (!came) {
+      const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ') || 'no page').catch(() => 'no window')
+      console.log(`FAIL  go('${id}'): the ${want} page never came; on show instead: ${shown}`)
+    }
+    await h.waitForTimeout(900)
+    return came
+  }
   // A look switched as a person switches it, in place: no reload, which no person does, and whose blank window was the
   // "whole window goes black for a frame" every run's frames caught (13 Dec sheets). A journey that wants each look
   // on a fresh page goes away and back to it, as a person would (books, anki-apkg).
