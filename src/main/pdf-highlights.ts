@@ -115,11 +115,17 @@ export function registerPdfHighlights(): void {
   db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
   // An EPUB's place, exactly: the CFI of the first words on screen (its `page` is the book's counted page, for progress).
   if (!(db.prepare('pragma table_info(pdf_reading)').all() as { name: string }[]).some((one) => one.name === 'cfi')) db.exec('alter table pdf_reading add column cfi text')
+  // The furthest page read, kept here and never lowered by reading: "You read on to p. 3, past your ribbon" offers it.
+  // Kept by the reader instead, it fell to the page you stopped on after reading a page or two round the ribbon and
+  // leaving (the owner, 14 Dec: p. 40 became p. 37), however the reader guarded it. Your place (`page`) is where you stopped.
+  if (!(db.prepare('pragma table_info(pdf_reading)').all() as { name: string }[]).some((one) => one.name === 'furthest')) db.exec('alter table pdf_reading add column furthest integer')
   ipcMain.handle('haligtree:pdf:place', (_event, src: unknown) =>
-    db.prepare('select page, pages, read_at as readAt, cfi from pdf_reading where src = ?').get(String(src)) ?? null)
+    db.prepare('select page, pages, read_at as readAt, cfi, max(page, coalesce(furthest, page)) as furthest from pdf_reading where src = ?').get(String(src)) ?? null)
   ipcMain.handle('haligtree:pdf:read', (_event, src: unknown, page: unknown, pages: unknown, cfi: unknown) => {
     if (typeof src !== 'string' || !Number.isInteger(page) || !Number.isInteger(pages) || (page as number) < 1) return false
-    db.prepare('insert or replace into pdf_reading (src, page, pages, read_at, cfi) values (?, ?, ?, ?, ?)').run(src, Math.min(page as number, pages as number), pages as number, new Date().toISOString(), typeof cfi === 'string' && cfi ? cfi : null)
+    const at = Math.min(page as number, pages as number)
+    db.prepare('insert into pdf_reading (src, page, pages, read_at, cfi, furthest) values (?, ?, ?, ?, ?, ?) on conflict (src) do update set page = excluded.page, pages = excluded.pages, read_at = excluded.read_at, cfi = excluded.cfi, furthest = max(excluded.page, coalesce(furthest, page))')
+      .run(src, at, pages as number, new Date().toISOString(), typeof cfi === 'string' && cfi ? cfi : null, at)
     // The furthest page each day, for your pace (pace.ts).
     db.prepare('insert into pdf_days (src, day, furthest) values (?, ?, ?) on conflict (src, day) do update set furthest = max(furthest, excluded.furthest)').run(src, localDay(), Math.min(page as number, pages as number))
     // The Books page reads its shelf again (once a second at most, reading-shelf.ts): its "Last read" and "Continue at

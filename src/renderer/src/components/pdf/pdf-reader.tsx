@@ -213,6 +213,9 @@ export function PdfReader({ at, onPlace, ...rest }: { src: string; name: string;
   return isEpub(rest.src) ? <EpubReader src={rest.src} name={rest.name} at={at} page={rest.page} onPlace={onPlace} /> : <PdfFileReader {...rest} />
 }
 
+/** Where a PDF was left (main's pdf:place): the page you stopped on, and the furthest page you read, never lowered by reading. */
+type Place = { page: number; furthest: number }
+
 function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: string; page?: number; onPage?: (page: number) => void }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   /** The pages last moved by a hand (two fingers, a wheel, the scroll bar, a key), not by opening, a restore, a jump or a zoom. */
@@ -897,10 +900,6 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   const placed = useRef(false)
   /** Opened at the ribbon: the page kept as you read stays as it was until a hand moves the pages. */
   const holdPlace = useRef(false)
-  /** Opened at the ribbon with a page read on to beyond it: that page is the furthest you reached, kept until you read
-   *  past it. A few pages read by hand round the ribbon kept the page you stopped on instead, so "You read on to p. 40"
-   *  said p. 37 two minutes later (the owner, 14 Dec). */
-  const beyond = useRef(0)
   const go = (to: number): void => {
     if (!doc) return
     const n = Math.min(Math.max(1, Math.round(to)), doc.numPages)
@@ -923,16 +922,15 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       // kept. Taken as one, reading into p. 2 round a ribbon on p. 1 kept p. 2 over the p. 3 you had read on to, and
       // "You read on to p. 3" said p. 2 next time (round 2, 14 Dec).
       if (placed.current && start === told.current) return
-      // Opened at its ribbon's page (Continue reading, the library): the page read on to beyond it is offered as from a
-      // plain open, and kept until you read on by hand. Held until the ribbon is read, so the landing never overwrites it.
+      // Opened at its ribbon's page (Continue reading, the library): the furthest page read beyond it is offered as from
+      // a plain open. The page kept is held until the ribbon is read, so the landing never overwrites it.
       holdPlace.current = true
-      beyond.current = 0
       if (start !== told.current) go(start)
       placed.current = true
       const total = doc.numPages
-      void Promise.all([call<{ page: number } | null>("pdf:place", src), readRibbon(src)]).then(([place, laid]) => {
+      void Promise.all([call<Place | null>("pdf:place", src), readRibbon(src)]).then(([place, laid]) => {
         // Opened is opened: the time stamped at once ("Last opened" in Files and the library), the page kept as it was.
-        if (laid?.page === start) return void (call("pdf:read", src, place?.page ?? start, total), place && place.page > start && ((beyond.current = place.page), setReadOn(place.page)))
+        if (laid?.page === start) return void (call("pdf:read", src, place?.page ?? start, total), place && place.furthest > start && setReadOn(place.furthest))
         // Not the ribbon's page: the page opened at is kept, as before.
         if (holdPlace.current) (holdPlace.current = false), void call("pdf:read", src, start, total)
       })
@@ -940,12 +938,12 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     }
     // Opened with no page of its own: at the ribbon, when one is laid; else where you last left it. The page kept as you
     // read, further on than the ribbon, is offered in one line, and kept as it was until you read on by hand.
-    beyond.current = 0
-    void Promise.all([call<{ page: number } | null>("pdf:place", src), readRibbon(src)]).then(([place, laid]) => {
+    void Promise.all([call<Place | null>("pdf:place", src), readRibbon(src)]).then(([place, laid]) => {
       if (laid?.page) {
         holdPlace.current = true
         go(laid.page)
-        if (place && place.page > laid.page) (beyond.current = place.page), setReadOn(place.page)
+        // The furthest page you read (kept in main, never lowered by reading), not the page you stopped on.
+        if (place && place.furthest > laid.page) setReadOn(place.furthest)
       } else if (place && place.page > 1) go(place.page)
       placed.current = true
       // Opened is opened: the time stamped at once, the page kept as it was. A book never read before stayed "Not yet"
@@ -959,8 +957,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     touch("pdf", pdfFocus(src, name))
     void call("home:opened", "pdf", pdfFocus(src, name))
   }, [src, name])
-  // The page you are on, kept as you read: the next time it opens there. Opened at the ribbon, the page you had read on
-  // to is kept until you read on by hand, so the line offering it is still true next time.
+  // The page you are on, kept as you read: the next time it opens there. Opened at the ribbon, the page kept is left as
+  // it was until you read on by hand. The furthest page read is main's to keep (pdf-highlights.ts), never lowered here.
   useEffect(() => {
     // Not before the opening has gone to its place: the first page drawn is no reading, and kept it would overwrite it.
     if (!doc || !placed.current || (holdPlace.current && !byHandScroll.current)) return
@@ -970,9 +968,6 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     const box = scroller.current
     if (!box?.isConnected || box.clientHeight < 50 || (!byHandScroll.current && jumped.current !== page)) return
     holdPlace.current = false
-    // Short of the page you had read on to: that page stays kept, and so does the line offering it.
-    if (page < beyond.current) return
-    beyond.current = 0
     void call("pdf:read", src, page, doc.numPages)
   }, [doc, src, page])
 
