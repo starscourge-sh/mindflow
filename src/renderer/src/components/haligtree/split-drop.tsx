@@ -814,6 +814,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!(event.buttons & 1)) return reset()
       if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < START) return
       down.travelled = true
+      // Every move places the card, whoever has the carry. Handed back to the list (`hide`, below), the card fades out over
+      // a tenth of a second; left where the last move put it, it sat a whole move behind the hand for those frames, wordless,
+      // while the list's own card came up on the hand (round 6, 14 Dec: a page taken off quickly from beside the Bin up the
+      // sidebar's Writing tree, 45px behind at the move it left the Bin's reach).
+      const onHand = (): void => aimCard(event.clientX - grab.x, event.clientY - grab.y, event.clientX, event.clientY)
+      if (!active) onHand()
       if (down.source.column) {
         // A list's own drag first: the places only while the pointer is at the page's edge.
         const box = area()
@@ -877,7 +883,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const back = !elsewhere && !overSide && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         // Carried by nothing else (`solo`): back over the list, only the places go; the card stays in the hand, and the
         // split's cards are asked for again at the next edge.
-        if (active && back && !down.source.solo) return hide()
+        if (active && back && !down.source.solo) return (hide(), onHand())
         if (active && back && (shown.length || over)) {
           down.cardsAsked = false
           shown = []
