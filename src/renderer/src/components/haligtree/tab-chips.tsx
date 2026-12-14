@@ -232,17 +232,27 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     </div>
   )
   return (
-    <span ref={mark} className="contents">
+    <span ref={mark} data-float-owner={id} className="contents">
       {at && !at.gone && inline && (slot ? createPortal(top, slot) : top)}
       {at && !at.gone && !inline && layer && onShow && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }
 
-/** The room the lists keep at their foot while any switch floats there (main.css, data-float-room). */
+/**
+ * The room the lists keep at their foot while a switch floats there (main.css, data-float-room): marked on the pane the
+ * switch belongs to, never on the window. A switch floats in a layer of its own, so it is found by its mark on its page
+ * (`data-float-owner`). Marked on the window, a tab kept behind another (the Journal behind Books) faded the foot of
+ * every page and left an empty band under it: the last row of covers was cut off (the owner, 14 Dec).
+ */
 function keepRoom(): void {
-  if (document.querySelector('[data-float-switch]')) document.documentElement.setAttribute('data-float-room', '')
-  else document.documentElement.removeAttribute('data-float-room')
+  const rooms = new Set<Element>()
+  for (const one of document.querySelectorAll<HTMLElement>('[data-float-switch]')) {
+    const owner = document.querySelector(`[data-float-owner="${CSS.escape(one.dataset.floatSwitch ?? '')}"]`)
+    rooms.add(owner?.closest('[data-pane]') ?? document.documentElement)
+  }
+  for (const one of document.querySelectorAll('[data-float-room]')) if (!rooms.has(one)) one.removeAttribute('data-float-room')
+  for (const one of rooms) one.setAttribute('data-float-room', '')
 }
 
 

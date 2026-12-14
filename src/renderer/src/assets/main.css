@@ -2233,7 +2233,7 @@ html[data-card-focus] [data-cursor] {
    foot fades out and is clear under the switch, so a line never runs sharp beneath it (3 Dec pass: a task's words ran
    under "Day Week Month Year" at the top of the Day). At the end of the page, no fade, and the foot's room
    ([data-new-room]) keeps the last row clear of it. */
-:root[data-float-room] [data-page-scroll] {
+[data-float-room] [data-page-scroll] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.55));
   animation: mf-fade-float steps(1, jump-end) both;
   animation-timeline: scroll(self);
@@ -2241,7 +2241,7 @@ html[data-card-focus] [data-cursor] {
 @keyframes mf-fade-float { from { --mf-fade-end: 8rem; } to { --mf-fade-end: 0px; } }
 /* Writing on the day's page, the switch has faded with everything else, so there is nothing for the foot to clear: the
    page is never masked then, and the words reach the writer's line and pass under its own blur (qa/foot-blur.mjs). */
-:root[data-float-room][data-day-writing] [data-page-scroll] { mask-image: none; animation: none; }
+:root[data-day-writing] [data-float-room] [data-page-scroll] { mask-image: none; animation: none; }
 
 /* Typed: each word of a hint sentence arrives in turn, from a soft blur. */
 .mf-typed {
@@ -5312,12 +5312,12 @@ aside[data-side-on='window'][data-book-tint] {
 
 /* A page with a floating switch (tab-chips.tsx FloatingSwitch): its list keeps room under the last row for the switch,
    with or without "New", so nothing ends under it. */
-:root[data-float-room] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 5.5rem; pointer-events: none; }
+[data-float-room] [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 5.5rem; pointer-events: none; }
 /* An open task beside its list (tasks-view.tsx, [data-open]): its words and subtasks, and its details, end clear of the
    floating switch and "New" (the owner, 6 Dec: the tabs sat over "Add a subtask"). Its words' column ends on its subtasks
    rather than scrolling to them, so it is given the room as padding, never a spacer met on a first scroll. */
-:root[data-float-room] [data-open] > [data-grow] { padding-bottom: 5rem; }
-:root[data-float-room] [data-open] > aside::after { content: ''; display: block; flex-shrink: 0; min-height: 3.5rem; pointer-events: none; }
+[data-float-room] [data-open] > [data-grow] { padding-bottom: 5rem; }
+[data-float-room] [data-open] > aside::after { content: ''; display: block; flex-shrink: 0; min-height: 3.5rem; pointer-events: none; }
 /* Settings searched (settings-view.tsx): the groups holding a setting found by its own name come first, the rest in
    the book's order after them; spaced by the column's gap, since the first in place may not be the first in order. */
 [data-settings-column][data-listing] { display: flex; flex-direction: column; row-gap: 1.5rem; }

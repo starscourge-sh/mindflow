@@ -22,7 +22,10 @@ const onPage = () => count('[data-reading-page]').then((n) => n > 0)
 
 try {
   await wait(1500)
-  // 1. In by ⌘K, as a person who does not know where the page lives: "Books", Enter.
+  // 1. In by ⌘K, as a person who does not know where the page lives: "Books", Enter, in a new tab (⌘T), the Journal
+  // kept behind it as a tab of its own.
+  await h.keyboard.press('Meta+t')
+  await wait(600)
   await h.keyboard.press('Meta+k')
   await wait(600)
   await h.keyboard.type('Books', { delay: 40 })
@@ -30,6 +33,11 @@ try {
   await h.keyboard.press('Enter')
   check('⌘K, "Books", Enter opens the Books page', await waitFor(onPage))
   // Covers only: its Home and Shelf tabs are gone (the owner, 14 Dec: "garbage, remove"), and no switch is left for one page.
+  // The Journal's Day, Week, Month, Year switch, in the tab behind, keeps no room at Books' foot: marked on the whole
+  // window, it faded Books' last row of covers out and left an empty band under it (the owner, 14 Dec: "why the cutoff
+  // at the bottom books?").
+  const foot = await h.evaluate(() => { const scroll = document.querySelector('[data-reading-page] [data-page-scroll]'); return scroll ? { mask: getComputedStyle(scroll).maskImage, room: !!scroll.closest('[data-float-room]') } : null })
+  check('Books, with the Journal in a tab behind, keeps its whole foot: no fade or room for a switch it does not have', !!foot && foot.mask === 'none' && !foot.room, JSON.stringify(foot))
   check('Books opens on its covers, with no Home or Shelf tab', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)) && (await count('[data-chips="reading"]')) === 0 && (await count('[data-reading-hero], [data-shelf-spine]')) === 0)
   // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
   const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
