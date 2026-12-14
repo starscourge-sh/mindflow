@@ -182,6 +182,13 @@ try {
   for (const look of ['dark', 'paper']) (await theme(look), await h.screenshot({ path: `${SHOT}/25-day-page-${look}.png` }))
   // The day's boxes under the writing share one left edge, with a real gap between each: the Sessions box stood an
   // edge further in than Weather and "On this day", its heading pressed under the Weather box (the owner, 13 Dec).
+  // And the banner, the writing's sheet and the rule over "Coming back to you" have that edge and width too: the writing
+  // and the rule stood 8px in from the banner and Weather on both sides (the owner, 14 Dec: "back to inconsistent content
+  // width").
+  const sheet = await h.evaluate(() => ['[data-day-title]', '[data-day-write]', '[data-day-sky]', '[data-day-back]']
+    .map((sel) => { const one = document.querySelector(sel); const box = sel === '[data-day-title]' ? one?.closest('.mf-over-host') : one; return box ? `${sel} ${Math.round(box.getBoundingClientRect().left)}-${Math.round(box.getBoundingClientRect().right)}` : null })
+    .filter(Boolean))
+  check('25: the banner, the writing, Weather and the rule over what comes back share one left and right edge', sheet.length >= 3 && new Set(sheet.map((one) => one.split(' ')[1])).size === 1, JSON.stringify(sheet))
   const boxes = await h.evaluate(() => ['[data-day-sky]', '[data-day-session]', '[data-dated-this-day] section > div:last-child']
     .map((sel) => { const one = document.querySelector(sel); const box = sel === '[data-day-session]' ? one?.parentElement : one; return box ? box.getBoundingClientRect() : null })
     .filter(Boolean).map((at) => ({ left: Math.round(at.left), top: Math.round(at.top), bottom: Math.round(at.bottom) })))
