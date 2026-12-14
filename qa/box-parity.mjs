@@ -224,6 +224,9 @@ try {
   await typed('')
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   await page.keyboard.type('#idea progress when claude is doing its work', { delay: 20 }); await page.keyboard.press('Escape').catch(() => {})
+  // With Vim on (the owner's setup), that Escape left insert for normal mode, where "/" searches: back in at the line's
+  // end with A, as a Vim user does.
+  if (await page.evaluate((sel) => document.querySelector(`${sel} [data-vim-mode="normal"], ${sel}[data-vim-mode="normal"]`) !== null, EDITOR)) await page.keyboard.press('Shift+A')
   // A new line as the owner made it: ⇧↵ keeps one paragraph (a line break inside it), ↵ starts another; both are tried.
   await page.keyboard.press(process.env.QA_QUOTE_ENTER ?? 'Shift+Enter'); await page.keyboard.type('/quote', { delay: 30 }); await page.waitForTimeout(500)
   await page.keyboard.press('Enter'); await page.waitForTimeout(500)
