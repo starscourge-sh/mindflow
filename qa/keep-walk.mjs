@@ -622,9 +622,10 @@ try {
       for (let i = 1; i <= 12; i++) { await h.mouse.move(held.x + 40 + ((top.x - held.x - 40) * i) / 12, held.y + held.height / 2 + ((top.y - held.y - held.height / 2) * i) / 12); await wait(40) }
       await wait(300)
       const card = await h.evaluate(() => document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '')
-      await h.mouse.up(); await wait(1500)
+      await h.mouse.up(); await wait(900)
+      const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
-      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to Writing' && after.status === 'promoted' && !after.folder && /Moved to Writing/.test(await said()), JSON.stringify({ card, ...after, said: await said() }))
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to Writing' && after.status === 'promoted' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
     }
   })
 

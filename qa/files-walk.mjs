@@ -209,7 +209,9 @@ try {
   if (by.picture) {
     await chip('Pictures')
     await wait(800)
-    const first = h.locator('[data-media-grid] [data-media][data-src]').first()
+    // The page's own list, not the "Recent pictures" row over it, which is no list to pick in.
+    const tiles = h.locator('[data-media-grid] [data-media][data-src]:not([data-files-recent-grid] *)')
+    const first = tiles.first()
     await first.click({ button: 'right' })
     await wait(400)
     const one = await menuRows()
@@ -219,7 +221,7 @@ try {
     // owner, 12 Dec: "why the inconsistency"), the lines that act on both in the same order, said with the count; only
     // the one picture's own lines (open it, copy it) are left out.
     {
-      const second = h.locator('[data-media-grid] [data-media][data-src]').nth(1)
+      const second = tiles.nth(1)
       for (const tile of [first, second]) await tile.click({ modifiers: ['Meta'] })
       await wait(400)
       await first.click({ button: 'right' })
