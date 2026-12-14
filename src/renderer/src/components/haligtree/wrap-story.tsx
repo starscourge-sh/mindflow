@@ -1598,12 +1598,14 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
   const to = of > 1 ? at / (of - 1) : 0
   return (
     <span aria-hidden data-wrap-thread={`${at + 1}/${of}`} data-wrap-clock={clock} data-wrap-clock-s={clock === 'running' ? seconds : undefined} className="relative mx-2 h-6 min-w-0 flex-1">
-      <svg viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible">
-        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="0.9" vectorEffect="non-scaling-stroke" opacity={0.35} />
+      {/* A drawn horizon, not a rule: its swell shows (under a point before, so it read as "a solid straight line", the
+          owner, 14 Dec), the way still to go dotted, the way come drawn whole over it. */}
+      <svg viewBox="0 0 200 8" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[8px] w-full -translate-y-1/2 overflow-visible">
+        <path d={HORIZON} fill="none" style={{ stroke: color }} strokeWidth="1" strokeLinecap="round" strokeDasharray="0.5 4" vectorEffect="non-scaling-stroke" opacity={0.5} />
       </svg>
-      <svg data-wrap-thread-done viewBox="0 0 200 6" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[6px] w-full overflow-visible"
+      <svg data-wrap-thread-done viewBox="0 0 200 8" preserveAspectRatio="none" className="absolute inset-x-0 top-1/2 h-[8px] w-full -translate-y-1/2 overflow-visible"
         style={{ clipPath: `inset(-4px calc(100% - 11px - ${to} * (100% - 22px)) -4px 0)`, transition: play ? 'clip-path 0.35s cubic-bezier(0.42, 0, 0.58, 1)' : 'none' }}>
-        <path d="M0 3 C 40 2.2, 90 3.8, 140 2.8 S 190 3.2, 200 3" fill="none" style={{ stroke: color }} strokeWidth="1.1" vectorEffect="non-scaling-stroke" opacity={0.9} />
+        <path d={HORIZON} fill="none" style={{ stroke: color }} strokeWidth="1.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.95} />
       </svg>
       {/* The way come so far is drawn in full ink up to the gull, so the gull reads as the head of the run's progress and
           never as a stray mark at the line's start (item 19, the owner, 7 Dec: "a small squiggle at the progress line's
@@ -1632,6 +1634,8 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
   )
 }
 
+/** The foot's horizon: a long low swell across the run, as a pen draws a line freehand (in an 8-high box). */
+const HORIZON = 'M0 4 C 25 1.5, 45 1.5, 70 4 S 115 6.5, 140 4 S 180 1.8, 200 3.6'
 /** A chapter's name on the foot's line, by the background its pages share (wrap-backdrop.tsx KIND_LOOK). */
 const CHAPTER_NAME: Record<string, string> = { ferro: 'Kept', iris: 'Read', silk: 'Days', waves: 'Time' }
 /** Where each chapter starts in the run: a page whose background begins a new chapter; pages of none stay in the one before. */

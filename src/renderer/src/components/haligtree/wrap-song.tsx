@@ -19,8 +19,8 @@ import { TYPE } from './wrap-look'
  * Drawn in the page's own inks (`--wp-ink`, `--wp-quiet`, set on the card), a soft fill when pointed at or reached by keys, never a ring (the app's own key ring on buttons is turned off here: `!outline-none`, the fill is the focus).
  */
 const PEEK = 4200
-/** The widest the pill opens; a longer name glides inside it. */
-const MOST = 280
+/** The widest the pill opens; a longer name glides inside it. At the window's top right it has the room: at 280 the Requiem's movements scrolled (the owner, 14 Dec: "could be wider"). */
+const MOST = 440
 
 /** The strike's drawing on (260 ms) and off; its opacity only follows once it is drawn back, so no dot is left at its start. */
 const strike = (on: boolean): string => (still() ? 'none' : `stroke-dashoffset 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 0ms linear ${on ? 260 : 0}ms`)
