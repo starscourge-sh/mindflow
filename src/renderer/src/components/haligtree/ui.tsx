@@ -3947,6 +3947,15 @@ export function PanelRow({ label, children, className, ...rest }: { label: React
   )
 }
 
+/** One action in a popover's island, among its PanelRows (the Journal's Day and Week ⋯): an icon, its name, a press. */
+export function PanelAction({ icon: Icon, label, onClick, ...rest }: { icon: React.ComponentType<{ className?: string }>; label: ReactNode; onClick: () => void } & Record<`data-${string}`, string | boolean>): React.JSX.Element {
+  return (
+    <button type="button" {...rest} onClick={onClick} className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-accent">
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" />{label}
+    </button>
+  )
+}
+
 /** One row of an island: a label on the left, its value or control on the right. */
 export function IslandRow({ label, note, children, className }: { label?: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }): React.JSX.Element {
   return (

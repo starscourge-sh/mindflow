@@ -28,7 +28,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, Typed, typing } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -306,9 +306,9 @@ function WeekShow({ monday, settings, atlas, onMono }: { monday: string; setting
   return (
     <>
       <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
-        <Tip label="What the week shows">
+        <Tip label="More for this week">
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon-sm" data-week-show aria-label="What the week shows" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
+            <Button variant="ghost" size="icon-sm" data-week-show aria-label="More for this week" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
           </PopoverTrigger>
         </Tip>
         <PopoverContent align="end" className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} data-week-show-menu onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
@@ -321,9 +321,7 @@ function WeekShow({ monday, settings, atlas, onMono }: { monday: string; setting
               ))}
             </Island>
             <Island compact title="This week">
-              <button type="button" data-week-digest onClick={digest} className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-accent">
-                <BookOpenText className="size-3.5 shrink-0 text-muted-foreground" />{WRAP_ROW.week}
-              </button>
+              <PanelAction data-week-digest icon={BookOpenText} label={WRAP_ROW.week} onClick={digest} />
             </Island>
           </div>
         </PopoverContent>

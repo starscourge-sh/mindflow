@@ -15,7 +15,7 @@ import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { useKept } from '@/lib/nav'
 import { useSameWords } from '@/lib/same-words'
-import { FoldItem, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly } from './ui'
+import { FoldItem, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
@@ -285,20 +285,19 @@ function DayMore({ day, reviewed, ahead, onTick }: { day: string; reviewed: bool
   const run = (act: () => void) => (): void => (setOpen(false), act())
   const link = (): void => copyLink(`day:${day}`, named(day))
   const name = (): void => void markDay(day)
-  const row = 'flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left transition-colors hover:bg-accent'
   return (
     <>
       <Popover open={open} onOpenChange={(next) => (next && chime('open'), setOpen(next))}>
-        <Tip label="This day: its link, its name, looked back">
+        <Tip label="More for this day">
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon-sm" data-day-more aria-label="This day" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
+            <Button variant="ghost" size="icon-sm" data-day-more aria-label="More for this day" className={open ? 'bg-accent text-foreground' : ''}><AliveIcon icon={DotsHorizontalIcon} size={16} /></Button>
           </PopoverTrigger>
         </Tip>
         <PopoverContent align="end" className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} data-day-more-menu onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
           <div className="mf-panel-names">
             <Island compact title="This day">
-              <button type="button" data-copy-day-link onClick={run(link)} className={row}><Link2 className="size-3.5 shrink-0 text-muted-foreground" />Copy link</button>
-              <button type="button" data-name-day onClick={run(name)} className={row}><FlagTriangleRight className="size-3.5 shrink-0 text-muted-foreground" />Name this day</button>
+              <PanelAction data-copy-day-link icon={Link2} label="Copy link" onClick={run(link)} />
+              <PanelAction data-name-day icon={FlagTriangleRight} label="Name this day" onClick={run(name)} />
               {/* A switch, as the Week's rows are: on once you have looked back over the day; greyed on a day still to come. */}
               <PanelRow label="Looked back" data-looked-back>
                 <Switch checked={reviewed} disabled={ahead} onCheckedChange={onTick} aria-label="Looked back" className="justify-self-end" />
