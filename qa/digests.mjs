@@ -137,6 +137,8 @@ const read = () => h.evaluate(() => {
   }
   const twice = [...text.matchAll(/\b([A-Z][a-z']+(?: [A-Z][a-z']+)+), \1\b/gi)].map((m) => m[0])
   const cut = [...document.querySelectorAll('[data-wrap-contents] li span')].filter((one) => getComputedStyle(one).textOverflow === 'ellipsis' && one.scrollWidth > one.clientWidth + 1).map((one) => one.textContent)
+    // Your own lines on a ruled page (What went well, Learned) whole, never cut mid-word with "…" (the owner, 14 Dec: "organi…").
+    .concat([...document.querySelectorAll('[data-wrap-ruled] li')].map((one) => one.textContent).filter((words) => /\w…/.test(words)))
   const minutes = (said) => { const m = /(?:(\d+) h)?\s*(?:(\d+) min)?/.exec(said ?? ''); return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : NaN }
   const receipt = [...document.querySelectorAll('[data-series-receipt]')].find((one) => /· focus/i.test(one.innerText)) ?? null
   const rows = [...(receipt?.querySelectorAll('[data-series-receipt-row]') ?? [])].map((one) => minutes(one.lastElementChild?.textContent))
@@ -493,7 +495,7 @@ try {
     check(`${period}: no film label splits a word over two lines`, !split.length, JSON.stringify(split.slice(0, 6)))
     check(`${period}: no page's type set down to its smallest to make room`, !small.length, JSON.stringify(small))
     check(`${period}: nobody is named twice as their own work ("Jane Eyre, Jane Eyre")`, !twice.length, JSON.stringify(twice.slice(0, 4)))
-    check(`${period}: the contents name every page whole, none cut with "…"`, !cut.length, JSON.stringify(cut))
+    check(`${period}: the contents and your own ruled lines are whole, none cut with "…"`, !cut.length, JSON.stringify(cut))
     check(`${period}: the focus receipt's rows add up to its total`, !sums.length, JSON.stringify(sums))
     check(`${period}: two words used as often are inked alike`, !uneven.length, JSON.stringify(uneven))
     check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))

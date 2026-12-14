@@ -2699,7 +2699,10 @@ function Ruled({ lines, at }: { lines: { text: string; said?: string }[]; at?: n
       {lines.map((line, i) => {
         // Written in word by word, as a pen goes: a line that wraps is finished before the next begins (the owner, 13
         // Dec: "why does the handwriting animate in on every line at the same time"; the whole item was wiped in at once).
-        const words = quoted(line.text, 140).replace(/^“|”$/g, '').split(/\s+/)
+        // Whole sentences, as many as the page has room for at this size: one line alone was cut mid-word at 140
+        // letters, "new ways to organi…", on a page with room for three times as much (the owner, 14 Dec).
+        const room = lines.length <= 2 ? 320 : lines.length <= 4 ? 200 : 140
+        const words = (wholeSentence(line.text, room) ?? quoted(line.text, room).replace(/^“|”$/g, '')).split(/\s+/)
         const start = (at ?? 0) + lines.slice(0, i).reduce((sum, one) => sum + 0.3 + 0.07 * one.text.split(/\s+/).length, 0)
         return (
         <li key={`${line.text}${i}`} className="relative text-pretty">
