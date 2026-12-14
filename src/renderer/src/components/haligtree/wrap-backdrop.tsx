@@ -111,9 +111,9 @@ export function WrapBackdrop({ period, first, kind, last }: { period: keyof type
   return (
     <div aria-hidden data-wrap-backdrop={look} className="pointer-events-none absolute inset-0">
       <AnimatePresence initial={false}>
-        {/* Edge to edge, as React Bits draws them; the seven page lights on a dark ground in the book's cloth, at three quarters,
-            so the frosted window still shows through. */}
-        <motion.div key={`${look}:${tint}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: own ? 1 : 0.78 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
+        {/* Edge to edge and whole, as React Bits draws them, on a dark ground in the book's cloth: at three quarters the
+            window showed through and the backgrounds read as see-through (the owner, 14 Dec). */}
+        <motion.div key={`${look}:${tint}`} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeInOut' }}
           style={own ? undefined : { background: hexOf(mix([14, 11, 9], w, 0.14)) }}>
           {look === 'grain'
             // React Bits' own settings; only the click's swirl is off (a click on the dim closes Wrapped) and its

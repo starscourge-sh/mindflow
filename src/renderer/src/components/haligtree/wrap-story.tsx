@@ -14,7 +14,7 @@ import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
-import { WrapBackdrop } from './wrap-backdrop'
+import { KIND_LOOK, WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
@@ -1302,7 +1302,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             <span data-wrap-count aria-live="polite" aria-label={`${LABEL[kind]}, page ${num(at + 1)} of ${num(kinds.length)}`} className="sr-only">{num(at + 1)} / {num(kinds.length)}</span>
             {/* The gull reads its wait once, as it mounts: laid down again the moment the arrival ends (full, short or
                 skipped), so it flies a beat after the page is up, never after the arrival's whole planned length. */}
-            <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
+            <Thread key={arrived ? 'up' : 'arriving'} at={at} of={kinds.length} chapters={chaptersOf(kinds)} play={play} ink={FOOT.ink} rest={arrived ? 0.3 : restAt}
               clock={auto && kinds.length > 1 && at !== last && kinds[at] !== 'next' ? (holding || finishing ? 'held' : clock ? 'running' : 'reading') : undefined} seconds={clock?.total} />
             <button type="button" aria-label="Next page" disabled={at === last} onClick={() => go(at + 1)} className={`${button} text-[1rem] min-[1151px]:sr-only`}>›</button>
             {/* Said as the app's other keys are, a keycap in plain words (the 13 Dec audit: "Held" meant nothing to a newcomer). */}
@@ -1578,7 +1578,7 @@ function Sheet({ head, date, tab, a, b, drawing, ratio = '1.05fr 1fr', grid = 'd
  * the seagul better" than a row of segments). By key or with Reduce motion it is simply there. `clock` says whether
  * the page is running down to its turn by itself, held, or being read, for checks only; nothing is drawn for it.
  */
-function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number; of: number; play: boolean; ink: string; /** When the page has come to rest: the gull waits till then. */ rest: number; clock?: 'running' | 'held' | 'reading'; seconds?: number }): React.JSX.Element {
+function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { at: number; of: number; chapters: { at: number; name: string }[]; play: boolean; ink: string; /** When the page has come to rest: the gull waits till then. */ rest: number; clock?: 'running' | 'held' | 'reading'; seconds?: number }): React.JSX.Element {
   const to = of > 1 ? at / (of - 1) : 0
   return (
     <span aria-hidden data-wrap-thread={`${at + 1}/${of}`} data-wrap-clock={clock} data-wrap-clock-s={clock === 'running' ? seconds : undefined} className="relative mx-2 h-6 min-w-0 flex-1">
@@ -1593,6 +1593,20 @@ function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number
           never as a stray mark at the line's start (item 19, the owner, 7 Dec: "a small squiggle at the progress line's
           start reads as a stray mark"). The gull rides inside the line, never past its ends, so on the last page it keeps
           clear of the copy button beside it. */}
+      {/* Where each chapter begins: a notch in the line and its name over it, the one you are in in full ink (the owner,
+          14 Dec: "why arent chapters obvious?"). A chapter is the pages under one background (wrap-backdrop.tsx KIND_LOOK). */}
+      <span className="pointer-events-none absolute inset-y-0 right-[11px] left-[11px]">
+        {chapters.map((one, i) => {
+          const here = at >= one.at && (chapters[i + 1]?.at ?? Infinity) > at
+          return (
+            <span key={one.at} data-wrap-chapter={one.name} data-here={here ? '' : undefined} className="absolute top-0 h-full" style={{ left: `${(of > 1 ? one.at / (of - 1) : 0) * 100}%` }}>
+              <span className="absolute top-1/2 left-0 block h-[7px] w-px -translate-y-1/2" style={{ background: color, opacity: here ? 0.9 : 0.45 }} />
+              <span className="absolute bottom-full left-0 -translate-x-1/2 text-[0.5882rem] font-semibold tracking-[0.14em] whitespace-nowrap uppercase"
+                style={{ fontFamily: TYPE.label, color, opacity: here ? 0.95 : 0.5, transition: play ? 'opacity 0.35s ease' : 'none' }}>{one.name}</span>
+            </span>
+          )
+        })}
+      </span>
       <span className="absolute inset-y-0 right-[11px] left-[11px]">
         <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
           <Gull beat={at} play={play} color={color} rest={rest} />
@@ -1600,6 +1614,18 @@ function Thread({ at, of, play, ink: color, rest, clock, seconds }: { at: number
       </span>
     </span>
   )
+}
+
+/** A chapter's name on the foot's line, by the background its pages share (wrap-backdrop.tsx KIND_LOOK). */
+const CHAPTER_NAME: Record<string, string> = { ferro: 'Kept', iris: 'Read', silk: 'Days', waves: 'Time' }
+/** Where each chapter starts in the run: a page whose background begins a new chapter; pages of none stay in the one before. */
+const chaptersOf = (kinds: Kind[]): { at: number; name: string }[] => {
+  const out: { at: number; name: string }[] = []
+  kinds.forEach((kind, at) => {
+    const name = CHAPTER_NAME[KIND_LOOK[kind] ?? '']
+    if (name && out[out.length - 1]?.name !== name) out.push({ at, name })
+  })
+  return out
 }
 
 /** The foot's inks: it lies on the moving light (always dark, in the book's cloth), so the light's own cream, never the page's. */
