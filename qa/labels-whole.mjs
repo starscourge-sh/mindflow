@@ -119,6 +119,20 @@ try {
   }
   check('at 900, 1300 and 1700 px, light and dark, no button, tab, menu row, key or hint on any page breaks mid-phrase or is cut', bad.length === 0, bad.slice(0, 8).join(' | '))
 
+  // Home on a wide window: "Next up" and "Questions you're holding" stand side by side, their headings level. They
+  // stacked, each a short list over half a bare band, whenever Home had no Tidy and Again lists below them: the two
+  // columns were asked of those lists instead (14 Dec skill run).
+  await size(1300, 860); await look('light')
+  await go('home'); await settle()
+  const pair = await h.evaluate(() => {
+    const top = (words) => {
+      const head = [...document.querySelectorAll('[data-section-head] h2')].find((one) => one.textContent.trim() === words)
+      return head ? Math.round(head.getBoundingClientRect().top) : null
+    }
+    return { next: top('Next up'), questions: top("Questions you're holding") }
+  })
+  check('Home at 1300 px: "Next up" and "Questions you\'re holding" side by side, headings level', pair.next !== null && pair.questions !== null && Math.abs(pair.next - pair.questions) <= 2, JSON.stringify(pair))
+
   // The Maybe heading in a list beside an open task (about 330 px, as in the owner's picture of 12 Dec): its hint on the
   // heading's line, or whole under it.
   await size(1300, 860); await look('light')
