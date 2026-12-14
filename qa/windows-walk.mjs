@@ -67,6 +67,24 @@ try {
   await shot(sticky ?? h, 'today-sticky')
 
   await boxUp(); await box.waitForTimeout(900)
+  // Out of every window manager's reach (the owner, 7 Dec: "hate that we have had to run multiple patch jobs just to get
+  // haligtree to work well with aerospace"): quick capture and the sticky are told to the Mac as floating panels, the
+  // mark AeroSpace, yabai and Amethyst leave alone, and Haligtree stays in the Dock while the box is up (it used to step
+  // out of it, AeroSpace's own rule, a patch for one manager). Mac only.
+  if (process.platform === 'darwin') {
+    const reach = await electron.evaluate(({ BrowserWindow }, url) => {
+      const marks = globalThis.haligtreeFloating ?? new Map()
+      const of = (win) => (win ? marks.get(win.id) ?? null : null)
+      const all = BrowserWindow.getAllWindows()
+      return {
+        box: of(all.find((one) => one.webContents.getURL() === url)),
+        sticky: of(all.find((one) => new URL(one.webContents.getURL()).searchParams.get('view') === 'sticky')),
+        dock: globalThis.qaPolicy ?? null
+      }
+    }, box.url())
+    check('quick capture and the sticky are floating panels to the Mac, which window managers never tile, move or resize; Haligtree stays in the Dock while the box is up',
+      reach.box === 'AXFloatingWindow' && reach.sticky === 'AXFloatingWindow' && reach.dock === 'regular', JSON.stringify(reach))
+  }
   const tab = async (keys, id) => { await box.evaluate(() => document.activeElement?.blur?.()); await box.keyboard.press(keys); await box.waitForTimeout(900); return box.evaluate((id) => document.querySelector(`[data-box-tab="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, id) }
   const tasksTab = await tab('Control+2', 'today')
   const boxTasks = await box.evaluate(() => [...document.querySelectorAll('[data-box-tab="today"] [data-task-row][data-id], [data-box-tab="today"] [data-id]')].map((one) => one.getAttribute('data-id')))

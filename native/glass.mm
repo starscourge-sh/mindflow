@@ -6,6 +6,7 @@
 //   glass(handle, dark, shapes)   handle: win.getNativeWindowHandle(); shapes: [[x, y, width, height, radius], ...]
 //                                 in the page's pixels from its top left. No shapes: the glass is taken away.
 //   nonActivating(handle)         a panel that takes the keys and clicks without making Haligtree the front app.
+//   floatingPanel(handle)         a panel marked as one to window managers (AXFloatingWindow): never tiled, moved or resized.
 //   spell(text, start, length)    whether the word at that place in the text is misspelt, as the Mac judges it.
 //   learn(word, how)              the word learnt, unlearnt, or let by for this run.
 //   watchInUse(listen), mirrored()   a microphone or camera in use by another app, the screen mirrored: read, never opened.
@@ -240,6 +241,25 @@ static napi_value NonActivating(napi_env env, napi_callback_info info) {
   if (!(window.styleMask & NSWindowStyleMaskNonactivatingPanel) || ![window respondsToSelector:set] || ![window respondsToSelector:get]) return out;
   ((void (*)(id, SEL, BOOL))objc_msgSend)(window, set, YES);
   napi_get_boolean(env, ((BOOL (*)(id, SEL))objc_msgSend)(window, get), &out);
+  return out;
+}
+
+// Mac only: a panel (quick capture, the stickies, the cards) told to the Mac's accessibility as a floating panel
+// (AXFloatingWindow) rather than an ordinary window (AXStandardWindow). Window managers read that, not our own rules:
+// AeroSpace leaves a window with no buttons and no standard subrole alone as a popup (no workspace, never tiled, moved
+// or resized), and yabai and Amethyst manage only standard windows. One mark for every manager, instead of a patch per
+// manager. Only a non-activating panel (Electron's `type: 'panel'`) is marked. Answers the subrole the window now
+// reports, read back, so a probe can see it took; an empty string where nothing was changed.
+static napi_value FloatingPanel(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], out;
+  napi_create_string_utf8(env, "", NAPI_AUTO_LENGTH, &out);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1) return out;
+  NSWindow *window = contentOf(env, argv[0]).window;
+  if (!window || !(window.styleMask & NSWindowStyleMaskNonactivatingPanel)) return out;
+  [window setAccessibilitySubrole:NSAccessibilityFloatingWindowSubrole];
+  NSString *now = [window accessibilitySubrole] ?: @"";
+  napi_create_string_utf8(env, now.UTF8String, NAPI_AUTO_LENGTH, &out);
   return out;
 }
 
@@ -542,6 +562,7 @@ NAPI_MODULE_INIT() {
   if (napi_create_function(env, "claimForce", NAPI_AUTO_LENGTH, ClaimForce, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "claimForce", fn);
   if (napi_create_function(env, "glass", NAPI_AUTO_LENGTH, Glass, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glass", fn);
   if (napi_create_function(env, "nonActivating", NAPI_AUTO_LENGTH, NonActivating, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "nonActivating", fn);
+  if (napi_create_function(env, "floatingPanel", NAPI_AUTO_LENGTH, FloatingPanel, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "floatingPanel", fn);
   if (napi_create_function(env, "stationary", NAPI_AUTO_LENGTH, Stationary, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "stationary", fn);
   if (napi_create_function(env, "glassFrame", NAPI_AUTO_LENGTH, GlassFrame, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "glassFrame", fn);
   if (napi_create_function(env, "spell", NAPI_AUTO_LENGTH, Spell, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "spell", fn);

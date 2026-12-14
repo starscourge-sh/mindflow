@@ -16,6 +16,7 @@ type Force = (listen: (windowNumber: number) => void) => void
 let forcer: Force | null = null
 let claimer: ((on: boolean) => void) | null = null
 let stayBehind: ((handle: Buffer) => boolean) | null = null
+let markFloating: ((handle: Buffer) => string) | null = null
 let stayPut: ((handle: Buffer) => boolean) | null = null
 /** What the Mac's own spellchecker says of a word where it stands in its text (native/glass.mm `spell`). */
 export type Spelt = { flagged: boolean; guesses: string[]; language: string }
@@ -29,7 +30,7 @@ let mirroring: (() => boolean) | null = null
 function load(): typeof glassy {
   if (glassy !== undefined || process.platform !== 'darwin') return glassy ?? null
   try {
-    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void } }
+    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; floatingPanel?: typeof markFloating; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void } }
     process.dlopen(module, glassFile)
     speller = module.exports.spell ?? null
     learner = module.exports.learn ?? null
@@ -40,6 +41,7 @@ function load(): typeof glassy {
     forcer = module.exports.watchForce ?? null
     claimer = module.exports.claimForce ?? null
     stayBehind = module.exports.nonActivating ?? null
+    markFloating = module.exports.floatingPanel ?? null
     stayPut = module.exports.stationary ?? null
   } catch {
     glassy = null
@@ -85,6 +87,16 @@ export function claimForce(on: boolean): void {
 export function stationary(win: BrowserWindow): boolean {
   load()
   return !!stayPut && !win.isDestroyed() && stayPut(win.getNativeWindowHandle())
+}
+
+/**
+ * Mac only: a panel marked to the Mac's accessibility as a floating panel, which every window manager (AeroSpace, yabai,
+ * Amethyst) leaves alone: never tiled, moved, resized or filed under a workspace (native/glass.mm says why). The subrole
+ * the window now reports, for the probes; empty where nothing was marked (not a panel, or not a Mac).
+ */
+export function floatingPanel(win: BrowserWindow): string {
+  load()
+  return (!!markFloating && !win.isDestroyed() && markFloating(win.getNativeWindowHandle())) || ''
 }
 
 export function nonActivating(win: BrowserWindow): boolean {

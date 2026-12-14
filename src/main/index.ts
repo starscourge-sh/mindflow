@@ -115,7 +115,7 @@ import { registerShare } from './share'
 import { registerIphone } from './iphone'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
+import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll } from './glass'
 import { registerPeople } from './people'
 import { registerSources } from './sources'
 import { registerCite } from './cite'
@@ -425,11 +425,7 @@ function hideWindow(win: BrowserWindow): void {
   cameFrom = null
   const notes = win === prompt ? [...stickies.values()].filter((one) => one !== back && !one.isDestroyed() && one.isFocusable()) : []
   for (const one of notes) one.setFocusable(false)
-  if (win === prompt) seeBoxFiling(win)
   win.hide()
-  // Back in the Dock once the box has gone, and before any Haligtree window is
-  // given the keys again (see `boxUp`).
-  if (win === prompt) boxUp(false)
   back?.focus()
   if (notes.length) setTimeout(() => notes.forEach((one) => one.isDestroyed() || one.setFocusable(true)), 400)
   // The welcome brings its words back where the box was.
@@ -465,42 +461,16 @@ function arrive(win: BrowserWindow): void {
   arriving?.()
   settle()
   win.setOpacity(1)
-  // Out of the Dock only when summoned from another app. With a Haligtree window in front (the welcome's Catch, the main
-  // window), turning into a menu bar app makes macOS take Haligtree out of the front: the box lost the keys the moment it
-  // had them and put itself away (blur, `boxAutoHide`). It opens over Haligtree's own window then, so there is nothing
-  // for AeroSpace to file it under that is not already where you are.
-  const front = BrowserWindow.getFocusedWindow()
-  if (win === prompt && front !== win) boxUp(!front)
+  // Haligtree stays in the Dock while the box is up: it is marked a floating panel (floatingPanel, below), which window
+  // managers leave alone whatever kind of app it belongs to. It used to step out of the Dock for the moment it was up,
+  // AeroSpace's rule for a window it leaves alone, and to be moved to your workspace when AeroSpace had filed it anyway.
   win.show()
-  // Stepping out of the Dock (boxUp) can hand the box its window buttons back after 'show' has fired.
-  if (win === prompt && process.platform === 'darwin') setImmediate(() => !win.isDestroyed() && win.setWindowButtonVisibility(false))
-}
-
-/**
- * Haligtree steps out of the Dock while the box is up, and back in when it goes.
- *
- * AeroSpace leaves a window alone only when its app is a menu bar app and the
- * window has no buttons. Of an ordinary app (Haligtree, since it has a Dock icon)
- * it files every window under a workspace, the box included, and when the box
- * comes back it puts the whole screen back as it was when the box last went:
- * the box took you to the workspace you last closed it on, which was usually
- * where the main window is. Put away, it also handed the keys to a Haligtree
- * window, which brought Haligtree forward. As a menu bar app for the moment it is
- * up, the box is never filed, so it opens where you are and leaves you there.
- * Set before the box shows, so AeroSpace never sees it otherwise.
- */
-function boxUp(up: boolean): void {
-  if (process.platform !== 'darwin') return
-  app.setActivationPolicy(up ? 'accessory' : 'regular')
-  // Back in the Dock, macOS shows the bundle's own icon (Electron's, run from source): Haligtree's is put on again.
-  if (!up) setImmediate(wearIcon)
 }
 
 /** The Dock wears the icon chosen in Settings; run from source, it would otherwise be Electron's own. Not before the settings are open. */
 let iconReady = false
 // Each picture read once, at the Dock's largest size (128 points, 256 pixels on a Retina screen):
-// handed the 1024px file, every putting-on held up the whole app for about 65ms, and it is put on
-// each time the box goes away, so a note opened from the box waited behind it.
+// handed the 1024px file, every putting-on held up the whole app for about 65ms.
 const dockIcons = new Map<string, Electron.NativeImage>()
 function wearIcon(): void {
   // Never once the book is shut: switching books shuts the one left just before its run exits, and a redraw queued as
@@ -642,12 +612,9 @@ function toggleWindow(): void {
   // The room above the card, for a hint: set while the box is still away, and shown only once the page has moved
   // its card down to match, so the card never jumps as it opens (qa/hint-room.mjs).
   const roomed = roomForHint(win, place)
-  // Filed by AeroSpace under a workspace (boxFiled), the box is moved to the one in view first: left where it was
-  // filed, it took you there.
-  const here = boxToWorkspaceHere(win)
   // An old draft set aside, the box drawn fresh at its new size, before it shows.
   const aside = win.isVisible() ? null : asideFirst(win)
-  if (roomed || here || aside) return void Promise.all([roomed, here, aside]).then(() => win.isDestroyed() || showPrompt(win))
+  if (roomed || aside) return void Promise.all([roomed, aside]).then(() => win.isDestroyed() || showPrompt(win))
   showPrompt(win)
 }
 
@@ -668,7 +635,6 @@ function showPrompt(win: BrowserWindow): void {
   // you are in stays the active one and the main window stays where it is,
   // behind it. No `app.focus` here, which would raise every Haligtree window.
   win.focus()
-  setTimeout(() => seeBoxFiling(win), 400)
 }
 
 /**
@@ -2677,59 +2643,8 @@ function parkedBy(win: BrowserWindow): boolean {
   followWorkspace()
   return true
 }
-/**
- * Whether AeroSpace has the box filed under a workspace: the box's window number and the AeroSpace that listed it while
- * it was up (seeBoxFiling), else null. AeroSpace decides once, the first time it sees a window, and keeps to it
- * (AeroSpace 0.20, MacWindow.swift getOrRegister): shown over Haligtree's own window (Haligtree an ordinary app with a
- * Dock icon, see `arrive`) the box is filed under the workspace in view, for good; summoned from another app (Haligtree
- * a menu bar app for the moment, boxUp) it is a popup of no workspace (AxUiElementWindowType.swift isWindowHeuristic).
- * Filed, it took you back to its workspace each time it came up anywhere else, and once it had been up while you
- * changed workspace it took you to that one instead (the user, 13 Nov: "if i then move to any other workspace, and
- * open the prompt, it takes me back to workspace three"). AeroSpace leaves a hidden window out of its list, so the box
- * cannot be found there while it is away, which is why the move before it shows never happened: this note is taken
- * while it is up instead.
- */
-let boxFiled: { id: string; by: string } | null = null
 /** A window's number as AeroSpace names it (the Mac's own window number). */
 const windowNumber = (win: BrowserWindow): string => win.getMediaSourceId().split(':')[1]
-const aerospaceAway = (): boolean => !AEROSPACE || (!!process.env.HALIGTREE_QA_AWAY && !process.env.HALIGTREE_QA_FOLLOW)
-/** Which AeroSpace is running (its process number): one started again since has forgotten every window it filed. */
-const aerospaceRunning = (): Promise<string> =>
-  new Promise((done) => execFile('/usr/bin/pgrep', ['-x', 'AeroSpace'], { timeout: 1500 }, (error, out) => done(error ? '' : out.trim())))
-
-/**
- * The box to the AeroSpace workspace in view before it shows, when AeroSpace has it filed under one (boxFiled): moved by
- * its window number, then put back where it was just placed, in case AeroSpace gave it a place of its own. A popup is
- * never moved, since AeroSpace would tile it into the workspace, nor a box filed by an AeroSpace that has since started
- * again; with nothing to move the box opens without asking AeroSpace anything. Null when nothing is to be done.
- */
-function boxToWorkspaceHere(win: BrowserWindow): Promise<void> | null {
-  if (aerospaceAway()) return null
-  const id = windowNumber(win)
-  if (boxFiled?.id !== id) return null
-  const at = boundsOf(win)
-  return (async () => {
-    const [here, by] = await Promise.all([aerospace('list-workspaces', '--focused'), aerospaceRunning()])
-    if (by !== boxFiled?.by) return void (boxFiled = null)
-    if (!here || win.isDestroyed()) return
-    await aerospace('move-node-to-workspace', '--window-id', id, here)
-    if (!win.isDestroyed() && !sameBox(win.getBounds(), at)) win.setBounds(at)
-  })()
-}
-
-/**
- * Whether AeroSpace has filed the box (boxFiled), read from its list while the box is up: AeroSpace takes a window in on
- * its own time after the Mac tells it one appeared, so it is read once the box has been up a moment, and again as it
- * is put away (for a box up only a moment). Only ever set: AeroSpace never un-files a window it has filed while that
- * AeroSpace runs, and a popup is never listed.
- */
-function seeBoxFiling(win: BrowserWindow): void {
-  if (aerospaceAway() || win.isDestroyed() || !win.isVisible()) return
-  const id = windowNumber(win)
-  void Promise.all([aerospace('list-windows', '--all', '--format', '%{window-id}'), aerospaceRunning()]).then(([rows, by]) => {
-    if (rows.split('\n').includes(id)) boxFiled = { id, by }
-  })
-}
 let following: ReturnType<typeof setTimeout> | null = null
 function followWorkspace(): void {
   // A test run's windows are parked past the screen's edge on purpose: never sent anywhere, unless the run asks (HALIGTREE_QA_FOLLOW).
@@ -4365,16 +4280,15 @@ function createWindow(): void {
     // hangs into); main keeps the card itself on the screen. Without this macOS shrank a frame taller than the screen to
     // fit it, and the card inside, laid out from the frame, came out shorter than main had made it.
     enableLargerThanScreen: true,
-    // No window buttons at all: AeroSpace leaves a window with no close button
-    // alone ("not even a real window") when its app is a menu bar app at the
-    // moment it first sees it, which the box is while summoned from another app
-    // (boxUp). Seen first over Haligtree's own window, an ordinary app's, it is
-    // filed under that workspace instead, and moved to yours before each showing
-    // (boxFiled, boxToWorkspaceHere). Either way it turns up where you are.
+    // No window buttons at all: with none, and marked a floating panel to the
+    // Mac (floatingPanel, on every panel as it is made), a window manager reads
+    // it as a popup, not a window, and never tiles, moves, resizes or files it
+    // (Mac only: AeroSpace, yabai, Amethyst). A window button left would make it
+    // a dialog that AeroSpace files under one workspace.
     //
     // All three, not just `closable`: macOS drops the button row only when the
     // style mask has none of them left, and until then the close button is
-    // merely disabled - which the accessibility tree still counts as a button.
+    // merely disabled, which the accessibility tree still counts as a button.
     //
     // Nothing is lost by it. The traffic lights were already hidden, the
     // window has its own dot to put it away, and `quit` makes them closable
@@ -4514,9 +4428,6 @@ function createWindow(): void {
     mainWindow.setAlwaysOnTop(true, 'pop-up-menu')
   }
 
-  // Gone while up (not put away): back in the Dock all the same.
-  mainWindow.on('closed', () => quitting || boxUp(false))
-
   guard(mainWindow)
   load(mainWindow)
 }
@@ -4575,10 +4486,17 @@ app.on('browser-window-created', (_, win) => {
 // windows are left as they are. What took, by window, for the probes (qa/box-stays-behind.mjs).
 const behind = new Map<number, boolean>()
 ;(globalThis as { haligtreeBehind?: Map<number, boolean> }).haligtreeBehind = behind
+// Mac only: and every panel is marked to the Mac as a floating panel before it is ever shown, which window managers
+// (AeroSpace, yabai, Amethyst) leave alone: never tiled, moved, resized or filed under a workspace, with no rule or
+// patch of ours per manager (glass.ts floatingPanel). The subrole each window reports, by window, for the probes
+// (qa/windows-walk.mjs).
+const floating = new Map<number, string>()
+;(globalThis as { haligtreeFloating?: Map<number, string> }).haligtreeFloating = floating
 app.on('browser-window-created', (_, win) => {
   const id = win.id
   behind.set(id, nonActivating(win))
-  win.once('closed', () => behind.delete(id))
+  floating.set(id, floatingPanel(win))
+  win.once('closed', () => (behind.delete(id), floating.delete(id)))
 })
 // Test runs only: every window sits past the screen's right edge, unseen,
 // unclickable and never focused, so a run never lands on top of anyone's work.
