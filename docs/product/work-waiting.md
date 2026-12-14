@@ -606,7 +606,7 @@ have not been seen in the running app.
     DONE 10 Dec (h2): every list row with a tile is 38 px, gap 11 px, title left edge the same on every row, words centred on the tile within 1 px (measured on Inbox, Recent, Gems, Writing articles). A person's letter is now a small badge on the tile corner, so it no longer pushes a title right. Other tile rows (archive, kept groups, branches, side folders) not re-measured.
     **Checked 11 Dec (helper g):** was already done (h2, 10 Dec). Seen again by eye at 100% and at Settings' 150% (Inbox, Writing's pages, Sources): one tile size, the words start at one left edge on every row, and sit centred on the tile (frames rows-inbox-100, rows-inbox-150, rows-articles-100, rows-sources-150). My number probe used a wrong selector and measured 0 rows, so these are eyes, not numbers.
 
-27. "how does clicking 'reschedule' affect multi day tasks, i suspect a bug" (the owner, 7 Dec, 15:26, Tasks › Today with
+27. DONE (found fixed on 14 Dec, 0fb0a4cd5). "how does clicking 'reschedule' affect multi day tasks, i suspect a bug" (the owner, 7 Dec, 15:26, Tasks › Today with
     "clean out raycast notes, Day 2 of 2" and "hyperbolic chamber, Day 1 of 5" on the week strip, and "Overdue 20 ·
     Reschedule all…"). Read from the code, two bugs, not yet fixed:
     - A task over days that is still running counts as late. `lateOnes` (late-tasks.tsx), behind "Reschedule all…" and
@@ -745,7 +745,7 @@ have not been seen in the running app.
     first day), and how Today keeps ticked ones in place (`stay`, `kept`). Reproduce with a running two-day task and a
     one-day task under it, tick the first, read the order; then the same on quick capture's Today and the sticky.
 
-39. "tacky" (the owner, 7 Dec, 21:00, a ticked task in Today's three whose name runs to two lines). The strike is one
+39. DONE (found fixed on 14 Dec, 0fb0a4cd5). "tacky" (the owner, 7 Dec, 21:00, a ticked task in Today's three whose name runs to two lines). The strike is one
     line drawn at 52% of the name's whole box (main.css `.mf-strike::after`), so on a name of two lines it runs between
     them, under the first like an underline, and the second line is not struck at all. Strike each line through its own
     middle: the name as an inline run with a line drawn per line (`box-decoration-break: clone`, a background line
@@ -753,7 +753,7 @@ have not been seen in the running app.
     capture's Today, the sticky, the Journal's done tasks).
     DONE 10 Dec (h2): the strike is a per-line gradient line (box-decoration-break: clone), so a name on two lines gets two clean strokes that draw in. Read frame by frame.
     **Checked 11 Dec (helper g):** was already done (h2). Ticked a task whose name runs to two lines on Today: the strike is drawn through the middle of each of the two lines (frame strike-120.png).
-40. From the 7 Dec oversight review: each list numbers its own rows (0, 1, 2...), so tasks placed in different lists
+40. DONE (found fixed on 14 Dec, 8325f72ae). From the 7 Dec oversight review: each list numbers its own rows (0, 1, 2...), so tasks placed in different lists
     share numbers and interleave when they meet on Today. Item 38's tie-break keeps a tick from moving anything, but
     a drag on Today orders only what it shows, so a task placed elsewhere with the same number can still land among
     them. Consider one order for all tasks (a drop writes a number between its neighbours, never 0 to n again).
@@ -787,7 +787,7 @@ have not been seen in the running app.
     stays a choice, never a reflex; said in the session's log. Goes with the earlier ask for a stricter whitelist mode
     (only the sites a session names, everything else blocked): one "Sites" control serves both.
 
-44. "something seems inconsistent here" / "no, session pills for some reason dont have saber as option" (the owner,
+44. DONE (found fixed on 14 Dec, 4e95943a1). "something seems inconsistent here" / "no, session pills for some reason dont have saber as option" (the owner,
     7 Dec, 21:53, Settings › Appearance). Progress bars offer Plain line, Plain bar, Lightsaber and Dino run; the
     Session bubble offers Circle, Runner and Runner as progress. The runner is in both, the saber only in one. Add
     "Lightsaber" to the Session bubble: the blade filling as the session's time goes, in the bubble's own size, beside
@@ -798,7 +798,7 @@ have not been seen in the running app.
     **h8, 11 Dec:** “Further off” goal rows now draw the card's fine bar of the time gone under their day line, one length for every row; the row's “log progress” link is the day chip's own look (a Plus and “Log progress”, a soft fill on hover, no underline). Left, a choice for the owner: the saber's colour follows how near the day is (warm as it nears, blue when far), so it differs per goal on purpose and from Settings' sample; say if it should be one colour.
     **Checked 11 Dec (helper g):** the Lightsaber was already in the Session bubble (4e95943a1). Seen in Settings, Appearance: Circle, Runner, Runner as progress, Lightsaber, each with a live sample (frames settings-bubble-light and dark). Not seen: the saber running on a live pill (my frame was taken before the session began). The Goals parts of the note are h8's: in the Goals frame (goals-light) the cards show "Log progress" as a button and the Further off rows show a fine bar; the per-goal blade colour I did not check.
 
-45. "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
+45. DONE (found fixed on 14 Dec, 0fb0a4cd5, 24558f790). "look at how inconsistently the link is displayed" (the owner, 7 Dec, 22:56, Today, the subtask "extract feature
     requests from woday comments https://www.woday.app/roadmap" under "solo founder playbook prep"). One subtask shows
     two links two ways: woday's address raw in its name (in the list and again in the task's Subtasks), and its X link
     as a chip ("Solt Wagner (@soltwa...") in its small line. A third look in the same view: the task's own X link is a
@@ -1224,7 +1224,7 @@ have not been seen in the running app.
     ways, light and dark, and sweep every other fold with a tree (sidebar folders, subtasks in the task pane, notes'
     toggles) for the same.
 
-87. "why cant i scroll here, there is a task under there" (the owner, 8 Dec, 23:49, Tasks › Upcoming, dark, 5 to go). The
+87. DONE (found fixed on 14 Dec, 61408ebb6). "why cant i scroll here, there is a task under there" (the owner, 8 Dec, 23:49, Tasks › Upcoming, dark, 5 to go). The
     list ends at the "31 Dec 1" heading, greyed under the bottom fade and the tab bar, and will not scroll to show its
     one task. The page's height stops short: the last group must scroll fully clear of the fade and the tab bar, as
     every list's foot does. Sweep Today, Later, Routines, All and Projects, and short windows, for the same.
@@ -1344,7 +1344,7 @@ have not been seen in the running app.
     floating over its foot, every way a task is typed (subtask field, quick capture, paste) reading the same words.
     **Checked 11 Dec (helper g):** partly swept. Fixed in 929711179: a search that matches nothing said "All four done, the rest of the day is yours" on Today over a day of open tasks, and left a folded "Maybe 1" on All; both now say "Nothing matches" (Today, All, Later, Upcoming; frames nomatch-today and nomatch-alltasks; 5 of 5 pass). Swept and fine: every Tasks tab's scroll end (item 87); a subtask typed on the task page reads its length like one typed elsewhere ("design gurus ~2h" gives 120 minutes both ways). NOT swept: the search of Inbox, Writing, Gems, Questions and Sources against a word that matches nothing or lives inside a folded folder (my probe could not open those pages' search box, so this is unknown, not clean), and quick capture's own way of typing a task.
     **Written 13 Dec, not seen working (the lead runs it):** the five lists swept. Inbox: a folded kind kept its one match hidden; a search now opens it, and clearing folds it back (islands.tsx, Cards too). Sources: the search never narrowed the faces in the grid and showed a blank page on no match; fixed. Writing, Gems, Questions: fine in the code (a search lists matches flat, folders' notes too). All six lists say “Nothing matches” through one NoMatch (ui.tsx). Quick capture reads a task's words with the same addTask and readTask as Tasks' line, subtasks' lengths too (lightKids); nothing to change. Check: long-run organising › “every list’s search: words that are nowhere, and words only under a fold”.
-100. A video or link put in a task's notes shows no pill on its row (the owner, 9 Dec: "ive added the video link to
+100. DONE (found fixed on 14 Dec, ffbf3ac03). A video or link put in a task's notes shows no pill on its row (the owner, 9 Dec: "ive added the video link to
     this task, why isnt it also looking like the x pill on the actual task?"). The row's pill shows only the task's
     own link (its link field, as from a pasted tweet); a link added as a block in the notes is not it. Choice to make:
     the first link in the notes becomes the row's pill when the task has none. Done 9 Dec: the first video, bookmark
