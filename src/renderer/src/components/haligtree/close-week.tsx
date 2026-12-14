@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { chime, binSound } from '@/lib/sound'
 import { realMove } from '@/lib/real-move'
@@ -91,6 +91,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [well, setWell] = useState<string | null>(null)
   const [one, setOne] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
+  const ringClosed = useRef<(() => void) | null>(null)
   // Monday is day 1: the days of this week gone by, today counted.
   const gone = ((new Date().getDay() + 6) % 7) + 1
 
@@ -111,6 +112,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     text === null ? null : haligtree.savePeriod(period, { fields: { [key]: text.trim() || null } })
   const finish = (): void => {
     if (closing) return
+    // The sheet goes once the ring has closed (its own animation's end, WeekRing onClosed) and the week is saved, both.
+    const ring = new Promise<void>((done) => void (ringClosed.current = done))
     setClosing(true)
     void Promise.all([save(`week:${monday}`, 'summary', well), save(`week:${nextMonday}`, 'theme', one)]).then(() => {
       try {
@@ -122,7 +125,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       // The ring closes first, with the season's chord; then the sheet goes.
       chime('season')
       const thing = (one ?? ahead?.fields.theme ?? '').trim()
-      setTimeout(() => (onClose(), toast(thing ? `Week closed. Next week: ${thing}` : 'Week closed')), calm() ? 150 : 900)
+      void ring.then(() => (onClose(), toast(thing ? `Week closed. Next week: ${thing}` : 'Week closed')))
     })
   }
   const close = (): void => (chime('fold'), onClose())
@@ -159,7 +162,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b px-5 py-3">
-          <WeekRing gone={gone} closed={closing} />
+          <WeekRing gone={gone} closed={closing} onClosed={() => ringClosed.current?.()} />
           <h2 className="font-heading text-heading font-semibold text-foreground">Close the week</h2>
           <span className="text-meta text-muted-foreground">{dated(monday)} to {dated(dayjs(monday).add(6, 'day'))}</span>
           <span className="flex-1" />
@@ -242,7 +245,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
 }
 
 /** The week as a ring: a seventh a day, the days gone by drawn, closed all the way round once the week is. */
-function WeekRing({ gone, closed }: { gone: number; closed: boolean }): React.JSX.Element {
+function WeekRing({ gone, closed, onClosed }: { gone: number; closed: boolean; /** Its closing drawn to the end. */ onClosed?: () => void }): React.JSX.Element {
   const r = 9
   const around = 2 * Math.PI * r
   return (
@@ -250,7 +253,7 @@ function WeekRing({ gone, closed }: { gone: number; closed: boolean }): React.JS
       <circle cx="12" cy="12" r={r} fill="none" stroke="var(--border)" strokeWidth="2.5" />
       <motion.circle cx="12" cy="12" r={r} fill="none" stroke="var(--tt-brand-color-400)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={around}
         initial={false} animate={{ strokeDashoffset: around * (1 - (closed ? 1 : Math.min(gone, 6.4) / 7)) }}
-        transition={{ duration: calm() ? 0 : 0.7, ease: EASE }} />
+        transition={{ duration: calm() ? 0 : 0.7, ease: EASE }} onAnimationComplete={() => closed && onClosed?.()} />
     </svg>
   )
 }
