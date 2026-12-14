@@ -218,7 +218,7 @@ function nearView(el: Element, tell: (seen: boolean) => void): () => void {
  * its own props change: a page turned redraws the two thumbnails whose "here"
  * changed, never all of a 1,011-page book's on every page passed.
  */
-export const PdfThumb = memo(function PdfThumb({ doc, page, here, onGo }: { doc: PDFDocumentProxy; page: number; here: boolean; onGo: (page: number) => void }): React.JSX.Element {
+export const PdfThumb = memo(function PdfThumb({ doc, page, here, ribbon = false, onGo }: { doc: PDFDocumentProxy; page: number; here: boolean; /** The page the book's ribbon is laid in: a small ribbon hangs from its top, as on the page itself. */ ribbon?: boolean; onGo: (page: number) => void }): React.JSX.Element {
   const box = useRef<HTMLButtonElement>(null)
   const label = usePageLabel()
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -287,6 +287,9 @@ export const PdfThumb = memo(function PdfThumb({ doc, page, here, onGo }: { doc:
     <button ref={box} type="button" className={`pdf-thumb${here ? " is-here" : ""}`} data-thumb-page={page} aria-label={`Page ${label(page)}`} aria-current={here ? "page" : undefined} onClick={() => onGo(page)}>
       <span className="pdf-thumb-sheet" style={{ aspectRatio: `1 / ${shape}` }}>
         <canvas ref={canvas} />
+        {/* Small and quiet, the Outline's own ribbon (pdf.css .mf-outline-ribbon): where the book is marked, found in the rail
+            too (the owner, 14 Dec: "why doesnt the thumbnail also indicate the book mark? tiny and subtly though"). */}
+        {ribbon && <span data-thumb-ribbon role="img" aria-label="Your ribbon" className="mf-outline-ribbon" />}
       </span>
       <span className="pdf-thumb-number">{label(page)}</span>
     </button>
@@ -343,7 +346,7 @@ export const chapterAt = (outline: OutlineRow[], page: number): number =>
 /** A book's spreads as it opens: the cover alone, then two pages a spread. */
 const spreadsOf = (count: number): number[][] => [[1], ...Array.from({ length: Math.ceil((count - 1) / 2) }, (_, at) => [2 + at * 2, 3 + at * 2].filter((one) => one <= count))]
 
-export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, layout }: { doc: PDFDocumentProxy | null; page: number; outline: OutlineRow[]; tab: RailTab; onTab: (tab: RailTab) => void; onGo: (page: number) => void; narrow?: boolean; onDrag?: () => void; /** How the pages lie: the thumbnails follow it (it is chosen in the bar's "View" menu, its one home). */ layout?: PageLayout }): React.JSX.Element {
+export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, layout, ribbonAt = null }: { /** The page the ribbon is laid in, if any. */ ribbonAt?: number | null; doc: PDFDocumentProxy | null; page: number; outline: OutlineRow[]; tab: RailTab; onTab: (tab: RailTab) => void; onGo: (page: number) => void; narrow?: boolean; onDrag?: () => void; /** How the pages lie: the thumbnails follow it (it is chosen in the bar's "View" menu, its one home). */ layout?: PageLayout }): React.JSX.Element {
   const hereAt = chapterAt(outline, page)
   const shown = tab === "outline" && !outline.length ? "pages" : tab
   // One handler for every thumbnail that never changes, so a page turned leaves the others as they were.
@@ -365,10 +368,10 @@ export function PdfSide({ doc, page, outline, tab, onTab, onGo, narrow, onDrag, 
         ? spreadsOf(doc.numPages).map((pair) => (
             <div key={pair.join("-")} className="pdf-thumb-pair" data-thumb-pair={pair.join("-")}>
               {pair[0] === 1 && <span aria-hidden className="pdf-thumb-gap" />}
-              {pair.map((one) => <PdfThumb key={one} doc={doc} page={one} here={one === page} onGo={goTo} />)}
+              {pair.map((one) => <PdfThumb key={one} doc={doc} page={one} here={one === page} ribbon={one === ribbonAt} onGo={goTo} />)}
             </div>
           ))
-        : shown === "pages" && Array.from({ length: doc.numPages }, (_, index) => <PdfThumb key={index} doc={doc} page={index + 1} here={index + 1 === page} onGo={goTo} />)}
+        : shown === "pages" && Array.from({ length: doc.numPages }, (_, index) => <PdfThumb key={index} doc={doc} page={index + 1} here={index + 1 === page} ribbon={index + 1 === ribbonAt} onGo={goTo} />)}
       {shown === "outline" && <PdfOutline outline={outline} hereAt={hereAt} list={list} onGo={goTo} />}
     </PdfRail>
   )

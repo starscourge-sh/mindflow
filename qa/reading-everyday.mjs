@@ -115,6 +115,18 @@ try {
   const readerOf = await h.evaluate(() => /p\. \d+ of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[1] ?? '')
   check('"Continue at p." opens at that page, or the last the file has; "Start reading" at the first', wanted ? landed : await h.evaluate(() => /p\. 1 of/.test(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')), await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
   await wait(800)
+  // A reader marks their place with ⌘D, and the page's small picture in the rail shows the ribbon too, small (the
+  // owner, 14 Dec: "why doesnt the thumbnail also indicate the book mark? tiny and subtly though").
+  await h.locator('.pdf-page').first().click({ position: { x: 40, y: 40 } }).catch(() => {})
+  await h.keyboard.press('Meta+d'); await wait(600)
+  const side = h.locator('.pdf-reader-bar button[aria-label="Sidebar"]').first()
+  if ((await side.getAttribute('data-active-state').catch(() => 'on')) === 'off') await side.click()
+  const marked = await waitFor(() => h.evaluate(() => {
+    const thumb = document.querySelector('.pdf-thumb[aria-current="page"]')
+    const one = thumb?.querySelector('[data-thumb-ribbon]')?.getBoundingClientRect()
+    return !!one && one.width > 0 && one.width <= 12 && document.querySelectorAll('[data-thumb-ribbon]').length === 1
+  }), 5000)
+  check('⌘D lays the ribbon, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', marked)
 
   // 5. Comes back with ⌘[: the Books page, on All, as it was left.
   await h.keyboard.press('Meta+[')
