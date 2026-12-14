@@ -314,11 +314,12 @@ try {
       await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await h.mouse.down()
       for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (target.y - 6 - grip.y) * i / 14); await frame() }
       await h.mouse.up()
-      // Let go, it lands as a sticker does: it glides from where it was let go to its new place, never one jump
-      // there (the owner, 14 Dec: "its just a abrupt glitchy drop"). Its top read every frame for 420 ms (at most 60
-      // frames), then once more when its landing has run out: by the last frame it is nearer there than it began.
+      // Let go, it lands as a sticker does, and what it lands among makes room with a glide, never one jump (the owner,
+      // 14 Dec: "its just a abrupt glitchy drop"). Here the block is let go nearly where it lands, so what travels is the
+      // quote it goes over, pushed down by the block's height: its top read every frame for 420 ms (at most 60 frames),
+      // then once more when the landing has run out: by the last frame it is nearer its place than it began.
       const path = await h.evaluate((ED) => new Promise((done) => {
-        const block = () => [...document.querySelector(ED).children].find((one) => one.textContent.includes('The last line'))
+        const block = () => [...document.querySelector(ED).children].find((one) => one.textContent.includes('A quote'))
         const tops = []
         const start = performance.now()
         const tick = () => {
@@ -331,7 +332,7 @@ try {
         requestAnimationFrame(tick)
       }), ED)
       const steps = new Set(path.tops).size
-      check('everyday: a block carried by its grip glides to its new place as it is let go (more than 3 steps, ending there), never one jump',
+      check('everyday: a block carried by its grip lands and the lines it goes among make room with a glide (more than 3 steps, ending there), never one jump',
         steps > 3 && path.rest != null && Math.abs(path.tops.at(-1) - path.rest) < Math.abs(path.tops[0] - path.rest),
         JSON.stringify({ steps, ...path }))
       await changed()
