@@ -94,12 +94,13 @@ try {
   // Just read: its details say today, not the day before it was opened.
   const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
   check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
-  // The panel's "…" opens the book's own menu, the one its cover's right-click gives, under the button.
+  // The panel's "…" opens the book's own menu, the one its cover's right-click gives, hanging under the button with its
+  // right edge on the button's (the panel is at the window's right, so the menu opens toward the covers).
   const more = await h.locator('[data-reading-panel] [data-reading-more]').boundingBox()
   await h.locator('[data-reading-panel] [data-reading-more]').click()
   const menuBox = await waitFor(() => h.getByRole('menuitem', { name: 'Add to collection' }).count().then((n) => n === 1), 4000)
     ? await h.locator('[role="menu"]').first().boundingBox() : null
-  check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && Math.abs(menuBox.x - more.x) < 40, JSON.stringify({ more, menuBox }))
+  check('the panel\'s "…" opens the book\'s menu under it', !!more && !!menuBox && menuBox.y >= more.y + more.height - 2 && Math.abs(menuBox.x + menuBox.width - (more.x + more.width)) <= 4, JSON.stringify({ more, menuBox }))
   await h.keyboard.press('Escape')
   await waitFor(() => h.locator('[role="menu"]').count().then((n) => n === 0), 3000)
   // The search is let go of, as a person would: Esc in the field, else the field emptied.

@@ -365,13 +365,18 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
 /**
  * A row's grip, clicked (not dragged): its right-click menu, opened under the
  * grip, as the editor's block handle and Notion's do. A right click on the
- * words would put the caret in them first; the grip never does.
+ * words would put the caret in them first; the grip never does. A "…" too
+ * near the window's right edge for a menu to open rightward (menus are up to
+ * 20rem wide) hangs it from its right edge instead, as the app's "More"
+ * dropdowns do (align end): opened from its left edge, the menu turned back at
+ * that point and ended left of the button.
  */
 export function openFromGrip(event: React.MouseEvent<HTMLElement>): void {
   event.preventDefault()
   event.stopPropagation()
   const box = event.currentTarget.getBoundingClientRect()
-  event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom + 4, button: 2 }))
+  const right = window.innerWidth - box.left < 20 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: right ? box.right : box.left, clientY: box.bottom + 4, button: 2 }))
 }
 
 /** Put text on the clipboard and say so. */
