@@ -197,25 +197,13 @@ try {
 
   // --- Weather filled in by itself (the owner, 13 Dec: "why cant the app find it out on its own?"): with nothing turned
   // on, today's page asks MET Norway for the time zone's city (here the fake answer, light rain showers; the test Mac's
-  // zone must not be UTC) and says where it came from; the person's own pick then wins,
-  // is not undone by another ask, and taking it back shows MET Norway's again.
-  const sky = async () => h.evaluate(() => ({ sky: document.querySelector('[data-day-sky]')?.getAttribute('data-day-sky'), credit: document.querySelector('[data-sky-credit]')?.textContent ?? '' }))
-  const today = new Date().toLocaleDateString('en-CA')
+  // zone must not be UTC) and shows it as one mark and its word, credited in the tip. Nothing is offered to pick (the
+  // owner, 14 Dec: "the app should figure it out instead of asking the user"): it was a row of five marks to choose from.
+  const sky = async () => h.evaluate(() => ({ sky: document.querySelector('[data-day-sky]')?.getAttribute('data-day-sky'), from: document.querySelector('[data-day-sky]')?.getAttribute('data-sky-from') ?? '', word: document.querySelector('[data-sky-word]')?.textContent ?? '', picks: document.querySelectorAll('[data-day-sky] button[role="radio"], [data-day-sky] [data-sky-step]').length, credit: document.querySelectorAll('[data-sky-credit]').length }))
   let read = await sky()
   for (let i = 0; i < 20 && read.sky !== 'rain'; i++) (await wait(150), (read = await sky()))
   const placeOff = (await v('settings')).journalPlace === false
-  check('weather: with “Where you wrote it” off, today’s page fills in rainy by itself, credited “Weather data from MET Norway”', placeOff && read.sky === 'rain' && read.credit === 'Weather data from MET Norway', JSON.stringify({ ...read, placeOff }))
-  await h.click('[data-day-sky] [data-sky-step="sun"]')
-  await h.waitForTimeout(600)
-  await v('sky:fill')
-  await h.waitForTimeout(400)
-  read = await sky()
-  const mine = (await v('sky:day', today))?.sky
-  check('weather: a sky picked by hand wins over MET Norway’s, and another ask leaves it', read.sky === 'sun' && !read.credit && mine?.own === true, JSON.stringify({ read, mine }))
-  await h.click('[data-day-sky] [data-sky-step="sun"]')
-  await h.waitForTimeout(600)
-  read = await sky()
-  check('weather: taking your pick back shows MET Norway’s again', read.sky === 'rain' && !!read.credit, JSON.stringify(read))
+  check('weather: with “Where you wrote it” off, today’s page fills in rainy by itself as one mark and its word, from MET Norway, with nothing to pick and no credit line in the row', placeOff && read.sky === 'rain' && read.from === 'met' && /rain/i.test(read.word) && read.picks === 0 && read.credit === 0, JSON.stringify({ ...read, placeOff }))
   await h.click(`${line} button`)
   await h.waitForTimeout(300)
   await h.fill('[data-day-session-name]', 'Draft the conference talk')

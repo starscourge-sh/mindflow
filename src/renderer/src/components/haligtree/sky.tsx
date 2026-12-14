@@ -10,8 +10,8 @@ import { dayOf } from '@/lib/notes'
 /**
  * The weather a Journal day kept, drawn: sun, cloud, rain, storm and snow in one hand (the owner, 8 Dec: "small drawn
  * weather icon"). Drawn here, not taken from an icon set, so a Calendar day's corner, the page under a day's words and the
- * digest all show the same five. Where the weather comes from is main/day-sky.ts: your own pick, else today's from MET
- * Norway (credited where it is said), else the first a capture kept that day. The place under it (item 63) is the town the page was first written in, only if turned on in Settings.
+ * digest all show the same five. Where the weather comes from is main/day-sky.ts: today's from MET Norway (credited
+ * in its tip), else the first a capture kept that day; a pick made by hand before 14 Dec still wins. The place under it (item 63) is the town the page was first written in, only if turned on in Settings.
  */
 
 export { SKIES, SKY_WORD }
@@ -60,42 +60,31 @@ export function SkyMark({ sky, size = 14, ink = SKY_INK[sky], className = '' }: 
 }
 
 /**
- * Under a day's words: its weather (a mark sets your own, one more click gives the day back to what a capture kept) and,
- * when Settings › In the Journal has it on, the town the page was written in. Quiet: one line, set apart from the words.
+ * Under a day's words: the day's weather as the app found it, one mark and its word, and, when Settings › In the Journal
+ * has it on, the town the page was written in. Nothing is asked: the weather comes from MET Norway (credited in its tip)
+ * or a capture that kept it, and a day with neither shows no weather at all. It was a row of five marks to pick from, with
+ * the picked one's word and the credit on their own lines (the owner, 14 Dec: "the app should figure it out instead of
+ * asking the user").
  */
 export function DaySky({ day, className = '' }: { day: string; className?: string }): React.JSX.Element | null {
   const read = useLive(() => call<{ sky: Kept | null; place: string | null }>('sky:day', day), { sky: null, place: null } as { sky: Kept | null; place: string | null }, [day])
   // Today's page on screen: main fills in its weather from MET Norway if it may and has none (and decides how often).
   useEffect(() => { if (day === dayOf()) void call('sky:fill') }, [day])
-  // Drawn whole once read, never as "Not said" and then again.
   if (unloaded(read)) return null
   const { sky: kept, place } = read
-  const set = (sky: Sky | null): void => (chime(sky === null ? 'off' : 'noted'), void call('sky:set', day, sky))
+  if (!kept && !place) return null
+  // A capture's own words for it ("17°C, sunny") say more than the plain word.
+  const word = kept ? (!kept.own && !kept.met && kept.said ? kept.said : SKY_WORD[kept.sky]) : null
   return (
-    <div data-day-sky={kept?.sky ?? 'none'} className={`list-out rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-4 py-2.5 ${className}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <p className="text-meta font-medium text-muted-foreground">Weather</p>
-        <div role="radiogroup" aria-label="The day's weather" className="flex items-center gap-0.5">
-          {SKIES.map((sky) => {
-            const on = kept?.sky === sky
-            return (
-              <Tip key={sky} label={on && kept?.own ? `Yours: ${SKY_WORD[sky]}. Click to take it back` : on && kept?.met ? `Weather data from MET Norway: ${SKY_WORD[sky]}. Click to set it yourself` : on ? `A capture kept it ${SKY_WORD[sky]}. Click to set it yourself` : `Set it yourself: ${SKY_WORD[sky]}`}>
-                <button type="button" role="radio" aria-checked={on} aria-label={SKY_WORD[sky]} data-sky-step={sky}
-                  onClick={() => set(on && kept?.own ? null : sky)}
-                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-[transform,opacity] duration-150 active:scale-90">
-                  <span className="block transition-[transform,opacity] duration-200" style={{ opacity: on ? 1 : 0.4, transform: `scale(${on ? 1.2 : 0.9})` }}><SkyMark sky={sky} size={18} /></span>
-                </button>
-              </Tip>
-            )
-          })}
-        </div>
-        <p data-sky-word className="text-body text-(--mf-muted-strong) italic">
-          {kept ? `${SKY_WORD[kept.sky]}${kept.own || kept.met ? '' : kept.said ? `, kept with a capture: ${kept.said}` : ''}` : 'Not said'}
-        </p>
-        {kept?.met && !kept.own && <p data-sky-credit className="text-meta text-muted-foreground">Weather data from MET Norway</p>}
-      </div>
+    <div data-day-sky={kept?.sky ?? 'none'} data-sky-from={kept ? (kept.own ? 'you' : kept.met ? 'met' : 'capture') : undefined}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-(--mf-muted-strong) ${className}`}>
+      {kept && word && (
+        <Tip label={kept.met && !kept.own ? 'Weather data from MET Norway' : kept.own ? 'Set by you' : 'Kept with a capture that day'}>
+          <span data-sky-word className="flex items-center gap-1.5"><SkyMark sky={kept.sky} size={16} />{word}</span>
+        </Tip>
+      )}
       {place && (
-        <div data-day-place className="mt-1.5 flex items-center gap-1.5 text-body text-(--mf-muted-strong)">
+        <div data-day-place className="flex items-center gap-1.5">
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span>Written in {place}</span>
           <Tip label="Forget the place">
