@@ -2,19 +2,13 @@
    soft contact shadow, as a commonplace book's cut-out skulls, bats and eyes of Horus sit over the writing. Paper, not
    a UI card: no box, no ring; picked, it glows on its own outline. */
 
-:root {
-  /* How a sticker lands: let go, it settles with a little spring. On the page's root, so a block carried by its grip
-     lands on the same curve and time (lib/block-carry.tsx reads both). */
-  --hg-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
-  --hg-settle: 460ms;
-}
-
 .hg-has-stickers { position: relative; }
 .hg-sticker-host { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 
 .hg-sticker {
   --hg-edge: #fffdf7;
   --hg-ink: 0 0 0;
+  /* How it settles when let go: written on each sticker from lib/motion.ts SETTLE, the one a carried block lands on too. */
   position: absolute;
   cursor: grab;
   touch-action: none;

@@ -18,7 +18,7 @@ import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
 import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
-import { motionOff } from "@/lib/motion"
+import { SETTLE, motionOff } from "@/lib/motion"
 import "@/components/haligtree/stickers.css"
 
 /**
@@ -766,7 +766,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         onPointerEnter={(event) => editable && (hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
         onPointerLeave={() => (hovering.current?.(), (hovering.current = null))}
         onContextMenu={() => editable && setPicked({ view, id })}
-        style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z }}>
+        style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
           {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
           <Cut src={sticker.src} imgProps={{ decoding: "sync", style: shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined,

@@ -313,24 +313,30 @@ try {
       const target = await spot('A quote', 0, false)
       await h.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await h.mouse.down()
       for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (target.y - 6 - grip.y) * i / 14); await frame() }
-      await h.mouse.up()
       // Let go, it lands as a sticker does, and what it lands among makes room with a glide, never one jump (the owner,
       // 14 Dec: "its just a abrupt glitchy drop"). Here the block is let go nearly where it lands, so what travels is the
-      // quote it goes over, pushed down by the block's height: its top read every frame for 420 ms (at most 60 frames),
-      // then once more when the landing has run out: by the last frame it is nearer its place than it began.
-      const path = await h.evaluate((ED) => new Promise((done) => {
+      // quote it goes over, pushed down by the block's height. Read from the release itself: a listener heard with the
+      // pointer's own release (after the carry's, so the landing has begun) reads the quote's top there and then every
+      // frame for 420 ms (at most 60 frames), then once more when the landing has run out: by the last frame it is
+      // nearer its place than it began.
+      await h.evaluate((ED) => {
         const block = () => [...document.querySelector(ED).children].find((one) => one.textContent.includes('A quote'))
-        const tops = []
-        const start = performance.now()
-        const tick = () => {
-          const one = block()
-          if (one) tops.push(Math.round(one.getBoundingClientRect().top))
-          if (performance.now() - start < 420 && tops.length < 60) return void requestAnimationFrame(tick)
-          const last = block()
-          Promise.all((last?.getAnimations() ?? []).map((one) => one.finished.catch(() => {}))).then(() => done({ tops, rest: last ? Math.round(last.getBoundingClientRect().top) : null }))
-        }
-        requestAnimationFrame(tick)
-      }), ED)
+        window.__landing = new Promise((done) => window.addEventListener('pointerup', () => {
+          const tops = []
+          const start = performance.now()
+          const read = () => { const one = block(); if (one) tops.push(Math.round(one.getBoundingClientRect().top)) }
+          const tick = () => {
+            read()
+            if (performance.now() - start < 420 && tops.length < 60) return void requestAnimationFrame(tick)
+            const last = block()
+            Promise.all((last?.getAnimations() ?? []).map((one) => one.finished.catch(() => {}))).then(() => done({ tops, rest: last ? Math.round(last.getBoundingClientRect().top) : null }))
+          }
+          read()
+          requestAnimationFrame(tick)
+        }, { capture: true, once: true }))
+      }, ED)
+      await h.mouse.up()
+      const path = await h.evaluate(() => window.__landing)
       const steps = new Set(path.tops).size
       check('everyday: a block carried by its grip lands and the lines it goes among make room with a glide (more than 3 steps, ending there), never one jump',
         steps > 3 && path.rest != null && Math.abs(path.tops.at(-1) - path.rest) < Math.abs(path.tops[0] - path.rest),

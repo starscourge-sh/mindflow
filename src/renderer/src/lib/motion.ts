@@ -29,6 +29,12 @@ export const EASE = [0.42, 0, 0.58, 1] as const
 /** The same curve as a CSS easing string, for the Web Animations API and inline styles. */
 export const EASING = `cubic-bezier(${EASE.join(', ')})`
 
+/**
+ * How a sticker settles when it is let go: a little spring, past and back (stickers.css reads it as --hg-spring and
+ * --hg-settle). A block carried by its grip lands on the same (lib/block-carry.tsx).
+ */
+export const SETTLE = { duration: 460, easing: 'cubic-bezier(0.34, 1.5, 0.64, 1)' } as const
+
 /** Reduce motion is on: things still fade, but nothing moves or grows. Asked of one kept query: the hover light asks on every row crossed. */
 let reduceQuery: MediaQueryList | null = null
 const reduced = (): boolean => (reduceQuery ??= matchMedia('(prefers-reduced-motion: reduce)')).matches

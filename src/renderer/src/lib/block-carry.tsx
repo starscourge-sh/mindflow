@@ -9,7 +9,7 @@ import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
 import { chime } from './sound'
 import { slotTicker } from './proximity'
-import { still } from './motion'
+import { SETTLE, still } from './motion'
 import { cut } from '../../../main/clip'
 import '@/lib/carry-cursor'
 
@@ -481,9 +481,10 @@ function end(drop: boolean, heard = true): void {
   draw()
   if (heard) chime(moved ? 'gather' : 'stay')
   if (moved) view.focus()
-  // After the writes above (each one quietly, a microtask): the blocks are where the move put them, not yet painted.
-  // Put back (Esc, nowhere, a refusal), it lands at home the same way while the blocks round it glide back there.
-  if (first) queueMicrotask(() => land(view, first, moved ? nodes : null, range, moved || one.copy || one.away ? [] : sources))
+  // Last in the same quiet batch as the writes above (each slide taken off, the carried marks off): the blocks stand
+  // where the move put them, not yet painted, and the landing is never read before them. Put back (Esc, nowhere, a
+  // refusal), it lands at home the same way while the blocks round it glide back there.
+  if (first) quietly(view, () => land(view, first, moved ? nodes : null, range, moved || one.copy || one.away ? [] : sources))
 }
 
 /* The landing ------------------------------------------------------------------------------------------------------ */
@@ -495,7 +496,15 @@ function end(drop: boolean, heard = true): void {
  * graceful setting down a sticker is ... its just a abrupt glitchy drop"). Motion off or Reduce motion: it is simply
  * there. Read as a FLIP: where each stood, where each now stands, and each drawn back to where it was, then let go.
  */
-type Standing = { from: { left: number; top: number } | null; at: { x: number; y: number }; blocks: Map<Block, { left: number; top: number }> }
+type Spot2 = { left: number; top: number }
+type Standing = { from: Spot2 | null; at: { x: number; y: number }; blocks: Map<Block, Spot2>; byWords: Map<string, Spot2[]> }
+
+/**
+ * What a block holds, as a name to find it by after the move: the same block may come back from the move as a new
+ * node (a plugin tidying the note after it, a block's name taken off a copy), so it is found again by its kind and
+ * words, in the note's order, when it is not the very same.
+ */
+const wordsOf = (node: Block): string => `${node.type.name}|${node.childCount}|${String(node.attrs.src ?? '')}|${node.textContent.slice(0, 160)}`
 
 /** The note's blocks a landing moves among: each block of the note, and for a row of columns each column's blocks. */
 function blocksOf(view: EditorView): [Block, HTMLElement][] {
@@ -515,22 +524,23 @@ function standing(one: Held, dropped: boolean): Standing {
   const page = one.view.dom.getBoundingClientRect()
   // The carried card, where the pointer let it go; carried by the browser's own drag, the pointer itself.
   const card = one.away ? null : document.querySelector<HTMLElement>('[data-block-carry-layer] [data-block-card]')?.getBoundingClientRect()
-  const blocks = new Map<Block, { left: number; top: number }>()
+  const blocks = new Map<Block, Spot2>()
+  const byWords = new Map<string, Spot2[]>()
   if (dropped) for (const [node, el] of blocksOf(one.view)) {
     if (one.nodes.includes(node)) continue
+    // Where it is seen now: its slide aside (carry.tsx makeWay) counted in, so a block caught mid-slide goes on from there.
     const box = el.getBoundingClientRect()
-    blocks.set(node, { left: box.left - page.left, top: box.top - page.top })
+    const at = { left: box.left - page.left, top: box.top - page.top }
+    blocks.set(node, at)
+    const key = wordsOf(node)
+    byWords.set(key, [...(byWords.get(key) ?? []), at])
   }
-  return { from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks }
+  return { from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks, byWords }
 }
-
-const cssTime = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [number, number] | null, home: HTMLElement[]): void {
   if (view.isDestroyed) return
-  const easing = cssTime('--hg-spring')
-  const duration = parseFloat(cssTime('--hg-settle'))
-  if (!easing || !duration) return
+  const { duration, easing } = SETTLE
   // What landed: the blocks now in the range the move put them in, or (beside a block, into an item) the same blocks
   // wherever the note now holds them (the very blocks, else ones the same, as a plugin may have redrawn one since).
   const find = (is: (node: Block, pos: number) => boolean): HTMLElement[] => {
@@ -560,9 +570,13 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
   }
   // The rest glide from where they stood on the carry's own curve: words that make room move, never bounce. (Put back,
   // they are already gliding home: carry.tsx clearWay.)
+  const taken = new Map<string, number>()
   if (nodes) for (const [node, el] of blocksOf(view)) {
     if (landed.includes(el)) continue
-    const was = first.blocks.get(node)
+    const key = wordsOf(node)
+    const order = taken.get(key) ?? 0
+    taken.set(key, order + 1)
+    const was = first.blocks.get(node) ?? first.byWords.get(key)?.[order]
     if (!was) continue
     const box = el.getBoundingClientRect()
     const dx = was.left - (box.left - page.left)
