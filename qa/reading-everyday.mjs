@@ -177,6 +177,9 @@ try {
   })
   check('the panel\'s cover fills its width, keeping its shape', !!room && room.cover >= room.inner - 1 && Math.abs(room.tall - (room.cover * 4) / 3) <= 2, JSON.stringify(room))
   const strip = h.locator('[data-reading-panel] [data-page-bar] .book-bar-strip')
+  // Under the cover and its buttons: scrolled to in the panel, as a person does (the cover fills the width now).
+  if (await strip.count()) await strip.scrollIntoViewIfNeeded()
+  await h.waitForTimeout(500)
   const stripBox = (await strip.count()) ? await strip.boundingBox() : null
   if (stripBox) await h.mouse.move(stripBox.x + stripBox.width / 3, stripBox.y + stripBox.height / 2)
   const named = stripBox ? await waitFor(() => h.evaluate(() => /p\. \d+/.test(document.querySelector('[data-reading-panel] [data-page-bar] .book-bar-strip')?.textContent ?? '')), 3000) : false
