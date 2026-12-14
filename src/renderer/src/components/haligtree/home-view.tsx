@@ -336,13 +336,13 @@ function RowCard({ card, list, at, actions }: { card: Card; list: Card[]; at: nu
 }
 
 /** A part's heading: the one section head (ui.tsx SectionHead), Show all at its end. No numbered chip over it: eight of them down Home said nothing the titles do not (the owner, 29 Nov). */
-function Heading({ title, onAll, extra, plain = false }: { title: ReactNode; /** The small letterspaced word over it. */ chip?: string; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
+function Heading({ title, onAll, extra, plain = false }: { title: ReactNode; onAll?: () => void; extra?: ReactNode; /** On a page whose parts are headed in the text face (the Week's page), its heading as theirs. */ plain?: boolean }): React.JSX.Element {
   if (plain) return <div data-section-head className="flex min-w-0 items-baseline gap-3"><h2 className="ml-0.5 min-w-0 flex-1 text-body font-semibold text-foreground">{title}</h2>{extra}</div>
   return <SectionHead title={title} onAll={onAll} extra={extra} />
 }
 
 /** A row that scrolls sideways, with › and ‹ on hover and its edges faded where there is more. */
-function Row({ title, chip, lead, onAll, menu, plain = false, children }: { title: ReactNode; /** Headed as the page around it heads its parts (Heading `plain`). */ plain?: boolean; /** The small letterspaced word over the title. */ chip?: string; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { over: string; title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
+function Row({ title, lead, onAll, menu, plain = false, children }: { title: ReactNode; /** Headed as the page around it heads its parts (Heading `plain`). */ plain?: boolean; /** Held still at the left while the cards slide beside it, under its own heading. */ lead?: { title: ReactNode; node: ReactNode }; onAll?: () => void; /** The row's own choices, last in the group on the right. */ menu?: MenuItem[]; children: ReactNode }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
   const measure = (): void => {
@@ -361,20 +361,23 @@ function Row({ title, chip, lead, onAll, menu, plain = false, children }: { titl
     box.scrollBy({ left: by * box.clientWidth * 0.8, behavior: glideWay() })
   }
   const mask = `linear-gradient(to right, ${edges.left ? 'transparent 0, black 2rem' : 'black 0'}, ${edges.right ? 'black calc(100% - 3rem), transparent 100%' : 'black 100%'})`
+  // A lead with nothing beside it (one thing coming back): it takes the row, its heading has the Show all, and no
+  // heading stands over an empty half.
+  const alone = !!lead && Children.count(children) === 0
   return (
     <section className="group/shelf flex flex-col gap-1 [--card:9rem] @[44rem]/page:[--card:10.5rem]">
       {/* ‹ and › beside Show all, never over a card's words. */}
       <div className={lead ? 'flex flex-col gap-3 @[44rem]/page:flex-row @[44rem]/page:gap-6 @[44rem]/page:pl-5' : ''}>
       {lead && (
-        <div className="flex min-w-0 shrink-0 flex-col gap-1 px-5 @[44rem]/page:w-[50%] @[44rem]/page:px-0">
-          <Heading chip={lead.over} title={lead.title} />
+        <div className={`flex min-w-0 shrink-0 flex-col gap-1 px-5 @[44rem]/page:px-0 ${alone ? 'flex-1 @[44rem]/page:pr-5' : '@[44rem]/page:w-[50%]'}`}>
+          <Heading title={lead.title} onAll={alone ? onAll : undefined} />
           {/* As tall as a whole tile beside it, picture and words: the row's own height, never the picture's alone. */}
           <div className="flex min-h-0 flex-1 pt-1 pb-1">{lead.node}</div>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      {!alone && <div className="flex min-w-0 flex-1 flex-col gap-1">
       <div className={lead ? 'px-5 @[44rem]/page:pr-5 @[44rem]/page:pl-0' : 'px-5'}>
-        <Heading plain={plain} title={title} chip={chip} onAll={onAll} extra={(edges.left || edges.right || menu) && (
+        <Heading plain={plain} title={title} onAll={onAll} extra={(edges.left || edges.right || menu) && (
           <span className="flex shrink-0 items-center gap-1 self-center">
             {(edges.left || edges.right) && (['left', 'right'] as const).map((side) => (
               <Tip key={side} label={side === 'left' ? 'Back' : 'More'}>
@@ -394,17 +397,17 @@ function Row({ title, chip, lead, onAll, menu, plain = false, children }: { titl
           {children}
         </div>
       </div>
-      </div>
+      </div>}
       </div>
     </section>
   )
 }
 
 /** A short list: the shape for things you act on one by one. */
-function List({ title, chip, onAll, children }: { title: ReactNode; chip?: string; onAll?: () => void; children: ReactNode }): React.JSX.Element {
+function List({ title, onAll, children }: { title: ReactNode; onAll?: () => void; children: ReactNode }): React.JSX.Element {
   return (
     <section className="flex min-w-0 flex-col gap-1">
-      <div className="px-2"><Heading title={title} chip={chip} onAll={onAll} /></div>
+      <div className="px-2"><Heading title={title} onAll={onAll} /></div>
       <div className="flex flex-col">{children}</div>
     </section>
   )
@@ -529,8 +532,6 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   )
 }
 
-/** Kept words, set as quotes in a few columns: a row's cards share one height, their line about why at the foot. */
-/** Home's own shelves, filled from lib/examples.ts, for a first start with nothing in it. */
 /**
  * The Inbox, said plainly on Home: what came in this week, what older still waits, and what rests in Older captures
  * (put away on its own, in Archived), each counted apart: "12 new this week · 129 put away in Older captures", never
@@ -560,6 +561,7 @@ function InboxLine({ onOpen, onResting }: { onOpen: () => void; onResting: () =>
   )
 }
 
+/** Home's own shelves, filled from lib/examples.ts, for a first start with nothing in it. */
 function ExampleHome(): React.JSX.Element {
   const none: Actions = { open: () => undefined, read: () => undefined }
   const card = (one: { id: string; kind: string; private: number; attribution: string | null }, type: Kind, title: string, at: string, extra: Partial<Card> = {}): Card =>
@@ -573,8 +575,8 @@ function ExampleHome(): React.JSX.Element {
         {tiles.map((one) => <Tile key={one.id} card={one} pinned={false} actions={none} onHover={() => undefined} />)}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
-        <List chip="Tasks" title="Next up">{exampleTasks().slice(0, 3).map((task) => <TaskRow key={task.id} task={task} actions={none} />)}</List>
-        <List chip="Questions" title="Questions you're holding">
+        <List title="Next up">{exampleTasks().slice(0, 3).map((task) => <TaskRow key={task.id} task={task} actions={none} />)}</List>
+        <List title="Questions you're holding">
           {held.map((one) => (
             <ListRow key={one.id} card={one} actions={none} lead={<Orbit className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}>
               <span className="line-clamp-2 text-foreground">{one.title}</span>
@@ -656,7 +658,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
                   </Tip>
                 )}
                 {readable(lead) && <RoundRead onRead={() => actions.read(cards, 0)} className="!size-9 !bg-foreground/[0.08] !text-foreground !shadow-none hover:!bg-foreground/[0.12]" />}
-                <Tip label="More" offset={6}><span className="flex"><MenuButton small items={() => flatMenu(menuFor(lead, actions, cards, 0))} /></span></Tip>
+                <MenuButton small items={() => flatMenu(menuFor(lead, actions, cards, 0))} />
               </span>
             </div>
           </div>
@@ -666,7 +668,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
     </RowMenu>
   )
   return (
-    <Row chip="Waiting" title="Also due" onAll={onAll} lead={{ over: 'Due back today', title, node: feature }}>
+    <Row title="Also due" onAll={onAll} lead={{ title, node: feature }}>
       {rest.map((card, at) => <ComingTile key={`${card.type}:${card.id}`} card={card} list={cards} at={at + 1} actions={actions} />)}
     </Row>
   )
@@ -1043,7 +1045,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* On Home: the time gone, once turned on in Settings, and what waits in the Inbox. */}
       <div data-home-plan className="page-column relative flex w-full flex-col gap-6 px-5 pt-4 empty:hidden">
         {/* No line for last month here: Home announces only the digest (its cover above), work list 303. */}
-        {settings?.homeTimeGone === true && <TimeGone heading={<Heading chip="Time" title="Time gone" />} />}
+        {settings?.homeTimeGone === true && <TimeGone heading={<Heading title="Time gone" />} />}
       </div>
       {empty && starting ? null : empty ? (
         // Nothing yet: Home as it will look, with a few made-up shelves, dimmed and out of reach.
@@ -1073,7 +1075,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           <div className="flex flex-col gap-4 empty:hidden">
             {/* What the tiles are, said once: a newcomer should not have to guess. Under the
                 chips, so a chip with no tiles never moves the chips under the pointer. */}
-            {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading chip="Lately" title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
+            {(shownTiles.length > 0 || wrapOpened > 0) && <div className="px-5"><Heading title={pins.length ? 'Favorites, and what you opened lately' : 'What you opened lately'} /></div>}
             {(shownTiles.length > 0 || wrapOpened > 0) && (
               <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
                 {/* A digest opened in its window is one of these until the window closes (wrap-story.tsx WrapTiles). */}
@@ -1084,7 +1086,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           </div>
 
           {/* The books part way through: each opens at the page you left it. */}
-          <ContinueReading extra={resume} heading={() => <Heading chip="Reading" title="Continue reading" onAll={() => onView('reading')} />} />
+          <ContinueReading extra={resume} heading={() => <Heading title="Continue reading" onAll={() => onView('reading')} />} />
 
           {(nextUp.length > 0 || questions.length > 0) && (
             // Side by side only when both are there: one list alone took half the band, two small rows beside a wide
@@ -1110,7 +1112,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           )}
 
           {jump.length > 0 && (
-            <Row chip="Jump back" title="Jump back in" onAll={() => onView('all')}>
+            <Row title="Jump back in" onAll={() => onView('all')}>
               {jump.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={jump} at={at} actions={actions} />)}
             </Row>
           )}
@@ -1124,7 +1126,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             // empty half (3 Dec pass).
             <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 ${tidy.length > 0 && again.length > 0 ? '@[44rem]/page:grid-cols-2' : ''}`}>
               {tidy.length > 0 && (
-                <List chip="Tidy" title="Picked for today's tidy" onAll={() => onView('inbox')}>
+                <List title="Picked for today's tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
                     <ListRow key={card.id} card={card} actions={actions} lead={<KindMark card={card} grain={false} className="mt-px size-5 shrink-0 rounded-[5px] [&_svg]:size-3" />}
                       aside={<span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{whenInLine(card.at)}</span>}>
@@ -1134,7 +1136,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
                 </List>
               )}
               {again.length > 0 && (
-                <List chip="Again" title="You keep coming back to this">
+                <List title="You keep coming back to this">
                   {again.map((card) => (
                     <ListRow key={card.id} card={card} actions={actions} lead={<Repeat2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                       aside={<span className="mt-0.5 shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-xs text-muted-foreground tabular-nums">{card.count}×</span>}>
@@ -1148,7 +1150,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           )}
 
           {tagRows.map(({ tag: name, color, cards }) => (
-            <Row key={name} chip="Tags" title={<>More from <button type="button" data-home-tag={name} {...hoverNote('tag', name)} onClick={() => (chime('page'), onView('tags', name))}
+            <Row key={name} title={<>More from <button type="button" data-home-tag={name} {...hoverNote('tag', name)} onClick={() => (chime('page'), onView('tags', name))}
               className="rounded px-0.5 decoration-1 underline-offset-4 transition-colors duration-80 hover:bg-[color-mix(in_oklab,var(--tag-ink)_18%,transparent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               style={{ color: tagColour(name, color), '--tag-ink': tagColour(name, color) } as React.CSSProperties}>#{name}</button></>} onAll={() => onView('tags', name)}
               menu={[{ label: `Hide #${name} from Home`, hint: 'Another tag takes its place. Bring it back from the tag’s own page.', run: () => sayNow(haligtree.setTag(name, { homeHidden: true }), `#${name} is off Home`, () => void haligtree.setTag(name, { homeHidden: false })) }]}>
@@ -1157,7 +1159,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
           ))}
 
           {week.length > 0 && (
-            <Row chip="This week" title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
+            <Row title="From this week" onAll={() => (sessionStorage.setItem(TO_CAUGHT, '1'), onView('weekpage'))}>
               {week.map((card, at) => <RowCard key={`${card.type}:${card.id}`} card={card} list={week} at={at} actions={actions} />)}
             </Row>
           )}
@@ -1194,7 +1196,7 @@ function SourcesRow({ onAll }: { onAll: () => void }): React.JSX.Element | null 
   const shown = list.filter((one) => one.count > 0 && !one.work).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 12)
   if (shown.length < 2) return null
   return (
-    <Row chip="Sources" title="Who and what you took from lately" onAll={onAll}>
+    <Row title="Who and what you took from lately" onAll={onAll}>
       {shown.map((one) => {
         const person = one.field === 'attribution'
         return (
