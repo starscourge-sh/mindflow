@@ -423,7 +423,7 @@ const TAB: Record<Kind, string> = {
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
   themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
-  hours: 'When ideas came', well: 'What went well', drafts: 'The week, as Hal AI read it', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
+  hours: 'When ideas came', well: 'What went well', drafts: 'A draft summary', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
 /**
  * At most this many pages: the title and the figures always, the rest by what there is to say, most telling first. One
@@ -1936,7 +1936,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         ratio: '0.9fr 1.1fr',
         a: <>
-          <Heading lead title="What you saw" note={`${n === 1 ? 'A picture' : `${num(n)} of the pictures`} you kept ${spanWord(f)}: photographs and paintings of your own, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
+          {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page
+              never says its name twice (the 14 Dec run). */}
+          <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 3 ? ' Click the film to wind it on.' : ''}`} wash={WASH.rose} />
           {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
             {named.map((one) => (
               <li key={one.id} className="flex items-baseline gap-[0.8em] border-b py-[0.45em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
@@ -2072,7 +2074,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // the figure (the owner, 13 Dec: "You wrote every day" crowded low right and left half the page empty).
         drawing: ink(`days:${f.from}`, 'w-[78%]'),
         a: <>
-          <Heading title={every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'The days you wrote'} wash={WASH.sienna} />
+          <Heading title={every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'You wrote now and then'} wash={WASH.sienna} />
           <div>
             <p className="m-0"><span className="block tabular-nums" style={ROLE.big}><Roll n={b.wroteOn.length} play={accent !== undefined} at={accent ?? 0} takes={ACCENT} /></span>
             <span className="mt-[0.4em] block text-pretty" style={ROLE.small}>{every
@@ -2099,21 +2101,24 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       // One column: the sentences, then the span as a dot a day on the same left edge, then where it was counted from
       // (the 5 Dec review: the dots floated bottom right while the left column stood empty under the sentence). A
       // painting has the other column, so two thirds of the page no longer stand empty (the 13 Dec walk).
+      const spanName = f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'
+      const felt = m.days.length ? MOOD_WORD[Math.round(average) - 1] : null
       return sheet({
         drawing: ink(`moods:${f.from}`, 'w-full'),
         a: <>
-          <Heading title="How the days felt" wash={WASH.sienna} />
+          {/* The running head names the section ("How the days felt"); the heading says how they felt (the 14 Dec run). */}
+          <Heading title={felt ? `${spanName} felt ${felt}` : 'Your moods, as they came'} wash={WASH.sienna} />
           <div data-wrap-mood-lines className="max-w-[34em] space-y-[0.8em]">
             {p.lines.length ? p.lines.map((line) => <p key={line} className="m-0 text-pretty" style={ROLE.body}>{line}</p>)
               : <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
             {p.words.length > 0 && <p className="m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
           </div>
           {m.days.length > 0 && <div data-wrap-moods className="mt-[1.6em] max-w-[34em]">
-          <Label>{f.period === 'year' ? 'The year' : f.period === 'month' ? f.name : 'The week'}, a dot a day</Label>
+          <Label>{spanName}, a dot a day</Label>
           <div className="mt-[0.6em] flex flex-wrap gap-[0.1765rem]">
             {m.days.map((one) => <span key={one.day} title={`${dayjs(one.day).format('D MMM')}: ${MOOD_WORD[one.mood - 1]}`} className="block size-[0.7em] rounded-full" style={{ background: MOOD_INK[one.mood - 1] }} />)}
           </div>
-          <p className="m-0 mt-[0.6em]" style={ROLE.small}>{plural(m.days.length, 'day')}, on average {MOOD_WORD[Math.round(average) - 1]} ({average.toFixed(1)} out of 5).</p>
+          <p className="m-0 mt-[0.6em]" style={ROLE.small}>{plural(m.days.length, 'day')}, on average {average.toFixed(1)} out of 5.</p>
           <div className="mt-[0.4em] flex items-center gap-[0.4em]" style={ROLE.small}>
             <span>low</span>{MOOD_INK.map((ink) => <span key={ink} className="block size-[0.55em] rounded-full" style={{ background: ink }} />)}<span>bright</span>
           </div>
@@ -2131,7 +2136,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         // empty (the 13 Dec walk).
         drawing: ink(`about:${f.from}`, 'w-full'),
         a: <>
-          <Heading title="What you keep returning to" wash={WASH.sienna} />
+          {/* The running head names the section ("What you keep returning to"); the heading says what came back (the 14 Dec
+              run). With no word come back, the page is what you wrote and did, said once in the heading. */}
+          <Heading title={a.returning.length === 1 ? 'One word keeps coming back' : a.returning.length ? `${num(a.returning.length)} words keep coming back` : 'What you wrote about, and what you did'} wash={WASH.sienna} />
           <div data-wrap-about className="max-w-[36em] space-y-[1.3em]">
             {a.returning.map((one) => (
               <div key={one.word} data-wrap-returning={one.word}>
@@ -2141,7 +2148,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
               </div>
             ))}
             {a.doing.length > 0 && <div data-wrap-doing>
-              <Label>What you wrote about, and what you did</Label>
+              {a.returning.length > 0 && <Label>What you wrote about, and what you did</Label>}
               {a.doing.map((one) => (
                 <div key={one.word} className="mt-[0.7em]">
                   <p className="m-0 text-pretty" style={ROLE.body}>You wrote about “{one.word}” on {plural(one.wrote, 'day')}{one.closed ? ` and closed ${plural(one.closed, 'task')} with it` : one.open ? `; “${cut(one.open, 60)}” is still open` : ''}.</p>
@@ -2192,7 +2199,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
         ratio: '1.35fr 0.65fr',
         drawing: ink(`well:${f.from}`, 'w-full'),
         a: <>
-          <Heading title="What went well" note={from} wash={WASH.sap} />
+          {/* The running head names the section ("What went well"); the heading counts what did (the 14 Dec run). */}
+          <Heading title={f.well.length + nights === 1 ? 'One good thing' : `${num(f.well.length + nights)} good things`} note={from} wash={WASH.sap} />
           <Ruled at={accent} lines={lines} />
         </>
       })
@@ -2364,7 +2372,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       const shown = again.notes
       return sheet({
         ratio: '0.8fr 1.2fr',
-        a: <Heading lead title="The idea you kept having" note={`You wrote it down ${times(again.n)} ${spanWord(f)}, each time in other words. Side by side, it is one idea.`} wash={WASH.ochre} />,
+        // The running head names the section ("The idea you kept having"); the heading says how often (the 14 Dec run).
+        a: <Heading lead title={`One idea, written ${times(again.n)}`} note={`Each time in other words, ${spanWord(f)}. Side by side, they read as one.`} wash={WASH.ochre} />,
         b: <ol data-wrap-idea className={`m-0 my-auto grid list-none gap-x-[1.6em] gap-y-[1.6em] p-0 ${shown.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {shown.map((one) => (
             <li key={one.id} data-wrap-idea-note className="border-l pl-[1em]" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 18%, transparent)' }}>
@@ -2384,7 +2393,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
       return sheet({
         ratio: '1fr 0.9fr',
         a: <>
-          <Heading lead title="The note that came back most" note={`${parts.charAt(0).toUpperCase()}${parts.slice(1)}, ${spanWord(f)}.`} wash={WASH.sap} />
+          {/* The running head names the section ("The note that came back most"); never said again under it (the 14 Dec run). */}
+          <Heading lead title="It keeps coming back" note={`${parts.charAt(0).toUpperCase()}${parts.slice(1)}, ${spanWord(f)}.`} wash={WASH.sap} />
           <div data-wrap-back-note className="my-auto">
             <Label>Kept {dayjs(c.kept).format('D MMMM YYYY')}</Label>
             <Hand text={cut(c.title, 120)} className="mt-[0.4em] text-[2em] leading-[1.25] text-pretty" />
