@@ -129,16 +129,27 @@ function syncRun(bar: HTMLElement): void {
 }
 
 /**
- * Reaching its flag mid-hop: the hop is let finish, to the ground, then it stays there (the sitting pose is drawn at
- * once). Taking the hop's class away dropped it from up to 10px to the ground in one frame.
+ * Reaching its flag mid-hop: the hop is let finish, to the ground, and the answer is when it is there. Taking the hop's
+ * class away dropped it from up to 10px to the ground in one frame.
  */
-function landRun(bar: HTMLElement): void {
+function landRun(bar: HTMLElement): Promise<unknown> {
   const hop = runOf(bar).find((one) => one.animationName === 'pb-hop')
   const time = hop?.effect?.getComputedTiming()
-  if (!hop || !time || time.progress == null || time.currentIteration == null) return
+  if (!hop || !time || time.progress == null || time.currentIteration == null) return Promise.resolve()
   const [down, up] = HOP_ON_GROUND
   const end = time.progress < down ? time.currentIteration + down : time.progress > up ? time.currentIteration + 1 + down : time.currentIteration + time.progress
   hop.effect?.updateTiming({ iterations: end })
+  return hop.finished.catch(() => {})
+}
+
+/**
+ * At the flag, one thing after another (item 10, the choreography of the jump): the slide there ends and the hop in the
+ * air lands, together; only then does it sit, the cacti fade, the ground stops and the flag stands, and it gives its
+ * small hop for joy. All at once, as it was, it sat in mid-air, slid the last of the way seated and the cacti vanished.
+ */
+function arrived(bar: HTMLElement): Promise<unknown> {
+  const fill = bar.querySelector<HTMLElement>('[data-bar-fill]')
+  return Promise.all([landRun(bar), ...(fill?.getAnimations() ?? []).map((one) => one.finished.catch(() => {}))])
 }
 
 /** The ignition: quick and out, on the sandbox blade's own curve. */
@@ -203,11 +214,12 @@ export function ProgressBar({
   // has slid all the way out, not as it starts to.
   const self = useRef<HTMLSpanElement>(null)
   const before = useRef(at)
-  const arrive = quick && kind === 'dino' ? 600 : quick ? 220 : duration
+  const arrive = quick ? 220 : duration
   useEffect(() => {
     const full = at >= 1 && before.current < 1
     before.current = at
-    if (!full) return
+    // The dinosaur's is when it has arrived (below).
+    if (!full || kind === 'dino') return
     // Asked now, as it fills: the action's own sound is then just behind it.
     const quiet = chimedWithin(400)
     const out = setTimeout(() => self.current && (kind === 'saber' ? charged(self.current, silent) : filled(self.current, kind, silent || quiet || chimedWithin(arrive + 100))), arrive)
@@ -215,13 +227,33 @@ export function ProgressBar({
     // Only a change of value counts; the slide's length is read as it was.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, kind])
-  // The dinosaur: home on the ground when the bar is full, and, when it runs again, back on one clock with the cacti.
+  // The dinosaur: seated by its flag once it has arrived there (a bar opened full is seated already), and, when it runs
+  // again, back on one clock with the cacti.
   const home = at >= 1
-  useLayoutEffect(() => {
-    if (kind !== 'dino' || !self.current) return
-    if (home) landRun(self.current)
-    else syncRun(self.current)
+  const [sat, setSat] = useState(home)
+  useEffect(() => {
+    const bar = self.current
+    if (kind !== 'dino' || !bar) return
+    if (!home) return setSat(false)
+    if (sat) return
+    let gone = false
+    const asked = performance.now()
+    void arrived(bar).then(() => {
+      if (gone) return
+      setSat(true)
+      filled(bar, 'dino', silent || chimedWithin(performance.now() - asked + 400))
+    })
+    return () => void (gone = true)
+    // Only arriving or leaving counts; `sat` is read as it was.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, home])
+  const seated = sat && home
+  useLayoutEffect(() => {
+    const bar = self.current
+    if (kind !== 'dino' || !bar) return
+    if (seated) void landRun(bar)
+    else syncRun(bar)
+  }, [kind, seated])
   const move = {
     // Grown by a click, a plain bar answers at once, as quickly as the other styles.
     transition: quick && kind === 'saber' ? IGNITE : quick && kind === 'dino' ? 'transform 600ms var(--mf-ease)' : quick ? 'transform 220ms var(--mf-ease)' : `transform ${duration}ms var(--mf-ease)`
@@ -268,24 +300,25 @@ export function ProgressBar({
   }
 
   if (kind === 'dino') {
-    const done = at >= 1
+    const done = seated
     return (
-      <span {...bar} ref={self} className={`pb-dino relative block h-[22px] overflow-x-clip text-foreground ${className}`}>
+      // Seated, the ground and the cacti stop where they are, by a rule (main.css), the cacti fading: taken away, they leapt
+      // back to the lap's start. Paused from here instead, the window's own pause (unlooked at) no longer reached them.
+      <span {...bar} ref={self} data-seated={done ? '' : undefined} className={`pb-dino relative block h-[22px] overflow-x-clip text-foreground ${className}`}>
         {/* The ground: dots all the way, sliding by while it runs, the run so far drawn over them. */}
         <span aria-hidden className="absolute inset-x-0 bottom-[2px] h-[1.5px] overflow-hidden">
-          <span className={`pb-ground absolute inset-y-0 left-0 -right-28 ${done ? '' : 'pb-scroll'}`} />
+          <span className="pb-ground pb-scroll absolute inset-y-0 left-0 -right-28" />
         </span>
-        <span aria-hidden data-bar-fill className={`absolute inset-y-0 left-0 ${done ? 'right-[34px]' : 'right-[24px]'}`} style={{ ...move, transform: `translateX(${shown * 100}%)` }}>
+        {/* Its way ends where it sits, beside the flag, running or not: a way that shortened as it arrived put it 10px back in one frame. */}
+        <span aria-hidden data-bar-fill className="absolute inset-y-0 left-0 right-[34px]" style={{ ...move, transform: `translateX(${shown * 100}%)` }}>
           <span className="absolute bottom-[2px] h-[1.5px] w-[200vw] right-[calc(100%-12px)] bg-current opacity-55" />
           {/* The cacti come in from the right at one speed, pass under the
               dinosaur as it hops, and fade a little way behind it. */}
-          {!done && (
-            <span className="absolute inset-y-0 -left-10 w-[200vw] [mask-image:linear-gradient(to_right,transparent,black_28px)]">
-              <span className="pb-scroll absolute inset-0">
-                {[-1, 0, 1, 2, 3, 4, 5].map((k) => <Cactus key={k} at={40 + 8 + k * 112} />)}
-              </span>
+          <span className={`absolute inset-y-0 -left-10 w-[200vw] [mask-image:linear-gradient(to_right,transparent,black_28px)] transition-opacity duration-300 ease-(--mf-ease) ${done ? 'opacity-0' : ''}`}>
+            <span className="pb-scroll absolute inset-0">
+              {[-1, 0, 1, 2, 3, 4, 5].map((k) => <Cactus key={k} at={40 + 8 + k * 112} />)}
             </span>
-          )}
+          </span>
           <span className="pb-runner absolute bottom-0 left-0 block h-full w-6"><Dino done={done} /></span>
         </span>
         {done && <Flag />}
@@ -398,7 +431,7 @@ function Cactus({ at }: { at: number }): React.JSX.Element {
 /** At the end, a pennant in the ground. */
 function Flag(): React.JSX.Element {
   return (
-    <svg aria-hidden viewBox="0 0 6 12" width={9} height={18} shapeRendering="crispEdges" className="absolute right-0 bottom-[2px]">
+    <svg aria-hidden viewBox="0 0 6 12" width={9} height={18} shapeRendering="crispEdges" className="absolute right-0 bottom-[2px] animate-in fade-in duration-300">
       <path d="M1 0h1v12h-1z" fill="currentColor" />
       <path d="M2 0h4v1h-1v1h1v1h-4z" fill="var(--tt-color-text-red)" />
     </svg>

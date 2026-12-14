@@ -2,7 +2,8 @@
 // shows and then put back (the owner, 13 Dec: "id hate to find out you are barely testing much of them"):
 //   Search: "line num" finds the Line numbers row out of Writing; letters nothing has say so; Esc empties it.
 //   Writing: Line numbers off from the search, and a note has none; on again from Writing, and it has them.
-//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back.
+//   Appearance: another theme tile, and the note wears it; the first tile again, and it is back. The "Dino run" sample
+//   sits by its flag only once it has arrived and landed.
 //   What comes back to you: Goals on Home "Nearest", and Home shows the goals strip; "Off", and it goes.
 //   Review: Grades "2", and a turned card offers two grades; "4" again.
 //   Tasks: Focus timer on, and ⌘K offers "I have 15 minutes…", whose sheet (Fits) lists what fits; off, and it is gone.
@@ -140,6 +141,28 @@ try {
   await openNote()
   const back = await ink()
   check(`…the "${first}" tile again, and the note is as it was`, back.bg === before.bg && back.text === before.text, JSON.stringify({ before, back }))
+
+  // ── Appearance: the "Dino run" sample reaching its flag (item 10): it arrives, lands, and only then sits by the flag;
+  // it never sits in the air, never steps back. Read every 50 ms as its loop fills, the pointer resting on it (awake).
+  await openSettings()
+  await section('Appearance')
+  const dino = h.locator('[data-loop-bar="dino"]').first()
+  await dino.hover()
+  const frame = () => dino.evaluate((el) => {
+    const runner = el.querySelector('.pb-runner')?.getBoundingClientRect()
+    const hop = el.querySelector('.pb-hop')
+    const lift = hop ? getComputedStyle(hop).transform : 'none'
+    return { x: runner ? Math.round(runner.left * 10) / 10 : null, flag: !!el.querySelector('.pb-dino > svg'), up: lift === 'none' ? 0 : new DOMMatrix(lift).m42 }
+  })
+  // From a lap that has not reached its flag yet (the sample fills, rests by the flag, and starts again).
+  await until(async () => !(await frame()).flag, 7000)
+  const frames = []
+  for (let at = 0; at < 160 && !frames.some((one) => one.flag); at++) (frames.push(await frame()), await wait(50))
+  const sat = frames.findIndex((one) => one.flag)
+  const last = frames[sat]
+  const stepped = frames.slice(1, sat + 1).some((one, i) => one.x !== null && frames[i].x !== null && one.x < frames[i].x - 2)
+  check('Appearance: the "Dino run" sample sits by its flag only once it has arrived and landed, never stepping back',
+    sat > 2 && Math.abs(last.up) < 0.5 && frames[sat - 1].x === last.x && !stepped, JSON.stringify({ sat, last, before: frames.slice(Math.max(0, sat - 4), sat), stepped }))
 
   // ── What comes back to you: goals on Home ──
   await openSettings()
