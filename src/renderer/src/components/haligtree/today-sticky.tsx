@@ -17,7 +17,7 @@ import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
-import { CARD, CardControls, DRAG, GLASS, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
+import { CARD, CardControls, DRAG, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
 import { countedKid, doneOnToday, kidsOpen, onToday, spanOf, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
@@ -29,7 +29,6 @@ import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
 import { Check, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
-import { liftCard } from '@/lib/card-pointer'
 import { usePillWords } from './desk-pill'
 
 /** When a task is for: the day it is due, else its deadline's. */
@@ -82,7 +81,7 @@ export function TodaySticky(): React.JSX.Element {
   const now = useMinute()
   const [ticked, setTicked] = useState<Record<string, Ticked>>({})
   const card = useRef<HTMLDivElement>(null)
-  const tilt = GLASS ? 0 : tiltOf('today', Number(new URLSearchParams(location.search).get('nth')) || 0)
+  const tilt = tiltOf('today', Number(new URLSearchParams(location.search).get('nth')) || 0)
   useStickyMotion(card, tilt)
   // Taken down (its −, ⌘W, its menu's line): peeled off at once, and the window in sight offers "Put it back".
   const takeDown = (): void => window.api.takeDownSticky('Today')
@@ -95,7 +94,7 @@ export function TodaySticky(): React.JSX.Element {
   useEffect(() => {
     document.documentElement.style.background = 'transparent'
     document.body.style.background = 'transparent'
-    document.body.dataset.sticky = GLASS ? 'glass' : 'paper'
+    document.body.dataset.sticky = 'paper'
     const key = (event: KeyboardEvent): void => {
       // ⌘W does just what its − does: the window has no close of its own.
       if (!event.metaKey || event.key.toLowerCase() !== 'w') return
@@ -175,13 +174,13 @@ export function TodaySticky(): React.JSX.Element {
   }, [allDone, loaded])
 
   return (
-    <div data-clear className={GLASS ? 'h-screen' : 'h-screen p-[1.1765rem]'}>
-      <div ref={card} onPointerEnter={(event) => GLASS && liftCard(event)} onPointerMove={GLASS ? liftCard : undefined} className={CARD}
+    <div data-clear className="h-screen p-[1.1765rem]">
+      <div ref={card} className={CARD}
         style={{ ...DRAG, '--tilt': `${tilt}deg`, ...PAPER } as unknown as CSSProperties}>
-        {!GLASS && <Frost tint="--mf-paper-tint" lift />}
+        <Frost tint="--mf-paper-tint" lift />
         <SandboxStamp />
-        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape inside={GLASS} /></div>
-        <Grabber label="Move this sticky" inside={GLASS} />
+        <div data-pill-later aria-hidden className="pointer-events-none absolute inset-0 z-20"><Tape /></div>
+        <Grabber label="Move this sticky" />
         <StickyHead title="Today"
           count={todos.length > 0 && (
             <span role="img" className="text-xs whitespace-nowrap tabular-nums" style={{ color: allDone ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }} aria-label={todaySaid(todos.length - finished, finished)}>

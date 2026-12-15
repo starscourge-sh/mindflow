@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, onMenuShut, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, stickyGlass, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
+import { aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tuckRules, blurOn, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, pillInNotch, pillYields, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, wayThrough } from './goal-days'
 import { PEEK_OUT_MS, cardComesDown, peeksOut, restNow, type Rest } from './goal-tuck'
 import { cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -132,7 +132,7 @@ import { CARRIED, LEAVE, SNAP, cameOnto, guideLines, lineUp, type Held, type Lin
 import { throwSpot } from './throw-spot'
 import { CORNERS, REST_MS, beside, besidePill, clearPlace, cornerPlace, overlaps, topPlaces, type Corner } from './step-aside'
 import { stickyKindWord } from './sticky-kind'
-import { cardInView, cardOf, LIFT_MS, onFrames, outCubic, outQuart, outQuint, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
+import { cardInView, cardOf, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
@@ -485,9 +485,9 @@ function wearIcon(): void {
 /** Motion off in Settings, or Reduce motion on in the Mac's Accessibility settings. */
 // The app's theme decides the frosting behind every window, not the system's: see-through, the text sits on it.
 // A solid theme hides it, so then the Mac's own look is followed and its dialogs (Save, Open) and menus match the
-// Mac, unless glass stickies are on, whose frosting must still match the theme. Worn again when that setting changes.
+// Mac. Worn again when that setting changes.
 let worn = { mode: 'dark', solid: false }
-const wear = (): void => void (nativeTheme.themeSource = worn.solid && !stickyGlass() ? 'system' : worn.mode === 'light' ? 'light' : 'dark')
+const wear = (): void => void (nativeTheme.themeSource = worn.solid ? 'system' : worn.mode === 'light' ? 'light' : 'dark')
 /**
  * A sticky chord from anywhere (⌃⌥⌘N) is under way: what it does lands at once, as Motion off
  * does, since a key is pressed many times a day and should never wait on a glide. The menu bar's items still glide.
@@ -1622,7 +1622,7 @@ const ours = (win: BrowserWindow): boolean => {
 const stickyFile = (): string => join(app.getPath('userData'), 'stickies.json')
 // Hidden: put away on its own ("Hide this one") until the stickies are next shown.
 // Tint: its paper's colour from its right-click menu (STICKY_TINTS); plain when none.
-// Bounds: the card's own frame, not its window's, so a card made again as glass (no room round it) or paper (room round it) stays put.
+// Bounds: the card's own frame, not its window's (paper keeps room round it).
 // Asked: a goal's own card stuck by a page's ask (window.api.stick), not put up by the goal's “Goal on screen”: yours,
 // so it stays until you take it down, as any sticky does, whatever the goal's setting says (beacons).
 // Pill: folded to its one-line pill in the desk's stack (its “–”, the menu bar's fold, or made as one); none, or false, is open, pinned
@@ -1686,8 +1686,8 @@ function dragGuides(places: (card: Box) => Box[], reach: Reach = { snap: SNAP, l
     rest: (card, area) => lineUp(card, fixed?.cards ?? places(card), area, held, reach)
   }
 }
-/** How far in from its window the card is drawn: glass fills it; paper keeps room round it for its lean and shadow (sticky-note.tsx, goal-beacon.tsx). */
-const insetOf = (key: string): Inset => builtGlass.get(key) ? { left: 0, top: 0, right: 0, bottom: 0 } : { left: 20, top: 20, right: 20, bottom: 20 }
+/** How far in from its window the card is drawn: paper keeps room round it for its lean and shadow (sticky-note.tsx, goal-beacon.tsx). */
+const insetOf = (_key?: string): Inset => ({ left: 20, top: 20, right: 20, bottom: 20 })
 /** The cards on the screen now that a dragged sticky or quick capture lines up with: every sticky up, and the box when it is out; never `but`. */
 function stickyCards(but?: BrowserWindow): ReturnType<typeof cardOf>[] {
   // A pill in the stack, or a card opened out of one, is no card to line up with.
@@ -1787,8 +1787,6 @@ const nextArrival = (): void => {
  * Several at once (Show sticky notes, a restart) come one after another,
  * 40ms apart, as Tidy deals them. At once with Motion off.
  */
-/** Made again as glass or paper: it only fades in where the old one fades out, with no drop. */
-const quietly = new Set<string>()
 /** Each sticky's page, waited for until it says its words are in. */
 const readyWaits = new Map<number, () => void>()
 /**
@@ -1847,9 +1845,8 @@ function arriveSticky(win: BrowserWindow): void {
   stickyTimes.push(Math.round(performance.now()))
   // Its guides ready before it can be carried (guides.ts).
   readyGuides()
-  const quiet = quietly.delete(keyOfSticky(win) ?? '')
   if (stillness()) return win.showInactive()
-  const drop = quiet ? 0 : 8
+  const drop = 8
   const go = (): void => {
     // Put away while it waited its turn (Show sticky notes unticked as they came): it stays away.
     const key = keyOfSticky(win)
@@ -1864,7 +1861,7 @@ function arriveSticky(win: BrowserWindow): void {
     win.setPosition(start.x, start.y)
     win.showInactive()
     qaTrace(`sticky-${(key ?? '').replace(/[^a-z0-9]+/gi, '-')}`, win, { ready: stickyReady.has(win), key, bounds: rest, peek: peeking.has(key ?? '') })
-    if (!quiet) win.webContents.send('sticky:arrive')
+    win.webContents.send('sticky:arrive')
     moving.add(win)
     tween(from ? 360 : 180, (t) => {
       if (win.isDestroyed()) return false
@@ -1886,7 +1883,7 @@ function arriveSticky(win: BrowserWindow): void {
  * (paper turns 3° as it goes, drawn in the page), then the window is gone.
  * At once with Motion off.
  */
-/** Stickies on their way out (peeling, or fading as glass and paper swap): the one window left for a key besides its own. */
+/** Stickies on their way out (peeling): the one window left for a key besides its own. */
 const leaving = new WeakSet<BrowserWindow>()
 function peelSticky(win: BrowserWindow): void {
   if (win.isDestroyed()) return
@@ -1904,14 +1901,6 @@ function peelSticky(win: BrowserWindow): void {
     win.setPosition(from.x, y)
     return true
   }, () => !win.isDestroyed() && win.destroy())
-}
-
-/** Gone without a peel: faded out over 180ms where it stands (the old window when glass and paper swap). */
-function fadeOutSticky(win: BrowserWindow): void {
-  if (win.isDestroyed()) return
-  leaving.add(win)
-  if (stillness() || !win.isVisible()) return win.destroy()
-  tween(180, (t) => (win.isDestroyed() ? false : void win.setOpacity(1 - t)), () => !win.isDestroyed() && win.destroy())
 }
 
 /** The last sticky taken down from its own X or ⌘W, for "Put it back" while it is fresh. */
@@ -2093,8 +2082,6 @@ const awayItems = (): Electron.MenuItemConstructorOptions[] =>
     ? [{ label: deskWhy === 'meeting' ? 'Hidden for a meeting' : 'Hidden for quiet hours', enabled: false }, { label: 'Show anyway', click: () => showAnyway(true) }]
     : [{ label: deskWhy === 'meeting' ? 'Shown anyway for this meeting' : 'Shown anyway for these quiet hours', enabled: false }, { label: 'Hide them again', click: () => showAnyway(false) }]
 
-/** Which stickies were made as real glass, so a change of the setting remakes the rest. */
-const builtGlass = new Map<string, boolean>()
 
 function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangle): void {
   // A run that handed off to another book never puts a sticky up again: they belong to the book it left.
@@ -2129,12 +2116,8 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   // unplugged, or a note dragged past an edge, never leaves it out of reach.
   // A goal's card is taller than a note: the days left and the road. The
   // goals together (type 'goals') a little wider: their lanes and the legend.
-  // Real glass: the Mac blurs whatever is behind the card, kept on while the window is not the active one (it never
-  // is). The card fills the window, so the note sits straight in it.
-  const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
   // Today's list is a little taller than a note: a few tasks under its title.
-  const size = madeSize(type, glass)
-  builtGlass.set(key, glass)
+  const size = madeSize(type)
   // A goal's card and the goals together keep their own size.
   const fixed = type === 'goal' || type === 'goals'
   // A saved place keeps the card itself on a screen: paper's clear room round it may hang past the edge.
@@ -2144,8 +2127,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     : freeSpot(workArea, size.width, size.height, insetOf(key))
   const win = new BrowserWindow({
     ...place,
-    // See-through either way: as glass the Mac's blur is put under its card by the page (main/glass.ts, Raycast's
-    // way: cut to the card's rounded shape, the desktop's colour coming through darkened), never the whole window.
+    // See-through: the paper card is drawn by the page, with clear room round it.
     backgroundColor: '#00000000',
     // 6 points either side of its limits, for the corner grip's give (see sticky:resize).
     minWidth: 214,
@@ -2170,7 +2152,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    hasShadow: glass,
+    hasShadow: false,
     show: false,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
@@ -2182,9 +2164,9 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   stationary(win)
   shield(win)
   // Paper's clear room round the card lets clicks through until the pointer is over the card.
-  if (!glass) passThrough(win, true)
+  passThrough(win, true)
   // The desktop picture, blurred, behind its paper (frost.ts).
-  frostWindow(win, () => stickyUp(key), fixed && !glass)
+  frostWindow(win, () => stickyUp(key))
   // Shown once its page has drawn what it holds (sticky:ready, a blank card was seen first) and the main window, if it
   // is opening, has painted: the desk comes in first, the cards are dealt onto it. Never later than PATIENCE.
   let painted = false
@@ -2386,7 +2368,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
   // Its place in line, so neighbours lean opposite ways.
   const nth = stuck.findIndex((one) => `${one.type}:${one.id}` === key)
   const tint = stuckAs(key)?.tint
-  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${glass ? '&glass=1' : ''}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
+  load(win, `?view=sticky&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}&nth=${nth}${tint && tint !== 'plain' ? `&tint=${tint}` : ''}`)
 }
 /** A sticky's paper in another colour: kept, and the card told so it can change before your eyes. */
 function tintSticky(key: string, tint: string): void {
@@ -2948,13 +2930,10 @@ function stickySize(width: number, height: number, at: Electron.Rectangle): { wi
  * itself when there are too many goals for cards of their own.
  */
 const GOAL_SIZE = { width: 308, height: 368 }
-/** As glass: the card fills it. */
-const GOAL_GLASS = { width: 268, height: 328 }
 const GOALS_SIZE = { width: 340, height: 400 }
-const GOALS_GLASS = { width: 300, height: 360 }
-/** A sticky's window as it is made, by its kind and material (stick). */
-const madeSize = (type: string, glass: boolean): { width: number; height: number } =>
-  type === 'goal' ? (glass ? GOAL_GLASS : GOAL_SIZE) : type === 'goals' ? (glass ? GOALS_GLASS : GOALS_SIZE) : type === 'today' ? { width: 280, height: 300 } : { width: 300, height: 220 }
+/** A sticky's window as it is made, by its kind (stick). */
+const madeSize = (type: string): { width: number; height: number } =>
+  type === 'goal' ? GOAL_SIZE : type === 'goals' ? GOALS_SIZE : type === 'today' ? { width: 280, height: 300 } : { width: 300, height: 220 }
 /**
  * A card's own paper width, the one width its pill and the card opened out of it both take (21 Nov: "make pill width
  * same as card"): a goal's card and the goals' are their design width, always; Today and a note keep the width they
@@ -2965,7 +2944,7 @@ function cardWide(key: string): number {
   const inset = insetOf(key)
   const room = inset.left + inset.right
   const type = key.slice(0, key.indexOf(':'))
-  const made = madeSize(type, builtGlass.get(key) === true).width - room
+  const made = madeSize(type).width - room
   if (type === 'goal' || type === 'goals') return made
   const saved = stuckAs(key)?.bounds?.width
   return saved ? Math.round(Math.max(220 - room, Math.min(480 - room, saved))) : made
@@ -3340,10 +3319,9 @@ ipcMain.on('stack:new-note', (event) => {
   const key = `capture:${id}`
   const { area } = stackPlaces()
   const at = from.getBounds()
-  const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
-  const size = madeSize('capture', glass)
+  const size = madeSize('capture')
   // The card's own frame, without the clear room a paper card's window keeps round it (insetOf).
-  const room = glass ? 0 : 20
+  const room = 20
   const plusY = at.y + at.height - PLUS_H
   const y = Math.max(area.y, Math.min(plusY - Math.round(size.height / 3), area.y + area.height - size.height))
   const x = stackSide === 'right' ? Math.round(area.x + area.width * 0.62 - size.width / 2) : Math.round(area.x + area.width * 0.38 - size.width / 2)
@@ -3498,9 +3476,8 @@ function shapeCard(key: string, win: BrowserWindow, lay = true): void {
       peekSaid.set(key, peek)
       win.webContents.send('beacon:peek', peek, byKey)
       // A pill has its own lift, drawn in its page; the clear room round it lets clicks through.
-      if (builtGlass.get(key)) (win.setHasShadow(false), passThrough(win, true))
       win.setMinimumSize(1, 1)
-      // As wide as its card, plus its clear room: past a card's own most (showCard) on glass.
+      // As wide as its card, plus its clear room.
       win.setMaximumSize(4000, 4000)
     }
     if (lay) layStack()
@@ -3585,7 +3562,6 @@ function showCard(key: string, win: BrowserWindow, at: Electron.Rectangle): void
   stopPeek(key)
   peekSaid.delete(key)
   win.webContents.send('beacon:peek', null, byKey)
-  if (builtGlass.get(key)) (win.setHasShadow(true), passThrough(win, false))
   win.setMinimumSize(214, 124)
   win.setMaximumSize(486, 526)
   placed.set(win, { x: at.x, y: at.y })
@@ -6599,7 +6575,7 @@ app.whenReady().then(() => {
     if (!win || !key || typeof tier !== 'string' || typeof id !== 'string') return
     const card = cardOf(win.getBounds(), insetOf(key))
     sendHome(tier, id, undefined, 'window')
-    growFrom(home, card, { title: String(title ?? ''), tint: stuckAs(key)?.tint, round: builtGlass.get(key) ? 10 : 8 })
+    growFrom(home, card, { title: String(title ?? ''), tint: stuckAs(key)?.tint, round: 8 })
     if (alt) takeDownSticky(win, String(title ?? ''))
   })
   ipcMain.on('stickies:tidy', (event) => void tidyStickies(event.sender))
@@ -6677,29 +6653,6 @@ app.whenReady().then(() => {
     const voice = front && ![...stickies.values()].includes(front) ? front : prompt
     if (shown !== stickiesShown && voice && !voice.isDestroyed()) voice.webContents.send('stickies:shown', shown)
     stickiesShown = shown
-    // Glass or not is how a window is made: one made the other way is made again, in place.
-    const glass = stickyGlass() && !nativeTheme.prefersReducedTransparency
-    for (const [key, win] of [...stickies]) {
-      if (win.isDestroyed() || builtGlass.get(key) === glass) continue
-      const [type, ...rest] = key.split(':')
-      // The card stays where it was, the same size: as paper it has room round it, as glass none.
-      const at = cardFrame(key, win)
-      builtGlass.set(key, glass)
-      // The old one stays until the new one is on screen, then fades out as it fades in: one card changing its
-      // material. Faded at once, every card was gone until its new page had drawn (a blink in a built run, seconds
-      // in a development one, where pages compile as they load: "my stickies disappear when I pick Paper").
-      stickies.delete(key)
-      leaving.add(win)
-      quietly.add(key)
-      stick(type, rest.join(':'), true, at)
-      const made = stickies.get(key)
-      if (!made || made === win || made.isDestroyed() || !win.isVisible()) fadeOutSticky(win)
-      else {
-        const swap = (): void => fadeOutSticky(win)
-        made.once('show', swap)
-        made.once('closed', swap)
-      }
-    }
     applyStickies()
     updateTray()
   })
@@ -6712,42 +6665,6 @@ app.whenReady().then(() => {
     byHand(String(key))
     if (!stickyPrefs().shown) return void showStickies(true)
     applyStickies()
-  })
-  // Pointed at, a sticky's window rises a few points, as a card picked off the
-  // desk does, and sets down again once the pointer has left it. The pointer is
-  // watched from here rather than the page, so the rise itself, slipping the
-  // window out from under a pointer near its foot, never counts as leaving.
-  const RISE = 6
-  const lifted = new WeakMap<BrowserWindow, { x: number; y: number }>()
-  ipcMain.on('sticky:lift', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || stillness() || lifted.has(win) || held.has(win)) return
-    // A pill, or a card grown out of one, stays where the stack has it.
-    const key = keyOfSticky(win)
-    if (key && (peeking.has(key) || fromPill.has(key))) return
-    const rest = win.getBounds()
-    lifted.set(win, { x: rest.x, y: rest.y })
-    let rising = true
-    // Set down once the page says the pointer has gone from it (sticky:pointer), heard as it happens.
-    // The page asks for the lift only from above the window's foot (lib/card-pointer.ts), so the rise
-    // itself never slips the window out from under the pointer.
-    const settle = (): void => {
-      if (rising || win.isDestroyed() || onCard(win) || !lifted.has(win)) return
-      done()
-      // Dragged while up: wherever you put it is its place now.
-      if (!ours(win)) return
-      const from = win.getBounds().y
-      glide(win, LIFT_MS, (t) => ({ x: rest.x, y: Math.round(from + (rest.y - from) * outQuint(t)) }))
-    }
-    const unhear = hearPointer(win, settle)
-    // Called off: how far up it stands now, so a hand that takes it judges the guides by its place, not its rise.
-    const done = (): number => (unhear(), lifted.delete(win), unlift.delete(win), win.isDestroyed() ? 0 : Math.max(0, rest.y - win.getBounds().y))
-    // Picked up: wherever your hand puts it is its place, never set back down where it rose from.
-    unlift.set(win, done)
-    placed.set(win, { x: rest.x, y: rest.y })
-    // Up first, then set down if the pointer went meanwhile: a set-down starting mid-rise would fight it.
-    // The same length and curve as a paper card's lift in its page (LIFT_MS), so glass and paper feel one material.
-    glide(win, LIFT_MS, (t) => ({ x: rest.x, y: rest.y - Math.round(RISE * outQuint(t)) }), () => ((rising = false), settle()))
   })
   // Its corner grip: the window is not resizable (see stick), so the size is set
   // here, once a frame at most (the page sends no more). Pulled past its least or

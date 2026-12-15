@@ -828,26 +828,6 @@ function useWallpaper(): string {
   }, [])
   return url ? `center / cover no-repeat url("${url}")` : WALL
 }
-/**
- * A sticky on your desktop in each material, drawn over your own desktop picture: paper is the note's own colour,
- * solid, nothing showing through; glass is the Mac's window glass, your desktop showing through it, blurred.
- */
-function Sticky({ made }: { made: 'paper' | 'glass' }): React.JSX.Element {
-  const desk = useWallpaper()
-  return (
-    <span className="absolute inset-0" style={{ background: desk }}>
-      <span className="absolute top-2.5 left-1/2 block h-12 w-16 -translate-x-1/2 overflow-hidden rounded-[5px] shadow-[0_6px_14px_-4px_rgb(0_0_0/0.45)]" style={{ background: made === 'paper' ? '#f6e7a6' : undefined }}>
-        {made === 'glass' && <span className="absolute -inset-4 blur-[8px] saturate-150" style={{ background: desk }} />}
-        {made === 'glass' && <span className="absolute inset-0 bg-[rgb(255_255_255/0.22)] ring-1 ring-white/40 ring-inset" />}
-        <span className="relative block">{NOTE_LINES(made === 'glass' ? 'rgb(20 20 28 / 0.75)' : 'rgb(40 34 25 / 0.6)')}</span>
-      </span>
-    </span>
-  )
-}
-export const stickyChoices = [
-  { id: 'paper', label: 'Paper', said: 'Solid, in the note’s own colour.' },
-  { id: 'glass', label: 'Glass', said: 'Your desktop shows through, blurred.' }
-].map((one) => ({ ...one, show: <Sticky made={one.id as 'paper'} /> }))
 
 export type DeskLevel = 'calm' | 'balanced' | 'present'
 type DeskRules = { goalBeacon: 'off' | 'sometimes' | 'always'; goalTuck: boolean; goalShowUntil: string; goalShowFrom: string; goalBetween: 'peek' | 'tuck'; goalInFocus: 'tuck' | 'peek' | 'stay'; goalPeekOut: boolean }

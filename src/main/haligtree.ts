@@ -746,8 +746,6 @@ const DEFAULTS = {
   stickiesUnshared: true,
   // Sticky notes over the desktop picture, softly blurred (see frost.ts); off, plain paper.
   stickiesFrosted: true,
-  // Frosted by the Mac itself: real glass that blurs whatever is behind, sitting straight (no lean).
-  stickiesGlass: true,
   // Stickies and goal cards out of sight while a call may be on (in-meeting.ts), back the moment it ends.
   stepAway: true,
   // And in quiet hours too, only if asked: off to start, quiet hours leave the stickies and goal cards as they are.
@@ -878,8 +876,6 @@ export function atLogin(): void {
 }
 /** Stickies frosted over the desktop picture, unless turned off. */
 export const stickyFrost = (): boolean => settings().stickiesFrosted !== false
-/** Frosted by the Mac's own blur rather than the desktop picture. */
-export const stickyGlass = (): boolean => settings().stickiesFrosted !== false && settings().stickiesGlass === true
 export const stickyPrefs = (): { shown: boolean } => ({ shown: settings().stickiesShown })
 /**
  * Whether every sticky was tucked at the screen's edge before each card had a pill of its own: read once as the
@@ -1828,7 +1824,7 @@ export function registerHaligtree(): void {
     // Genres guessed for the books with none: begun now, and every window's shelf shows or drops the guesses.
     if ('suggestGenres' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
-    if ('stickiesShown' in patch || 'stickiesFrosted' in patch || 'stickiesGlass' in patch) stickiesTold()
+    if ('stickiesShown' in patch || 'stickiesFrosted' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
     if ('goalBeacon' in patch || Object.keys(patch).some((key) => /^goal(Tuck|Show|Between|InFocus|PeekOut)/.test(key))) goalsTold()

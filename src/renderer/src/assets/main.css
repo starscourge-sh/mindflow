@@ -3391,7 +3391,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 @media (hover: hover) and (pointer: fine) {
   .group:hover > .mf-tape, .group:hover .mf-tape { rotate: -1deg; translate: -50% -1px; }
 }
-/* On the sticky's one lift: 240ms on the same curve as the card and a glass window (LIFT_MS, main/sticky-place.ts). */
+/* On the sticky's one lift: 240ms on the same curve as the card. */
 .mf-tape { transition: rotate 240ms var(--mf-ease), translate 240ms var(--mf-ease), opacity 150ms var(--mf-ease); }
 :root[data-motion='off'] .mf-tape { transition: none; }
 @media (prefers-reduced-motion: reduce) { .mf-tape { transition: none; } }
@@ -4842,22 +4842,6 @@ textarea[data-talking]::selection {
 .mf-faded[data-caret-room] .haligtree-editor-wrapper { display: flex; flex-direction: column; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > .haligtree-editor-content { flex: 1 1 auto; min-height: 0; }
 .mf-faded[data-caret-room] .haligtree-editor-wrapper > [data-find-holder] { position: relative; bottom: auto; flex: none; }
-/* Stickies on real glass (windows/sticky.tsx, lib/glass.ts): how much of the theme's paper washes over the Mac's blur.
-   The whole paper with no glass under it (Reduce Transparency, a solid look); on glass, Raycast's mix: the desktop's
-   colour through a dark page darkened, and through a light one paled, the words keeping their contrast. A thin
-   lighter rim where the light catches the card's edge. */
-:root { --mf-glass-wash: 100%; }
-:root[data-glass='dark'] { --mf-glass-wash: 62%; }
-:root[data-glass='light'] { --mf-glass-wash: 74%; }
-/* But a sticky's card is whole paper on glass too, as its pill is (21 Nov): on the user's Mac the blur under it let the
-   window behind read straight through, so a goal's card over its own page in Goals drew its words over the page's
-   ("Finish Dune" over “How it went” and “Keep this goal on screen”, 23 Nov). A sticky floats over other windows, so
-   its paper must hide them. The glass keeps its rim and its round corners. */
-:root[data-sticky-window][data-glass] { --mf-glass-wash: 100%; }
-:root[data-glass] body[data-sticky='glass'] .mf-card {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 9%, transparent), inset 0 1px 0 color-mix(in oklab, white 12%, transparent);
-}
-
 /* Frost: menus, pop-ups, tips, hover cards, ⌘K and the Display sheet in the solid windows (the main one and a
    drawing's, data-dim='veil' from main.tsx) are frosted glass, as macOS draws its menus: the page under them
    blurred and its colour carried up, through a fill of the theme's own popover colour, with a hairline rim (FLOAT's

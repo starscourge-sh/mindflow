@@ -538,8 +538,6 @@ const api = {
     heard.on('home:grow', relay)
     return () => heard.off('home:grow', relay)
   },
-  /** Pointed at: the window rises a little, and sets down once the pointer leaves. */
-  lift: (): void => ipcRenderer.send('sticky:lift'),
   /** The pointer come onto the sticky's window (true) or gone from it (false), from the page's own pointer events. */
   pointerOn: (on: boolean): void => ipcRenderer.send('sticky:pointer', on),
   /** The pointer resting on a pill (it opens out of it), or on a goal's card (it stays) or off it. */
