@@ -20,7 +20,6 @@ import { ASKS, CAPTURE_TYPES, CaptureKindPicker, byKind, type CaptureType } from
 import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
-import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
@@ -1225,7 +1224,6 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
       {later && <LocalGraph id={capture.id} title={capture.label} onOpen={onOpen} />}
       {later && pdfOfNote && <SameBook pdf={pdfOfNote} here={capture.id} title={capture.medium?.trim() || undefined} />}
       {later && <SimilarNotes id={capture.id} onOpen={onOpen} />}
-      {later && <RecentIsland id={capture.id} onOpen={onOpen} />}
       <Island compact title="Details">
         {/* Each value with a quiet word for what it is: a bare "Mac" or "7 Oct" left you guessing. */}
         <Prop icon={Hash}><Lead>Its number</Lead>{captureKey(capture.number)}</Prop>

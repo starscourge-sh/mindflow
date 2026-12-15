@@ -102,7 +102,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⇧⌘Y', does: 'Newest: everything made lately, beside the page', where: 'Both windows' },
   { group: 'Getting around', keys: '⌥⌘J', does: 'A random note, then a way on through its links', where: 'Main window' },
   { group: 'Getting around', keys: '⌥⌘W', does: 'Your “What” note: the few things you must remember, pinned (the first press makes it; again goes back)', where: 'Main window' },
-  { group: 'Getting around', keys: '⌥⌘Y', does: 'All history: every note, book and page opened lately, in any tab, beside the page (the last line of Back’s and Forward’s menus)', where: 'Main window' },
+  { group: 'Getting around', keys: '⌥⌘Y', does: 'Recent: every note, book and page opened lately, in any tab (the last line of Back’s and Forward’s menus too)', where: 'Main window' },
   { group: 'Getting around', keys: 'C', does: 'New capture in quick capture', where: 'Main window' },
   { group: 'Getting around', keys: '⌃⌥←', does: 'Throw quick capture to the left edge (or hold ⌘ and flick two fingers; slowly, it follows them)', where: 'Quick capture' },
   { group: 'Getting around', keys: '⌃⌥→', does: 'Throw quick capture to the right edge', where: 'Quick capture' },

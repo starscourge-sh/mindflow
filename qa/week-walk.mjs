@@ -707,15 +707,10 @@ try {
     })
     if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
     else console.log('NOTE  no thought bar and “New” on show together here')
-    await h.keyboard.press('Meta+Alt+y'); await wait(1000)
-    const panel = h.locator('[data-history-panel]')
-    const listed = await panel.locator('[data-history-row]').count()
-    check('History panel: ⌥⌘Y opens it with rows', (await panel.count()) === 1 && listed > 0, String(listed))
-    // Its names as the Recent page's: a #tag drawn as a tag beside the name, never inside it.
-    const panelNames = await panel.locator('[data-history-row] .private-text').allInnerTexts()
-    check('History panel: names are shown without their #tags', panelNames.length > 0 && !panelNames.some((one) => /(^|\s)#\w/.test(one)), JSON.stringify(panelNames))
-    await panel.getByRole('button', { name: 'Close All history' }).click(); await wait(800)
-    check('History panel: its × closes it', !(await panel.count()))
+    // ⌥⌘Y: everything opened lately is the Recent page, the one list of it (no panel of its own beside the page).
+    await h.keyboard.press('Meta+Alt+y'); await wait(1200)
+    const listed = await h.locator('[data-recent-page] button[data-row]').count()
+    check('⌥⌘Y opens the Recent page, with rows', (await h.locator('[data-history-panel]').count()) === 0 && listed > 0, String(listed))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

@@ -131,7 +131,7 @@ import { PageHint, pageSaid } from '@/components/haligtree/page-hint'
 import { onboarding, playWelcome, tryWelcome } from '@/lib/onboarding'
 import { DayView } from '@/components/haligtree/day-view'
 import { MonthPage, SCALE_VIEW, WeekPage, YearPage, mondayOf, type Scale } from '@/components/haligtree/periods-view'
-import { HistoryPanel, RecentPanel } from '@/components/haligtree/recent-panel'
+import { RecentPanel } from '@/components/haligtree/recent-panel'
 import { OpenedIcon, pdfDrawing, type Opened } from '@/components/haligtree/recent-island'
 import { Passes, openPass } from '@/components/haligtree/pass'
 import { noteActions } from '@/lib/notes'
@@ -1324,9 +1324,8 @@ export function Home(): React.JSX.Element {
   // Getting started's last step: ⌘K opened once.
   useEffect(() => void (searching && onboarding.mark('search')), [searching])
   // Recent beside the page: everything made lately, or in the week a week's
-  // page shows. `until` null reaches back from now.
-  // Or, in the same place, All history: everything opened lately in any tab (`opened`), what Back's and Forward's menus end with.
-  const [recent, setRecentState] = useState<{ until: string | null; opened?: boolean } | null>(null)
+  // page shows. `until` null reaches back from now. Everything opened lately is the Recent page (⌥⌘Y).
+  const [recent, setRecentState] = useState<{ until: string | null } | null>(null)
   const setRecent = (until: string | null | 'close'): void => setRecentState(until === 'close' ? null : { until })
   // The "What" note, the few things you must remember (lib/what-note.ts): ⌥⌘W or ⌘K. Made on the first ask; asked for
   // while it is open, back to where you were.
@@ -1340,15 +1339,12 @@ export function Home(): React.JSX.Element {
     })
   }
   const toggleRecent = (): void => {
-    const off = !!recent && !recent.opened
+    const off = !!recent
     chime(off ? 'fold' : 'slide')
     setRecentState(off ? null : { until: null })
   }
-  const toggleHistory = (): void => {
-    const off = !!recent?.opened
-    chime(off ? 'fold' : 'slide')
-    setRecentState(off ? null : { until: null, opened: true })
-  }
+  // Everything opened lately, in any tab: the Recent page, the one list of it.
+  const openHistory = (): void => (chime('page'), setView({ id: 'recent' }))
   // Folded away unless you open them, and kept the way you left them.
   const [tagsKept, keepTags] = useFold('sidebar:tags')
   // Pinned folds, Notion's way, and starts open.
@@ -1905,10 +1901,10 @@ export function Home(): React.JSX.Element {
         event.preventDefault()
         return toggleRecent()
       }
-      // ⌥⌘Y: All history beside the page, or away again (⇧⌘H is the editor's highlight, ⌘Y its redo).
+      // ⌥⌘Y: the Recent page, everything opened lately (⇧⌘H is the editor's highlight, ⌘Y its redo).
       if (event.metaKey && event.altKey && !event.shiftKey && event.code === 'KeyY') {
         event.preventDefault()
-        return toggleHistory()
+        return openHistory()
       }
       // ⌥⌘J: a random note, then a way on through its links (lib/wander.ts).
       if (event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && event.code === 'KeyJ') {
@@ -2381,7 +2377,7 @@ export function Home(): React.JSX.Element {
     // Back by a click on the button, onto the page something grew open from: it shrinks back into its place (lib/hero.ts).
     step: (key, by) => (by < 0 ? heroBack(() => stepBy(by, key)) : stepBy(by, key)),
     // Held or right-clicked, Back and Forward list this tab's own last five steps, nearest first, as a browser's do,
-    // and end with All history: what was opened in every tab.
+    // and end with Recent: what was opened in every tab.
     history: (key, by) => {
       const pane = split.panes.find((one) => one.key === key)
       if (!pane) return []
@@ -2391,7 +2387,7 @@ export function Home(): React.JSX.Element {
           label: name.title, icon: <name.icon className="size-3.5 shrink-0" style={{ color: name.tint }} />, run: () => (step(index - trail.at, key), toFront(key))
         })),
         'separator' as const,
-        { label: 'Show all history', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: () => setRecentState({ until: null, opened: true }) }
+        { label: 'Recent', keys: '⌥⌘Y', icon: <History className="size-3.5 shrink-0" />, run: openHistory }
       ]
     },
     canStep: (key, by) => {
@@ -2692,7 +2688,7 @@ export function Home(): React.JSX.Element {
             ]),
             { label: `What can ${APP_NAME} do?`, hint: 'Every power, with a way to try it', cue: null, run: () => setView({ id: 'powers' }) },
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
-            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed', cue: null, run: () => (chime('page'), setView({ id: 'recent' })) },
+            { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed all history', keys: '⌥⌘Y', cue: null, run: openHistory },
             { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
             // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, never the sidebar.
             { label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) },
@@ -2834,8 +2830,7 @@ export function Home(): React.JSX.Element {
             // The wrench on a sidebar heading shows only on pointing: found here too.
             { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: 'Open the “What” note', hint: 'The few things you must remember, on one pinned page', keys: '⌥⌘W', cue: null, run: openWhat },
-            { label: recent && !recent.opened ? 'Hide Newest' : 'Show Newest', hint: recent && !recent.opened ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
-            { label: recent?.opened ? 'Hide all history' : 'Show all history', hint: recent?.opened ? 'The list of what you opened lately goes away' : 'Every note, book and page opened lately, in any tab', keys: '⌥⌘Y', cue: null, run: toggleHistory },
+            { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Your seasons of life, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
             // The recap, Wrapped's way, over Stats.
@@ -3886,11 +3881,9 @@ export function Home(): React.JSX.Element {
               { opacity: 0, transform: shift('translateX(8px)'), transition: { duration: 0.14, ease: EASE } })}
             className={`flex min-h-0 overflow-hidden rounded-xl border bg-background ${cramped ? 'absolute inset-y-0 right-0 z-20 w-72 shadow-(--mf-panel-shadow)' : 'w-72 shrink-0'}`}
           >
-            {recent.opened
-              ? <HistoryPanel className="flex-1" fresh={view.focus} onClose={() => setRecentState(null)} onOpen={(type, id) => open(type, id)} />
-              : <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
-                // Beside a week's page, a note opens in its own window so the page stays.
-                onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />}
+            <RecentPanel className="flex-1" until={recent.until ?? undefined} onClose={() => setRecentState(null)}
+              // Beside a week's page, a note opens in its own window so the page stays.
+              onOpen={(type, id) => (view.id === 'weekpage' && type !== 'task' ? openApart(type, id) : open(type, id))} />
           </motion.div>
         )}
       </AnimatePresence>

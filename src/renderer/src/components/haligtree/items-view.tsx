@@ -77,7 +77,6 @@ import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
-import { RecentIsland } from './recent-island'
 import { askProofread } from '@/lib/grammar'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
 import { archive, changeKind, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
@@ -1529,7 +1528,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
         {later && <LocalGraph id={item.id} title={item.title} onOpen={onOpen} />}
         {later && pdf && <SameBook pdf={pdf} here={item.id} title={bookOf(item.medium)} />}
         {later && <SimilarNotes id={item.id} onOpen={onOpen} />}
-        {later && <RecentIsland id={item.id} onOpen={onOpen} />}
         <Island compact title="Wrong?">
           {item.supersededBy ? (
             <Prop icon={TriangleAlert}>Replaced: out of Review, kept beside what is true</Prop>
