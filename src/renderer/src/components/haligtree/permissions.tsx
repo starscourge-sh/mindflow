@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BellRing, CalendarDays, Check, Contact, FolderOpen, ListTodo, Mic, MonitorUp, type LucideIcon } from 'lucide-react'
+import { BellRing, CalendarDays, Camera, Check, Contact, FolderOpen, ListTodo, Mic, MonitorUp, type LucideIcon } from 'lucide-react'
 import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { calendar } from '@/lib/mac-calendar'
@@ -34,9 +34,10 @@ const ROWS: Row[] = [
   { id: 'calendar', icon: CalendarDays, name: 'Calendars', line: 'So today’s events show in the Journal and the week. Read only.' },
   { id: 'reminders', icon: ListTodo, name: 'Reminders', line: 'So a task can go to Reminders and stay ticked in both.' },
   { id: 'alerts', icon: BellRing, name: 'Notifications', line: 'So a task can tell you when it is due.' },
+  { id: 'camera', icon: Camera, name: 'Camera', line: 'So you can snap something you are holding, a page or a sketch, into the log of the task you are focused on.' },
   { id: 'documents', icon: FolderOpen, name: 'Documents folder', line: 'So your book can be kept as a folder of files, and a vault in Documents can come in.' }
 ]
-const MAIN: Id[] = ['mic', 'screen', 'contacts', 'reminders', 'documents']
+const MAIN: Id[] = ['mic', 'screen', 'contacts', 'reminders', 'camera', 'documents']
 const SPAN = (): [string, string] => [new Date().toISOString(), new Date(Date.now() + 86400000).toISOString()]
 const call = <T,>(channel: string, ...args: unknown[]): Promise<T> => window.api.haligtree<T>(channel, ...args)
 

@@ -145,7 +145,7 @@ import { letWebPictures } from './web-pictures'
 import { registerSessionLog, sleptThrough } from './session-log'
 import { registerOverrun } from './overrun'
 import { registerSiteBlock } from './site-block'
-import { displayOf, noteScreenAtStart, privacySettings, screenAccess, shootArea, shootScreen, tuckedWindow, unseen } from './shots'
+import { cameraAccess, displayOf, noteScreenAtStart, privacySettings, screenAccess, shootArea, shootScreen, tuckedWindow, unseen } from './shots'
 import { registerFocusStats } from './focus-stats'
 import { registerSimilar } from './similar'
 import { registerOffers } from './offers'
@@ -5740,8 +5740,8 @@ app.whenReady().then(() => {
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('video:refused', details.url)
   })
   // The microphone only for a voice note, which asks macOS first (media.ts,
-  // `mic:ask`, with the sentence in electron-builder.yml). Only Haligtree's own
-  // pages: a web page shown inside never gets it.
+  // `mic:ask`, with the sentence in electron-builder.yml); the camera for a
+  // selfie. Only Haligtree's own pages: a web page shown inside never gets either.
   session.defaultSession.setPermissionRequestHandler((wc, permission, allow) =>
     allow(permission !== 'media' || /^(file|http:\/\/localhost)/.test(wc.getURL())))
   registerCaptures()
@@ -6457,6 +6457,8 @@ app.whenReady().then(() => {
     shotWaiting = null
     return was
   })
+  // The camera, for a selfie in a session's log: asked for before its first use.
+  ipcMain.handle('shots:camera', () => cameraAccess())
   // The main window's page has drawn itself: it may be shown now (whenHomeDrawn).
   ipcMain.on('home:drawn', (event) => {
     if (!home || event.sender !== home.webContents || homeDrawn) return
@@ -6467,7 +6469,7 @@ app.whenReady().then(() => {
   ipcMain.handle('aerospace:here', () => !!AEROSPACE)
   // Whether the asking window is on screen: the sandbox's blade waits for it before its sound.
   ipcMain.handle('window:is-shown', (event) => !!BrowserWindow.fromWebContents(event.sender)?.isVisible())
-  ipcMain.on('shots:privacy', () => void privacySettings())
+  ipcMain.on('shots:privacy', (_event, what: unknown) => void privacySettings(what === 'camera' ? 'camera' : 'screen'))
   // Whether the screen can be seen now, asked again whenever a notice about it is in view and its window comes to the front.
   noteScreenAtStart()
   ipcMain.handle('shots:access', () => screenAccess())

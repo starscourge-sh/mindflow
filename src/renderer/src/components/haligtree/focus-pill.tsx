@@ -13,13 +13,14 @@ import { BorderBeam } from 'border-beam'
 import './beam.css'
 import { Kbd, Tip, TipPlace, Typed } from './ui'
 import { DotMatrix } from './dot-matrix'
+import { Selfie } from './selfie'
 import { ProgressBar } from './progress-bar'
 import { clock as clockTime } from '@/lib/clock'
 import { SpanPill, sessionEnd } from './session-span'
 import { sleptSaid } from '@/lib/slept'
 import { lengthSaid as timerSaid, nextStretch, stretchMs, type RoundsAt } from '@/lib/timer'
 import { usePatience } from '@/lib/patience'
-import { ArrowUpRight, Check, Play, Screenshot, X } from '@/components/ui/icons'
+import { ArrowUpRight, Camera, Check, Play, Screenshot, X } from '@/components/ui/icons'
 import { breakMoment, type BreakMoment } from '@/lib/break-moment'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { still } from '@/lib/motion'
@@ -480,6 +481,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     const every = setInterval(look, 2000)
     return () => (window.removeEventListener('focus', look), clearInterval(every))
   }, [denied])
+  // The camera, open for a selfie.
+  const [selfie, setSelfie] = useState(false)
   // Stop pressed before the time is up: the pill asks, in place, whether to count it.
   const [stopping, setStopping] = useState(false)
   // A bare session's name being typed, in place of its goal.
@@ -491,9 +494,11 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // going (never a stop), a pause when nobody is at the Mac, and one ask at twice the target.
   const practiceTarget = focus.practiceTarget ?? null
   const guard = usePracticeGuard(focus, worked(focus, now))
-  const engaged = typing || !!words.trim() || !!attached || !!denied || carried || stopping || naming
+  const engaged = typing || !!words.trim() || !!attached || !!denied || selfie || carried || stopping || naming
   const open = stage === 'shown' || (stage === 'rest' && !shut && (opened || engaged || asking || showing || guard.asking || guard.five))
   const field = useRef<HTMLInputElement>(null)
+  // Closed, the camera goes off with it: never on out of sight.
+  useEffect(() => void (!open && setSelfie(false)), [open])
   const intent = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   // How tall it is open: measured, since the log and an attachment change it.
@@ -625,6 +630,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       setShut(true)
       setAsking(false)
       setDenied(false)
+      setSelfie(false)
       setStopping(false)
       setNaming(false)
     }, 1000)
@@ -899,12 +905,21 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   }
   const shoot = async (): Promise<void> => {
     chime('tap')
+    setSelfie(false)
     const shot = await window.api.focusShot()
     if (shot && 'url' in shot) {
       setAttached({ url: shot.url, name: `Screenshot ${clockTime(new Date().toISOString())}`, picture: true })
       setDenied(false)
       chime('shutter')
     } else setDenied(shot && 'restart' in shot && shot.restart ? 'restart' : shot && 'blank' in shot && shot.blank ? 'blank' : shot && 'asked' in shot && shot.asked ? 'asked' : 'refused')
+    field.current?.focus()
+  }
+  // A selfie: the camera opens in the pill, and what is kept waits here like a screenshot.
+  const selfieKept = (url: string): void => {
+    setSelfie(false)
+    setAttached({ url, name: `Picture ${clockTime(new Date().toISOString())}`, picture: true })
+    setDenied(false)
+    chime('pin')
     field.current?.focus()
   }
   const add = async (): Promise<void> => {
@@ -1263,6 +1278,9 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
                 className="block h-5 w-full bg-transparent text-[0.7647rem] outline-none"
               />
             </span>
+            <Tip label="Snap what you are holding"><button type="button" data-take-selfie aria-label="Snap what you are holding" aria-pressed={selfie} onClick={() => (chime(selfie ? 'fold' : 'tap'), setDenied(false), setSelfie(!selfie))} className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5 ${selfie ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}>
+              <Camera />
+            </button></Tip>
             <Tip label="Screenshot"><button type="button" aria-label="Add a screenshot" onClick={() => void shoot()} className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5">
               <Screenshot />
             </button></Tip>
@@ -1282,6 +1300,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
               </button>
             </span>
           )}
+          {selfie && <Selfie onKeep={selfieKept} onClose={() => (setSelfie(false), field.current?.focus())} primary={PRIMARY} plain={button} />}
           {denied && (
             <span role="status" data-screen-denied className="mt-1.5 flex items-center gap-2 pl-1 text-[0.7059rem] leading-4 text-muted-foreground">
               {denied === 'restart' ? (
@@ -1301,7 +1320,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       )}
     </div>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid])
+  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid])
 
   return (
     // Under the notch, tips open below what they name and never into the notch's band.

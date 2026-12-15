@@ -346,8 +346,10 @@ const api = {
   focusShot: (): Promise<{ url: string } | { denied: true; asked?: boolean; restart?: boolean; blank?: boolean } | null> => ipcRenderer.invoke('focus:shot'),
   /** A screenshot of the box's screen for its note, without Haligtree's windows; with the app in front there. */
   screenShot: (area = false): Promise<{ url: string; app: string } | { denied: true; asked: boolean; restart?: boolean } | { cancelled: true } | null> => ipcRenderer.invoke('shots:screen', area),
-  /** macOS's Privacy settings, at Screen Recording's page. */
-  privacySettings: (what: 'screen'): void => ipcRenderer.send('shots:privacy', what),
+  /** The camera, asked for before its first use: granted or denied. */
+  cameraAccess: (): Promise<'granted' | 'denied'> => ipcRenderer.invoke('shots:camera'),
+  /** macOS's Privacy settings, at the camera's page or Screen Recording's. */
+  privacySettings: (what: 'camera' | 'screen'): void => ipcRenderer.send('shots:privacy', what),
   /** Whether Haligtree can see the screen now: on, allowed but needing a restart, or off. */
   screenAccess: (): Promise<'on' | 'restart' | 'off'> => ipcRenderer.invoke('shots:access'),
   /** Haligtree started again, as it was (a permission turned on since becomes live). */
