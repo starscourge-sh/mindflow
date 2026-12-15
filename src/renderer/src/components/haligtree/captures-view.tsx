@@ -112,7 +112,7 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false, menu }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false }: {
   title: string
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
@@ -121,6 +121,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   tiles?: boolean
   /** A folder's own notes (folder-view.tsx): drawn as the folder shows them unfolded, with no date headings. */
   nested?: boolean
+  /** The sidebar's tree is beside the page: a note opened here takes the whole page, as a page does (ItemsView's
+   *  `inFolder.beside`), with no list column of the same notes beside it. */
+  beside?: boolean
   /** Questions › Looked up: the words and quick questions you looked up, kept under their own name and filed A to Z. */
   lookups?: boolean
   /** A line on top of the list saying where you are: Questions' own, on its Looked up list. */
@@ -635,7 +638,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx): never the note, then the list.
     <ReadsIn className="contents">
       {/* Folded to a rail: by you, or by a board that needs the room. */}
-      {open && (boardShown ? !listOut : pane === 'rail') ? (
+      {/* Opened from the sidebar's tree, a note takes the whole page as a page there does: a saved link opened with its
+          folder's list beside it, a page in the next folder without (the owner, 15 Dec: "why it is that clicking some
+          notes, shows another side bar but others dont?"). */}
+      {beside && (open || coming) ? null : open && (boardShown ? !listOut : pane === 'rail') ? (
         <NoteRail entries={shown.map((one) => entryOf?.(one) ?? captureEntry(one, pick))} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boardShown ? setListOut(true) : setPane('list'))} />
       ) : (
       <Page aside={!!open || !!task || !!coming}
