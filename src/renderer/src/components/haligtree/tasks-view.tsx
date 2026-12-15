@@ -781,7 +781,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
             const was = task.skips ?? 0
             void haligtree.saveTask(task.id, { skips: 0 }).then(() => (chime('settled'), toast('Kept', () => void haligtree.saveTask(task.id, { skips: was }))))
           }}>Keep it</Button>
-          <Tip label="Moves it to the Bin, with Undo"><Button variant="ghost" size="sm" data-ask-drop onClick={() => closeTask(task.id, onClose)}>Let it go</Button></Tip>
+          <Tip label="Undo brings it back"><Button variant="ghost" size="sm" data-ask-drop onClick={() => closeTask(task.id, onClose)}>Move to the Bin</Button></Tip>
         </span>
       </div>
     )
@@ -804,7 +804,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
           onPick()
           setTimeout(() => { const name = document.querySelector<HTMLElement>(`[data-open="${task.id}"] [data-task-name] [contenteditable]`); if (name) (name.focus(), getSelection()?.selectAllChildren(name)) }, 300)
         })}>Make it smaller</Button>
-        <Tip label="Moves it to the Bin, with Undo"><Button variant="ghost" size="sm" data-ask-drop onClick={() => closeTask(task.id, onClose)}>Drop it</Button></Tip>
+        <Tip label="Undo brings it back"><Button variant="ghost" size="sm" data-ask-drop onClick={() => closeTask(task.id, onClose)}>Move to the Bin</Button></Tip>
       </span>
     </div>
   )
