@@ -125,13 +125,13 @@ try {
   // in the margin column beside them, cut-outs stuck on, a paragraph in the keeper's hand, and no picture wider than the
   // words' column.
   await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Mnemosyne'); await wait(900)
-  const memoryRow = h.locator('div[aria-label="Search"] button', { hasText: "Mnemosyne's problem" }).first()
+  const memoryRow = h.locator('div[aria-label="Search"] button', { hasText: /Mnemosyne.s problem/ }).first()
   if (await memoryRow.count()) await memoryRow.click()
   else await h.keyboard.press('Escape')
   await h.locator('.hg-sticker').first().waitFor({ timeout: 8000 }).catch(() => {})
   await wait(1200)
   const memory = await h.evaluate(() => {
-    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Mnemosyne'))
+    const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))
     if (!words) return { open: false }
     const style = getComputedStyle(words)
     const column = words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)

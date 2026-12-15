@@ -425,7 +425,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   // A list never takes more than the drag allows (60%), so a width kept from a wider window cannot squeeze the page.
   const [listWidth, grip] = useListWidth()
   // Drawn once, when its reads and those of every part on it are in (lib/reads-in.tsx).
-  const { provide, style } = useReadsIn(waiting, apart)
+  const { provide, style } = useReadsIn(waiting, apart, { label: window.api?.testRun ? `Page ${typeof title === 'string' ? title : ''}` : '' })
   // A list beside an open item is never narrower than its tabs: dragged in, or kept from a wider list, a tab was cut to "Goa".
   const leadBox = useRef<HTMLSpanElement>(null)
   const [leadNeed, setLeadNeed] = useState(0)

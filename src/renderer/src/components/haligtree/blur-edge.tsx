@@ -210,7 +210,11 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     // the bar's “Keep thought”).
     const reach = (): void => {
       // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
-      const now = tall > 0 && innerWidth - el.getBoundingClientRect().right < 48
+      // Reaching under "New" is asked of where the button stands, not of a fixed 48px from the window's edge: a bar
+      // ending 50px in still ran under the button's left half, and nothing lifted (15 Dec, the week walk).
+      const button = document.querySelector('[data-new-float]:not(:root)')?.getBoundingClientRect()
+      const right = el.getBoundingClientRect().right
+      const now = tall > 0 && (button && button.width > 0 ? right > button.left : innerWidth - right < 48)
       if (now) lifts.set(el, tall)
       else lifts.delete(el)
       // The lift worked out afresh each time, not skipped because the bar was already counted: counted while its page

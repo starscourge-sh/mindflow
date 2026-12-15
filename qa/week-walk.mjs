@@ -488,7 +488,7 @@ try {
     await h.getByRole('tab', { name: 'Week', exact: true }).first().click()
     const switched = await watch
     // Over its limit, the parts the page waited on, the slowest last (reads-in.tsx, test runs only).
-    if (!(switched.ms < 600)) switched.waited = await h.evaluate(() => { const start = window.__weekPressAt ?? 0; return (window.haligtreeLetGo ?? []).filter((one) => one.at >= start).slice(-5).map((one) => `${one.at - start}ms ${one.part.replace(/^part |^page /, '').replace(/\(.*\//, '(')}`) })
+    if (!(switched.ms < 600)) switched.waited = await h.evaluate(() => { const start = window.__weekPressAt ?? 0; return (window.haligtreeLetGo ?? []).filter((one) => one.at >= start && one.part.startsWith('part ')).slice(-5).map((one) => `${one.at - start}ms ${one.part.replace(/^part |^page /, '').replace(/\(.*\//, '(')}`) })
     check("Week's page: switched to from the day, its banner and writing are on show within 600 ms, the orb never shown", switched.up && !switched.orb && switched.ms < 600, JSON.stringify(switched))
     await cmdk("Week's page", "Week's page")
     // "Caught this week": each card says what it is, never only "today" or "yesterday" on every card.
