@@ -134,7 +134,9 @@ try {
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
     check('All cards: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
-    await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).click(); await wait(1200)
+    // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
+    check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
+    await go('stats'); await wait(1500)
     await shot('review-stats')
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
     // Stats said 15 while the sidebar said 23, the day's new cards left out of one of them).
@@ -148,6 +150,7 @@ try {
     check('Stats: the sentence over the cards repeats none of them (due, known, seconds a card)', !!said && !/due today|known|seconds?\b/.test(said) && !honest, said)
 
     // ── Study now ──
+    await go('review'); await wait(1200)
     await h.locator('[data-study-now]').click()
     check('"Study now": a card', await waitFor(async () => !!(await asked())))
     await wait(900)
