@@ -105,6 +105,8 @@ function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.J
         {line('Gem', 'An idea to keep, edit the words first', Gem, (event) => (close(), (event.metaKey ? keepAsIs : reword)('nugget', editor, origin)), 'gem')}
         {line('Quote', 'The words exact, with who said them', Quote, () => (close(), void keepQuote(editor, origin, picked())), 'quote')}
         {line('Term', 'A word to learn, with its meaning', Bookmark, () => (close(), void keepTerm(editor, origin, picked())), 'term')}
+        {/* Several lines picked: each its own capture, its kind and tags read from its words (lib/line-captures.ts). */}
+        {linesIn(editor, editor.state.selection.from, editor.state.selection.to).length > 1 && line('Each line a capture', 'One capture a line, each with its own kind and tags', Inbox, () => (close(), void makeLineCaptures(editor, editor.state.selection.from, editor.state.selection.to, origin.captureId, origin.takeOut)), 'lines')}
       </>}
     </BarMenu>
   )
@@ -227,7 +229,7 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
   )
 }
 
-/** Several lines picked: "5 captures", one a line; one word or a question: "Look up", kept in Lookups. */
+/** One word or a question picked: "Look up", kept in Lookups. */
 function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origin; button: string }): React.JSX.Element | null {
   // Kept with the selection's own words, not read as the bar draws: the editor no longer draws its
   // bars again on every keystroke, so two one-line picks in a row must still tell "Look up" apart.
@@ -251,18 +253,8 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
     void haligtree.defineWord(words).then((entry) => live && setPhrase(entry?.senses.length ? words : null), () => undefined)
     return () => void (live = false)
   }, [words, lines])
-  if (lines > 1)
-    return (
-      <Tooltip delay={200}>
-        <TooltipTrigger asChild>
-          <button type="button" className={button} aria-label={`Make ${lines} captures`} data-make-captures
-            onClick={() => void makeLineCaptures(editor, editor.state.selection.from, editor.state.selection.to, origin.captureId, origin.takeOut)}>
-            <Inbox /> <span className="tiptap-button-text">{lines} captures</span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent><TipText text={`Each line its own capture\nEach keeps its words and tags; its kind is read from them`} /></TooltipContent>
-      </Tooltip>
-    )
+  // Several lines: nothing here; "Keep as…" › "Each line a capture" makes one a line (cut list #86).
+  if (lines > 1) return null
   // A single word, or a question: what is looked up. Other words keep the bar as it was.
   if (!words || words.length > 200 || !(/^\p{L}[\p{L}'-]{1,40}$/u.test(words) || /\?$/.test(words) || phrase === words)) return null
   return (
