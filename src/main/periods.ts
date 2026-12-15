@@ -21,6 +21,30 @@ import { fileLink } from './pdf-highlights'
 
 const now = (): string => new Date().toISOString()
 const table = (name: unknown): 'captures' | 'nuggets' => (name === 'nuggets' ? 'nuggets' : 'captures')
+/** Moves a week page's old "wins" into its summary and its "intentions" into next week's theme, the old keys gone. */
+function foldWeekFields(db: ReturnType<typeof database>): void {
+  const rows = db.prepare("select period, fields from period_pages where period like 'week:%' and json_valid(fields) and (json_extract(fields, '$.wins') is not null or json_extract(fields, '$.intentions') is not null)").all() as { period: string; fields: string }[]
+  if (!rows.length) return
+  const read = (period: string): Record<string, string> => parse<Record<string, string>>((db.prepare('select fields from period_pages where period = ?').get(period) as { fields: string | null } | undefined)?.fields, {})
+  const write = (period: string, fields: Record<string, string>): void =>
+    void db.prepare(`insert into period_pages (period, fields, body, updated_at) values (?, ?, null, ?)
+      on conflict (period) do update set fields = excluded.fields, updated_at = excluded.updated_at`).run(period, JSON.stringify(fields), new Date().toISOString())
+  const joined = (was: string | undefined, more: string): string => (was?.trim() ? `${was.trim()}\n${more.trim()}` : more.trim())
+  db.transaction(() => {
+    for (const { period } of rows) {
+      const fields = read(period)
+      const { wins, intentions, ...rest } = fields
+      if (wins?.trim()) rest.summary = joined(rest.summary, wins)
+      write(period, rest)
+      if (intentions?.trim()) {
+        const next = `week:${dayjs(period.slice(5)).add(7, 'day').format('YYYY-MM-DD')}`
+        const ahead = read(next)
+        write(next, { ...ahead, theme: joined(ahead.theme, intentions) })
+      }
+    }
+  })()
+}
+
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
     return (JSON.parse(text ?? 'null') as T) ?? fallback
@@ -59,6 +83,9 @@ export function registerPeriods(): void {
   // A page a week and a page a month, the less detail the wider the window:
   // `week:2026-10-05` (its Monday) or `month:2026-10`.
   db.exec('create table if not exists period_pages (period text primary key, fields text, body text, updated_at text not null)')
+  // A week's "Wins" is its Summary now, and its "Intentions for next week" is next week's Theme: what was written in
+  // either moves over once, added under what is there. Safe every start: once moved, nothing matches.
+  foldWeekFields(db)
 
   // Decisions say Open, Deciding or Decided now. Proposed was open; a
   // reversed one was decided again, and keeps a note that it was reversed.

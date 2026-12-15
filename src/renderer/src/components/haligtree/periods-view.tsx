@@ -376,8 +376,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
     if (recentOpen) onRecent?.(current ? null : new Date(end).toISOString())
   }, [monday]) // eslint-disable-line react-hooks/exhaustive-deps
   const fields = page?.fields ?? {}
-  // Last week's intentions, and the aims of the month this week falls in (by its Thursday).
-  const before = usePeriod(`week:${addDays(monday, -7)}`)
+  // The aims of the month this week falls in (by its Thursday).
   const inMonth = addDays(monday, 3).slice(0, 7)
   const monthPage = usePeriod(`month:${inMonth}`)
   const goalsRead = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
@@ -395,8 +394,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
   const weekHead = headline(fields.theme) ?? headline(fields.summary)
   return (
     <Page
-      // Drawn once its pages (this week's, last week's, the month's) and the goals are in, with its banner: never in pieces.
-      waiting={!page || !before || !monthPage || unloaded(goalsRead)}
+      // Drawn once its pages (this week's and the month's) and the goals are in, with its banner: never in pieces.
+      waiting={!page || !monthPage || unloaded(goalsRead)}
       title="Week's page"
       lead={<PeriodSteps scale="week" onScale={onScale} atNow={current} go={go} />}
       actions={
@@ -433,7 +432,6 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         {/* Its height glides as a line comes or goes (Goals due turned off in the ⋯): what is under it never jumps. */}
         <Grows className="list-out"><div data-week-carried className="pt-5 empty:hidden">
           <CarriedOver lines={[
-            ['Last week you meant to', before?.fields.intentions ?? ''],
             [`${monthName(inMonth, false)}'s focus`, monthPage?.fields.focus ?? '', { period: `month:${inMonth}`, field: 'focus' }],
             [`Goals due in ${monthName(inMonth, false)}`, show.goals ? goals.map((goal) => `${goal.title}, by ${dayjs(goal.goalAt!).format('D MMMM')}`).join('\n') : '']
           ]} />
@@ -487,7 +485,8 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
               <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />
             </Island>
-            {/* The weekly review: wins, what was learned, and what you mean to do next. */}
+            {/* The weekly review: what failed, what was learned, what to do differently. What went well is the Summary
+                above, and next week's plan is next week's Theme. */}
             <h2 className="mt-10 mb-3 text-body font-semibold text-foreground">The week's review</h2>
             {/* A goal that passed halfway or was made this week: said first, the review's starting point. */}
             {milestones.length > 0 && (
@@ -496,11 +495,9 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
               </ul>
             )}
             <div data-week-review className="list-out"><Island>
-              <Field label="Wins" long value={fields.wins ?? ''} placeholder="What went well, big or small" onSave={(text) => saveField(key, 'wins', text)} />
               <Field label="What failed" long value={fields.failed ?? ''} placeholder="What did not work, said plainly" onSave={(text) => saveField(key, 'failed', text)} />
               <Field label="What I learned" long value={fields.learned ?? ''} placeholder="What it taught you" onSave={(text) => saveField(key, 'learned', text)} />
               <Field label="Next time" long value={fields.nextTime ?? ''} placeholder="What you would do differently" onSave={(text) => saveField(key, 'nextTime', text)} />
-              <Field label="Intentions for next week" long hint="They show at the top of next week's page." value={fields.intentions ?? ''} placeholder="What you mean to do next week" onSave={(text) => saveField(key, 'intentions', text)} />
             </Island></div>
             <div className="mt-8"><PlannedVsDid monday={monday} /></div>
             <AboutYou scale="week" from={monday} to={addDays(monday, 7)} />

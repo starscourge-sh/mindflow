@@ -74,9 +74,6 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const week = keptApart(useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null))
   const page = useLive(() => haligtree.period(`week:${monday}`), null as PeriodPage | null, [monday])
   const ahead = useLive(() => haligtree.period(`week:${nextMonday}`), null as PeriodPage | null, [nextMonday])
-  // What last week's review meant this week to be: said first, to close the week against.
-  const lastMonday = dayKey(dayjs(monday).subtract(7, 'day'))
-  const before = useLive(() => haligtree.period(`week:${lastMonday}`), null as PeriodPage | null, [lastMonday])
   // What was open when the pass opened: the list stays put as you choose.
   const [still, setStill] = useState<Task[] | null>(null)
   useEffect(() => {
@@ -171,10 +168,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
         <div className="flex flex-col gap-6 overflow-y-auto px-5 py-4">
           {/* Once a quarter: the season's part first. */}
           <SeasonPart />
-          {!!before?.fields.intentions?.trim() && (
+          {/* What this week was meant to be (its Theme, set by last week's close): said first, to close the week against. */}
+          {!!page?.fields.theme?.trim() && (
             <section data-close-meant>
               <h3 className={heading}>What you meant to do this week</h3>
-              <p className="mt-1 text-body whitespace-pre-line text-foreground">{before.fields.intentions}</p>
+              <p className="mt-1 text-body whitespace-pre-line text-foreground">{page.fields.theme}</p>
             </section>
           )}
           {/* 1. What went well. */}

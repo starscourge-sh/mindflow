@@ -233,7 +233,7 @@ type Facts = {
   minutes: number; sessions: number; focusTasks: { name: string; minutes: number }[]
   planned: number; did: number; planRows: { name: string; planned: number; did: number }[]
   gems: number
-  /** What went well and what it taught you, from the week pages in the span (their summary and wins; their "What I learned"). */
+  /** What went well and what it taught you, from the week pages in the span (their summary; their "What I learned"). */
   well: string[]
   learned: string[]
   /**
@@ -328,9 +328,9 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
   const named = new Map(tasks.map((task) => [task.id, taskName(task.title).text]))
   const most = [...minutes].filter(([id, n]) => named.has(id) && n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ name: named.get(id)!, minutes: Math.round(n) }))
   const plan = plannedVsDid(tasks, minutes, from, to)
-  // What went well, in your words: each week's summary from Close the week, and its page's wins.
+  // What went well, in your words: each week's summary, from its page or Close the week.
   const linesOf = (texts: (string | undefined)[]): string[] => texts.flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
-  const well = linesOf(pages.flatMap((page) => [page.fields.summary, page.fields.wins]))
+  const well = linesOf(pages.map((page) => page.fields.summary))
   const learned = linesOf(pages.map((page) => page.fields.learned))
   const drafts = withDrafts ? await draftsOf(mondays, pages.map((page) => page.fields.summary)) : []
   const inSpan = read.rows.filter((one) => one.lastAt <= until)
