@@ -1504,9 +1504,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           {!SANDBOX && <Setting title="Restore from a backup" note={`Go back to one of those daily copies. What you have now is saved first, **then ${APP_NAME} starts again** on the copy you chose.`} more="So a restore can be undone the same way. Also in ⌘K." keywords="restore backup undo go back copy recover">
             <Button variant="outline" size="sm" onClick={() => void window.api.restoreBackup()}>Restore…</Button>
           </Setting>}
-          <Setting title="Markdown copies" note="Each capture is also kept there as a plain Markdown file, **removed within the hour if you turn this off**." more="Never a private one or one in the Bin; the daily backup goes on either way." keywords="backup markdown copies plain text files icloud">
-            <Switch checked={settings.markdownCopies !== false} onCheckedChange={(markdownCopies) => set({ markdownCopies })} />
-          </Setting>
         </Group>
 
         <Group section="Keys" title="Every key">
@@ -2244,7 +2241,7 @@ function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }):
   const status = useLive(() => window.api.haligtree<FolderStatus>('book-folder').catch(() => null), null as FolderStatus | null, [on, chosen])
   const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~') ?? '~/Documents/Haligtree'
   return (
-    <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
+    <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again. Off, each note is still kept as a plain Markdown file beside the daily backup." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"
       below={
         <p data-book-folder className={`mt-2 text-control [overflow-wrap:anywhere] ${on && (status?.failing || status?.refused) ? 'text-destructive' : 'text-foreground'}`}>
           {where}

@@ -680,8 +680,6 @@ const DEFAULTS = {
   closeDayAt: '18:00',
   // Tomorrow's first task, picked when the day was closed: it leads Today and the day brief that day.
   frog: null as { id: string; day: string } | null,
-  // A plain-text copy of each capture beside the backups (never a private one).
-  markdownCopies: true,
   // The book also kept as a real folder, ~/Documents/Haligtree/<book>/, as you write (book-folder.ts). Off until turned on.
   bookFolder: false,
   // How far back the Recent panel reaches, in days.

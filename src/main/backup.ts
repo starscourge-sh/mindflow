@@ -155,8 +155,8 @@ async function backUp(fresh = false): Promise<void> {
   }
 }
 
-/** Plain-text copies are a setting, on unless you turned them off. */
-const copiesOn = (): boolean => setting<unknown>('markdownCopies', true) !== false
+/** Plain-text copies beside the backups, unless "Book as a folder" already keeps the whole book as Markdown. */
+const copiesOn = (): boolean => setting<unknown>('bookFolder', false) !== true
 /** Whether a capture may have a Markdown copy: never a private or discarded one. */
 const mayCopy = (number: number): boolean =>
   copiesOn() && !!database().prepare("select 1 from captures where number = ? and private = 0 and status != 'discarded'").get(number)
