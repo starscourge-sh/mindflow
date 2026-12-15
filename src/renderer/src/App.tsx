@@ -162,7 +162,7 @@ import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
-import { collectingNow, collectLine, startCollect, stopCollect, useCollecting } from '@/lib/collect'
+import { collectingNow, collectLine, startCollect, stopCollect } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 
@@ -766,18 +766,13 @@ export default function App(): React.JSX.Element {
     if (document.visibilityState === 'visible') tell()
     return window.api.onShown(tell)
   }, [])
-  // Linear's "Create more": on, a save keeps the box open for the next one.
-  const [createMore, setCreateMore] = useStoredFlag('create-more')
-  // Collecting what you copy takes a place in the row (CollectChip): "Create more" keeps its switch, its name in its tip.
-  const collecting = !!useCollecting()
-  // Put away, the box starts its next opening clean: "Create more" off, and no
-  // notice left over from the last save (its Undo still held for ⌘Z).
+  // Put away, the box starts its next opening clean: no notice left over from the last save (its Undo still held for ⌘Z).
   useEffect(() => {
     const root = document.documentElement
-    const offHiding = window.api.onHiding(() => (root.setAttribute('data-box-away', ''), untoast(), setCreateMore(false)))
+    const offHiding = window.api.onHiding(() => (root.setAttribute('data-box-away', ''), untoast()))
     const offShown = window.api.onShown(() => root.removeAttribute('data-box-away'))
     return () => (offHiding(), offShown())
-  }, [setCreateMore])
+  }, [])
   // When the box was opened, for how long a capture took to write.
   const openedAt = useRef(Date.now())
   // What you were in (main's boxFrom): said on the chip, × leaves it off this note. The tab you save on wins.
@@ -1779,20 +1774,6 @@ export default function App(): React.JSX.Element {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   })
-  // ⌥C: Create more on or off from the keys. Read by its key's place, since
-  // ⌥C types ç on a Mac, and taken before the editor can write it.
-  useEffect(() => {
-    if (editing) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.code !== 'KeyC') return
-      event.preventDefault()
-      event.stopPropagation()
-      setCreateMore(!createMore)
-      chime(createMore ? 'off' : 'on')
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [editing, createMore, setCreateMore])
   const fresh = (keepDraft = false, travelling = false): void => {
     // A small window's note put down (Close note, sent to the Bin, opened in a window of its own): the window goes
     // with it, the note kept where it lives.
@@ -1993,7 +1974,7 @@ export default function App(): React.JSX.Element {
   const bringBack = (sent: { doc: JSONContent; attribution: string; medium: string; kind: CaptureType; chosen: boolean; secret: boolean; pieces: string[]; editor: Editor | null }): void => {
     clearOnHide.current = false
     setSending(false)
-    // A fresh box started since (⌥⌘↵, Create more) with words in it already.
+    // A fresh box started since (⌥⌘↵) with words in it already.
     const now = editorRef.current !== sent.editor && !latestEditing.current ? editorRef.current?.getJSON() : undefined
     const doc = now && hasContent(now) ? { ...sent.doc, content: [...(sent.doc.content ?? []), ...(now.content ?? [])] } : sent.doc
     putDraft(doc)
@@ -2014,8 +1995,8 @@ export default function App(): React.JSX.Element {
   // The box going after a save: marked first, so the notice the save sends does not flash up as it leaves.
   const putAway = (): void => (document.documentElement.setAttribute('data-box-away', ''), putWindowAway())
   const submit = (once = false): void => {
-    // In the welcome, one is kept and the box goes, whatever Create more says.
-    const more = (once || createMore) && !lesson
+    // ⌥⌘↵ keeps the box open for the next one; in the welcome, one is kept and the box goes.
+    const more = once && !lesson
     if (editing) return fresh(true)
     // A second ⌘↵ while the first is still on its way would keep it twice.
     if (sending) return
@@ -2310,8 +2291,8 @@ export default function App(): React.JSX.Element {
   }, [])
 
   // A toast says its piece in the footer's own row, between the kind and
-  // Create, never over the writing or its fields; Create more and the sandbox
-  // chip step back while it is up (box-extras.css).
+  // Create, never over the writing or its fields; the sandbox
+  // chip steps back while it is up (box-extras.css).
   const footer = useRef<HTMLElement>(null)
   const [toastLane, setToastLane] = useState<CSSProperties | undefined>(undefined)
   const [toastWidth, setToastWidth] = useState(0)
@@ -2579,7 +2560,6 @@ export default function App(): React.JSX.Element {
             { label: source ? 'Hide the source' : 'Show the source', hint: 'The note as JSON, for the technical', keys: '⌘E', cue: null, run: () => setSource(!source) },
             { label: vim ? 'Turn vim keys off' : 'Turn vim keys on', hint: vim ? 'Keys type as they usually do' : 'Move and edit with Vim’s keys: Esc, then h, j, k, l', cue: vim ? 'off' : 'on', run: () => (setVim(!vim), toast(vim ? 'Vim keys off' : 'Vim keys on', () => setVim(vim))) },
             { label: hideButtons ? 'Show the buttons again' : 'Hide the buttons', hint: hideButtons ? 'Every button shows all the time' : 'Until you point at them', keys: '⌥⌘,', cue: hideButtons ? 'off' : 'on', run: () => setHideButtons(!hideButtons) },
-            ...(editing ? [] : [{ label: createMore ? 'Turn “Create more” off' : 'Turn “Create more” on', hint: 'Keep quick capture open after each save', keys: '⌥C', cue: (createMore ? 'off' : 'on') as 'off' | 'on', run: () => setCreateMore(!createMore) }]),
             { label: counting ? 'Hide the word count' : 'Show the word count', hint: 'Under the note', cue: counting ? 'off' : 'on', run: () => (setCounting(!counting), quietly(() => setCounting(counting))) },
             { label: appSettings?.sounds ? 'Turn sounds off' : 'Turn sounds on', hint: appSettings?.sounds ? 'Every action happens quietly' : 'A small sound answers each action', cue: null, run: () => {
               soundOn(!appSettings?.sounds)
@@ -3116,20 +3096,10 @@ export default function App(): React.JSX.Element {
               <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><SandboxChip /></span>
               {/* Collecting what you copy: said in this row, as the sandbox is, never floating over the card (collect-pill.tsx). */}
               <span data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><CollectChip /></span>
-              {/* Beside Create, as in Linear: on, a save keeps the box open for the next one. */}
-              {!editing && (
-                <Tip label="Keep quick capture open after each save  ⌥C">
-                <label data-lesson="hide" data-under-toast data-while-recording={listening ? 'dim' : undefined} inert={listening} className="mr-2 flex shrink-0 cursor-pointer items-center gap-2 text-control whitespace-nowrap text-muted-foreground">
-                  <Switch size="sm" checked={createMore} onCheckedChange={setCreateMore} aria-label="Create more" />
-                  {/* A short row (Check back's day beside it): the switch alone, its name in its tip, so Create is never cut off. */}
-                  <span className={collecting ? 'sr-only' : '@max-[24rem]/row:sr-only'}>Create more</span>
-                </label>
-                </Tip>
-              )}
               {/* Under the recorder bar while it records, whose red Stop sits where this is and answers ⌘↵ too. */}
               <span data-while-recording={listening ? 'dim' : undefined} inert={listening} className="relative inline-flex shrink-0">
               {/* The button shows its own words and ⌘↵: the tip says only what it does not. */}
-              <Tip label={createMore && !editing ? 'Then empties quick capture for the next one' : (editing ? (SMALL ? 'Closes this window: changes already save as you make them' : 'Back to your draft: changes already save as you make them') : 'Then empties it for the next one:  ⌥⌘↵')}>
+              <Tip label={(editing ? (SMALL ? 'Closes this window: changes already save as you make them' : 'Back to your draft: changes already save as you make them') : 'Then empties it for the next one:  ⌥⌘↵')}>
               <Button variant="secondary" data-create onClick={(event) => submit(event.altKey)} className="shrink-0 text-control">
                 {/* Open on a saved note: closing it, since changes already save. */}
                 <Rolling text={editing ? 'Close note' : saved ? 'Saved' : plan?.clue && !editing ? (plusGoal ? 'Add log' : 'Add clue') : 'Create'} /> <kbd className="font-sans text-key text-(--mf-muted-strong)">⌘↵</kbd>

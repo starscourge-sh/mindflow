@@ -976,8 +976,7 @@ function heldInWelcome(input: Electron.Input, box: boolean): boolean {
   }
   // ⌃L picks the kind of what you are writing in the box: yours to use in the welcome too.
   if (input.control && !input.meta) return /^[0-9]$/.test(key) || ['j', 'k', 'f'].includes(key) || (!box && key === 'l')
-  // ⌥C turns Create more on, which would keep the box open after the welcome's one.
-  return input.alt && !input.meta && !input.control && input.code === 'KeyC'
+  return false
 }
 
 /** The capture prompt. Every other window is something else. */

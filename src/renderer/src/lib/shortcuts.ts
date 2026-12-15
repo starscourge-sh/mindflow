@@ -131,7 +131,6 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '⇧⌘↵', does: 'Quiet room: the page you are writing, alone over the whole window (Esc leaves)', where: 'Journal and Writing' },
   { group: 'Editing', keys: '⌥↵', does: 'Take the suggested spelling shown beside the caret', where: 'Journal and Writing' },
   { group: 'Editing', keys: '+', does: 'First line “+name: …”: a clue for that question, or a log for that goal, instead of a capture', where: 'Quick capture' },
-  { group: 'Editing', keys: '⌥C', does: 'Create more on or off: every send keeps quick capture open', where: 'Quick capture' },
   { group: 'Editing', keys: '⌥⌘,', does: 'Hide buttons on or off: they stay out of sight until you point at them', where: 'Quick capture' },
   { group: 'Editing', keys: '⌘N', does: 'New capture (from the main window, it opens quick capture)', where: 'Both windows' },
   { group: 'Editing', keys: '⌘1', does: 'Kind: the first to the sixth (⌘1 to ⌘6)', where: 'Quick capture' },
