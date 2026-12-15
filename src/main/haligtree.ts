@@ -627,9 +627,6 @@ const DEFAULTS = {
   // Arc's Today tabs, for the Inbox: at the start of a day, a capture left
   // untouched this many days moves to Archived on its own (0: never).
   autoArchive: 30 as number,
-  // How far back the Inbox lists open captures, in days (0: everything); older
-  // ones wait behind one line at the list's end, and search still finds them.
-  inboxDays: 7 as number,
   // Your Mac's calendar on Today and the week, read only; off until you ask for it.
   macCalendar: false,
   // Your notes in Spotlight (spotlight.ts): on, never private ones; off takes them all out.

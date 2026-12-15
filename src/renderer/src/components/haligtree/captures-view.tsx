@@ -159,7 +159,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   }
   const everything = inboxPage && sortedToo
   const keep = everything ? keepEverything : given
-  // The Inbox lists the last few days (Settings' “Inbox shows”); the older open
+  // The Inbox lists the last few days (useInboxDays); the older open
   // ones wait behind one line at the list's end, which lists them alone.
   const days = useInboxDays()
   const windowed = inboxPage && !everything && days > 0
@@ -1278,7 +1278,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   /** Your own order not read yet: the list waits for it. */
   ownUnread: boolean
 } {
-  // Archived opens in its folders: each "Put away everything before" run is one, by its day.
+  // Archived opens in its folders: each Inbox put away by “Start fresh…” is one, by its day.
   // Every list by date, the Inbox too, the way Pages lists: Today, Previous 7 days, Previous 30 days, then each year. Any other is a choice in Display.
   // Looked up is a word list: A to Z under their letters, as a dictionary is, so 159 of them can be scanned by eye.
   // Inside a folder, no date headings: a folder's notes read the same opened as unfolded under it (the owner, 26 Nov:

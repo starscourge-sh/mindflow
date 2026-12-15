@@ -1228,9 +1228,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Morning sort" note="Each morning, Home offers about ten minutes sorting your Inbox." more="“Sort this out” over the Inbox, a line a capture, with a gentle ten-minute timer. Stop any time: what is left waits. ⌘K has it any time." keywords="morning sort inbox ten minutes triage process daily timer">
             <Switch checked={settings.morningSort !== false} onCheckedChange={(morningSort) => set({ morningSort })} />
           </Setting>
-          <InboxShowsSetting days={settings.inboxDays ?? 7} set={(inboxDays) => set({ inboxDays })} />
           <PutAwaySetting days={settings.autoArchive ?? 30} />
-          <PutAwayBefore />
           <Setting title="Day ends at" note="Today counts the hours left until then, beside the hours your tasks will take." more="Write ~30m or ~1h on a task to give it a length." keywords="day end evening hours left planned estimate length time budget">
             <TimeField label="Day ends at" value={settings.dayEnd ?? '22:00'} onChange={(dayEnd) => set({ dayEnd })} />
           </Setting>
@@ -2526,27 +2524,6 @@ function SiteBlockGroup({ settings, set }: { settings: Settings; set: (patch: Pa
 
 
 /**
- * “Inbox shows”, with what it means right now under it: how many captures the
- * Inbox lists at the chosen days, and how many wait behind its line.
- */
-function InboxShowsSetting({ days, set }: { days: number; set: (days: number) => void }): React.JSX.Element {
-  const all = useCaptures(true)
-  const open = all.filter((one) => one.status === 'open' && !one.archivedAt)
-  const listed = open.filter((one) => inInboxWindow(one, days)).length
-  const behind = open.length - listed
-  const said = (n: number): string => (n === 1 ? '1 capture' : `${num(n)} captures`)
-  return (
-    <Setting title="Inbox shows" note="Captures from this far back; older ones wait behind one line at the end of the Inbox." more="Favorites always show. Search, tags, ⌘K and the Map still find every note, and quick capture's Inbox shows the same days." keywords="inbox recent days window older calm hide old captures arc everything"
-      below={unloaded(all) ? null : <p data-inbox-shows-preview className="text-body text-(--mf-muted-strong)">
-        {days ? <>The Inbox lists <strong className="font-semibold text-foreground">{said(listed)}</strong> now{behind ? <>, and <strong className="font-semibold text-foreground">{num(behind)}</strong> older wait behind its line.</> : ', and none are older.'}</> : <>The Inbox lists all <strong className="font-semibold text-foreground">{said(open.length)}</strong> still waiting.</>}
-      </p>}>
-      <Chips className="shrink-0" options={[{ id: '7', label: '7 days' }, { id: '14', label: '14 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Everything' }]}
-        on={(id) => Number(id) === days} pick={(id) => set(Number(id))} />
-    </Setting>
-  )
-}
-
-/**
  * “Put away captures I haven't sorted after”, with what it means under it: the
  * day before which untouched captures go. Chosen, it runs at once, once the
  * new days are saved, not at the next quarter hour.
@@ -2563,37 +2540,15 @@ function PutAwaySetting({ days }: { days: number }): React.JSX.Element {
   // The other choices' counts, on the same line, so the difference is read before one is picked (a tip only shows to a pointer).
   const others = [1, 7, 30].filter((one) => one !== days && would[one] !== undefined).map((one) => `${one === 1 ? '1 day' : `${one} days`}: ${num(would[one])}`)
   return (
-    <Setting title="Put away captures I haven't sorted after" note={`Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
+    <Setting title="Put away captures I haven't sorted after" note={`The Inbox lists the rest. Untouched captures go to “${OLDER_CAPTURES}”, a folder in Archived, **never favorites or any with a reminder, a date or a thought**.`} more="Nor a task's source. At the start of a day, as Arc tidies old tabs. The Inbox says how many went, with Undo; each one has “Bring back”, and nothing is deleted. Search still finds them, and the Feed still offers them. One you archive yourself stays outside the folder." keywords="archive auto old captures inbox tidy put away stale untouched sorted older resting folder"
       below={<p data-put-away-preview className="text-body text-(--mf-muted-strong)">
-        {example ? <>In this example book nothing moves on its own; in your own book, captures untouched for the days chosen go to “{OLDER_CAPTURES}”.</> : days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}{others.length > 0 && <span data-put-away-others> At {others.join(', ')}.</span>}</> : <>Nothing goes on its own. “Put away everything before” does it by hand.</>}
+        {example ? <>In this example book nothing moves on its own; in your own book, captures untouched for the days chosen go to “{OLDER_CAPTURES}”.</> : days ? <>Captures untouched since <strong className="font-semibold text-foreground">{since}</strong> go next, at the start of a day{would[days] === undefined ? '.' : would[days] ? <>: <strong data-put-away-would className="font-semibold text-foreground tabular-nums">{many(would[days])}</strong> would move now.</> : ': none would move now.'}{others.length > 0 && <span data-put-away-others> At {others.join(', ')}.</span>}</> : <>Nothing goes on its own, and the Inbox lists every capture. “Start fresh…” under Your book puts away those from before a day.</>}
       </p>}>
       <Chips className="shrink-0" options={[{ id: '1', label: '1 day' }, { id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '0', label: 'Never' }]}
         on={(id) => Number(id) === days} pick={pick} />
     </Setting>
   )
 }
-/**
- * Put away everything before a day: every open capture from before it goes,
- * unsorted, into one folder in Archived named for that day. Still found by
- * search, never deleted; the toast's Undo brings the whole folder back.
- */
-function PutAwayBefore(): React.JSX.Element {
-  const choices = [1, 3, 12].map((months) => dayjs().subtract(months, 'month').format('YYYY-MM-DD'))
-  const [day, setDay] = useState(choices[0])
-  const go = (): void =>
-    void call<{ at: string; moved: number; folder: string }>('putaway:before', day).then(({ at, moved, folder }) => {
-      if (!moved) return void (chime('nope'), toast(`Nothing open from before ${dayjs(day).format('D MMMM YYYY')}`))
-      chime('away')
-      toast(`${moved === 1 ? '1 capture' : `${num(moved)} captures`} put away in ${quoted(folder, 80)}, in Archived`, () => void call('putaway:undo', at).then(() => chime('unshelve')))
-    })
-  return (
-    <Setting title="Put away everything before" note="Every open capture from before this day goes into one dated folder in Archived, unsorted." more="Favorites and ones with a reminder stay. Search still finds them, nothing is deleted, and Undo brings them all back." keywords="archive old captures backlog bankruptcy folder dated put away before inbox">
-      <Chips className="shrink-0" options={choices.map((id) => ({ id, label: dayjs(id).format(dayjs(id).year() === dayjs().year() ? 'D MMM' : 'D MMM YYYY') }))} on={(id) => id === day} pick={setDay} />
-      <Button variant="secondary" size="sm" onClick={go}>Put away</Button>
-    </Setting>
-  )
-}
-
 /** A few faces as they would look: the names a Feed is likely to hold. */
 /** Your own face and a line about you: a photo cut to a circle (kept in the book), or your shape; and a bio of up to 160 letters. */
 /** Which person is you, asked by name (completing from People); “No one” leaves no one as you. */

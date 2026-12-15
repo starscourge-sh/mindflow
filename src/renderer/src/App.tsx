@@ -3608,7 +3608,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, onRead, tab,
   // The same Display menu as the main window's inbox: filter, sort, group.
   // Every capture, starting on those with no exit: Display's Status reaches
   // the handled and discarded ones without leaving the prompt.
-  // The same days as the Inbox page (Settings' “Inbox shows”): older open ones wait there, behind its line.
+  // The same days as the Inbox page (useInboxDays): older open ones wait there, behind its line.
   const days = useInboxDays()
   const recent = open.filter((capture) => inInboxWindow(capture, days))
   const older = open.length - recent.length

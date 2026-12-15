@@ -45,7 +45,7 @@ export const fieldOf = (fields: string | null | undefined, key: string): string 
 export type CaptureMeta = Awaited<ReturnType<typeof window.api.captures.list>>[number]
 
 /**
- * Listed in the Inbox as it stands (Settings' “Inbox shows”): written, edited,
+ * Listed in the Inbox as it stands (useInboxDays): written, edited,
  * imported or back from hiding in the last `days` days, or pinned. 0 days is
  * everything. Older ones wait behind one line at the list's end; search, tags,
  * ⌘K and the Map find them all the same.

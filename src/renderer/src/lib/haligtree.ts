@@ -1141,10 +1141,9 @@ export const focusToolsShown = (): boolean => lastSettings?.focusTools === true
 /** Whether private notes wait for Touch ID, as this window last read it: null until it has read the settings. */
 export const privateLockSet = (): boolean | null => (lastSettings ? lastSettings.privateLock === true : null)
 /**
- * How many days back the Inbox lists open captures (Settings' “Inbox shows”, 0
- * for everything), for a component: drawn again when it changes, and right
- * from the first frame once this window has read the settings.
+ * How many days back the Inbox lists open captures: 0, every one. “Put away captures I haven't sorted after” is what
+ * keeps the Inbox short; “Start fresh…” puts away those from before a day.
  */
-export const useInboxDays = (): number => (useLive(haligtree.settings, lastSettings)?.inboxDays ?? 7)
+export const useInboxDays = (): number => 0
 /** The same, for a component: drawn again when it is turned on or off. */
 export const useFocusTools = (): boolean => useLive(haligtree.settings, null as Settings | null)?.focusTools === true
