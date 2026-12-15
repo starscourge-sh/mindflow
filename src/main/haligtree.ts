@@ -4953,7 +4953,7 @@ export function registerHaligtree(): void {
     if (!made.existed) nameIfLong('task', made.id)
     return made
   })
-  // Study this: a task made from a gem or an article, linked to it, so the
+  // Plan to study it: a task made from a gem or an article, linked to it, so the
   // reading has a when and the material is waiting when the task opens.
   // `plain`: where the note's own title sits in the words, read as words and never as a date.
   handle('study', (itemId: string, text: string, plain?: { from: number; to: number }) => {

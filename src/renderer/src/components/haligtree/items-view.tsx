@@ -610,7 +610,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     // Opened in Writing, where pages live: opened here, beside the gems, it read as nothing having happened, and a second press made a second page.
     onOpen ? onOpen('article', id) : pick(id)
   })
-  // A study task for each one picked, linked to it, as "Study this" makes one.
+  // A study task for each one picked, linked to it, as "Plan to study it" makes one.
   const makeEach = (): void => {
     const notes = chosen.flatMap((id) => {
       const item = byId.get(id)
@@ -1777,10 +1777,10 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
   )
 }
 
-/** Study this: a task to read it by a date, linked, so it is waiting when the task opens. */
+/** Plan to study it: a task to read it by a date, linked, so it is waiting when the task opens. */
 function StudyThis({ item }: { item: ItemFull }): React.JSX.Element {
   const [asking, setAsking] = useState(false)
-  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Study this…</Prop>
+  if (!asking) return <Prop icon={BookOpen} onClick={() => setAsking(true)}>Plan to study it…</Prop>
   return (
     <Input
       autoFocus
