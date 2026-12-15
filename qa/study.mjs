@@ -191,13 +191,18 @@ try {
   const gapNow = () => h.evaluate(() => {
     const note = [...document.querySelectorAll('[data-toast]')].find((one) => /Paused/.test(one.textContent ?? ''))?.getBoundingClientRect()
     const under = document.querySelector('[data-float-switch]')?.getBoundingClientRect()
-    return note && under ? Math.round(under.top - note.bottom) : `notice ${!!note}, switch ${!!under}: ${[...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' / ')}`
+    // Or standing over it whole, the switch faded away under it, where the page above has its own controls (the Done
+    // page's 1 to 5 score sits just over the switch): never the switch half showing over the notice's top.
+    const gone = !!document.querySelector('[data-float-switch]') && getComputedStyle(document.querySelector('[data-float-switch]')).opacity === '0'
+    return note && under ? (gone ? 99 : Math.round(under.top - note.bottom)) : `notice ${!!note}, switch ${!!under}: ${[...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' / ')}`
   })
   let gap = await gapNow()
   for (let i = 0; i < 10 && !(typeof gap === 'number' && gap >= 12); i++) { await wait(200); gap = await gapNow() }
-  if (typeof gap === 'number' && gap < 12) gap = `${gap}: ${await h.evaluate(() => JSON.stringify({ toast: [...document.querySelectorAll('[data-toast]')].map((one) => { const r = one.getBoundingClientRect(); return [one.textContent?.slice(0, 30), Math.round(r.top), Math.round(r.bottom), getComputedStyle(one).opacity] }), switches: [...document.querySelectorAll('[data-float-switch]')].map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), one.className.includes('invisible')] }) }))}`
+  if (typeof gap === 'number' && gap < 12) gap = `${gap}: ${await h.evaluate(() => JSON.stringify({ toast: [...document.querySelectorAll('[data-toast]')].map((one) => { const r = one.getBoundingClientRect(); return [one.textContent?.slice(0, 30), Math.round(r.top), Math.round(r.bottom), getComputedStyle(one).opacity] }), switches: [...document.querySelectorAll('[data-float-switch]')].map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), one.className.includes('invisible')] }),
+    // What stands just over the switch, where the notice would step to: the thing on top there, with words of its own or not.
+    above: (() => { const r = document.querySelector('[data-float-switch]')?.getBoundingClientRect(); if (!r) return null; const one = document.elementsFromPoint(innerWidth / 2, r.top - 30).find((el) => !el.closest('[data-toast]')); return one ? `${one.tagName}.${String(one.className).slice(0, 60)} [${[...one.attributes].map((at) => at.name).filter((n) => n.startsWith('data-')).join(' ')}] text:${[...one.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())}` : null })() }))}`
   await shot('paused-notice')
-  check('the "Paused" notice keeps 12px or more above the switch under it', typeof gap === 'number' && gap >= 12, String(gap))
+  check('the "Paused" notice keeps 12px or more above the switch under it, or stands over it with the switch faded away', typeof gap === 'number' && gap >= 12, String(gap))
   await go('home')
   await go('review', ':today')
   await wait(1200)

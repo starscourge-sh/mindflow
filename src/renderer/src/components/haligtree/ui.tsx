@@ -1757,7 +1757,11 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     }
     // Gone: it leaves from where it stood (put back at once, a leaving one glided down over the hint line as it faded),
     // and the next is placed afresh.
-    if (!on) return void (setPlaced(0), bar(false))
+    // A floating switch it stands over (Review's Decks / All cards / Stats) fades away under it as the thought bar does:
+    // half covered, the switch peeked out over the notice's top as if pressed onto it (15 Dec, study walk, the Done page
+    // with its 1 to 5 score just above the switch, so the notice had nowhere else to go).
+    const onSwitch = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-switch', here)
+    if (!on) return void (setPlaced(0), bar(false), onSwitch(false))
     // Held still while the page scrolls under it, and placed once the page comes to rest: read every 150ms as the rows
     // slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
     // 13 Dec: "the pill remained but started gittering in its position").
@@ -1869,6 +1873,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const overFoot = footOnly && stepped !== null && stepped !== usual && (onBar.current || (wordsAt(stepped) && !wordsAt(usual)))
       const best = overFoot ? usual : stepped
       bar(overFoot && footBar.some((at) => !apart(usual, at, 0)))
+      onSwitch(overFoot && foot.some((at) => !footBar.includes(at) && !apart(usual, at, 0)))
       // With no free place at all it stays in its one place at the foot: never at the window's top, where it lay over the
       // tab bar's names and ✕ while the Feed and a focus session's overrun said theirs at the foot (13 Dec gate).
       const clear: React.CSSProperties | undefined = best === null || best === usual ? undefined : { bottom: best }
