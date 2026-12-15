@@ -611,13 +611,14 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <SpineTitle title={top.title} along={H - 1.4} />
       </span>
       <div data-series-cover className="absolute inset-0 flex flex-col overflow-hidden p-[0.85em]" style={{ transform: `translateZ(${D / 2}em)`, background: `linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.06) 3%, transparent 8%, transparent 92%, rgb(0 0 0 / 0.2)), ${BOOK.cloth}`, color: BOOK.ink, boxShadow: '0 1px 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
+        {/* The cover is turned 22° in depth, which prints its far side a few per cent smaller than set: its small print stands a step over the floor so it still reads at the labels' size (round 48: "Mary Shelley" at 6.7 px). */}
         <span aria-hidden className="absolute inset-0 opacity-30 mix-blend-screen" style={{ backgroundImage: 'var(--wp-grain)', backgroundSize: '90px' }} />
         <span className="relative text-pretty" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: whole(top.title).length > 34 ? '0.78em' : '0.98em', lineHeight: 1.12 }}>{whole(top.title)}</span>
-        {top.by && <span className="relative mt-[0.5em]" style={caps('max(0.62em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
+        {top.by && <span className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
         <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden"><img src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
-          <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.62em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
-          <span style={caps('max(0.62em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
+          <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
+          <span style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>
         </span>
       </div>
     </motion.div>
