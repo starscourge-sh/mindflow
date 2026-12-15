@@ -291,7 +291,6 @@ const MENU_SHOWING = "[cmdk-root], [role=menu], [role=listbox], .tiptap-suggesti
 import {
   Toolbar,
   ToolbarGroup,
-  ToolbarSeparator,
 } from "@/components/tiptap-ui-primitive/toolbar"
 
 // --- Tiptap Node ---
@@ -307,18 +306,9 @@ import "@/components/tiptap-node/heading-node/heading-node.scss"
 import "@/components/tiptap-node/paragraph-node/paragraph-node.scss"
 
 // --- Tiptap UI ---
-import { HeadingDropdownMenu } from "@/components/tiptap-ui/heading-dropdown-menu"
 import { clip } from '../../../../main/clip'
-import { ListDropdownMenu } from "@/components/tiptap-ui/list-dropdown-menu"
-import { BlockquoteButton } from "@/components/tiptap-ui/blockquote-button"
 import { LinkToBookmarkButton } from "@/components/bookmark/link-to-bookmark-button"
 import { SelectionMenu } from "@/components/selection/selection-menu"
-import { CodeBlockButton } from "@/components/tiptap-ui/code-block-button"
-import {
-  ColorHighlightPopover,
-} from "@/components/tiptap-ui/color-highlight-popover"
-import { MarkDropdownMenu } from "@/components/tiptap-ui/mark-dropdown-menu"
-import { TextAlignDropdownMenu } from "@/components/tiptap-ui/text-align-dropdown-menu"
 import { MarkMenu } from "./sub-menu"
 import { MarkButton } from "@/components/tiptap-ui/mark-button"
 import { SearchBar } from "@/components/search/search-bar"
@@ -2472,7 +2462,8 @@ function Surface({
 
   // Omitting a toolbar key means its usual contents; `false` means no toolbar
   // at all. Neither choice limits what the other can hold.
-  const fixedItems = toolbar === false ? false : toolbar?.fixed
+  // A host that leaves out `toolbar.fixed` gets no fixed bar: no stock toolbar ever comes back by mistake (cut list #3).
+  const fixedItems = toolbar === false ? false : (toolbar?.fixed ?? false)
   const selectionItems = toolbar === false ? false : toolbar?.selection
 
   // What you can do to a run of text. Turn into is not here: it acts on a whole
@@ -2489,42 +2480,6 @@ function Surface({
             {editor && <MarkMenu editor={editor} />}
             <LinkToBookmarkButton editor={editor} />
           </ToolbarGroup>
-    </>
-  )
-
-  const defaultFixed = (
-    <>
-              <ToolbarGroup>
-                <HeadingDropdownMenu
-                  modal={false}
-                  levels={[1, 2, 3]}
-                  showTooltip={false}
-                />
-                <ListDropdownMenu
-                  modal={false}
-                  types={["bulletList", "orderedList", "taskList"]}
-                  showTooltip={false}
-                />
-                <BlockquoteButton showTooltip={false} />
-                <CodeBlockButton showTooltip={false} />
-              </ToolbarGroup>
-              <ToolbarSeparator />
-              <ToolbarGroup>
-                <MarkDropdownMenu
-                  modal={false}
-                  types={["bold", "italic", "strike", "code", "underline", "superscript", "subscript"]}
-                  showTooltip={false}
-                />
-                <ColorHighlightPopover showTooltip={false} />
-              </ToolbarGroup>
-              <ToolbarSeparator />
-              <ToolbarGroup>
-                <TextAlignDropdownMenu
-                  modal={false}
-                  aligns={["left", "center", "right", "justify"]}
-                  showTooltip={false}
-                />
-              </ToolbarGroup>
     </>
   )
 
@@ -2758,7 +2713,7 @@ function Surface({
                 className="pointer-events-auto rounded-xl border-1 shadow"
                 style={{ background: 'var(--accent)' }}
               >
-                {fixedItems ?? defaultFixed}
+                {fixedItems}
               </Toolbar>
             )}
             </div>
