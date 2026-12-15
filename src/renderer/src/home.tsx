@@ -92,7 +92,7 @@ import { MatrixView } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
-import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, FocusNote, useFocusMode, SoundToggle, quietly, askSure } from './components/haligtree/ui'
+import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, FocusNote, useFocusMode, quietly, askSure } from './components/haligtree/ui'
 import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
 import { FocusScenery } from './components/haligtree/scenery'
@@ -3831,11 +3831,6 @@ export function Home(): React.JSX.Element {
         title={<TopTitle on={settings?.topTitle !== false} />}
         corner={right && sidebar ? corner : null}
         tail={<span data-on-frame className="mr-1 flex shrink-0 items-center self-center">
-        {/* The window's own setting, quiet: what you hear. How much screen it takes is the green button's (and ⌃⇧F's),
-            so the room here goes to the note's own "Read" (note-extras.tsx). */}
-        <span className="flex shrink-0 items-center">
-          <SoundToggle className={ROW_TOOL} />
-        </span>
         {/* The sidebar folded away on the right: its button keeps its place, last in the window's top-right corner. */}
         {right && !sidebar && sideToggle}
         </span>}
