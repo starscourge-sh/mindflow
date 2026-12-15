@@ -282,12 +282,15 @@ try {
   // lose the seek"); pointed at, it names a page.
   const room = await h.evaluate(() => {
     const scroll = document.querySelector('[data-reading-panel] .reading-panel-scroll')
-    const cover = document.querySelector('[data-reading-panel] [data-reading-cover]')?.getBoundingClientRect()
-    if (!scroll || !cover) return null
+    const box = document.querySelector('[data-reading-panel] [data-reading-cover]')
+    const cover = box?.getBoundingClientRect()
+    const img = box?.querySelector('img')
+    if (!scroll || !cover || !img?.naturalWidth) return null
     const style = getComputedStyle(scroll)
-    return { inner: Math.round(scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)), cover: Math.round(cover.width), tall: Math.round(cover.height) }
+    // Its own shape: the picture as drawn is the panel's width and the picture's height for it, with no room kept above.
+    return { inner: Math.round(scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)), cover: Math.round(cover.width), tall: Math.round(cover.height), own: Math.round((cover.width * img.naturalHeight) / img.naturalWidth), drawn: Math.round(img.getBoundingClientRect().height) }
   })
-  check('the panel\'s cover fills its width, keeping its shape', !!room && room.cover >= room.inner - 1 && Math.abs(room.tall - (room.cover * 4) / 3) <= 2, JSON.stringify(room))
+  check('the panel\'s cover fills its width, in its own shape, with no empty room above it', !!room && room.cover >= room.inner - 1 && Math.abs(room.tall - room.own) <= 2 && Math.abs(room.drawn - room.own) <= 2, JSON.stringify(room))
   const strip = h.locator('[data-reading-panel] [data-page-bar] .book-bar-strip')
   // Under the cover and its buttons: scrolled to in the panel, as a person does (the cover fills the width now).
   if (await strip.count()) await strip.scrollIntoViewIfNeeded()
@@ -338,6 +341,9 @@ try {
     const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
     find(Menu.getApplicationMenu()?.items ?? [])?.click()
   })
+  // Settings opens on “Your book”; the switch is in Review's part, beside Hal AI's.
+  const reviewPart = h.locator('[data-section="Review"]').first()
+  if (await waitFor(() => reviewPart.count().then((n) => n === 1), 8000)) await reviewPart.click()
   const genreSwitch = h.locator('[data-setting-title="Suggest a genre for books"] [role="switch"]').first()
   const offered = await waitFor(() => genreSwitch.count().then((n) => n === 1), 8000)
   check('Settings has “Suggest a genre for books”, off to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'false', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
