@@ -38,8 +38,8 @@ import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
 import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
 
-import { LAYOUTS, LOOKS, useDarkPages, useOneInColour, usePageLayout, usePageLook, usePageStripSeeks, usePaperPages, type PageLayout, type PageLook } from "./paper"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { LAYOUTS, LOOKS, useDarkPages, usePageLayout, usePageLook, usePaperPages, type PageLayout, type PageLook } from "./paper"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
 import { cleanTitle, sameName } from "@/lib/clean-title"
@@ -246,8 +246,6 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   const [paper] = usePaperPages()
   const [dark] = useDarkPages()
   const [look, setLook] = usePageLook()
-  const [oneInColour, setOneInColour] = useOneInColour()
-  const [stripSeeks, setStripSeeks] = usePageStripSeeks()
   const [layout, setLayout] = usePageLayout(src)
   // The View menu's "Continuous Scroll", "Single Page" and "Two Pages" (app-menu.ts).
   const layoutNow = useRef(setLayout)
@@ -1284,18 +1282,6 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
           </DropdownMenuRadioItem>
         ))}
       </DropdownMenuRadioGroup>
-      <DropdownMenuSeparator />
-      {/* The rail's other pages in grey, the one you are on in colour: a switch, kept for every book (paper.ts). */}
-      <DropdownMenuLabel>Thumbnails</DropdownMenuLabel>
-      <DropdownMenuCheckboxItem checked={oneInColour} data-one-in-colour-choice onSelect={(event) => event.preventDefault()} onCheckedChange={(on) => (chime("tap"), setOneInColour(on))}>
-        Only this page in colour
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuSeparator />
-      {/* The page strip in Details: pointed at it shows a page, pressed it opens there; a switch for those who want it still (paper.ts). */}
-      <DropdownMenuLabel>Page strip in Details</DropdownMenuLabel>
-      <DropdownMenuCheckboxItem checked={stripSeeks} data-strip-seeks-choice onSelect={(event) => event.preventDefault()} onCheckedChange={(on) => (chime("tap"), setStripSeeks(on))}>
-        Point to see a page, press to jump
-      </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Ribbon</DropdownMenuLabel>
       <DropdownMenuItem data-ribbon-lay disabled={!doc} onSelect={() => ribbonHere()}>Lay the ribbon here<DropdownMenuShortcut>⌘D</DropdownMenuShortcut></DropdownMenuItem>
