@@ -2545,6 +2545,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
           {/* A sheet of stamps, one a figure (GK.DSN's nine), each fading up into its place after the one before: no
               envelope round them and no postmark over them (the owner, 3 Dec: "tacky envelope", "tacky stamp"). */}
           <StampSheet period={f.period} from={f.from} at={accent === undefined ? undefined : accent + FIGURES_IN} figures={rows.slice(0, 6).map(([label, value, note, said]) => ({ label, value, note, long: said.length }))} />
+          {/* The span's last word closes the stamps' side at its foot, where the sheet left an empty corner under six stamps
+              (work list, digest pages: "the Figures page's empty lower left"); the book's side keeps its room. */}
+          <p data-wrap-signoff className="m-0 mt-auto shrink-0 pt-[0.7em] text-balance" style={{ ...ROLE.head, fontSize: '1.5em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
         </>,
         // The right half closes the span on your book, Settings' own (reader-card.tsx), bound in the span's cloth, with
         // the line of the span and the last word under it.
@@ -2555,7 +2558,6 @@ function PageOf({ kind, contents = [], f, lead, bookName, seed, accent }: { kind
             <Hand text={line.text} className="mt-[0.5em] text-[1.18em] leading-[1.25] text-balance" style={{ color: 'var(--wp-quiet)' }} />
             <div><Said who={line.who} from={line.from} /></div>
           </div>}
-          <p className="m-0 mt-[0.7em] shrink-0 text-balance" style={{ ...ROLE.head, fontSize: '1.5em', color: 'var(--wp-quiet)' }}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
         </div>
       })
     }
