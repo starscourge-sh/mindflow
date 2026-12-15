@@ -9,7 +9,7 @@ import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { useToday } from '@/lib/use-today'
-import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, StickyNote, Telescope } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { menuIcon } from '@/components/ui/menu-icon'
 
@@ -45,7 +45,6 @@ import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../
 import { taskName } from '@/lib/tasks'
 import { LINE_INK, ProgressBar } from './progress-bar'
 import { inkOf, useMilestones, type Milestone } from '@/lib/milestones'
-import { stickOnDesktop } from './sticky-note'
 import { usePickNotes } from './pick-notes'
 import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
@@ -75,7 +74,6 @@ export const goalInk = (goal: { goalColor?: string | null }): string => `var(--t
 /** The goal a marked day is for: one linked to a goal (its note is `goal:<id>`), else none. */
 export const markOf = (one: Pick<Milestone, 'note'>): string | null => (one.note?.startsWith('goal:') ? one.note.slice(5) : null)
 /** All the open goals on one sticky, each in its colour with a legend: put up, or back on screen. */
-const showAllGoals = (): void => stickOnDesktop('goals', 'all')
 
 /** Today's date, kept current (lib/use-today.ts), for the goals' importers. */
 export { useToday }
@@ -753,7 +751,7 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
   // A row's menu: one builder for one goal and for several picked (the owner, 12 Dec: "the same job written twice, and
   // the copies disagree"): what to do with it, the group lines, picking, the Bin last. With several, the lines that act
   // on all of them say how many (on ice or off it, private); how one ends, Home and its link are for one.
-  // Only the goals' own lines: "Stick all goals" is about every goal, so it lives on the page's bar and in ⌘K, never here.
+  // Only the goals' own lines: "Stick all goals" is about every goal, so it lives in ⌘K, never here.
   const menuFor = (one: Item): MenuItem[] => {
     const ids = actsOn(one.id, several.chosen)
     const these = ids.length > 1 ? ids.flatMap((id) => all.find((each) => each.id === id) ?? []) : [one]
@@ -808,12 +806,10 @@ export function GoalsView({ focus, onOpen }: { focus?: string; onOpen?: (type: s
         // count on the right behind a hairline with nothing before it (3 Dec). They are drawn below, taking no room.
         actions={several.bar ??
           <span className="flex items-center gap-2">
-            {openOnes(all).length > 1 && <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-all-goals-sticky onClick={showAllGoals} title="Every open goal on one sticky, each in its own colour"><StickyNote className="size-3.5" />Stick all goals</Button>}
             {/* Always here, whichever chip is on: nothing in the bar comes or goes as you switch. */}
             <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-goal onClick={() => void startGoal(go)}><Plus className="size-3.5" />New goal</Button>
             <MenuRows>
               <FoldItem icon={Plus} label="New goal" onSelect={() => void startGoal(go)} />
-              {openOnes(all).length > 1 && <FoldItem icon={StickyNote} label="Stick all goals" onSelect={showAllGoals} />}
             </MenuRows>
           </span>
         }

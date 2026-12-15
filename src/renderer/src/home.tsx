@@ -2641,20 +2641,17 @@ export function Home(): React.JSX.Element {
             }] : []),
             // What Home shows of your goals: none, the nearest few, or only the ones you choose. Settings has the same, and their order.
             ...(goals.some((one) => !one.archivedAt && !one.closedAt) ? [{
-              label: 'Goals on Home…', hint: 'None, the nearest few, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
+              label: 'Goals on Home…', hint: 'None, the nearest, or only the ones you choose', words: 'strip top show hide nearest closest chosen pick', cue: null, run: () => {},
               choices: () => {
-                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off', goalsNearest: settings?.goalsNearest ?? 2 } as const
-                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen'; goalsNearest?: 1 | 2 | 3 }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
+                const was = { goalsOnHome: settings?.goalsOnHome ?? 'off' } as const
+                const keep = (next: { goalsOnHome: 'off' | 'nearest' | 'chosen' }, said: string) => (): void => void haligtree.setSettings(next).then(() => {
                   chime(next.goalsOnHome === 'off' ? 'unstick' : 'stick')
                   toast(said, () => void haligtree.setSettings(was))
                 })
-                const here = (mode: string, count?: number): boolean => was.goalsOnHome === mode && (count === undefined || was.goalsNearest === count)
+                const here = (mode: string): boolean => was.goalsOnHome === mode
                 return [
                   !here('off') && { label: 'No goals on Home', note: 'the strip goes', run: keep({ goalsOnHome: 'off' }, 'No goals on Home now') },
-                  ...([1, 2, 3] as const).filter((count) => !here('nearest', count)).map((count) => ({
-                    label: count === 1 ? 'The nearest goal' : `The nearest ${plural(count, 'goal')}`, note: 'by their day, soonest first',
-                    run: keep({ goalsOnHome: 'nearest', goalsNearest: count }, count === 1 ? 'Home shows your nearest goal' : `Home shows your nearest ${plural(count, 'goal')}`)
-                  })),
+                  !here('nearest') && { label: 'The nearest goals', note: 'by their day, soonest first', run: keep({ goalsOnHome: 'nearest' }, 'Home shows your nearest goals') },
                   !here('chosen') && { label: 'Only the goals I choose', note: 'in the order you put them', run: keep({ goalsOnHome: 'chosen' }, 'Home shows the goals you choose: right-click a goal and choose “Show on Home”') }
                 ].filter((one): one is { label: string; note: string; run: () => void } => !!one)
               }
