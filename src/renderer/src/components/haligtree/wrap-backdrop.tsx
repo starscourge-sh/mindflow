@@ -55,12 +55,17 @@ export const LOOK_OF = { week: 'grain', month: 'grain', year: 'silk' } as const 
  * you quite a lot but im unusually seeing the same ones"): a cut one is replaced by another of theirs, not by Grainient.
  * The title page and the last page wear the span's own.
  */
-export const KIND_LOOK: Record<string, Look> = {
-  lines: 'silk', thought: 'silk', idea: 'silk', back: 'silk', curious: 'silk', own: 'silk', themes: 'silk', tag: 'silk', words: 'silk', pictures: 'silk',
-  reading: 'waves', met: 'waves',
-  journal: 'silk', known: 'silk', learned: 'silk', well: 'silk', habits: 'silk', days: 'silk', moods: 'silk', about: 'silk',
-  hours: 'waves', focus: 'waves', sites: 'waves', plan: 'waves', goals: 'waves'
+export type Chapter = 'Kept' | 'Read' | 'Days' | 'Time'
+/** Each page's chapter, named on the foot's line (wrap-story.tsx): its own, never read back from its background, so a
+ *  background cut or shared never renames a chapter (15 Dec: two chapters sharing Silk read "Days, Time, Days, Time"). */
+export const CHAPTER: Record<string, Chapter> = {
+  lines: 'Kept', thought: 'Kept', idea: 'Kept', back: 'Kept', curious: 'Kept', own: 'Kept', themes: 'Kept', tag: 'Kept', words: 'Kept', pictures: 'Kept',
+  reading: 'Read', met: 'Read',
+  journal: 'Days', known: 'Days', learned: 'Days', well: 'Days', habits: 'Days', days: 'Days', moods: 'Days', about: 'Days',
+  hours: 'Time', focus: 'Time', sites: 'Time', plan: 'Time', goals: 'Time'
 }
+const CHAPTER_LOOK: Record<Chapter, Look> = { Kept: 'silk', Read: 'waves', Days: 'silk', Time: 'waves' }
+const KIND_LOOK: Record<string, Look> = Object.fromEntries(Object.entries(CHAPTER).map(([kind, chapter]) => [kind, CHAPTER_LOOK[chapter]]))
 
 /** React Bits' own Grainient palette (grainient-rb.tsx DEFAULT_COLORS), its key colour the fourth. */
 const GRAIN = ['#120f17', '#2a0f0a', '#9a3412', '#f97316', '#fed7aa']

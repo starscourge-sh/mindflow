@@ -14,7 +14,7 @@ import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
 import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
-import { KIND_LOOK, WrapBackdrop } from './wrap-backdrop'
+import { CHAPTER, WrapBackdrop } from './wrap-backdrop'
 import { Float } from './memory-postcard'
 import { framePictures, useFaceFocus, useFramed } from '@/lib/face-focus'
 import { ReaderCard } from './reader-card'
@@ -433,7 +433,7 @@ const LABEL: Record<Kind, string> = {
  */
 const MOST = 17
 /** The order pages are read in. */
-// One chapter's pages together, as wrap-backdrop.tsx KIND_LOOK groups them (Kept, Read, Days, Time), so each chapter is
+// One chapter's pages together, as wrap-backdrop.tsx CHAPTER groups them (Kept, Read, Days, Time), so each chapter is
 // one stretch of the foot's line: mixed, the line read "Kept, Read, Kept, Days, Time, Kept, Time" (the owner, 14 Dec).
 const ORDER: Kind[] = ['intro',
   'lines', 'thought', 'idea', 'own', 'themes', 'tag', 'back', 'curious', 'words', 'pictures',
@@ -1612,7 +1612,7 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
           start reads as a stray mark"). The gull rides inside the line, never past its ends, so on the last page it keeps
           clear of the copy button beside it. */}
       {/* Where each chapter begins: a notch in the line and its name over it, the one you are in in full ink (the owner,
-          14 Dec: "why arent chapters obvious?"). A chapter is the pages under one background (wrap-backdrop.tsx KIND_LOOK). */}
+          14 Dec: "why arent chapters obvious?"). A chapter is the pages wrap-backdrop.tsx CHAPTER puts together. */}
       <span className="pointer-events-none absolute inset-y-0 right-[11px] left-[11px]">
         {chapters.map((one, i) => {
           const here = at >= one.at && (chapters[i + 1]?.at ?? Infinity) > at
@@ -1625,7 +1625,8 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
           )
         })}
       </span>
-      <span className="absolute inset-y-0 right-[11px] left-[11px]">
+      {/* Inset by half the gull (wrap-art.tsx Gull, 32 wide), so at either end it stays on its line. */}
+      <span className="absolute inset-y-0 right-[16px] left-[16px]">
         <motion.span className="absolute top-0 block h-full w-0" initial={false} animate={{ left: `${to * 100}%` }} transition={play ? { duration: 0.35, ease: [0.42, 0, 0.58, 1] as const } : { duration: 0 }}>
           <Gull beat={at} play={play} color={color} rest={rest} />
         </motion.span>
@@ -1640,13 +1641,11 @@ function Thread({ at, of, chapters, play, ink: color, rest, clock, seconds }: { 
 const handSize = (text: string): string => (text.length <= 24 ? 'text-[3.6em]' : text.length <= 60 ? 'text-[2.7em]' : 'text-[2em]')
 /** The foot's horizon: a long low swell across the run, as a pen draws a line freehand (in an 8-high box). */
 const HORIZON = 'M0 4 C 25 1.5, 45 1.5, 70 4 S 115 6.5, 140 4 S 180 1.8, 200 3.6'
-/** A chapter's name on the foot's line, by the background its pages share (wrap-backdrop.tsx KIND_LOOK). */
-const CHAPTER_NAME: Record<string, string> = { ferro: 'Kept', iris: 'Read', silk: 'Days', waves: 'Time' }
-/** Where each chapter starts in the run: a page whose background begins a new chapter; pages of none stay in the one before. */
+/** Where each chapter starts in the run: a page that begins a new chapter; pages of none stay in the one before. */
 const chaptersOf = (kinds: Kind[]): { at: number; name: string }[] => {
   const out: { at: number; name: string }[] = []
   kinds.forEach((kind, at) => {
-    const name = CHAPTER_NAME[KIND_LOOK[kind] ?? '']
+    const name = CHAPTER[kind]
     if (name && out[out.length - 1]?.name !== name) out.push({ at, name })
   })
   return out
