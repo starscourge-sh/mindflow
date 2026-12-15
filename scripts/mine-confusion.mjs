@@ -23,7 +23,9 @@ const KINDS = {
 const textOf = (message) => {
   const c = message?.content
   const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p) => p?.type === 'text').map((p) => p.text).join('\n') : ''
-  return /^\s*</.test(raw) ? '' : raw.trim()
+  // Not yours: a tag the app wraps round a notice, a helper's report or another session's message, a skill's text, a
+  // summary carried over a cleared conversation. Counted as yours, they were two in three of the "confused" moments.
+  return /^\s*<|^\s*(?:Another Claude session sent|Base directory for this skill|This session is being continued|Caveat:)/.test(raw) ? '' : raw.trim()
 }
 const kindOf = (text) => Object.entries(KINDS).find(([, re]) => re.test(text))?.[0] ?? null
 
