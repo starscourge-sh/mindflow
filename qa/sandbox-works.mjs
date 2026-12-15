@@ -130,11 +130,13 @@ try {
   const memorySearch = memoryRows ? '' : await h.evaluate(() => document.querySelector('div[aria-label="Search"]')?.innerText.slice(0, 300) ?? 'no search')
   if (memoryRows) await memoryRow.click()
   else await h.keyboard.press('Escape')
+  // Its editor, once it has taken over from the page's first screen.
+  await h.waitForFunction(() => [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].some((one) => one.checkVisibility() && one.textContent.includes('Pieria')), null, { timeout: 12000 }).catch(() => {})
   await h.locator('.hg-sticker').first().waitFor({ timeout: 8000 }).catch(() => {})
   await wait(1200)
   const memory = await h.evaluate(() => {
     const words = [...document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor')].find((one) => one.checkVisibility() && one.textContent.includes('Pieria'))
-    if (!words) return { open: false, title: document.querySelector('[data-page-scroll] h1, .tiptap h1')?.textContent?.slice(0, 60) ?? '' }
+    if (!words) return { open: false, page: document.querySelector('[data-page]')?.getAttribute('data-page') ?? '', opened: [...document.querySelectorAll('[data-open]')].map((one) => one.textContent.slice(0, 40)), editors: [...document.querySelectorAll('.tiptap.ProseMirror')].map((one) => `${one.className.slice(0, 40)}:${one.checkVisibility()}:${one.textContent.slice(0, 30)}`) }
     const style = getComputedStyle(words)
     const column = words.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
     // A copied line in quotation marks whose block carries a note in the margin, standing left of the words, naming a year.
