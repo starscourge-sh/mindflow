@@ -185,9 +185,9 @@ try {
     const fresh = (await v('review:buckets').catch(() => null))?.new
     const learn = await h.evaluate(() => document.querySelector('[data-learn-new]')?.textContent.trim() ?? '')
     if (learn) check(`"Learn …" never says there are eight when more are waiting (${fresh ?? '?'} not studied yet): "${learn}"`, /^Learn (the next 8 cards|\d not studied yet)$/.test(learn) && !(fresh > 8 && /^Learn 8 /.test(learn)), learn)
-    // The line over the card stays one line at this width: "Learn …" and "Practise" side by side, the card where it was.
+    // The line over the card stays one line at this width: "Learn …" and "Extra rounds" side by side, the card where it was.
     const line = await h.evaluate(() => { const one = document.querySelector('[data-learn-new]')?.getBoundingClientRect(); const two = document.querySelector('[data-review-top] [data-practise]')?.getBoundingClientRect(); return one && two ? { learn: Math.round(one.top), practise: Math.round(two.top) } : null })
-    if (learn) check('the line over the card stays one line: "Learn …" and "Practise" side by side', !!line && Math.abs(line.learn - line.practise) <= 2, JSON.stringify(line))
+    if (learn) check('the line over the card stays one line: "Learn …" and "Extra rounds" side by side', !!line && Math.abs(line.learn - line.practise) <= 2, JSON.stringify(line))
     const first = await asked()
     miss = await noHand('[data-review-sheet]')
     check('the card: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))

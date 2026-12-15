@@ -44,7 +44,7 @@ export function FocusChips({ round, onPick, onLearn }: { round: Round | null; on
     {rounds.length > 0 && (
     <div data-focus-chips className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-5 text-xs text-muted-foreground">
       {/* The row's name, a lead-in with a colon, so it never reads as a chip already chosen. */}
-      <span data-focus-lead className="font-semibold text-foreground">Practise a round:</span>
+      <span data-focus-lead className="font-semibold text-foreground">An extra round:</span>
       <Chips
         options={rounds.map((one) => ({ id: one.id, label: `${one.label} ${num(counts[one.id])}` }))}
         on={(id) => id === round}
