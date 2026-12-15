@@ -136,7 +136,7 @@ try {
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-shelf]')))
   const shelf = await h.evaluate(() => document.querySelector('[data-deck-shelf]')?.innerText ?? '')
-  check('Review › Decks shows the deck, its cover and its counts', /Biology\n\d+ due\s*·\s*\d+ not studied yet/.test(shelf) && await h.evaluate(() => !!document.querySelector('[data-deck] img')), shelf.replace(/\n/g, ' | ').slice(0, 400))
+  check('Review › Decks lists the deck in its row, with its counts', await h.evaluate(() => /Biology[\s\S]*\d/.test(document.querySelector('[data-deck-row="Biology"]')?.innerText ?? '')), shelf.replace(/\n/g, ' | ').slice(0, 400))
   await c.both(join(process.env.QA_SHOTS ?? dir, 'anki-apkg-decks'))
   // Your own decks and the shared one in one picture: the last of yours over the shared shelf, light and dark.
   for (const [theme, said] of [['paper', 'light'], ['dark', 'dark']]) {
@@ -145,8 +145,8 @@ try {
     await c.go('home')
     await c.go('review')
     await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
-    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck]:not([data-own-deck])')))
-    await h.evaluate(() => document.querySelector('[data-deck]:not([data-own-deck])')?.scrollIntoView({ block: 'center' }))
+    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"]')))
+    await h.evaluate(() => document.querySelector('[data-deck-row="Biology"]')?.scrollIntoView({ block: 'center' }))
     await h.waitForTimeout(900)
     await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, `decks-own-and-shared-${said}.png`) })
   }
@@ -156,10 +156,10 @@ try {
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
   // "Show in Gems" and back, from the deck's ⋯ menu: a pocket's actions live there.
   const fromMenu = async (words) => {
-    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck]:not([data-own-deck]) [data-deck-dots]')))
+    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')))
     // Pressed in the page as the rest of this walk presses: the .apkg dropped on the window above left Playwright
     // waiting on a navigation the app turned away, which only the old look switch's reload ever ended (13 Dec).
-    await h.evaluate(() => document.querySelector('[data-deck]:not([data-own-deck]) [data-deck-dots]')?.click())
+    await h.evaluate(() => document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')?.click())
     await waitFor(() => h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent?.includes(w)), words))
     await h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent?.includes(w))?.click(), words)
   }
@@ -213,12 +213,11 @@ try {
   // The shared shelf matches your own decks: its topics on the app's tree, a ⋯ menu, and a right-click with Delete deck.
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
-  await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck="Biology"]')))
-  await h.evaluate(() => document.querySelector('[data-deck-kids="Biology"]')?.click())
-  check('the shared deck\'s topics hang off the tree', await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-inside-of="Biology"] svg path')), 2000))
-  check('the shared deck has a ⋯ menu', await h.evaluate(() => !!document.querySelector('[data-deck="Biology"] [data-deck-dots]')))
+  await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"]')))
+  check('the shared deck\'s topics hang off the tree', await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"]')?.parentElement?.querySelector('svg path')), 2000))
+  check('the shared deck has a ⋯ menu', await h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')))
   // Right-clicked where it is, even with a notice over it: the menu opens at the heading.
-  await h.evaluate(() => { const at = document.querySelector('[data-deck="Biology"] h3'); at.scrollIntoView({ block: 'center' }); const box = at.getBoundingClientRect(); at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: box.left + 10, clientY: box.top + 5, button: 2 })) })
+  await h.evaluate(() => { const at = document.querySelector('[data-deck-row="Biology"] [data-deck-row-study]'); at.scrollIntoView({ block: 'center' }); const box = at.getBoundingClientRect(); at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: box.left + 10, clientY: box.top + 5, button: 2 })) })
   await h.waitForTimeout(400)
   const right = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent ?? '').join(' | '))
   check('right-click has its settings and Delete deck', ['Deck settings…', 'Show in Gems', 'Delete deck…'].every((one) => right.includes(one)) || ['Deck settings…', 'Keep out of Gems', 'Delete deck…'].every((one) => right.includes(one)), right)

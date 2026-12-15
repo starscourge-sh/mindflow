@@ -1,5 +1,4 @@
-import { WholeLines } from './whole-lines'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { chime } from '@/lib/sound'
 import { call, haligtree, unloaded, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
@@ -15,23 +14,20 @@ import { GroupCover } from './group-cover'
 import { groupTint } from './card-shelves'
 import { small } from '@/lib/small-picture'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BookmarkPlus, ChevronRight, Eye, EyeOff, FolderPlus, GraduationCap, Hourglass, Image, Layers, LayoutGrid, Link, List as ListIcon, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, BookmarkPlus, ChevronRight, Eye, EyeOff, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { StudyYear } from './study-stats'
 import type { Settings } from '@/lib/haligtree'
 import { moveToBin } from '@/lib/to-bin'
-import { cardsSaid, deckTagOf, deckTitle, madeDeck, nameFit, sayDeck, softBreaks, useNewDeckAsked, useOwnDecks, type OwnDeck } from './decks'
+import { cardsSaid, deckTagOf, deckTitle, madeDeck, sayDeck, useNewDeckAsked, useOwnDecks, type OwnDeck } from './decks'
 import { NameInPlace } from './name-in-place'
 import { Coverage, coverageOf, type BrowsedCard } from './card-browser'
 import { TabControls, useToolbarCompact } from './review-toolbar'
 import { Tip } from './ui'
-import { motion } from 'motion/react'
 import { useReading } from '@/lib/reads-in'
-import { EASE, still } from '@/lib/motion'
 import { PileEdges } from './deck-pile'
-import { TileCell, TileGrid, useSorting } from './sortable'
 import { quoted } from '../../../../main/clip'
 import { heroAround, heroOpen } from '@/lib/hero'
 
@@ -76,20 +72,11 @@ export const placeOf = (words: string): DeckPlace => {
  * started when you study it. Their cards stay out of Gems, Media, Feed, hints
  * and Home unless "Show in Gems" is on, so your own never drown.
  */
-/** Past this many decks of your own, only those made as decks or with cards in Review show before the fold. */
-const MANY = 8
-/** The most pockets drawn before the fold. */
-const POCKETS = 24
 
 export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture, onShow }: { /** What is open on the shelf, kept by Review as a step of its own. */ place: DeckPlace; onPlace: (place: DeckPlace) => void; /** Show these cards in All cards, and only them. */ onShow: (ids: string[]) => void; onOpen: (type: string, id: string) => void; /** Study a deck's or topic's tag in Today. */ onStudy: (tag: string) => void; /** Paste cards into a deck, or make one card in it, in All cards. */ onPaste: (deck: string | null, one?: boolean) => void; /** Make cards from a picture, into a deck or none. */ onPicture: (deck: string | null) => void }): React.JSX.Element {
   const { pictures: gallery, links: linking } = place
   const setGallery = (deck: string | null): void => onPlace({ ...place, pictures: deck })
   const setLinking = (deck: string | null): void => onPlace({ ...place, links: deck })
-  const [allTags, setAllTags] = useState(false)
-  const [look, setLook] = useDeckLook()
-  const kidsOpen = new Set(place.inside)
-  const openKids = (key: string): void => { const next = new Set(kidsOpen); chime(next.delete(key) ? 'fold' : (next.add(key), 'open')); onPlace({ ...place, inside: [...next] }) }
-  const shapes = useLive(haligtree.settings, null as Settings | null)?.deckShapes === true
   const shelves = useLive(() => call<Shelf[]>('decks:list'), null as Shelf[] | null, [], ['item'])
   const own = useOwnDecks()
   const study = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
@@ -138,7 +125,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   const settings = (tag: string, name: string, at: HTMLElement | null): void => void (at && (chime('open'), setSheet({ tag, name, at })))
   // A deck's cards in All cards, and only them: its sub-decks' too, as studying it takes them.
   const cardsOf = (tag: string): void => void call<{ id: string; tags: string[] }[]>('cards:all').then((all) => onShow(all.filter((card) => card.tags.some((one) => one === tag || one.startsWith(`${tag}-`))).map((card) => card.id)))
-  const sideways = look === 'pockets'
   /**
    * One menu for a deck, the same from its ⋯ and from a right click, on a
    * pocket and on a List row: study it, make cards in it, its settings, keep
@@ -162,8 +148,8 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       { label: 'New deck inside', icon: glyph(FolderPlus), run: () => newDeck(deck.tag) },
       // Without a mouse: the same move as dragging it, one place at a time, folded into one line.
       deck.depth === 0 && place >= 0 && tops.length > 1 && { label: 'Move in the list', icon: glyph(ArrowUpDown), items: [
-        place > 0 && { label: 'Earlier', icon: glyph(sideways ? ArrowLeft : ArrowUp), run: () => move(deck.tag, -1) },
-        place < tops.length - 1 && { label: 'Later', icon: glyph(sideways ? ArrowRight : ArrowDown), run: () => move(deck.tag, 1) }
+        place > 0 && { label: 'Earlier', icon: glyph(ArrowUp), run: () => move(deck.tag, -1) },
+        place < tops.length - 1 && { label: 'Later', icon: glyph(ArrowDown), run: () => move(deck.tag, 1) }
       ] },
       { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deck.tag, deckName(deck), at()) },
       'separator',
@@ -188,10 +174,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
   ]
   const listMenu = (target: { own: OwnDeck } | { shelf: Shelf }, at: () => HTMLElement | null): RowItem[] => ('own' in target ? ownItems(target.own, at) : sharedItems(target.shelf, at))
   const settingsSheet = sheet && <DeckSettings key={sheet.tag} tag={sheet.tag} name={sheet.name} at={sheet.at} study={study} onClose={() => setSheet(null)} />
-  const many = tops.length > MANY
-  // At most POCKETS on show at once, the most due first: a big collection reads better in the List, which the fold offers.
-  const shown = (many ? tops.filter((deck) => deck.made || deck.active > 0) : tops).slice(0, POCKETS)
-  const folded = tops.filter((deck) => !shown.includes(deck))
   // The three ways cards come in, always at the top, whatever is below: as Anki's "Create Deck" and "Import File" are.
   const top = (
     <TabControls>
@@ -199,13 +181,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       {compact
         ? <Tip label="New deck"><Button variant="outline" size="sm" aria-label="New deck" className="size-8 cursor-pointer p-0" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-4" /></Button></Tip>
         : <Button variant="outline" size="sm" className="h-8 cursor-pointer px-3" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-3.5" />New deck</Button>}
-      {/* Stacks (code name "pockets") or a plain list, in the same two-part control as Review's tabs beside it. */}
-      <span role="radiogroup" aria-label="Show decks as" data-deck-look-pick className="flex h-8 items-center rounded-lg border border-foreground/10 bg-accent/40 p-0.5 text-control">
-        {(['pockets', 'list'] as const).map((one) => (
-          <button key={one} type="button" role="radio" aria-checked={look === one} aria-label={one === 'pockets' ? 'Stacks' : 'List'} data-deck-look-to={one} onClick={() => void (look !== one && (chime('tap'), setLook(one)))}
-            className={`h-7 cursor-pointer rounded-md border ${compact ? 'px-2' : 'px-3'} transition-colors ${look === one ? 'border-foreground/15 bg-background text-foreground shadow-sm' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{compact ? (one === 'pockets' ? <LayoutGrid className="size-3.5" /> : <ListIcon className="size-3.5" />) : one === 'pockets' ? 'Stacks' : 'List'}</button>
-        ))}
-      </span>
     </TabControls>
   )
   // No cards of your own yet (the example deck is not yours): the ways in, each with a tiny example, and the example deck to learn by doing.
@@ -218,9 +193,8 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
         <FirstWays example={own.find((deck) => deck.tag === EXAMPLE_TAG) ?? null} onMake={() => (chime('open'), onPaste(null, true))} onPicture={() => onPicture(null)} onStudy={onStudy} />
       </div>
     )
-  if (look === 'list')
-    return (
-      <div data-deck-shelf data-deck-look="list" className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
+  return (
+      <div data-deck-shelf className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
         {top}
         <StudyYear compact />
         <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />
@@ -232,74 +206,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
         {settingsSheet}
       </div>
     )
-  const sharedTiles = (shelves ?? []).map((shelf) => {
-    const topics = shelf.topics.length > 1 ? treeOf([...shelf.topics].sort((a, b) => a.deck.localeCompare(b.deck)), (topic) => topic.deck.split('::').length).length : 0
-    const allHeld = shelf.held > 0 && shelf.held === shelf.cards
-    return (
-      <DeckTile key={shelf.name} id={shelf.name} name={shelf.name} title={shelf.name} due={shelf.due} fresh={shelf.fresh} all={shelf.cards} held={shelf.held} cover={shelf.cover} shapes={shapes} sample={shelf.sample}
-        kids={topics} open={kidsOpen.has(shelf.name)} onKids={() => openKids(shelf.name)} items={(at) => sharedItems(shelf, at)}
-        onClick={() => (allHeld ? startDeck(shelf.name, shelf.name, true) : (chime('riffle'), onStudy(deckTag(shelf.name))))} />
-    )
-  })
-  // Let go on another deck's place, it takes that place and the rest move along (TileGrid, the way every list carries);
-  // the decks not on show keep their places after these.
-  const carried = [...shown, ...(allTags ? folded : [])]
-  const drop = (order: string[]): void => {
-    const was = tops.map((one) => one.tag)
-    const next = [...order, ...was.filter((tag) => !order.includes(tag))]
-    if (next.join() === was.join()) return
-    void call('decks:order', next).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
-  }
-  const tile = (deck: OwnDeck): React.JSX.Element => (
-    <DeckTile key={deck.tag} id={deck.tag} own name={deckName(deck)} title={deckTitle(deck.tag, own.map((one) => one.tag))} due={deck.due} fresh={deck.fresh} all={deck.cards} held={0} cover={null} shapes={shapes} sample={deck.sample}
-      kids={own.filter((one) => one.tag.startsWith(`${deck.tag}-`) && one.depth === deck.depth + 1).length} open={kidsOpen.has(deck.tag)} onKids={() => openKids(deck.tag)} items={(at) => ownItems(deck, at)}
-      renaming={renaming === deck.tag} onNamed={named}
-      onClick={() => (deck.cards ? (chime('riffle'), onStudy(deck.tag)) : (chime('open'), onPaste(deck.tag, true)))} />
-  )
-  return (
-    <div data-deck-shelf data-deck-look="pockets" className="grid grid-cols-[minmax(0,1fr)] gap-4 list-edge pt-4 pb-20">
-      {top}
-      <StudyYear compact />
-      <StudySets sets={sets} onStudy={onStudy} from={setFrom} onNamed={() => setSetFrom(null)} />
-      {/* Pockets: squarish tiles, 2 to 4 across by width; each studies when clicked, its actions in its ⋯ menu and on right-click. */}
-      <div data-deck-grid className={GRID}>
-        {fresh}
-        <TileGrid items={carried} keyOf={(deck) => deck.tag} onMove={drop} lifted={(tag) => { const deck = own.find((one) => one.tag === tag); return deck ? tile(deck) : null }}>
-          {(decks) => decks.map((deck) => <TileCell key={deck.tag} id={deck.tag}>{tile(deck)}</TileCell>)}
-        </TileGrid>
-        {sharedTiles}
-      </div>
-      {folded.length > 0 && (
-        <span className="flex flex-wrap items-center gap-1">
-          <button type="button" data-deck-fold aria-expanded={allTags} onClick={() => (chime(allTags ? 'fold' : 'open'), setAllTags(!allTags))}
-            className="cursor-pointer rounded-md px-2 py-1 text-control font-medium text-(--mf-muted-strong) hover:bg-accent/50 hover:text-foreground">
-            {allTags ? 'Hide the other decks' : `Show ${num(folded.length)} more ${folded.length === 1 ? 'deck' : 'decks'}`}
-          </button>
-          <button type="button" data-deck-fold-list onClick={() => (chime('tap'), setLook('list'))}
-            className="cursor-pointer rounded-md px-2 py-1 text-control font-medium text-(--mf-muted-strong) hover:bg-accent/50 hover:text-foreground">See every deck in the List</button>
-        </span>
-      )}
-      {/* The sub-decks of each deck opened from its "+N sub-decks", under the grid: the same tree as the List, trunk lines and chevrons. */}
-      {[...kidsOpen].map((key) => {
-        const deck = own.find((one) => one.tag === key)
-        const shelf = (shelves ?? []).find((one) => one.name === key)
-        if (!deck && !shelf) return null
-        return (
-          <section key={key} data-deck-inside-of={key} className="grid gap-1">
-            <button type="button" onClick={() => openKids(key)} aria-expanded className="flex cursor-pointer items-center gap-1 justify-self-start rounded-[4px] px-1 text-control font-medium text-foreground hover:bg-accent/50">
-              <ChevronRight className="size-3.5 rotate-90 text-muted-foreground" />Inside {deck ? deck.label : shelf!.name}
-            </button>
-            <DeckList own={deck ? own.filter((one) => one === deck || one.tag.startsWith(`${deck.tag}-`)) : []} shelves={shelf ? [shelf] : []} onStudy={onStudy} menu={listMenu} renaming={renaming} onNamed={named} />
-          </section>
-        )
-      })}
-      {/* Under the decks, never over them: Decks opens on the decks, as Anki's does (1 Nov), what the books hold after. */}
-      <BookCoverage />
-      {linking && <Links deck={linking} onDone={() => setLinking(null)} />}
-      {gallery && <Gallery deck={gallery} onOpen={onOpen} />}
-      {settingsSheet}
-    </div>
-  )
 }
 
 /** The decks' grid: squarish tiles, 2 to 4 across by width. */
@@ -322,78 +228,6 @@ function NamingTile({ inside, onDone }: { inside?: string; onDone: (words: strin
         <span className="text-sm text-muted-foreground">{inside ? `Inside ${deckTitle(inside)}` : 'A new deck, empty'}</span>
       </div>
     </div>
-  )
-}
-
-/**
- * A deck as a pocket: a squarish tile with how many are due large in ink (a
- * small accent dot says some are), its name and "N due · N not studied yet" under it, and
- * "+N sub-decks" when it has them. The whole tile studies it; everything else
- * is in its ⋯ menu and on right-click.
- */
-function DeckTile({ id, own = false, name, title, due, fresh, all, held, cover, shapes, kids, open, onKids, items, onClick, renaming = false, onNamed, sample = '' }: {
-  /** Its first card's question, written on the top card's ruled face. */ sample?: string
-  id: string; own?: boolean; name: string; title: string; due: number; fresh: number; all: number; held: number; cover: string | null; shapes: boolean
-  kids: number; open: boolean; onKids: () => void; /** Its one menu, from ⋯ and from a right click; given the pocket, so its settings open beside it. */ items: (at: () => HTMLElement | null) => RowItem[]; onClick: () => void
-  /** Its name being changed where it stands. */ renaming?: boolean; onNamed?: (words: string | null) => void
-}): React.JSX.Element {
-  void title
-  const box = useRef<HTMLDivElement | null>(null)
-  // A deck carried among the others (TileGrid) slides by the carry's own moves: motion's glide waits until it settles.
-  const sorting = useSorting()
-  return (
-    <RowMenu items={() => items(() => box.current)}>
-      {/* Laid out by motion: a deck made, deleted or moved from its menu, the others glide to their new places (at once with motion off). */}
-      <motion.div ref={box} layout={!still() && !sorting} transition={{ duration: 0.2, ease: EASE }} role="button" tabIndex={0} data-deck={own ? `#${id}` : id} {...(own ? { 'data-own-deck': id } : {})} onClick={(event) => (all ? heroOpen(event, onClick) : onClick())}
-        onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), onClick())}
-        className="mf-pile min-w-0 cursor-pointer self-start text-left outline-none active:scale-[0.985] motion-reduce:active:scale-100">
-        {/* The deck as a pile: its edges under the top card, more as it grows, one standing proud when some are due. */}
-        <PileEdges cards={all} due={due} />
-        <div data-pile-top className="mf-pile-top mf-metal mf-metal-hover @container flex flex-col gap-1.5 overflow-hidden rounded-[6px] p-3.5">
-        <span className="absolute top-1.5 right-1.5"><MenuDots /></span>
-        {(cover || shapes) && (
-          <span data-deck-face={own ? `#${id}` : id} className="flex">
-            {cover ? <img src={small(cover)} alt="" decoding="async" className="size-10 shrink-0 rounded-[4px] object-cover" />
-              : <GroupCover name={own ? `#${id}` : id} tint={groupTint(own ? `#${id}` : id)} label={null} className="size-10 shrink-0 rounded-[4px]" />}
-          </span>
-        )}
-        {renaming && onNamed
-          ? <NameInPlace initial={name} placeholder="Name the deck" label="Deck name" onDone={onNamed} className={`${NAME_FIELD} mr-7`} style={nameFit(name, '1.75rem')} />
-          : <h3 className="line-clamp-2 shrink-0 pr-7 font-serif leading-snug text-foreground hyphens-manual [overflow-wrap:normal]" style={nameFit(name, '1.75rem')}>{softBreaks(name)}</h3>}
-        <span data-deck-counts className="shrink-0 text-sm text-muted-foreground tabular-nums">
-          {/* "0 due" left off when some are not studied yet: it wrapped to a line of its own over "25 not studied yet". */}
-          {all ? <CountLine parts={[
-            ...(due || !fresh ? [{ key: 'due', said: `${num(due)} due`, className: due ? 'font-semibold text-foreground' : '', mark: { 'data-count-due': due } }] : []),
-            { key: 'fresh', said: `${num(fresh)} not studied yet`, mark: { 'data-count-fresh': fresh } },
-            ...(held > 0 ? [{ key: 'held', said: `${num(held)} held` }] : [])
-          ]} /> : <span data-deck-empty>Empty</span>}
-        </span>
-        {/* An empty deck is still a card on its pile: the same ruled face, its first line an invitation in pencil, so Satin
-            and Paper draw a deck one way, full or empty (3 Dec critique: in Satin an empty deck was a plain dark box). */}
-        {!all && !renaming && (
-          <WholeLines most={2} room="my-1" data-deck-sample className="mf-deck-face font-serif text-[0.9375rem] leading-[1.6rem] text-muted-foreground italic">Click to write its first card</WholeLines>
-        )}
-        {/* The top card's face, as an index card's: a red rule under its head, blue lines, and the deck's first question
-            written on them, so the tile's middle holds a real card, never an empty field (3 Dec; the owner's board: journal
-            pages and printed cards, the 3D book's detail). Its words are the person's own: kept private where they are. */}
-        {all > 0 && sample && !renaming && (
-          <WholeLines most={2} room="my-1" aria-hidden data-deck-sample className="mf-deck-face private-text font-serif text-[0.9375rem] leading-[1.6rem] text-(--mf-muted-strong) italic">{sample.replace(/\{\{c\d+::.*?\}\}/g, '[…]').replace(/[*_`#>]+/g, '')}</WholeLines>
-        )}
-        {/* No big number: the counts under the name already say it. At the foot, how many in all, and a dot when some are due. */}
-        {/* The foot is one line, never wrapped or hyphenated: "3 cards · +1 inside", the second part giving way first. */}
-        <span data-deck-foot className="mt-auto flex shrink-0 min-w-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
-          <span className="flex shrink-0 items-center gap-1.5">{all ? plural(all, 'card') : ''}</span>
-          {kids > 0 && (
-            <>
-              {all > 0 && <span aria-hidden>·</span>}
-              <button type="button" data-deck-kids={id} aria-expanded={open} onClick={(event) => (event.stopPropagation(), onKids())}
-                className="min-w-0 cursor-pointer truncate rounded-[4px] px-1 -mx-1 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{open ? 'Hide inside' : `+${num(kids)} inside`}</button>
-            </>
-          )}
-        </span>
-        </div>
-      </motion.div>
-    </RowMenu>
   )
 }
 
@@ -570,12 +404,6 @@ async function removeShared(shelf: Shelf, at: HTMLElement | null): Promise<void>
   const sure = await askSure(`Delete the deck ${shelf.name}?`, `This removes the imported deck: its ${cardsSaid(ids.length)} go to the Bin, with their progress. Undo, or the Bin, brings them back. Your own decks and cards stay as they are.`, 'Delete deck', { danger: true, at })
   if (!sure) return
   await moveToBin(ids.map((id) => ({ type: 'nugget', id })))
-}
-
-/** Pockets or a plain list, as chosen last time on this Mac. */
-function useDeckLook(): ['pockets' | 'list', (to: 'pockets' | 'list') => void] {
-  const [look, setLook] = useState<'pockets' | 'list'>(() => (localStorage.getItem('haligtree:deck-look') === 'list' ? 'list' : 'pockets'))
-  return [look, (to) => (localStorage.setItem('haligtree:deck-look', to), setLook(to))]
 }
 
 /** The decks whose sub-decks are folded away, kept on this Mac. */

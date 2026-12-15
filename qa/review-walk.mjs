@@ -54,32 +54,6 @@ const noHand = (scope) => h.evaluate((scope) => {
   return out
 }, scope)
 
-/** Every dot a deck's counts show that ends its line, or starts one, with nothing on its other side. */
-const danglingDots = () => h.evaluate(() => {
-  const out = []
-  for (const line of document.querySelectorAll('[data-deck-counts]')) {
-    const clip = ([...line.querySelectorAll('*')].find((one) => getComputedStyle(one).overflow === 'hidden') ?? line).getBoundingClientRect()
-    const glyphs = []
-    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
-    for (let node; (node = walker.nextNode());) {
-      for (let i = 0; i < node.data.length; i++) {
-        if (/\s/.test(node.data[i])) continue
-        const range = document.createRange()
-        range.setStart(node, i); range.setEnd(node, i + 1)
-        const box = range.getBoundingClientRect()
-        if (box.width && box.right > clip.left + 0.5 && box.left < clip.right - 0.5) glyphs.push({ ch: node.data[i], left: box.left, right: box.right, top: Math.round(box.top) })
-      }
-    }
-    const deck = line.closest('[data-deck]')?.getAttribute('data-deck')
-    for (const g of glyphs.filter((one) => one.ch === '·')) {
-      const row = glyphs.filter((one) => one !== g && Math.abs(one.top - g.top) < 4)
-      if (!row.some((one) => one.left >= g.right - 0.5)) out.push(`${deck}: "·" ends a line`)
-      if (!row.some((one) => one.right <= g.left + 0.5)) out.push(`${deck}: "·" starts a line`)
-    }
-  }
-  return out
-})
-
 try {
   // The book as it opens on Home: the Journal's floating Day, Week, Month, Year is the Journal's alone, never left over
   // Home's cards (13 Dec sheets: it stood on "A year ago today"). Looked at for three seconds, as the window settles.
@@ -142,10 +116,8 @@ try {
     await shot('review-decks')
     let miss = await noHand('[data-review-page]')
     check('Decks: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
-    const dots = await danglingDots()
-    check(`Decks: no deck's counts leave a dot hanging at the end of a line (${await h.evaluate(() => document.querySelectorAll('[data-deck-counts]').length)} decks)`, dots.length === 0, dots.join(' | '))
     // Decks opens on the decks, as Anki's does: the first row of decks whole on the first screen.
-    const firstRow = await h.evaluate(() => { const one = document.querySelector('[data-deck-grid] [data-deck], [data-deck-list] [data-deck]')?.getBoundingClientRect(); return one ? { top: Math.round(one.top), bottom: Math.round(one.bottom), height: innerHeight } : null })
+    const firstRow = await h.evaluate(() => { const one = document.querySelector('[data-deck-list] [data-deck-row]')?.getBoundingClientRect(); return one ? { top: Math.round(one.top), bottom: Math.round(one.bottom), height: innerHeight } : null })
     check(`Decks: the first row of decks is whole on the first screen (${firstRow ? `${firstRow.top} to ${firstRow.bottom} in a window ${firstRow.height} tall` : 'no deck'})`, !!firstRow && firstRow.bottom <= firstRow.height, JSON.stringify(firstRow))
     const page = await h.evaluate(() => document.querySelector('[data-review-page]')?.textContent ?? '')
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
