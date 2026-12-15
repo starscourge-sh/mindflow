@@ -1,12 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ChevronDown, Sparkles, StickyNote } from 'lucide-react'
-import { Tip } from './ui'
+import { ChevronDown } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { haligtree, useLive, type Settings } from '@/lib/haligtree'
-import { useReading } from '@/lib/reads-in'
 
 /** Where a tab puts its own controls (Stacks or List, the search, Display): the toolbar's right end. */
 export const ToolbarSlot = createContext<HTMLElement | null>(null)
@@ -18,51 +15,6 @@ export const useToolbarCompact = (): boolean => useContext(ToolbarCompact)
 export function TabControls({ children }: { children: ReactNode }): React.JSX.Element | null {
   const slot = useContext(ToolbarSlot)
   return slot ? createPortal(children, slot) : null
-}
-
-export type Finish = 'satin' | 'paper'
-const FINISHES: { id: Finish; label: string }[] = [{ id: 'satin', label: 'Satin' }, { id: 'paper', label: 'Paper' }]
-
-/** Review's finish, worn at once by every deck, panel and card: the attribute on the page's root that main.css reads. */
-export function wearFinish(finish: Finish): void {
-  document.documentElement.dataset.reviewFinish = finish
-}
-
-/**
- * "Satin · Paper": Review's two finishes, in the same two-part control as
- * "Stacks · List". Pressed, the whole of Review changes at once, and the
- * choice is kept (Settings › Review has it too).
- */
-export function FinishPick(): React.JSX.Element {
-  const compact = useToolbarCompact()
-  const settings = useLive(haligtree.settings, null as Settings | null)
-  // The finish in use is pressed from the first frame: never Satin a beat before a kept Paper.
-  useReading(!settings)
-  const [picked, setPicked] = useState<Finish | null>(null)
-  // Pressed, it shows at once; the saved choice takes over as it comes back (or as Settings changes it).
-  useEffect(() => setPicked(null), [settings?.reviewFinish])
-  const finish: Finish = picked ?? settings?.reviewFinish ?? 'paper'
-  const pick = (to: Finish): void => {
-    if (to === finish) return
-    chime('tap')
-    setPicked(to)
-    wearFinish(to)
-    void haligtree.setSettings({ reviewFinish: to })
-  }
-  return (
-    <span role="radiogroup" aria-label="Finish" data-review-finish-pick className="flex h-8 items-center rounded-lg border border-foreground/10 bg-accent/40 p-0.5 text-control">
-      {FINISHES.map((one) => {
-        const Icon = one.id === 'satin' ? Sparkles : StickyNote
-        const button = (
-          <button key={one.id} type="button" role="radio" aria-checked={finish === one.id} aria-label={one.label} data-review-finish-to={one.id} onClick={() => pick(one.id)}
-            className={`h-7 cursor-pointer rounded-md border ${compact ? 'px-2' : 'px-2.5'} transition-colors ${finish === one.id ? 'border-foreground/15 bg-background text-foreground shadow-sm' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{compact ? <Icon className="size-3.5" /> : one.label}</button>
-        )
-        // Each says on hover what it changes, wide or narrow: "Satin | Paper" alone named no thing it changed (Settings calls
-        // it "Finish"; the reader of 13 Dec's sheets).
-        return <Tip key={one.id} label={`${one.label}: the finish of Review's cards and decks`}>{button}</Tip>
-      })}
-    </span>
-  )
 }
 
 type Way = { id: 'make' | 'many' | 'picture' | 'import'; label: ReactNode; words: string; mark: Record<string, string>; run: () => void }
@@ -148,7 +100,6 @@ export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompa
       )}
       <span ref={right} data-review-right className="ml-auto flex shrink-0 items-center gap-2 pl-2">
         <span ref={(el) => { slot.current = el; onSlot(el) }} data-review-tab-controls className="flex shrink-0 items-center gap-2 [&>*]:shrink-0" />
-        <FinishPick />
       </span>
     </div>
   )

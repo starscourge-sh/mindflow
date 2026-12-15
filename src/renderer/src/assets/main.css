@@ -4607,7 +4607,6 @@ html[data-overhang] [data-glance-panel][data-glance-above] {
   box-shadow: var(--mf-metal-shadow);
 }
 .mf-index-rule { height: 1px; flex-shrink: 0; background: color-mix(in oklab, var(--foreground) 12%, transparent); }
-[data-review-finish='paper'] .mf-index-rule { background: var(--mf-index-rule); }
 .mf-index-lift { transition: transform 200ms var(--mf-ease); }
 .mf-index-lift .mf-index-card { transition: box-shadow 200ms var(--mf-ease); }
 .mf-index-lift:hover { transform: translateY(-2px); }
@@ -4714,46 +4713,19 @@ textarea[data-talking]::selection {
 
 /* Satin metal: Review's one surface for decks, pockets and panels. No colour and no picture, only the theme's own ink:
    a faint vertical sheen, a 1px light along the top edge, a soft shadow inside the bottom. Opaque, so no blur is needed. */
-:root, [data-review-finish='satin'] {
+:root {
   /* Satin metal in the theme's ink, smooth with no lines: a soft light pooled at the top left, a sheen falling across, a lit top edge. */
   --mf-metal-bg:
     radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, white 7%, transparent), transparent 60%),
     linear-gradient(165deg, color-mix(in oklab, var(--foreground) 22%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 8%, var(--background)) 42%, color-mix(in oklab, var(--foreground) 4%, var(--background)) 58%, color-mix(in oklab, var(--foreground) 11%, var(--background)) 100%);
   --mf-metal-shadow: inset 0 1px 1px color-mix(in oklab, white 32%, transparent), inset 0 -1px 2px color-mix(in oklab, black 35%, transparent), 0 1px 2px color-mix(in oklab, black 30%, transparent), 0 6px 14px -8px color-mix(in oklab, black 45%, transparent);
 }
-:root:is(.light, .paper), :root:is(.light, .paper) [data-review-finish='satin'] {
+:root:is(.light, .paper) {
   --mf-metal-bg:
     radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, white 55%, transparent), transparent 60%),
     linear-gradient(165deg, color-mix(in oklab, white 70%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 5%, var(--background)) 45%, color-mix(in oklab, var(--foreground) 9%, var(--background)) 60%, color-mix(in oklab, white 35%, var(--background)) 100%);
   --mf-metal-shadow: inset 0 1px 1px color-mix(in oklab, white 90%, transparent), inset 0 -1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 14%, transparent), 0 6px 14px -8px color-mix(in oklab, var(--foreground) 30%, transparent);
 }
-/* Review's second finish, Paper (Settings › Review, or "Satin · Paper" on Review's toolbar): the card stock of
-   "Add many at once" (.mf-index-card) in place of the metal, on every deck, pile, panel and card. Cream on a light theme,
-   a warm lifted paper on a dark one; a fine edge and a soft drop, no sheen. The same attribute on any element makes
-   what is inside it paper (Settings' sample). */
-:is(:root, *)[data-review-finish='paper'] {
-  /* Card stock and its fibre: a fine warm grain over the stock, the same on every paper surface. */
-  --mf-paper-stock: var(--mf-index-paper);
-  --mf-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
-  --mf-metal-bg: var(--mf-paper-grain), var(--mf-paper-stock);
-  --mf-metal-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 6px 14px -10px rgb(0 0 0 / 0.22);
-  --mf-finish-edge: color-mix(in oklab, var(--foreground) 12%, transparent);
-}
-:root:not(.light, .paper, [data-light])[data-review-finish='paper'], :root:not(.light, .paper, [data-light]) [data-review-finish='paper'] {
-  /* On a dark theme a warm tan stock, lighter than the page, with a stronger fibre: paper under a lamp, never a grey slab. */
-  --mf-paper-stock: color-mix(in oklab, var(--background) 72%, #d8c29a);
-  /* The tan stock is mid-tone: the heat ramp starts a step lighter on it, so its faintest day still reads at 3:1 (qa/charts-pass.mjs). */
-  --mf-heat-lift: 47%;
-  --mf-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
-  --mf-metal-bg: var(--mf-paper-grain), var(--mf-paper-stock);
-  --mf-metal-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -10px rgb(0 0 0 / 0.55);
-  --mf-finish-edge: color-mix(in oklab, var(--foreground) 14%, transparent);
-}
-[data-review-finish='paper'] .mf-metal { border-color: var(--mf-finish-edge); }
-[data-review-finish='paper'] .mf-metal-hover:hover { filter: none; border-color: color-mix(in oklab, var(--foreground) 24%, transparent); }
-/* The cards behind a deck's top card: plain sheets, each with its edge, no lit rim. */
-[data-review-finish='paper'] .mf-pile-card { box-shadow: none; border-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
-[data-review-finish='paper'] .mf-pile-edge:last-of-type { box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.25); }
 /* A card that turns over (Flip, review-view.tsx) is the size of its side that is up: at rest the side turned down is not
    laid out, so a long answer turned back to its question leaves no empty card (the user, 13 Nov: "spot the problem after
    closing a card"). While it turns both sides are laid out, each held to the card's height at that point of the turn
@@ -4763,20 +4735,9 @@ textarea[data-talking]::selection {
 /* The words are cut at the card's own edge; the 6px past the side above is for the card's shadow alone. */
 [data-flip][data-sized] [data-flip-side] [data-finish-face] { overflow: clip; }
 /* The cards themselves (the study card's two sides, the three card forms, the example card) and any sheet Review opens
-   (a deck's settings, a question asked from a deck): whichever finish is chosen, never a third material. */
+   (a deck's settings, a question asked from a deck): the satin, never a third material. */
 [data-finish-face] { background: var(--mf-metal-bg); border-color: color-mix(in oklab, var(--foreground) 11%, transparent); border-radius: 6px; box-shadow: var(--mf-metal-shadow); }
 [data-finish-sheet] { background: var(--mf-metal-bg); }
-[data-review-finish='paper'] :is([data-finish-face], [data-finish-sheet]) { border-color: var(--mf-finish-edge); }
-/* All cards: each card in the list an index card of its own; the Table on one sheet; the Cards grid and Flip through on card stock with only a hint of the deck's colour. */
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick] { margin-block: 3px; border-radius: 6px; background: var(--mf-metal-bg); box-shadow: inset 0 0 0 1px var(--mf-finish-edge), 0 1px 2px rgb(0 0 0 / 0.06); }
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick]:hover { background: var(--mf-paper-grain), color-mix(in oklab, var(--foreground) 4%, var(--mf-paper-stock)); }
-[data-review-finish='paper'] [data-card-browser][data-density='list'] [data-card-list] [data-pick][aria-selected='true'] { background: var(--mf-paper-grain), color-mix(in oklab, var(--foreground) 9%, var(--mf-paper-stock)); }
-[data-review-finish='paper'] [data-card-browser][data-density='compact'] [data-card-list] { border-radius: 6px; background: var(--mf-metal-bg); box-shadow: inset 0 0 0 1px var(--mf-finish-edge), var(--mf-metal-shadow); padding-block: 4px; }
-:is(:root, *)[data-review-finish='paper'] .mf-poster { background: var(--mf-paper-grain), color-mix(in oklab, var(--tint, var(--foreground)) 6%, var(--mf-paper-stock)); border-color: var(--mf-finish-edge); border-radius: 6px; box-shadow: var(--mf-metal-shadow); }
-/* Settings' satin sample, shown while the page itself wears paper: the satin's own edges back. */
-[data-finish-sample='satin'] .mf-metal { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
-[data-finish-sample='satin'] .mf-pile-card { border-color: color-mix(in oklab, var(--foreground) 18%, transparent); box-shadow: inset 0 1px 1px color-mix(in oklab, white 40%, transparent), 0 2px 6px -2px color-mix(in oklab, black 30%, transparent); }
-[data-finish-sample='satin'] [data-finish-face] { border-color: color-mix(in oklab, var(--foreground) 11%, transparent); }
 /* On the metal card (a mid grey in some dark themes, Everforest and Tokyo Night) the quiet ink fell to 3.8:1; inside
    it the quiet ink is the page's ink at 90% (80% still read 4.2:1), 4.5:1 or more in every theme. */
 .mf-metal {
