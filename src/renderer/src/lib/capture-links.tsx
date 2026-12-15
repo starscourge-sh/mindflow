@@ -65,7 +65,7 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
   }
   // 'filed' (kept in a folder, out of the Inbox) says nothing on screen: inside the folder it is where you are, and
   // elsewhere the folder's own name says where it went (the owner, 5 Dec: "what is 'filed' for"). Kept in the data.
-  return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Resolved', discarded: 'In the Bin', filed: '' } as Record<string, string>)[status] ?? status
+  return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Done with', discarded: 'In the Bin', filed: '' } as Record<string, string>)[status] ?? status
 }
 
 /** What a kind of thing is called on screen: the code's gem is a gem; one article is a Page (the list of them is Writing). */
@@ -78,7 +78,7 @@ export const EXITS = [
   { key: 'p', status: 'promoted', label: 'Keep it to see again', done: 'Saved as a gem', tint: 'purple', what: 'Save it as a gem: it can come back to you, and be tested' },
   // Not a status of its own either: the capture is kept behind a page in Writing with its words.
   { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it becomes a page in Writing, to be written out. Links to it open the page' },
-  { key: 'r', status: 'resolved', label: 'Resolve', done: 'Resolved', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
+  { key: 'r', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
   { key: 'd', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' },
   // Not a status of its own: the capture is kept, inside a new question. H for
   // hold: Q is already the promote toast's "Add a question" for review.
@@ -173,7 +173,7 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
     const moved = ids.flatMap((id, at) => (results[at]?.refused ? [] : [{ id, was: (results[at]?.was ?? 'open') as 'open' }]))
     if (!moved.length) return none()
     chime('resolve')
-    toast(`Resolved ${num(moved.length)}: done with, still there with “${DEALT_TOO}”${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
+    toast(`Done with ${num(moved.length)}: still there with “${DEALT_TOO}”${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
     return true
   }
   if (status === 'question') {

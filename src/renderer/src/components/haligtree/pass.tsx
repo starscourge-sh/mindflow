@@ -514,7 +514,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                 <Action label="Question" keycap="H" tip={exitWhat('question')} run={() => decide('question')} />
               </Ways>
               <Ways title="Let go">
-                <Action label="Resolve" keycap="R" tip={exitWhat('resolved')} tint="green" run={() => decide('resolved')} />
+                <Action label="Done with it" keycap="R" tip={exitWhat('resolved')} tint="green" run={() => decide('resolved')} />
                 <Action label="Archive" keycap="A" tip="Kept, out of sight: find it in Archived" tint="brown" run={() => decide('archive')} />
                 <Action label="Bin" keycap="⌫" keyName="Delete" tip={exitWhat('discarded')} tint="red" run={() => decide('discarded')} />
               </Ways>

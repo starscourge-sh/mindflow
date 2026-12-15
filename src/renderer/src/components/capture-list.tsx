@@ -235,7 +235,7 @@ const MANY: Record<string, (n: string) => string> = {
   promoted: (n) => `Keep ${n} to see again`,
   writing: (n) => `Write out ${n}`,
   question: (n) => `Keep wondering about ${n}`,
-  resolved: (n) => `Resolve ${n}`
+  resolved: (n) => `Done with ${n}`
 }
 
 /**

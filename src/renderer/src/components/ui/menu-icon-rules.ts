@@ -443,6 +443,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^not done/i, RotateCcw],
   [/^mark as read/i, CheckCheck],
   [/^unmark/i, RotateCcw],
+  // The Inbox's "Done with it" (once "Resolve"): resolve's tick, before "done" reads it as a task's.
+  [/^done with/i, CircleCheck],
   [/task|^complete|^done|^mark (it )?done|^finish it$/i, SquareCheck],
   [/^save as a gem/i, Lightbulb],
   [/^resolve|^made it|^cross it off|answered/i, CircleCheck],

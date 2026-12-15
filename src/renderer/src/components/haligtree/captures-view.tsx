@@ -693,7 +693,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   {notes.length === 1 ? 'Make it a task' : `Make ${num(notes.length)} tasks`}
                 </Act>
               )}
-              {notes.length > 0 && <Act icon={CheckCheck} label="Resolve" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
+              {notes.length > 0 && <Act icon={CheckCheck} label="Done with it" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Resolve</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)} />
               {/* A note's actions take the notes picked; the tasks among them are left as they are. */}
               {notes.length > 0 && (
