@@ -414,9 +414,9 @@ const everyItem: SlashItem[] = [
       if (target) startMarginNote(editor, target.pos)
     }
   },
-  // A caption banner: the line in a bold display hand (extensions/banner.ts).
+  // A banner line: the line in a bold display hand (extensions/banner.ts).
   {
-    title: 'Caption banner',
+    title: 'Banner line',
     group: 'Layout',
     keywords: ['banner', 'caption', 'display', 'hand', 'title'],
     hint: 'in a bold hand',

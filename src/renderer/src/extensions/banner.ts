@@ -1,14 +1,14 @@
 import { Extension } from "@tiptap/core"
 
 /**
- * Two looks a block can wear: a caption banner, a line set in a bold display hand (item 251, the owner's journal
+ * Two looks a block can wear: a banner line, a line set in a bold display hand (item 251, the owner's journal
  * pages), and a picture shown as a sticker, cut out with a die-cut white edge (drawn in page-looks.css), which is how a
  * picture's “Cut out” shows (picture-looks.ts).
  */
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     banner: {
-      /** The line the caret is on as a caption banner, or back to a plain line. */
+      /** The line the caret is on as a banner line, or back to a plain line. */
       toggleBanner: () => ReturnType
     }
   }

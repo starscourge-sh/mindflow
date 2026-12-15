@@ -182,7 +182,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 }
 
 /* --- Stickers and banners (extensions/banner.ts): a picture cut out (picture-looks.ts) with a thin white die-cut edge
-   and a soft shadow, as a sticker sits on the page; no box round it. A caption banner: a line in a bold display hand. */
+   and a soft shadow, as a sticker sits on the page; no box round it. A banner line: a line in a bold display hand. */
 .tiptap.ProseMirror.haligtree-editor img[data-sticker] {
   /* A few lines tall, on one side, the words running beside it. */
   float: right;

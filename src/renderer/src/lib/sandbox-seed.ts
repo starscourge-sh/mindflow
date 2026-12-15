@@ -218,7 +218,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     const [a, b] = [all.findIndex((node) => opens(node, from)), all.findIndex((node) => opens(node, to))]
     return a < 0 || b < a ? body : { ...body, content: [...all.slice(0, a), { type: 'textColumns', attrs: { count }, content: all.slice(a, b + 1) }, ...all.slice(b + 1)] }
   }
-  // The paragraph that opens with `words`, as a caption banner: a line in a bold display hand (extensions/banner.ts).
+  // The paragraph that opens with `words`, as a banner line: a line in a bold display hand (extensions/banner.ts).
   const bannered = (body: JSONContent, words: string): JSONContent => ({ ...body, content: (body.content ?? []).map((node) => (node.type === 'paragraph' && opens(node, words) ? { ...node, attrs: { ...node.attrs, banner: true } } : node)) })
   /** A note with the paragraphs that open with one of `starts` in the reader's hand. */
   const writeHand = (id: string, markdown: string, starts: string[]): Promise<unknown> => window.api.captures.save(id, { body: inHand(doc(markdown), starts), fetched: true })
@@ -1121,7 +1121,7 @@ I am still cheering for Paul, which I think is exactly what Herbert was worried 
 
   const dorianCover = await picture(dorianCoverUrl)
   // Set as a newsletter where Leonardo's page is a commonplace collage (the owner, 15 Dec, of the two side by side: "is
-  // there much of a difference here? what of the other cool blocks? e.g flow"): a caption banner, the story flowing in
+  // there much of a difference here? what of the other cool blocks? e.g flow"): a banner line, the story flowing in
   // three columns round the cover, the plot as a diagram, and the marked lines in a table.
   await window.api.captures.save(dorian, { body: bannered(flowing(inHand(doc(`
 The Picture of Dorian Gray #book
