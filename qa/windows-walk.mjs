@@ -466,14 +466,15 @@ try {
       const start = { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 }
       const mid = { x: area.left + area.width / 2, y: start.y + 300 }
       await h.mouse.move(start.x, start.y); await h.mouse.down()
-      for (let i = 1; i <= 10; i++) (await h.mouse.move(start.x + ((mid.x - start.x) * i) / 10, start.y + ((mid.y - start.y) * i) / 10), await wait(40))
+      // A quick flick: three moves of about 100px, the first already off the row, as a hand on a trackpad does.
+      for (let i = 1; i <= 3; i++) (await h.mouse.move(start.x + ((mid.x - start.x) * i) / 3, start.y + ((mid.y - start.y) * i) / 3), await wait(40))
       await wait(300)
       const seen = await h.evaluate(() => ({ cards: [...document.querySelectorAll('[data-split-zone]')].map((one) => one.getAttribute('aria-label')), outlined: document.querySelectorAll('[data-split-drop] [aria-label^="Open on the"]:not([data-split-zone])').length }))
       const right = await h.locator('[data-split-zone="right"]').boundingBox().catch(() => null)
       if (right) for (let i = 1; i <= 8; i++) (await h.mouse.move(mid.x + ((right.x + right.width / 2 - mid.x) * i) / 8, mid.y + ((right.y + right.height / 2 - mid.y) * i) / 8), await wait(40))
       await wait(250); await h.mouse.up(); await wait(1200)
       const after = await panes()
-      check('a tab carried down onto the page shows the edges\' cards, no outlined half, and let go on "Open on the right" opens there',
+      check('a tab flicked down onto the page shows the edges\' cards, no outlined half, and let go on "Open on the right" opens there',
         seen.cards.includes('Open on the left') && seen.cards.includes('Open on the right') && seen.outlined === 0 && after.length === 2 && after[1].tabs.length === 1, JSON.stringify({ seen, after }))
     }
   }

@@ -295,7 +295,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // A carried tab's lifted copy, the tab itself in the hand (Chrome's, Safari's, Dia's): where it was, how wide its
     // gap is, how far down its top row it stands, and the glide home when it is let go nowhere.
     let lift: { node: HTMLElement; rect: DOMRect; width: number; down: number; hold: number } | null = null
-    let liftShown = false
+    // null: lifted, not yet shown either way (on its row, or off it over the page with the edges' cards).
+    let liftShown: boolean | null = false
     let home: Animation | null = null
     // Where on the thing it was taken hold of: the card keeps that side under the pointer (scaled to the card, which is smaller), never jumping to its middle.
     let grab = { x: 0, y: 0 }
@@ -448,7 +449,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       document.body.append(holder)
       const bar = node.closest('[data-tabs]')?.getBoundingClientRect()
       lift = { node: holder, rect, width: rect.width + TAB_AIR, down: rect.top - (bar?.top ?? rect.top), hold: (down?.x ?? rect.left) - rect.left }
-      liftShown = false
+      liftShown = null
     }
     const showLift = (on: boolean): void => {
       if (!lift || on === liftShown) return
@@ -576,7 +577,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo), (queued = null)
         return
       }
-      if (tab && liftShown) {
+      // A tab whose first move already took it off its row (a quick flick down) was never shown on the row, so it never
+      // "left" it: no cards came up, nothing lit, and let go on the page nothing opened (the owner, 15 Dec: "why is
+      // dropping onto page hit or miss").
+      if (tab && liftShown !== false) {
         // Off the row, down over the page: the card takes over from the tab, where the pointer is.
         showLift(false)
         aimCard(px - grab.x, py - grab.y, px, py, true)
