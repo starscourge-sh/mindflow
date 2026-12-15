@@ -194,6 +194,90 @@ try {
   await h.evaluate(([id, body]) => window.api.captures.save(id, { body }), [plainOne, doc('Related probe second note', 'Related probe last line, its tag taken out')])
   check('the tag taken out again, it no longer is', !(await relatedTo(tagged)).includes(plainOne) && !(await relatedTo(plainOne)).includes(tagged))
 
+  // --- kept once (work list "Hardening 3", the owner 12 Dec: "i want proof and restuls that it was all done"): a
+  // person types a line and sends it at once, a beat later, or after a pause, and each send keeps exactly one copy,
+  // whole. Quick capture (⌘↵) and a note's thought bar (↵), at 0, 100 and 500 ms after the last key, and a double press
+  // of the send key, as a hurried hand does. The box's own draft never comes back after a send either (App.tsx submit:
+  // "Quit before the box has gone, and it is kept once, not kept and back as a draft").
+  try {
+    const BOX_ED = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+    const box = c.page
+    const stamp = `q${Date.now().toString(36)}`
+    const settle = async (count, want = 1) => {
+      // Up to 5 s for the first copy to land, then 1.5 s more for a second one that should never come.
+      for (let i = 0; i < 50 && (await count()) < want; i++) await wait(100)
+      await wait(1500)
+      return count()
+    }
+    const boxCopies = (words) => h.evaluate((w) => window.api.captures.list().then((all) => all.filter((one) => (one.label ?? '').includes(w)).map((one) => one.label)), words)
+    const sendFromBox = async (words, after, twice = false) => {
+      await c.boxUp()
+      await box.waitForSelector(BOX_ED, { state: 'visible', timeout: 8000 })
+      await box.click(BOX_ED)
+      const left = await box.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', BOX_ED)
+      await box.keyboard.type(words, { delay: 25 })
+      if (after) await box.waitForTimeout(after)
+      await box.keyboard.press('Meta+Enter')
+      if (twice) await box.keyboard.press('Meta+Enter')
+      return left
+    }
+    let firstNote = null
+    for (const after of [0, 100, 500]) {
+      const words = `Kept once box ${after} ms ${stamp}`
+      const left = await sendFromBox(words, after)
+      check(`quick capture at ${after} ms: the box opened empty, nothing of the last send back as a draft`, !left.includes(stamp), JSON.stringify(left.slice(0, 120)))
+      const n = await settle(async () => (await boxCopies(words)).length)
+      check(`quick capture, ⌘↵ ${after} ms after the last key: kept exactly once, every word`, n === 1, `${n} copies of "${words}"; with the stamp: ${JSON.stringify(await boxCopies(stamp))}`)
+      if (after === 0) firstNote = (await h.evaluate((w) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').includes(w))?.id ?? null), words))
+    }
+    {
+      const words = `Kept once box twice ${stamp}`
+      await sendFromBox(words, 0, true)
+      const n = await settle(async () => (await boxCopies(words)).length)
+      check('quick capture, ⌘↵ pressed twice in a row: kept exactly once', n === 1, `${n} copies`)
+    }
+    await c.boxAway()
+    await c.mainUp()
+
+    // A note's thought bar, on the note just caught: opened as a click on it would, then the bar clicked into.
+    check('the note caught at 0 ms is in the book, to write a thought under', !!firstNote)
+    if (firstNote) {
+      await send('capture', firstNote)
+      const field = h.locator('[data-thought-dock] [data-plain-field] .ProseMirror').first()
+      const there = await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
+      check('the note opens with its thought bar at the foot', there, await h.evaluate(() => document.querySelector('[data-page]')?.getAttribute('data-page') ?? 'no page'))
+      const thoughts = async (words) => (await v('glosses', firstNote)).filter((one) => one.body === words).length
+      const all = async () => (await v('glosses', firstNote)).map((one) => one.body)
+      const sendThought = async (words, after, twice = false) => {
+        await field.click()
+        await wait(150)
+        await h.keyboard.type(words, { delay: 25 })
+        if (after) await wait(after)
+        await h.keyboard.press('Enter')
+        if (twice) await h.keyboard.press('Enter')
+      }
+      if (there) {
+        for (const after of [0, 100, 500]) {
+          const words = `Kept once thought ${after} ms ${stamp}`
+          await sendThought(words, after)
+          const n = await settle(() => thoughts(words))
+          check(`thought bar, ↵ ${after} ms after the last key: kept exactly once, every word`, n === 1, `${n} copies; the note's thoughts: ${JSON.stringify(await all())}`)
+          const emptied = await field.evaluate((one) => one.textContent ?? '')
+          check(`thought bar at ${after} ms: the field is empty again for the next one`, !emptied.includes(stamp), JSON.stringify(emptied.slice(0, 120)))
+        }
+        const words = `Kept once thought twice ${stamp}`
+        await sendThought(words, 0, true)
+        const n = await settle(() => thoughts(words))
+        check('thought bar, ↵ pressed twice in a row: kept exactly once', n === 1, `${n} copies`)
+        await h.keyboard.press('Escape')
+      }
+    }
+  } catch (error) {
+    check('kept once: the chapter ran to its end', false, error?.stack ?? String(error))
+    await c.boxAway().catch(() => {})
+    await c.mainUp().catch(() => {})
+  }
+
   // --- the Markdown copy: after a rest, and at a quit
   // Where this book's copies go, as the app says (Settings shows the same): the sandbox keeps them in its own folder, a
   // real book in backups/books/<its id> under the run's data folder.

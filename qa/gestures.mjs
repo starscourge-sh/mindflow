@@ -317,6 +317,88 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   } else check('Archive: has two rows to open one beside the other', false)
 
+  // ---------- Every modifier on every click (work list "Hardening 3") ----------
+  // A power user's hand on an Inbox row, as each click is documented in the code: plain opens it beside the list and lets
+  // the picked go (lib/pick-range.ts); ⌘ puts one row in the pick or takes it out; ⇧ picks a run from the last row
+  // clicked; ⌥ opens it to the side, the list around it (home.tsx, the ⌥-click listener); ⇧⌥ opens it over the page
+  // (lib/over-page.ts); ⌥⌘ a window of its own (note-list.tsx `face`); ⌃ is a Mac's right-click, the row's menu. Each
+  // does its one thing: none throws, opens two things, or leaves a menu up.
+  {
+    await main('inbox')
+    await h.keyboard.press('Escape'); await h.waitForTimeout(200)
+    const IN = page('inbox')
+    const ids = (await readAt(h, IN, '[data-row][data-id][data-type="capture"]')).rows.slice(0, 4)
+    check('Modifiers: the Inbox has four notes to click', ids.length === 4, ids.join(', '))
+    if (ids.length === 4) {
+      const [r0, r1, r2, r3] = ids
+      // Clicked on the row's words, clear of a to-do's tick at its start.
+      const press = (id, modifiers = []) => h.locator(`${IN} [data-row][data-id="${id}"]`).first().click({ modifiers, position: { x: 140, y: 12 } }).catch((error) => console.log(`  (click on ${id} with ${modifiers.join('+') || 'nothing'} failed: ${error.message.split('\n')[0]})`))
+      const errorsAt = () => c.errors.filter((one) => one.includes('PAGEERROR')).length
+      const state = async () => ({
+        ...(await h.evaluate((root) => {
+          const scope = document.querySelector(root)
+          const shown = (sel) => [...(scope?.querySelectorAll(sel) ?? [])].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-id'))
+          return {
+            open: shown('[data-row][data-open]'), picked: shown('[data-row][data-picked]'),
+            panes: document.querySelectorAll('[data-split-area] [data-pane]').length,
+            over: !!document.querySelector('[data-over-page]'),
+            menus: [...document.querySelectorAll('[role=menu]')].filter((one) => one.getBoundingClientRect().height > 0).length
+          }
+        }, IN)),
+        windows: c.electron.windows().length, errors: errorsAt()
+      })
+      const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
+      const base = await state()
+      const calm = (s) => s.windows === base.windows && s.errors === base.errors && !s.menus
+      await press(r0); await h.waitForTimeout(700)
+      let s = await state()
+      check('Modifiers: a plain click opens that row alone, beside the list', same(s.open, [r0]) && !s.picked.length && s.panes === base.panes && !s.over && calm(s), JSON.stringify(s))
+      await press(r1, ['Meta']); await h.waitForTimeout(500)
+      s = await state()
+      check('Modifiers: ⌘-click puts that one row in the pick, and opens nothing new', same(s.picked, [r1]) && same(s.open, [r0]) && s.panes === base.panes && !s.over && calm(s), JSON.stringify(s))
+      await press(r1, ['Meta']); await h.waitForTimeout(500)
+      s = await state()
+      check('Modifiers: ⌘-click on it again takes it out of the pick', !s.picked.length && same(s.open, [r0]) && calm(s), JSON.stringify(s))
+      await press(r0); await h.waitForTimeout(500)
+      await press(r2, ['Shift']); await h.waitForTimeout(500)
+      s = await state()
+      check('Modifiers: ⇧-click picks the run from the row clicked last to this one', same(s.picked, [r0, r1, r2]) && same(s.open, [r0]) && s.panes === base.panes && !s.over && calm(s), JSON.stringify(s))
+      await press(r3); await h.waitForTimeout(700)
+      s = await state()
+      check('Modifiers: a plain click after a pick lets the picked go and opens the one clicked', same(s.open, [r3]) && !s.picked.length && calm(s), JSON.stringify(s))
+      await press(r0, ['Alt']); await h.waitForTimeout(1200)
+      s = await state()
+      check('Modifiers: ⌥-click opens it to the side, one pane more, nothing picked, no window', s.panes === base.panes + 1 && !s.picked.length && !s.over && calm(s), JSON.stringify(s))
+      // Back to one pane: its tab's ✕, at most three.
+      for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > base.panes; i++) {
+        await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await h.waitForTimeout(700)
+      }
+      await main('inbox')
+      await press(r1, ['Shift', 'Alt']); await h.waitForTimeout(1200)
+      s = await state()
+      check('Modifiers: ⇧⌥-click opens it over the page, the Inbox still under it, nothing picked', s.over && s.panes === base.panes && !s.picked.length && calm(s), JSON.stringify(s))
+      for (let i = 0; i < 3 && (await h.locator('[data-over-page]').count()); i++) { await h.keyboard.press('Escape'); await h.waitForTimeout(400) }
+      await main('inbox')
+      const openBefore = (await state()).open
+      await press(r2, ['Control']); await h.waitForTimeout(700)
+      s = await state()
+      const lines = await menu(h)
+      check('Modifiers: ⌃-click is a right-click, the row\'s menu, and opens nothing', s.menus === 1 && lines.some((one) => /^Open/.test(one)) && same(s.open, openBefore) && !s.picked.length && !s.over && s.panes === base.panes && s.windows === base.windows && s.errors === base.errors, JSON.stringify({ ...s, openBefore, lines: lines.slice(0, 6) }))
+      await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {}); await h.waitForTimeout(250)
+      check('Modifiers: Escape puts the ⌃-click menu away, no menu left up', !(await state()).menus)
+      const windowsBefore = new Set(c.electron.windows())
+      await press(r1, ['Meta', 'Alt']); await h.waitForTimeout(1500)
+      s = await state()
+      const fresh = c.electron.windows().filter((one) => !windowsBefore.has(one))
+      check('Modifiers: ⌥⌘-click opens one window of its own, and nothing in this one', fresh.length === 1 && s.windows === base.windows + 1 && s.panes === base.panes && !s.over && !s.picked.length && !s.menus && s.errors === base.errors, JSON.stringify({ ...s, fresh: fresh.map((one) => one.url().split('?')[1] ?? one.url()) }))
+      // That window closed again, as a person closes it.
+      for (const one of fresh) await one.close().catch(() => {})
+      await h.waitForTimeout(500)
+      check('Modifiers: no click threw an error on the page', errorsAt() === base.errors, c.errors.filter((one) => one.includes('PAGEERROR')).slice(base.errors).join(' | '))
+    }
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  }
+
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()
   await box.waitForTimeout(900)

@@ -493,6 +493,174 @@ try {
     reached.add('archive:people')
   })
 
+  // ---------- 11c. Every archived thing leaves every list (work list "Hardening 3") ----------
+  // The owner, 11 Dec: "i have deleted and put on ice the 'learn spanish' multiple times, am i crazy?" An everyday user
+  // archives a note (caught with quick capture, tagged), a gem, and a page in a folder, each from its own list's
+  // right-click, and a task if its menu offers it. Then they look everywhere: the Inbox, Writing, the folder and its fold
+  // in the sidebar, Gems, Tasks, Home, ⌘K and the tag's page. Each archived thing is in none of them, and is in the
+  // Archive (src/main/archive.ts: "out of sight everywhere but the Archive page"). Each list is first seen holding it,
+  // so "not there" afterwards means it left. The book's own lists are only read to choose what and to name the notes.
+  await chapter('Every archived thing leaves every list', async () => {
+    const stamp = `arc${Date.now().toString(36)}`
+    const TAG = `lanternprobe${stamp}`
+    const noteWords = `Lantern probe note ${stamp}`
+    const siblingWords = `Lantern probe sibling ${stamp}`
+    const BOX_ED = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+    // Caught as a person catches a thought: quick capture, typed, ⌘↵.
+    for (const words of [noteWords, siblingWords]) {
+      await c.boxUp()
+      await c.page.waitForSelector(BOX_ED, { state: 'visible', timeout: 8000 })
+      await c.page.click(BOX_ED)
+      await c.page.keyboard.type(`${words} #${TAG}`, { delay: 20 })
+      await c.page.waitForTimeout(300)
+      await c.page.keyboard.press('Meta+Enter')
+      await wait(1200)
+    }
+    await c.boxAway()
+    await c.mainUp()
+    const idOf = (words) => h.evaluate((w) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').includes(w))?.id ?? null), words)
+    const note = await idOf(noteWords)
+    const sibling = await idOf(siblingWords)
+    check('archive walk: the two notes caught with quick capture are in the book', !!note && !!sibling, JSON.stringify({ note, sibling }))
+    if (!note || !sibling) return
+    // The oldest gem with a name of three words or more: never "A foolish consistency…", which the first-timer's slips
+    // below type into.
+    const gem = (await v('items', 'nugget')).filter((one) => !one.archivedAt && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
+    const filed = await v('folders:of', 'nuggets')
+    const folders = await v('folders')
+    const top = new Set(folders.filter((one) => !one.parent && !one.archived).map((one) => one.id))
+    const filedPage = (await v('items', 'article')).find((one) => !one.archivedAt && top.has(filed[one.id])) ?? null
+    const folder = filedPage ? folders.find((one) => one.id === filed[filedPage.id]) : null
+    check('archive walk: the book has a gem and a page in a folder to archive', !!gem && !!filedPage, JSON.stringify({ gem: gem?.id ?? null, page: filedPage?.id ?? null }))
+    if (!gem || !filedPage) return
+    const wordsOf = (title) => String(title).replace(/#\S+/g, '').replace(/[^\p{L}\p{N}\s']/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ')
+    const things = [
+      { name: 'the note', id: note, words: noteWords, type: 'capture' },
+      { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'nugget' },
+      { name: 'the page in a folder', id: filedPage.id, words: wordsOf(filedPage.title), type: 'article' }
+    ]
+    // A list's own search: words typed, then whether the row is on show; the search emptied again after.
+    const search = async (where) => {
+      const label = h.locator(`[data-page="${where}"] label[data-list-search]`).first()
+      if (!(await label.count())) return false
+      await label.click(); await wait(300)
+      return true
+    }
+    const inList = async (where, thing) => {
+      const searched = await search(where)
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.type(thing.words, { delay: 15 }); await wait(1000) }
+      const there = (await rows(`[data-page="${where}"]`)).includes(thing.id)
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+      return there
+    }
+    const archiveFrom = async (where, thing) => {
+      const searched = await search(where)
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.type(thing.words, { delay: 15 }); await wait(1000) }
+      const row = h.locator(`[data-page="${where}"] [data-id="${thing.id}"]`).first()
+      const there = (await row.count()) === 1
+      check(`archive walk: ${thing.name} is listed in ${where} before it is archived`, there, `${thing.words}: ${await said()}`)
+      if (!there) return false
+      await row.click({ button: 'right' }); await wait(500)
+      const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first()
+      const offered = (await line.count()) === 1
+      check(`archive walk: ${thing.name}'s right-click offers “Archive”`, offered, (await h.locator('[role="menu"]').last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200))
+      if (offered) await line.click()
+      else await h.keyboard.press('Escape')
+      await wait(1200)
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+      return offered
+    }
+    const tagPage = async () => {
+      await keys('g', '#')
+      if ((await page()) !== 'tags') await cmdk('Go to Tags', 'Go to Tags')
+      const row = h.locator(`[data-tag-row="${TAG}"]`).first()
+      if (!(await row.count())) return null
+      await row.scrollIntoViewIfNeeded().catch(() => {})
+      await row.click(); await wait(1500)
+      const found = await rows()
+      await h.keyboard.press('Meta+['); await wait(700)
+      return found
+    }
+    const viaSearch = async (thing) => {
+      await h.keyboard.press('Meta+k'); await wait(600)
+      await h.keyboard.type(thing.words, { delay: 20 }); await wait(1200)
+      const hits = await h.locator(`div[aria-label="Search"] [data-drag-open$=":${thing.id}"]`).count()
+      await h.keyboard.press('Escape'); await wait(400)
+      return hits
+    }
+    const sideFold = async () => {
+      const fold = h.locator(`aside [data-side-folder="${folder.id}"]`).first()
+      if ((await fold.getAttribute('aria-expanded').catch(() => null)) === 'false') { await fold.click(); await wait(800) }
+      return (await h.locator(`aside [data-side-thing="${filedPage.id}"]`).count()) > 0
+    }
+    const openFolder = async () => {
+      await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'] }); await wait(1500)
+      // On whichever of its tabs holds the page (at most four tried).
+      const chips = h.locator('[data-chips="folder-kinds"] [data-chip]')
+      for (let i = 0; i < Math.min(4, await chips.count()) && !(await rows('[data-page="folders"]')).includes(filedPage.id); i++) { await chips.nth(i).click(); await wait(800) }
+    }
+
+    // Before: the tag's page holds both notes, ⌘K finds the note, the sidebar's fold holds the page.
+    const tagBefore = await tagPage()
+    check('archive walk: before, the tag\'s page lists both notes', !!tagBefore && tagBefore.includes(note) && tagBefore.includes(sibling), JSON.stringify(tagBefore))
+    check('archive walk: before, ⌘K finds the note by its words', (await viaSearch(things[0])) > 0)
+    check(`archive walk: before, the sidebar's fold of “${folder.name}” holds the page`, await sideFold())
+
+    // Archived, each from its own list.
+    await keys('g', 'i')
+    await archiveFrom('inbox', things[0])
+    await keys('g', 'n')
+    await archiveFrom('nuggets', things[1])
+    await openFolder()
+    check('archive walk: ⌘-click on the folder in the sidebar opens its page', (await page()) === 'folders', await said())
+    await archiveFrom('folders', things[2])
+    // A task: archived if its own right-click offers it; Tasks leave by Done or the Bin otherwise, and the run says so.
+    await keys('g', 't')
+    const taskRow = h.locator('[data-page="today"] [data-id]').first()
+    let task = null
+    if (await taskRow.count()) {
+      const id = await taskRow.getAttribute('data-id')
+      await taskRow.click({ button: 'right' }); await wait(500)
+      const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first()
+      if (await line.count()) { await line.click(); await wait(1200); task = { name: 'the task', id, type: 'task', words: await h.evaluate((one) => window.api.haligtree('tasks').then((all) => all.find((t) => t.id === one)?.title ?? ''), id) } }
+      else { await h.keyboard.press('Escape'); await wait(300); console.log('NOTE  a task\'s right-click offers no “Archive”: a task leaves by Done or the Bin, so no task is archived here') }
+    } else console.log('NOTE  Tasks had no row to right-click')
+    const archived = task ? [...things, task] : things
+
+    // After: in none of the lists.
+    await keys('g', 'i')
+    check('archive walk: the note has left the Inbox', !(await inList('inbox', things[0])), await said())
+    await keys('g', 'n')
+    check('archive walk: the gem has left Gems', !(await inList('nuggets', things[1])), await said())
+    await keys('g', 'a')
+    check('archive walk: the page is in none of Writing\'s rows', !(await inList('articles', things[2])), await said())
+    check(`archive walk: the page has left the sidebar's fold of “${folder.name}”`, !(await sideFold()))
+    await openFolder()
+    check(`archive walk: the page has left “${folder.name}”'s own page`, (await page()) === 'folders' && !(await rows('[data-page="folders"]')).includes(filedPage.id), await said())
+    if (task) {
+      await keys('g', 't')
+      check('archive walk: the task has left Tasks', !(await rows('[data-page="today"]')).includes(task.id), await said())
+    }
+    await keys('g', 'y')
+    const onHome = (await rows('[data-page="home"]')).filter((id) => archived.some((one) => one.id === id))
+    check('archive walk: Home shows none of them', (await page()) === 'home' && !onHome.length, `${await page()}: ${onHome.join(', ')}`)
+    for (const thing of archived) check(`archive walk: ⌘K no longer finds ${thing.name} (“${thing.words}”)`, (await viaSearch(thing)) === 0)
+    const tagAfter = await tagPage()
+    check('archive walk: the tag\'s page lists the note kept and not the one archived', !!tagAfter && tagAfter.includes(sibling) && !tagAfter.includes(note), JSON.stringify(tagAfter))
+
+    // And each is in the Archive, found by its own words in the Archive's search.
+    await keys('g', 'v')
+    check('archive walk: G V opens the Archive', (await page()) === 'archived', await said())
+    for (const thing of archived) {
+      const searched = await search('archived')
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.type(thing.words, { delay: 15 }); await wait(1000) }
+      const there = (await h.locator(`[data-page="archived"] [data-archive-row][data-id="${thing.id}"]`).count()) === 1
+      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+      check(`archive walk: ${thing.name} is in the Archive`, there, `“${thing.words}”, searched: ${searched}`)
+    }
+    reached.add('archive:every-list')
+  })
+
   // ---------- 12. Tags, the Map, What's new ----------
   await chapter('Tags list', async () => {
     await keys('g', '#')
