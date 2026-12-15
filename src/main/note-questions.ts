@@ -254,29 +254,3 @@ export function draftQuestions(doc: unknown, most = 5): QuestionDraft[] {
 
 /** All of a note's words, as one text: what the truth check reads answers against. */
 export const noteText = (doc: unknown): string => [...blocks(doc as Node)].filter((one) => one.kind !== 'list').map((one) => one.text).join('\n')
-
-/**
- * One draft from words picked in a note, read with the line round them
- * (`around`): a definition when they are one, a gap where a few words stood
- * in their sentence, or, for a longer passage, its opening with the rest to
- * finish. Null when there is too little to ask about.
- */
-export function draftFromWords(picked: string, around = picked): QuestionDraft | null {
-  const words = picked.replace(/\s+/g, ' ').trim()
-  if (!words) return null
-  for (const sentence of sentences(words)) {
-    const said = definition(sentence)
-    if (said && !givesAway(said.question, said.answer)) return { rule: 'definition', ...said, from: sentence }
-  }
-  const line = around.replace(/\s+/g, ' ').trim()
-  if (count(words) <= 6) {
-    const at = line.indexOf(words)
-    if (at < 0) return null
-    const blank = gap({ kind: 'para', text: line, marked: [[at, at + words.length]] })
-    return blank ? { rule: 'gap', ...blank } : null
-  }
-  // A passage to finish: its first third or so, the rest the answer.
-  const all = words.split(' ')
-  const lead = Math.min(Math.max(3, Math.round(all.length * 0.4)), 12)
-  return { rule: 'line', question: `Finish the line: “${all.slice(0, lead).join(' ')}…”`, answer: all.slice(lead).join(' '), from: words }
-}
