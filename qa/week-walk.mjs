@@ -696,7 +696,11 @@ try {
       const fresh = document.querySelector('[data-new]')
       if (!keep || !fresh) return null
       const a = keep.getBoundingClientRect(); const b = fresh.getBoundingClientRect()
-      return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top)], fresh: [Math.round(b.left), Math.round(b.top)] }
+      const float = fresh.closest('[data-new-float]')
+      const room = keep.closest('[data-docked]')
+      // What each link of the lift held, so a failure says which one broke (blur-edge.tsx useDockRoom).
+      return { over: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, keep: [Math.round(a.left), Math.round(a.top)], fresh: [Math.round(b.left), Math.round(b.top)],
+        lift: float?.style.getPropertyValue('--mf-new-lift') ?? 'no float', translate: float ? getComputedStyle(float).translate : '', docked: !!room, dock: room?.style.getPropertyValue('--mf-dock-h') ?? '' }
     })
     if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
     else console.log('NOTE  no thought bar and “New” on show together here')

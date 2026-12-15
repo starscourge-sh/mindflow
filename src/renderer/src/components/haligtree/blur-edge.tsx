@@ -200,48 +200,31 @@ export function useDockRoom(bar: RefObject<HTMLElement | null>, on = true): void
     const el = bar.current
     const room = el?.parentElement
     if (!on || !el || !room) return
-    // Its height as the browser lays it out, told by the observer (once as it starts watching, before the first
-    // frame is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser
-    // lay the whole page out there and then: 176 ms as the largest note opened, its every block not yet put away.
-    // A bar at the window's right edge also lifts the floating "New" over it (home.tsx [data-new-float]), never on it.
+    // A bar on show lifts the floating "New" over it (home.tsx [data-new-float]), never on it. Whether the bar reached
+    // under the button was asked of both boxes, and read while the page was still being laid out or slid in, it said
+    // no, and "New" stood on “Keep thought” (14 and 15 Dec, the week and sandbox walks, three fixes running). Any bar
+    // on show lifts it now: beside a pane with no bar, "New" only stands a bar's height higher.
     let tall = 0
-    // Whether it reaches under "New": asked as its size changes and as the window's does, since a bar at its widest
-    // keeps its size while a narrower window slides it under "New" (14 Dec, read in a test's frames: "New" stood on
-    // the bar's “Keep thought”).
     const reach = (): void => {
-      // A page kept behind another (Back) is put out of sight, and its bar measures nothing: it lifts nothing then.
-      // Reaching under "New" is asked of where the button stands, not of a fixed 48px from the window's edge: a bar
-      // ending 50px in still ran under the button's left half, and nothing lifted (15 Dec, the week walk).
-      const button = document.querySelector('[data-new-float]:not(:root)')?.getBoundingClientRect()
-      const right = el.getBoundingClientRect().right
-      const now = tall > 0 && (button && button.width > 0 ? right > button.left : innerWidth - right < 48)
-      if (now) lifts.set(el, tall)
+      if (tall > 0) lifts.set(el, tall)
       else lifts.delete(el)
-      // The lift worked out afresh each time, not skipped because the bar was already counted: counted while its page
-      // was still out of sight, it lifted nothing, and every later check was skipped (15 Dec, the sandbox walk: no
-      // lift at any width, "New" on “Keep thought”).
       if (liftNow() !== newLift) liftNew()
     }
-    // And as it comes into sight, which changes neither its size nor the window's (the browser tells it so at most
-    // every 100 ms, trackVisibility).
+    // And as it comes into sight, which changes neither its size (the browser tells it so at most every 100 ms,
+    // trackVisibility): a page kept behind another (Back) is out of sight, and lifts nothing then.
     const seen = new IntersectionObserver(reach, { trackVisibility: true, delay: 100 } as IntersectionObserverInit)
     seen.observe(el)
-    const watch = new ResizeObserver((all) => {
-      const one = all.find((entry) => entry.target === el)
-      if (one) {
-        tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
-        if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
-      }
+    const watch = new ResizeObserver(([one]) => {
+      // Its height as the browser lays it out, told by the observer (once as it starts watching, before the first frame
+      // is drawn, and at each change). Read at once instead, as the page was still being made, it had the browser lay
+      // the whole page out there and then: 176 ms as the largest note opened.
+      tall = Math.round(one.borderBoxSize[0]?.blockSize ?? one.contentRect.height)
+      if (room.style.getPropertyValue('--mf-dock-h') !== `${tall}px`) room.style.setProperty('--mf-dock-h', `${tall}px`)
       reach()
     })
     room.setAttribute('data-docked', '')
     watch.observe(el, { box: 'border-box' })
-    // The room it stands in too: as the window narrows, the sidebar folds with a glide after the window's own resize,
-    // and that slides a bar at its widest under "New" with no change to the bar's size (14 Dec, sandbox walk, 620 wide).
-    watch.observe(room)
-    window.addEventListener('resize', reach)
     return () => {
-      window.removeEventListener('resize', reach)
       watch.disconnect()
       seen.disconnect()
       room.style.removeProperty('--mf-dock-h')
