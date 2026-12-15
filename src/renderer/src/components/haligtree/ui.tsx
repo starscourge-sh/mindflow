@@ -3820,6 +3820,16 @@ export function Grows({ className, inner, children, ...rest }: { className?: str
   )
 }
 
+/**
+ * The Journal's one place to write: a sheet a shade lighter than the page, its edges the banner's, a darker edge under
+ * the pointer and while you write. The Day's page, the Week's notes and every field of the Week, Month and Year pages
+ * wear it, with its name in WRITE_LABEL at its top (the owner, 15 Dec: "notice the differences in typing input areas").
+ * The words in it are set by `[data-write-box]` in main.css: one size, one plain placeholder, no ruled lines.
+ */
+export const WRITE_BOX = 'relative cursor-text rounded-2xl border bg-foreground/[0.035] px-5 pt-3 pb-2 transition-colors duration-200 hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]'
+/** A writing box's name, at its top: the Day's caption. */
+export const WRITE_LABEL = 'mb-1 text-sm text-muted-foreground'
+
 export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'
 const ISLAND_COMPACT = 'rounded-lg [&>*]:rounded-none [&>button]:w-full [&>textarea]:border-0 [&>textarea]:bg-transparent [&>textarea]:shadow-none [&>textarea]:focus-visible:ring-0 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0'
 

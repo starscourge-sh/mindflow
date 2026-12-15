@@ -117,6 +117,23 @@ try {
   await h.keyboard.type('bring the forms'); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
   check('…and on keys: J to the task, S, "bring the forms" ↵ is its subtask too', (await madeUnder('bring the forms')) === parent.id, JSON.stringify({ under: await madeUnder('bring the forms') }))
   await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+  // On a subtask, its + writes the new one right under it (the owner, 15 Dec: "no, plus needs to add under that task"):
+  // pointed at "call the bank", its + opens the line under that row, never at the foot of the task's subtasks, and
+  // "ring the school" ↵ lands between it and "bring the forms".
+  const bank = (await s.v('tasks')).find((t) => t.title === 'call the bank' && t.status === 'open')?.id
+  await h.locator(`[data-task-row][data-id="${bank}"] [data-title]`).first().hover(); await h.waitForTimeout(300)
+  await h.locator(`[data-task-row][data-id="${bank}"] [data-add-subtask]`).first().click(); await h.waitForTimeout(700)
+  const under = await h.evaluate(() => {
+    const line = document.activeElement?.closest('[data-write-line]')
+    const rows = [...document.querySelectorAll('[data-task-row], [data-write-line]')]
+    return { caret: !!line, above: line ? rows[rows.indexOf(line) - 1]?.getAttribute('data-id') ?? null : null }
+  })
+  await h.keyboard.type('ring the school'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
+  await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+  const sisters = (await s.v('tasks')).filter((t) => t.stepOf === parent.id && t.status === 'open').sort((a, b) => a.sortOrder - b.sortOrder).map((t) => t.title)
+  check('a subtask\'s + opens the line right under that subtask, and what is typed there ↵ stays there, above the subtasks after it',
+    under.caret && under.above === bank && sisters.indexOf('ring the school') === sisters.indexOf('call the bank') + 1 && sisters.indexOf('bring the forms') > sisters.indexOf('ring the school'),
+    JSON.stringify({ ...under, bank, sisters }))
   // Folded again, as the walk below expects to find it.
   if ((await count.getAttribute('aria-expanded')) === 'true') (await count.click(), await h.waitForTimeout(700))
 

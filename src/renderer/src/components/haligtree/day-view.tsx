@@ -15,7 +15,7 @@ import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { useKept } from '@/lib/nav'
 import { useSameWords } from '@/lib/same-words'
-import { FoldItem, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly } from './ui'
+import { FoldItem, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, Tip, typing, quietly, WRITE_BOX, WRITE_LABEL } from './ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
@@ -158,9 +158,9 @@ export function DayView({ onOpen, start, onScale, onView }: {
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
           // start (the owner, 6 Dec). A click anywhere on it puts the caret in.
           <div data-day-write data-caret-room {...room.room} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
-            className="list-out relative mt-3 min-h-24 cursor-text rounded-2xl border bg-foreground/[0.035] px-5 pt-3 pb-2 transition-colors duration-200 hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05] [--mf-padding:0.25rem_0]">
+            data-write-box className={`list-out mt-3 min-h-24 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
           {room.on && <RoomFirst way={room.way} />}
-          {day === today && <p data-day-caption className="mb-1 text-sm text-muted-foreground">{caption}</p>}
+          {day === today && <p data-day-caption className={WRITE_LABEL}>{caption}</p>}
           {/* The caption above, and the question for the hour that types into the empty page (DayBreath). */}
           <HaligtreeEditor
             key={`${day}-${restored?.day === day ? restored.rev : 0}`}
