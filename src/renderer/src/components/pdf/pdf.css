@@ -2185,7 +2185,10 @@
 .pdf-book-cover {
   position: relative;
   display: block;
-  aspect-ratio: 3 / 4;
+  /* A printed book's shape: at 3 / 4 the covers lost their foot, the author's name and the publisher's town (the owner,
+     15 Dec: "most of these seem cutoff at the bottom ... maybe they should be taller?"). A PDF's page, wider, gives up
+     a little of its side margins instead. */
+  aspect-ratio: 2 / 3;
   margin-bottom: 0.25rem;
   overflow: hidden;
   background-color: #fff;
@@ -2474,7 +2477,7 @@
 .continue-book-cover {
   flex: none;
   width: 2.75rem;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 2px;
   background-color: #fff;

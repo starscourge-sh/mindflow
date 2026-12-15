@@ -253,7 +253,8 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
    little smaller, so each can be pointed at and pressed. One alone stands in the middle. */
 .reading-month-shelf {
   position: relative;
-  aspect-ratio: 25 / 24;
+  /* Tall enough for a cover 72% of its width at a book's 2 / 3, and the lift when pointed at. */
+  aspect-ratio: 25 / 28;
 }
 .reading-month-book {
   position: absolute;
@@ -287,7 +288,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   bottom: 0;
   left: 14%;
   width: 72%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
   border: 1px solid var(--tt-border-color);
   background-color: var(--background);
 }

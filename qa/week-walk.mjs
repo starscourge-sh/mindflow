@@ -594,8 +594,10 @@ try {
     const mine = all.find((one) => one.monday === monday)
     const read = all.find((one) => !one.kept)
     const tipOf = async (at) => {
-      await h.locator(`[data-cal-level] [data-week-number="${at}"]`).first().hover(); await wait(900)
-      const said = await h.evaluate(() => [...document.querySelectorAll('[role="tooltip"], [data-slot="tooltip-content"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).at(-1) ?? '')
+      await h.locator(`[data-cal-level] [data-week-number="${at}"]`).first().hover()
+      const tip = () => h.evaluate(() => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).find((one) => /^Week \d/.test(one)) ?? '')
+      let said = ''
+      for (let i = 0; i < 20 && !(said = await tip()); i++) await wait(200)
       await h.mouse.move(5, 5); await wait(300)
       return said
     }
@@ -607,11 +609,6 @@ try {
     check('Calendar › Month: no sentence runs across a week; the summary waits in its number', across === 0, String(across))
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-month-lines-${look}.png` }))
     await s.look('light')
-    if (read) {
-      await h.locator(`[data-cal-level] [data-week-number="${read.monday}"]`).first().click(); await wait(1500)
-      const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
-      check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
-    }
     await tab('Week'); await wait(1200)
     const head = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.innerText ?? '')
     check('Calendar › Week: the week’s summary on the line under its title', head === summary, head)
@@ -622,6 +619,13 @@ try {
     if (shots) for (const look of ['light', 'dark']) (await s.look(look), await h.screenshot({ path: `${shots}/calendar-week-narrow-${look}.png` }))
     await s.look('light')
     await s.size(1300, 900); await wait(700)
+    // Last, as it moves the calendar to that week: a week's number pressed opens it.
+    await tab('Month'); await wait(1200)
+    if (read) {
+      await h.locator(`[data-cal-level] [data-week-number="${read.monday}"]`).first().click(); await wait(1500)
+      const opened = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.getAttribute('data-week-said') ?? '')
+      check('Calendar › Month: a week’s number pressed opens that week, Hal AI’s read on the line under its title', opened === read.monday, JSON.stringify({ opened, read }))
+    }
   })
 
   // ---- Looking back: the month's page named, read back on the year's.

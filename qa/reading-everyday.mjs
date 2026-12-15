@@ -39,6 +39,16 @@ try {
   const foot = await h.evaluate(() => { const scroll = document.querySelector('[data-reading-page] [data-page-scroll]'); return scroll ? { mask: getComputedStyle(scroll).maskImage, room: !!scroll.closest('[data-float-room]') } : null })
   check('Books, with the Journal in a tab behind, keeps its whole foot: no fade or room for a switch it does not have', !!foot && foot.mask === 'none' && !foot.room, JSON.stringify(foot))
   check('Books opens on its covers, with no Home or Shelf tab', await waitFor(() => count('[data-reading-book]').then((n) => n > 0)) && (await count('[data-chips="reading"]')) === 0 && (await count('[data-reading-hero], [data-shelf-spine]')) === 0)
+  // A cover shows its whole picture, the author and the publisher's town at its foot too (the owner, 15 Dec: "most of
+  // these seem cutoff at the bottom ... maybe they should be taller?"): a book's cover loses at most a sliver to its box.
+  for (let i = 0; i < 20 && (await h.evaluate(() => [...document.querySelectorAll('[data-reading-cover] img')].filter((img) => img.complete && img.naturalWidth).length)) < 3; i++) await wait(250)
+  const covers = await h.evaluate(() => [...document.querySelectorAll('[data-reading-cover] img')].filter((img) => img.naturalWidth && !/\.pdf/i.test(img.closest('[data-reading-cover]')?.getAttribute('data-reading-cover') ?? '')).map((img) => {
+    const box = img.getBoundingClientRect()
+    const lost = 1 - Math.min(1, (box.height / box.width) / (img.naturalHeight / img.naturalWidth))
+    return { book: img.closest('[data-reading-book]')?.textContent?.slice(0, 24) ?? '', lost: Math.round(lost * 100) }
+  }))
+  const cropped = covers.filter((one) => one.lost > 8)
+  check('every book’s cover shows whole, its foot not cut off by its box', covers.length >= 3 && cropped.length === 0, JSON.stringify({ measured: covers.length, cropped }))
   // No reading progress on a cover or under it (the owner, 14 Dec: "dont need reading progress"): no bar, no percent.
   const progress = await h.evaluate(() => ({ bars: document.querySelectorAll('[data-reading-cover] [role="progressbar"], .reading-cover-progress').length, percents: [...document.querySelectorAll('[data-reading-book]')].filter((one) => /\d+%/.test(one.textContent ?? '')).length }))
   check('no cover shows how far it is read, by a bar or a percent', progress.bars === 0 && progress.percents === 0, JSON.stringify(progress))
