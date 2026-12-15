@@ -2678,8 +2678,6 @@ export default function App(): React.JSX.Element {
             { label: SMALL ? 'Small window' : 'Quick capture', items: [
               'sounds',
               'theme',
-              { label: 'Hide buttons', hint: 'They show when you point at them', on: hideButtons, keys: '⌥⌘,', set: (on: boolean) => setHideButtons(on) },
-              { label: 'Vim keys', on: vim, set: setVim },
               { label: 'Word count', hint: 'Under the note', on: counting, set: setCounting },
               // A small window's own two: it grows with the words (off once resized by hand), and it steps aside when
               // clicked past close by, as quick capture does kept open (main's stepAside).
@@ -2687,12 +2685,7 @@ export default function App(): React.JSX.Element {
                 { label: 'Auto-size', hint: 'Grows as you write', on: small.auto, set: (auto: boolean) => setSmallSwitch({ auto }) },
                 { label: 'Steps aside', hint: 'When you click past it, close by', on: small.aside, set: (aside: boolean) => setSmallSwitch({ aside }) },
                 { label: 'Keep on top', hint: 'Over other apps, as quick capture is', on: small.top, set: (top: boolean) => setSmallSwitch({ top }) }
-              ] : SMALL ? [] : [
-                // Settings' "Auto-close quick capture", here too: off, the box stays open and steps aside (main's stepAside).
-                { label: 'Close when you click away', hint: 'Off: it stays open and steps aside', on: appSettings?.boxAutoHide !== false, set: (boxAutoHide: boolean) => void haligtree.setSettings({ boxAutoHide }) }
-              ]),
-              { label: 'Show in screen recordings', on: recordable, set: setRecordable },
-              { label: 'Show private titles', hint: SMALL ? 'Until this window closes' : 'Until quick capture closes', on: reveal, set: setReveal },
+              ] : []),
               // For the technical: the note open, as JSON.
               ...(hasNote ? [{ label: 'Raw data', hint: 'The note as JSON, for the technical', on: source, keys: '⌘E', set: setSource }] : [])
             ] },
