@@ -60,12 +60,7 @@ export const worked = (focus: Focus, now = Date.now()): number =>
 /** Carried by Haligtree when its grabber is pressed (lib/carry.ts), as every floating card is. */
 const DRAG = { '--mf-drag': '1' } as CSSProperties
 
-/** When the screen last glowed: the bubble's beam keeps clear of it, never two lights at once. */
-let glowedAt = 0
-const glowScreen = (...args: Parameters<typeof window.api.glow>): void => {
-  glowedAt = Date.now()
-  window.api.glow(...args)
-}
+const glowScreen = (...args: Parameters<typeof window.api.glow>): void => window.api.glow(...args)
 
 /**
  * A session or timer over: light around the screen's edge and a sound, one
@@ -650,25 +645,10 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     chime('fold')
   }
 
-  // The gleam: now and then a light glides across the pill, so a session left
-  // running is not forgotten. Every 45 seconds, every 15 in the last minute
-  // and past the time; never under the pointer, nor hidden, nor while nobody
-  // is at the computer. Each one is a new key, which plays it once.
+  // The gleam: a light glides once round the pill as a nudge asks whether you are still at it. Each one is a new key,
+  // which plays it once.
   const [gleam, setGleam] = useState(0)
   const done = worked(focus, now)
-  const left = focus.plannedMs ? focus.plannedMs - done : null
-  const gleamOn = !focus.pausedAt && settings?.sessionGleam !== false && !hover && !open
-  const urgent = left !== null && left <= 60_000
-  useEffect(() => {
-    if (!gleamOn) return
-    // Once soon after it settles, so the beam is seen as the session starts, then on its interval.
-    const first = setTimeout(() => !document.hidden && setGleam((n) => (n ? n : 1)), 3000)
-    const every = setInterval(() => {
-      if (document.hidden) return
-      void window.api.idleSeconds().then((idle) => idle < 60 && !document.hidden && Date.now() - glowedAt > 4000 && setGleam((n) => n + 1))
-    }, urgent ? 15_000 : 45_000)
-    return () => (clearTimeout(first), clearInterval(every))
-  }, [gleamOn, urgent])
 
   // This session's log, as it grows. A bare session (no task) has one too: only a timer, a break or rounds do not.
   const timer = !isSession(focus)
@@ -1431,11 +1411,6 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
             </motion.span>
           )}
         </AnimatePresence>
-        {/* At rest, the smoke is a few soft wisps drifting on the compositor:
-            the beam's own loop restyles thirty times a second, too much to
-            run all session, so it takes over only under the pointer, in the
-            first and last moments, and past the time. */}
-        {alive && !paused && !tucked && !onBreak && settings?.sessionSmoke !== false && <Wisps light={light} />}
         <motion.div
           ref={setInner}
           className="absolute top-0 left-1/2 w-[322px] -translate-x-1/2"
@@ -1518,7 +1493,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           back to only the first moments, hover and the last minute), a step
           stronger once past the time, and full under the pointer, easing
           between them. It is the beam's own breathing. */}
-      {!tucked && <BorderBeam size="pulse-inner" colorVariant="mono" strength={over && !hover ? 0.3 : 0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined} duration={3.4} theme={surface} borderRadius={22} active={alive && !paused && stage === 'rest' && (hover || done < 8000 || last || (over && settings?.sessionSmoke !== false))} className="pointer-events-none absolute inset-0">
+      {!tucked && <BorderBeam size="pulse-inner" colorVariant="mono" strength={over && !hover ? 0.3 : 0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined} duration={3.4} theme={surface} borderRadius={22} active={alive && !paused && stage === 'rest' && (hover || done < 8000 || last)} className="pointer-events-none absolute inset-0">
         <div className="h-full w-full rounded-[22px]" />
       </BorderBeam>}
       </motion.div>
@@ -1853,31 +1828,6 @@ function Abandoned({ id, onDone }: { id: string; onDone: () => void }): React.JS
     <span data-abandoned role="status" {...wait} className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
       <span className="min-w-0 flex-1 truncate font-medium">Session abandoned<span className="font-normal text-muted-foreground">, not counted</span></span>
       <button type="button" onClick={undo} className={`${WORD_BUTTON} text-foreground`}>Undo</button>
-    </span>
-  )
-}
-
-/**
- * The idle smoke: three soft blots of light, already blurred by their own
- * gradients, drifting and breathing on transform and opacity alone, so the
- * compositor runs them with no work on the page. Faint, on purpose.
- */
-const WISPS = `@keyframes mf-wisp-a { 0%, 100% { transform: translate(-10%, 10%) scale(1); opacity: .5 } 50% { transform: translate(35%, -12%) scale(1.25); opacity: 1 } }
-@keyframes mf-wisp-b { 0%, 100% { transform: translate(20%, -8%) scale(1.15); opacity: .9 } 50% { transform: translate(-25%, 12%) scale(.9); opacity: .4 } }
-@keyframes mf-wisp-c { 0%, 100% { transform: translate(0, 6%) scale(.9); opacity: .4 } 50% { transform: translate(-30%, -10%) scale(1.2); opacity: .9 } }`
-export function Wisps({ light }: { light: boolean }): React.JSX.Element {
-  const ink = light ? 'rgb(60 60 60 / 0.07)' : 'rgb(255 255 255 / 0.07)'
-  const blot = (left: string, width: string, name: string, seconds: number): CSSProperties => ({
-    left, width, top: '-30%', height: '160%', background: `radial-gradient(closest-side, ${ink}, transparent)`,
-    animation: `${name} ${seconds}s ease-in-out infinite`, willChange: 'transform, opacity'
-  })
-  return (
-    // Along the pill's own band, its top 44px, so the island's open card is not smoked all over.
-    <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[44px] overflow-hidden rounded-[22px]">
-      <style>{WISPS}</style>
-      <span className="absolute" style={blot('2%', '38%', 'mf-wisp-a', 9)} />
-      <span className="absolute" style={blot('35%', '34%', 'mf-wisp-b', 11)} />
-      <span className="absolute" style={blot('62%', '36%', 'mf-wisp-c', 13)} />
     </span>
   )
 }

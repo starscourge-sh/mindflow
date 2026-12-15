@@ -6,15 +6,14 @@ import { Orb } from './orb'
 import { PlaceIcon, SECTIONS } from './places'
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { BorderBeam } from 'border-beam'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
 import { chime, step, thockSample } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
-import { useAlive, useSurface } from '@/lib/use-alive'
+import { useAlive } from '@/lib/use-alive'
 import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
 import { DotMatrix } from './dot-matrix'
-import { Gleam, Ring, SHADOW, SMOKE_EASE, SOLID, Wisps } from './focus-pill'
+import { Ring, SHADOW, SOLID } from './focus-pill'
 import { useFollowLabel, useTilt } from './tilt'
 import { drawingFor } from './grain'
 import { Struck, Ring as Circled } from './marks'
@@ -255,35 +254,20 @@ export const barChoices = [
 
 /**
  * The session bubble in small, from its own parts: the ring, the dinosaur in
- * either of its ways, the clock or the count in, and, when asked, its gleam
- * (shown every few seconds here, every 45 or so for real) and its smoke
- * (stronger under the pointer, as it is).
+ * either of its ways, the clock or the count in.
  */
-export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
+export function MiniBubble({ kind = 'circle', count = null, time = '18:24', goal = 'Write the essay', className = '' }: {
   kind?: 'circle' | 'runner' | 'progress' | 'saber'
-  gleam?: boolean
-  smoke?: boolean
   count?: number | null
   time?: string
   goal?: string
   className?: string
 }): React.JSX.Element {
-  const light = useSurface() === 'light'
   const moving = useAlive()
-  const [shine, setShine] = useState(0)
-  const [over, setOver] = useState(false)
-  useEffect(() => {
-    if (!gleam) return
-    setShine(1)
-    const every = setInterval(() => setShine((n) => n + 1), 3600)
-    return () => clearInterval(every)
-  }, [gleam])
   return (
-    <span data-mini-bubble={kind} onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}
+    <span data-mini-bubble={kind}
       className={`relative isolate flex h-[34px] min-w-0 items-center gap-2 overflow-hidden rounded-[22px] border pr-3 pl-1.5 font-[system-ui,-apple-system,sans-serif] text-[0.7059rem] text-foreground ${SHADOW} ${className}`}
       style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}>
-      {smoke && moving && <Wisps light={light} />}
-      {gleam && shine > 0 && <Gleam key={shine} light={light} />}
       <Ring share={count !== null ? 0 : kind === 'circle' ? 0.62 : 0.62} over={false} paused={false} />
       <span className="min-w-0 flex-1 truncate font-medium">{goal}</span>
       {kind === 'saber' && count === null && (
@@ -298,12 +282,6 @@ export function MiniBubble({ kind = 'circle', gleam = false, smoke = false, coun
       <span className="flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap">
         {count !== null ? <><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(count)} className="h-[12px]" /></> : <DotMatrix text={time} className="h-[12px]" />}
       </span>
-      {smoke && (
-        <BorderBeam size="pulse-inner" colorVariant="mono" strength={0.4} css={SMOKE_EASE} brightness={light ? 0.5 : undefined} style={light ? ({ '--beam-stroke-opacity': 9, '--beam-inner-opacity': 0.75 } as CSSProperties) : undefined}
-          duration={3.4} theme={light ? 'light' : 'dark'} borderRadius={22} active={moving && over} className="pointer-events-none absolute inset-0">
-          <div className="h-full w-full rounded-[22px]" />
-        </BorderBeam>
-      )}
     </span>
   )
 }

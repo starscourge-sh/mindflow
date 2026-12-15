@@ -1193,14 +1193,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               }} />
             </Setting>
           )}
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Gleam on the bubble" note="Now and then a light glides across the bubble, so you don't forget it." more="About every 45 seconds, faster near the end. With “Motion” off, a soft glow instead." keywords="gleam on the session bubble gleam shine reflection sweep glint focus session bubble pill timer attention remind">
-            <MiniBubble gleam={settings.sessionGleam !== false} goal="Essay" className="w-44" />
-            <Switch checked={settings.sessionGleam !== false} onCheckedChange={(sessionGleam) => set({ sessionGleam })} />
-          </Setting>
-          <Setting off={settings.focusShows === 'note' && <BubbleOff set={set} />} title="Smoke in the bubble" note="A faint smoke drifts inside the bubble all session; point at this one." more="Stronger under the pointer. Off, only at the start and the end." keywords="smoke on the session bubble smoke glow breathe beam focus session bubble pill timer attention remind">
-            <MiniBubble smoke={settings.sessionSmoke !== false} goal="Essay" className="w-44" />
-            <Switch checked={settings.sessionSmoke !== false} onCheckedChange={(sessionSmoke) => set({ sessionSmoke })} />
-          </Setting>
           </>}
           <Setting
             off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />}
