@@ -157,7 +157,7 @@ import { APP_NAME } from '../../main/name'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
-import { collectingNow, collectLine, startCollect, stopCollect, useCollecting } from '@/lib/collect'
+import { collectingNow, collectLine } from '@/lib/collect'
 import { clearRoom } from '@/lib/clear-room'
 import { Apart } from '@/lib/apart'
 

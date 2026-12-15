@@ -808,26 +808,6 @@ export function TypingSample({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-// A desktop picture for the sticky samples: bright, so what each material does to it shows.
-const WALL = 'linear-gradient(135deg, #5b7fd4 0%, #b77fc0 45%, #f2a65e 100%)'
-const NOTE_LINES = (ink: string): React.JSX.Element => (
-  <span className="flex flex-col gap-[0.1765rem] p-1.5">
-    <span className="block h-[2px] w-[80%] rounded-full" style={{ background: ink }} />
-    <span className="block h-[2px] w-[60%] rounded-full" style={{ background: ink }} />
-    <span className="block h-[2px] w-[70%] rounded-full" style={{ background: ink }} />
-  </span>
-)
-/** Your own desktop picture (main/frost.ts), read once for the material previews; the made-up one until it comes, or when it can't be read. */
-let wallpaper: Promise<string | null> | null = null
-function useWallpaper(): string {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    void (wallpaper ??= window.api?.wallpaper?.() ?? Promise.resolve(null)).then((one) => live && setUrl(one), () => undefined)
-    return () => void (live = false)
-  }, [])
-  return url ? `center / cover no-repeat url("${url}")` : WALL
-}
 
 
 // --- Where things go ------------------------------------------------------------
