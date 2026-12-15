@@ -480,20 +480,14 @@ const CLICKS = {
   rub: { duration: 0.11, frequency: 1300, q: 0.7, volume: 0.09, decay: 1600, ease: [0.42, 0, 0.58, 1] as const }
 }
 /**
- * sensory-ui's nine packs, from its published table: the waveform under each
+ * Three packs (two from sensory-ui's published table): the waveform under each
  * sound, and how each pack bends the pitch, the resonance, the length and the
- * level. Every cue plays through whichever pack is chosen in Settings.
+ * level. Every cue plays through whichever pack is chosen in Settings; a pack
+ * saved before the other seven went plays as Soft.
  */
 export const PACKS = {
   soft: { label: 'Soft', feel: 'Warm and rounded, felt mallets on soft pads', osc: 'sine', pitch: 0.8, q: 1, decay: 1.5, gain: 0.7 },
-  aero: { label: 'Aero', feel: 'Airy and breathy, wind through chimes', osc: 'sine', pitch: 1, q: 2, decay: 1, gain: 0.9 },
-  organic: { label: 'Organic', feel: 'Natural and wooden, marimba and wood blocks', osc: 'triangle', pitch: 0.9, q: 3, decay: 1.3, gain: 0.85 },
   glass: { label: 'Glass', feel: 'Crystalline and bright, struck glass or bells', osc: 'sine', pitch: 1.8, q: 10, decay: 1.2, gain: 0.75 },
-  minimal: { label: 'Minimal', feel: 'Clean and sparse, pure tones only', osc: 'sine', pitch: 1, q: 1, decay: 0.8, gain: 0.4 },
-  crisp: { label: 'Crisp', feel: 'Sharp and defined, good headphones', osc: 'triangle', pitch: 1.1, q: 4, decay: 0.6, gain: 1 },
-  retro: { label: 'Retro', feel: 'Analog synth, vintage and warm', osc: 'square', pitch: 0.85, q: 2, decay: 1.1, gain: 0.8 },
-  arcade: { label: 'Arcade', feel: '8-bit chiptune, square waves, punchy', osc: 'square', pitch: 1.5, q: 8, decay: 0.5, gain: 1 },
-  industrial: { label: 'Industrial', feel: 'Metallic and mechanical', osc: 'sawtooth', pitch: 0.7, q: 12, decay: 0.6, gain: 1.2 },
   // The one pack the player itself plays differently (FULL, below): every other pack is the same quick tap in another wave.
   calm: { label: 'Calm', feel: 'Rounded and quiet, clean the way a Mac’s own sounds are', osc: 'sine', pitch: 1, q: 1, decay: 1, gain: 0.75 }
 } as const
@@ -533,7 +527,7 @@ let pack: PackName = 'soft'
 
 /** The Sound pack setting. */
 export const setPack = (name: string): void => {
-  if (name in PACKS) pack = name as PackName
+  pack = name in PACKS ? (name as PackName) : 'soft'
 }
 
 /** Play with another pack for a moment: how Settings previews one. */

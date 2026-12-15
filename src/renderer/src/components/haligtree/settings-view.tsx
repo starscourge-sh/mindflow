@@ -1205,9 +1205,9 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting
             off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />}
             title="Sound pack"
-            note="Ten characters for the same sounds; point at one to hear it." more="Click to make it yours; the pieces on the right play the one you have."
+            note="Three characters for the same sounds; point at one to hear it." more="Click to make it yours; the pieces on the right play the one you have."
             keywords={Object.values(PACKS).map((one) => `${one.label} ${one.feel}`).join(' ')}
-            below={<div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}><SoundPacks chosen={settings.soundPack as PackName} /></div>}
+            below={<div inert={!settings.sounds} className={settings.sounds ? '' : 'opacity-50'}><SoundPacks chosen={(settings.soundPack in PACKS ? settings.soundPack : 'soft') as PackName} /></div>}
           />
         </Group>
 
