@@ -12,6 +12,7 @@ import { PowersLine } from './powers-view'
  * kept are gone: ⌘K's Recent and the pages themselves hold them.
  */
 export function DayMoments({ onOpen, onView }: { onOpen?: (type: string, id: string) => void; onView?: (id: string, focus?: string) => void }): React.JSX.Element {
+  const settings = useLive(haligtree.settings, null as Settings | null)
   const open = onOpen ?? ((): void => undefined)
   const view = onView ?? ((): void => undefined)
   return (
