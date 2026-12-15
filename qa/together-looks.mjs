@@ -13,8 +13,8 @@
 //     Text font and Heading font (Settings), Text size and Text and controls size (Settings' sliders, by keys),
 //     light and dark (Settings' theme tiles).
 //   The note's “…” › Look (note-extras.tsx, page-looks.tsx `pageLookLines`, scrapbook.tsx):
-//     Margin, Pictures' palette (Sepia), Scrapbook look, Links and mentions in a band
-//     or on full paper, Contents always open or when pointed at, Reading time left, Show details, Quiet room.
+//     Margin, Pictures' palette (Sepia), Scrapbook look,
+//     Contents always open or when pointed at, Reading time left, Show details, Quiet room.
 //   Dictionary entry: only on a word, so a sandbox word is opened with everything above still on.
 //   Window: a narrow one (720) and a wide one (2000).
 // Not here, with why: spellcheck, dates lit, math as you type, highlights and tag look change words' colour or a
@@ -211,7 +211,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     check('dim all but the current line: the other words fade back, the picture stays whole', faded.dimming && faded.picture === '1' && Number(faded.words) < 1, JSON.stringify(faded))
     await lookMenu('Contents when pointed at'); await look('contents when pointed at')
     await lookMenu('Reading time left'); await look('reading time left off')
-    await lookMenu('Links and mentions on full paper'); await look('links on full paper')
     await lookMenu('Margin'); await look('margin')
     // The empty margin says, in few words, what a click there does, beside the first line and inside the margin's
     // column (margin-notes.ts marginCue, told by the page's look, not a watch on the whole window).
@@ -366,7 +365,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Text font', font('System')); await look('system text')
     await command('Turn typewriter scrolling off'); await look('typewriter off')
     await setting('Dim all but the current line', flipSwitch(false)); await look('dim off')
-    await lookMenu('Links and mentions in a band'); await look('links in a band')
     await lookMenu('Reading time left'); await look('reading time left on')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
     await h.locator('[data-page-width-pick="narrow"]').click(); await wait(600); await closeMenus(); await look('this note narrow')

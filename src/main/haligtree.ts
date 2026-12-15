@@ -444,8 +444,6 @@ const DEFAULTS = {
   paperRule: false as boolean,
   // Pictures in notes printed as if on film: the paper's dots or squares show faintly through them.
   filmPictures: false as boolean,
-  // A note's foot band (links, mentions, works cited): a strip under one rule, or running on to the foot of the page.
-  noteFoot: 'strip' as 'strip' | 'full',
   // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin

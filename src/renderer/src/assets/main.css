@@ -1608,39 +1608,14 @@ html[data-width='full'] .note-pane {
   display: flex;
   flex-direction: column;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
+:is([data-editor-after], [data-editor-after] > div):has(> [data-note-foot] > :not(:empty))::after {
   content: '';
   flex: 1 0 3.5rem;
   order: 1;
 }
-html:not([data-foot-look='full']) :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
+:is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
   order: 2;
   margin-top: 0;
-}
-/* "Footer to the bottom" (the note's ⋯ menu, setting noteFoot): the same paper, coming in by degrees with no rule and
-   running on to the foot of the page, under the room kept for the thought bar: the band grows to fill the room. */
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty)) {
-  position: relative;
-  isolation: isolate;
-  margin-top: 2.5rem;
-  padding-top: 0.75rem;
-  border-top: 0;
-  background: none;
-}
-html[data-foot-look='full'] :is([data-editor-after], [data-editor-after] > div) > [data-note-foot]:has(> :not(:empty)) {
-  flex: 1 0 auto;
-}
-html[data-foot-look='full'] [data-note-foot]:has(> :not(:empty))::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 calc(-1 * (var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-new-room, 0px))));
-  z-index: -1;
-  pointer-events: none;
-  background-color: color-mix(in oklab, var(--foreground) 2.5%, transparent);
-  background-image: var(--reader-desk-grain);
-  background-size: 160px;
-  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
 }
 /* Inside the band the parts keep none of the room they keep standing alone (Related's 4rem under it and 1.5rem over
    it): the band was some 190px tall round one "1 unlinked mention" line (13 Dec frames). The band's own padding is

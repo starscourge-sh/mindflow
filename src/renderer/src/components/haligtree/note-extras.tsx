@@ -807,11 +807,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <>
       {/* A note that keeps its own width has it in the row at the top of this menu, not here. */}
       {!ownTable && <PageWidthMenu width={width} />}
-      {/* The foot of every note: the strip as it was, or paper running on to the page's foot (⌘K has both lines too). */}
-      <DropdownMenuRadioGroup value={settings?.noteFoot ?? 'strip'} onValueChange={(next) => (chime(next === 'full' ? 'slide' : 'fold'), void haligtree.setSettings({ noteFoot: next as 'strip' | 'full' }))}>
-        <DropdownMenuRadioItem value="strip" data-menu-line="Links and mentions in a band" onSelect={(event) => event.preventDefault()}>Links and mentions in a band</DropdownMenuRadioItem>
-        <DropdownMenuRadioItem value="full" data-menu-line="Links and mentions on full paper" onSelect={(event) => event.preventDefault()}>Links and mentions on full paper</DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
       {(settings?.tocStyle ?? 'rail') === 'rail' && (

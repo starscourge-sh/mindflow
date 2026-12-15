@@ -98,5 +98,5 @@ test('every <MenuGlyph label="…" /> has a drawing', () => {
 // ⌘K's Actions whose names are built from what they act on, so read by no scan above (the owner, 27 and 29 Nov: a bare
 // place where "Go again: Chip at the wall for ten minutes", "What's new" and "Footer to the bottom" had no drawing).
 test('⌘K actions named from what they act on have a drawing', () => {
-  for (const label of ['Go again: Chip at the wall for ten minutes, 10 min', 'What’s new', 'Links and mentions on full paper', 'Define ephemeral', 'I have 30 minutes', 'What can Haligtree do?', 'What Haligtree means by a gem', 'Keep “sonder” as a note', 'Mark 3 done', 'Take 2 out of the queue']) assert.ok(menuRule(label), label)
+  for (const label of ['Go again: Chip at the wall for ten minutes, 10 min', 'What’s new', 'Define ephemeral', 'I have 30 minutes', 'What can Haligtree do?', 'What Haligtree means by a gem', 'Keep “sonder” as a note', 'Mark 3 done', 'Take 2 out of the queue']) assert.ok(menuRule(label), label)
 })

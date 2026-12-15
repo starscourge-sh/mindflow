@@ -1107,7 +1107,6 @@ export function useAppearance(): void {
     document.documentElement.dataset.paper = settings.paper ?? 'plain'
     document.documentElement.toggleAttribute('data-paper-rule', !!settings.paperRule)
     document.documentElement.toggleAttribute('data-film-pictures', !!settings.filmPictures)
-    document.documentElement.dataset.footLook = settings.noteFoot ?? 'strip'
     document.documentElement.dataset.hand = settings.handFont ?? 'caveat'
     document.documentElement.dataset.pictureSize = settings.pictureSize ?? 'full'
     document.documentElement.dataset.propsPlace = settings.propsPlace ?? 'above'
