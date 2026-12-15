@@ -97,7 +97,6 @@ import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
 import { FocusScenery } from './components/haligtree/scenery'
 import { TooltipProvider } from './components/ui/tooltip'
-import { SidePeek } from './components/haligtree/page-peeks'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
@@ -1744,8 +1743,6 @@ export function Home(): React.JSX.Element {
       </button>
     </Tip>
   )
-  // Page previews on pointing (peek.tsx), switched off in Settings.
-  useEffect(() => void document.documentElement.toggleAttribute('data-no-previews', settings?.pagePreviews === false), [settings?.pagePreviews])
   // Kept on screen while it slides back, then gone.
   const [peekMounted, setPeekMounted] = useState(false)
   const [peekIn, setPeekIn] = useState(false)
@@ -3110,9 +3107,7 @@ export function Home(): React.JSX.Element {
               {/* A row that has just joined the sidebar rises in, once. */}
               <motion.div className="flex flex-col" initial={risen.has(section.id) ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.42, ease: [0.42, 0, 0.58, 1] as const }} onAnimationComplete={() => risen.delete(section.id)}>
-              {/* Its preview: a picture of the page, a line on what it is for, and its keys. */}
               <div className="group/fold relative flex flex-col">
-              <SidePeek id={section.id} keys={`G ${section.key.toUpperCase()}`}>
               <button
                 type="button"
                 data-home={homeOf(section.id)}
@@ -3149,7 +3144,6 @@ export function Home(): React.JSX.Element {
                   </Tip>
                 ) : null}
               </button>
-              </SidePeek>
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a +: a page
                   in Writing, a folder in Gems (gems come from notes, never blank). */}
               {list && !narrow && (list === 'article' || settings?.sidebarFolders?.[list] !== false) && (
@@ -3244,12 +3238,10 @@ export function Home(): React.JSX.Element {
               {sideTags.length > 0 && <ChevronRight className={`size-3 transition-transform duration-80 ${tagsOpen ? 'rotate-90' : ''}`} />}
             </button>
             <span aria-hidden className="invisible">Tags</span>
-            <SidePeek id="tags" keys="G #">
               <button type="button" aria-label="Open the Tags page" data-tags-page onClick={() => setView({ id: 'tags' })}
                 className="relative ml-auto flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-[color,background-color,opacity] duration-80 group-hover/head:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
                 <ArrowRight className="size-3" />
               </button>
-            </SidePeek>
           </div>
           </RowMenu>
         )}

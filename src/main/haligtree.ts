@@ -743,8 +743,6 @@ const DEFAULTS = {
   sidebarGroupsOff: [] as string[],
   // The sidebar's sections under the places, top to bottom, as dragged by their headings.
   sideSections: ['library', 'look', 'pinned', 'recent', 'tags'] as string[],
-  // Pointing at a sidebar row, or a row of the Haligtree menu, shows a card of what that page is.
-  pagePreviews: true,
   // The box's tabs, Recent among them: a note filed away as it was kept is found there (the owner, 7 Dec).
   boxTabs: ['inbox', 'today', 'review', 'kept', 'recent'] as string[],
   // The sidebar's places, the box's tabs and the pins (type:id) in your own order; empty is the usual one.

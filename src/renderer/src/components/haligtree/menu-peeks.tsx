@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Sparkles, Undo2, Upload } from 'lucide-react'
-import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, previewsOff, tinted } from './peek'
+import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, tinted } from './peek'
 import { APP_NAME } from '../../../../main/name'
 import { Win, Words } from './settings-show'
 
 /**
  * The Haligtree menu's previews, at the foot of the sidebar: pointed at or
- * arrowed to, a row shows a card beside the menu saying what it does, the
- * same card as a sidebar entry's (page-peeks.tsx). A row says which card is
- * its own with `data-peek`.
+ * arrowed to, a row shows a card beside the menu saying what it does (peek.tsx).
+ * A row says which card is its own with `data-peek`.
  */
 
 export type MenuPeekEntry = { text: string; /** Left out for a card of words alone. */ art?: () => ReactNode; keys?: string; /** A quiet last line under the words (peek.tsx). */ foot?: ReactNode; /** Drawn to fit, so not faded at its foot. */ whole?: boolean; /** As tall as its picture: a few lines of words leave no empty box. */ fit?: boolean }
@@ -223,7 +222,7 @@ export function MenuPeek({ entries = PEEKS }: { /** Another menu's own cards (th
     return () => clearTimeout(timer)
   }, [id, ready])
   useEffect(() => void (ready && id && (seen.current = true)))
-  const peek = ready && id && !carrying() && !previewsOff() ? entries[id] : undefined
+  const peek = ready && id && !carrying() ? entries[id] : undefined
   return (<>
     <span ref={probe} hidden />
     {peek && (
