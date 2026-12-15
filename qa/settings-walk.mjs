@@ -321,6 +321,8 @@ try {
   check('…off, and the week has one column of hours', !(await shown('[data-cal-zone-name]')))
 
   // ── Sound ──
+  // Back to Settings first: the Focus steps that came between ended there, and went with Focus mode's cut.
+  await openSettings()
   await section('Sound')
   await switchOf('Sounds').click(); await wait(600)
   const needs = await row('Volume').textContent()
