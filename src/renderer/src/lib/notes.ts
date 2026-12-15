@@ -234,12 +234,12 @@ export function useAnyNoteOpen(): boolean {
 // --- the actions, each with its sound and its way back
 
 /** Ask for a kind, in the small list the Kind picker has. Null if let go. */
-const pickKind = (current: string): Promise<string | null> =>
-  new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:pick-kind', { detail: { current, answer } })))
+const pickKind = (current: string, id: string): Promise<string | null> =>
+  new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:pick-kind', { detail: { current, id, answer } })))
 
 /** A new kind for a note: every property it has stays, and the new kind's own are offered. Undoable. */
 export async function changeKind(table: NoteTable, id: string, from: string, to?: string): Promise<void> {
-  const kind = to ?? (await pickKind(from))
+  const kind = to ?? (await pickKind(from, id))
   if (!kind || kind === from) return
   const was = await call<{ kind: string; fields: string | null } | null>('notes:kind', table, id, kind)
   if (!was) return refuse('That note no longer exists, so its kind was not changed')

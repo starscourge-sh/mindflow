@@ -134,6 +134,51 @@ try {
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
     check('All cards: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
+    // The cards as cards (F, then 2: “Cards”) in a narrow window, where each card is at its smallest: every card's words
+    // end on a whole line (with an ellipsis when they go on), never a line cut through by the picture or the card's foot,
+    // and a word breaks only once the type is a step smaller and it still does not fit (the owner, 15 Dec: a question
+    // cut mid line, and “skeuomorphis / m”").
+    await size(700, 860); await wait(500)
+    const viewAs = async (name) => { await h.keyboard.press('f'); await wait(500); await h.getByRole('button', { name, exact: true }).first().click().catch(() => {}); await wait(300); await h.keyboard.press('Escape'); await wait(1000) }
+    await viewAs('Cards')
+    const faces = await h.evaluate(() => {
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const cut = []
+      const broken = []
+      let measured = 0
+      for (const face of document.querySelectorAll('[data-card-browser][data-density="grid"] [data-card-face]')) {
+        const edge = face.getBoundingClientRect()
+        if (!edge.width || edge.bottom < 0 || edge.top > innerHeight) continue
+        for (const text of face.querySelectorAll('*')) {
+          const style = getComputedStyle(text)
+          if (style.webkitLineClamp === 'none' || !text.textContent.trim()) continue
+          measured++
+          const box = text.getBoundingClientRect()
+          const line = parseFloat(style.lineHeight)
+          const lines = box.height / line
+          // What comes after the words on the face (the picture, the foot) starts below their last line.
+          const next = text.closest('[data-card-face] > *')?.nextElementSibling?.getBoundingClientRect()
+          if (Math.abs(lines - Math.round(lines)) > 0.1 || (next && box.bottom > next.top + 1) || box.bottom > edge.bottom) cut.push({ words: text.textContent.slice(0, 40), lines: +lines.toFixed(2), wide: Math.round(edge.width) })
+          // A word over two lines, while its type is still above a step down from the card's title size.
+          if (text.closest('[data-poster-question]') && parseFloat(style.fontSize) > 0.875 * root + 0.5) {
+            const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
+            for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+              for (const word of node.textContent.matchAll(/\S+/g)) {
+                const range = document.createRange()
+                range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length)
+                const tops = new Set([...range.getClientRects()].filter((one) => one.width && one.bottom <= box.bottom).map((one) => Math.round(one.top)))
+                if (tops.size > 1) broken.push(word[0])
+              }
+            }
+          }
+        }
+      }
+      return { measured, cut: cut.slice(0, 4), broken: broken.slice(0, 4) }
+    })
+    check(`All cards as cards, narrow: every card's words end on a whole line, and no word breaks while the type can still step down (${faces.measured} measured)`, faces.measured >= 4 && !faces.cut.length && !faces.broken.length, JSON.stringify(faces))
+    await shot('review-cards-narrow')
+    await viewAs('List')
+    await size(1300, 860); await wait(500)
     // How remembering goes is on the Stats page, every chart of it: Review has no "Stats" tab of its own (cut list #71).
     check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
     await go('stats'); await wait(1500)

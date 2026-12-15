@@ -260,7 +260,10 @@ const read = () => h.evaluate(() => {
   const heading = stage?.querySelector('h2')?.getBoundingClientRect()
   if (passage && heading && box) band = (passage.top - heading.bottom) / box.height
   const backdrop = document.querySelector('[data-wrap-backdrop-name]')?.textContent ?? ''
-  return { tagOver, backdrop, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
+  // A ruled line's words, once written in, are clipped past their own box, never at it: at it, a hand's last letter lost its
+  // stem ("found" read "founa", the owner, 15 Dec).
+  const clipped = [...document.querySelectorAll('[data-wrap-ruled] li > span.inline-block')].map((one) => getComputedStyle(one).clipPath).filter((one) => /^inset\(0(px|%)? 0(px|%)? 0(px|%)? 0(px|%)?\)$/.test(one)).length
+  return { tagOver, backdrop, clipped, again, creditCut, faint, band, paintings, tiny, aiCounts, seenShort, split, fit, reach, twice, cut, sums, unevenInk, nothing, lastYear: /This time last year/i.test(text), text: text.slice(0, 4000) }
 })
 
 // Every turn of the walk, watched on every painted frame (the 13 Dec audit): the text layers on the page (each page
@@ -414,7 +417,7 @@ try {
     check(`${period}: paused by P, the foot says "Paused" with its key, never "Held"`, !/\bHeld\b/.test(footSays) && /Paused/.test(footSays), JSON.stringify(footSays.replace(/\s+/g, ' ').slice(0, 120)))
     await watchTurns()
     const seen = []
-    const tagOn = [], cutLights = [], saidAgain = [], creditCut = [], faint = [], bands = []
+    const tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = [], bands = []
     const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], split = []
     const painted = {}
     let letter = ''
@@ -459,7 +462,9 @@ try {
       if (page.fit < 0.7) small.push(`${kind} ${page.fit.toFixed(2)}`)
       if (page.tagOver > 0.5) tagOn.push(`${kind} ${page.tagOver.toFixed(1)}px`)
       // The backgrounds the owner cut are drawn on no page (15 Dec: "irridascence and ferrofluid backgrounds can be deleted").
-      if (/Iridescence|Ferrofluid/.test(page.backdrop)) cutLights.push(`${kind}: ${page.backdrop}`)
+      // One animated background for every digest, Silk, its colour changing by chapter (the owner, 15 Dec).
+      if (page.clipped) clippedWords.push(`${kind}: ${page.clipped}`)
+      if (page.backdrop && !/Silk$/.test(page.backdrop.trim())) cutLights.push(`${kind}: ${page.backdrop}`)
       saidAgain.push(...page.again.map((one) => `${kind}: ${one}`))
       creditCut.push(...page.creditCut.map((one) => `${kind}: ${one}`))
       faint.push(...page.faint.slice(0, 3).map((one) => `${kind}: ${one}`))
@@ -510,7 +515,8 @@ try {
     if (hours) hoursRead(period, hours)
     const said = `${period} (${LOOK}, ${WIDTH}px)`
     check(`${said}: the background's name sits above the page, never on its corner`, !tagOn.length, JSON.stringify(tagOn.slice(0, 4)))
-    check(`${said}: no page is lit by a background the owner cut (Iridescence, Ferrofluid)`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
+    check(`${said}: no handwritten word is clipped at its own box (a last letter's stem cut off)`, !clippedWords.length, JSON.stringify(clippedWords.slice(0, 4)))
+    check(`${said}: every page is lit by the one background, Silk (the owner, 15 Dec: "a single animated background for digests")`, !cutLights.length, JSON.stringify(cutLights.slice(0, 4)))
     check(`${said}: no page names its section twice, in its running head and again under it`, !saidAgain.length, JSON.stringify(saidAgain.slice(0, 4)))
     check(`${said}: every painting's credit shows whole, painter and year`, !creditCut.length, JSON.stringify(creditCut.slice(0, 4)))
     check(`${said}: no words on the paper fainter than 3 to 1 in this look`, !faint.length, JSON.stringify(faint.slice(0, 8)))

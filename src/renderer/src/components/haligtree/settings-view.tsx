@@ -261,7 +261,17 @@ export function Setting({ title, aka, children, note, more, below, beside, keywo
   return (
     // Found by its own name, not only by a word in its lines: such a setting's group is listed first (main.css
     // [data-listing]), so "line num" gives Line numbers before Handwriting, whose words say "lines" (13 Dec frames).
-    <div data-setting data-setting-title={title} data-setting-anchor={anchor} data-title-hit={(!all && !!query.trim() && title.toLowerCase().includes(query.trim().toLowerCase())) || undefined} className={`py-3 pr-4 ${under ? 'pl-9' : 'pl-4'}`}>
+    // A choice that belongs to the row above hangs off it on a tree line, as every nested thing in the app does, with no
+    // divider between them (the owner, 15 Dec, of “Jump by line numbers” set in under “Vim keys”: "is this a tree not
+    // following our tree standard"). Two or more in a row share one line down to the last.
+    <div data-setting data-setting-title={title} data-setting-anchor={anchor} data-title-hit={(!all && !!query.trim() && title.toLowerCase().includes(query.trim().toLowerCase())) || undefined} data-setting-under={under || undefined}
+      className={`relative py-3 pr-4 ${under ? 'pl-9' : 'pl-4'} [&:has(+[data-setting-under])]:border-b-0`}>
+      {under && (
+        <>
+          <span aria-hidden data-tree-line className="pointer-events-none absolute -top-1 left-[1.375rem] h-[1.625rem] w-2.5 rounded-bl-[6px] border-b border-l border-foreground/20" />
+          <span aria-hidden className="pointer-events-none absolute -top-1 bottom-0 left-[1.375rem] hidden border-l border-foreground/20 [[data-setting-under]:has(+[data-setting-under])>&]:block" />
+        </>
+      )}
       <div className={`flex flex-wrap justify-between gap-x-6 ${beside ? 'items-start gap-y-4' : 'items-center gap-y-2'}`}>
         <div className="min-w-0 flex-[1_1_13rem]">
           <div className="text-body font-medium text-foreground"><Marked text={title} query={shown} />{aka && <span className="ml-1.5 font-normal text-muted-foreground">(<Term>{aka}</Term>)</span>}
@@ -794,7 +804,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           )}
           <Setting title="Paper" note="What your pages are written on, as a notebook's: plain, dots or a grid." more="Notes, the Journal, the week's notes and the quiet room." keywords="paper dots dotted grid squared graph notebook page background lines"
             below={<Choices label="Paper" options={paperChoices} on={(id) => id === (settings.paper ?? 'plain')} pick={(paper) => set({ paper: paper as Settings['paper'] })} />} />
-          <Setting title="Pictures in notes" note="How wide a picture shows in a note; a picture's own menu (S, M, L) sizes that one alone." keywords="picture pictures image images photo size small medium full width smaller"
+          <Setting title="Pictures in notes" note="The size every picture starts at, new ones included, until you size it yourself. A picture's own menu (S, M, L) still sizes that one alone." keywords="picture pictures image images photo size small medium full width smaller"
             below={<Choices label="Pictures in notes" options={pictureSizeChoices} on={(id) => id === (settings.pictureSize ?? 'full')} pick={(pictureSize) => set({ pictureSize: pictureSize as Settings['pictureSize'] })} />} />
           <Setting title="“New” button" note="“New” floats at the window's bottom right, beside “Top”; off, ⌘N and ⌘K still make a new one." keywords="new button floating corner bottom right plus add create fab notion todoist hide"
             ><span aria-hidden className="relative block h-9 w-14 shrink-0 rounded-md border bg-background"><span className={`absolute right-1 bottom-1 h-2.5 w-5 rounded-full border bg-popover shadow-sm transition-[opacity,translate] duration-200 ${settings.newButton !== false ? 'opacity-100' : 'translate-y-1 opacity-0'}`} /></span>

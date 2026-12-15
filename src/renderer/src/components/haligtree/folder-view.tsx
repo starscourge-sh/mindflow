@@ -234,7 +234,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, group, onGroup,
   // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
   if (on === 'recent') return <RecentList key="recent" lead={kinds} said={said} onOpen={onOpen} />
-  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} />
+  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={(one) => ofCaptures[one.id] === id && one.status !== 'discarded'} focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!onlyLoose} />
   return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'article'} only={on === 'questions' ? 'questions' : undefined} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu}
     folder={top && on === 'pages' ? group : undefined} onFolder={top && on === 'pages' ? onGroup : undefined} />
 }

@@ -372,6 +372,38 @@ try {
   if (before) await h.locator('[data-reading-panel] [data-reading-take-genre]').click()
   const taken = await waitFor(() => guessed().then((one) => one.own === 'Political philosophy' && one.guess === null), 5000)
   check('one press on “Use it” makes it the book\'s own genre, and the guess is gone', taken, JSON.stringify(await guessed()))
+
+  // 10. Narrows the window (as a pane beside another leaves Books, its covers stacked under the filter row), goes to the
+  // Journal and back to Books: every frame from the press on is already the shelf, no cover ever drawn across the whole
+  // side. The covers' side was as wide as its heading at first, so one cover stood across and filled the pane at its
+  // picture's own size, then shrank to the grid (the owner, 15 Dec: "why are the books briefly blown out of size").
+  await h.keyboard.press('Escape')
+  await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(860, 860))
+  await wait(800)
+  const goTo = async (name) => { await h.keyboard.press('Meta+k'); await wait(600); await h.keyboard.type(name, { delay: 40 }); await wait(400); await h.keyboard.press('Enter') }
+  await goTo('Journal')
+  await waitFor(() => onPage().then((on) => !on))
+  await wait(600)
+  // Every frame, at most 240, from before the press: the widest cover against the covers' side.
+  await h.evaluate(() => {
+    window.__coverFrames = []
+    let left = 240
+    const step = () => {
+      const side = document.querySelector('[data-reading-page] .reading-side')
+      const widest = Math.max(0, ...[...document.querySelectorAll('[data-reading-cover]')].map((one) => one.getBoundingClientRect().width))
+      if (side && widest) window.__coverFrames.push({ side: Math.round(side.clientWidth), widest: Math.round(widest) })
+      if (--left > 0) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  })
+  await goTo('Books')
+  await waitFor(onPage)
+  await wait(2500)
+  const frames = await h.evaluate(() => window.__coverFrames)
+  const blown = frames.filter((one) => one.widest > one.side * 0.5)
+  // Narrow enough that the filter list stands over the covers, as in a pane beside another: else this proves nothing.
+  const stacked = await h.evaluate(() => { const all = document.querySelector('[data-reading-all]'); return !!all && getComputedStyle(all).flexDirection === 'column' })
+  check('back on Books in a narrow window, no frame draws a cover across the whole side: the first frame is the shelf', stacked && frames.length > 5 && blown.length === 0, JSON.stringify({ stacked, frames: frames.length, blown: blown.slice(0, 3), last: frames.at(-1) }))
 } catch (error) {
   check('the journey ran to its end', false, String(error?.message ?? error).slice(0, 300))
 } finally {

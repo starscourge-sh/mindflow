@@ -77,13 +77,21 @@ export function Thumb({ id, className = 'size-9' }: { id: string; className?: st
 
 /** The kinds as a short list over the page: arrows, a number, or the name, then Enter. */
 export function KindAsker(): React.JSX.Element | null {
-  const [asked, setAsked] = useState<{ current: string; answer: (kind: string | null) => void } | null>(null)
+  const [asked, setAsked] = useState<{ current: string; id?: string; answer: (kind: string | null) => void } | null>(null)
   const [row, setRow] = useState('')
+  // The row it was asked for, lit while the list is up and the list set just under it (above, near the window's foot):
+  // centred over the page with the page dimmed, it covered the row and nothing said which note it was for (the owner,
+  // 15 Dec: "it visually loses which item i opened it for"). Asked from an open note (⌘K), there is no row: centred.
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
   useEffect(() => {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent).detail
       chime('open')
       setRow(CAPTURE_TYPES.find((type) => type.id === detail.current)?.job ?? '')
+      const lit = detail.id ? [...document.querySelectorAll<HTMLElement>(`[data-row][data-id="${CSS.escape(detail.id)}"]`)].find((one) => one.getClientRects().length) : undefined
+      const box = lit?.getBoundingClientRect()
+      if (lit) lit.dataset.asking = ''
+      setAt(box ? { left: Math.max(12, Math.min(innerWidth - 332, box.left + 24)), ...(box.bottom + 360 < innerHeight ? { top: box.bottom + 6 } : { bottom: innerHeight - box.top + 6 }) } : null)
       setAsked(detail)
     }
     window.addEventListener('haligtree:pick-kind', onAsk)
@@ -91,14 +99,16 @@ export function KindAsker(): React.JSX.Element | null {
   }, [])
   if (!asked) return null
   const done = (kind: string | null): void => {
+    for (const one of document.querySelectorAll<HTMLElement>('[data-asking]')) delete one.dataset.asking
     asked.answer(kind)
     setAsked(null)
+    setAt(null)
   }
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={() => done(null)}>
+    <div className={`fixed inset-0 z-[60] ${at ? '' : 'flex items-start justify-center bg-black/40 pt-[22vh]'}`} onMouseDown={() => done(null)}>
       {/* The list's Sort / View popover's anatomy (display.tsx), on the marked day's panel (milestones.tsx): the search a
           field on top, the kinds under a small heading in an island, as the capture's own kind picker has them. */}
-      <div role="dialog" aria-modal="true" aria-label="Change kind" className={`w-80 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Change kind" style={at ? { position: 'fixed', ...at } : undefined} className={`w-80 rounded-float bg-popover p-3 text-control shadow-(--mf-panel-shadow) ${POP_ISLANDS}`} onMouseDown={(event) => event.stopPropagation()}>
         <Command
           className={KIND_LIST}
           value={row}

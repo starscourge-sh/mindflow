@@ -2,6 +2,7 @@ import { AudioLines } from 'lucide-react'
 import iconBronze from '@/assets/app-icon/bronze.png'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
+import { useRowEnter } from './capture-previews'
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -95,6 +96,9 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
   // A theme loaded from a file or taken away: the tiles are read again.
   const [, setLoaded] = useState(0)
   const worn = useRef<Theme>(kept)
+  const keptNow = useRef(kept)
+  keptNow.current = kept
+  const grid = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const follow = (event: StorageEvent): void => {
       if (event.key !== 'theme' && event.key !== 'custom-themes') return
@@ -109,20 +113,68 @@ export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element
       if (worn.current !== currentTheme()) applyTheme(currentTheme(), false)
     }
   }, [])
-  const wear = (theme: Theme, index: number): void => {
-    if (worn.current === theme) return
-    worn.current = theme
-    step(index)
-    applyTheme(theme, false)
-  }
+  /**
+   * Which theme is tried on is read from where the pointer is, against the tiles' own boxes, never from enter and
+   * leave events on them. A preview turns the window over through a view transition, and while it runs the page is a
+   * picture laid over everything: the pointer is over that picture, not over a tile, so the tile and the grid got a
+   * leave the moment the pointer moved. The leave put yours back, which started another turn-over, and once it ended
+   * the next move entered a tile again: the window flickered between the two, and yours stuck when the pointer had
+   * gone on (the owner, 15 Dec: "the theme hover to preview is very buggy"). Boxes still measure true under the
+   * picture, so the place decides it.
+   */
+  useEffect(() => {
+    if (!preview) return
+    const themes = allThemes()
+    let at: { x: number; y: number } | null = null
+    const inside = (box: Element, x: number, y: number): boolean => {
+      const { left, right, top, bottom } = box.getBoundingClientRect()
+      return x >= left && x < right && y >= top && y < bottom
+    }
+    const restore = (): void => {
+      if (worn.current === keptNow.current) return
+      worn.current = keptNow.current
+      applyTheme(keptNow.current, false)
+    }
+    const decide = (): void => {
+      const box = grid.current
+      if (!box || !at) return
+      // Off the tiles altogether: yours again. Between two tiles: the one tried on stays.
+      if (!inside(box, at.x, at.y)) return restore()
+      const tile = [...box.querySelectorAll<HTMLElement>('[data-theme-tile]')].find((one) => inside(one, at!.x, at!.y))
+      const theme = tile?.dataset.themeTile as Theme | undefined
+      if (theme && worn.current !== theme) {
+        worn.current = theme
+        step(themes.indexOf(theme))
+        applyTheme(theme, false)
+      }
+    }
+    const move = (event: PointerEvent): void => {
+      if (event.pointerType === 'touch') return
+      at = { x: event.clientX, y: event.clientY }
+      decide()
+    }
+    // Out of the window, or the window put aside: yours again.
+    const away = (): void => ((at = null), restore())
+    const root = document.documentElement
+    window.addEventListener('pointermove', move, { passive: true })
+    // Scrolled under a still pointer: the tiles moved, so it is decided again.
+    window.addEventListener('scroll', decide, { capture: true, passive: true })
+    root.addEventListener('pointerleave', away)
+    window.addEventListener('blur', away)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('scroll', decide, { capture: true })
+      root.removeEventListener('pointerleave', away)
+      window.removeEventListener('blur', away)
+      restore()
+    }
+  }, [preview])
   return (
-    <div data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6.25rem, 1fr))' }}
-      onPointerLeave={() => worn.current !== kept && ((worn.current = kept), applyTheme(kept, false))}>
-      {allThemes().map((theme, index) => {
+    <div ref={grid} data-theme-tiles className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6.25rem, 1fr))' }}>
+      {allThemes().map((theme) => {
         const chosen = theme === kept
         return (
           <button key={theme} type="button" aria-pressed={chosen} data-theme-tile={theme}
-            onPointerEnter={preview ? () => wear(theme, index) : undefined}
             onClick={() => {
               chime('settled')
               worn.current = theme
@@ -371,7 +423,7 @@ export const citeModeChoices = MODES.map((one) => ({
 
 // --- Small samples beside a switch -----------------------------------------------
 
-/** Three cards arriving one after another, eased in: replayed as the switch changes and when pointed at. Off, they are simply there. */
+/** Three cards arriving one after another, eased in: replayed as the switch changes and each time the pointer comes onto its row. Off, they are simply there. */
 const MOTION_CARDS = [{ word: 'Note', tint: 'gray' }, { word: 'Gem', tint: 'pink' }, { word: 'Task', tint: 'green' }]
 export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
   const cards = useRef<HTMLSpanElement>(null)
@@ -382,10 +434,11 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
       (card as HTMLElement).animate([{ opacity: 0, transform: 'translateY(8px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: index * 70, easing: EASING, fill: 'backwards' }))
   }
   useEffect(play, [on]) // eslint-disable-line react-hooks/exhaustive-deps
+  useRowEnter(cards, play)
   return (
     // Three small cards with real words on them, the kinds a list shows, rising in one after another: three blank grey
     // squares were a preview of nothing (3 Dec). Off, they are simply there when pointed at.
-    <span ref={cards} data-preview="motion" onPointerEnter={play} className="flex h-9 items-center gap-1 rounded-md border bg-background px-1.5">
+    <span ref={cards} data-preview="motion" className="flex h-9 items-center gap-1 rounded-md border bg-background px-1.5">
       {MOTION_CARDS.map((one) => (
         <span key={one.word} className="flex h-6 items-center gap-1 rounded-[4px] border bg-card px-1.5 text-[0.6875rem] leading-none text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.06)]">
           <span className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tt-color-text-${one.tint})` }} />{one.word}
@@ -603,6 +656,43 @@ export function DimLinesSample({ on }: { on: boolean }): React.JSX.Element {
     <span data-preview="dim-lines" className="flex h-9 w-28 flex-col justify-center gap-[0.2941rem] rounded-md border bg-background px-2">
       {widths.map((width, i) => (
         <span key={i} className="block h-[2px] rounded-full bg-foreground/70 transition-opacity duration-300" style={{ width: `${width}%`, opacity: on && i !== at ? 0.2 : 1 }} />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * “Dim all but…” as a choice: a page of two paragraphs, the caret on the fourth line, and only the part each choice
+ * keeps bright in full ink, the rest faded. Line: that one line. Sentence: the sentence the caret is in, from the end
+ * of the line above to partway along its own. Paragraph: all three lines of the second paragraph. Nothing: all of it.
+ * The four tiles drew the same caret walking down the same lines, so Line, Sentence and Paragraph looked alike (the
+ * owner, 15 Dec: "lacking example").
+ */
+export type DimPart = 'off' | 'line' | 'sentence' | 'paragraph'
+/** Each line's sentences as [from, to] in % of the width, with the paragraph and sentence (by index) it belongs to. */
+const DIM_PAGE: { para: number; pieces: { from: number; to: number; sentence: number }[] }[] = [
+  { para: 0, pieces: [{ from: 0, to: 46, sentence: 0 }, { from: 50, to: 88, sentence: 1 }] },
+  { para: 0, pieces: [{ from: 0, to: 60, sentence: 1 }] },
+  { para: 1, pieces: [{ from: 0, to: 40, sentence: 2 }, { from: 44, to: 92, sentence: 3 }] },
+  { para: 1, pieces: [{ from: 0, to: 38, sentence: 3 }, { from: 42, to: 86, sentence: 4 }] },
+  { para: 1, pieces: [{ from: 0, to: 52, sentence: 4 }] }
+]
+/** Where the caret is: the fourth line, inside the sentence that began on the line above. */
+const DIM_CARET = { line: 3, at: 26, sentence: 3, para: 1 }
+export function DimPartSample({ part }: { part: DimPart }): React.JSX.Element {
+  const bright = (line: number, sentence: number, para: number): boolean =>
+    part === 'off' || (part === 'line' ? line === DIM_CARET.line : part === 'sentence' ? sentence === DIM_CARET.sentence : para === DIM_CARET.para)
+  return (
+    <span data-dim-sample={part} className="absolute inset-0 flex flex-col justify-center px-3">
+      {DIM_PAGE.map((line, i) => (
+        <span key={i} className={`relative block h-[7px] ${i === 2 ? 'mt-[5px]' : ''}`}>
+          {line.pieces.map((piece) => (
+            <span key={piece.from} data-bright={bright(i, piece.sentence, line.para) || undefined}
+              className={`absolute top-[2.5px] h-[2px] rounded-full ${bright(i, piece.sentence, line.para) ? 'bg-foreground/75' : 'bg-foreground/15'}`}
+              style={{ left: `${piece.from}%`, width: `${piece.to - piece.from}%` }} />
+          ))}
+          {i === DIM_CARET.line && <span aria-hidden className="absolute top-0 h-[7px] w-px bg-[var(--tt-brand-color-400)]" style={{ left: `${DIM_CARET.at}%` }} />}
+        </span>
       ))}
     </span>
   )
