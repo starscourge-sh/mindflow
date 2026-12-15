@@ -40,17 +40,17 @@ export function deckTitle(tag: string, known: string[] = []): string {
 }
 
 /**
- * A deck name's size on its tile (an @container): the title size, or smaller
- * when its longest word would not fit the line (a serif letter is about 0.56
- * of its size wide), so a word is never broken; `room` is what the line gives up (the ⋯).
+ * Words' size in a box that is an @container (a deck's tile, a card's face): the title size `most`, or smaller, down to
+ * `least`, when its longest word would not fit the line (a serif letter is about 0.56 of its size wide, `per`), so a word
+ * is broken only when it is wider than the box even at `least`; `room` is what the line gives up (the ⋯).
  */
 /** A very long word (over 14 letters) given soft hyphens every few letters: if it must break, it breaks there, with a real hyphen, never mid-letter-pair at random. */
 export const softBreaks = (name: string): string =>
   name.split(' ').map((word) => (word.length > 14 ? word.replace(/(\p{L}{6})(?=\p{L}{4})/gu, '$1\u00AD') : word)).join(' ')
 
-export const nameFit = (name: string, room = '0rem'): React.CSSProperties => {
+export const nameFit = (name: string, room = '0rem', { most = '1.125rem', least = '0.8125rem', per = 0.56 } = {}): React.CSSProperties => {
   const longest = Math.max(4, ...name.split(/\s+/).map((word) => word.length))
-  return { fontSize: `max(0.8125rem, min(1.125rem, calc((100cqw - ${room}) / ${(longest * 0.56).toFixed(2)})))` }
+  return { fontSize: `max(${least}, min(${most}, calc((100cqw - ${room}) / ${(longest * per).toFixed(2)})))` }
 }
 
 /** Under a deck: the deck itself, or one inside it. */

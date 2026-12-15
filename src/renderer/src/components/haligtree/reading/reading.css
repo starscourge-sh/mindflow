@@ -163,8 +163,13 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   gap: 0.125rem;
 }
 @container reading (max-width: 46rem) {
+  /* Stacked, the covers' side takes the whole width from the first frame. Left at the row's flex-start, it was as wide as
+     what it held: "All" and its count at first, so one cover stood across, then that one cover's picture at full size
+     filled the pane, before the covers were counted again across the real width (the owner, 15 Dec, a split pane: "why
+     are the books briefly blown out of size"). */
   .reading-all {
     flex-direction: column;
+    align-items: stretch;
     gap: 1rem;
   }
   .reading-filter {
