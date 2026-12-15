@@ -94,7 +94,7 @@ export function Choices({ options, on, pick, label, min = '7.5rem', tall = false
 /**
  * Every theme as a small page in its own colours, named under it: click to
  * keep it. With preview on, point at one and the whole window wears it, leave
- * and yours comes back. The dial (below it in Settings) is the same list, to turn.
+ * and yours comes back.
  */
 export function ThemeTiles({ preview }: { preview: boolean }): React.JSX.Element {
   const [kept, setKept] = useState<Theme>(currentTheme)

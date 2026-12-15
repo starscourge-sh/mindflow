@@ -97,7 +97,6 @@ import { NameInPlace } from './name-in-place'
 import { useHere } from '@/lib/split'
 import { Lead, plain } from './lead'
 import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
-import { ThemeDial } from './theme-dial'
 import { TimeField } from './time-field'
 import { RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
@@ -703,7 +702,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
         <p data-none className="px-1 text-body text-muted-foreground">Nothing here matches {quoted(found, 80)}. Try fewer letters, or what it changes.</p>
         <Group section="Appearance" title="Colours">
           <Setting title="Theme" note="Point at one to try it on, click to keep it." below={<ThemeTiles preview />} keywords={`${allThemes().map(themeName).join(' ')} preview hover try`} />
-          <Setting under title="Turn the dial" note="The same themes on a dial: drag it round, or use ← and →." more="The one at the top is kept when you stop." below={<ThemeDialRow />} keywords={allThemes().map(themeName).join(' ') + ' theme dial turn wheel'} />
           <AccentRow />
           <Setting title="Dark frame" note="The strip round the sidebar and the page goes dark, in your theme’s own colour, with a fine grain like a notebook’s cover, so the page stands out." keywords="frame backdrop border window dark edge grain texture notebook cover">
             <Switch aria-label="Dark frame" checked={settings.darkFrame !== false} onCheckedChange={(darkFrame) => set({ darkFrame })} />
@@ -1783,23 +1781,6 @@ function AccentRow(): React.JSX.Element | null {
     <Setting title="Accent" note="The colour of links, ticks, the caret and what is chosen. This book wears it; each book can have its own."
       keywords={`accent colour color hue tint book ${HUES.join(' ')}`}
       below={<AccentSwatches book={book} className="mt-3" />} />
-  )
-}
-
-function ThemeDialRow(): React.JSX.Element {
-  const keep = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(keep.current), [])
-  return (
-    <div data-theme-dial className="mt-2 flex justify-center py-3">
-      <ThemeDial calm size={168} onPick={(theme) => {
-        clearTimeout(keep.current)
-        keep.current = setTimeout(() => {
-          applyTheme(theme)
-          // The picker beside it, and the other windows, follow.
-          window.dispatchEvent(new StorageEvent('storage', { key: 'theme' }))
-        }, 500)
-      }} />
-    </div>
   )
 }
 
