@@ -2546,9 +2546,6 @@ export function registerHaligtree(): void {
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
     return { ...body(hint), event: Number(lastInsertRowid) }
   })
-  // The Luhmann move: two unrelated things side by side, for the connection
-  // you would never have gone looking for.
-  handle('random', () => db.prepare("select id, kind, title, body from nuggets where archived_at is null and superseded_by is null and private = 0 and tier not in ('question', 'goal', 'card', 'deck') order by random() limit 2").all().map(body))
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
   ipcMain.handle('hints:dwell', (_event, event: number, ms: number) =>
