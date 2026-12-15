@@ -11,7 +11,7 @@ import { shiftTo } from './tasks-view'
 import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
-import { PlaybookLink, SeasonPart } from './season'
+import { SeasonPart } from './season'
 
 export type Week = { caught: number; kept: number; reviewed: number; finished: number; /** Of those kept, the pages. */ pages?: number; /** Of those kept, the ones lifted out of notes in one go (main's digest): said apart. */ lifted?: { passages: number; notes: number } }
 /** What was lifted in one go is not a week of keeping: out of "kept", in Close the week, on the week card and in the week before. */
@@ -235,7 +235,6 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           </section>
         </div>
         <div className="flex items-center gap-2 border-t px-5 py-3">
-          <PlaybookLink onLeave={onClose} />
           <span className="flex-1" />
           <Button size="sm" onClick={finish} disabled={closing}>Close the week <Kbd>⌘↵</Kbd></Button>
         </div>

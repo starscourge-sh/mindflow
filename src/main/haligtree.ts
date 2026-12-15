@@ -783,8 +783,6 @@ export type Settings = typeof DEFAULTS & {
   mapLook?: Record<string, unknown>
   /** “I have N minutes”: the length last asked for. */
   fitMinutes?: number
-  /** The playbook, “How I work”: the piece of writing it is. */
-  playbook?: string
   /** The last season closed (or skipped) in Close the week, as "2026-Q4". */
   seasonClosed?: string
   /** Narrow, Wide or Full; unset, it follows fullWidth (see widthOf in reading.ts). */
