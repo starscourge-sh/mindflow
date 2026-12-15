@@ -4,7 +4,7 @@ import { TopCountChips } from './tab-chips'
 import { topCount, topName } from '@/lib/tasks'
 import { folders } from '@/lib/folders'
 import { calendar } from '@/lib/mac-calendar'
-import { SunSetting } from './sun-setting'
+import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
 import { SidePeek } from './page-peeks'
 import { HabitList } from './habits'
@@ -1255,8 +1255,13 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Top tasks" note={`Today starts with “${topName(topCount(settings))}”: the tasks the day is for, picked each morning from the top of Today.`} more="Drag a task onto them, or off; one ticked stays, so they can be finished." keywords="top three today's three five most important tasks day">
             <TopCountChips value={topCount(settings)} onChange={(topTasks) => set({ topTasks })} />
           </Setting>
-          <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task">
-            {(settings.closeDay !== false || settings.tomorrowBox !== false) && (settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground">At sunset, {eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />)}
+          <Setting title="Close the day" note={`After this time each evening, ${APP_NAME} offers to close the day.`} more="What got done, where each open task goes, anything on your mind for tomorrow, a line for today's page and tomorrow's first task. ⌘K has it any time." keywords="evening close day shutdown wrap up review plan tomorrow frog first task sun sunset dusk city time zone"
+            below={settings.closeDayAt === 'sunset' && (settings.closeDay !== false || settings.tomorrowBox !== false) ? <SunPlace settings={settings} set={set} /> : undefined}>
+            {(settings.closeDay !== false || settings.tomorrowBox !== false) && <>
+              {/* “At sunset” is one of the times: “For tomorrow” and the scenery's light follow it too. */}
+              <Chips options={[{ id: 'time', label: 'At a time' }, { id: 'sunset', label: 'At sunset' }]} on={(id) => (id === 'sunset') === (settings.closeDayAt === 'sunset')} pick={(id) => set({ closeDayAt: id === 'sunset' ? 'sunset' : '18:00' })} />
+              {settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground tabular-nums">{eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />}
+            </>}
             <Switch checked={settings.closeDay !== false} onCheckedChange={(closeDay) => set({ closeDay })} />
           </Setting>
           <Setting under title="Habits this season" note="Each one gets a tick on Close the day, and Stats shows how they went." more="No reminders and no streak to keep. A day not ticked shows what you wrote that night, so it keeps its reason." keywords="habit habits tracker tick checkbox daily season streak routine"
@@ -1265,7 +1270,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<TomorrowPreview at={eveningAt(settings)} on={settings.tomorrowBox !== false} />}>
             <Switch checked={settings.tomorrowBox !== false} onCheckedChange={(tomorrowBox) => set({ tomorrowBox })} />
           </Setting>
-          <SunSetting settings={settings} set={set} />
           <Setting title="Welcome back" note="Back after four hours or more locked or asleep, one line says what came due while you were away." more="Nothing is said when nothing came due. And a day your Mac was locked or asleep for (20 hours or more) never breaks a streak in Review or Focus: it neither counts nor ends one, while this app was running." keywords="away lock locked sleep asleep back return catch up streak pause holiday welcome">
             <Switch checked={settings.backLine !== false} onCheckedChange={(backLine) => set({ backLine })} />
           </Setting>

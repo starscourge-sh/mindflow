@@ -1,28 +1,25 @@
 import { useEffect, useState } from 'react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Switch } from '@/components/ui/switch'
 import { Check } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import type { Settings } from '@/lib/haligtree'
 import { clock } from '@/lib/clock'
 import { sunAgain, type Sun } from '@/lib/sun'
-import { Setting } from './settings-view'
 import { Island, POP_ISLANDS } from './ui'
 
 /**
- * "Your sun": the evening starts at sunset where you are, not at a fixed hour.
- * Where is the city of this Mac's time zone, or one picked from macOS's own
- * list of time zone cities: never your location, so nothing is asked.
- * Today's sunrise and sunset show beside it, so the choice shows itself.
+ * Under "Close the day" set to “At sunset”: where the sun is read, the city of
+ * this Mac's time zone or one picked from macOS's own list of time zone cities
+ * (never your location, so nothing is asked), and today's sunrise and sunset,
+ * so the choice shows itself.
  */
-export function SunSetting({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
+export function SunPlace({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): React.JSX.Element {
   const [sun, setSun] = useState<Sun | null>(null)
   const [places, setPlaces] = useState<{ zone: string; city: string }[] | null>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   useEffect(() => void sunAgain().then(setSun), [settings.sunPlace])
-  const on = settings.closeDayAt === 'sunset'
   const term = query.trim().toLowerCase()
   const shown = (places ?? []).filter((one) => !term || `${one.city} ${one.zone}`.toLowerCase().includes(term)).slice(0, 60)
   const said = sun?.polar === 'day' ? 'the sun does not set today' : sun?.polar === 'night' ? 'the sun does not rise today' : sun?.rise && sun.set ? `sunrise ${clock(sun.rise)}, sunset ${clock(sun.set)} today` : ''
@@ -32,9 +29,6 @@ export function SunSetting({ settings, set }: { settings: Settings; set: (patch:
     set({ sunPlace: zone })
   }
   return (
-    <Setting title="Evening at sunset" data-sun-setting note={`Close the day, “For tomorrow” and the scenery's light follow the sun in ${sun?.place ?? 'your city'}, not a fixed hour.`}
-      more="From your Mac's time zone, or a city you pick: never your location, so nothing is asked and nothing leaves your Mac." keywords="sun sunset sunrise dusk evening light location city time zone daylight"
-      below={
         <p data-sun-said className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground">
           <Popover open={open} onOpenChange={(next) => (setOpen(next), setQuery(''), next && !places && void window.api.haligtree<{ zone: string; city: string }[]>('sun:places').then(setPlaces))}>
             <PopoverTrigger asChild>
@@ -66,8 +60,5 @@ export function SunSetting({ settings, set }: { settings: Settings; set: (patch:
           </Popover>
           {said && <span>· {said}</span>}
         </p>
-      }>
-      <Switch checked={on} onCheckedChange={(next) => set({ closeDayAt: next ? 'sunset' : '18:00' })} />
-    </Setting>
   )
 }

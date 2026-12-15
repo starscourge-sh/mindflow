@@ -276,8 +276,8 @@ export const POWERS: Power[] = [
     show: { view: 'weekpage', at: '[data-ai-week]', text: 'Written as the page opens: it goes in the summary only when you say.' } },
   { id: 'maccalendar', group: 'Days and seasons', name: 'Your Mac’s calendar', tryIt: 'In Settings, turn on “Your Mac\'s calendar”.', line: 'Your calendar’s events in Today and the week, read only, once macOS has asked you.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'calendar', at: '[data-setting]', text: 'Turn it on; macOS asks once.' } },
-  { id: 'sun', group: 'Days and seasons', name: 'Evening at sunset', needs: 'every', tryIt: 'In Settings, turn on “Evening at sunset”.', line: 'Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location.',
-    show: { view: 'settings', settings: 'What comes back to you', find: 'Evening at sunset', at: '[data-setting]', text: 'Turn it on, and pick a city if the time zone’s is far from you.' } },
+  { id: 'sun', group: 'Days and seasons', name: 'Evening at sunset', needs: 'every', tryIt: 'In Settings, set “Close the day” to “At sunset”.', line: 'Close the day and the scenery’s light follow the sun where you are, from your time zone, never your location.',
+    show: { view: 'settings', settings: 'What comes back to you', find: 'Close the day', at: '[data-setting]', text: 'Pick “At sunset”, and a city if the time zone’s is far from you.' } },
   { id: 'digest', group: 'Days and seasons', name: 'A weekly digest', line: 'On Sundays, your week’s digest arrives on Home and a notification says it is ready: what you caught, kept, reviewed and finished, and a few pages on the week.',
     show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default; turn it off here.' } },
 

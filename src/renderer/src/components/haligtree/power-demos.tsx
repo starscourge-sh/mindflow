@@ -2294,7 +2294,7 @@ const SunDemo: Demo = ({ live }) => {
         <span className="absolute bottom-0 left-2 text-[0.625rem] leading-3 text-muted-foreground">London</span>
       </div>
       <div className="flex items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-control text-foreground">
-        <span className="flex-1">Evening at sunset</span><Toggle on={on} />
+        <span className="flex-1">Close the day</span><span className="font-medium">{on ? 'At sunset' : 'At a time'}</span>
       </div>
       <div className="px-1 text-meta text-muted-foreground tabular-nums">Close the day at <span className="font-medium text-foreground"><Rolling text={on ? '16:42' : '18:00'} /></span>{on ? ', sunset in London' : ''}</div>
     </Col>
