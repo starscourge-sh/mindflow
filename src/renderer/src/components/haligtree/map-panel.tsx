@@ -68,6 +68,7 @@ export function MapPanel({ look, groups, onChange, onClose }: {
           <Toggle id="pictures" label="Pictures as dots" on={look.pictures} set={(on) => onChange({ pictures: on })} />
           <Toggle id="sources" label="People and sources as dots" on={look.sources} set={(on) => onChange({ sources: on })} />
           <Toggle id="lonely" label="Hide notes with no links" on={look.hideLonely} set={(on) => onChange({ hideLonely: on })} />
+          <Toggle id="inbox" label="Inbox only" on={look.inbox} set={(on) => onChange({ inbox: on })} />
         </Section>
         <Section id="groups" title="Colour groups" open={look.open.groups} onFold={fold}>
           <p className="px-2 pb-1.5 text-muted-foreground">A dot takes the colour of the first group it is in. Type a <span className="text-foreground">#tag</span>, <span className="text-foreground">kind:quote</span> or words from a name.</p>

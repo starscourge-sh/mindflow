@@ -1717,7 +1717,7 @@ export default function App(): React.JSX.Element {
     const onWheel = (event: WheelEvent): void => {
       if (!thrown && !event.metaKey) return
       // The graph zooms with ⌘ and the wheel: left to it.
-      if (!thrown && (event.target as Element | null)?.closest?.('canvas, [data-inbox-graph]')) return
+      if (!thrown && (event.target as Element | null)?.closest?.('canvas')) return
       event.preventDefault()
       clearTimeout(quiet)
       if (thrown) return void (quiet = window.setTimeout(() => (thrown = false), 160))

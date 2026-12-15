@@ -18,6 +18,8 @@ export type MapLook = {
   sources: boolean
   /** Notes with no links left off (on), or shown as dots on their own (off). */
   hideLonely: boolean
+  /** Only what is still in the Inbox, linked or not: the Inbox's own map (its toolbar's “See on the Map”). */
+  inbox: boolean
   /** Only the notes whose name holds these words. */
   search: string
   /** Null until edited: then the automatic tag colours are used. */
@@ -36,7 +38,7 @@ export type MapLook = {
 }
 
 export const MAP_LOOK: MapLook = {
-  tags: false, files: true, pictures: false, sources: true, hideLonely: true, search: '', groups: null,
+  tags: false, files: true, pictures: false, sources: true, hideLonely: true, inbox: false, search: '', groups: null,
   // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
   names: 12.3, dotSize: 0.5, lineSize: 1.3, arrows: true,
   centre: 0.09, push: 1, linkPull: 0.3, linkLength: 35,
@@ -80,13 +82,20 @@ export const groupHue = (node: MapNode, groups: MapGroup[]): string | undefined 
 
 const fileName = (url: string): string => url.slice(url.lastIndexOf('/') + 1)
 
-/** The map as the settings show it: tags and pictures added as dots, files and lonely notes left off or on, narrowed by the search. */
-export function shownMap(map: NoteMap, look: MapLook): NoteMap {
+/**
+ * The map as the settings show it: tags and pictures added as dots, files and lonely notes left off or on, narrowed by
+ * the search. With "Inbox only", only the notes in `inbox` (the Inbox's ids), with or without links.
+ */
+export function shownMap(map: NoteMap, look: MapLook, inbox?: ReadonlySet<string>): NoteMap {
   // A note with no link to another but from someone or something (a quote and who said it) is joined to them, so it is
   // on the map with them even while notes with no links are left off.
   const sourced = (node: MapNode): boolean => !!(node.people?.length || node.works?.length)
   let nodes: MapNode[] = [...map.nodes, ...(look.hideLonely ? look.sources ? (map.lonely ?? []).filter(sourced) : [] : map.lonely ?? [])]
   let edges: MapEdge[] = [...map.edges]
+  if (look.inbox && inbox) {
+    nodes = [...map.nodes, ...(map.lonely ?? [])].filter((node) => inbox.has(node.id))
+    edges = edges.filter(([a, b]) => inbox.has(a) && inbox.has(b))
+  }
   if (!look.files) {
     const files = new Set(nodes.filter((node) => node.type === 'pdf' || node.type === 'web').map((node) => node.id))
     nodes = nodes.filter((node) => !files.has(node.id))
