@@ -119,7 +119,7 @@ export function DesignLanguage(): React.JSX.Element {
             <Measured key={size} read={(el) => px(getComputedStyle(el).fontSize)}>
               {(ref, said) => (
                 <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
-                  <span ref={ref} className={`${size} min-w-0 truncate leading-normal text-foreground`}>Did I learn it, and can I find it again?</span>
+                  <span ref={ref} className={`${size} min-w-0 text-balance leading-snug text-foreground`}>Did I learn it, and can I find it again?</span>
                   <span className="shrink-0 text-right text-meta text-muted-foreground"><span className="text-foreground">{size}</span> {said}<br />{use}</span>
                 </div>
               )}
@@ -134,7 +134,7 @@ export function DesignLanguage(): React.JSX.Element {
                 {(ref, said) => (
                   <div className="flex min-w-0 items-center gap-2">
                     <span ref={ref} className="size-8 shrink-0 rounded-md border border-foreground/15" style={{ background: `var(--${name})` }} />
-                    <span className="min-w-0"><span className="block truncate text-control text-foreground">{name}</span><span className="block truncate text-meta text-muted-foreground">{said}</span></span>
+                    <span className="min-w-0"><span className="block text-control text-foreground [overflow-wrap:anywhere]">{name}</span><span className="block text-meta text-muted-foreground [overflow-wrap:anywhere]">{said}</span></span>
                   </div>
                 )}
               </Measured>

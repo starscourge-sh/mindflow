@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { withoutStickers } from './first-pictures'
 import { LABEL } from './book-words'
 import { fileLink } from './find-files'
 import { mentionsIn } from './links-in'
@@ -96,7 +97,7 @@ export function bookMap(db: DatabaseSync) {
     const dotOf = ({ type, id, title, kind, body, at, attribution, medium }: (typeof rows)[number]) => {
       const tag = mains.get(id), tags = tagsOf.get(id)!
       // Every picture in it, for "Pictures as dots"; the first one for its own dot.
-      const pictures = body?.includes('haligtree://assets/') ? [...new Set(body.match(PICTURES))] : []
+      const pictures = body?.includes('haligtree://assets/') ? [...new Set(withoutStickers(body).match(PICTURES))] : []
       // Who it is from and the people it names, and the work it is from: the Sources page's people and sources, as dots.
       const people = [...new Set([attribution?.trim() ?? '', ...(named.get(id) ?? [])].filter(Boolean))]
       const work = medium?.trim()
