@@ -142,7 +142,7 @@ function withLine(body: unknown, block: string, content: JSONContent[] | undefin
  * are that note's, so editing them here edits them there, and every other
  * place the line is shown. A gem shown in an article stays one gem, still in
  * Review. Changed elsewhere, it changes here, unless you are typing in it.
- * Notion calls it a synced block and Obsidian a block embed: made by "Copy and sync" on a line's block menu and a
+ * Notion calls it a synced block and Obsidian a block embed: made by "Copy as synced" on a line's block menu and a
  * paste. Set apart as the app's own (a quiet panel, "Synced from" and the note), with "Unsync" to keep the words here
  * as plain words of this note.
  */

@@ -18,7 +18,7 @@ import { Kbd } from "@/components/haligtree/ui"
 const typingCode = (query = ""): boolean => /^[a-z]{1,3}-\d/i.test(query.trim())
 
 /**
- * The note lists, `@`, `[[` and "Embed a note": one look. What picking does,
+ * The note lists, `@`, `[[` and "Sync a note here": one look. What picking does,
  * said over the rows with a word that typing searches; each row its kind's
  * icon, its title and a quiet word to choose by (when it was last written
  * in). Codes stay out of sight unless one is typed, at the row's end, so every
@@ -41,7 +41,7 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
           setSelected((was) => step(was, direction, items.length))
           return true
         }
-        // Into a note, to show one of its parts rather than all of it ("Embed a note").
+        // Into a note, to show one of its parts rather than all of it ("Sync a note here").
         const into = items[selected]
         if (stepIn && (event.key === "Tab" || event.key === "ArrowRight") && !event.shiftKey && into?.id && !into.make && into.blockIndex === undefined) {
           stepIn(into)
@@ -105,7 +105,7 @@ type ListProps = Pick<SuggestionProps<NoteSuggestion>, "items" | "command" | "qu
 /** A note list that says over its rows what picking does. */
 const Asking = (ask: string) =>
   forwardRef<SuggestionListHandle, ListProps>(function AskingList(props, ref) {
-    // "Embed a note": ⇥ (or →) on a note lists its headings and paragraphs, to show one alone.
+    // "Sync a note here": ⇥ (or →) on a note lists its headings and paragraphs, to show one alone.
     const stepIn = ask === EMBED_ASK ? (item: NoteSuggestion) => void props.editor.chain().focus().insertContentAt(props.range, `[[${item.label}#`).run() : undefined
     return <NoteList ref={ref} items={props.items} command={props.command} query={props.query} ask={ask} stepIn={stepIn} />
   })
@@ -121,5 +121,5 @@ export const saidByRenderer = createSuggestionRenderer(forwardRef<SuggestionList
   return <NoteList ref={ref} items={props.items} command={props.command} query={props.query} tabPicks />
 }), saidByPluginKey)
 export const wikiRenderer = createSuggestionRenderer(Asking(LINK_ASK), wikiPluginKey)
-// "Embed a note": Escape takes the unfinished `[[name` with it, as it would a lone `/`.
+// "Sync a note here": Escape takes the unfinished `[[name` with it, as it would a lone `/`.
 export const embedRenderer = createSuggestionRenderer(Asking(EMBED_ASK), embedPluginKey, { dropOnEscape: true })

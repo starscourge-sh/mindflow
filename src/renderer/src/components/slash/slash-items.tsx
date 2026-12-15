@@ -508,10 +508,10 @@ const everyItem: SlashItem[] = [
     run: (editor) => void editor.chain().focus().insertContent('[[').run()
   },
   {
-    title: 'Embed a note',
+    title: 'Sync a note here',
     group: 'Other notes',
     hint: 'its words, live',
-    keywords: ['embed', 'transclude', 'transclusion', 'note', 'page', 'show', 'include', 'quote'],
+    keywords: ['embed', 'sync', 'synced', 'transclude', 'transclusion', 'note', 'page', 'show', 'include', 'quote'],
     icon: <EmbedIcon />,
     // Shown whole and live: edited here, it is edited where it lives.
     when: (editor) => !!editor.schema.nodes.noteEmbed,

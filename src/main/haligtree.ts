@@ -2253,7 +2253,7 @@ export function registerHaligtree(): void {
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
-  // A note's synced lines: for each of its lines shown live in other notes ("Copy and sync", a `noteEmbed` with a
+  // A note's synced lines: for each of its lines shown live in other notes ("Copy as synced", a `noteEmbed` with a
   // `block`), the notes it is shown in, so the line can say where else it lives. Asked once as the note opens.
   handle('synced:in', (id: string) => {
     const wanted = `%${id}"%`

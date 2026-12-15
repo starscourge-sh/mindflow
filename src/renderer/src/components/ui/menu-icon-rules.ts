@@ -391,7 +391,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^translate/i, Languages],
   [/^copy .*links?$|^copy link|all links/i, Link],
   // A synced line: the mark its copies wear (note-embed-view.tsx).
-  [/^copy and sync/i, Repeat],
+  [/^copy as synced/i, Repeat],
+  [/^sync (this line|a note) here/i, Repeat],
   [/^duplicate/i, CopyPlus],
   // The menu for the whole line a link or a word sits on: drawn as the grip that opens the same menu beside a line.
   [/^block$/i, GripVertical],

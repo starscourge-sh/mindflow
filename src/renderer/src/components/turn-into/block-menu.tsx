@@ -1093,11 +1093,11 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {lineable && matches("Copy and sync") ? (
+          {lineable && matches("Copy as synced") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-copy-line-embed onClick={() => void copyLine(true)}>
-                <MenuGlyph label="Copy and sync" />
-                <span className="tiptap-slash-menu-title">Copy and sync</span>
+                <MenuGlyph label="Copy as synced" />
+                <span className="tiptap-slash-menu-title">Copy as synced</span>
               </button>
             </DropdownMenuItem>
           ) : null}

@@ -76,7 +76,7 @@ type SuggestionList<I> = ForwardRefExoticComponent<
 export function createSuggestionRenderer<I>(
   List: SuggestionList<I>,
   pluginKey: PluginKey = SuggestionPluginKey,
-  /** Escape takes what was typed with it too: "Embed a note"'s `[[name` is an unfinished block, not words. */
+  /** Escape takes what was typed with it too: "Sync a note here"'s `[[name` is an unfinished block, not words. */
   { dropOnEscape = false }: { dropOnEscape?: boolean } = {}
 ): NonNullable<SuggestionOptions<I>["render"]> {
   return () => {

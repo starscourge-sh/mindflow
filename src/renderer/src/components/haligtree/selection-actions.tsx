@@ -62,7 +62,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           {/* Dump mode: several lines picked, a capture each, kind and tags read from each line. */}
           <LinesButton editor={editor} origin={origin} button={button} />
           {/* The words given a page of their own, a link left here. A line shown live in another note is its block
-              menu's "Copy and sync" (one way in, as Notion has it), never a page made behind your back. */}
+              menu's "Copy as synced" (one way in, as Notion has it), never a page made behind your back. */}
           <Tooltip delay={200}>
             <TooltipTrigger asChild>
               <button type="button" className={button} aria-label="Move to a new page" data-turn-into-page
