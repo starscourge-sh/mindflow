@@ -2771,13 +2771,9 @@ type FolderStatus = { folder: string | null; chosen: boolean; refused: string | 
  * what it writes. It took the place of “Keep a Markdown copy”.
  */
 function BookFolder({ on, turn }: { on: boolean; turn: (on: boolean) => void }): React.JSX.Element {
-  const [status, setStatus] = useState<FolderStatus | null>(null)
-  useEffect(() => {
-    const read = (): void => void window.api.haligtree<FolderStatus>('book-folder').then(setStatus).catch(() => undefined)
-    read()
-    const every = setInterval(read, 4000)
-    return () => clearInterval(every)
-  }, [])
+  // Read again as the book changes (each write it mirrors) and as it is turned on or off, never on a timer: it asked
+  // every 4 seconds while Settings stood open.
+  const status = useLive(() => window.api.haligtree<FolderStatus>('book-folder').catch(() => null), null as FolderStatus | null, [on])
   const where = status?.folder?.replace(/^\/Users\/[^/]+/, '~') ?? '~/Documents/Haligtree'
   return (
     <Setting title="Book as a folder" note="This book, written as Markdown files in the folder below and kept up to date as you write." more="Pages at the top in their folders, then Journal by date, People, Library, Gems, Decks and Attachments; links stay links. Never a private note. The book stays the one to trust: edits made there are not read back, and a file deleted there is written again." keywords="folder markdown obsidian files file over app mirror vault documents plain text export"

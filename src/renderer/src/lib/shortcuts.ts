@@ -135,7 +135,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '⌥C', does: 'Create more on or off: every send keeps quick capture open', where: 'Quick capture' },
   { group: 'Editing', keys: '⌥⌘,', does: 'Hide buttons on or off: they stay out of sight until you point at them', where: 'Quick capture' },
   { group: 'Editing', keys: '⌘N', does: 'New capture (from the main window, it opens quick capture)', where: 'Both windows' },
-  { group: 'Editing', keys: '⌘1', does: 'Kind: the first to the eighth (⌘1 to ⌘8)', where: 'Quick capture' },
+  { group: 'Editing', keys: '⌘1', does: 'Kind: the first to the sixth (⌘1 to ⌘6)', where: 'Quick capture' },
   { group: 'Editing', keys: '⌃L', does: 'Pick a kind (also on an open capture or gem in the main window, when not split)', where: 'Quick capture' },
   { group: 'Editing', keys: '⇧⌘C', does: 'Copy the note as Markdown', where: 'Quick capture' },
   { group: 'Editing', keys: '⇧⌘2', does: `Attach a screenshot of the screen behind quick capture, without ${APP_NAME}`, where: 'Quick capture' },
