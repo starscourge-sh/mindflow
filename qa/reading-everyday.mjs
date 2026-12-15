@@ -2,7 +2,8 @@
 // it, opens it where they left off, comes back, points along its strip of chapters and opens one, makes a collection, puts
 // the book in it from its right-click menu and finds it there; presses the author's name for their page and Esc's back;
 // reads the Finished year's spread; force-clicks a PDF's cover to open it over the page, reads its panel (a full-width
-// cover, the page strip), then opens it and marks their place.
+// cover, the page strip), then opens it and marks their place with ⌘D; last, turns on “Suggest a genre for books” and takes Hal AI's guess for a
+// book with no genre. Nothing is set up by a direct write; the page's own state is only read to check.
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seed> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/reading-everyday.mjs
 //   (qa/run-one.sh out-x reading-everyday)
 import { join } from 'node:path'
@@ -10,6 +11,9 @@ import { mkdirSync } from 'node:fs'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 
+// Hal AI stood in (main/understand.ts `shaped`): its genre guess for a book with none is this, so no step waits on a model.
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
+process.env.HALIGTREE_QA_GENRE = 'Political philosophy'
 const { check, done } = checks()
 const SHOTS = process.env.QA_SHOTS
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
@@ -324,6 +328,53 @@ try {
   })
   const marked = await waitFor(() => thumbs().then((t) => t.wide > 0 && t.wide <= 12 && t.marks === 1), 5000)
   check('⌘D lays the ribbon in a PDF, and the page\'s thumbnail in the rail shows a small ribbon, on that page only', opened && laid && marked, JSON.stringify({ opened, laid, ...(await thumbs()) }))
+
+  // 9. Turns on “Suggest a genre for books” in Settings (off to start), goes back to Books and picks The Communist
+  // Manifesto, the one book on the shelf they never gave a genre: its details show Hal AI's guess (the stand-in's,
+  // HALIGTREE_QA_GENRE) set apart as app-made, labelled “Suggested”, never as its genre; one press on “Use it” makes it
+  // the book's own genre, and the guess is gone.
+  await h.keyboard.press('Escape')
+  await electron.evaluate(({ Menu }) => {
+    const find = (items) => { for (const item of items) { if (item.label === 'Settings…') return item; const deeper = item.submenu && find(item.submenu.items); if (deeper) return deeper } }
+    find(Menu.getApplicationMenu()?.items ?? [])?.click()
+  })
+  const genreSwitch = h.locator('[data-setting-title="Suggest a genre for books"] [role="switch"]').first()
+  const offered = await waitFor(() => genreSwitch.count().then((n) => n === 1), 8000)
+  check('Settings has “Suggest a genre for books”, off to start', offered && (await genreSwitch.getAttribute('aria-checked')) === 'false', JSON.stringify({ offered, checked: offered ? await genreSwitch.getAttribute('aria-checked') : null }))
+  if (offered) await genreSwitch.click()
+  await waitFor(() => genreSwitch.getAttribute('aria-checked').then((v) => v === 'true').catch(() => false), 3000)
+  await wait(400)
+  await h.keyboard.press('Meta+k')
+  await wait(600)
+  await h.keyboard.type('Books', { delay: 40 })
+  await wait(400)
+  await h.keyboard.press('Enter')
+  await waitFor(onPage)
+  await h.locator('[data-reading-filters] [data-reading-filter="all"]').click()
+  const manifesto = h.locator('[data-reading-book]', { hasText: 'Communist Manifesto' }).first()
+  await waitFor(() => manifesto.count().then((n) => n === 1))
+  const manifestoSrc = await manifesto.getAttribute('data-reading-book')
+  await manifesto.click()
+  await waitFor(() => count(`[data-reading-panel="${manifestoSrc}"]`).then((n) => n === 1))
+  const guessed = () => h.evaluate(() => {
+    const panel = document.querySelector('[data-reading-panel]')
+    const guess = panel?.querySelector('[data-reading-suggested]')
+    const words = guess?.querySelector('.italic')
+    return {
+      guess: guess?.getAttribute('data-reading-suggested') ?? null,
+      said: guess?.textContent ?? '',
+      // Set apart: its own quiet panel behind it, the genre in italic, never the panel's own ink.
+      apart: !!guess && getComputedStyle(guess).backgroundColor !== 'rgba(0, 0, 0, 0)' && !!words && getComputedStyle(words).fontStyle === 'italic',
+      own: panel?.querySelector('[data-reading-genre]')?.getAttribute('data-reading-genre') ?? null
+    }
+  })
+  const before = await waitFor(() => guessed().then((one) => one.guess === 'Political philosophy'), 15000)
+  const seen = await guessed()
+  check('a book with no genre shows Hal AI\'s guess, labelled “Suggested”, set apart, and not as its genre', before && /Suggested/.test(seen.said) && seen.apart && seen.own === null, JSON.stringify(seen))
+  await shot('genre-guess')
+  if (before) await h.locator('[data-reading-panel] [data-reading-take-genre]').click()
+  const taken = await waitFor(() => guessed().then((one) => one.own === 'Political philosophy' && one.guess === null), 5000)
+  check('one press on “Use it” makes it the book\'s own genre, and the guess is gone', taken, JSON.stringify(await guessed()))
 } catch (error) {
   check('the journey ran to its end', false, String(error?.message ?? error).slice(0, 300))
 } finally {

@@ -9,10 +9,11 @@ import { chapterOf, useEpubChapters } from '@/components/pdf/epub-chapters'
 import { call } from '@/lib/haligtree'
 import { Island, PanelRow, CloseBeside, Tip } from '../ui'
 import { RowMenu, openFromGrip } from '../row-menu'
+import { NameInPlace } from '../name-in-place'
 import { num } from '../../../../../main/dates'
 import { PlainCover } from './book-card'
 import { AuthorLinks } from './author-view'
-import { BookMenuContext, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setWant, toggleInCollection, type Collection, type Shelved } from './use-reading'
+import { BookMenuContext, dismissGenre, markFinished, markUnfinished, newCollectionWith, openBook, placeOf, setGenre, setWant, takeGenre, toggleInCollection, type Collection, type Shelved } from './use-reading'
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not yet')
 
@@ -29,6 +30,49 @@ const openWords = (one: Shelved): string => {
   const at = placeOf(one)
   // Any saved place, p. 1 too: "Start reading" under "Reading · 50%" said two things of one book (13 Dec).
   return at ? `Continue at p. ${labelFor(one.book.src, at)}` : 'Start reading'
+}
+
+/**
+ * The book's genre: the person's own, pressed to change it in place; else Hal AI's guess (Settings' “Suggest a genre for
+ * books”), set apart as app-made words are (a quiet panel, labelled “Suggested”, the genre in muted italic), with one
+ * press to take it as the book's own or put it aside; else a way to give one.
+ */
+function GenreRow({ one }: { one: Shelved }): React.JSX.Element {
+  const [typing, setTyping] = useState(false)
+  // Another book picked while typing: the field closes, never kept for the next one.
+  useEffect(() => setTyping(false), [one.book.src])
+  const { genre, suggestedGenre } = one.entry
+  const start = (): void => (chime('open'), setTyping(true))
+  return (
+    <PanelRow label="Genre" data-reading-genre-row>
+      {typing ? (
+        <div className="flex min-h-7 items-center">
+          <NameInPlace label="Genre" placeholder="Novel, Poetry, History" initial={genre ?? ''} onDone={(words) => (setTyping(false), words !== null && setGenre(one, words))}
+            className="h-7 w-full min-w-0 rounded-md bg-accent/60 px-2 text-control text-foreground outline-none" />
+        </div>
+      ) : genre ? (
+        <Tip label="Change its genre">
+          <button type="button" data-reading-genre={genre} onClick={start} className="-ml-1.5 flex min-h-7 min-w-0 cursor-pointer items-center rounded-md px-1.5 text-left transition-colors hover:bg-accent/60">
+            <span className="truncate">{genre}</span>
+          </button>
+        </Tip>
+      ) : suggestedGenre ? (
+        <div data-reading-suggested={suggestedGenre} className="reading-suggested">
+          <Tip label="Hal AI’s guess, made on this Mac from its title and first pages">
+            <p className="flex min-w-0 items-baseline gap-1.5"><span className="shrink-0 text-meta font-medium text-muted-foreground">Suggested</span><span className="truncate italic text-(--mf-muted-strong)">{suggestedGenre}</span></p>
+          </Tip>
+          <div className="mt-1.5 flex items-center gap-1">
+            <button type="button" data-reading-take-genre className="mf-note-offer-button !px-2.5 !py-1" onClick={() => takeGenre(one)}>Use it</button>
+            <button type="button" data-reading-dismiss-genre className="mf-note-offer-button !bg-transparent !px-2.5 !py-1 !font-normal text-muted-foreground hover:!bg-foreground/[0.07]" onClick={() => dismissGenre(one)}>Not this</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" data-reading-genre-add onClick={start} className="-ml-1.5 flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
+          <Plus className="size-3" />Add a genre
+        </button>
+      )}
+    </PanelRow>
+  )
 }
 
 /**
@@ -125,6 +169,7 @@ export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelve
 
         <Island compact title="About it">
           <PanelRow label="Format"><V>{one.format === 'EPUB' ? 'Book (EPUB)' : 'PDF'}</V></PanelRow>
+          <GenreRow one={one} />
           {/* An EPUB's length is its chapters, known as soon as its contents are read: never "Not counted yet". */}
           {epub ? <PanelRow label="Chapters"><V>{chapters ? num(chapters.length) : chapters === null ? 'Not listed' : ''}</V></PanelRow>
             : <PanelRow label="Pages"><V>{book.pages ? num(book.pages) : 'Not counted yet'}</V></PanelRow>}

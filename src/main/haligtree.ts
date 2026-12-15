@@ -667,6 +667,8 @@ const DEFAULTS = {
   spotlight: true,
   // Apple Intelligence in Review and the reader (understand.ts): answers checked by meaning, hints, cards from a chapter.
   aiStudy: true,
+  // Hal AI guesses a genre for each book with none of its own, kept apart and shown as its guess on the Books page (reading-genres.ts). Off until asked; Mac only.
+  suggestGenres: false,
   // Long names made short by Apple Intelligence as each note or task is made, the long one kept (long-names.ts). Off until asked.
   nameLong: false,
   // Dates and times lit in notes as they are written, each saying the day it means (extensions/date-words.ts).
@@ -1915,6 +1917,8 @@ export function registerHaligtree(): void {
     if (patch.keys) keysTold(patch.keys)
     // Spotlight's switch: notes put in or taken out now (spotlight.ts).
     if ('spotlight' in patch) app.emit('haligtree:spotlight')
+    // Genres guessed for the books with none: begun now, and every window's shelf shows or drops the guesses.
+    if ('suggestGenres' in patch) (app.emit('haligtree:suggest-genres'), changed())
     if ('mcp' in patch) patch.mcp ? startMcp(mcpBook) : stopMcp()
     if ('stickiesShown' in patch || 'stickiesFrosted' in patch || 'stickiesGlass' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()

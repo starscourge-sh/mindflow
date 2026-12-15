@@ -13,9 +13,10 @@ import { NameInPlace } from '../name-in-place'
 import { num, plural } from '../../../../../main/dates'
 import { quoted } from '../../../../../main/clip'
 import { BookCard, useAcross } from './book-card'
-import { createCollection, deleteCollection, type Collection, type Shelved } from './use-reading'
+import { createCollection, deleteCollection, dismissOffer, takeOffer, type Collection, type Shelved } from './use-reading'
 import { AUTHOR, AuthorHead, KeptFrom, wroteIt } from './author-view'
 import { YearSpread } from './year-spread'
+import type { GenreOffer } from '@/lib/reading-shelf'
 
 /** The five ways to look at the whole shelf, as Apple Books' sidebar lists them; the person's collections follow. */
 export const FILTERS = [
@@ -106,6 +107,27 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
   )
 }
 
+/**
+ * “Make a collection of these 4 gothic novels?”: three or more books whose genre Hal AI guessed alike, and no collection
+ * holds them. Set apart as app-made, its books named, so the person sees what they would get; made, the page shows the
+ * new collection; put aside, it is never offered again.
+ */
+function Offer({ offer, books, onFilter }: { offer: GenreOffer; books: Shelved[]; onFilter: (id: string) => void }): React.JSX.Element {
+  const titles = offer.srcs.map((src) => books.find((one) => one.book.src === src)?.title).filter((one): one is string => !!one)
+  const named = titles.length > 3 ? `${titles.slice(0, 3).join(', ')} and ${plural(titles.length - 3, 'more', 'more')}` : titles.join(', ').replace(/, ([^,]*)$/, ' and $1')
+  return (
+    <div data-reading-offer={offer.key} className="reading-offer">
+      <p className="text-meta font-medium text-muted-foreground">Suggested by Hal AI, on this Mac</p>
+      <p className="mt-1 text-body text-foreground">Make a collection of these {num(offer.srcs.length)} {offer.plural}?</p>
+      <p className="mt-0.5 truncate text-meta italic text-(--mf-muted-strong)">{named}</p>
+      <div className="mt-2.5 flex items-center gap-1.5">
+        <button type="button" data-reading-offer-take className="mf-note-offer-button" onClick={() => void takeOffer(offer).then((id) => id && onFilter(`c:${id}`))}>Make the collection</button>
+        <button type="button" data-reading-offer-dismiss className="mf-note-offer-button !bg-transparent !font-normal text-muted-foreground hover:!bg-foreground/[0.07]" onClick={() => dismissOffer(offer)}>No thanks</button>
+      </div>
+    </div>
+  )
+}
+
 /** The covers in lines of as many as fit across, so a long shelf draws only the lines in view. */
 const lines = (list: Shelved[], across: number): Shelved[][] => {
   const out: Shelved[][] = []
@@ -118,7 +140,7 @@ const lines = (list: Shelved[], across: number): Shelved[][] => {
  * every book as a flat cover with its title and author under it, as Apple Books' All lays them. Arrows move through the
  * covers, Enter reads, Esc puts the panel away.
  */
-export function AllTab({ books, collections, filter, onFilter, query, picked, onPick, back }: { books: Shelved[]; collections: Collection[]; filter: string; onFilter: (id: string) => void; query: string; picked: string | null; onPick: (one: Shelved | null) => void; /** On an author's page: where "Back" goes, and its name. */ back: { label: string; go: () => void } }): React.JSX.Element {
+export function AllTab({ books, collections, offers, filter, onFilter, query, picked, onPick, back }: { books: Shelved[]; collections: Collection[]; offers: GenreOffer[]; filter: string; onFilter: (id: string) => void; query: string; picked: string | null; onPick: (one: Shelved | null) => void; /** On an author's page: where "Back" goes, and its name. */ back: { label: string; go: () => void } }): React.JSX.Element {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const shown = useMemo(() => books.filter((one) => matches(one, filter) && words.every((word) => `${one.title} ${one.book.author} ${one.book.name}`.toLowerCase().includes(word))), [books, filter, words.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   const collection = collections.find((one) => `c:${one.id}` === filter)
@@ -160,6 +182,14 @@ export function AllTab({ books, collections, filter, onFilter, query, picked, on
           </div>
         )}
         {filter === 'finished' && !query.trim() ? <YearSpread books={shown} picked={picked} onPick={onPick} /> : null}
+        {/* A collection Hal AI's guesses offer, one at a time, over all the books only: it glides open and shut. */}
+        <AnimatePresence initial={false}>
+          {filter === 'all' && !query.trim() && offers[0] ? (
+            <motion.div key={offers[0].key} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: still() ? 0 : 0.22, ease: EASE }} className="overflow-hidden">
+              <div className="pt-5"><Offer offer={offers[0]} books={books} onFilter={onFilter} /></div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
         {/* An empty grid of the same tracks, never seen: how many covers fit across is read from it. */}
         <div ref={probe} aria-hidden className="reading-grid pointer-events-none !h-0 !gap-0 !p-0 overflow-hidden" />
         {shown.length ? (

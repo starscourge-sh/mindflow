@@ -131,10 +131,60 @@ test('power user types genres, years and titles: one spelling, one chip, a decad
   store.setDetails(walden, { year: 0 })
   assert.equal(entry(walden).year, null)
 
-  // Clearing a genre takes it off; the AI-suggested genre is its own place and nothing writes it yet.
+  // Clearing a genre takes it off.
   store.setGenre(dune, null)
   assert.equal(entry(dune).genre, null)
-  assert.equal(entry(dune).suggestedGenre, null)
   assert.deepEqual(shelf().genres.map((one) => one.name), ['Novel'])
+})
+
+test('everyday reader with Hal AI guessing genres: a guess is never theirs until taken, each book asked once, a collection offered once', () => {
+  const store = readingStore(shelfDb())
+  const library = [row('carmilla'), row('dracula'), row('udolpho'), row('otranto'), row('emma')]
+  const src = (name: string): string => file(name)
+  const on = () => store.shelf(library, true)
+  const entry = (name: string) => on().entries.find((one) => one.title === name)!
+  store.setGenre(src('emma'), 'Novel')
+
+  // Asked about: only the books with no genre of their own, and never again once asked, whatever came of it.
+  assert.deepEqual(store.unasked(library).map((one) => one.title).sort(), ['carmilla', 'dracula', 'otranto', 'udolpho'])
+  for (const name of ['carmilla', 'dracula', 'udolpho']) store.suggest(src(name), 'Gothic novel')
+  store.suggest(src('otranto'), null)
+  assert.deepEqual(store.unasked(library), [])
+
+  // A guess is kept apart: never their genre, never counted among their genres, and gone with the switch off.
+  assert.equal(entry('dracula').genre, null)
+  assert.equal(entry('dracula').suggestedGenre, 'Gothic novel')
+  assert.deepEqual(on().genres.map((one) => one.name), ['Novel'])
+  assert.equal(store.shelf(library).entries.find((one) => one.title === 'dracula')!.suggestedGenre, null)
+  assert.deepEqual(store.shelf(library).offers, [])
+
+  // Three books share a guess and no collection holds them: one offer, its words ready ("gothic novels").
+  assert.deepEqual(on().offers.map((one) => [one.key, one.plural, one.srcs.length]), [['gothic novel', 'gothic novels', 3]])
+
+  // Taken, the guess is their genre (an existing spelling when it matches one) and the guess is gone.
+  assert.equal(store.takeSuggestion(src('dracula')), 'Gothic novel')
+  assert.equal(entry('dracula').genre, 'Gothic novel')
+  assert.equal(entry('dracula').suggestedGenre, null)
+  assert.equal(store.takeSuggestion(src('dracula')), null)
+  // Two guesses left: no offer now. Undo of the take puts the guess back, and the offer with it.
+  assert.deepEqual(on().offers, [])
+  store.setGenre(src('dracula'), null)
+  store.suggest(src('dracula'), 'Gothic novel')
+  assert.equal(entry('dracula').suggestedGenre, 'Gothic novel')
+  assert.equal(on().offers.length, 1)
+
+  // A collection holding all three ends the offer; so does putting it aside, for good.
+  const id = store.createCollection('Gothic novels', [src('carmilla'), src('dracula'), src('udolpho')])!
+  assert.deepEqual(on().offers, [])
+  store.deleteCollection(id)
+  store.offerDone('Gothic novel')
+  assert.deepEqual(on().offers, [])
+  store.offerAgain('gothic novel')
+  assert.equal(on().offers.length, 1)
+
+  // A guess put aside is gone, and the book is still never asked about again.
+  store.suggest(src('carmilla'), null)
+  assert.equal(entry('carmilla').suggestedGenre, null)
+  assert.deepEqual(store.unasked(library), [])
 })
 

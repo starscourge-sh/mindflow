@@ -25,7 +25,8 @@ type Book = {
   /** How many days ago it was last read. */
   ago?: number
   status?: 'want'
-  genre: string
+  /** Left out: a book the person never gave a genre, as people's shelves have; Hal AI may guess one (main/reading-genres.ts). */
+  genre?: string
   year: number
   original?: string
   hasCover?: boolean
@@ -46,8 +47,8 @@ const BOOKS: Book[] = [
   { slug: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen', format: 'epub', pages: 279, page: 279, ago: 20, genre: 'Romance', year: 1813 },
   { slug: 'study-in-scarlet', title: 'A Study in Scarlet', author: 'Arthur Conan Doyle', format: 'pdf', pages: 156, page: 156, ago: 45, genre: 'Mystery', year: 1887 },
   { slug: 'great-gatsby', title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', format: 'epub', pages: 180, page: 180, ago: 9, genre: 'Classic fiction', year: 1925 },
-  // Never opened: the page shows it as new.
-  { slug: 'communist-manifesto', title: 'The Communist Manifesto', author: 'Karl Marx and Friedrich Engels', format: 'pdf', pages: 68, genre: 'Politics', year: 1848, original: 'Manifest der Kommunistischen Partei' }
+  // Never opened: the page shows it as new. No genre given yet: with “Suggest a genre for books” on, Hal AI guesses one.
+  { slug: 'communist-manifesto', title: 'The Communist Manifesto', author: 'Karl Marx and Friedrich Engels', format: 'pdf', pages: 68, year: 1848, original: 'Manifest der Kommunistischen Partei' }
 ]
 
 const COLLECTIONS: [name: string, slugs: string[]][] = [
@@ -184,7 +185,7 @@ export async function layReadingShelf(): Promise<void> {
       src, title: book.title, author: book.author, pages,
       page: !pages || !book.page ? null : book.page >= book.pages ? pages : pages < 2 ? null : Math.max(1, Math.min(pages - 1, Math.round((book.page / book.pages) * pages))),
       said: !book.page ? null : book.page >= book.pages ? (pages ? null : 'finished') : pages && pages >= 2 ? null : 'reading', ago: book.ago ?? null, want: book.status === 'want',
-      genre: book.genre, year: book.year, originalTitle: book.original ?? null, cover, collections: COLLECTIONS.filter(([, slugs]) => slugs.includes(book.slug)).map(([collection]) => collection)
+      genre: book.genre ?? null, year: book.year, originalTitle: book.original ?? null, cover, collections: COLLECTIONS.filter(([, slugs]) => slugs.includes(book.slug)).map(([collection]) => collection)
     })
   }
   await call('sandbox:reading', lay)

@@ -181,6 +181,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   .reading-filter .reading-collections-list > svg { display: none; }
 }
 
+<<<<<<< HEAD
 /* A figure that is the hero, the word after it quiet (the board's "3, then a human sentence"): the books' serif, lining digits. */
 .reading-figure {
   font-family: var(--mf-display);
@@ -304,3 +305,21 @@ html:is([data-width='page'], [data-width='wide']) .reading-room:has(.reading-pan
   text-align: center;
 }
 
+=======
+
+/* Hal AI's words on the page are set apart as app-made words are everywhere (ai-offers.tsx): a quiet panel a step off
+   the page, never the person's own ink. A book's guessed genre in its details, and a collection its guesses offer. */
+.reading-suggested {
+  margin-block: 0.125rem;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+  min-width: 0;
+}
+.reading-offer {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+}
+>>>>>>> 1e562d5c6 (Books can guess a genre for a book that has none: Settings › Review “Suggest a genre for books” (off to start, only on a Mac with Hal AI) has Hal AI read each such book's title, author and first pages on this Mac, once per book, a few at a time; the book's details show the guess set apart, labelled “Suggested”, with “Use it” to make it the book's own genre or “Not this”, each with Undo. A guess is never counted as the person's genre. When three or more books share a guess and no collection holds them, All offers once to make them a collection. The details also show and change the book's own genre. The sandbox's Communist Manifesto has no genre now, so the seed must be made again)

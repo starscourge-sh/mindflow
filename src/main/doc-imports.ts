@@ -104,6 +104,19 @@ export async function epubFacts(path: string): Promise<{ title: string; author: 
   }
 }
 
+/** An EPUB's description and its opening words, as plain text, up to `most` letters: what Hal AI reads to guess its genre (reading-genres.ts). */
+export async function epubOpening(path: string, most = 3000): Promise<string> {
+  const { opf, root, text } = await openEpub(path)
+  const items = new Map([...opf.matchAll(/<item\b[^>]*>/gi)].map((one) => [attrOf(one[0], 'id'), { href: attrOf(one[0], 'href'), type: attrOf(one[0], 'media-type') }]))
+  let out = unescape(tagText(opf, 'description'))
+  for (const one of [...opf.matchAll(/<itemref\b[^>]*>/gi)].map((ref) => items.get(attrOf(ref[0], 'idref')))) {
+    if (out.length >= most) break
+    if (!one || !/html/i.test(one.type)) continue
+    out += `\n${unescape(bodyOf(text(posix.normalize(`${root}${decodeURIComponent(one.href.split('#')[0])}`))).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')}`
+  }
+  return out.trim().slice(0, most)
+}
+
 /** An EPUB book as a page a chapter, in reading order, in a folder named after the book. */
 export async function importEpub(path: string): Promise<Made> {
   const source = (at: number): string => `epub:${path}#${at}`

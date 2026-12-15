@@ -1,7 +1,7 @@
 import { createContext, createElement, useMemo } from 'react'
 import { Folder, FolderMinus } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { useReadingShelf, readingActions, showBook, type ReadingEntry } from '@/lib/reading-shelf'
+import { useReadingShelf, readingActions, showBook, type GenreOffer, type ReadingEntry } from '@/lib/reading-shelf'
 import type { Book } from '@/components/pdf/book-head'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookMenu, titleOf } from '@/components/pdf/book-menu'
@@ -34,7 +34,7 @@ export type Shelved = {
 }
 export type Collection = { id: string; name: string; count: number }
 
-export type ReadingShelf = { books: Shelved[]; collections: Collection[]; loaded: boolean }
+export type ReadingShelf = { books: Shelved[]; collections: Collection[]; /** Collections Hal AI's guessed genres offer, with Settings' “Suggest a genre for books” on. */ offers: GenreOffer[]; loaded: boolean }
 
 /** Every book, most lately read or added first, and the person's collections. */
 export function useReading(): ReadingShelf {
@@ -51,8 +51,8 @@ export function useReading(): ReadingShelf {
         fresh: !entry.readAt,
         collections: entry.collections
       }))
-    return { books, loaded: shelf.loaded, collections: shelf.collections.map((each) => ({ id: each.id, name: each.name, count: each.count })) }
-  }, [shelf.entries, shelf.collections, shelf.loaded])
+    return { books, loaded: shelf.loaded, offers: shelf.offers, collections: shelf.collections.map((each) => ({ id: each.id, name: each.name, count: each.count })) }
+  }, [shelf.entries, shelf.collections, shelf.offers, shelf.loaded])
 }
 
 /** At its ribbon, else where you left off, else the first page: the one page every way in opens at. */
@@ -90,6 +90,56 @@ export function setWant(one: Shelved, on: boolean): void {
   void readingActions.setStatus(one.book.src, on ? 'want' : null).then(() => {
     chime(on ? 'on' : 'off')
     toast(on ? `${quoted(one.title, 41)} is on your Want to Read list` : `${quoted(one.title, 41)} is off your Want to Read list`, () => void readingActions.setStatus(one.book.src, was.status, { page: was.page }).then(() => chime('undo')))
+  })
+}
+
+/** The book's own genre, as typed in its details: empty takes it away; Undo puts back what it was. */
+export function setGenre(one: Shelved, typed: string): void {
+  const was = one.entry.genre
+  void readingActions.setGenre(one.book.src, typed.trim() || null).then((now) => {
+    if (now === false || (now ?? null) === was) return
+    chime('tap')
+    toast(now ? `${quoted(one.title, 41)} is shelved as ${quoted(now, 30)}` : `${quoted(one.title, 41)} has no genre now`, () => void readingActions.setGenre(one.book.src, was).then(() => chime('undo')))
+  })
+}
+
+/** Hal AI's guess taken as the book's own genre; Undo makes it a guess again. */
+export function takeGenre(one: Shelved): void {
+  const guess = one.entry.suggestedGenre
+  if (!guess) return
+  void readingActions.takeGenre(one.book.src).then((kept) => {
+    if (!kept) return
+    chime('noted')
+    toast(`${quoted(one.title, 41)} is shelved as ${quoted(kept, 30)}`, () => void readingActions.setGenre(one.book.src, null).then(() => readingActions.suggestGenre(one.book.src, guess)).then(() => chime('undo')))
+  })
+}
+
+/** Hal AI's guess put aside: the book is never asked about again. Undo brings the guess back. */
+export function dismissGenre(one: Shelved): void {
+  const guess = one.entry.suggestedGenre
+  if (!guess) return
+  void readingActions.suggestGenre(one.book.src, null).then(() => {
+    chime('off')
+    toast(`Hal AI’s guess for ${quoted(one.title, 41)} put aside`, () => void readingActions.suggestGenre(one.book.src, guess).then(() => chime('undo')))
+  })
+}
+
+/** The offered collection made, named for the genre ("Gothic novels"), its books in it; never offered again. Answers its id. */
+export async function takeOffer(offer: GenreOffer): Promise<string | null> {
+  const name = offer.plural.charAt(0).toUpperCase() + offer.plural.slice(1)
+  const id = await readingActions.createCollection(name, offer.srcs)
+  if (!id) return null
+  await readingActions.offerDone(offer.key)
+  chime('noted')
+  toast(`Collection ${quoted(name, 41)} made with ${offer.srcs.length} books`, () => void readingActions.deleteCollection(id).then(() => readingActions.offerAgain(offer.key)).then(() => chime('undo')))
+  return id
+}
+
+/** The offered collection put aside: never offered again. Undo offers it again. */
+export function dismissOffer(offer: GenreOffer): void {
+  void readingActions.offerDone(offer.key).then(() => {
+    chime('off')
+    toast(`Not offered again: a collection of ${offer.plural}`, () => void readingActions.offerAgain(offer.key).then(() => chime('undo')))
   })
 }
 

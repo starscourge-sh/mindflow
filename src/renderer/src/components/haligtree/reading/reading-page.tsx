@@ -97,7 +97,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   ) : !books.length ? (
     <EmptyLibrary />
   ) : (
-    <AllTab books={books} collections={collections} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} back={{ label: fromLabel, go: backFrom }} />
+    <AllTab books={books} collections={collections} offers={offers} filter={filter} onFilter={setFilter} query={query} picked={pickedSrc} onPick={onPick} back={{ label: fromLabel, go: backFrom }} />
   )
   return (
     <Page title="Books" dock waiting={!loaded} count={books.length || undefined} unit={['book', 'books']}

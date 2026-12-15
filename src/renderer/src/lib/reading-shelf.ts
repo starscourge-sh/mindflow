@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { call, unloaded, useLive } from './haligtree'
-import type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus } from '../../../main/reading-words'
+import type { GenreOffer, ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus } from '../../../main/reading-words'
 import type { CollectionGone } from '../../../main/reading-store'
-export type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus }
+export type { GenreOffer, ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, ReadingStatus }
 
 /**
  * The Books page's data: every PDF and EPUB the person keeps, with what they keep about each (status, genre, year,
@@ -15,7 +15,8 @@ export type { ReadingCollection, ReadingEntry, ReadingGenre, ReadingShelf, Readi
 const NO_ENTRIES: ReadingEntry[] = []
 const NO_COLLECTIONS: ReadingCollection[] = []
 const NO_GENRES: ReadingGenre[] = []
-const EMPTY: ReadingShelf = { entries: NO_ENTRIES, collections: NO_COLLECTIONS, genres: NO_GENRES }
+const NO_OFFERS: GenreOffer[] = []
+const EMPTY: ReadingShelf = { entries: NO_ENTRIES, collections: NO_COLLECTIONS, genres: NO_GENRES, offers: NO_OFFERS }
 
 /**
  * Each of these answers what an Undo needs (as reading-store.ts says), and each is the same function on every render.
@@ -26,6 +27,14 @@ export const readingActions = {
   setStatus: (src: string, status: ReadingStatus | null, options?: { page?: number | null }) => call<{ status: ReadingStatus | null; page: number | null } | null>('reading:status', src, status, options),
   /** As typed; a genre already in use under other capitals is that genre. Null or empty takes it away. Answers the genre kept. */
   setGenre: (src: string, genre: string | null) => call<string | null | false>('reading:genre', src, genre),
+  /** Hal AI's guessed genre taken as the book's own. Answers the genre kept, or null when there was no guess. */
+  takeGenre: (src: string) => call<string | null>('reading:genre:take', src),
+  /** A guess put back (Undo), or put aside with null: the book is never asked about again either way. */
+  suggestGenre: (src: string, genre: string | null) => call<boolean>('reading:genre:suggest', src, genre),
+  /** An offered collection taken or put aside: never offered again. */
+  offerDone: (key: string) => call<void>('reading:offer:done', key),
+  /** Undo of putting an offer aside. */
+  offerAgain: (key: string) => call<void>('reading:offer:again', key),
   /** Year and original title, as typed; a field left out stays as it is. */
   setDetails: (src: string, details: { year?: number | string | null; originalTitle?: string | null }) => call<boolean>('reading:details', src, details),
   /** Puts books in a collection (one already in is not put in twice). Answers how many were added. */
