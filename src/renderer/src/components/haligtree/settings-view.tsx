@@ -94,7 +94,7 @@ import { useHere } from '@/lib/split'
 import { Lead, plain } from './lead'
 import { backedUpAgo, chooseBackupFolder } from '@/lib/backups'
 import { TimeField } from './time-field'
-import { RecordingNames } from './long-names'
+import { LongNamesSetting, RecordingNames } from './long-names'
 import { MOOD_INK } from './mood'
 import { AccentSwatches, barChoices, BlurSample, boxPlaceChoices, boxScreenChoices, bubbleChoices, Choices, citeModeChoices, citeStyleChoices, Column, COLUMN_OF, CountSample, DarkFrame, DatesSample, DayHintsSample, DimLinesSample, dockChoices, folderChoices, FoldSample, handChoices, highlightChoices, IconColourSample, LineJumpSample, LineNumbersSample, linkChoices, ListPictureSample, LockSample, MarksSample, meaningChoices, menuIconChoices, MotionSample, OffersSample, paperChoices, PictureSample, pictureSizeChoices, pillSitsChoices, POSTCARD_BORDERS, postcardChoices, propsPlaceChoices, saveStarterTheme, SidebarLookChoice, SidebarSideChoice, SidebarStyleChoice, StepAsideSample, tagLookChoices, TalkSample, ThemeFileGuide, ThemeTiles, ThoughtBarSample, TidySample, timerShowsChoices, TitleTopSample, tocChoices, TranscribeSample, TypePauseSample, TypewriterSample, TypingSample, widthChoices, Win, Words } from './settings-show'
 import { useDeskAway } from '@/lib/desk-away'
@@ -976,6 +976,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           </Setting>
           <Setting title="Properties" note="Where a note's properties sit: under its title, above the text, or beside the page, in its right margin." more="Beside the page needs a wide window; narrower, they sit above the text." keywords="properties fields metadata frontmatter margin side beside above top strip"
             below={<Choices label="Properties" options={propsPlaceChoices} on={(id) => id === (settings.propsPlace ?? 'above')} pick={(propsPlace) => set({ propsPlace: propsPlace as Settings['propsPlace'] })} />} />
+          <LongNamesSetting on={settings.nameLong === true} set={(nameLong) => set({ nameLong })} />
           <Setting title="Dates and times lit" note="A date or time in a note is lit as you write it; rest on one to see its day." more="Read as on the day the note was written, so “tomorrow” in an old note says which day it was." keywords="date time day highlight lit tomorrow friday calendar when detect" data-mac-needs="every">
             <DatesSample on={settings.datesLit !== false} />
             <Switch checked={settings.datesLit !== false} onCheckedChange={(datesLit) => set({ datesLit })} />

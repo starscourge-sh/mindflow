@@ -3,6 +3,7 @@ import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Setting } from './settings-view'
 import { Orb } from './orb'
 import { namedByApp, toast } from './ui'
 import { num, plural } from '../../../../main/dates'
@@ -10,11 +11,20 @@ import { num, plural } from '../../../../main/dates'
 type Long = { kind: 'capture' | 'task'; id: string; name: string; /** A recording named after its event, not by what was said. */ fromEvent?: boolean }
 type Row = Long & { to: string; on: boolean }
 
+/** A long name and, on, the short one Apple Intelligence gives it, the long one kept under it. */
+const LongNamesSample = ({ on }: { on: boolean }): React.JSX.Element => (
+  <span data-preview="long-names" data-on={on || undefined} className="flex h-9 w-40 flex-col justify-center overflow-hidden rounded-md border bg-background px-2 leading-none">
+    <span className={`truncate text-[0.5882rem] font-semibold text-foreground transition-opacity duration-200 ${on ? '' : 'opacity-0'}`}>Build a database in Go</span>
+    <span className="mt-[0.1765rem] truncate text-[0.5294rem] text-muted-foreground">Go: Code a database in 45 steps: a series of…</span>
+  </span>
+)
+
 type Was = { id: string; title: string }
 
 /**
  * A list of names the app would give, looked over before any is changed: each shown as Apple Intelligence names it,
- * changeable or left out, then one notice with Undo. "Name 12 recordings by what was said" is this.
+ * changeable or left out, then one notice with Undo. "Rename the long ones I have…" and "Name 12 recordings by what
+ * was said" are both this.
  */
 function RenamePreview({ offer, list, ask, done, what, after }: {
   /** The button that starts it. */
@@ -89,6 +99,32 @@ function RenamePreview({ offer, list, ask, done, what, after }: {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * Settings' "Name long notes for me" (main/long-names.ts): on, each note or task made with a long name is named
+ * short by Apple Intelligence on this Mac, its long name kept. "Rename the long ones…" does those already kept:
+ * a list to look over first, each name changeable or left out, then one notice with Undo.
+ */
+export function LongNamesSetting({ on, set }: { on: boolean; set: (on: boolean) => void }): React.JSX.Element | null {
+  // Not drawn at all on a Mac without Apple Intelligence: Settings' "Apple Intelligence" line says what it would add.
+  if (!useHas('ai')) return null
+  return (
+    <div data-mac-needs="ai">
+      <Setting title="Name long notes for me" note="A note or task made with a long name gets a short one from Hal AI; the long one stays."
+        more="A note keeps its long first line under the short name, and is found by either. A task's long words move to its description. On this Mac, with nothing sent anywhere."
+        keywords="rename long name title short apple intelligence alias backfill task description auto name"
+        below={(
+          <div data-long-names>
+            <RenamePreview offer="Rename the long ones I have…" list={() => call<Long[]>('names:long')} ask={(one) => call<string | null>('names:ask', one.name)}
+              done={(count) => `Renamed ${plural(count, 'note or task', 'notes and tasks')}, their long names kept`} what={(one) => `${one.kind === 'task' ? 'Task' : 'Note'}, now “${one.name}”`} />
+          </div>
+        )}>
+        <LongNamesSample on={on} />
+        <Switch aria-label="Name long notes for me" checked={on} onCheckedChange={set} />
+      </Setting>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import { changed, database } from './captures'
 import { LABEL } from './book-words'
+import { titled } from './write'
 import { writeMarkdown } from './backup'
 import { markdown } from './haligtree'
 import { caps, shaped } from './understand'
@@ -15,8 +16,15 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
  * as another name of the note (its aliases, which search and links read). A task's long words move to its
  * description, and the short name is its title. Every change is given back as it was before, for one Undo.
  *
- * Used now for recordings named by what was said, after a preview. Under HALIGTREE_QA_CAPS=ai the stand-in in write.ts answers.
+ * Settings' "Name long notes for me" does this as each note or task is made; "Rename the long ones…" does the ones
+ * already kept, after a preview. Under HALIGTREE_QA_CAPS=ai the stand-in in write.ts answers.
  */
+
+/** Long: more than seven words, or past 56 characters, its #tags left out ("send shaun loom on a.i assisted jackhammer experience"). */
+export const isLong = (name: string): boolean => {
+  const words = name.replace(/(?<=^|\s)#[\p{L}\p{N}_/-]+/gu, ' ').replace(/\s+/g, ' ').trim()
+  return words.split(' ').length > 7 || words.length > 56
+}
 
 export type Long = { kind: 'capture' | 'task'; id: string; name: string }
 export type Renamed = Long & { to: string }
@@ -29,6 +37,21 @@ type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string |
 
 type Doc = { type: 'doc'; content?: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] }
 const text = (words: string): { type: 'text'; text: string } => ({ type: 'text', text: words })
+
+/** What the model is shown: the long name, and the first words after it. Kept only when it is short and new. */
+const askName = async (name: string, more = ''): Promise<string | null> => {
+  const said = await titled(name, more)
+  const short = 'error' in said ? '' : String(said.title ?? '').trim()
+  return short && short.length <= 60 && !isLong(short) && short.toLowerCase() !== name.toLowerCase() ? short : null
+}
+
+/** The long ones kept: open notes and open tasks, newest first, private notes left out. */
+function longOnes(): Long[] {
+  const db = database()
+  const notes = (db.prepare(`select 'capture' as kind, id, ${LABEL} as name from captures where status not in ('discarded') and private = 0 order by captured_at desc limit 4000`).all() as Long[])
+  const tasks = (db.prepare("select 'task' as kind, id, title as name from tasks where status = 'open' order by created_at desc limit 4000").all() as Long[])
+  return [...notes, ...tasks].filter((one) => one.name && isLong(one.name))
+}
 
 function rename(one: Renamed): Was | null {
   const db = database()
@@ -218,7 +241,23 @@ function recordingsToName(): (Long & { fromEvent: boolean })[] {
   })
 }
 
-export function registerLongNames(ai: () => boolean, main: () => BrowserWindow | null): void {
+/** As each note or task is made, with "Name long notes for me" on: named in the background, its long name kept. */
+let named: () => boolean = () => false
+export function nameIfLong(kind: 'capture' | 'task', id: string): void {
+  if (!named()) return
+  const db = database()
+  const row = (kind === 'task' ? db.prepare('select title as name from tasks where id = ?') : db.prepare(`select ${LABEL} as name, private from captures where id = ?`)).get(id) as { name: string; private?: number } | undefined
+  if (!row?.name || row.private || !isLong(row.name)) return
+  void askName(row.name).then((to) => {
+    const was = to && rename({ kind, id, name: row.name, to })
+    if (!to || !was) return
+    told({ id, from: row.name, to, was: [was], quiet: true })
+    changed()
+  })
+}
+
+export function registerLongNames(on: () => boolean, ai: () => boolean, main: () => BrowserWindow | null): void {
+  named = on
   aiOn = ai
   home = main
   // The backfill: none offered where Apple Intelligence is off or missing.
@@ -228,6 +267,8 @@ export function registerLongNames(ai: () => boolean, main: () => BrowserWindow |
     const topic = one && (await topicOf(one))
     return one && topic ? saidName(topic, one.at) : null
   })
+  ipcMain.handle('haligtree:names:long', () => longOnes())
+  ipcMain.handle('haligtree:names:ask', (_event, name: unknown) => askName(String(name ?? '')))
   ipcMain.handle('haligtree:names:apply', (_event, list: unknown) => {
     const done = (Array.isArray(list) ? list : []).flatMap((one: Renamed) => {
       const was = one && typeof one.to === 'string' && one.to.trim() ? rename({ kind: one.kind === 'task' ? 'task' : 'capture', id: String(one.id), name: String(one.name), to: one.to.trim() }) : null
