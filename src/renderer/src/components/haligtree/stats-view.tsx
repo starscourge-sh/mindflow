@@ -191,7 +191,7 @@ export function StatsView({ recap: asked }: { recap?: string }): React.JSX.Eleme
 export function SpanFigures({ span }: { span: 'month' | 'year' }): React.JSX.Element | null {
   const stats = useLive(haligtree.stats, null as Stats | null)
   if (!stats) return null
-  return <div data-span-figures={span} className="list-out mt-10 max-w-[62ch]"><Figures part={span} stats={stats} /></div>
+  return <div data-span-figures={span} className="list-out mt-10"><Figures part={span} stats={stats} /></div>
 }
 
 function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Element {
