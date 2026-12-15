@@ -197,7 +197,10 @@ export function relaunch(into: 'sandbox' | 'real' | { book: string }, reset = fa
   if (HANDED) console.warn('[haligtree] the dev runner has gone, so the next book starts from here')
   if (DEV) return start(to)
   const marker = arrival()
-  spawn(process.execPath, argsFor(to), { detached: true, stdio: 'ignore', env: { ...process.env, HALIGTREE_ARRIVAL: marker } }).unref()
+  // Under test it stays in the test's own process group, so the run's clean-up stops it with everything else: detached,
+  // a reset's new copy outlived its test by 17 hours (15 Dec, the site's seed run). For a person it is detached, to
+  // outlive this run.
+  spawn(process.execPath, argsFor(to), { detached: !process.env.HALIGTREE_QA_AWAY, stdio: 'ignore', env: { ...process.env, HALIGTREE_ARRIVAL: marker } }).unref()
   // app.exit skips will-quit, so the book left is shut here: no -wal left beside it.
   whenArrived(marker, () => (shutDatabase(), app.exit(0)))
 }

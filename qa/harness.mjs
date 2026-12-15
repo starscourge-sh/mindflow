@@ -69,11 +69,13 @@ export function checks() {
  * still kills every app it started.
  */
 const started = new Set()
-const endAll = () => { for (const child of started) try { child.kill('SIGKILL') } catch {} }
+// Its whole process group: Playwright starts the app at the head of a group of its own, and a sandbox reset's new copy
+// of the app stays in that group under test (main/sandbox.ts), where it once outlived its run by 17 hours (15 Dec).
+const endAll = () => { for (const child of started) { try { process.kill(-child.pid, 'SIGKILL') } catch {} try { child.kill('SIGKILL') } catch {} } }
 let told = false
 const killedAtEnd = (child) => {
   started.add(child)
-  child.once('exit', () => started.delete(child))
+  // Kept after it exits: what it left in its group is stopped at the end too.
   if (told) return
   told = true
   process.on('exit', endAll)

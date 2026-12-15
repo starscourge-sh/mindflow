@@ -31,7 +31,7 @@ const launch = async (args = '', seeded = false) => {
 const stub = (c) => c.electron.evaluate(({ app }) => {
   globalThis.__relaunched = null
   const children = process.mainModule.require('child_process')
-  children.spawn = (_command, args) => (globalThis.__relaunched = args ?? [], { unref() {}, on() {}, kill() {} })
+  children.spawn = (_command, args, options) => (globalThis.__relaunched = args ?? [], globalThis.__detached = !!options?.detached, { unref() {}, on() {}, kill() {} })
   app.relaunch = (options) => void (globalThis.__relaunched = options?.args ?? [])
   app.quit = () => void (globalThis.__quit = true)
   app.exit = () => void (globalThis.__quit = true)
@@ -82,6 +82,9 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   await c.h.evaluate((one) => window.dispatchEvent(new CustomEvent('haligtree:book-switch', { detail: one })), id)
   const args = await relaunched(c)
   check('switching restarts into the book', argsOf(args) === `--book=${id}`, JSON.stringify(args))
+  // Under test the new copy stays in the run's own process group, so the run's end stops it: detached, a reset's new
+  // copy of the app outlived its run by 17 hours (15 Dec).
+  check('under test, the new copy stays in the run\'s process group, never detached', (await c.electron.evaluate(() => globalThis.__detached)) === false)
   check('the book is remembered as the last open', JSON.parse(readFileSync(join(root, 'books.json'), 'utf8')).last === id)
   await c.close()
 }
