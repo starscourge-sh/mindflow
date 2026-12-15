@@ -711,7 +711,6 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     // Said again, started for you: the new note comes first tomorrow, and this one points to it from now on.
     post.type !== 'day' && { id: 'changed', label: 'Changed my mind', icon: <RefreshCcw className="size-4" />, run: () => (chime('tap'), setMind(true), setRestacking(true)) },
     reaction('use'),
-    post.type !== 'day' && reaction('less'),
     'separator',
     // The ways in every list's row offers: here, in a new tab, or to the side (⌘-click and ⌥-click do the same).
     { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: onOpen },
