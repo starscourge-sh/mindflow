@@ -81,7 +81,6 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: 'G Q', does: 'Go to Eisenhower matrix: every task in four boxes', where: 'Main window' },
   { group: 'Getting around', keys: 'G W', does: 'Go to Feed: the day\'s own things, a short list that ends', where: 'Main window' },
   { group: 'Getting around', keys: 'G ,', does: 'Go to Files: every picture, recording and document your notes keep', where: 'Main window' },
-  { group: 'Getting around', keys: 'G +', does: 'Go to Tasks, Upcoming: tomorrow is at the top', where: 'Main window' },
   { group: 'Getting around', keys: 'G H', does: 'Go to Questions: what you are still asking, and what you found', where: 'Main window' },
   { group: 'Getting around', keys: 'G L', does: 'Go to the Inbox with “Show dealt with too” on: every note and task', where: 'Main window' },
   { group: 'Getting around', keys: 'G K', does: "Go to the week's page", where: 'Main window' },

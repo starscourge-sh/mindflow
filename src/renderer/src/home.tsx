@@ -1933,8 +1933,7 @@ export function Home(): React.JSX.Element {
       if (event.key === 'Shift') return
       if (gPending.current) {
         gPending.current = false
-        // G + is the = key, with Shift or without, as its keycap says.
-        const letter = event.key === '=' ? '+' : event.key.toLowerCase()
+        const letter = event.key.toLowerCase()
         const to = SECTIONS.find((section) => section.key === letter)?.id ?? G_ALIASES[letter]
         // Taken here, so G T goes to Tasks and does not also move a task to today.
         if (to) {

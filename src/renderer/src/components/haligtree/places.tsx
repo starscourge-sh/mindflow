@@ -136,7 +136,7 @@ export const SHAPE = SIDEBAR_SHAPE
  * G and a letter for pages that are not rows of their own any more: the task
  * lists are tabs of one row now, and still a G away.
  */
-export const G_ALIASES: Record<string, string> = { u: 'upcoming', '+': 'upcoming', z: 'later', o: 'routines', '*': 'alltasks', q: 'matrix', l: 'all', '.': 'lookups' }
+export const G_ALIASES: Record<string, string> = { u: 'upcoming', z: 'later', o: 'routines', '*': 'alltasks', q: 'matrix', l: 'all', '.': 'lookups' }
 
 /** The task lists that are tabs of the one Tasks row: on any of them, its row is lit. */
 export const TASK_PAGES = ['today', 'tomorrow', 'week', 'upcoming', 'later', 'routines', 'alltasks', 'matrix', 'projects', 'project']
