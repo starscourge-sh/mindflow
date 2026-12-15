@@ -1176,7 +1176,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // A piece of Writing can be written in the quiet room: only its title and words, over the whole window.
   const room = useWritingRoom(item.tier === 'article' ? ready : null)
   useWritingSound(ready, room.on)
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const boardShown = board.on && !past && !!ready && !ready.isDestroyed
   // The board needs the room: the details step aside while it shows, a click away.
   const [propsOut, setPropsOut] = useState(false)

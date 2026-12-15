@@ -10,7 +10,7 @@ import { HaligtreeEditor, TAGS } from '../haligtree'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf, notes, type Day } from '@/lib/notes'
 import { chime } from '@/lib/sound'
-import { unloaded, useLive, haligtree, type DaySession, type Pin, type Settings, type Task } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type DaySession, type Pin, type Task } from '@/lib/haligtree'
 import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { useKept } from '@/lib/nav'
@@ -81,7 +81,6 @@ export function DayView({ onOpen, start, onScale, onView }: {
   // A row's right click: a task's menu as on Today, a note's as in the sidebar.
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const pins = useLive(haligtree.pins, [] as Pin[])
-  const settings = useLive(haligtree.settings, null as Settings | null)
   const taskNow = useTaskNow()
   // Each task's length, so every list on the page says its time as Tasks does (“40 min of 1 h”): one lookup, not a search a row.
   const lengths = useMemo(() => new Map(tasks.map((one) => [one.id, one.estimate])), [tasks])

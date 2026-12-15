@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { useHas } from '@/lib/needs'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Orb } from './orb'

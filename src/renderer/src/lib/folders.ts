@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { call, haligtree, useLive } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
-import { num, plural } from '../../../main/dates'
+import { num } from '../../../main/dates'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 
 /**

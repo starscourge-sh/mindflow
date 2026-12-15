@@ -10,7 +10,6 @@ import { EASE, shift, still } from '@/lib/motion'
 import { GrainFill, PAPER_INK, drawingFor } from './grain'
 import type { Moment as MainMoment } from '../../../../main/celebrate'
 import { Tip, toast } from './ui'
-import { working } from './beam'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { readingNow } from '@/lib/read-aloud'
 

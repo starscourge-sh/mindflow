@@ -649,6 +649,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // which plays it once.
   const [gleam, setGleam] = useState(0)
   const done = worked(focus, now)
+  const left = focus.plannedMs ? focus.plannedMs - done : null
 
   // This session's log, as it grows. A bare session (no task) has one too: only a timer, a break or rounds do not.
   const timer = !isSession(focus)

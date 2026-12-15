@@ -2020,12 +2020,6 @@ const OffersDemo: Demo = ({ live }) => {
 // ---------------------------------------------------------------- The powers that had no picture
 
 const POP = 'shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]'
-/** A switch, drawn as Settings draws one. */
-const Toggle = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-primary' : 'bg-foreground/15'}`}>
-    <span className="absolute top-0.5 left-0.5 size-3 rounded-full shrink-0 bg-background shadow-sm transition-transform duration-200" style={{ transform: on ? 'translateX(12px)' : 'none' }} />
-  </span>
-)
 /** A button in an offer or a sheet: the app's quiet one, or its filled one. */
 const Btn = ({ children, on = false, className = '' }: { children: ReactNode; on?: boolean; className?: string }): React.JSX.Element => (
   <span className={`rounded-md px-2 py-0.5 text-meta font-medium whitespace-nowrap transition-colors duration-200 ${on ? 'bg-primary text-primary-foreground' : 'bg-foreground/[0.07] text-foreground'} ${className}`}>{children}</span>

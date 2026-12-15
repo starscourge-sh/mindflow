@@ -1,5 +1,4 @@
 import { dialog, ipcMain, webContents, type WebContents } from 'electron'
-import { unreached } from './outside'
 import { createHash } from 'crypto'
 import { readdir, realpath, stat } from 'fs/promises'
 import { basename, extname, isAbsolute, join } from 'path'

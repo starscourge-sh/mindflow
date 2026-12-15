@@ -411,8 +411,7 @@ function play(notes: Note[]): void {
   if (!context) return
   const start = context.currentTime
   const sound = PACKS[pack]
-  // Square and saw are loud for their level; they are brought down to match.
-  const loud = sound.osc === 'square' || sound.osc === 'sawtooth' ? 0.45 : 1
+  const loud = 1
   const full = FULL[pack]
   for (const [frequency, delay, length = 0.18, peak = 0.07, to, swell = 0.004] of notes) {
     const at = start + delay
@@ -1187,7 +1186,7 @@ export function holding(ms: number): (how: 'done' | 'early') => void {
   if (!context) return () => undefined
   const at = context.currentTime
   const sound = PACKS[pack]
-  const loud = sound.osc === 'square' || sound.osc === 'sawtooth' ? 0.45 : 1
+  const loud = 1
   const peak = 0.035 * sound.gain * loud * volume
   const level = context.createGain()
   level.gain.setValueAtTime(0.0001, at)

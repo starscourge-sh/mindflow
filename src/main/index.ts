@@ -2454,7 +2454,6 @@ app.on('browser-window-created', (_event, win) => {
   setImmediate(() => !win.isDestroyed() && protect(win))
 })
 
-let homePainted = false
 /**
  * The main window's page has drawn itself (its first render, then a frame):
  * not just Chromium's first paint, which comes before any of the app's code
@@ -2836,12 +2835,11 @@ function makeHome(): BrowserWindow {
   home.on('closed', () => {
     if (made !== home) return
     home = null
-    homePainted = false
     homeDrawn = false
     homeAsked = false
   })
   reached('made')
-  home.once('ready-to-show', () => ((homePainted = true), reached('painted')))
+  home.once('ready-to-show', () => reached('painted'))
   home.once('show', () => void (reached('shown'), qaTrace('home', home!, { drawn: homeDrawn, url: home!.webContents.getURL() })))
   // The fill icon follows the window, however it was filled or brought back:
   // the green button, a drag, a tiling manager. Not while it glides.
