@@ -1387,8 +1387,6 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       density={density}
       onDensity={(next) => setView({ ...view, density: next })}
       {...(columned ? COLUMNS_OR_LIST : {})}
-      // Rows only: tiles keep their plain headings, so a grid is offered no "Sections as".
-      sections={density === 'list' || density === 'compact' ? islandsOn : undefined}
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={kindChips ? 'kind' : ''} wrap />

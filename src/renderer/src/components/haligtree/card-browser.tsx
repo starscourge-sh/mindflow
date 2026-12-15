@@ -426,7 +426,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return [...out].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)) })
   }, [ordered, grouping, view.group, view.sort]) // eslint-disable-line react-hooks/exhaustive-deps
   // Each group folds under its heading, in every density: in the grid, a deck's first card faces and "Show more".
-  const island = useIslands('cards', !!grouping && view.islands !== false)
+  const island = useIslands('cards', !!grouping)
   const { groups: drawn, islands } = island(groups, query)
   const shown = drawn.flatMap(([, one]) => one)
   const several = usePickMixed(ordered.map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), { here })
@@ -695,8 +695,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         {!compact && gridActions}
         <Display view={view} onChange={setView} facets={facets} items={cards} count={cards.length} sorts={sortsHere} groups={groupsHere} compact={compact}
           sortNote={view.group === 'source' ? 'Within each book or video, cards go in page or time order.' : undefined}
-          density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'grid', 'compact']} names={{ grid: 'Cards', compact: 'Table' }}
-          sections={(shown) => shown.islands !== false} />
+          density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'grid', 'compact']} names={{ grid: 'Cards', compact: 'Table' }} />
       </TabControls>
       {paste}
       {just && (
