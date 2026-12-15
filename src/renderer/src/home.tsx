@@ -126,7 +126,7 @@ import { NAMING_MENU } from '@/components/haligtree/name-in-place'
 import { BookMark, BookName, BookShelf, NewBookRow, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
 import { Welcome } from '@/components/haligtree/welcome'
 import { PageHint, pageSaid } from '@/components/haligtree/page-hint'
-import { onboarding, playWelcome, tryWelcome } from '@/lib/onboarding'
+import { onboarding, playWelcome } from '@/lib/onboarding'
 import { DayView } from '@/components/haligtree/day-view'
 import { MonthPage, SCALE_VIEW, WeekPage, YearPage, mondayOf, type Scale } from '@/components/haligtree/periods-view'
 import { HistoryPanel, RecentPanel } from '@/components/haligtree/recent-panel'
@@ -2516,7 +2516,6 @@ export function Home(): React.JSX.Element {
     !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', keys: '⌃⌥⌘T', run: () => window.api.tidyStickies() },
     'separator',
     { label: 'Keyboard shortcuts', keys: '?', run: () => window.dispatchEvent(new CustomEvent('haligtree:shortcuts')) },
-    { label: 'Show the welcome again', run: () => playWelcome() },
     'separator',
     ...(SANDBOX ? [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [{ label: 'Open the sandbox…', run: () => void enterSandbox() }]),
     'separator',
@@ -2718,8 +2717,6 @@ export function Home(): React.JSX.Element {
               heard: (typed: string) => { const minutes = fitsHeard(typed); return minutes ? { label: `I have ${minutes} minutes`, hint: 'Tasks that fit', cue: null, run: () => openFits(minutes) } : null } }] : []),
             { label: 'Open my playbook', hint: 'How I work, in my own words', cue: null, run: () => void openPlaybook() },
             { label: 'Show the welcome again', hint: 'The first-run tour, from the start', cue: null, run: () => playWelcome() },
-            // Either welcome, to feel which is right: played in the sandbox, so your own book is never touched.
-            { label: 'Show the welcome in the sandbox', hint: 'Your own notes stay as they are', cue: null, run: () => void tryWelcome() },
             { label: 'Try a celebration', hint: 'One of the moments the app marks, like an empty Inbox, shown now', cue: null, run: () => tryCelebration() },
             ...placesTo(),
             { label: sidebar ? 'Hide the sidebar' : 'Show the sidebar', hint: sidebar ? 'More room for the page; ⌘B brings it back' : 'Your pages, folders and favorites on the left', keys: '⌘B', cue: sidebar ? 'fold' : 'slide', run: () => (setSidebar(!sidebar), (sidebar ? toast('Sidebar hidden. ⌘B brings it back', () => setSidebar(sidebar)) : quietly(() => setSidebar(sidebar)))) },
@@ -3732,7 +3729,6 @@ export function Home(): React.JSX.Element {
               {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies<DropdownMenuShortcut>⌃⌥⌘T</DropdownMenuShortcut></DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
-              <DropdownMenuItem data-peek="welcome" onSelect={() => playWelcome()}>Show the welcome again</DropdownMenuItem>
               <DropdownMenuSeparator />
               {/* The sandbox is someone else's book, never one of yours: its own line, not a row among your books. */}
               {SANDBOX ? (<>
