@@ -62,7 +62,7 @@ import { ShelfCover, sinceSaid, type Facts } from './reader-card'
 import { DeckFace } from './deck-shelf'
 import { StartFresh } from './start-fresh'
 import { BarCustomize } from './bar-choice'
-import { BoxDimPreview, GlancePreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
+import { BoxDimPreview, HideButtonsPreview, OneLinePreview, SidePanelPreview } from './capture-previews'
 import { CoverChoice, DimPreview, FolderStrips, InFinder, isBuiltInScenery } from './settings-looks'
 import { builtInScenery } from '@/lib/built-in-scenery'
 import { byKeys, spring, useFirstVisit } from '@/lib/motion'
@@ -864,10 +864,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'book:<id>' and 'boo
           <Setting title="One line to start" note="Quick capture opens as one line, like Spotlight, and grows when it needs to." more="Off to start: quick capture opens as the whole box. On, a second line, what sending it will do, or the kind picker (its icon on the left) grows it, and Esc folds a grown one back. No side panel while it is on." keywords="one line pill minimal minimalist small compact single line spotlight raycast grow box window">
             <OneLinePreview on={settings.boxOneLine === true} />
             <Switch checked={settings.boxOneLine === true} onCheckedChange={(boxOneLine) => set({ boxOneLine })} />
-          </Setting>
-          <Setting title="Glance tabs" note="Write, Notes, Today, Calendar and Review as tabs on the one line, with a glance under it." more="On to start. Notes finds a note by name or starts one; Today shows today’s events and tasks, and its line adds a task for today; Calendar shows the week ahead’s events and Review the cards due today, each opening in the main window. ⇧⌘] and ⇧⌘[ step through the tabs, ⌃⌥1 to ⌃⌥5 pick one, and Esc goes back to Write." off={settings.boxOneLine !== true && <Needs what="One line to start" turnOn={() => set({ boxOneLine: true })} />} keywords="glance tabs at a glance quick look notes today tasks events one line pill launcher peek">
-            <GlancePreview on={settings.boxGlance !== false} oneLine={settings.boxOneLine === true} />
-            <Switch disabled={settings.boxOneLine !== true} checked={settings.boxGlance !== false} onCheckedChange={(boxGlance) => set({ boxGlance })} />
           </Setting>
           <Setting title="Where quick capture appears"note="Where quick capture opens when you call it up." more="⌃⌘C puts it in the middle of the screen whenever it is up." keywords="box window summon open position place top middle centre center last shortcut"
             below={<Choices label="Where quick capture appears" options={boxPlaceChoices} on={(id) => id === (settings.boxPlace ?? 'last')} pick={(boxPlace) => set({ boxPlace: boxPlace as Settings['boxPlace'] })} />} />

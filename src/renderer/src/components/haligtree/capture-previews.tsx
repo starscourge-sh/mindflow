@@ -142,26 +142,3 @@ export function OneLinePreview({ on }: { on: boolean }): React.JSX.Element {
   )
 }
 
-/** “Glance tabs”: Write, Notes and Today standing on the one line, and Today's glance opening under it. */
-export function GlancePreview({ on, oneLine }: { on: boolean; oneLine: boolean }): React.JSX.Element {
-  const shows = on && oneLine
-  const { playing, enter, done } = usePlay(shows)
-  return (
-    <Desk label="glance" enter={oneLine ? enter : () => undefined}>
-      <span className="absolute top-[12px] left-[14px] w-[128px]">
-        <motion.span className="flex gap-[2px] pl-[0.4706rem] text-[0.3824rem] leading-[0.5294rem]" animate={{ opacity: play(playing, shows ? 1 : 0, 0, 1) }} transition={playing ? PLAY : REST} onAnimationComplete={done}>
-          {['Write', 'Notes', 'Today'].map((one) => (
-            <span key={one} className={`relative z-10 -mb-px rounded-t-[3px] border border-b-0 px-[0.2353rem] ${one === 'Today' ? 'border-foreground/15 bg-popover text-foreground' : 'border-transparent text-muted-foreground'}`}>{one}</span>
-          ))}
-        </motion.span>
-        <span className="flex h-[18px] items-center gap-[0.2353rem] rounded-[9px] border border-foreground/15 bg-popover px-[0.4118rem] shadow-[0_2px_8px_-2px_rgb(0_0_0/0.3)]"><Search className="size-[0.4706rem] text-muted-foreground" /><Field words="Add a task for today" /></span>
-        {/* Today's glance: the day's events and tasks, under the line. */}
-        <motion.span className="mx-[0.3529rem] flex flex-col overflow-hidden rounded-b-[6px] border border-t-0 border-foreground/15 bg-popover px-[0.3529rem] text-[0.3824rem] leading-[0.5882rem] text-muted-foreground"
-          animate={{ height: play(playing, 0, 0, 30), opacity: play(playing, 0, 0, 1) }} transition={playing ? PLAY : REST}>
-          <span className="pt-[0.1765rem]"><span className="text-foreground">9:30</span> Seminar, room 4</span>
-          <span>○ Return the library books</span>
-        </motion.span>
-      </span>
-    </Desk>
-  )
-}
