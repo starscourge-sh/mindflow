@@ -561,7 +561,7 @@ chapters.organising = async () => {
     if ((await head.getAttribute('aria-expanded').catch(() => null)) === 'false') { await head.click(); await settle(600) }
     await h.locator('[data-row]:visible').filter({ hasText: 'Ask Mum about the garden' }).first().click({ button: 'right' }); await settle(500)
     await h.getByRole('menuitem', { name: /^Turn it into/ }).first().hover(); await settle(500)
-    await h.getByRole('menuitem', { name: /^Save as a gem/ }).first().click(); await settle(1200)
+    await h.getByRole('menuitem', { name: /^Keep it to see again/ }).first().click(); await settle(1200)
     await keys('Escape')
     // Writing: “Field notes” lives in the folder Birding, folded at Writing's top.
     await goKeys('a')

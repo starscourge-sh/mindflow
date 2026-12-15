@@ -75,14 +75,14 @@ export const typeSaid = (type: string): string =>
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
   // Their colours mean the same everywhere: kept, done, let go.
-  { key: 'p', status: 'promoted', label: 'Save as a gem', done: 'Saved as a gem', tint: 'purple', what: 'Save it as a gem: it can come back to you, and be tested' },
+  { key: 'p', status: 'promoted', label: 'Keep it to see again', done: 'Saved as a gem', tint: 'purple', what: 'Save it as a gem: it can come back to you, and be tested' },
   // Not a status of its own either: the capture is kept behind a page in Writing with its words.
-  { key: 'w', status: 'writing', label: 'Move to Writing', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it becomes a page in Writing, to be written out. Links to it open the page' },
+  { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it becomes a page in Writing, to be written out. Links to it open the page' },
   { key: 'r', status: 'resolved', label: 'Resolve', done: 'Resolved', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
   { key: 'd', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' },
   // Not a status of its own: the capture is kept, inside a new question. H for
   // hold: Q is already the promote toast's "Add a question" for review.
-  { key: 'h', status: 'question', label: 'Start an open question from this', done: 'Now a question', tint: 'gray', what: 'You keep circling this and cannot say what it is yet: it becomes a new question, and its words the first clue' }
+  { key: 'h', status: 'question', label: 'Keep wondering about it', done: 'Now a question', tint: 'gray', what: 'You keep circling this and cannot say what it is yet: it becomes a new question, and its words the first clue' }
 ] as const
 
 /**

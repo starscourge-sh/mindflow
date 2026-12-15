@@ -232,9 +232,9 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
 
 /** What a way out is called for several picked at once ("Move 3 to Writing"), by the exit's own name for one. */
 const MANY: Record<string, (n: string) => string> = {
-  promoted: (n) => `Save ${n} as gems`,
-  writing: (n) => `Move ${n} to Writing`,
-  question: (n) => `Start ${n} open questions`,
+  promoted: (n) => `Keep ${n} to see again`,
+  writing: (n) => `Write out ${n}`,
+  question: (n) => `Keep wondering about ${n}`,
   resolved: (n) => `Resolve ${n}`
 }
 
