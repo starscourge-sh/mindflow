@@ -11,7 +11,6 @@ import { askCaret, whatNote } from '@/lib/what-note'
 import { CameContext, cameSteps, type Came } from '@/components/haligtree/came-by'
 import { RatedView } from '@/components/haligtree/rated-view'
 import { RecentView } from '@/components/haligtree/recent-view'
-import { DesignLanguage } from '@/components/haligtree/design-language'
 import { EVERYTHING_RATED } from '@/components/haligtree/rate-it'
 import { wander } from '@/lib/wander'
 import { keyFor } from '@/lib/keys'
@@ -21,7 +20,7 @@ import { TagColourPick } from './components/haligtree/tag-colour-pick'
 import { themeActions } from '@/lib/theme'
 import { START_FOCUS, useAbandonAction } from '@/lib/abandon'
 import { warmBin } from '@/lib/fly-home'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { wearFinish } from './components/haligtree/review-toolbar'
 import { liftOnto } from './components/haligtree/blur-edge'
 import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Sparkles, Columns2, LayoutPanelLeft } from 'lucide-react'
@@ -328,6 +327,11 @@ const SPLIT = 'split'
 const fresh = (views: View[] = [{ id: 'day' }]): PaneState => paneOf(newTab(views.map(landing)))
 /** What the + opens, and what the last tab of the only pane goes to when it closes. */
 const LANDING: View = { id: 'day' }
+/**
+ * The design language (every shared part drawn live) is for building the app, not for the person: only a development
+ * build has it, and the sold app leaves its code out (cut list #82).
+ */
+const DesignLanguage = import.meta.env.DEV ? lazy(() => import('@/components/haligtree/design-language').then((one) => ({ default: one.DesignLanguage }))) : null
 /** Whether a capture is still in the Inbox without "Show dealt with too": asked by `landing` (set by Home). */
 let unsorted: (id: string) => boolean = () => false
 /**
@@ -343,6 +347,7 @@ function landing(view: View): View {
   if (view.id === 'kind:practice') return { ...view, id: 'practices' }
   if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
+  if (view.id === 'design' && !DesignLanguage) return { id: 'home' }
   // The Matrix's own page is Tasks' All tab as the matrix (G Q, ⌘K and an old tab land there).
   if (view.id === 'matrix') return (matrixOnAll(), { ...view, id: 'alltasks' })
   return view
@@ -671,8 +676,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <RatedView onOpen={go} />
       ) : view.id === 'recent' ? (
         <RecentView onOpen={go} />
-      ) : view.id === 'design' ? (
-        <DesignLanguage />
+      ) : view.id === 'design' && DesignLanguage ? (
+        <Suspense><DesignLanguage /></Suspense>
       ) : view.id === 'whatsnew' ? (
         <WhatsNewPage focus={view.focus} onView={(id, focus) => does.setView({ id, focus }, key)} />
       ) : view.id === 'feed' ? (
@@ -2717,8 +2722,8 @@ export function Home(): React.JSX.Element {
             { label: "What's new", hint: `The latest in ${APP_NAME}, with a way to try each`, cue: null, run: openWhatsNew },
             { label: 'Recent', hint: 'Everything you opened, newest first: notes, books and pages', words: 'recent opened history lately last viewed', cue: null, run: () => (chime('page'), setView({ id: 'recent' })) },
             { label: 'Everything rated', hint: 'All you gave a 1 to 7, from what changed your life down', words: 'ratings rated score scores best', cue: null, run: () => (chime('page'), setView({ id: 'rated' })) },
-            // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, never the sidebar.
-            { label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) },
+            // Hidden: every shared part drawn live, for whoever builds a screen; only this line opens it, in a development build only.
+            ...(DesignLanguage ? [{ label: 'Design language', hint: 'Every shared part of the app drawn live: type, colours, corners, menus, islands', words: 'design system parts components tokens type scale colours colors swatches styles gallery', cue: null, run: () => (chime('page'), setView({ id: 'design' })) }] : []),
             { label: 'Open a random note', hint: 'A page or gem by chance, then follow its links', words: 'random shuffle surprise wander serendipity', keys: '⌥⌘J', cue: null, run: () => void wander(open) },
             { label: 'Close the day', first: true, hint: "What got done, and tomorrow's first task", cue: null, run: openCloseDay },
             { label: 'Sort out the Inbox', hint: 'About ten minutes: where each capture goes', cue: null, run: openInboxSort },

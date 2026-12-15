@@ -21,7 +21,7 @@ import { num } from '../../../../main/dates'
  * The design language, drawn from the live parts (work list 98): every shared part the app is built from, imported and
  * rendered here, never redrawn, so this page can never go stale the way a screenshot does. Each part sits in an island
  * named for the part, with the file it lives in, in the order docs/DESIGN-LANGUAGE.md lists them. It wears whatever
- * theme, style and app size are on now, so every look can be read on it. Hidden: only ⌘K's “Design language” opens it.
+ * theme, style and app size are on now, so every look can be read on it. Hidden: only ⌘K's “Design language” opens it, and only in a development build (home.tsx).
  */
 
 /** Bumped when the root's theme, style or app size changes, so every figure measured off the page is read again. */
