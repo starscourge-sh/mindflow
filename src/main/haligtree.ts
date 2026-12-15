@@ -1828,7 +1828,8 @@ export function registerHaligtree(): void {
     if ('showSnoozed' in patch) changed()
     if (patch.safeMode !== undefined && patch.safeMode !== wasSafe) safeModeTold(patch.safeMode)
     if ('stepAway' in patch || 'quietDesk' in patch || 'quietStart' in patch || 'quietEnd' in patch) stepAwayTold()
-    if (patch.keys) keysTold(patch.keys)
+    // The focus keys from anywhere are taken only while the timer is on, so turning it on or off takes or frees them.
+    if (patch.keys || 'focusTools' in patch) keysTold(settings().keys)
     // Spotlight's switch: notes put in or taken out now (spotlight.ts).
     if ('spotlight' in patch) app.emit('haligtree:spotlight')
     // Genres guessed for the books with none: begun now, and every window's shelf shows or drops the guesses.

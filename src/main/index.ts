@@ -7731,10 +7731,13 @@ app.whenReady().then(() => {
     take('⇧⌘.', () => void areaIntoBox())
     // Safe mode's ⌥⌘S is the menu bar's (app-menu.ts), not the whole Mac's: taken here, it was VS Code's and Xcode's “Save All” too.
     take('⌃⌥⌘N', keyed(() => showStickies()))
-    // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.
-    take('⌃⌥⌘=', () => void extendRunning(10 * 60_000))
-    // A bare focus session from anywhere, no task first: ⌘K opens on “Start focus”'s lengths.
-    take('⌃⌥⌘S', askFocus)
+    // Only while the timer is on (Settings, Focus): off, these two keys stay every other app's.
+    if (focusToolsOn()) {
+      // Ten more minutes on the session or break running, from anywhere; the pill rolls its time up and says so.
+      take('⌃⌥⌘=', () => void extendRunning(10 * 60_000))
+      // A bare focus session from anywhere, no task first: ⌘K opens on “Start focus”'s lengths.
+      take('⌃⌥⌘S', askFocus)
+    }
     // Record a meeting from anywhere; while one records, the same key notes the moment.
     take('⌃⌥⌘M', () => void startMeeting())
     // Collect what I copy, on or off, from anywhere: on, into a new note in the Inbox (collect.ts).

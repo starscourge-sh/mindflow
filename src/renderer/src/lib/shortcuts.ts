@@ -32,8 +32,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Anywhere', keys: '⌃⌥⌘N', does: 'Show or hide every sticky note on the desktop', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘M', does: 'Record a call or lecture; while one records, note this moment', where: 'Anywhere' },
   { group: 'Anywhere', keys: '⌃⌥⌘C', does: 'Collect what I copy, on or off: everything you copy goes into a new note, until you stop', where: 'Anywhere' },
-  { group: 'Anywhere', keys: '⌃⌥⌘=', does: 'Ten more minutes on the focus session, break or timer running', where: 'Anywhere' },
-  { group: 'Anywhere', keys: '⌃⌥⌘S', does: 'Start focus: a focus session with no task, 25, 45 or 60 minutes or as long as you type', where: 'Anywhere' },
+  { group: 'Anywhere', keys: '⌃⌥⌘=', does: 'Ten more minutes on the focus session, break or timer running (while the timer is on in Settings)', where: 'Anywhere' },
+  { group: 'Anywhere', keys: '⌃⌥⌘S', does: 'Start focus: a focus session with no task, 25, 45 or 60 minutes or as long as you type (while the timer is on in Settings)', where: 'Anywhere' },
 
   { group: 'Getting around', keys: '⌘K', does: 'Search everything, and every action', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘P', does: 'Open a note by name: search only, no actions', where: 'Both windows' },
