@@ -34,7 +34,6 @@ import { BOX_PINS } from './components/pins'
 import { HintCard, HintRoom } from './components/hint-card'
 import { createPortal, flushSync } from 'react-dom'
 import { TodayPanel } from './components/haligtree/today-panel'
-import { BoxGlance, type Glance } from './components/haligtree/box-glance'
 import { selectionActions } from './components/haligtree/selection-actions'
 import { ReviewView } from './components/haligtree/review-view'
 import { SessionFooter } from './components/haligtree/session-footer'
@@ -1155,7 +1154,7 @@ export default function App(): React.JSX.Element {
     const step = `${type}:${id}`
     if (!travelling) setTrail((now) => (now.stack[now.at] === step ? now : { stack: [...now.stack.slice(0, now.at + 1), step], at: now.at + 1 }))
     setReading({ type, id })
-    // A task on the left lights the list it lives in, however it came (the glance, search, ⌘[, a small window), so the
+    // A task on the left lights the list it lives in, however it came (search, ⌘[, a small window), so the
     // panel never says Inbox beside an open task (the owner, 7 Dec: "confusing that its still on the task when i reopen
     // but it says im on 'inbox'"). Recent lists it too, so Recent stays.
     if (type === 'task') setTab((now) => (now === 'recent' ? now : 'today'))
@@ -1330,7 +1329,7 @@ export default function App(): React.JSX.Element {
         // The panel as last asked for: a second press before the first has landed turns the move round.
         return setPanel(!panelWanted.current)
       }
-      // ⌃ and a number alone: with ⌥ too it is a glance tab's key (box-glance.tsx), never a side panel's list.
+      // ⌃ and a number: the side panel's list in that place, on the pill as in the box.
       const to = event.ctrlKey && !event.metaKey && !event.altKey ? TABS[Number(event.key) - 1] : undefined
       if (!to) return
       event.preventDefault()
@@ -1429,29 +1428,6 @@ export default function App(): React.JSX.Element {
   const pill = pillOtherwise && !meaningShown
   // Whether it will be the pill once the panel is put away (setPanel tells the box's height before the glide).
   pillAfterPanel.current = oneLine && !reading && !editing && !lesson && !opened && !wraps && !meaningShown
-  // “Glance tabs” (Settings, on to start with “One line to start”): Write, Notes and Today standing on the pill
-  // (box-glance.tsx). Write is the pill as it is; another tab puts its own line where the writing's is and hangs its
-  // glance under the pill. Only while it is the pill: grown into the box, by anything, it is Write again. Every open
-  // starts on Write, put back as the box hides (main keeps it painting while hidden), so its first frame back is Write:
-  // put back as it showed, it came up on the last tab and snapped to Write a frame later.
-  const glanceOn = oneLine && appSettings?.boxGlance !== false
-  const [glanceTab, setGlance] = useState<Glance>('write')
-  const glance: Glance = glanceOn && pill ? glanceTab : 'write'
-  const glanceNow = useRef<Glance>('write')
-  useEffect(() => {
-    const was = glanceNow.current
-    glanceNow.current = glance
-    if (glance !== 'write') return
-    setGlance('write')
-    // Back on Write by its tab, its key or Esc, the caret is in the writing again (not when the pill grew into the box).
-    if (was !== 'write' && pill) editorRef.current?.commands.focus()
-  }, [glance]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => window.api.onHiding(() => setGlance('write')), [])
-  // One sound for the change, whichever way it was asked: a tab pressed or its key (a tap), Esc back to Write (a fold).
-  const pickGlance = useCallback((to: Glance, cue: Parameters<typeof chime>[0] = 'tap'): void => {
-    if (glanceNow.current !== to) chime(cue)
-    setGlance(to)
-  }, [])
   // Measured before it is drawn, so a second line grows the box in the frame it appears: on each change in the editor
   // (onReady below), not only when the box draws again. The box draws again only once the editor's words are handed
   // up, half a second after the typing stops (haligtree-editor.tsx SAVE_DEBOUNCE_MS), and a new line sat squeezed
@@ -1488,8 +1464,8 @@ export default function App(): React.JSX.Element {
   }, [pill]) // eslint-disable-line react-hooks/exhaustive-deps
   // Emptied (sent, or cleared): back to the pill for the next one.
   useEffect(() => void (!boxText.trim() && setOpened(false)), [boxText])
-  // Esc on a glance tab shuts its glance first (back to Write, the pill alone); the next one puts the box away.
-  foldPill.current = () => (glance !== 'write' ? (pickGlance('write', 'fold'), true) : oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
+  // Esc on the grown pill folds it back; the next one puts the box away.
+  foldPill.current = () => (oneLine && opened && !wraps && !plan?.tokens.length ? (chime('fold'), setOpened(false), true) : false)
   // The window as tall as the writing, from short to full (or one line, as the pill): see fit-box. A page read in quick
   // capture takes its full height; a small window's page is its note, as tall as its words.
   // Main sizes the box itself with its side panel open, or ⌃⇧F's expander on: the page never holds the card at a height of its own then.
@@ -2152,14 +2128,12 @@ export default function App(): React.JSX.Element {
   boxKind.pick = () => (chime('settled'), latestPick.current('todo'))
   const latestSubmit = useRef(submit)
   latestSubmit.current = submit
-  const latestOver = useRef({ searching, reading, glance: false })
-  latestOver.current = { searching, reading, glance: glance !== 'write' }
+  const latestOver = useRef({ searching, reading })
+  latestOver.current = { searching, reading }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // A voice note recording has the keys: Esc and ⌘↵ are its own (voice-note.tsx).
       if (recordingNow()) return
-      // A glance tab's line has the keys (box-glance.tsx): ⌘↵ and ⌘1 to ⌘9 are not the draft's, out of sight behind it.
-      if (latestOver.current.glance) return
       // Search, a dialog or a menu has the keys: the note under it is not
       // touched, and ⌘↵ is not taken as a plain ↵ by what is open either.
       // An editor's own suggestions (a tag, a link) are not one: ⌘↵ sends what is written, as typed.
@@ -2220,22 +2194,12 @@ export default function App(): React.JSX.Element {
         const controls = document.querySelector('.mf-top')?.getBoundingClientRect()
         const end = controls?.width && controls.bottom <= card.top + 1 && controls.left > card.left ? Math.min(card.right, controls.left - 8) : card.right
         const sides = { '--toast-left': `${Math.round(card.left)}px`, '--toast-right': `${Math.round(window.innerWidth - end)}px` }
-        // A glance hanging under the pill (box-glance.tsx): the notice goes under it where the window has the room, and
-        // over its foot where it has not, as a notice lies over the foot of any list; never over the rows nearest the
-        // line. A glance hung above its tabs (the screen's foot) has its foot at its top. Above the pill the notice
-        // stays clear of the glance tabs standing there.
-        const glance = document.querySelector('[data-glance-panel]')?.getBoundingClientRect()
-        const under = glance?.height && glance.top >= card.bottom ? glance : null
-        const over = glance?.height && glance.bottom <= card.top ? glance : null
-        const tabs = document.querySelector('[data-glance-tabs]')?.getBoundingClientRect()
-        const foot = under ? under.bottom : card.bottom
+        const foot = card.bottom
         const roomUnder = window.innerHeight - foot
         // Under the card nothing of its own is in the way: centred on the whole card.
         const whole = { '--toast-left': `${Math.round(card.left)}px`, '--toast-right': `${Math.round(window.innerWidth - card.right)}px` }
         const lane = (roomUnder >= 72 ? { ...whole, '--toast-top': `${Math.round(foot + 8)}px`, '--toast-bottom': '0px' }
-          : under ? { ...whole, '--toast-bottom': `${Math.round(window.innerHeight - under.bottom + 8)}px` }
-          : over ? { ...whole, '--toast-top': `${Math.round(over.top + 8)}px`, '--toast-bottom': '0px' }
-          : { ...sides, '--toast-bottom': `${Math.round(window.innerHeight - (tabs?.height ? tabs.top : card.top) + 8)}px` }) as unknown as CSSProperties
+          : { ...sides, '--toast-bottom': `${Math.round(window.innerHeight - card.top + 8)}px` }) as unknown as CSSProperties
         setToastLane((was) => (JSON.stringify(was) === JSON.stringify(lane) ? was : lane))
         return
       }
@@ -2258,12 +2222,9 @@ export default function App(): React.JSX.Element {
     const watch = new ResizeObserver(place)
     watch.observe(row)
     for (const child of row.children) watch.observe(child)
-    // The glance under the pill grows and shrinks with its rows: the notice keeps clear of it as it does.
-    const hung = document.querySelector('[data-glance-panel]')
-    if (hung) watch.observe(hung)
     window.addEventListener('resize', place)
     return () => (watch.disconnect(), window.removeEventListener('resize', place))
-  }, [reading, kind, editing, panel, chosen, toastWidth, glance])
+  }, [reading, kind, editing, panel, chosen, toastWidth])
   // The footer is told while a toast is up, so what shares its row steps back.
   const toasts = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -2331,7 +2292,7 @@ export default function App(): React.JSX.Element {
   const [noteMenuAt, setNoteMenuAt] = useState<{ x: number; y: number } | null>(null)
   return (
     <TooltipProvider delayDuration={500}>
-    <div data-one-line={oneLine || undefined} data-pill={pill || undefined} data-glance={(glanceOn && pill) || undefined} className={`app-container ${pointerIn ? 'pointer-in' : ''} isolate flex flex-col items-center justify-center relative flex h-full w-full flex-col pt-10 color-white`}>
+    <div data-one-line={oneLine || undefined} data-pill={pill || undefined} className={`app-container ${pointerIn ? 'pointer-in' : ''} isolate flex flex-col items-center justify-center relative flex h-full w-full flex-col pt-10 color-white`}>
       {/* A small window growing keeps clear room below its card, so its own foot is not where a hand reaches: the
           card's foot resizes it, as a window's edge does (main's small:height), and growing stops there. */}
       {SMALL && (
@@ -2350,11 +2311,7 @@ export default function App(): React.JSX.Element {
       )}
       {/* The pill's two ends: the kind it will be kept as (pressed, the box grows to show the kind picker) and ⌘↵.
           With no header, the room at each end drags the window, as the header does; the line between is for writing. */}
-      {/* The glance tabs stand on the pill; a tab other than Write has its own line here, in the writing's place. */}
-      {glanceOn && pill && <BoxGlance on={glance} pick={pickGlance} captures={captures}
-        // A note, an event or the Calendar opens in the main window; a task here, in quick capture, as from the side panel.
-        onOpen={(type, id) => (type === 'task' ? openAny(type, id) : (type === 'capture' && chime('open'), window.api.openInHome(type, id)))} />}
-      {oneLine && !reading && glance === 'write' && (
+      {oneLine && !reading && (
         <div data-pill-ends aria-hidden={!pill} className={cn('pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[var(--mf-pill-h)] items-center justify-between', !pill && 'transition-opacity duration-150 ease-in-out motion-reduce:transition-none')} style={{ opacity: pill ? 1 : 0 }}>
           {/* Back as the pill (by a key: Esc, ⌫, ⌘↵), the ends are simply there; growing, they fade as the row under the writing arrives. */}
           {(() => {
@@ -2609,8 +2566,7 @@ export default function App(): React.JSX.Element {
           minSize={panelDrawn ? '50%' : '100%'}
           className="h-full w-full"
         >
-          {/* Behind a glance tab's line the writing waits, kept as it is and out of sight. */}
-          <motion.div ref={column} className="h-full w-full flex flex-col" style={glance !== 'write' ? { visibility: 'hidden' } : undefined}>
+          <motion.div ref={column} className="h-full w-full flex flex-col">
             {reading ? (
               <motion.div key={reading.id} initial={byKeys() ? false : { opacity: 0, transform: shift(`translateX(${8 * cameBy.current}px)`) }} animate={{ opacity: 1, transform: shift('translateX(0px)') }} transition={{ duration: 0.1, ease: EASE }} className="flex min-h-0 flex-1 flex-col">
                 {/* A small window holds this one page and no note behind it: nothing to go back to but its own Back. */}
@@ -2732,7 +2688,7 @@ export default function App(): React.JSX.Element {
                 {/* Made just now by a link to a name found nowhere: why it is empty, said under its name (captures-view.tsx says it over its words). */}
                 {madeByLink(editing.id) && <p data-made-by-link className="mt-1 text-body text-foreground"><strong className="font-semibold">A new note:</strong> {madeByLink(editing.id)}</p>}
                 <Mentions id={editing.id} compact onOpen={(type, id) => openAny(type, id)} />
-              </> : leftover && !started && glance === 'write' && !(pill && window.api.room.left)
+              </> : leftover && !started && !(pill && window.api.room.left)
                 // Grown into the box, the chip sits right under the writing line, in the room after the words: as its own
                 // row under the writing's room it floated mid-box, a blank of three lines over it and two rows under it.
                 ? <LeftoverChip underWords doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-2" />
@@ -2761,7 +2717,7 @@ export default function App(): React.JSX.Element {
             {/* A draft left an hour or more: a small chip, never the top of the box. */}
             {/* While it is the pill (in quick capture's room), the chip is drawn outside the writing's scroller, in the
                 page's own layer, so it is never overflow there for the caret to scroll the words away to (main.css). */}
-            {leftover && !editing && !started && glance === 'write' && pill && window.api.room.left && createPortal(<LeftoverChip doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-1.5" />, document.body)}
+            {leftover && !editing && !started && pill && window.api.room.left && createPortal(<LeftoverChip doc={leftover} onBack={leftoverBack} onDrop={dropLeftover} className="flex items-center px-[4.75rem] pt-1.5" />, document.body)}
             {/* Reading another capture with a note half written: the way back
                 to it stays in view, so a link followed never loses the draft. */}
             {waiting && (

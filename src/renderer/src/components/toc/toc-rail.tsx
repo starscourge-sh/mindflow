@@ -18,8 +18,8 @@ const watchToc = (changed: () => void): (() => void) => {
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-toc', 'data-toc-open'] })
   return () => watch.disconnect()
 }
-/** Which contents style is on: the rail unless "Lines" was picked (lib/haligtree.ts sets data-toc from Settings). */
-export const useRailOn = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.toc !== 'lines')
+/** The contents are always the rail, the one look since "Contents style" left Settings (cut list #54). */
+export const useRailOn = (): boolean => true
 /** Whether the rail beside a note stands open where there is room ("Keep contents open" in a note's "…" › Look). */
 export const useRailStays = (): boolean => useSyncExternalStore(watchToc, () => document.documentElement.dataset.tocOpen !== 'hover')
 

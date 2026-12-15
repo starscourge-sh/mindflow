@@ -804,7 +804,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
       {!ownTable && <PageWidthMenu width={width} />}
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
-      {(settings?.tocStyle ?? 'rail') === 'rail' && (
+      {(
         <>
           <DropdownMenuSeparator />
           <DropdownMenuRadioGroup value={settings?.tocOpen ?? 'stay'} onValueChange={(next) => (chime(next === 'stay' ? 'slide' : 'fold'), void haligtree.setSettings({ tocOpen: next as 'stay' | 'hover' }))}>

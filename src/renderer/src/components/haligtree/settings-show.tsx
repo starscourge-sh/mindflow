@@ -1,9 +1,7 @@
-import { AudioLines, MousePointer2 } from 'lucide-react'
+import { AudioLines } from 'lucide-react'
 import iconBronze from '@/assets/app-icon/bronze.png'
-import { FolderMark } from './kept-groups'
 import { tidySpeech } from '@/lib/fillers'
 import { Orb } from './orb'
-import { PlaceIcon, SECTIONS } from './places'
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -14,11 +12,8 @@ import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
 import { DotMatrix } from './dot-matrix'
 import { Ring, SHADOW, SOLID } from './focus-pill'
-import { useFollowLabel, useTilt } from './tilt'
 import { drawingFor } from './grain'
-import { Struck, Ring as Circled } from './marks'
 import { Chips } from './display'
-import { TocRail } from '@/components/toc/toc-rail'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tip, refuse, toast } from './ui'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
@@ -38,7 +33,6 @@ import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /** A picture to show pictures with: one of Haligtree's own paper drawings. */
 const PICTURE = drawingFor('settings-sample').url
-const OTHER_PICTURE = drawingFor('a link card').url
 
 /**
  * Choices as tiles: each a small picture of what it gives, its name under
@@ -286,13 +280,6 @@ export function MiniBubble({ kind = 'circle', count = null, time = '18:24', goal
   )
 }
 
-export const bubbleChoices = [
-  { id: 'circle', label: 'Circle' },
-  { id: 'runner', label: 'Runner' },
-  { id: 'progress', label: 'Runner as progress' },
-  { id: 'saber', label: 'Lightsaber' }
-].map((one) => ({ ...one, show: <span className="absolute inset-0 flex items-center px-2"><MiniBubble kind={one.id as 'circle'} goal={one.id === 'circle' || one.id === 'saber' ? 'Essay' : ''} className="w-full" /></span> }))
-
 /**
  * The count in, played on asking: 5, 4, 3, 2, 1 with a tick each (heard with
  * Sounds on), then the clock starts. Off, it starts at once. Played once by
@@ -340,51 +327,6 @@ export function CountSample({ on }: { on: boolean }): React.JSX.Element {
 
 // --- Pictures ---------------------------------------------------------------------
 
-/** A picture as it sits in a note: framed or not, tilting or not, its caption riding with the pointer or not. */
-export function PictureSample({ tilt = false, follow = false, frame, caption = 'Harbour at dawn', className = '' }: { tilt?: boolean; follow?: boolean; frame?: string; caption?: string | null; className?: string }): React.JSX.Element {
-  const lean = useTilt(6, 1.015)
-  const label = useFollowLabel({ wrap: true, most: 3 })
-  const [riding, setRiding] = useState(false)
-  lean.onFlat(() => undefined)
-  return (
-    <span data-picture-sample className={`flex shrink-0 flex-col items-end gap-1 ${className}`}>
-      <span className="relative block"
-        onPointerMove={(event) => {
-          if (tilt) lean.lean(event, event.currentTarget)
-          if (follow && caption && event.pointerType === 'mouse') {
-            label.measure(caption)
-            label.follow(event.clientX, event.clientY)
-            setRiding(true)
-          }
-        }}
-        onPointerLeave={() => (lean.flat(), label.hide(), setRiding(false))}>
-        <motion.span className="block" style={{ rotateX: lean.x, rotateY: lean.y, scale: lean.grow, transformPerspective: 700 }}>
-          <img src={PICTURE} alt="" draggable={false} className="block h-[60px] w-[84px] object-cover"
-            style={frame ? { padding: 4, background: frame, borderRadius: 9, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 8px 20px -8px rgb(0 0 0 / 0.35)' } : { borderRadius: 4 }} />
-        </motion.span>
-      </span>
-      {caption && <span className={`text-meta text-muted-foreground italic transition-opacity duration-150 ${riding ? 'opacity-0' : ''}`}>{caption}</span>}
-      {caption && label.label(caption)}
-    </span>
-  )
-}
-
-/** The postcard's border as the theme's Auto would draw it, worked out the way main.css does. */
-const autoPostcard = (): string => {
-  const root = document.documentElement
-  // Brutal's is the ink; Paper keeps the theme's own print, as Soft does.
-  if (root.dataset.style === 'brutal') return 'var(--foreground)'
-  return root.classList.contains('light') || root.classList.contains('paper') || root.hasAttribute('data-light')
-    ? 'color-mix(in oklab, white 88%, var(--popover))' : 'color-mix(in oklab, white 84%, var(--background))'
-}
-export const POSTCARD_BORDERS: Record<string, () => string> = {
-  auto: autoPostcard, white: () => '#fff', cream: () => '#f3ead6', black: () => '#18181a', accent: () => 'var(--primary)'
-}
-export const postcardChoices = (): { id: string; label: string; show: ReactNode }[] =>
-  [['auto', 'Auto'], ['white', 'White'], ['cream', 'Cream'], ['black', 'Black'], ['accent', 'Accent']].map(([id, label]) => ({
-    id, label, show: <span className="absolute inset-0 grid place-items-center bg-accent/40"><img src={PICTURE} alt="" draggable={false} className="h-[46px] w-[62px] object-cover" style={{ padding: 3, background: POSTCARD_BORDERS[id](), borderRadius: 7, boxShadow: '0 1px 2px rgb(0 0 0 / 0.14), 0 6px 14px -6px rgb(0 0 0 / 0.35)' }} /></span>
-  }))
-
 /** The hands “Handwriting” offers (main.css, data-hand), each tile writing a line in its own face. */
 const HANDS: [id: string, label: string, family: string][] = [
   ['caveat', 'Caveat', "'Caveat'"], ['dancing', 'Dancing Script', "'Dancing Script'"], ['kalam', 'Kalam', "'Kalam'"],
@@ -395,142 +337,12 @@ export const handChoices = (): { id: string; label: string; show: ReactNode }[] 
     id, label, show: <span className="absolute inset-0 grid place-items-center px-2 text-center text-[1.2rem] leading-tight text-foreground/85" style={{ fontFamily: `${family}, serif` }}>Lines worth keeping</span>
   }))
 
-/** "Lines" and "Emoji" icons, each as a few of the sidebar's rows would show. */
-/** Settings › Folders: each look as it is, closed and open, beside a name, as the sidebar draws them. */
-export const folderChoices = [
-  { id: 'mac', label: 'Mac' },
-  { id: 'outline', label: 'Line' },
-  { id: 'drawn', label: 'Drawn' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span data-folders-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-2 px-3 text-[0.7059rem] leading-none text-foreground">
-      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} className="h-[0.6875rem] w-3.5" /></span>Reading</span>
-      <span className="flex items-center gap-2"><span className="flex w-4 justify-center"><FolderMark icon={null} color={null} open className="h-[0.6875rem] w-3.5" /></span>Writing</span>
-    </span>
-  )
-}))
-
-/** Settings › Contents style: the rail, its light moving down a short page as you would read it, and the lines. */
-const TOC_SAMPLE = [{ level: 2, text: 'Why it matters' }, { level: 3, text: 'Measuring' }, { level: 3, text: 'Tracing' }, { level: 2, text: 'Results' }]
-function RailSample(): React.JSX.Element {
-  const [at, setAt] = useState(1)
-  const lit = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (still()) return
-    const turn = setInterval(() => setAt((n) => (n + 1) % TOC_SAMPLE.length), 1400)
-    return () => clearInterval(turn)
-  }, [])
-  return (
-    <span className="absolute inset-0 grid place-items-center">
-      <span className="tiptap-toc mf-page-toc mf-rail mf-toc-sample"><span className="tiptap-toc-list">
-        <TocRail entries={TOC_SAMPLE} active={at} keyed={null} activeRef={lit} rowId={(n) => `toc-sample-${n}`} scroller={null} />
-      </span></span>
-    </span>
-  )
-}
-export const tocChoices = [
-  { id: 'rail', label: 'Rail', said: 'One line, lit to where you read', show: <RailSample /> },
-  { id: 'lines', label: 'Lines', said: 'A short rule a heading', show: (
-    <span className="absolute inset-0 flex flex-col items-end justify-center gap-2 pr-6">
-      {[20, 12, 12, 20].map((width, n) => <span key={n} className={`h-0.5 rounded-full bg-current ${n === 1 ? 'text-foreground' : 'text-foreground/40'}`} style={{ width }} />)}
-    </span>
-  ) }
-]
-
-export const menuIconChoices = (): { id: string; label: string; show: ReactNode }[] =>
-  [{ id: 'lines', label: 'Lines' }, { id: 'emoji', label: 'Emoji' }].map((one) => ({
-    ...one,
-    show: (
-      <span data-menu-icons-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7059rem] leading-none text-foreground">
-        {SECTIONS.filter((place) => ['inbox', 'day', 'nuggets'].includes(place.id)).map((place) => (
-          <span key={place.id} className="flex items-center gap-2">
-            {one.id === 'emoji' ? <span className="mf-emoji-icon flex size-3.5 items-center justify-center text-[0.8125rem]">{place.emoji}</span> : <place.icon className="size-3.5 text-muted-foreground" />}
-            {place.label}
-          </span>
-        ))}
-      </span>
-    )
-  }))
-
-/** A few of the sidebar's pages, as the sidebar draws them: in their own colours, or all in one with "Coloured icons" off. */
-export function IconColourSample(): React.JSX.Element {
-  return (
-    <span aria-hidden data-icon-colour-sample className="flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 shadow-xs">
-      {SECTIONS.filter((one) => ['inbox', 'day', 'nuggets', 'today', 'calendar'].includes(one.id)).map((place) => <PlaceIcon key={place.id} place={place} full />)}
-    </span>
-  )
-}
-
-/** "Soft" and "Rich" highlights, each a line of words marked at its own weight in this theme's colours. */
-const HIGHLIGHT_WEIGHT: Record<string, [light: number, dark: number]> = { soft: [28, 42], rich: [58, 70] }
-const Marked = ({ hue, weight, children }: { hue: string; weight: number; children: ReactNode }): React.JSX.Element => (
-  <mark className="rounded-[3px] px-0.5 text-inherit" style={{ background: `color-mix(in srgb, var(--tt-color-text-${hue}) ${weight}%, transparent)` }}>{children}</mark>
-)
-export const highlightChoices = (dark: boolean): { id: string; label: string; show: ReactNode }[] =>
-  [{ id: 'soft', label: 'Soft' }, { id: 'rich', label: 'Rich' }].map((one) => {
-    const weight = HIGHLIGHT_WEIGHT[one.id][dark ? 1 : 0]
-    return {
-      ...one,
-      show: (
-        <span data-hl-sample={one.id} className="absolute inset-0 flex flex-col items-start justify-center gap-1.5 px-3 text-[0.7647rem] leading-none text-foreground">
-          <span><Marked hue="yellow" weight={weight}>kept</Marked> and <Marked hue="green" weight={weight}>found</Marked></span>
-          <span><Marked hue="blue" weight={weight}>read</Marked> <Marked hue="pink" weight={weight}>again</Marked></span>
-        </span>
-      )
-    }
-  })
-
-/** A #tag chip in one look, drawn as itself whatever the app's look is now, so both choices show side by side. */
-const SampleTag = ({ look, tag, hue }: { look: string; tag: string; hue: string }): React.JSX.Element =>
-  look === 'dot' ? (
-    <span className="flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_20%,transparent)]">
-      <span className="size-1.5 rounded-full shrink-0" style={{ background: `var(--tt-color-text-${hue})` }} />#{tag}
-    </span>
-  ) : (
-    <span className="rounded-full px-2 py-0.5" style={{ background: `var(--mf-chip-bg-${hue})`, color: `var(--mf-chip-ink-${hue})` }}>#{tag}</span>
-  )
-
-/** How a #tag chip looks, each choice drawn with two chips of its own. */
-export const tagLookChoices = [
-  { id: 'solid', label: 'Solid' },
-  { id: 'dot', label: 'Dot' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span data-tag-look-sample={one.id} className="absolute inset-0 flex flex-wrap items-center justify-center gap-1.5 px-2 text-[0.7059rem] leading-none">
-      <SampleTag look={one.id} tag="reading" hue="blue" />
-      <SampleTag look={one.id} tag="ideas" hue="green" />
-    </span>
-  )
-}))
-
 /** The paper a note's page is written on, each choice drawn as a swatch of itself. */
 export const paperChoices = [
   { id: 'plain', label: 'Plain' },
   { id: 'dots', label: 'Dots' },
   { id: 'grid', label: 'Grid' }
 ].map((one) => ({ ...one, show: <span data-paper-sample={one.id} className="mf-paper absolute inset-0" /> }))
-
-export const linkChoices = [
-  { id: 'fill', label: 'Fill' },
-  { id: 'whole', label: 'Whole' }
-].map((one) => ({
-  ...one,
-  show: (
-    <span className="absolute inset-1.5 flex overflow-hidden rounded-md border bg-popover">
-      {/* A tall picture in a wide box: cropped to fill it, or whole with its own colours blurred either side. */}
-      <span className="relative flex w-[52%] shrink-0 justify-center overflow-hidden bg-muted">
-        {one.id === 'whole' && <img src={OTHER_PICTURE} alt="" draggable={false} className="absolute inset-0 size-full scale-125 object-cover opacity-70 blur-[6px]" />}
-        <img src={OTHER_PICTURE} alt="" draggable={false} className={`relative h-full object-cover ${one.id === 'fill' ? 'w-full object-[50%_30%]' : 'aspect-[3/4] w-auto shadow-[0_0_6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]'}`} />
-      </span>
-      <span className="flex flex-1 flex-col justify-center gap-1 px-2">
-        <span className="block h-[3px] w-[80%] rounded-full bg-foreground/60" />
-        <span className="block h-[3px] w-[55%] rounded-full bg-foreground/25" />
-      </span>
-    </span>
-  )
-}))
 
 /** Citation styles, each tile the same work written its way: the cite in the words, and its entry in the list. */
 const SAMPLE_WORK = { work: 'Frankenstein', authors: 'Mary Shelley', year: '1831', publisher: 'Henry Colburn', page: '82' }
@@ -597,14 +409,6 @@ export const LockSample = ({ on }: { on: boolean }): React.JSX.Element => (
     <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-purple)]" />
     <span className="private-text whitespace-nowrap text-muted-foreground" data-private>Gift ideas for Sam</span>
     <span className="ml-1 whitespace-nowrap text-meta text-muted-foreground transition-opacity duration-200">{on ? 'Touch ID first' : 'Opens at once'}</span>
-  </span>
-)
-
-/** A checklist line struck through by hand and a day ringed, written with the pen again each time the switch turns. */
-export const MarksSample = ({ on }: { on: boolean }): React.JSX.Element => (
-  <span key={String(on)} data-preview="marks" className="flex h-9 items-center gap-3 rounded-md border bg-background px-2.5 text-control text-foreground">
-    <Struck seed="settings-sample" draw={on}>Water the plants</Struck>
-    <Circled seed="settings-day" draw={on} ink="var(--tt-brand-color-400)">12</Circled>
   </span>
 )
 
@@ -976,35 +780,6 @@ export const timerShowsChoices = [
   { id: 'note', label: 'The note', show: <NoteWindow bubble={false} foot /> },
   { id: 'both', label: 'Both', show: <NoteWindow bubble foot /> }
 ]
-export const pillSitsChoices = [
-  {
-    id: 'notch', label: 'Under the notch',
-    show: <Screen><span className="absolute top-0 left-1/2 flex h-[9px] w-[74px] -translate-x-1/2 items-center justify-between rounded-b-[5px] bg-black px-1"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="text-[0.3529rem] leading-none font-semibold text-white">18:24</span></span></Screen>
-  },
-  {
-    id: 'free', label: 'Where I put it',
-    show: <Screen><span className="absolute right-2.5 bottom-3 flex h-3 w-14 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20"><span className="size-1.5 rounded-full shrink-0 border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" /></span></Screen>
-  }
-]
-
-/**
- * “Steps aside for the pointer”, shown: the bubble on a small screen with the pointer at rest just under it. On, it
- * has glided along the top to the corner, clear of the pointer; off, it stays over it. It glides as the switch turns.
- */
-export function StepAsideSample({ on }: { on: boolean }): React.JSX.Element {
-  return (
-    <span data-step-aside-sample={on ? 'aside' : 'stays'} aria-hidden className="relative block h-12 w-[5.5rem] shrink-0">
-      <Screen>
-        <span className={`absolute top-[9px] left-1/2 flex h-2.5 w-9 items-center gap-1 rounded-full bg-popover px-1 shadow-sm ring-1 ring-foreground/20 ${still() ? '' : 'transition-transform duration-[420ms] ease-in-out'}`}
-          style={{ transform: on ? 'translateX(calc(-50% - 17px))' : 'translateX(-50%)' }}>
-          <span className="size-1.5 shrink-0 rounded-full border border-[var(--tt-brand-color-400)]" /><span className="h-[2px] flex-1 rounded-full bg-foreground/40" />
-        </span>
-        <MousePointer2 className="absolute top-[19px] left-[46px] size-2.5 fill-foreground text-foreground" />
-      </Screen>
-    </span>
-  )
-}
-
 /** A page in the window: its column narrow, wide, or edge to edge. */
 export const Column = ({ width, title = 'Notes' }: { width: string; title?: string }): React.JSX.Element => (
   <Win tabs><Words width={width} title={title} /></Win>

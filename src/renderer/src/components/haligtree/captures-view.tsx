@@ -23,7 +23,7 @@ import { Proofread } from './proofread'
 import { askProofread } from '@/lib/grammar'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
-import { AGES, CHIP_QUIET, COLUMNS_OR_LIST, Display, columnsOrList, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
+import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
 import { lookOf, type MapLook } from '@/lib/map-look'
 import { DatePicker } from './date-picker'
@@ -83,7 +83,7 @@ import { InboxBinned, InboxZero, useJustCleared } from './inbox-zero'
 import { PutAwayLine, TagsMovedLine } from './put-away'
 import { Example } from './example'
 import { LIFECYCLE } from './page-hint'
-import { exampleArchived, exampleDiscarded, exampleInbox, exampleLookups } from '@/lib/examples'
+import { exampleArchived, exampleDiscarded, exampleInbox } from '@/lib/examples'
 import { headword, letterOf } from '@/lib/headword'
 import { flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
 import { PinnedQuestions, clueInto } from './pinned-questions'
@@ -111,7 +111,7 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lookups: lookupsPage = false, lead: given_lead, said, nested = false, tiles = false, menu }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu }: {
   title: string
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
@@ -120,8 +120,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   tiles?: boolean
   /** A folder's own notes (folder-view.tsx): drawn as the folder shows them unfolded, with no date headings. */
   nested?: boolean
-  /** Questions › Looked up: the words and quick questions you looked up, kept under their own name and filed A to Z. */
-  lookups?: boolean
   /** A line on top of the list saying where you are: Questions' own, on its Looked up list. */
   said?: React.ReactNode
   /** Shown at the line's left, as the Inbox's switch is: Questions' filters on the Looked up list. */
@@ -217,11 +215,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const [madeShown, setMadeShown] = useMadeShown()
   const kept: Row[] = [...all.filter(keep).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter((one) => !one.light).filter(showsTask(taskState)).map(taskRow) : [])]
   // Nothing of yours here yet: the page as it will look, with a few made-up notes.
-  // Lookups and Archived: whenever the list is empty, whatever has been asked or archived before (words in the Bin say nothing here).
-  const lookups = lookupsPage
-  const examples = unloaded(all) || kept.length || (all.length && !archived && !lookups) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : lookups ? exampleLookups() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
+  // Archived: whenever the list is empty, whatever has been archived before.
+  const examples = unloaded(all) || kept.length || (all.length && !archived) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
-  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : lookups ? LOOKED_UP : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox', tiles)
+  const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox', tiles)
   // Open, Done or Both: which tasks show, a pill of its own now the kind chips are gone.
   const taskChoice = everything ? <TaskStateMenu state={taskState} onState={(next) => (setTaskState(next), setChosen([]))} /> : null
   // A note made into a task lives on as the task: hidden for it, unless asked
@@ -670,8 +667,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             )}
           </>
         )}
-        // Questions' Looked up list says what it counts ("8 looked up"), never "8 items".
-        unit={chosen.length ? ['selected', 'selected'] : lookupsPage ? ['looked up', 'looked up'] : undefined}
+        unit={chosen.length ? ['selected', 'selected'] : undefined}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-1">
@@ -777,10 +773,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
-            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} columns={lookups && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
+            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className={spread ? 'list-edge my-3' : 'list-edge my-2'} />
         ) : unloaded(all) ? null : examples.length ? (
-          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : lookups ? 'press ⌘. and pick Word, or look a word up as you type it. It waits here, asked, until you write what it means.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
-            <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} columns={lookups && density === 'compact'} className="list-edge my-2" />
+          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
+            <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         ) : everything && (unloaded(tasks) || !shown.length) && !query.trim() ? (unloaded(tasks) ? null : (() => {
           // Each filter's own empty page: what it would hold, and how to get some.
@@ -814,10 +810,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               ) :
               <Empty title={all.length ? 'Nothing waiting' : 'Your Inbox'}>
                 {all.length ? <><strong>Written down, a thought can leave your head.</strong> Every capture has been dealt with. ⌘. catches the next one, from anywhere.</> : 'Press ⌘. in any app, write the thought, and send it with ⌘↵. It waits here until you come back to it.'}
-              </Empty>
-            ) : lookups ? (
-              <Empty title="No word waiting for a meaning">
-                {'A word or phrase saved as a Term waits here, asked, until you write what it means. Press ⌘. and type it, or ask “What is …?”. A question to carry for weeks belongs in Questions.'}
               </Empty>
             ) : (
               <Empty title="Nothing here yet">
@@ -1271,11 +1263,10 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
 } {
   // Archived opens in its folders: each Inbox put away by “Start fresh…” is one, by its day.
   // Every list by date, the Inbox too, the way Pages lists: Today, Previous 7 days, Previous 30 days, then each year. Any other is a choice in Display.
-  // Looked up is a word list: A to Z under their letters, as a dictionary is, so 159 of them can be scanned by eye.
   // Inside a folder, no date headings: a folder's notes read the same opened as unfolded under it (the owner, 26 Nov:
   // the same folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
-  const first = name === LOOKED_UP ? 'name' : 'newest'
-  const [view, setView] = useView(name, name === LOOKED_UP ? { sort: first, group: 'letter', filter } : { sort: first, group: archived ? 'folder' : nested ? 'none' : 'date', filter })
+  const first = 'newest'
+  const [view, setView] = useView(name, { sort: first, group: archived ? 'folder' : nested ? 'none' : 'date', filter })
   // Archived ones only on the Archive page, never in a list, whatever Display says.
   const showArchived = archived
   const kept = all.filter((one) => !!one.archivedAt === showArchived)
@@ -1362,10 +1353,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     letter: (one) => letterOf(word(one)),
     book: (one) => (one.kind === 'word' && one.medium) || 'Not from a book'
   })
-  // Looked up, a list of Questions, is one-line rows in newspaper columns or the List, as Questions' other lists are.
-  const columned = name === LOOKED_UP
-  // A few words are rows down the page, as Questions' few are (items-view's FEW_FOR_COLUMNS): columns are for a long list.
-  const density = columned ? (groups.reduce((sum, [, list]) => sum + list.length, 0) < 12 ? 'list' : columnsOrList(view)) : view.density ?? (tiles ? 'small' : 'list')
+  const density = view.density ?? (tiles ? 'small' : 'list')
   const display = (
     <Display
       view={view}
@@ -1377,7 +1365,6 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       groups={[...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(wordsOnly ? [{ id: 'letter', label: 'First letter' }] : []), ...(books ? [{ id: 'book', label: 'Book looked up in' }] : []), ...(sources > 1 ? [{ id: 'source', label: 'Came from' }] : []), ...(showArchived ? [{ id: 'folder', label: 'Folder' }] : [])]}
       density={density}
       onDensity={(next) => setView({ ...view, density: next })}
-      {...(columned ? COLUMNS_OR_LIST : {})}
     />
   )
   const chips = <FilterChips view={view} onChange={setView} facets={facets} defaults={filter ?? {}} quick={kindChips ? 'kind' : ''} wrap />
@@ -1385,9 +1372,6 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
   return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }
 }
-
-/** Questions › Looked up's Display, kept apart from the other lists'. */
-const LOOKED_UP = 'captures:Looked up'
 
 /** A quiet lead-in naming what a detail is, before the detail itself. */
 const Lead = ({ children }: { children: React.ReactNode }): React.JSX.Element => <span className="mr-1.5 text-muted-foreground">{children}</span>

@@ -66,13 +66,6 @@ export const exampleArchived = (): CaptureMeta[] => [
   capture(1, { kind: 'quote', label: 'To be, or not to be, that is the question', attribution: 'William Shakespeare', archivedAt: minutesAgo(6000), status: 'promoted' })
 ]
 
-/** Lookups: words and terms waiting for a meaning. */
-export const exampleLookups = (): CaptureMeta[] => [
-  capture(3, { kind: 'word', label: 'Hubris', lookup: 'asked' }),
-  capture(2, { kind: 'word', label: 'Why does Gatsby watch the green light?', lookup: 'asked' }),
-  capture(1, { kind: 'word', label: 'Sonder', lookup: 'asked' })
-]
-
 /** The reading queue: a gem, a page and a link, in the order you would read them. */
 export const exampleQueue = (): QueueRow[] => [
   { id: `${EXAMPLE}queue-1`, type: 'nugget', itemId: `${EXAMPLE}queue-1`, title: 'Naming a fear out loud makes it smaller.', kind: 'note', private: false, addedAt: minutesAgo(40), doneAt: null, url: null, bare: false },
@@ -127,13 +120,6 @@ export const exampleIdeas = (): Item[] => [
   item(3, { tier: 'nugget', kind: 'word', title: 'Soliloquy: a speech made alone, so we hear what a character really thinks.', prompt: 'What is a soliloquy?', dueAt: at(0) }),
   item(4, { tier: 'nugget', title: 'In Dune, fear is the thing to master first: naming it out loud makes it smaller. #dune' }),
   item(5, { tier: 'nugget', kind: 'quote', title: 'While thou livest, while it is in thy power, be good.', attribution: 'Marcus Aurelius, Meditations', mode: 'pushed' })
-]
-
-/** Words: words you are learning, each a gem with its meaning that comes back in Review. */
-export const exampleWords = (): Item[] => [
-  item(1, { tier: 'nugget', kind: 'word', title: 'Hiraeth: a longing for a home you cannot return to, or that never was.', prompt: 'What is hiraeth?', dueAt: at(1) }),
-  item(2, { tier: 'nugget', kind: 'word', title: 'Petrichor: the smell of rain on dry earth.', prompt: 'What is petrichor?', dueAt: at(3) }),
-  item(3, { tier: 'nugget', kind: 'word', title: 'Soliloquy: a speech made alone, so we hear what a character really thinks.', prompt: 'What is a soliloquy?', dueAt: at(0) })
 ]
 
 /** Writing: your own pages, built from ideas. */

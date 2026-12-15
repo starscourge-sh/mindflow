@@ -40,7 +40,7 @@ import { age, fieldOf } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
 import { splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
-import { exampleIdeas, exampleWords, exampleQuestions, exampleWriting } from '@/lib/examples'
+import { exampleIdeas, exampleQuestions, exampleWriting } from '@/lib/examples'
 import { Example } from './example'
 import { makeTask, makeTasks } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
@@ -303,7 +303,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   onFolder?: (id: string | null, reveal?: boolean) => void
   onOpen?: (type: string, id: string) => void
   only?: 'questions'
-  /** In Questions: which ones, open or answered (Looked up is the lookups' own list, home.tsx). */
+  /** In Questions: which ones, open or answered (Words is its own page, WordsView in questions-view.tsx). */
   ask?: Asked
   onAsk?: (one: Asked) => void
 }): React.JSX.Element {
@@ -325,10 +325,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
   // Whether open questions come back at all, so each row's "can come back" line is true (question:back).
   const backSettings = useLive(haligtree.settings, null as Settings | null)
   const backOn = backOf(backSettings?.comeBack, 'questions').on && backSettings?.hintRate !== 0
-  // Questions' Words: the word gems you are learning, read only while that filter is on.
-  const learning = useLive(() => (writing && only === 'questions' && ask === 'words' ? haligtree.items('nugget') : Promise.resolve([] as Item[])), [] as Item[], [writing, only, ask], ['item'], 'questions-words')
-  const all = useMemo(() => (unloaded(own) || unloaded(held) ? unread([] as Item[]) : !writing ? own : questionsOnly && onAsk && ask === 'words' ? (unloaded(learning) ? unread([] as Item[]) : learning.filter((one) => one.kind === 'word')) : questionsOnly ? (onAsk ? held.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : held) : own),
-    [own, held, writing, questionsOnly, ask, onAsk, learning])
+  const all = useMemo(() => (unloaded(own) || unloaded(held) ? unread([] as Item[]) : !writing ? own : questionsOnly ? (onAsk ? held.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : held) : own),
+    [own, held, writing, questionsOnly, ask, onAsk])
   // A folder opened from the sidebar: the list as ever, with only what the folder holds (its subfolders' too).
   // Only what is shown narrows: the layout is still read from every note, so a move inside keeps the rest in place.
   const shelf = useGroups(tier)
@@ -345,7 +343,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
     const held = new Set(shelf.filter((one) => under.has(one.id)).flatMap((one) => one.members))
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem])
-  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? (onAsk && ask === 'words' ? WORDS : 'question') : tier, listed, !questionsOnly, !inFolder || !!inFolder.every, !!inFolder && inFolder.id !== 'unfiled')
+  const { groups: arranged, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid } = useItemDisplay(questionsOnly ? 'question' : tier, listed, !questionsOnly, !inFolder || !!inFolder.every, !!inFolder && inFolder.id !== 'unfiled')
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   const [query, setQuery] = useState('')
@@ -848,7 +846,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
         )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         // In a folder holding folders, they are said too: "2 pages" over a list led by a folder of 3 read as a miscount (25 Nov).
-        unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? (onAsk && ask === 'words' ? ['word', 'words'] : ['question', 'questions']) : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
+        unit={chosen.length ? ['selected', 'selected'] : (tier === 'nugget' ? ['gem', 'gems'] : questionsOnly ? ['question', 'questions'] : ['page', 'pages']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-2 text-muted-foreground">
@@ -955,9 +953,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, o
           </SectionHeads.Provider>
         ) : questionsOnly && !unloaded(all) && !all.length ? (
           // No questions yet: the page as it will look, as every other list shows itself.
-          // Words has its own: a word with its meaning, kept from Looked up, not a question.
-          <Example tryIt={ask === 'words' ? 'open “Looked up”, right-click a word with its meaning and choose “Turn it into”, then “Save as a gem”. It is kept here and comes back in Review.' : 'press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.'}>
-            <NoteList groups={[['', ask === 'words' ? exampleWords().map((one) => itemEntry(one)) : exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
+          <Example tryIt={'press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.'}>
+            <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
           <NoMatch typed={query} what="No title here" />
@@ -1830,9 +1827,6 @@ const propOf = (one: Item): { status?: string; rating?: number } => {
  * sets them: the same in the main window and the prompt's Kept tab.
  */
 
-/** Questions › Words' Display, kept apart from Open's and Answered's. */
-const WORDS = 'question:words'
-
 /** `folderCue`: the list's rows say their folder (ItemsView's, off a folder's own page), so Display offers "Show folder". */
 export function useItemDisplay(name: string, every: Item[], withGroups = false, folderCue = false, /** A folder's own list: no date headings. */ nested = false): {
   groups: [string, Item[]][]
@@ -1861,8 +1855,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
 } {
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
   // then each year): a sort or grouping the person chose is kept as theirs (useView).
-  // Words, as Looked up: A to Z under their letters (a list of its own, so Open and Answered keep theirs).
-  const [kept, keep] = useView(name, name === WORDS ? { sort: 'name', group: 'letter' } : { sort: name === 'article' ? 'changed' : 'newest', group: 'date' })
+  const [kept, keep] = useView(name, { sort: name === 'article' ? 'changed' : 'newest', group: 'date' })
   // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
   // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
@@ -1992,7 +1985,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Questions are one-line rows in newspaper columns, or the List with each row's picture boxed at its left, and no
   // grid (the user, 20 Nov: "Remove the grid views", then the List back); every other list starts on rows, and a
   // choice made in Display is kept.
-  const columned = name === 'question' || name === WORDS
+  const columned = name === 'question'
   // Columns are for a long list: a few questions are laid down the page as the List, each with how long it has been held,
   // its clues and when it comes back under it. Two questions side by side over an empty page, a line each, read as a grid
   // for two items with no sense of where each stood (3 Dec critique).

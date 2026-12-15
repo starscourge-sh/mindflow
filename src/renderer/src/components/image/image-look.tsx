@@ -234,8 +234,6 @@ const TYPED = 900
 function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
   const tilt = useTilt(6, 1.015)
   const settings = useLive(haligtree.settings, null as Settings | null)
-  const tilting = useRef(false)
-  tilting.current = !!settings?.tiltPictures
   const following = useRef(true)
   following.current = settings?.captionFollows !== false
   const name = useFollowLabel({ wrap: true, most: 3 })
@@ -263,9 +261,8 @@ function PictureTilt({ editor }: { editor: Editor }): React.ReactNode {
     const dom = page
     if (!dom) return
     let typed = 0
-    // Tilted only with the switch on (off to start). It used to tilt in Focus or full screen whatever
-    // the switch said, and a window filling the screen counted as full screen, so it seemed always on.
-    const tips = (): boolean => tilting.current
+    // A picture never tilts toward the pointer: the one look kept when “Tilt pictures in notes” went (cut list #54).
+    const tips = (): boolean => false
     const resting = (): boolean => Math.abs(tilt.x.get()) < 0.01 && Math.abs(tilt.y.get()) < 0.01 && Math.abs(tilt.grow.get() - 1) < 0.0005
     // Written on the picture in the frame the springs moved in: one transform, nothing measured.
     const unsubscribe = transform.on("change", (value) => {

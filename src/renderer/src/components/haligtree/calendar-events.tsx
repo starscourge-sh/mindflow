@@ -68,7 +68,7 @@ export const span = (from: string, to: string): string => `${hm(from)} – ${hm(
 
 /**
  * An event (or a timed task) as one row of a list: a mark in its colour, its name, then its time and calendar. The
- * Calendar's Upcoming draws its rows with it, and so does quick capture's Today glance (box-glance.tsx).
+ * Calendar's Upcoming draws its rows with it.
  */
 export function EventLine({ color, title, said, task = false, ...rest }: { color: string; title: string; said: string; /** A timed task: a ring, where an event has a square. */ task?: boolean } & React.ComponentProps<'button'>): React.JSX.Element {
   return (

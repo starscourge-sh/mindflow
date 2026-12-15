@@ -164,8 +164,6 @@ function start(): void {
   window.api.captures.onChange(() => void load())
 }
 
-/** The covers read and the paper drawings decoded ahead of the first list to wear them (quick capture's tabs). */
-export const readCovers = (): void => start()
 
 const subscribe = (tell: () => void): (() => void) => {
   start()

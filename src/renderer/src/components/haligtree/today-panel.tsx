@@ -10,8 +10,7 @@ import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
 import { BUCKETS, bucket, countedKid, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
-import { Count, Empty, Kbd, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
-import { Orb } from './orb'
+import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
 import { TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
@@ -73,8 +72,7 @@ const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean; tip?
 }
 /**
  * A task from a typed line, for the list in front: said where it went when that is not this list (a later day, a
- * later list, or a routine). Taken back, `onUndo` has the words again. Quick capture's glance line adds through it
- * too (box-glance.tsx), so a task typed there is read, placed and said the same.
+ * later list, or a routine). Taken back, `onUndo` has the words again.
  */
 export const addTyped = (text: string, scope: Scope, onUndo: () => void, plain?: { from: number; to: number }[]): void =>
   void makeTask({ text, today: scope === 'today', plain }, async (made) => {
@@ -99,14 +97,13 @@ const LATER: Scope[] = ['routines', 'month', 'year', 'next', 'someday', 'waiting
  * e completes, t, m and w move it to today, tomorrow or next week, 1 to 4
  * give it a priority and 0 none, a adds.
  */
-export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: string) => void; open?: string; /** Under quick capture's one line (box-glance.tsx): today's list alone, the rows as they are here; the pill's own line adds, so no chips and no line of its own. */ glance?: boolean }): React.JSX.Element {
+export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; open?: string }): React.JSX.Element {
   const live = useLive(haligtree.tasks, [] as Task[])
   // Maybe's tasks are held, so the task list leaves them out: read apart, as Tasks reads them (tasks-view.tsx `allHeld`).
   const held = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
   const real = useMemo(() => (held.length ? [...live, ...held] : live), [live, held])
   // No open tasks yet: each list shows a few made-up ones, dimmed and out of reach.
-  // Never in the glance, which shows only what is there: its one line says what the tab is for instead.
-  const example = !glance && !unloaded(live) && !real.some((task) => task.status === 'open')
+  const example = !unloaded(live) && !real.some((task) => task.status === 'open')
   const examples = useMemo(exampleTasks, [])
   const tasks = example ? examples : real
   const [draft, setDraft] = useState('')
@@ -118,8 +115,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const [scope, setScope] = useState<Scope>('today')
   // Narrowed as in the main window: marked, tag, where it came from.
   // Newest first to start: what was caught last is on top. Your own order is a choice in Display.
-  // The glance has no Display of its own, so a narrowing chosen in the side panel never hides today's tasks there.
-  const [view, setView] = useView(glance ? 'glance:today' : 'prompt:tasks', { sort: 'newest', group: 'none' })
+  const [view, setView] = useView('prompt:tasks', { sort: 'newest', group: 'none' })
   const facets = taskFacets(tasks)
   // Today, Upcoming and Routines keep their own order (the first three, the days); the sort is for the lists with no day.
   // Those keep their order whatever is picked, so Display offers them no order to pick.
@@ -134,7 +130,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const frog = frogOn(settings)
   // Drawn again when Today's sort or its three change on Tasks.
   useTodayHeard()
-  // Today, here and in the glance, in Tasks › Today's own order (lib/tasks.ts todayInOrder): the frog, the day's three,
+  // Today, here, in Tasks › Today's own order (lib/tasks.ts todayInOrder): the frog, the day's three,
   // what is late, then today's in the page's sort; those waiting on someone at the foot, as Tasks has them. One order
   // for Today everywhere (the owner, 3 Dec: "why does the 2 list disagree").
   const todayOrder = scope === 'today' && !example ? todayInOrder(real, { frog, notify: settings?.notify, top: topCount(settings) }) : null
@@ -174,8 +170,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'a') {
         event.preventDefault()
-        // In the glance the line that adds is the pill's own.
-        return (add.current ?? document.querySelector<HTMLInputElement>('[data-list-line] input'))?.focus()
+        return add.current?.focus()
       }
       const task = example ? undefined : due[cursor]
       if (!task) return
@@ -205,12 +200,11 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
   const count = (id: Scope): number => narrowed.filter((task) => real.includes(task) && task.status === 'open' && stands(task) && (id === 'someday') === !!task.heldAt && SCOPES[id].test(task)).length
 
   // Drawn once the tasks are read: before, the list chips showed "Upcoming", then "Upcoming 9", and moved along.
-  // The glance has room of its own to fill meanwhile: the app's one loader, only once the wait can be seen.
-  if (unloaded(real) || !settings) return <div className="flex flex-col gap-1 text-sm">{glance && <div className="mf-after-a-beat px-2 py-1.5"><Orb label="Reading today’s tasks" /></div>}</div>
+  if (unloaded(real) || !settings) return <div className="flex flex-col gap-1 text-sm" />
   return (
     <div className="flex flex-col gap-1 text-sm">
       {/* Each list with how many it holds, so a task sent to the backlog is seen landing there. */}
-      {!glance && <>
+      <>
       <Strip className="flex h-8 items-center gap-1 px-1">
       <Chips
         // The three lists used most as chips, the rest under "More": every chip
@@ -271,7 +265,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
           placeholder="New task, date in the words"
         />
       </form>
-      </>}
+      </>
       {several.bar && (
         <div data-picked-bar className="-mt-1 mb-1 flex flex-wrap items-center gap-1 px-1 [&>span]:flex-wrap">
           <span className="mr-1 text-sm font-medium whitespace-nowrap text-foreground tabular-nums">{num(several.chosen.length)} selected</span>
@@ -300,12 +294,7 @@ export function TodayPanel({ onOpen, open, glance = false }: { onOpen: (id: stri
         )}</Branches>
       })()}
       </Example>
-      {!due.length && !unloaded(tasks) && (glance ? (
-        // One line under the pill: what the tab is for, and the one thing to do.
-        <p data-glance-empty className="px-2 py-1.5 text-body text-foreground/85"><span className="font-semibold text-foreground">{EMPTY.today.title}.</span> Type a task on the line above and <Kbd>↵</Kbd> adds it for today.</p>
-      ) : (
-        <Rest compact seed="today" off={scope !== 'today'}><Empty compact title={EMPTY[scope].title}>{EMPTY[scope].text}</Empty></Rest>
-      ))}
+      {!due.length && !unloaded(tasks) && <Rest compact seed="today" off={scope !== 'today'}><Empty compact title={EMPTY[scope].title}>{EMPTY[scope].text}</Empty></Rest>}
     </div>
   )
 }

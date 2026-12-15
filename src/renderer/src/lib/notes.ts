@@ -16,7 +16,7 @@ import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
-import { useMade, warm } from '@/lib/decoded'
+import { useMade } from '@/lib/decoded'
 
 /**
  * The main process's `notes:` channels, typed, and the actions built on them
@@ -119,14 +119,6 @@ const subscribe = (listen: () => void): (() => void) => {
 export const thumbsRead = (): boolean => thumbsIn
 /** The same, as a hook that draws again once they are read (asked for, it starts the read). */
 export const useThumbsRead = (): boolean => useSyncExternalStore(subscribe, () => thumbsIn)
-/**
- * A note's picture made small and decoded ahead, before any row asks (the Notes glance's, while its tabs stand), so
- * its row draws it in its first frame without a wait. Nothing when the pictures are not read yet or it has none.
- */
-export const warmThumb = (id: string, large = false): void => {
-  const src = showThumbs ? thumbs[id] : undefined
-  if (src) void smallPicture(src, large).then((url) => void (url && warm(url)), () => undefined)
-}
 /** Whether a note has a picture of its own to show (read once the pictures are read: useThumbsRead). */
 export const hasThumb = (id: string): boolean => showThumbs && !!thumbs[id]
 /** The first picture in a note, or nothing; nothing too when the setting is off. */
